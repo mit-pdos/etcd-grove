@@ -28,6 +28,7 @@ What `Main` of `examples/etcd/leasegrant` checks: the lease `Grant` returns is i
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
+public import Proof.go_etcd_io.etcd.client.v3.LeaseSpecsPlain
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 
@@ -83,7 +84,7 @@ variable [EM : EtcdModel GF]
 spec is `etcdLeaseGrantSpecW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdLeaseGrantSpec (γl : GName) :
-    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+    GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   etcdLeaseGrantSpecW γl
 
 end specs
@@ -121,7 +122,7 @@ variable [EM : EtcdModel GF]
 spec is `etcdLeaseGrantSpecGW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdLeaseGrantSpecG (G : w64 × w64 → w64 → IProp GF) :
-    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+    GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   etcdLeaseGrantSpecGW G
 
 /-- `etcdLeaseGrantSpec` is `etcdLeaseGrantSpecG` at the grant at the history. -/
@@ -161,7 +162,7 @@ variable [EM : EtcdModel GF]
 spec is `etcdLeaseGrantSpecGRW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdLeaseGrantSpecGR (G : w64 × w64 → w64 → IProp GF) (R : w64 × w64 → Prop) :
-    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+    GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   etcdLeaseGrantSpecGRW G R
 
 end specs
@@ -208,7 +209,7 @@ variable [EM : EtcdModel GF]
 spec is `etcdLeaseGrantSpecLiveW`, over the models alone, what a service table holds; this is its
 form at the message types). -/
 def etcdLeaseGrantSpecLive (γl : GName) :
-    GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse :=
+    GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse :=
   etcdLeaseGrantSpecLiveW γl
 
 end specs

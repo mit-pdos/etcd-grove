@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ bytes (`strsSizeOk`; 2026-10-30: the request's encoding is below `grpcMsgMax`). 
 abbrev authClient.RoleGrantPermission.spec : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (name key rangeEnd : GoString) (permType : w32)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthRoleGrantPermissionRequest pbAuthRoleGrantPermissionResponse) (Q : Unit → IProp GF),
+    (Spec : GrpcSpecMd (GF := GF) pbAuthRoleGrantPermissionRequestU pbAuthRoleGrantPermissionResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ ⌜key.length < 2 ^ 63 - 1⌝ ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleGrantPermission" Spec ∗
       metadata.outMD ci om ∗ adminPre (fun Ψ => attemptPre conn om Spec (name, (⟨permType, key, rangeEnd⟩ : auth.PermW)) Q Ψ) ∗

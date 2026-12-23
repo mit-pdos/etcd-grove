@@ -6,6 +6,7 @@ package's `Requests.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
 
 @[expose] public section
 
@@ -36,6 +37,18 @@ abbrev RequestOp.GetRequestPut.spec : Prop :=
   {{ (r : Loc), RET #r;
       match op with
       | .put o => txn.putRequestIs r o
+      | _ => ⌜r = null⌝ }}
+
+/-- **On a frozen operation holding exactly the content `c`** (`EtcdPb.reqOpRoC`, the codec's form; its put then is
+`EtcdPb.putReqRoC`, which owns the size cache in protobuf's invariant, so not `txn.putRequestIs`): the same answer. -/
+abbrev RequestOp.GetRequestPut.specFrozen : Prop :=
+  ∀ (p : Loc) (c : EtcdPb.ReqOpC),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ EtcdPb.reqOpRoC p c }}
+    (App (Val (p @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"GetRequestPut"))
+      (Val #()))
+  {{ (r : Loc), RET #r;
+      match c.req with
+      | some (.put q) => EtcdPb.putReqRoC r q
       | _ => ⌜r = null⌝ }}
 
 end spec

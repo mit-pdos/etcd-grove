@@ -49,7 +49,7 @@ theorem Lease_GrantOn_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG
   · iframe Hlt Hrem Hom Hctx Hce
     (try iframe Pc)
     isplitl []
-    · iapply (isGrpcRpcsMd_oneW (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) ep
+    · iapply (isGrpcRpcsMd_oneW (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse) ep
         go!"/etcdserverpb.Lease/LeaseGrant" Γ mid hauth _ false (etcdSvcOn_leaseGrantW Γ mid hlm))
       iexact Ha
     imodintro

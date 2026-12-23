@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -28,16 +29,16 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`authCallOut`). -/
 abbrev retryAuthClient.RoleAdd.spec : Prop :=
   ∀ (rac conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthRoleAddRequest pbAuthRoleAddResponse) (Φ : Unit → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd)
-    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthRoleAddRequest (GF := GF)).M)
+    (Spec : GrpcSpecMd (GF := GF) pbAuthRoleAddRequestU pbAuthRoleAddResponse) (Φ : Unit → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd)
+    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthRoleAddRequestU (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleAdd" Spec ∗ metadata.outMD ctx om ∗ adminReqPre vs (fun Ψ => attemptPre conn om Spec m Φ Ψ) ∗ ctxOk ctx cd ∗
-      (pbAuthRoleAddRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜(pbAuthRoleAddRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
+      (pbAuthRoleAddRequestU (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
+      ⌜(pbAuthRoleAddRequestU (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!
         go!"RoleAdd")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthRoleAddRequest (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthRoleAddRequestU (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}
 
 end spec
 

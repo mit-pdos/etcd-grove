@@ -45,7 +45,7 @@ private theorem registeredRun (ics sics : List GoFunc) (regs sregs : List (GoStr
   iintro H; iframe H
 
 abbrev authKVRuns (Γ : DistView) (mid : w64) (q : Loc) (ics : List GoFunc) : IProp GF :=
-  iprop(grpcRunOkMd (Req := pbPutRequest) (Rep := pbPutResponse)
+  iprop(grpcRunOkMd (Req := pbPutRequestU) (Rep := pbPutResponse)
       (@! etcdserverpb._KV_Put_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
       ics (etcdPutSpecVOn Γ) ∗
@@ -53,21 +53,21 @@ abbrev authKVRuns (Γ : DistView) (mid : w64) (q : Loc) (ics : List GoFunc) : IP
       (@! etcdserverpb._KV_Range_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
       ics (etcdRangeSpecVOn Γ mid) ∗
-    grpcRunOkMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+    grpcRunOkMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
       (@! etcdserverpb._KV_DeleteRange_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
       ics (etcdDeleteSpecVOn Γ) ∗
-    grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse)
+    grpcRunOkMd (Req := pbTxnRequestU) (Rep := pbTxnResponse)
       (@! etcdserverpb._KV_Txn_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
       ics (etcdTxnSpecVOn Γ mid))
 
 abbrev authLeaseRuns (Γ : DistView) (mid : w64) (ql : Loc) (ics : List GoFunc) : IProp GF :=
-  iprop(grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+  iprop(grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
       (@! etcdserverpb._Lease_LeaseGrant_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (etcdLeaseGrantSpecVOn Γ mid) ∗
-    grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
+    grpcRunOkMd (Req := pbLeaseRevokeRequestU) (Rep := pbLeaseRevokeResponse)
       (@! etcdserverpb._Lease_LeaseRevoke_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
       ics (etcdLeaseRevokeSpecVOn Γ mid) ∗
@@ -85,23 +85,23 @@ abbrev authAdminRuns (Γ : DistView) (mid : w64) (pa : Loc) (ics : List GoFunc) 
       (@! etcdserverpb._Auth_Authenticate_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
       ics (etcdAuthenticateSpecV Γ mid) ∗
-    grpcRunOkMd (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse)
+    grpcRunOkMd (Req := pbAuthUserAddRequestU) (Rep := pbAuthUserAddResponse)
       (@! etcdserverpb._Auth_UserAdd_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
       ics (etcdUserAddSpecV Γ) ∗
-    grpcRunOkMd (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse)
+    grpcRunOkMd (Req := pbAuthUserGrantRoleRequestU) (Rep := pbAuthUserGrantRoleResponse)
       (@! etcdserverpb._Auth_UserGrantRole_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
       ics (etcdUserGrantRoleSpecV Γ) ∗
-    grpcRunOkMd (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse)
+    grpcRunOkMd (Req := pbAuthRoleAddRequestU) (Rep := pbAuthRoleAddResponse)
       (@! etcdserverpb._Auth_RoleAdd_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
       ics (etcdRoleAddSpecV Γ) ∗
-    grpcRunOkMd (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse)
+    grpcRunOkMd (Req := pbAuthRoleGrantPermissionRequestU) (Rep := pbAuthRoleGrantPermissionResponse)
       (@! etcdserverpb._Auth_RoleGrantPermission_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
       ics (etcdRoleGrantPermissionSpecV Γ) ∗
-    grpcRunOkMd (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse)
+    grpcRunOkMd (Req := pbAuthEnableRequestU) (Rep := pbAuthEnableResponse)
       (@! etcdserverpb._Auth_AuthEnable_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
       ics (etcdAuthEnableSpecV Γ) ∗
@@ -172,7 +172,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.KV/Put" (functions etcdserverpb._KV_Put_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-      pbPutRequestT pbPutResponseT pbPutRequest pbPutResponse rfl rfl
+      pbPutRequestT pbPutResponseT pbPutRequestU pbPutResponse rfl rfl
       (etcdPutSpecVOn Γ) pbPutRequestT_reg pbPutResponseT_reg
       (Hkv _ (by simp [v3rpc.kvRegs])) hnd) $$ HPut
     iExactEq Hent; rfl
@@ -192,7 +192,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.KV/DeleteRange" (functions etcdserverpb._KV_DeleteRange_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-      pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequest pbDeleteRangeResponse rfl rfl
+      pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestU pbDeleteRangeResponse rfl rfl
       (etcdDeleteSpecVOn Γ) pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg
       (Hkv _ (by simp [v3rpc.kvRegs])) hnd) $$ HDeleteRange
     iExactEq Hent; rfl
@@ -202,7 +202,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.KV/Txn" (functions etcdserverpb._KV_Txn_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-      pbTxnRequestT pbTxnResponseT pbTxnRequest pbTxnResponse rfl rfl
+      pbTxnRequestT pbTxnResponseT pbTxnRequestU pbTxnResponse rfl rfl
       (etcdTxnSpecVOn Γ mid) pbTxnRequestT_reg pbTxnResponseT_reg
       (Hkv _ (by simp [v3rpc.kvRegs])) hnd) $$ HTxn
     iExactEq Hent; rfl
@@ -216,7 +216,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseGrant" (functions etcdserverpb._Lease_LeaseGrant_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      pbLeaseGrantRequestT pbLeaseGrantResponseT pbLeaseGrantRequest pbLeaseGrantResponse rfl rfl
+      pbLeaseGrantRequestT pbLeaseGrantResponseT pbLeaseGrantRequestU pbLeaseGrantResponse rfl rfl
       (etcdLeaseGrantSpecVOn Γ mid) pbLeaseGrantRequestT_reg pbLeaseGrantResponseT_reg
       (Hlease _ (by simp [v3rpc.leaseRegs])) hnd) $$ HLeaseGrant
     iExactEq Hent; rfl
@@ -230,7 +230,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     ihave ⟨HLeaseGrant, HLeaseRevoke, HLeaseLeases, HLeaseTimeToLive⟩ := HleaseRuns $$ %hm
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseRevoke" (functions etcdserverpb._Lease_LeaseRevoke_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      pbLeaseRevokeRequestT pbLeaseRevokeResponseT pbLeaseRevokeRequest pbLeaseRevokeResponse rfl rfl
+      pbLeaseRevokeRequestT pbLeaseRevokeResponseT pbLeaseRevokeRequestU pbLeaseRevokeResponse rfl rfl
       (etcdLeaseRevokeSpecVOn Γ mid) pbLeaseRevokeRequestT_reg pbLeaseRevokeResponseT_reg
       (Hlease _ (by simp [v3rpc.leaseRegs])) hnd) $$ HLeaseRevoke
     iExactEq Hent; rfl
@@ -284,7 +284,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/UserAdd" (functions etcdserverpb._Auth_UserAdd_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-      pbAuthUserAddRequestT pbAuthUserAddResponseT pbAuthUserAddRequest pbAuthUserAddResponse rfl rfl
+      pbAuthUserAddRequestT pbAuthUserAddResponseT pbAuthUserAddRequestU pbAuthUserAddResponse rfl rfl
       (etcdUserAddSpecV Γ) pbAuthUserAddRequestT_reg pbAuthUserAddResponseT_reg
       (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HUserAdd
     iExactEq Hent; rfl
@@ -294,7 +294,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/UserGrantRole" (functions etcdserverpb._Auth_UserGrantRole_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-      pbAuthUserGrantRoleRequestT pbAuthUserGrantRoleResponseT pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse rfl rfl
+      pbAuthUserGrantRoleRequestT pbAuthUserGrantRoleResponseT pbAuthUserGrantRoleRequestU pbAuthUserGrantRoleResponse rfl rfl
       (etcdUserGrantRoleSpecV Γ) pbAuthUserGrantRoleRequestT_reg pbAuthUserGrantRoleResponseT_reg
       (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HUserGrantRole
     iExactEq Hent; rfl
@@ -304,7 +304,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/RoleAdd" (functions etcdserverpb._Auth_RoleAdd_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-      pbAuthRoleAddRequestT pbAuthRoleAddResponseT pbAuthRoleAddRequest pbAuthRoleAddResponse rfl rfl
+      pbAuthRoleAddRequestT pbAuthRoleAddResponseT pbAuthRoleAddRequestU pbAuthRoleAddResponse rfl rfl
       (etcdRoleAddSpecV Γ) pbAuthRoleAddRequestT_reg pbAuthRoleAddResponseT_reg
       (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HRoleAdd
     iExactEq Hent; rfl
@@ -314,7 +314,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/RoleGrantPermission" (functions etcdserverpb._Auth_RoleGrantPermission_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-      pbAuthRoleGrantPermissionRequestT pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionRequest pbAuthRoleGrantPermissionResponse rfl rfl
+      pbAuthRoleGrantPermissionRequestT pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionRequestU pbAuthRoleGrantPermissionResponse rfl rfl
       (etcdRoleGrantPermissionSpecV Γ) pbAuthRoleGrantPermissionRequestT_reg pbAuthRoleGrantPermissionResponseT_reg
       (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HRoleGrantPermission
     iExactEq Hent; rfl
@@ -324,7 +324,7 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/AuthEnable" (functions etcdserverpb._Auth_AuthEnable_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-      pbAuthEnableRequestT pbAuthEnableResponseT pbAuthEnableRequest pbAuthEnableResponse rfl rfl
+      pbAuthEnableRequestT pbAuthEnableResponseT pbAuthEnableRequestU pbAuthEnableResponse rfl rfl
       (etcdAuthEnableSpecV Γ) pbAuthEnableRequestT_reg pbAuthEnableResponseT_reg
       (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HAuthEnable
     iExactEq Hent; rfl

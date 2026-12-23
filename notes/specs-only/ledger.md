@@ -8,6 +8,36 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: a proposed request is the codec's frozen message (`p2-marshalirr/2026-12-23`)
+
+- **Spec.** `proto.MarshalIRR.spec` and its axiom `proto.MarshalIRR.coreOk`; the request premises of the `EtcdServer` methods that propose
+  (`Put`, `DeleteRange`, `Txn`, `Compact`, the lease, auth and alarm ones), of `raftRequest` and `processInternalRaftRequestOnce`, and of the
+  v3rpc KV and lease handlers and their contracts; the 11 gRPC request registrations; `auth.userOptsIs`, `ownPermW`, `ownPermS`, `ownUserX`.
+- **Defect.** The axiom was false of Go for three causes: it did not own the size caches `Marshal` stores; it allowed unknown fields that
+  encode one of the request's own fields; and it bounds no size, where Go panics at 2^48 bytes.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`; Go tests `examples/axiomcx/unknownknownfield` and `examples/axiomcx/marshaluserbig`.
+- **Change.** The premises ask for the codec's frozen request, its hidden cells in protobuf's invariant and its unknown fields as the
+  decoder leaves them; the registrations' received form gives it. 23 premises only ask more (proved). `MarshalIRR`, `raftRequest` and
+  `processInternalRaftRequestOnce` ask more too, but they also accept an empty range end that is not nil, which they refused. `UnmarshalUser`
+  returns `Options` owned. Texts, directions and the 271 exported theorems: `notes/axiom-review/marshalirr-request/request-premises-list.md`.
+  **Still open:** the third cause, also in `proto.MarshalUser` and `proto.MarshalRole`.
+- **Decision.** coordinator-E, #91 7988607820. The final fingerprints are approved separately.
+
+## 2026-12-23: a put request's hidden cells are in protobuf's invariant, and a cut-off transaction returns its reply's caches (`p2-protosize/2026-12-23`)
+
+- **Spec.** `txn.putRequestIs`, the premise of the put and transaction paths; `txn.executeTxn.spec`, `txn.txn.spec`,
+  `txn.Txn.specRead`.
+- **Defect.** `proto.Size.wp_proof`, a trust-boundary axiom, claimed a triple its translated body does not have: the body reads the
+  unknown fields and stores the size caches, and the precondition did not own them (`notes/axiom-review/translated-bodies.md`).
+  `putRequestIs` owned `sizeCache` in an invariant of its own, which also excluded a frozen message. The three posts said nothing of
+  the caches of the partial reply a context error leaves, which `EtcdServer.Txn` sizes for its warning.
+- **Evidence.** `ProtoSizeFootprint.lean` (that note): one program returns 7 by the axiom and 3 over the body.
+- **Change.** `putRequestIs`'s invariant is protobuf's (`pbCacheInv`), with the unknown fields read-only: no order with the old one
+  (`Proof/go_etcd_io/etcd/client/v3/PutRequestOld.lean`). The posts gain `txn.respsPartRt` / `txn.txnRespPartRt` on the context-error arm
+  (stronger). `proto.Size`'s axiom and spec are deleted; its callers use the proved size walks.
+- **Decision.** coordinator-E, #91 7983322343 and 7984056758, on `notes/axiom-review/putrequest-cacheinv.md`; the trust rows and the
+  `cachedsize` uses 7987147791, the rows' final fingerprints 7988735202.
+
 ## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
 
 - **Spec.** `snap.Snapshotter.DBFilePath.spec`.
@@ -66515,6 +66545,7 @@ No workload, trusted specification or registration changed.
   it (none of the axioms does), 29 of them the cache's, whose contract on the KV it would strengthen.
 - **Decision.** The `GetOk` row, (1): OK coordinator-E, #101 7985756988. The example workloads' own exclusions are not
   part of it.
+
 ### 2026-12-23, #102 item 2, restoring the copied bytes
 
 SnapshotCopyLinked proves the file operations in copyAndVerifyDB under
@@ -66572,6 +66603,21 @@ server sends now consume the stream with this stronger sender condition.
 
 No registration or workload changed. The translated function adds one
 FuncUnfold field to etcdserverpb.Assumptions.
+
+### 2026-12-23, #102 item 2, maintenance snapshot authorization
+
+SnapshotAuthLinked uses the context available on an intercepted server
+stream. Its admin check needs Done and the token from incoming metadata.
+It retains the complete verdict and returns the read resource on either
+path. A denied request returns the translated gRPC error without calling
+the inner service. An allowed request passes the stream, request payment
+and original service resources to the inner Snapshot method.
+
+The theorem assumes an inner service and the ability to borrow the read
+resource from its reusable state. It proves the same service predicate
+for the wrapper, which implements MaintenanceServer. The translated
+inner method, registration and workload are separate work.
+
 ### 2026-12-23, #102 item 2, the snapshot reader
 
 PipeReadLeafLinked gives the reader the concrete pointer and Error
@@ -66584,6 +66630,41 @@ SnapshotErrorsLinked derives the two pointer comparisons used by
 Maintenance.Snapshot and the input to togRPCError on a read failure.
 The contract still allows short reads. No statement about eventual
 progress of either goroutine, registration or trusted change is needed.
+
+### 2026-12-23, #102 item 2, deleting the sole member during iteration
+
+TrimMembershipFromBackend deletes the key under its cursor. The general
+ForEach contract requires an unchanged transaction. For the one-voter
+backup the pinned implementation can be proved directly. The committed
+bucket has at most one entry by the locked session's tracking invariant.
+Its root cannot be a branch. After the sole deletion the cursor can still
+see a page with one entry or the materialized node with none. Next returns
+two nil slices in both cases. The new proof consumes that cursor.
+
+Both UnsafeDelete layers now have a variant retaining bucket generations.
+The old results follow by hiding the generations. The specialized
+UnsafeForEach proof lends the whole batch lock to the visitor and takes
+it back with the deletion reflected. The transaction protects the key
+bytes for the logging call after deletion. For an empty removed-members
+bucket the ordinary contract suffices.
+
+TrimSessionLinked proves the resources for the lock and deferred unlock
+under these membership assumptions. The general API, workloads and
+trusted declarations are unchanged. The schema method itself is separate.
+
+### 2026-12-23 — Backup membership trim for one voter (#102 item 2)
+
+The translated schema method now has a linked proof in
+`TrimMembershipLinked`. It starts with one ID in members and none in
+members_removed. The callback deletes the member, parses the original
+key and logs the ID while the transaction still owns the bytes. The
+second visitor never runs. The deferred unlock returns the open backend
+share and both empty membership buckets. This is a statement about the
+batch view. It does not claim that the batch has already reached disk.
+
+The proof uses the existing API for locking outside apply. It neither
+requires nor establishes safe iteration after arbitrary cursor mutation
+on a multi-member bucket. No backup workload or SCW changes here.
 
 ### 2026-12-23 — Restore checksum input (#102 item 2)
 
@@ -66600,3 +66681,33 @@ bbolt file predicate. Write and Sum remain explicit hypotheses. Neither
 the hash implementation nor a claim about collisions enters the proof.
 This does not prove that the initial read of the trailer returned all
 32 bytes. That read can be short.
+
+### 2026-12-23, #102 item 2, passing the snapshot prefix to the pipe reader
+
+SnapshotEndLinked tracks each received frame through save. The transport
+can return a stream error that looks like EOF. Only its normal EOF branch
+supplies evidence that the server closed the stream at that exact prefix.
+
+SnapshotPublishLinked passes the history of successful saves through the
+pipe close error. It ties the receipt to the fresh pipe before forking.
+An error during save cannot create an EOF receipt. The reader can recover
+the exact saved bytes without joining the goroutine. A complete restore
+still requires evidence of the trailer. The generated client loop and
+the workload are separate work. No trust change.
+
+### 2026-12-23, #102 item 2, backend lookup and restore trailer
+
+SnapshotAccessLinked instantiates the two lookups with EtcdServer.Backend.
+A named reader and a share of the current backend identify the same
+database across calls. The share also identifies the write budget that
+can pay for one forced commit. The metadata reader follows from the
+published backend facts. The admin check can borrow its reader from
+srvRdCall. Access can be borrowed while holding srvBeOwn. This leaves
+open how a concurrent handler obtains its own share during replacement.
+
+SnapshotTrailerLinked proves the buffer contents and new offset for
+the single read into a fresh checksum buffer. The file model permits a
+successful short read. The bytes after the prefix stay zero, so agreement
+with the expected digest then requires the omitted bytes to be zero.
+Neither the checksum implementation nor comparison is assumed correct
+by these lemmas. No registration, workload or trusted change.

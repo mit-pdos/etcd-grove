@@ -37,7 +37,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-! ## The entries are monotone in their replies -/
 
 theorem etcdUserAddSpecV_mono (Γ : DistView) :
-    postMonoMd (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) (etcdUserAddSpecV (GF := GF) Γ) := by
+    postMonoMd (Req := pbAuthUserAddRequestU) (Rep := pbAuthUserAddResponse) (etcdUserAddSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserAddSpecV
   iintro ⟨⟨%Q, %L₀, %U, Hl, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
@@ -53,7 +53,7 @@ theorem etcdUserAddSpecV_mono (Γ : DistView) :
     iexact Hk
 
 theorem etcdUserGrantRoleSpecV_mono (Γ : DistView) :
-    postMonoMd (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse)
+    postMonoMd (Req := pbAuthUserGrantRoleRequestU) (Rep := pbAuthUserGrantRoleResponse)
       (etcdUserGrantRoleSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserGrantRoleSpecV
@@ -70,7 +70,7 @@ theorem etcdUserGrantRoleSpecV_mono (Γ : DistView) :
     iexact Hk
 
 theorem etcdRoleAddSpecV_mono (Γ : DistView) :
-    postMonoMd (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) (etcdRoleAddSpecV (GF := GF) Γ) := by
+    postMonoMd (Req := pbAuthRoleAddRequestU) (Rep := pbAuthRoleAddResponse) (etcdRoleAddSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleAddSpecV
   iintro ⟨⟨%Q, %L₀, %U, Hl, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
@@ -86,7 +86,7 @@ theorem etcdRoleAddSpecV_mono (Γ : DistView) :
     iexact Hk
 
 theorem etcdRoleGrantPermissionSpecV_mono (Γ : DistView) :
-    postMonoMd (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse)
+    postMonoMd (Req := pbAuthRoleGrantPermissionRequestU) (Rep := pbAuthRoleGrantPermissionResponse)
       (etcdRoleGrantPermissionSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleGrantPermissionSpecV
@@ -103,7 +103,7 @@ theorem etcdRoleGrantPermissionSpecV_mono (Γ : DistView) :
     iexact Hk
 
 theorem etcdAuthEnableSpecV_mono (Γ : DistView) :
-    postMonoMd (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) (etcdAuthEnableSpecV (GF := GF) Γ) := by
+    postMonoMd (Req := pbAuthEnableRequestU) (Rep := pbAuthEnableResponse) (etcdAuthEnableSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdAuthEnableSpecV
   iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩

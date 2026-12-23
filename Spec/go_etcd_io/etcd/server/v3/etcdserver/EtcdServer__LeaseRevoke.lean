@@ -38,7 +38,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 auth-lease S3b, 2026-11-15: until then auth off), at a context, with the request path's resources
 (`LeaseGrant`'s: the server's request-side facts, the auth store's contract `srvAuthAt` for
 `requireAuthInfo`, the leader-timeout reader, the backend reader `E.RD`, the id generator's
-credits), the decoded request (`leaseRevokeReqRO`: not `null`, its `ID` read-only) and the
+credits), the decoded request (`leaseRevokeReqRO`: the codec's frozen message of its `ID`) and the
 revocation's permit (`leaseRevokePermitM`: off, the client's update; on, the client's update, told its grant under
 the binding of the header to the context): on `nil`, the server's response (`leaseRevokedResp`: its
 header at a revision the store has reached, the revocation's commit applied), the caller

@@ -50,11 +50,11 @@ theorem Auth_AuthEnable_dist.wp_proofO (wp_AuthEnable : authClient.AuthEnable.sp
   · iframe Hlt Hobj Hom Hctx Hce
     (try iframe Pc)
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse)
+    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthEnableRequestU) (Rep := pbAuthEnableResponse)
         go!"/etcdserverpb.Auth/AuthEnable" Γ hauth (fun _ => etcdAuthEnableSpecV (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
-    iapply (adminPre_of_au (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) Γ conn (principalOf cfg) om ms
+    iapply (adminPre_of_au (Req := pbAuthEnableRequestU) (Rep := pbAuthEnableResponse) Γ conn (principalOf cfg) om ms
       (etcdAuthEnableSpecV (GF := GF) Γ) (etcdAuthEnableSpecV_mono Γ) ()
       (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthEnable Q L₀))
       (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthEnable Q L₀))

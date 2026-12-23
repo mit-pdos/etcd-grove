@@ -148,13 +148,13 @@ def roleOutDX (r : Loc) (m : backend.BktData) (name : GoString) (dR : GoString �
   | none => iprop(⌜r = null⌝)
   | some _ => iprop(auth.ownRoleX r (dR name))
 
-theorem userOutDX_persist (u : Loc) (m : backend.BktData) (name : GoString)
+theorem userOutDX_persist (E : CoPset) (u : Loc) (m : backend.BktData) (name : GoString)
     (dU : GoString → auth.UserRec) :
-    userOutDX (GF := GF) u m name dU ⊢ |==> userOutD u m name dU := by
+    userOutDX (GF := GF) u m name dU ⊢ |={E}=> userOutD u m name dU := by
   unfold userOutDX userOutD
   cases m.lookup name with
   | none => iintro H; imodintro; iexact H
-  | some v => iintro Hu; iapply auth.ownUserX_persist u (dU name) $$ Hu
+  | some v => iintro Hu; iapply auth.ownUserX_persist E u (dU name) $$ Hu
 
 theorem roleOutDX_persist (E : CoPset) (r : Loc) (m : backend.BktData) (name : GoString)
     (dR : GoString → auth.RoleRec) :

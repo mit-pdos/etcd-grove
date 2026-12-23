@@ -31,11 +31,10 @@ imports, `Code/go_etcd_io/etcd/api/v3/etcdserverpb.lean:267`):
   107 sites in `etcdserverpb`, 2 in `authpb`, 3 in `membershippb`, 2 in `mvccpb`). (The third message, `"cannot
   parse invalid wire-format data"`, is `PbModelUnmarshal`'s, not reached here.) So every error is a fresh
   `*pbcodec.Error` with one of two messages.
-- The size mismatch is excluded as before (`Spec/.../proto/MarshalIRR.lean`, "What the precondition owns" and
-  F2): `modelMarshal` computes the sizes (`PbModelSize(false)`, which stores every level's size cache) and then
-  appends with the cached sizes, so a mismatch needs a write of the content (owned read-only by the
-  precondition) or of a size cache to a value other than the content's size (a concurrent `Marshal`/`Size`
-  stores the same value). The invalid-UTF-8 error is returned exactly when a proto3 string field of the
+- The size mismatch is excluded: `modelMarshal` computes the sizes (`PbModelSize(false)`, which stores every
+  level's size cache) and then appends with the cached sizes, so a mismatch needs a write of the content (owned
+  read-only by the precondition) or of a size cache to another value than the content's size (excluded by protobuf's
+  invariant, `pbCacheInv`, which the frozen message holds at every level). The invalid-UTF-8 error is returned exactly when a proto3 string field of the
   request is not valid UTF-8 (`apply.irrUtf8Ok`), as before.
 
 **The context variables** (what `notCtxTree` needs of the error, besides its methods): the error is not the
@@ -44,6 +43,17 @@ value of `context.Canceled` (an `errors.New` `*errorString`, go1.27.3 `src/conte
 initializer, before any call, and kept for good (`↦□`), and neither is of type `*pbcodec.Error` (the error is
 allocated by this call in any case). The statement before the narrowing claimed this already, inside
 `notCtxTree` (`errors.Is` against both answers `false`).
+
+**Known false at 2^48 bytes and more** (interim, #91; to be repaired by the landing that proves this statement from
+the translated body): the statement has no premise on the size, and `Marshal` of a request whose encoding takes 2^48
+bytes or more panics (`makeslice`; Go test `examples/axiomcx/marshaluserbig`, which
+shows the same gap of `proto.MarshalUser` and `proto.MarshalRole`). Below it, the premise is the translated body's (`proto.MarshalPb.wp_proof` at
+`pbIrrC`): the codec's frozen message, hidden cells included. Until 2026-12-23 it was
+`apply.internalRaftRequestFullIs`, and the statement was false for two reasons that premise allowed: it owns neither
+`state` nor `sizeCache`, which `Marshal` writes; and it holds the unknown fields at any bytes, so they could encode a
+field the message declares (at a wire type its decoder takes), and `Marshal`'s bytes would decode to another request
+than the post says (`notes/axiom-review/request-unknown-known-field.md`, Go test
+`examples/axiomcx/unknownknownfield`). The frozen message has `ufWire` at every level, which excludes it.
 
 The axiom claims no method of any value: its post has the error's dynamic type, a points-to and the two
 inequalities only.
@@ -78,10 +88,9 @@ abbrev proto.utf8ErrMsg : GoString := go!"string field contains invalid UTF-8"
 /-- See the file header: `proto.MarshalIRR.spec` whose error arm is a fresh `*pbcodec.Error` holding
 `proto.utf8ErrMsg`, kept for good, that is neither context variable's value. -/
 abbrev proto.MarshalIRR.coreSpec : Prop :=
-  ∀ (p : Loc) (rq : apply.IRRModel),
-  apply.irrDepthOk rq →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      apply.internalRaftRequestFullIs p rq }}
+  ∀ (p : Loc) (c : EtcdPb.IrrC) (rq : apply.IRRModel),
+  apply.irrRepr c → apply.irrOfC c = rq → apply.irrDepthOk rq →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ EtcdPb.irrRoC p c }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);

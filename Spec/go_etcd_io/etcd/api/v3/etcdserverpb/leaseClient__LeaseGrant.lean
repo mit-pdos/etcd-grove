@@ -5,6 +5,7 @@ generated Lease stub; item 1, the client lease). Lean-first (no Rocq counterpart
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvLease
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -32,7 +33,7 @@ request has no unknown fields (a struct literal; 2026-10-30, the wire model's bo
 retried. -/
 abbrev leaseClient.LeaseGrant.spec : Prop :=
   ∀ (lc conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse)
     (Φ : LeaseGrantRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.LeaseGrantRequest) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (leaseStubAt lc conn ∗

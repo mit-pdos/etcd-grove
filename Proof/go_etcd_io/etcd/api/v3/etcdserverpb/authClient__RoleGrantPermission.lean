@@ -11,6 +11,7 @@ public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceU
 
 @[expose] public section
 
@@ -52,7 +53,7 @@ theorem etcdserverpb.authClient.RoleGrantPermission.wp_proof
   have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/RoleGrantPermission" pbAuthRoleGrantPermissionRequestT pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionRequestT_reg pbAuthRoleGrantPermissionResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionResponseT] at hI
-  rw [show (pbAuthRoleGrantPermissionRequest (GF := GF)).ty = etcdserverpb.AuthRoleGrantPermissionRequest.ty from rfl,
+  rw [show (pbAuthRoleGrantPermissionRequestU (GF := GF)).ty = etcdserverpb.AuthRoleGrantPermissionRequest.ty from rfl,
     show (pbAuthRoleGrantPermissionResponse (GF := GF)).ty = etcdserverpb.AuthRoleGrantPermissionResponse.ty from rfl] at hI
   ihave Hpre' := adminReqPre_scalar_app (GF := GF) [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']

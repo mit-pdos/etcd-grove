@@ -397,10 +397,107 @@ theorem txnReqDecSt_any (l : Loc) (t : TxnReqC) : txnReqDecSt (GF := GF) l t ⊢
   rw [txnReqDecSt_eq]; unfold txnReqAny
   iintro ⟨%v, Hl, -⟩; iexists v; iexact Hl
 
+/-! ### Empty `Key` and `RangeEnd` fields are `nil`
+
+protobuf-go decodes an empty `bytes` field as `nil`, at every level of a transaction
+(`examples/axiomcx/reqsizecache/rangeend_test.go`). etcd reads a `RangeEnd` that is empty and not `nil` as "every key
+from this one" (`txn.rangeEndOf`), so a server needs it of the requests it decoded. -/
+
+mutual
+/-- **Every empty `Key` and `RangeEnd` below the `*RequestOp` `l` is a `nil` slice** (persistent). -/
+def reqOpBytesNil (l : Loc) : ReqOpC → IProp GF
+  | ⟨o, _⟩ => iprop(∃ iv : GoInterface, l.[etcdserverpb.RequestOp, go!"Request"] ↦□ iv ∗ reqOpUBytesNil iv o)
+/-- The member's (a put's `Key` and `Value` are not covered: nothing reads whether they are `nil`). -/
+def reqOpUBytesNil (iv : GoInterface) : Option ReqOpU → IProp GF
+  | none => iprop(True)
+  | some (.range r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyR #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦□ q ∗ rangeReqBytesNil q r)
+  | some (.put _) => iprop(True)
+  | some (.delRange r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyD #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.RequestOp_RequestDeleteRange, go!"RequestDeleteRange"] ↦□ q ∗ delRangeReqBytesNil q r)
+  | some (.txn t) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk reqOpTyT #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.RequestOp_RequestTxn, go!"RequestTxn"] ↦□ q ∗ txnReqBytesNil q t)
+/-- **Every empty `Key` and `RangeEnd` of the comparisons and operations of the `*TxnRequest` `l`, at every depth, is
+a `nil` slice** (persistent). -/
+def txnReqBytesNil (l : Loc) : TxnReqC → IProp GF
+  | .mk cs ss fs _ => iprop(
+      (∃ (s1 : GoSlice) (ps1 : List Loc),
+        l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 ∗ s1 ↦*□ ps1 ∗ ([∗list] q;c ∈ ps1;cs, cmpBytesNil q c)) ∗
+      (∃ (s2 : GoSlice) (ps2 : List Loc),
+        l.[etcdserverpb.TxnRequest, go!"Success"] ↦□ s2 ∗ s2 ↦*□ ps2 ∗ reqOpsBytesNil ps2 ss) ∗
+      (∃ (s3 : GoSlice) (ps3 : List Loc),
+        l.[etcdserverpb.TxnRequest, go!"Failure"] ↦□ s3 ∗ s3 ↦*□ ps3 ∗ reqOpsBytesNil ps3 fs))
+/-- Each operation's. -/
+def reqOpsBytesNil : List Loc → List ReqOpC → IProp GF
+  | [], [] => iprop(True)
+  | q :: qs, c :: cs => iprop(reqOpBytesNil q c ∗ reqOpsBytesNil qs cs)
+  | _, _ => iprop(False)
+end
+
+mutual
+theorem reqOpBytesNil_pers (l : Loc) : ∀ c : ReqOpC, Persistent (reqOpBytesNil (GF := GF) l c)
+  | ⟨o, _⟩ => by
+    have := fun iv => reqOpUBytesNil_pers iv o
+    simp only [reqOpBytesNil]; infer_instance
+theorem reqOpUBytesNil_pers (iv : GoInterface) : ∀ o : Option ReqOpU, Persistent (reqOpUBytesNil (GF := GF) iv o)
+  | none => by simp only [reqOpUBytesNil]; infer_instance
+  | some (.range _) => by simp only [reqOpUBytesNil]; infer_instance
+  | some (.put _) => by simp only [reqOpUBytesNil]; infer_instance
+  | some (.delRange _) => by simp only [reqOpUBytesNil]; infer_instance
+  | some (.txn t) => by
+    have := fun q => txnReqBytesNil_pers q t
+    simp only [reqOpUBytesNil]; infer_instance
+theorem txnReqBytesNil_pers (l : Loc) : ∀ t : TxnReqC, Persistent (txnReqBytesNil (GF := GF) l t)
+  | .mk _ ss fs _ => by
+    have := fun ps => reqOpsBytesNil_pers ps ss
+    have := fun ps => reqOpsBytesNil_pers ps fs
+    simp only [txnReqBytesNil]; infer_instance
+theorem reqOpsBytesNil_pers : ∀ (ps : List Loc) (cs : List ReqOpC), Persistent (reqOpsBytesNil (GF := GF) ps cs)
+  | [], [] => by simp only [reqOpsBytesNil]; infer_instance
+  | q :: qs, c :: cs => by
+    have := reqOpBytesNil_pers q c
+    have := reqOpsBytesNil_pers qs cs
+    simp only [reqOpsBytesNil]; infer_instance
+  | [], _ :: _ => by simp only [reqOpsBytesNil]; infer_instance
+  | _ :: _, [] => by simp only [reqOpsBytesNil]; infer_instance
+end
+
+instance reqOpBytesNil_persistent (l : Loc) (c : ReqOpC) :
+    Persistent (reqOpBytesNil (GF := GF) l c) := reqOpBytesNil_pers l c
+instance reqOpsBytesNil_persistent (ps : List Loc) (cs : List ReqOpC) :
+    Persistent (reqOpsBytesNil (GF := GF) ps cs) := reqOpsBytesNil_pers ps cs
+instance reqOpUBytesNil_persistent (iv : GoInterface) (o : Option ReqOpU) :
+    Persistent (reqOpUBytesNil (GF := GF) iv o) := reqOpUBytesNil_pers iv o
+instance txnReqBytesNil_persistent (l : Loc) (t : TxnReqC) :
+    Persistent (txnReqBytesNil (GF := GF) l t) := txnReqBytesNil_pers l t
+
+theorem txnReqBytesNil_eq (l : Loc) (t : TxnReqC) :
+    txnReqBytesNil (GF := GF) l t = iprop(
+      (∃ (s1 : GoSlice) (ps1 : List Loc), l.[etcdserverpb.TxnRequest, go!"Compare"] ↦□ s1 ∗ s1 ↦*□ ps1 ∗
+        ([∗list] q;c ∈ ps1;t.compare, cmpBytesNil q c)) ∗
+      (∃ (s2 : GoSlice) (ps2 : List Loc), l.[etcdserverpb.TxnRequest, go!"Success"] ↦□ s2 ∗ s2 ↦*□ ps2 ∗
+        reqOpsBytesNil ps2 t.success) ∗
+      (∃ (s3 : GoSlice) (ps3 : List Loc), l.[etcdserverpb.TxnRequest, go!"Failure"] ↦□ s3 ∗ s3 ↦*□ ps3 ∗
+        reqOpsBytesNil ps3 t.failure)) := by
+  rcases t with ⟨cs, ss, fs, uf⟩; rfl
+
+/-- **The decoded `*TxnRequest` holding `t`** (`PbModelC`'s `decC`): the owned object, its elements frozen and their
+empty `Key` and `RangeEnd` fields `nil` at every depth. -/
+def txnReqDecC (l : Loc) (t : TxnReqC) : IProp GF :=
+  iprop(∃ (sc : w32) (s1 s2 s3 : GoSlice) (ps1 ps2 ps3 : List Loc), txnReqOwnP l t sc s1 s2 s3 ps1 ps2 ps3 ∗
+    ([∗list] q;c ∈ ps1;t.compare, cmpBytesNil q c) ∗ reqOpsBytesNil ps2 t.success ∗ reqOpsBytesNil ps3 t.failure)
+
+/-- **The decoded object is owned** (`PbOwnedOk`'s first law, by `pbOwned_dec_of_ent`). -/
+theorem txnReqDecC_own (l : Loc) (t : TxnReqC) : txnReqDecC (GF := GF) l t ⊢ txnReqOwnC l t := by
+  unfold txnReqDecC txnReqOwnC
+  iintro ⟨%sc, %s1, %s2, %s3, %ps1, %ps2, %ps3, H, -⟩
+  iexists sc, s1, s2, s3, ps1, ps2, ps3
+  iexact H
+
 /-! ### Frozen at the end -/
 
-theorem cmpsDec_freeze (ps : List Loc) (E : CoPset) : ∀ cs : List CmpC, (∀ c ∈ cs, ufWire cmpSchema c.uf) →
-    ([∗list] p;c ∈ ps;cs, cmpDecSt (GF := GF) p c) ⊢ |={E}=> [∗list] p;c ∈ ps;cs, cmpRoC p c := by
+theorem cmpsDec_freezeNil (ps : List Loc) (E : CoPset) : ∀ cs : List CmpC, (∀ c ∈ cs, ufWire cmpSchema c.uf) →
+    ([∗list] p;c ∈ ps;cs, cmpDecSt (GF := GF) p c) ⊢ |={E}=> ([∗list] p;c ∈ ps;cs, cmpRoC p c) ∗ [∗list] p;c ∈ ps;cs, cmpBytesNil p c := by
   induction ps with
   | nil =>
     intro cs _
@@ -408,36 +505,44 @@ theorem cmpsDec_freeze (ps : List Loc) (E : CoPset) : ∀ cs : List CmpC, (∀ c
     ihave %h := BigSepL2.bigSepL2_nil_inv_left $$ H
     subst h
     imodintro
-    iapply BigSepL2.bigSepL2_nil.2; itrivial
+    isplitl
+    · iapply BigSepL2.bigSepL2_nil.2; itrivial
+    · iapply BigSepL2.bigSepL2_nil.2; itrivial
   | cons p ps ih =>
     intro cs hu
     iintro H
     icases BigSepL2.bigSepL2_cons_inv_left.1 $$ H with ⟨%c, %cs', %e, H1, Hs⟩
     subst e
-    imod (cmpDecSt_freeze p c (hu c (List.mem_cons_self ..)) E) $$ H1 with H1
-    imod (ih cs' (fun c' hc' => hu c' (List.mem_cons_of_mem _ hc'))) $$ Hs with Hs
+    imod (cmpDecSt_freezeNil p c (hu c (List.mem_cons_self ..)) E) $$ H1 with ⟨H1, #N1⟩
+    imod (ih cs' (fun c' hc' => hu c' (List.mem_cons_of_mem _ hc'))) $$ Hs with ⟨Hs, #Ns⟩
     imodintro
-    iapply BigSepL2.bigSepL2_cons.2
-    iframe
+    isplitl
+    · iapply BigSepL2.bigSepL2_cons.2
+      isplitl [H1]
+      · iexact H1
+      · iexact Hs
+    · iapply BigSepL2.bigSepL2_cons.2
+      iframe N1 Ns
 
 theorem reqOpsUfOk_cons {c : ReqOpC} {cs : List ReqOpC} (h : ∀ x ∈ c :: cs, reqOpUfOk x) :
     reqOpUfOk c ∧ ∀ x ∈ cs, reqOpUfOk x :=
   ⟨h c (List.mem_cons_self ..), fun x hx => h x (List.mem_cons_of_mem _ hx)⟩
 
 mutual
-/-- **A decoded `RequestOp`, frozen** (its unknown fields valid at every level; by structural recursion). -/
-theorem reqOpDecSt_freezeRo (l : Loc) (E : CoPset) : ∀ c : ReqOpC, reqOpUfOk c →
-    reqOpDecSt (GF := GF) l c ⊢ |={E}=> reqOpRoC l c
+/-- **A decoded `RequestOp`, frozen**, its empty `Key` and `RangeEnd` fields `nil` (its unknown fields valid at every level; by
+structural recursion). -/
+theorem reqOpDecSt_freezeNil (l : Loc) (E : CoPset) : ∀ c : ReqOpC, reqOpUfOk c →
+    reqOpDecSt (GF := GF) l c ⊢ |={E}=> reqOpRoC l c ∗ reqOpBytesNil l c
   | ⟨o, uf⟩, hu => by
     have hu' := (reqOpUfOk_iff ⟨o, uf⟩).1 hu
-    simp only [reqOpDecSt, reqOpRoC]
+    simp only [reqOpDecSt, reqOpRoC, reqOpBytesNil]
     iintro ⟨%v, Hl, HO, HUs, -⟩
     icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
     rcases v with ⟨st, rq, us, sc⟩
     simp only
     iStructNamed Hl
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Request with #H1
-    imod (reqOpUDec_freezeRo rq E o hu'.2) $$ HO with #HO
+    imod (reqOpUDec_freezeNil rq E o hu'.2) $$ HO with ⟨#HO, #NO⟩
     imod pbMsg_alloc etcdserverpb.RequestOp l st sc us uf E
       (by show ufWire (pbSchemaOf etcdserverpb.RequestOp.ty) uf
           rw [pbSchemaOf_reqOp]; exact ufWire_nilSchema hu'.1) $$ [state sizeCache unknownFields HUs]
@@ -445,49 +550,65 @@ theorem reqOpDecSt_freezeRo (l : Loc) (E : CoPset) : ∀ c : ReqOpC, reqOpUfOk c
     · iframe
     imodintro
     isplitr
-    · ipureintro; exact Hl0
-    isplitr
-    · iexists rq; iframe H1 HO
-    iframe Hpb
-    ipureintro; exact hu'.1
+    · isplitr
+      · ipureintro; exact Hl0
+      isplitr
+      · iexists rq; iframe H1 HO
+      iframe Hpb
+      ipureintro; exact hu'.1
+    · iexists rq; iframe H1 NO
 /-- The member, frozen. -/
-theorem reqOpUDec_freezeRo (iv : GoInterface) (E : CoPset) : ∀ o : Option ReqOpU, reqOpUUfOk o →
-    reqOpUDec (GF := GF) iv o ⊢ |={E}=> reqOpURo iv o
-  | none, _ => by simp only [reqOpUDec, reqOpURo]; iintro H; imodintro; iexact H
+theorem reqOpUDec_freezeNil (iv : GoInterface) (E : CoPset) : ∀ o : Option ReqOpU, reqOpUUfOk o →
+    reqOpUDec (GF := GF) iv o ⊢ |={E}=> reqOpURo iv o ∗ reqOpUBytesNil iv o
+  | none, _ => by
+    simp only [reqOpUDec, reqOpURo, reqOpUBytesNil]
+    iintro %h
+    imodintro
+    isplitl
+    · ipureintro; exact h
+    · itrivial
   | some (.range r), hu => by
-    simp only [reqOpUDec, reqOpURo]
+    simp only [reqOpUDec, reqOpURo, reqOpUBytesNil]
     iintro ⟨%w, %q, %h, HW, HQ⟩
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
-    imod (rangeReqDecSt_freeze q r ((reqOpUUfOk_range r).1 hu) E) $$ HQ with #HQ
+    imod (rangeReqDecSt_freezeNil q r ((reqOpUUfOk_range r).1 hu) E) $$ HQ with ⟨#HQ, #NQ⟩
     imodintro
-    iexists w, q; iframe HW HQ; ipureintro; exact h
+    isplitr
+    · iexists w, q; iframe HW HQ; ipureintro; exact h
+    · iexists w, q; iframe HW NQ; ipureintro; exact h
   | some (.put r), hu => by
-    simp only [reqOpUDec, reqOpURo]
+    simp only [reqOpUDec, reqOpURo, reqOpUBytesNil]
     iintro ⟨%w, %q, %h, HW, HQ⟩
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
     imod (putReqDecSt_freeze q r ((reqOpUUfOk_put r).1 hu) E) $$ HQ with #HQ
     imodintro
-    iexists w, q; iframe HW HQ; ipureintro; exact h
+    isplitr
+    · iexists w, q; iframe HW HQ; ipureintro; exact h
+    · itrivial
   | some (.delRange r), hu => by
-    simp only [reqOpUDec, reqOpURo]
+    simp only [reqOpUDec, reqOpURo, reqOpUBytesNil]
     iintro ⟨%w, %q, %h, HW, HQ⟩
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
-    imod (delRangeReqDecSt_freeze q r ((reqOpUUfOk_delRange r).1 hu) E) $$ HQ with #HQ
+    imod (delRangeReqDecSt_freezeNil q r ((reqOpUUfOk_delRange r).1 hu) E) $$ HQ with ⟨#HQ, #NQ⟩
     imodintro
-    iexists w, q; iframe HW HQ; ipureintro; exact h
+    isplitr
+    · iexists w, q; iframe HW HQ; ipureintro; exact h
+    · iexists w, q; iframe HW NQ; ipureintro; exact h
   | some (.txn t), hu => by
-    simp only [reqOpUDec, reqOpURo]
+    simp only [reqOpUDec, reqOpURo, reqOpUBytesNil]
     iintro ⟨%w, %q, %h, HW, HQ⟩
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
-    imod (txnReqDecSt_freezeRo q E t ((reqOpUUfOk_txn t).1 hu)) $$ HQ with #HQ
+    imod (txnReqDecSt_freezeNil q E t ((reqOpUUfOk_txn t).1 hu)) $$ HQ with ⟨#HQ, #NQ⟩
     imodintro
-    iexists w, q; iframe HW HQ; ipureintro; exact h
+    isplitr
+    · iexists w, q; iframe HW HQ; ipureintro; exact h
+    · iexists w, q; iframe HW NQ; ipureintro; exact h
 /-- **A decoded `TxnRequest`, frozen.** -/
-theorem txnReqDecSt_freezeRo (l : Loc) (E : CoPset) : ∀ t : TxnReqC, txnReqUfOk t →
-    txnReqDecSt (GF := GF) l t ⊢ |={E}=> txnReqRoC l t
+theorem txnReqDecSt_freezeNil (l : Loc) (E : CoPset) : ∀ t : TxnReqC, txnReqUfOk t →
+    txnReqDecSt (GF := GF) l t ⊢ |={E}=> txnReqRoC l t ∗ txnReqBytesNil l t
   | .mk cs ss fs uf, hu => by
     have hu' := (txnReqUfOk_iff (.mk cs ss fs uf)).1 hu
-    simp only [txnReqDecSt, txnReqRoC]
+    simp only [txnReqDecSt, txnReqRoC, txnReqBytesNil]
     iintro ⟨%v, Hl, ⟨%ps1, HS1, -, H1s⟩, ⟨%ps2, HS2, -, H2s⟩, ⟨%ps3, HS3, -, H3s⟩, HUs, -⟩
     icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
     rcases v with ⟨st, sl1, sl2, sl3, us, sc⟩
@@ -499,9 +620,9 @@ theorem txnReqDecSt_freezeRo (l : Loc) (E : CoPset) : ∀ t : TxnReqC, txnReqUfO
     imod ownSlice_persist _ _ _ $$ HS1 with #HS1
     imod ownSlice_persist _ _ _ $$ HS2 with #HS2
     imod ownSlice_persist _ _ _ $$ HS3 with #HS3
-    imod (cmpsDec_freeze ps1 E cs hu'.2.1) $$ H1s with #H1s
-    imod (reqOpsDec_freezeRo ps2 E ss hu'.2.2.1) $$ H2s with #H2s
-    imod (reqOpsDec_freezeRo ps3 E fs hu'.2.2.2) $$ H3s with #H3s
+    imod (cmpsDec_freezeNil ps1 E cs hu'.2.1) $$ H1s with ⟨#H1s, #N1s⟩
+    imod (reqOpsDec_freezeNil ps2 E ss hu'.2.2.1) $$ H2s with ⟨#H2s, #N2s⟩
+    imod (reqOpsDec_freezeNil ps3 E fs hu'.2.2.2) $$ H3s with ⟨#H3s, #N3s⟩
     imod pbMsg_alloc etcdserverpb.TxnRequest l st sc us uf E
       (by show ufWire (pbSchemaOf etcdserverpb.TxnRequest.ty) uf
           rw [pbSchemaOf_txnReq]; exact ufWire_nilSchema hu'.1) $$ [state sizeCache unknownFields HUs]
@@ -509,28 +630,46 @@ theorem txnReqDecSt_freezeRo (l : Loc) (E : CoPset) : ∀ t : TxnReqC, txnReqUfO
     · iframe
     imodintro
     isplitr
-    · ipureintro; exact Hl0
-    isplitr
     · isplitr
-      · iexists sl1, ps1; iframe F1 HS1 H1s
+      · ipureintro; exact Hl0
       isplitr
-      · iexists sl2, ps2; iframe F2 HS2 H2s
-      · iexists sl3, ps3; iframe F3 HS3 H3s
-    iframe Hpb
-    ipureintro; exact hu'.1
+      · isplitr
+        · iexists sl1, ps1; iframe F1 HS1 H1s
+        isplitr
+        · iexists sl2, ps2; iframe F2 HS2 H2s
+        · iexists sl3, ps3; iframe F3 HS3 H3s
+      iframe Hpb
+      ipureintro; exact hu'.1
+    · isplitr
+      · iexists sl1, ps1; iframe F1 HS1 N1s
+      isplitr
+      · iexists sl2, ps2; iframe F2 HS2 N2s
+      · iexists sl3, ps3; iframe F3 HS3 N3s
 /-- Each decoded element, frozen. -/
-theorem reqOpsDec_freezeRo : ∀ (ps : List Loc) (E : CoPset) (cs : List ReqOpC), (∀ c ∈ cs, reqOpUfOk c) →
-    reqOpsDecSt (GF := GF) ps cs ⊢ |={E}=> reqOpsRoC ps cs
-  | [], _, [], _ => by simp only [reqOpsDecSt, reqOpsRoC]; iintro H; imodintro; iexact H
+theorem reqOpsDec_freezeNil : ∀ (ps : List Loc) (E : CoPset) (cs : List ReqOpC), (∀ c ∈ cs, reqOpUfOk c) →
+    reqOpsDecSt (GF := GF) ps cs ⊢ |={E}=> reqOpsRoC ps cs ∗ reqOpsBytesNil ps cs
+  | [], _, [], _ => by simp only [reqOpsDecSt, reqOpsRoC, reqOpsBytesNil]; iintro -; imodintro; isplitl <;> itrivial
   | q :: qs, E, c :: cs, hu => by
-    simp only [reqOpsDecSt, reqOpsRoC]
+    simp only [reqOpsDecSt, reqOpsRoC, reqOpsBytesNil]
     iintro ⟨A, B⟩
-    imod (reqOpDecSt_freezeRo q E c (reqOpsUfOk_cons hu).1) $$ A with A
-    imod (reqOpsDec_freezeRo qs E cs (reqOpsUfOk_cons hu).2) $$ B with B
-    imodintro; iframe
-  | [], _, _ :: _, _ => by simp only [reqOpsDecSt, reqOpsRoC]; iintro H; imodintro; iexact H
-  | _ :: _, _, [], _ => by simp only [reqOpsDecSt, reqOpsRoC]; iintro H; imodintro; iexact H
+    imod (reqOpDecSt_freezeNil q E c (reqOpsUfOk_cons hu).1) $$ A with ⟨A, #NA⟩
+    imod (reqOpsDec_freezeNil qs E cs (reqOpsUfOk_cons hu).2) $$ B with ⟨B, #NB⟩
+    imodintro
+    isplitl
+    · isplitl [A]
+      · iexact A
+      · iexact B
+    · iframe NA NB
+  | [], _, _ :: _, _ => by simp only [reqOpsDecSt, reqOpsRoC, reqOpsBytesNil]; iintro %h; exact h.elim
+  | _ :: _, _, [], _ => by simp only [reqOpsDecSt, reqOpsRoC, reqOpsBytesNil]; iintro %h; exact h.elim
 end
+
+/-- **A decoded `TxnRequest`, frozen** (`txnReqDecSt_freezeNil` without the `nil` fields). -/
+theorem txnReqDecSt_freezeRo (l : Loc) (E : CoPset) (t : TxnReqC) (hu : txnReqUfOk t) :
+    txnReqDecSt (GF := GF) l t ⊢ |={E}=> txnReqRoC l t := by
+  iintro H
+  imod (txnReqDecSt_freezeNil l E t hu) $$ H with ⟨H, -⟩
+  imodintro; iexact H
 
 /-- **The decoded `RequestOp`, its member frozen**: the owned object. -/
 theorem reqOpDecSt_freeze (l : Loc) (c : ReqOpC) (hu : reqOpUfOk c) (E : CoPset) :
@@ -539,7 +678,7 @@ theorem reqOpDecSt_freeze (l : Loc) (c : ReqOpC) (hu : reqOpUfOk c) (E : CoPset)
   rw [reqOpDecSt_eq]
   unfold reqOpOwnC reqOpOwnP
   iintro ⟨%v, Hl, HO, HUs, -⟩
-  imod (reqOpUDec_freezeRo v.Request' E c.req hu'.2) $$ HO with #HO
+  imod (reqOpUDec_freezeNil v.Request' E c.req hu'.2) $$ HO with ⟨#HO, -⟩
   imodintro
   iexists v.sizeCache', v.Request', v
   iframe Hl HO
@@ -547,18 +686,20 @@ theorem reqOpDecSt_freeze (l : Loc) (c : ReqOpC) (hu : reqOpUfOk c) (E : CoPset)
   · ipureintro; exact ⟨rfl, rfl, hu'.1⟩
   iexists (DFrac.own 1); iexact HUs
 
-/-- **The decoded `TxnRequest`, its elements frozen**: the owned object. -/
-theorem txnReqDecSt_freeze (l : Loc) (t : TxnReqC) (hu : txnReqUfOk t) (E : CoPset) :
-    txnReqDecSt (GF := GF) l t ⊢ |={E}=> txnReqOwnC l t := by
+/-- **The decoded `TxnRequest`, its elements frozen**: the decoded object (`txnReqDecC`). -/
+theorem txnReqDecSt_dec (l : Loc) (t : TxnReqC) (hu : txnReqUfOk t) (E : CoPset) :
+    txnReqDecSt (GF := GF) l t ⊢ |={E}=> txnReqDecC l t := by
   have hu' := (txnReqUfOk_iff t).1 hu
   rw [txnReqDecSt_eq]
-  unfold txnReqOwnC txnReqOwnP
+  unfold txnReqDecC txnReqOwnP
   iintro ⟨%v, Hl, ⟨%ps1, HS1, -, H1s⟩, ⟨%ps2, HS2, -, H2s⟩, ⟨%ps3, HS3, -, H3s⟩, HUs, -⟩
-  imod (cmpsDec_freeze ps1 E t.compare hu'.2.1) $$ H1s with #H1s
-  imod (reqOpsDec_freezeRo ps2 E t.success hu'.2.2.1) $$ H2s with #H2s
-  imod (reqOpsDec_freezeRo ps3 E t.failure hu'.2.2.2) $$ H3s with #H3s
+  imod (cmpsDec_freezeNil ps1 E t.compare hu'.2.1) $$ H1s with ⟨#H1s, #N1s⟩
+  imod (reqOpsDec_freezeNil ps2 E t.success hu'.2.2.1) $$ H2s with ⟨#H2s, #N2s⟩
+  imod (reqOpsDec_freezeNil ps3 E t.failure hu'.2.2.2) $$ H3s with ⟨#H3s, #N3s⟩
   imodintro
-  iexists v.sizeCache', v.Compare', v.Success', v.Failure', ps1, ps2, ps3, v
+  iexists v.sizeCache', v.Compare', v.Success', v.Failure', ps1, ps2, ps3
+  iframe N1s N2s N3s
+  iexists v
   iframe Hl H1s H2s H3s
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hu'.1⟩
@@ -774,7 +915,7 @@ def pbTxnReqM : PbModelC GF where
   wire m bs := txnReqDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnRequest))
-  dec l m := iprop(∃ t, txnReqOwnC l t ∗ ⌜id t = m⌝)
+  dec l m := iprop(∃ t, txnReqDecC l t ∗ ⌜id t = m⌝)
   C := TxnReqC
   roC := txnReqRoC
   roC_persistent _ _ := inferInstance
@@ -788,7 +929,7 @@ def pbTxnReqM : PbModelC GF where
     iintro #H
     ihave %Hu := txnReqRoC_valid l t $$ H
     ipureintro; exact Hu
-  decC := txnReqOwnC
+  decC := txnReqDecC
   decC_dec l t _ := by
     iintro H
     iexists t
@@ -823,7 +964,7 @@ theorem pbReqOpC_marshals (c : ReqOpC) :
 @[simp] theorem pbTxnReqC_roC : (pbTxnReqC (GF := GF)).data.roC = txnReqRoC := rfl
 @[simp] theorem pbTxnReqC_size : (pbTxnReqC (GF := GF)).data.size = txnReqSize := rfl
 @[simp] theorem pbTxnReqC_decC (l : Loc) (t : TxnReqC) :
-    (pbTxnReqC (GF := GF)).data.decC l t = txnReqOwnC l t := rfl
+    (pbTxnReqC (GF := GF)).data.decC l t = txnReqDecC l t := rfl
 @[simp] theorem pbTxnReqC_blank (l : Loc) :
     (pbTxnReqC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.TxnRequest)) := rfl
 theorem pbTxnReqC_ufValid (t : TxnReqC) : (pbTxnReqC (GF := GF)).data.ufValid t ↔ txnReqUfOk t := Iff.rfl

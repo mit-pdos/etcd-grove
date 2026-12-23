@@ -392,7 +392,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
     (hnd : ((regs ++ sregs).map Prod.fst).Nodup) (name : GoString) (ent : GrpcSvcEntry GF)
     (he : etcdKvSvcW (GF := GF) γk wl name = some ent)
     (hrs : name ≠ go!"/etcdserverpb.KV/RangeStream") :
-    □ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse)
+    □ (grpcRunNRMd (Req := pbPutRequestU) (Rep := pbPutResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
@@ -402,17 +402,17 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdRangeSpecV (GF := GF) γk) ∗
-        grpcRunNRMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+        grpcRunNRMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
-        grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse)
+        grpcRunNRMd (Req := pbTxnRequestU) (Rep := pbTxnResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdTxnSpecVLW (GF := GF) γk wl) ∗
-        grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
+        grpcRunNRMd (Req := pbCompactionRequestU) (Rep := pbCompactionResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
@@ -427,7 +427,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbPutRequestT pbPutResponseT
-      pbPutRequest pbPutResponse (client.etcdPutSpecVW (GF := GF) γk wl) rfl rfl pbPutRequestT_reg pbPutResponseT_reg hm hnd)
+      pbPutRequestU pbPutResponse (client.etcdPutSpecVW (GF := GF) γk wl) rfl rfl pbPutRequestT_reg pbPutResponseT_reg hm hnd)
     iintro #⟨#H1, -, -, -, -⟩
     iexact H1
   split at he
@@ -449,7 +449,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbDeleteRangeRequestT pbDeleteRangeResponseT
-      pbDeleteRangeRequest pbDeleteRangeResponse (client.etcdDeleteSpecVW (GF := GF) γk wl) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
+      pbDeleteRangeRequestU pbDeleteRangeResponse (client.etcdDeleteSpecVW (GF := GF) γk wl) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
     iintro #⟨-, -, #H3, -, -⟩
     iexact H3
   split at he
@@ -460,7 +460,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbTxnRequestT pbTxnResponseT
-      pbTxnRequest pbTxnResponse (client.etcdTxnSpecVLW (GF := GF) γk wl) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
+      pbTxnRequestU pbTxnResponse (client.etcdTxnSpecVLW (GF := GF) γk wl) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
     iintro #⟨-, -, -, #H4, -⟩
     iexact H4
   split at he
@@ -471,7 +471,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbCompactionRequestT pbCompactionResponseT
-      pbCompactionRequest pbCompactionResponse (client.etcdCompactSpecV (GF := GF) γk) rfl rfl pbCompactionRequestT_reg pbCompactionResponseT_reg hm hnd)
+      pbCompactionRequestU pbCompactionResponse (client.etcdCompactSpecV (GF := GF) γk) rfl rfl pbCompactionRequestT_reg pbCompactionResponseT_reg hm hnd)
     iintro #⟨-, -, -, -, #H5⟩
     iexact H5
   cases he
@@ -564,8 +564,8 @@ abbrev leasesRun (ql : Loc) (ics : List GoFunc)
 
 /-- The `LeaseGrant` handler's run contract at `S`. -/
 abbrev grantRun (ql : Loc) (ics : List GoFunc)
-    (S : GrpcSpecMd (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse) : IProp GF :=
-  grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+    (S : GrpcSpecMd (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse) : IProp GF :=
+  grpcRunOkMd (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
     (@! go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseGrant_Handler)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) ics S
@@ -601,13 +601,13 @@ theorem grantEnt_served (γl : GName) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
     (X : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF)
-    (S : GrpcSpecMd (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse)
+    (S : GrpcSpecMd (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse)
     (h : ∀ md m Φ Ψe, lease.lessorLb γl 0 ∗ leaseSpecMd (GF := GF) X md m Φ Ψe ⊢ S md m Φ Ψe) :
     lease.lessorLb γl 0 ∗ grantRun ql ics S ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Lease/LeaseGrant"
         (.unary ⟨leaseGrantReqWire, leaseGrantRespWire, leaseSpecMd X, false⟩) :=
   leaseEnt_served ics sics regs sregs _ _ _ pbLeaseGrantRequestT pbLeaseGrantResponseT
-    pbLeaseGrantRequest pbLeaseGrantResponse rfl rfl (lease.lessorLb γl 0) S
+    pbLeaseGrantRequestU pbLeaseGrantResponse rfl rfl (lease.lessorLb γl 0) S
     (leaseSpecMd X) h pbLeaseGrantRequestT_reg pbLeaseGrantResponseT_reg
     (HLr _ (by simp [v3rpc.leaseRegs])) hnd
 
@@ -670,7 +670,7 @@ theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : 
   · subst_vars
     simp only [Option.some.injEq] at he
     subst he
-    refine .trans ?_ (grantEnt_served γl ql ics sics regs sregs HLr hnd _ _ (leaseSpecMd_mono (Rq := pbLeaseGrantRequest) (Rp := pbLeaseGrantResponse) _
+    refine .trans ?_ (grantEnt_served γl ql ics sics regs sregs HLr hnd _ _ (leaseSpecMd_mono (Rq := pbLeaseGrantRequestU) (Rp := pbLeaseGrantResponse) _
       (etcdLeaseGrantSpecV γl γk) (leaseRightPre γk' (etcdLeaseGrantSpec γl))
       (fun m Φ => by
         have h := etcdLeaseGrantSpecV_M (Gg := hG.goose_globalGS) γl γk γk' hk m Φ
