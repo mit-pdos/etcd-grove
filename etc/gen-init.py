@@ -171,6 +171,7 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.mvccfull')
 ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
 # Standalone snapshot library proofs (#102 item 2).
 ROOTS.append('go_etcd_io.etcd.client.v3.snapshot')
+ROOTS.append('go_etcd_io.etcd.etcdutl.v3.snapshot')
 # (#102 item 7, 2026-12-22) the naming packages (`client/v3/naming/endpoints`, `.../resolver`), until a
 # root's program imports them: no package variables, their facts `True` (`Base.lean`)
 ROOTS.append('go_etcd_io.etcd.client.v3.naming.endpoints')
