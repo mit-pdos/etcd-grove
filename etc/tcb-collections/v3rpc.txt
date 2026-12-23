@@ -25,7 +25,7 @@ roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean
 axiom EtcdServer.leaseTimeToLive.implOk 17052778639815427417
 axiom RangeRequest.String.implOk 7743149533547299360
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom context.WithValue.wp_core 8582682164233571869
+axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc_prometheus.NewServerMetrics.implOk 3990489214078996658
@@ -72,7 +72,7 @@ axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134
-axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
+axiom v3rpc.wp_WithTimeout_weak 18035356594131124206
 axiom zap.Stack.implOk 12447925532418123638
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

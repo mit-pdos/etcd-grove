@@ -13,7 +13,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(etcd_lease_served|etcd_kv_lease_served|client_lessor_isEtcdLease_served|client_new_isEtcdLeaseClient_served)$
 axiom RangeRequest.String.implOk 7743149533547299360
-axiom context.WithValue.wp_core 8582682164233571869
+axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
 axiom grpc.ClientConn.NewStream.wp_proof 697380964757931064

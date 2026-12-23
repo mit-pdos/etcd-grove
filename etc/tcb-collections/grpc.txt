@@ -83,8 +83,8 @@ axiom http.HandleFunc_implOk 7926982522468053667
 axiom http.Handle_implOk 14648648351667046320
 axiom http.NewRequest_implOk 889654772576885664
 axiom http.NewServeMux_implOk 8739743485400657601
-axiom http.ReadAll_any_okP 16867656804290867841
-axiom http.ReadAll_ok 18092042108982818835
+axiom http.ReadAll_any_okP 4620902222351305331
+axiom http.ReadAll_ok 9171777479919262253
 axiom http.ReadAll_resp_okP 12122850642384671945
 axiom http.ReqBodyClose_implOk 6446079017531355866
 axiom http.ReqContext_implOk 18148499320047858108
