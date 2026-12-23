@@ -113,6 +113,31 @@ func TestStringTxn(t *testing.T) {
 	mustReturn(t, "malformed in a value compare", func() { _ = pb.NewLoggableTxnRequest(val).String() })
 }
 
+// What `txnRequestIs0` allows and `txnRequestIs` does not (coordinator-E, #102 8005980626): a put that sets IgnoreLease and
+// names a lease, which `checkPutRequest` refuses (v3rpc/key.go, ErrGRPCLeaseProvided) inside the handler the log interceptor
+// wraps, so that the refused request is still logged.
+func TestStringIgnoreLease(t *testing.T) {
+	put := func() *pb.RequestOp {
+		return &pb.RequestOp{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{Key: []byte("k"), Value: []byte("v"), IgnoreLease: true, Lease: 7}}}
+	}
+	nest := func(op *pb.RequestOp) *pb.RequestOp {
+		return &pb.RequestOp{Request: &pb.RequestOp_RequestTxn{RequestTxn: &pb.TxnRequest{Success: []*pb.RequestOp{op}, Failure: []*pb.RequestOp{put()}}}}
+	}
+	show := func(name string, f func() string) {
+		var s string
+		mustReturn(t, name, func() { s = f() })
+		t.Logf("  %q", s)
+		if !strings.Contains(s, "ignore_lease:true") || !strings.Contains(s, "lease:7") {
+			t.Errorf("%s: the put is not in the text", name)
+		}
+	}
+	show("a put, IgnoreLease with a lease", pb.NewLoggablePutRequest(put().GetRequestPut()).(fmt.Stringer).String)
+	show("a txn's put, IgnoreLease with a lease", pb.NewLoggableTxnRequest(&pb.TxnRequest{Success: []*pb.RequestOp{put()}}).String)
+	show("the failure branch's put", pb.NewLoggableTxnRequest(&pb.TxnRequest{Failure: []*pb.RequestOp{put()}}).String)
+	show("a nested txn's put", pb.NewLoggableTxnRequest(&pb.TxnRequest{Success: []*pb.RequestOp{nest(put())}}).String)
+	show("three levels down", pb.NewLoggableTxnRequest(&pb.TxnRequest{Success: []*pb.RequestOp{nest(nest(put()))}}).String)
+}
+
 func TestWarn(t *testing.T) {
 	slow := time.Now().Add(-time.Hour)
 	for name, lg := range map[string]*zap.Logger{"NewNop": zap.NewNop(), "NewExample": zap.NewExample(zap.IncreaseLevel(zap.ErrorLevel))} {

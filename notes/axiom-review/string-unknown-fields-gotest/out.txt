@@ -98,3 +98,19 @@ Trace[617058948]: [2562047h47m16.854775807s] [2562047h47m16.854775807s] END
 --- PASS: TestLogIfLong (0.01s)
 PASS
 ok  	tracetest	1.043s
+
+=== TestStringIgnoreLease (2026-12-23, -race)
+=== RUN   TestStringIgnoreLease
+    strfix_test.go:128: a put, IgnoreLease with a lease: returns
+    strfix_test.go:129:   "key:\"k\" value_size:1 lease:7 ignore_lease:true "
+    strfix_test.go:128: a txn's put, IgnoreLease with a lease: returns
+    strfix_test.go:129:   "compare:<> success:<request_put:<key:\"k\" value_size:1 lease:7 ignore_lease:true >> failure:<>"
+    strfix_test.go:128: the failure branch's put: returns
+    strfix_test.go:129:   "compare:<> success:<> failure:<request_put:<key:\"k\" value_size:1 lease:7 ignore_lease:true >>"
+    strfix_test.go:128: a nested txn's put: returns
+    strfix_test.go:129:   "compare:<> success:<request_txn:<compare:<> success:<request_put:<key:\"k\" value_size:1 lease:7 ignore_lease:true >> failure:<request_put:<key:\"k\" value_size:1 lease:7 ignore_lease:true >>>> failure:<>"
+    strfix_test.go:128: three levels down: returns
+    strfix_test.go:129:   "compare:<> success:<request_txn:<compare:<> success:<request_txn:<compare:<> success:<request_put:<key:\"k\" value_size:1 lease:7 ignore_lease:true >> failure:<request_put:<key:\"k\" value_size:1 lease:7 ignore_lease:true >>>> failure:<request_put:<key:\"k\" value_size:1 lease:7 ignore_lease:true >>>> failure:<>"
+--- PASS: TestStringIgnoreLease (0.00s)
+PASS
+ok  	go.etcd.io/etcd/server/v3/strfixtest	1.078s
