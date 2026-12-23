@@ -22,7 +22,8 @@ theorem kvProxy.Txn.wp_proof
     (wp_cache : kvProxy.txnToCache.spec (GF := GF) (hG := hG)) :
     kvProxy.Txn.spec (GF := GF) (hG := hG) := by
   intro p ctx q n cs ts es Q
-  wp_start as ⟨#Hq, Hcalls⟩
+  wp_start as ⟨#Hq, #Hcopies, Hcalls⟩
+  iunfold copiesAt at Hcopies
   iunfold txnCalls at Hcalls
   icases Hcalls with ⟨%c, %g, %kv, %P, #Hcache, #Hkv, #Hg, #Hset, HP, Hdo⟩
   iunfold prometheus.metric.gaugeSetSpec at Hset
@@ -77,11 +78,17 @@ theorem kvProxy.Txn.wp_proof
   · cases ok <;> simp only [Bool.false_eq_true, ↓reduceIte]
     · wp_auto
       ihave Hcalls := Hend $$ %fsl %fps HI Hff Hfs Hfa
-      wp_apply wp_cache p fsl resps n fps es J $$ [$Hpkg $Hfs $Hfa $Hcalls] as HJ
+      ihave #HCs := Hcopies $$ %false %fsl %fps
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      ihave HC := HCs $$ Hff Hfs
+      wp_apply wp_cache p fsl resps n fps es J $$ [$Hpkg $Hfs $Hfa $HC $Hcalls] as HJ
       wp_join_done
     wp_auto
     ihave Hcalls := Hend $$ %ssl %sps HI Hsf Hss Hsa
-    wp_apply wp_cache p ssl resps n sps ts J $$ [$Hpkg $Hss $Hsa $Hcalls] as HJ
+    ihave #HCs := Hcopies $$ %true %ssl %sps
+    simp only [↓reduceIte]
+    ihave HC := HCs $$ Hsf Hss
+    wp_apply wp_cache p ssl resps n sps ts J $$ [$Hpkg $Hss $Hsa $HC $Hcalls] as HJ
     wp_join_done
   wp_apply Hsize $$ [$HJ] as %size HQ
   wp_apply Hset

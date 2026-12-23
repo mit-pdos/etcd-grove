@@ -67256,8 +67256,16 @@ mode and only the cache clone becomes serializable. Compact sets the
 physical option only when requested and compacts the cache on success.
 
 Txn invalidates each comparison range and uses the branch selected by
-Succeeded. The cache loop needs matched requests and responses and
-read access to the complete range request, including protobuf runtime
-fields, for its shallow copy. A nested transaction has no cache action
-in the switch. The handler proofs do not establish a cache-hit guarantee
-or verify the LRU and interval tree.
+Succeeded. The cache loop requires matched requests and responses.
+A nested transaction has no cache action in the switch.
+
+The proxy shallow-copies each top-level RangeRequest in the chosen
+branch. Its state and size cache would normally be protected by the
+protobuf invariant. Instead, wp_proto_Unmarshal_proxyTxn takes the
+owned result of decoding and freezes the complete struct for these
+ranges. It produces both txnAt for forwarding and copiesAt for the
+copy. This requires a private incoming request, before any other
+user can mutate the runtime fields. The proxy's standard gRPC
+registration has yet to be connected to this decoder. The handler
+proofs do not establish a cache-hit guarantee or verify the LRU and
+interval tree.

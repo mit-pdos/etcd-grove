@@ -58,7 +58,7 @@ abbrev kvProxy.Txn.spec : Prop :=
     (cs : List CmpModel) (ts es : List txn.TxnOpW)
     (Q : go_etcd_io.etcd.client.v3.OpResponse → GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
-     txnAt (n + 1) q cs ts es ∗ txnCalls p ctx q n cs ts es Q }}
+     txnAt (n + 1) q cs ts es ∗ copiesAt q ts es ∗ txnCalls p ctx q n cs ts es Q }}
     (App (App (Val (p @!! go.GoType.PointerType kvProxy.ty @!! go!"Txn")) (Val #ctx)) (Val #q))
   {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
      ∃ resp : go_etcd_io.etcd.client.v3.OpResponse,

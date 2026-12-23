@@ -49,7 +49,9 @@ theorem kvProxy.txnToCache.wp_proof
     (wp_range : RequestOp.GetRequestRange.specField (GF := GF) (hG := hG)) :
     kvProxy.txnToCache.spec (GF := GF) (hG := hG) := by
   intro p reqs resps n qs ops Q
-  wp_start as ⟨#Hqs, Hops, Hcalls⟩
+  wp_start as ⟨#Hqs, Hops, Hcopies, Hcalls⟩
+  iunfold atEach at Hcopies
+  icases Hcopies with ⟨-, #Hcopies⟩
   iunfold atEach at Hops
   icases Hops with ⟨%hops, #Hop⟩
   iunfold txnCacheCalls at Hcalls
@@ -110,8 +112,10 @@ theorem kvProxy.txnToCache.wp_proof
       iunfold txnCacheStep at Hcall
       icases Hcall with ⟨%w, %rr, #Hs, #Hrr, Hcopy⟩
       loadRequest wp_range
-      ispecialize Hcopy $$ %u %r Hfield Hwrap
-      icases Hcopy with ⟨%v, %P, #Hv, HP, Hadd⟩
+      ihave #Hread := Hcopies $$ %j %q %(.get o) %hq %ho
+      iunfold copyAt at Hread
+      ihave ⟨%v, %uf, #Hv, #Hu, %huf⟩ := Hread $$ %u %r Hfield Hwrap
+      ihave ⟨%P, HP, Hadd⟩ := Hcopy $$ %u %r Hfield Hwrap %v %uf Hv Hu %huf
       wp_auto
       wp_apply Hadd $$ %req_ptr [$HP $req $Hv $Hr] as Hnext
       nextResponse

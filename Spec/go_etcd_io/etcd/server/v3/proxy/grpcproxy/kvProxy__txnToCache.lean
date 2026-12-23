@@ -1,12 +1,12 @@
 /- Cache effects of the proxy's selected transaction branch. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.TxnModel
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.TxnCopy
 
 @[expose] public section
 noncomputable section
 namespace Perennial.EtcdGrove.grpcproxy
-open Iris Iris.BI go_etcd_io.etcd.api.v3
+open Iris Iris.BI EtcdPb go_etcd_io.etcd.api.v3
 open go_etcd_io.etcd.server.v3.proxy.grpcproxy (kvProxy)
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -40,7 +40,9 @@ def txnCacheStep (c : GoInterfaceOk) (q s : Loc) (R : IProp GF) : txn.TxnOpW →
         structFieldRef etcdserverpb.RequestOp go!"Request" q ↦□
           interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #u -∗
         structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" u ↦□ r -∗
-        ∃ (v : etcdserverpb.RangeRequest) (P : IProp GF), r ↦□ v ∗ P ∗
+        ∀ (v : etcdserverpb.RangeRequest) (uf : List w8),
+        r ↦□ v -∗ v.unknownFields' ↦*□ uf -∗ ⌜ufWire rangeReqSchema uf⌝ -∗
+        ∃ P : IProp GF, P ∗
         ∀ copy : Loc,
           {{ P ∗ copy ↦ {v with Serializable' := true} ∗ r ↦□ v ∗ rangeReqAt r o }}
             (App (App (Val #(methods c.ty go!"Add" c.v)) (Val #copy)) (Val #rr))
@@ -64,7 +66,7 @@ def txnCacheCalls (p : Loc) (resps : GoSlice) (qs : List Loc) (ops : List txn.Tx
 abbrev kvProxy.txnToCache.spec : Prop :=
   ∀ (p : Loc) (reqs resps : GoSlice) (n : Nat) (qs : List Loc) (ops : List txn.TxnOpW) (Q : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
-     reqs ↦*□ qs ∗ atEach (requestAt n) qs ops ∗ txnCacheCalls p resps qs ops Q }}
+     reqs ↦*□ qs ∗ atEach (requestAt n) qs ops ∗ atEach copyAt qs ops ∗ txnCacheCalls p resps qs ops Q }}
     (App (App (Val (p @!! go.GoType.PointerType kvProxy.ty @!! go!"txnToCache")) (Val #reqs))
       (Val #resps))
   {{ RET #(); Q }}
