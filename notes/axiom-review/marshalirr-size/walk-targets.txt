@@ -71,7 +71,7 @@ bcrypt.GenerateFromPassword.model
 bcrypt.GenerateFromPassword.spec
 bcrypt.modelHash
 build.specRestart
-cfgOk
+MemberDir.cfgOk
 compactReqIs
 compactReqRecvOwnU
 delRangeReqFrozen
