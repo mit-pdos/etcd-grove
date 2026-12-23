@@ -342,20 +342,31 @@ future revision's gRPC description, `Range`'s error was mvcc's `ErrFutureRev`, w
 at it (`rangeErrAt`); with the compacted one's, mvcc's `ErrCompacted`, likewise (errdesc stage 2b,
 2026-11-21: of a description `m`, `descIs err m`, until then the pure `errDesc err`); never a KV
 refusal's (kvscw, #84, 2026-12-05: `kvRefusalDescs`, which `handlerDescs` holds since), nor (#84 part 2
-F1) `authNotEnabledDesc`. -/
+F1) `authNotEnabledDesc`; and (error reasons, 2026-12-22) `W m`, what `m` says of `Range`'s error or of the
+request. -/
 def rangeErrDesc (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
-    (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) : IProp GF :=
+    (o : OpFull) (Q : List EntryModel → IProp GF) (W : GoString → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ ∨
       rangeErrAt E γr c F o Q (rangeFutureAt o)) ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∨
       rangeErrAt E γr c F o Q (rangeCompactedAt o)) ∗
-    ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝)
+    ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ ∗ W m)
 
 instance rangeErrDesc_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
-    (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    Persistent (rangeErrDesc E γr c F o Q err) := by
+    (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (W : GoString → IProp GF) [∀ m, Persistent (W m)]
+    (err : GoInterface) : Persistent (rangeErrDesc E γr c F o Q W err) := by
   unfold rangeErrDesc; infer_instance
+
+/-- What a read's description says, weakened. -/
+theorem rangeErrDesc_mono (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
+    (Q : List EntryModel → IProp GF) (W W' : GoString → IProp GF) (err : GoInterface) :
+    iprop(□ (∀ m, W m -∗ W' m)) ∗ rangeErrDesc E γr c F o Q W err ⊢ rangeErrDesc E γr c F o Q W' err := by
+  unfold rangeErrDesc
+  iintro ⟨#HW, %m, Hd, Hf, Hc, Hp, Hm⟩
+  iexists m
+  iframe Hd Hf Hc Hp
+  iapply HW $$ Hm
 
 /-- **A successful read-only `Txn` in the auth mode `on`** (`txnReadOk` with the deposit's committed
 log `L` at the mode's model, `kvModel`; `txnReadOk` at `on = false`, by definition; E3v; #81 D12kv, 2026-12-05,

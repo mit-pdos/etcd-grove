@@ -1,8 +1,8 @@
 /-
 **The authAdmin workload's ghost state** (#101 item 6, `examples/etcd/dist/client/authadmin.go`): the orchestrator is
-the auth history's only writer, and it sends its nineteen administration requests one at a time through a client
-that makes one attempt per call, so each request's history update (`histAu1`) fires at most once, and every error
-ends the workload. The history is kept exact, request by request:
+the auth history's only writer, and it sends its nineteen administration requests one at a time, each request's
+history update (`histAu1`) firing at most once (the client sends a request again only after a refusal, which gives
+the update back), and every error ends the workload. The history is kept exact, request by request:
 
 - `aaInv`: an invariant holding the client's view of the history `hs` and half of a phase variable `(k, H)` (the
   requests sent so far and the history after them): `hs = H`, or `H` followed by one state of view `aaV (k+1)`
@@ -15,7 +15,8 @@ ends the workload. The history is kept exact, request by request:
   recorded, the step at the exact current state, which changes it, `aa_moves`, a contradiction);
 - `aaSess_fixed`: between requests a requested log extending `Lc` has `Lc`'s auth state; the probes' refutations
   (`aaSess_write_refused`, `aaSess_read_refused`) follow, and so does that of a login with the old password after
-  the change (`aaSess_oldpw_refused`; `aaPwFits k` beside the view follows `w`'s stored password).
+  the change (`aaSess_oldpw_refused`; `aaPwFits k` beside the view follows `w`'s stored password), and that of a
+  permitted principal's request (`aaSess_not_refused`: `refusedD`'s reason refuted at the session's state, `aaOpen`).
 - `aaKV`: the KV state in an invariant, from which every write's update is offered (`aaKV_writeAuD`).
 
 Lean-first (no Rocq counterpart).
@@ -25,7 +26,9 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthAdminModel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnceDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LoginFresh
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.RefusedDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.SetupInv
+public import Proof.errors.EtcdErrorCmp
 
 @[expose] public section
 
@@ -124,6 +127,20 @@ theorem aa_put_ok (key : GoString) :
       ((putWireOf (opPutModel key go!"v" [])).leaseID = W64 0 ∨ False) := by
   refine ⟨?_, ?_, Or.inl ?_⟩ <;>
     simp [OpFull.putPanics, opPutModel, opFold, OpFull.putInit, OpFull.newOp, OpModel.zero, putWireOf]
+
+/-- The probes' put needs the write of its key. -/
+theorem aa_put_probe (key : GoString) :
+    ∀ p ∈ apply.putPerms (putWireOf (opPutModel (go!"au/" ++ key) go!"v" [])), aaProbe p := by
+  intro p hp
+  rw [show apply.putPerms (putWireOf (opPutModel (go!"au/" ++ key) go!"v" [])) = [(go!"au/" ++ key, [], .write)]
+    from rfl] at hp
+  exact Or.inl ⟨key, List.mem_singleton.1 hp⟩
+
+/-- The probes' read needs the read of `[au/, au0)`. -/
+theorem aa_get_probe :
+    ∀ p ∈ [((go!"au/" : GoString), (go!"au0" : GoString), PermType.read)], aaProbe p := by
+  intro p hp
+  exact Or.inr (List.mem_singleton.1 hp)
 
 /-- The probes' linearizable read of `[au/, au0)`. -/
 theorem aa_get_ok :
@@ -458,6 +475,99 @@ theorem aaSess_read_refused [NetProtoGS] (eps : List GoString) (Γ : DistView) (
   apply aaShut_read P _ user rv o.key e .read (hs _ hf) hu
   rw [← hka]
   exact hperm
+
+/-- **`err` does not say its request was refused for lack of permission** (`aaPermitted`'s check): as an `EtcdError`, its
+description is not `ErrPermissionDenied`'s, nor, for a client with no credentials (`anon`), `ErrUserEmpty`'s. -/
+def aaNotRefused (anon : Bool) (err : GoInterface) : Prop :=
+  ∀ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+    err = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x →
+    x.desc' ≠ go_etcd_io.etcd.cache.v3.permissionDeniedDesc ∧
+      (anon = true → x.desc' ≠ go_etcd_io.etcd.cache.v3.userEmptyDesc)
+
+theorem aaNotRefused_nil (anon : Bool) : aaNotRefused anon GoInterface.nil := by
+  intro x h
+  simp only [interface.mkOk] at h
+  cases h
+
+/-- **Between requests auth is not on at a log past `Lc` if it is off at `Lc`.** -/
+theorem aaSess_authOn (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel)
+    (h : (kvAuth Γ.kv Lc).enabled = false) :
+    ⊢ aaSess (GF := GF) Γ γR γp γf k Lc -∗ authOnD Γ γR Lc ={⊤}=∗ False := by
+  iintro Hs Ha
+  iunfold authOnD at Ha
+  icases Ha with ⟨%L, #HL, %hL⟩
+  imod (aaSess_fixed Γ γR γp γf k Lc L hL.1) $$ Hs HL with ⟨-, %hka⟩
+  have h2 := hL.2
+  rw [hka, h] at h2
+  cases h2
+
+/-- **A permitted principal's probe is not refused for lack of permission** (the reason a refusal gives, `refusalWhyD` at
+`Lc`, refuted: between requests every requested log past `Lc` has `Lc`'s auth state, which permits it). -/
+theorem aaSess_not_refusedWhy (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel)
+    (anon : Bool) (P : Option GoString) (ps : List apply.Perm3) (d : GoString) (hps : ∀ p ∈ ps, aaProbe p)
+    (ho : ∀ st, aaFits (aaV k) st → aaOpen anon P st) :
+    ⊢ aaSess (GF := GF) Γ γR γp γf k Lc -∗ refusalWhyD Γ γR P Lc ps d ={⊤}=∗
+      aaSess Γ γR γp γf k Lc ∗ ⌜d ≠ go_etcd_io.etcd.cache.v3.permissionDeniedDesc ∧
+        (anon = true → d ≠ go_etcd_io.etcd.cache.v3.userEmptyDesc)⌝ := by
+  iintro Hs #Hw
+  ihave %hf : ⌜aaFits (aaV k) (kvAuth Γ.kv Lc)⌝ $$ [Hs]
+  · iunfold aaSess at Hs; icases Hs with ⟨-, -, -, -, -, %h⟩; ipureintro; exact h.1
+  iunfold refusalWhyD at Hw
+  icases Hw with ⟨#H1, #H2⟩
+  by_cases hd : d = go_etcd_io.etcd.cache.v3.permissionDeniedDesc
+  · ispecialize H1 $$ %hd
+    icases H1 with ⟨#Hon, #Hden⟩
+    rcases ho _ hf with hen | ⟨-, user, u, hP, hu, hcov⟩
+    · imod (aaSess_authOn Γ γR γp γf k Lc hen) $$ Hs Hon with %h
+      exact h.elim
+    · ihave H := permDeniedD_absurd Γ γR P Lc ps (kvAuth Γ.kv Lc)
+        (fun user' h' => by
+          obtain rfl : user = user' := Option.some.inj (hP.symm.trans h')
+          exact ⟨u, hu, fun p hp => hcov p (hps p hp)⟩) $$ Hden
+      icases H with ⟨%Lu, %Lp, #HLu, #HLp, %h⟩
+      imod (aaSess_fixed Γ γR γp γf k Lc Lu h.1) $$ Hs HLu with ⟨Hs, %e1⟩
+      imod (aaSess_fixed Γ γR γp γf k Lc Lp h.2.1) $$ Hs HLp with ⟨Hs, %e2⟩
+      exact absurd ⟨e1, e2⟩ h.2.2
+  · by_cases he : anon = true ∧ d = go_etcd_io.etcd.cache.v3.userEmptyDesc
+    · ispecialize H2 $$ %he.2
+      rcases ho _ hf with hen | ⟨ha, -⟩
+      · imod (aaSess_authOn Γ γR γp γf k Lc hen) $$ Hs H2 with %h
+        exact h.elim
+      · rw [he.1] at ha; cases ha
+    · imodintro
+      iframe Hs
+      ipureintro
+      exact ⟨hd, fun ha h => he ⟨ha, h⟩⟩
+
+/-- **A permitted principal's probe does not fail with an error that says it was refused for lack of permission**
+(`refusedD` at `Lc`, `KV_PutOn_dist`'s and `KV_GetOn_dist`'s error arm). -/
+theorem aaSess_not_refused (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel)
+    (anon : Bool) (P : Option GoString) (ps : List apply.Perm3) (err : GoInterface) (hps : ∀ p ∈ ps, aaProbe p)
+    (ho : ∀ st, aaFits (aaV k) st → aaOpen anon P st) :
+    ⊢ aaSess (GF := GF) Γ γR γp γf k Lc -∗ refusedD Γ γR P Lc ps err ={⊤}=∗
+      aaSess Γ γR γp γf k Lc ∗ ⌜aaNotRefused anon err⌝ := by
+  iintro Hs #Hr
+  by_cases hx : ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      err = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x
+  · obtain ⟨x, hx⟩ := hx
+    iunfold refusedD at Hr
+    ihave #Hw := Hr $$ %x %hx
+    imod (aaSess_not_refusedWhy Γ γR γp γf k Lc anon P ps x.desc' hps ho) $$ Hs Hw with ⟨Hs, %h⟩
+    imodintro
+    iframe Hs
+    ipureintro
+    intro y hy
+    rw [hx] at hy
+    simp only [interface.mkOk] at hy
+    injection hy with hy
+    injection hy with _ hy
+    obtain rfl : x = y := etcdError_intoVal_inj (GF := GF) (hlc := HasLC.hasLC) hy
+    exact h
+  · imodintro
+    iframe Hs
+    ipureintro
+    intro x h
+    exact absurd ⟨x, h⟩ hx
 
 /-- **After `w`'s password change, no login of `w` with a password that does not collide with the new one was good
 at a log extending the session's** (`loginFreshV`, what `clientv3.New`'s success gives, refuted): between requests

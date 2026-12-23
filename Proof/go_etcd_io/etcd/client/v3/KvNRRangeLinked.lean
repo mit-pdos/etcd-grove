@@ -66,7 +66,7 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
               (⌜ρ.kv.au = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗
             srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d) err)) ∗
+            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d) (fun _ => iprop(True)) err)) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
@@ -118,8 +118,13 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     · iPkgInit
     ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
     · iPkgInit
-    ihave #Hgo' := grpcErrOut_mono _ rangeErrMsgOk (fun m h => h.1) e err _ $$ Hgo
-    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pv Pm Pa Pe HrO Hgo'
+    ihave #Hgo' := grpcErrOut_mono _ rangeMsgOk (fun m h => h.1) e err _ $$ Hgo
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    iapply rangeErrDesc_mono _ _ _ _ _ _ (permDescOf e)
+    isplitl []
+    · iintro !> %m -; itrivial
+    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pc Pm Pa Pe HrO Hgo'
 
 end endToEnd
 
@@ -213,11 +218,20 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
     icases Hco with ⟨-, #Hev⟩
+    ihave #Hev0 := Hev
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
-    ihave HΨa := HΨc $$ %(by simp)
-    ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨa HSe
+    ihave #HΨa := HΨc $$ %(by simp)
+    ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+    · iPkgInit
+    ihave #Hdesc := v3rpc.checkErr_descIs e err $$ Prt Hev0
+    ihave Hed : iprop(handlerErrOut Ψe err) $$ []
+    · unfold handlerErrOut
+      iexists e.desc
+      iframe Hdesc
+      iintro -
+      iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e)
     iapply HΨ
     iframe Hed HSe Hnr
     isplitl [Hlt Hcr]
@@ -287,21 +301,22 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         exact ⟨Hlog.2.1, Hlog.2.2.1, rfl, rfl, rfl, Hx.1, rfl, Hsel, Hlog.2.2.2.2⟩
     · ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
       iunfold rangeErrDesc at HrD
-      icases HrD with ⟨%md, #Hmd, Hfu, Hcp, %Hkv⟩
+      icases HrD with ⟨%md', #Hmd', Hfu, Hcp, %Hkv, #Wm⟩
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hfu with Hfu
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hcp with Hcp
       imodintro
       ihave Hed : iprop(handlerErrOut Ψe err) $$ [HΨr Hfu Hcp]
       · unfold handlerErrOut
-        iexists md
-        iframe Hmd
+        iexists md'
+        iframe Hmd'
         iintro %Hm
-        -- (#101 item 6) the denial's or a refusal's description: no information
-        by_cases hnew : md ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
+        -- (#101 item 6) the denial's or a refusal's description, with what it says (`v3rpc.rangeRefusedD`)
+        by_cases hnew : md' ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
         · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs,
               x ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ x ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
                 x ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by decide
-          iapply HΨo $$ %md %(hall md hnew).1 %(hall md hnew).2.1 %(hall md hnew).2.2
+          iapply HΨo $$ %md' %(hall md' hnew).1 %(hall md' hnew).2.1 %(hall md' hnew).2.2
+          iintro %ha; rw [hau] at ha; cases ha
         have hm := handlerDescs_cases Hm.2 hnew
         rcases hm with hm | hm | hm | hm | hm | hm
         rotate_left 2

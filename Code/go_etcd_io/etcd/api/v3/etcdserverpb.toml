@@ -161,6 +161,13 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "Auth_RoleRevokePermission_FullMethodName", "Auth_RoleDelete_FullMethodName",
   "_Auth_AuthDisable_Handler", "_Auth_UserDelete_Handler", "_Auth_UserChangePassword_Handler",
   "_Auth_UserRevokeRole_Handler", "_Auth_RoleRevokePermission_Handler", "_Auth_RoleDelete_Handler",
+  # #102 item 5 (2026-12-22, the auth queries): the stub's five queries, their method names and the
+  # generated server-side handlers
+  "authClient.UserGet", "authClient.UserList", "authClient.RoleGet", "authClient.RoleList",
+  "authClient.AuthStatus", "Auth_UserGet_FullMethodName", "Auth_UserList_FullMethodName",
+  "Auth_RoleGet_FullMethodName", "Auth_RoleList_FullMethodName", "Auth_AuthStatus_FullMethodName",
+  "_Auth_UserGet_Handler", "_Auth_UserList_Handler", "_Auth_RoleGet_Handler",
+  "_Auth_RoleList_Handler", "_Auth_AuthStatus_Handler",
   # (prove-ps2-client2, 2026-11-22) the generated Cluster and Maintenance stubs' constructors
   # (`clientv3.RetryClusterClient`/`RetryMaintenanceClient` call them)
   "NewClusterClient", "NewMaintenanceClient",

@@ -422,9 +422,11 @@ theorem etcdRangeSpecV_MF (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
       · ipureintro; exact h
       rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
   isplitl [HΨc]
-  · iexact HΨc
+  · iintro %h
+    ihave #HΨc := HΨc $$ %h
+    iintro !> %d -; iapply HΨc
   isplitr
-  · iintro !> %d %h1 %h2 %h3; iapply HΨo $$ %d %h1 %h2 %h3
+  · iintro !> %d %h1 %h2 %h3 -; iapply HΨo $$ %d %h1 %h2 %h3
   isplitl [Hf]
   · isplit
     · iintro #Hr

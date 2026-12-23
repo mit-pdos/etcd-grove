@@ -311,6 +311,8 @@ local macro "trig" : tactic => `(tactic| (
     iexists m.index
     rw [Hrd]
     iframe Hcm HLpre Hmono
+    iapply boot_lt_index_inv γr.raft A m Htyp hiA
+    iframe HrIg HAm
   isplitr
   · ipureintro; exact Hwfl
   iexists _; iexact HVA))
@@ -651,7 +653,9 @@ local macro "trig_on" : tactic => `(tactic| (
   iunfold appliedWit
   iexists m.index
   rw [Hrd]
-  iframe Hcm HLpre Hmono))
+  iframe Hcm HLpre Hmono
+  iapply boot_lt_index_inv γr.raft A m Htyp hiA
+  iframe HrIg HAm))
 
 set_option hygiene false in
 /-- An entry's application above the start (`v3` true) to the postcondition: the deferred update,

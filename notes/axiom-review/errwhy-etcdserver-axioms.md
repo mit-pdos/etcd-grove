@@ -29,21 +29,27 @@ A `nil` trigger does not owe `resultIsWOn`: `Trigger`'s precondition has a disju
 This is by reading the Go, not proved in Lean. coordinator-E accepted it (#101 7959523635). **Recheck it if any of
 these bodies changes.**
 
-### The registry's mixed-sign facts
+## Mixed-sign facts in the wait registry's result
 
-What a waiting request is handed (`resultΨOn`) occurs at both signs in the four axioms. By the mechanical walk (PolVar on
-`entryWitOn`, #102 7971172388) it is reached only through `isServerReqM`, itself only in preconditions, and the wait that
-holds, `waitInvM` → `isWait`:
+Each fact below is reached by what a waiting request is handed (`resultΨOn`: `resultIsWOn` for the first four, and
+`entryWitOn` beside it), so it is on both sides of the four axioms: given to a function that receives
+from its registered channel, owed by one that triggers a waiter with a value. When one of them gets stronger, or a new one
+is added, check again that none of the four functions triggers with a value (the table above), and add a row here.
 
-- `-` (the axiom claims less): `Register`'s promise.
-- `+` (the axiom claims more): `waitTrig`, in the precondition of `Trigger`. The walk does not discharge this side; the table above does.
+| fact | what got stronger | who proves it, for the triggers with a value | approved |
+|---|---|---|---|
+| `putRejTie` | why a put was refused | the apply thread (`applyEntryNormal`) | #101 7963370450 |
+| `adminTieAr` | an admin request's error left the state as it was | the apply thread | #101 7963370450 |
+| `apply.authnOut` | `Authenticate`'s error is neither `permissionDenied` nor `userEmpty` (below) | the apply's auth layer | #101 7963370450 |
+| `appliedWit` (`#102` item 6) | the entry's index is above the bootstrap log: `boot.length < i` | `applyEntryNormal`, by `boot_lt_index_inv` (`ApplyRDefs.lean`): the bootstrap entries are all configuration changes, and this entry is a normal one | #102 7965720550 |
+| `entryWitOn` (`#102` item 9) | this store's log has reached the model's through the entry (`srvApi.kvLogLb E.γs`) | `applyEntryNormal` | #102 7971207627 |
 
-| fact | what got stronger | `+` accepted by coordinator-E |
-|---|---|---|
-| `resultIsWOn` | `putRejTie`, `adminTieAr`, `authnOut` (#101 item 6) | #101 7959523635 |
-| `entryWitOn` | `srvApi.kvLogLb E.γs` of the model through the entry: this store's log has reached it (#102 item 9, the `health` workload, 2026-12-22) | #102 7971207627, on the table above (first posted as #101 7959487849) |
+The configuration-change trigger (`server.go:1996`) owes none of them: it is proved from "no request waiter is registered
+under a configuration change's id" (`EtcdServer__apply.lean`).
 
-The apply thread gives `entryWitOn`'s new conjunct with every result (`applyEntryNormal`, proved).
+For `entryWitOn` the signs are from the mechanical walk (PolVar, #102 7971172388): it is reached only through
+`isServerReqM`, itself only in preconditions, and its wait (`waitInvM` → `isWait`), at `-` through `Register`'s promise and
+at `+` through `waitTrig`, `Trigger`'s precondition. The walk does not discharge the `+`; the table of the `Trigger` calls does.
 
 ## `authnOut`: `Authenticate`'s error is neither of the two
 
@@ -129,3 +135,6 @@ auth off) is proved, and `newTokenProviderJWT.implOk` has postcondition `True`. 
 auth on and the JWT provider, so none relies on its `assign` meeting the contract above.
 
 **Approved:** coordinator-E, 2026-12-22: the eight rows (#101 7963370450), the mode baseline (#101 7963499715).
+
+`EtcdServer.monitorStorageVersion.implOk` was found false as stated for a reason unrelated to this change (an unknown enum in the log and a
+cluster version lowered to 3.7, #102 7964333324); the fix is on `p2-dgver/2026-12-22`.

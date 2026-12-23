@@ -1,8 +1,8 @@
 /-
-`(*authClient).UserChangePassword` across machines, auth on, for a client that may make one attempt per call (#101 item 6,
-option 2, 2026-12-21): its history update persistent (`histAu`) or
-fired at most once (`histAu1`) on a one-attempt client (`onceClient cl`, `client/v3/InvOnce.lean`). Proved over the client's
-`authClient.UserChangePassword.spec` (stage (D): `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthUserChangePasswordDistO.lean`). Lean-first (no Rocq counterpart).
+`(*authClient).UserChangePassword` across machines, auth on (#101 item 6, 2026-12-21): its history update fired at most once (`histAu1`), on
+any client since S12 (2026-12-22: the server's answer to a refused attempt gives the update back). Proved over the client's
+`authClient.UserChangePassword.spec` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthUserChangePasswordDistO.lean`).
+Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -31,8 +31,9 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`Auth_UserChangePassword_dist.specO`**: the caller's history update at the cluster's names, with the binding `userOk` of `cfg`'s principal, persistent (`histAu`) or, with
-`onceClient cl` (the client makes one attempt per call), fired at most once (`histAu1`); a success the cluster-level `adminRepliedDL` (the member that served it, the reply
+/-- **`Auth_UserChangePassword_dist.specO`**: the call's outcomes, with the history update fired at most once (`histAu1`, an
+ordinary resource), on any client: a refused attempt did not fire it, so the client may send the call again
+(#101 item 6 S12, 2026-12-22; until then a persistent update, or this one with `onceClient cl`); a success the cluster-level `adminRepliedDL` (the member that served it, the reply
 above the caller's lower bound `L₀`); an error claims nothing. (#101 item 6 D, 2026-12-21: the persistent-only form
 `Auth_UserChangePassword_dist.spec`, which had no caller, retired.) -/
 abbrev Auth_UserChangePassword_dist.specO : Prop :=
@@ -48,12 +49,9 @@ abbrev Auth_UserChangePassword_dist.specO : Prop :=
       -- the caller's lower bound of the requested log (as a KV write's `writeAuD`)
       srvReqLogLb γR L₀ ∗
       ⌜strsSizeOk [name, pw]⌝ ∗
-      (□ (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
-        histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-          (irrUserChangePassword cm) Q) ∨
-        ((∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
+      (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-          (irrUserChangePassword cm) Q) ∗ onceClient cl)) }}
+          (irrUserChangePassword cm) Q) }}
     (App (App (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"UserChangePassword")) (Val #(GoInterface.ok ctx))) (Val #name)) (Val #pw))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗

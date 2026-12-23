@@ -1,8 +1,8 @@
 /-
-`(*authClient).AuthEnable` across machines, auth on, for a client that may make one attempt per call (#101 item 6,
-option 2, 2026-12-21): `Auth_AuthEnable_dist.spec` (`AuthAuthEnableDist.lean`) with its history update persistent, as there, or
-fired at most once (`histAu1`) on a one-attempt client (`onceClient cl`, `client/v3/InvOnce.lean`). Proved over the client's
-`authClient.AuthEnable.spec` (stage (D): `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthAuthEnableDistO.lean`); `Auth_AuthEnable_dist.spec` is derived from it. Lean-first (no Rocq counterpart).
+`(*authClient).AuthEnable` across machines, auth on (#101 item 6, 2026-12-21): its history update fired at most once (`histAu1`), on
+any client since S12 (2026-12-22: the server's answer to a refused attempt gives the update back). Proved over the client's
+`authClient.AuthEnable.spec` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthAuthEnableDistO.lean`); `Auth_AuthEnable_dist.spec` is derived from it.
+Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -31,8 +31,9 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`Auth_AuthEnable_dist.specO`**: `Auth_AuthEnable_dist.spec` whose history update is persistent (that spec's) or, with
-`onceClient cl` (the client makes one attempt per call), fired at most once (`histAu1`). -/
+/-- **`Auth_AuthEnable_dist.specO`**: what `Auth_AuthEnable_dist.spec` says, with the history update fired at most once (`histAu1`, an
+ordinary resource), on any client: a refused attempt did not fire it, so the client may send the call again
+(#101 item 6 S12, 2026-12-22; until then a persistent update, or this one with `onceClient cl`). -/
 abbrev Auth_AuthEnable_dist.specO : Prop :=
   ∀ [NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames)
@@ -45,10 +46,8 @@ abbrev Auth_AuthEnable_dist.specO : Prop :=
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗
       -- the caller's lower bound of the requested log (as a KV write's `writeAuD`)
       srvReqLogLb γR L₀ ∗
-      ((histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-        irrAuthEnable Q) ∨
-        (histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-        irrAuthEnable Q ∗ onceClient cl)) }}
+      histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
+        irrAuthEnable Q }}
     (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"AuthEnable")) (Val #(GoInterface.ok ctx)))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗

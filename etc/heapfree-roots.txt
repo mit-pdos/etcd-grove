@@ -34,6 +34,9 @@ Perennial.EtcdGrove.etcdLeaseLeasesSpecW
 Perennial.EtcdGrove.etcdLeaseLeasesSpecLiveW
 Perennial.EtcdGrove.etcdLeaseLeasesSpecAnyW
 Perennial.EtcdGrove.etcdLeaseTTLSpecW
+# `Authenticate` as a single-process server's address holds it (`isGrpcRpcMd addr authnMethod`, at the messages' models;
+# until 2026-12-22 the deleted `etcdAuthenticateSpecW`); the distributed table's entry is under `etcdSvcOn` below
+Perennial.EtcdGrove.client.etcdAuthenticateSpecWMd
 # auth on (O2, 2026-11-23): the TLS fact `T` and the lease-TTL row fact `R` are parameters
 Perennial.EtcdGrove.client.etcdPutSpecOnW
 Perennial.EtcdGrove.client.etcdDeleteSpecOnW
@@ -115,6 +118,9 @@ Perennial.EtcdGrove.etcd_dist.etcdSvc
 Perennial.EtcdGrove.etcd_dist.etcdKvSvc
 # (#84 part 2 AO3, 2026-12-05) the auth-on arm: `etcdSvcOn`'s fifteen entries (`SvcOnDefs.lean`) and its stream
 Perennial.EtcdGrove.etcd_dist.etcdSvcOn
+# the distributed table's `Authenticate` entry, by name, so that a change of the table cannot drop it silently
+# (#101 item 6, 2026-12-22)
+Perennial.EtcdGrove.etcd_dist.authon.etcdAuthenticateSpecV
 Perennial.EtcdGrove.etcd_dist.authon.etcdWatchSvcOn
 Perennial.EtcdGrove.etcd_dist.etcdAddrAt
 Perennial.EtcdGrove.etcd_dist.membersAt
