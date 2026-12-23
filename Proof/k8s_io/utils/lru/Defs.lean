@@ -13,9 +13,14 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [go.Semantics]
 variable [k8s_io.utils.lru.Assumptions]
 
+/-- A zero capacity disables eviction. A positive capacity bounds the length
+at lock boundaries. Add checks the capacity to rule out insertion overflow. -/
+abbrev BoundedState [GooseExts] (max : w64) :=
+  {s : innerLru.State // 0 < max.toNat → s.rows.length ≤ max.toNat}
+
 /-- The inner state can change while the writer holds the whole predicate. -/
 def lockInv (ptr : Loc) (max : w64) (q : Qp) : IProp GF :=
-  iprop(∃ s : innerLru.State, innerLru.ownCache ptr max s q)
+  iprop(∃ s : BoundedState max, innerLru.ownCache ptr max s.val q)
 
 /-- The inner pointer never changes. Writers can acquire the guard repeatedly. -/
 def isCache (c : Loc) (max : w64) : IProp GF :=
