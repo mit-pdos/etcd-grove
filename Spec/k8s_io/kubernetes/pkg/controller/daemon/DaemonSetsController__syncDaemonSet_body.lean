@@ -1,16 +1,16 @@
 /-
-`DaemonSetsController.syncDaemonSet` (`daemon_controller.go:1281:34`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): the pinned
-Goose names a type of a package the file does not import through an imported package of the same
-name (`pkgRef`'s substitution), so `DaemonSetsController.syncDaemonSet` is names only. The hypothesis is that it unfolds to
-**its body as the translator emits it without that substitution** (`DaemonSetsController.syncDaemonSet.body`, below: the
-output of the pinned translator with the substitution loop of `goose/goose.go:2979` removed, run
-on ``k8s.io/kubernetes/pkg/controller/daemon`` at the pin, 2026-10-28; byte for byte its `DaemonSetsController.syncDaemonSet.impl`; nothing else in the
-translation differs). So the hypothesis states what the Go code does, all of it, error paths
-included, and the Perennial fix (`notes/perennial-changes.md`, "Goose: imports of packages whose
-types a body names, and same-named packages") turns it into the generated `DaemonSetsController.TypeAssumptions.ptr_syncDaemonSet_unfold` instance.
+`DaemonSetsController.syncDaemonSet` (`daemon_controller.go:1281:34`): **a named hypothesis, gap D2** (`notes/k8s-daemonset-goose.md`): `DaemonSetsController.syncDaemonSet`
+is names only in this repository's translation (`Code/k8s_io/kubernetes/pkg/controller/daemon.toml` excludes it: when it was added,
+Goose named a type of a package the file does not import through an imported package of the same
+name). The hypothesis is that it unfolds to **its body as the pinned translator emits it**
+(`DaemonSetsController.syncDaemonSet.body`, below: `DaemonSetsController.syncDaemonSet.impl`, line for line, of project
+`k8s-daemonset` (`etc/goose.py`) run on `k8s.io/kubernetes/pkg/controller/daemon` with that exclusion
+removed; Perennial `5aeb94c0a`, 2026-12-23; the translator is unmodified, Perennial `e5e31069a`
+having fixed the naming). So the hypothesis states what the Go code does, all of it, error paths
+included, and removing the exclusion from the configuration turns it into the generated
+`DaemonSetsController.TypeAssumptions.ptr_syncDaemonSet_unfold` instance (`notes/perennial-changes.md`, "Goose: imports of
+packages whose types a body names, and same-named packages").
 `?` in `etc/link-lean-first-k8sdaemon.txt`: a hypothesis of every result that reaches it.
-(2026-12-22) Since perennial#759 the translator calls a method on its own receiver: the calls of `Logger`'s methods (on the loaded `Logger`)
-below rewritten so, as in the generated code.
 -/
 module
 
@@ -121,7 +121,7 @@ noncomputable def DaemonSetsController.syncDaemonSet.body [GooseExts] [GoGlobalC
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (map.lookup1 go.string go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ObjectMeta.ty go!"Labels"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.api.apps.v1.ControllerRevision.ty go!"ObjectMeta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ControllerRevision.ty)))) (Var "cur")))))) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val _root_.Perennial.k8s_io.api.apps.v1.DefaultDaemonSetUniqueLabelKey)))
+  (Let "$r0" (App (App (Val (map.lookup1 go.string go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ObjectMeta.ty go!"Labels"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.api.apps.v1.ControllerRevision.ty go!"ObjectMeta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ControllerRevision.ty)))) (Var "cur")))))) (Val #(go!"controller-revision-hash")))
   (Let "hash" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -164,7 +164,7 @@ noncomputable def DaemonSetsController.syncDaemonSet.body [GooseExts] [GoGlobalC
   (Let "$sl1" (App (Val (GoInstruction (Convert _root_.Perennial.k8s_io.klog.v2.ObjectRef.ty go.any))) (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.DaemonSet.ty) _root_.Perennial.k8s_io.klog.v2.KMetadata.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.DaemonSet.ty)))) (Var "ds")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.KObj []))) (Val #())) (Var "$a0"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
-  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Error"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Var "logger"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"Error"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
   (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -259,7 +259,7 @@ noncomputable def DaemonSetsController.syncDaemonSet.body [GooseExts] [GoGlobalC
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.DaemonSet.ty) _root_.Perennial.k8s_io.apimachinery.pkg.runtime.Object.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.DaemonSet.ty)))) (Var "ds")))
-  (Let "$a1" (Val _root_.Perennial.k8s_io.api.core.v1.EventTypeWarning)
+  (Let "$a1" (Val #(go!"Warning"))
   (Let "$a2" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val SelectingAllReason))
   (Let "$a3" (Val #(go!"This daemon set is selecting all pods. A non-empty selector is required."))
   (Let "$a4" (Val #slice.nil)
@@ -323,7 +323,7 @@ noncomputable def DaemonSetsController.syncDaemonSet.body [GooseExts] [GoGlobalC
   (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "key")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 3))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -386,7 +386,7 @@ noncomputable def DaemonSetsController.syncDaemonSet.body [GooseExts] [GoGlobalC
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.utils.clock.Clock.ty go!"Now"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.utils.clock.Clock.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.client_go.util.flowcontrol.Backoff.ty go!"Clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.client_go.util.flowcontrol.Backoff.ty)))) (App (Val (GoInstruction (StructFieldRef DaemonSetsController.ty go!"failedPodsBackoff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DaemonSetsController.ty)))) (Var "dsc"))))))) (Val #()))) (Var "$a0"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2"))), (KeyedElement none (ElementExpression go.any (Var "$sl3")))]))))))
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"Info"))) (Let "$a0" (Val #(W64 4))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.go_logr.logr.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.klog.v2.Logger.ty go!"V"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.Logger.ty))) (Var "logger"))) (Var "$a0")))) (Var "$a0")) (Var "$a1"))))))
   (Val #())))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
