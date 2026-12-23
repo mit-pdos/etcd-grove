@@ -271,8 +271,8 @@ abbrev walkPinnedGoal (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storag
     -- image's stored index the end of its log `A'` (`loadLeaseClaim`'s pin, helper (b))
     (cw : w64)
     -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`specSnapM`'s `hcl`)
-    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+    (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
     -- (#90 r48) the apply thread's claim the applied log's (`srvRestRpM`'s half, which the caller lends)
     (hcwA : cw = srvClaimM γr A)
     (PrOld : GMap GoString backend.BktData → IProp etcdDistGF)
@@ -655,7 +655,7 @@ theorem etcdserver.EtcdServer.applySnapshot.wp_proofWalkCore [HasExt reflectExt]
   icases Hvoff with %hvIn
   icases incomingOpenReady Hp Hr cfg (storage.hooksIface hk) E.kv E.γ γr true nmIn hbase hnmIn.2.1
       fresh k0 ρ.lw γil γ π0 n0 D hmeta IrIn QIn CR γcIn gD.γb ρIn gic gout γtIn hraft hpin
-      ⟨hdbo, hmmap, hP.1, hP.2.1, hdd⟩ hvIn hP.2.2.1 hbr (KBReal_claimHk d) (schema.kb_RB d)
+      ⟨hdbo, hmmap, KBReal_WfAt d hP.1 hmeta hcl.2, hP.2.1, hdd⟩ hvIn hP.2.2.1 hbr (KBReal_claimHk d) (schema.kb_RB d)
       s' rfl (by rw [metaIdx_of_metaIs hmeta]; exact hjpos)
     $$ [Hcreate] [Hpkg] [HpairI] [Hinv] [Hpd0] [Hmt0] [Hck0] [HlateW] [] [] [Hq0] [HimgIn] [HlogIn] [HkvIn] [HlsOpen] [Hcfgl] [Hfg] [Hhooks] [HbootIn] [HstoreFor] [HlateIn] with ⟨Hlast, HopenPre⟩
   · iExactEq Hcreate; rfl
@@ -835,7 +835,7 @@ theorem etcdserver.EtcdServer.applySnapshot.wp_proofWalkCore [HasExt reflectExt]
       (PkIn d'.γB) d'.be PrNew $$ []
   · iExactEq HnB; rfl
   ihave #HhvC : backend.hvV (GF := etcdDistGF) d'.γB true $$ []
-  · iExactEq Hhv0; rw [hP', backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
+  · iExactEq Hhv0; rw [hP', backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta hcl.2)]
   have hciC : ciKeys d'.P := by rw [hP']; exact hP.2.2.1
   ihave #HsrvC := Hsrv
   iunfold isServerM at HsrvC
@@ -896,7 +896,7 @@ theorem etcdserver.EtcdServer.applySnapshot.wp_proofWalkCore [HasExt reflectExt]
   · ipureintro; exact ⟨rfl, by word⟩
   wp_apply (hLLC (some E) s _ E.γcl _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
       (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl.1)
       $$ [HrtM HokO Hclh] as ⟨⟨HrtM, HokO⟩, Hclh⟩
   · dsimp only
     iframe HlciC Hlpf HlokL Hclh HainvW HpLLC

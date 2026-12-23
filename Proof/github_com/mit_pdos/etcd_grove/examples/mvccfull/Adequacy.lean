@@ -120,7 +120,7 @@ instance mvccfullGF_gooseGpreS : GooseGpreS mvccfullGF where
 
 /-! ## The closed theorem -/
 
-/-- The IDs the program's packages register (auth's, membership's (since msm-noax: schema imports it), the lessor's, the backend's and mvcc's metric
+/-- The IDs the program's packages register (auth's, membership's (since msm-noax: schema imports it), the lessor's, the backend's, mvcc's and the WAL's (since #102 item 11 stage 2: schema imports it) metric
 names' label-free descriptor IDs, in `regQs`' order; computed with cespare/xxhash v2.3.0, and checked by
 the kernel in `mvccfull_regQsOk`). -/
 def mvccfullRegKeys : List w64 :=
@@ -133,7 +133,8 @@ def mvccfullRegKeys : List w64 :=
    0x7454d00abfa5eebd, 0x3990ae2951922721, 0xc6dbc11e1f9070ed, 0xee70855f50c035a7,
    0xe022592a562465ef, 0xc59e341e500edbf0, 0x4ff1a721c3c867d0, 0xddb5f8a18722005e,
    0x37b32b97f7de5f, 0x9c06bb0ca40cbda8, 0x23dbdcaf102f1686, 0x1de4f1c3b13fe482,
-   0xe4ccc50c7daf4c9c, 0x9b8a677c6e6c1ef8, 0x7133d22463246355, 0xaa607cdd4f5c0a9a]
+   0xe4ccc50c7daf4c9c, 0x9b8a677c6e6c1ef8, 0x7133d22463246355, 0xaa607cdd4f5c0a9a,
+   0xb0bfadd1258d120e, 0xe5bc0e939f7dd45d, 0x35c8acd42298ce6b]
 
 /-- **The registering packages' IDs can have their rights** (prom-registry, route (b)): pairwise
 distinct, none a built-in's, no name a built-in's. Decided by the kernel once, here, over the IDs as

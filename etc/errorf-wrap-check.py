@@ -29,7 +29,8 @@ A generated package initialization proof (`etc/gen-init.py`: `Proof/<pkg>/Init.l
 `fmt.Errorf` call is in the translation's `initialize'`, not in the proof. So a second check
 (2026-11-19, prove-errinits; kept beside the term check by merge-origin9, 2026-11-20) reads the
 translations: for every package whose `initialize'` calls `fmt.Errorf`, each call's format must
-be a literal without `%` (no verb, so no `%w`: Go returns `errors.New(format)`, as the model), unless
+be a literal without `%` (no verb, so no `%w`: Go returns `errors.New(format)`, as the model) or one listed
+exactly for that file in REVIEWED_VERBS (never with `%w`), unless
 no init proof of the package steps into a function (`wp_func_call`) or uses Perennial's model lemmas
 (`Perennial.fmt.wp_`); and an init proof that does must be in REVIEWED_INIT (keyed by file: the
 step is in the translation, not in a declaration of the proof). (`gen-init.py`'s `newvar_steps`
@@ -85,6 +86,18 @@ REVIEWED_INIT = {
     # `ErrUnexpectedEndOfGroupMessage = fmt.Errorf("proto: ...")` (constants without `%`); its
     # `var _ = fmt.Errorf` is a function value, not a call
     'Rabia/Proof/rabia/internal/message/Init.lean': 'formats without %: Go returns errors.New(format); fmt.wp_Errorf',
+    # (#102 item 11, 2026-12-23; etcd-grove#102 8005071690) its one format is in `REVIEWED_VERBS`
+    'Proof/github_com/Masterminds/semver/v3/Init.lean': 'format with %d of a constant int (REVIEWED_VERBS); fmt.wp_Errorf_argsWf',
+}
+
+# init proof (file): the formats with a verb its package's `initialize'` may give `fmt.Errorf`, exactly.
+# `%w` is refused even here (`init_errors`).
+REVIEWED_VERBS = {
+    # (#102 item 11, 2026-12-23) semver's `ErrVersionTooLong = fmt.Errorf("... (max %d bytes)", MaxVersionLen)`, a
+    # constant int: the proof uses Perennial's theorem `fmt.wp_Errorf_argsWf`, not the model, and keeps only that the
+    # error is not nil. Approved by coordinator-E, etcd-grove#102 8005071690. For a second exception, do not list
+    # another: generalize the check to constant formats without `%w` whose arguments are `argsWf`.
+    'Proof/github_com/Masterminds/semver/v3/Init.lean': {'version string is too long (max %d bytes)'},
 }
 
 
@@ -95,6 +108,9 @@ INIT_CALL = re.compile(r'\(App \(App \(App \(Val \(GoInstruction \(FuncResolve _
 # `(Let "$a0" (Val #(go!"<format>")) (Let "$a1" ...) (App ... (FuncResolve ... fmt.Errorf [])))`
 INIT_FMT = re.compile(r'\(Let "\$a0" \(Val #\(go!"((?:[^"\\]|\\.)*)"\)\)\s*\(Let "\$a1" [^\n]*\n\s*'
                       r'\(App \(App \(App \(Val \(GoInstruction \(FuncResolve _root_\.Perennial\.fmt\.Errorf\b')
+# the same with the arguments' slice (`$a1`) over several lines, up to the call: read for a file of `REVIEWED_VERBS` only
+INIT_FMT_ARGS = re.compile(r'\(Let "\$a0" \(Val #\(go!"((?:[^"\\]|\\.)*)"\)\)\s*\(Let "\$a1" (?:(?!\(Let "\$a0" ).)*?'
+                           r'\(App \(App \(App \(Val \(GoInstruction \(FuncResolve _root_\.Perennial\.fmt\.Errorf\b', re.S)
 INIT_STEP = re.compile(r'\bwp_func_call\b|Perennial\.fmt\.wp_')
 
 
@@ -115,13 +131,15 @@ def init_errors():
         if not calls:
             continue
         fmts = INIT_FMT.findall(body)
-        unsafe = len(fmts) != calls or any('%' in f for f in fmts)
         k = rel.parts.index('Code')
         pdir = ROOT_P.joinpath(*rel.parts[:k], 'Proof', *rel.parts[k + 1:]).with_suffix('')
         for pf in (pdir / 'Init.lean', pdir / 'InitLinked.lean'):
             if not pf.exists() or not INIT_STEP.search(pf.read_text()):
                 continue
             prel = str(pf.relative_to(ROOT_P))
+            verbs = REVIEWED_VERBS.get(prel, ())
+            fs = INIT_FMT_ARGS.findall(body) if verbs else fmts
+            unsafe = len(fs) != calls or any('%w' in f or ('%' in f and f not in verbs) for f in fs)
             if unsafe:
                 bad.append(f'{prel} steps into functions while {rel}\'s initializer calls `fmt.Errorf` '
                            f'with a format that is not a literal without `%`')

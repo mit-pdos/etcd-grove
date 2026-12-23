@@ -407,8 +407,8 @@ theorem NewServer.wp_proofRG
               ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
             ((A', D') = (A₀, D₀) ∨ (A₀ <+: A' ∧ A₀.length < A'.length)) ∧
             -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`dbImage`'s)
-            claimNum (backend.dget D' go_etcd_io.etcd.server.v3.storage.schema.metaName
-              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A'⌝ ∗
+            (claimNum (backend.dget D' go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A' ∧ mvcc.svKeyOk D')⌝ ∗
           srvRLogLb ⟨γ, [], W64 0⟩ A' ∗
           mvcc.api.mvccImage D' (kvModel ρo.rd.kv A') (crevOf ρo.rd.kv A') u' ∗
           (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
@@ -448,7 +448,7 @@ theorem NewServer.wp_proofRG
           Hbwb, Hpurl, Hvot, ⟨Hcvl, Hcio⟩, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
-        ipureintro; exact ⟨Himr.2, Himg, Hist⟩
+        ipureintro; exact ⟨Himr.2, Himg, Hist, Hclm.2⟩
       · iexact Hpair
       iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Htk Hdf0 HlwB]
       · rw [srvLink_B]
@@ -594,12 +594,12 @@ theorem NewServer.wp_proofRG
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
         %(fun _ => iprop(True)) %(!ρ.rd.kv.au) %true %(iprop(emp) : IProp GF) [] [] [] []
       · ipureintro
-        exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
+        exact ⟨Hj.2, Hj.1, ⟨imageRestAt_metaIs Himg, Hclm.2⟩, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
           Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, ⟨HcvlJ, HcioJ⟩, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
       · iexact Hpair
       · iexists ρo.rd.kv, A', u'
         iframe HmviS
-        ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
+        ipureintro; exact ⟨Himr.2, HimgJ, HstJ, HclJ.2⟩
       · iexact HpairS
       iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth HMc Hfiles Hiarea HrDirs0 Hfa Hγt Htk Hdf0 HlwB]
       · rw [srvLink_B]
@@ -662,7 +662,7 @@ theorem NewServer.wp_proofRG
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
-    rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
+    rw [HclD.1, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
   have Hsw : _ ∧ uint.nat i ≤ σ.commit := And.intro Hsw.1 Hsw2
   iNamed Hb
   -- (F12 (A3), 2026-12-10) past the boot log (`bootLen ≤ i`), the recovered members and `Members()`' ids are the boot
@@ -999,7 +999,7 @@ theorem NewServer.wp_proofRG
   -- data's meta keys are the protocol's (`Hm0`)
   icases bootNewPool_hvV _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1 HclD.2)]
   imod (boot_storageR hopen hrest Hbnd N HrbN ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe HbP HlP rfl (kvModel ρ.rd.kv A)
       (crevOf ρ.rd.kv A) u)
@@ -2339,6 +2339,7 @@ theorem NewServer.wp_proofRG
   -- the persistent fields
   ipersist reqIDGen
   ipersist firstCommitInTerm
+  ipersist clusterVersionChanged
   ipersist errorc
   ipersist compactor
   ipersist MaxRequestBytesS
@@ -2606,11 +2607,15 @@ theorem NewServer.wp_proofRG
     isplitr; · iexists _; iexact memberID
     isplitr; · iexists _; iexact ElectionTicksS
     iexists _; iexact TickMsS
+  icases replicate_take1 _ _ hM1 $$ Hcvnr with ⟨HcvSV, -⟩
   ihave HSV : srvSVRes s
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpAt ρ.rd, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, rawTag := if ρ.rd.kv.lm = .revocable then some (δjournal,leaseTags.writer (GF := GF) (mvcc.api.mvccLeases γm) ρ.rd) else none } : apply.AEnv GF)
-      $$ [HbmSV HlgSV]
+      $$ [HbmSV HlgSV HcvSV]
   · unfold srvSVRes srvBemuReaderAt
     iframe HbmSV HlgSV
+    isplitl [HcvSV]
+    · iexists _; iframe HcvSV; iexact clusterVersionChanged
+    iexists _; iexact NHst
   -- (D21 M5) the server is member `id` of the network: `RaftHandler`'s premise
   ihave #Hnm : srvNetMember γn s id ⟨t, c⟩ $$ []
   · iunfold srvNetMember

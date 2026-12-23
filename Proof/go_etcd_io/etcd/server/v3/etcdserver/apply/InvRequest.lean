@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrModel
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbIrrUf
 public import Proof.github_com.Masterminds.semver.v3.Parse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Accepts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.StorageBound
 
 @[expose] public section
 
@@ -33,12 +34,6 @@ namespace EtcdGrove
 namespace apply
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
-
-/-- `version.Version` at the fork pin (`api/version/version.go`): this server's version, the string
-`Recover` and `SetVersion` parse (`MustParse(version.Version)`; `api/v3/version`'s package fact). When
-etcd's version moves at a pin bump, this moves with it (B7, 2026-12-04,
-`notes/axiom-review/semver-parse.md`), and `clusterMMOk` below, which bounds the cluster's version by it, is reviewed again. -/
-def serverVersionStr : GoString := go!"3.8.0-alpha.0"
 
 /-- **`s` parses**: `semver.NewVersion(s)` returns a version (`semver.parseFields`, its model;
 `semver.MustParse` returns a version for it, and panics otherwise). The premise of a

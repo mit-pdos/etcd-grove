@@ -152,7 +152,7 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
   rw [hbe]
   icombine Hbe1 Hbe2 as Hbe
   unfold srvWTPool
-  iinv Hp with ⟨%a, %d2, >Ha, >Hg3, #Hs2, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d2, >Ha, >Hg3, -, >Hc, Hrt⟩ Hclose
   icombine Hg2 Hg3 gives %Hag2
   obtain ⟨-, Hk2⟩ := Hag2
   rw [Hk1]
@@ -171,7 +171,7 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
     Subtype.ext (by simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind)
   rw [hq1]
   imod lc_fupd_elim_later (E := (⊤ \ ↑srvWTN) \ ↑srvDfN) $$ Hlc Hrt with Hrt
-  icases Hrt with (Hrt | ⟨%q, Hq, -⟩)
+  icases Hrt with (⟨Hrt, Hmo⟩ | ⟨%q, Hq, -⟩)
   rotate_left
   · iexfalso
     icombine Hg Hq gives %Hv
@@ -191,11 +191,13 @@ theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hgm
   imod Hclose4 $$ [HgD] with -
   · inext; iexists d'; iexact HgD
-  imod Hclose $$ [Ha HgW Hc Hrt'] with -
+  imod Hclose $$ [Ha HgW Hc Hrt' Hmo] with -
   · inext
     iexists a, d'
     iframe Ha HgW Hs' Hc
-    ileft; iexact Hrt'
+    isplitr
+    · iapply srvWTBk_of_ro $$ Hro'
+    ileft; iframe Hrt' Hmo
   imodintro
   iexists d
   iframe Hbe Hro Hpl Hop1 Hlv Hlh Hub

@@ -416,7 +416,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
   iapply wp_ncfupd_post _ _ rfl
   wp_apply hS $$ [Hfg HFx HnewF Hcw HsdAt HLB Hlc1 HlcPin Hlc2 Hlc3 Hl1 Hi0pin Ho' Hcap' Hlc4] as %bkl %err Hr
   · iframe Hfg HFx HnewF Hcw HsdAt HLB Hz Hvoff Htp
-    isplitr; · ipureintro; exact hm0
+    isplitr; · ipureintro; exact ⟨hm0, hClm0.2⟩
     isplitr; · rw [← hγcl]; iexact Hlaw0
     isplitr
     · -- `bootSyncLaw` for `md0 γ0 π0`
@@ -509,7 +509,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel [HasExt reflectExt]
       imod srvImageOn_confRowW γ p.1 Dj $$ [$Hsrl $HonJγ] with #HconfJγ
       ihave #HconfJ : iprop(∃ m : Membership, confAt c.γ.cl (uint.nat p.1) m ∗ confRowW c.γ.cl p.1 Dj m) $$ []
       · rw [hγcl]; iexact HconfJγ
-      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ
+      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ.1
       have hidxJ : uint.nat p.1 = uint.nat (metaIdx Dj) := by rw [hmiJ]
       ihave #HcertJ := bornInstall_certificate c p.1 Dj hidxJ $$ [$HsrvJ $HconfJ]
       ihave #HwlJ : □ WLb L γf (uint.nat p.1) $$ []
@@ -1221,8 +1221,8 @@ theorem restart_boot_Sel [HasExt reflectExt] (a : Inputs) (L : GooseLocalGS etcd
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜idx = W64 0⌝ ∨ srvCIPair γ.cl idx (metaTermOf D)) ∗

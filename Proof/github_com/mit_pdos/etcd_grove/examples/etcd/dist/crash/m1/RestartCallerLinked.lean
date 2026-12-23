@@ -313,7 +313,7 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proofG [HasExt reflectExt] (Gb : Da
     (Hsb : P.SB bi.name = true → (∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) ∧
       st.dl.lookup (bi.name, kb) = none ∧ P.KV kb)
     (Hfv : fkKey bi.name kb → P.FV vb)
-    (Hhv : P.hk bi.name kb = true → P.HV kb vb)
+    (Hhv : P.hvk bi.name kb = true → P.HV kb vb)
     (Hhw : P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true)
     (c k : Bool) (Hkc : k ≤ c) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -521,7 +521,7 @@ private theorem hookTM_put_ciG [HasExt reflectExt] (Gb : Data → IProp GF)
   have hok' : P.ok schema.metaName schema.ciKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (backend.batchTxBuffered.UnsafePut.wp_proofG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ ⟨fun _ => ⟨x, Hx, rfl⟩, fun h => absurd h (by decide)⟩)
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
@@ -584,7 +584,7 @@ private theorem hookTM_put_termG [HasExt reflectExt] (Gb : Data → IProp GF)
   have hok' : P.ok schema.metaName schema.termKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (backend.batchTxBuffered.UnsafePut.wp_proofG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ ⟨fun _ => ⟨x, Hx, rfl⟩, fun h => absurd h (by decide)⟩)
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
@@ -731,8 +731,8 @@ private theorem hookTM_rtWriterG [HasExt reflectExt] (Gb : Data → IProp GF)
   have hok' : P.ok schema.metaName schema.raftTermKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (backend.batchTxBuffered.UnsafePut.wp_proofG Gb γ P W Pk Pb b t st bk mvcc.metaBI key val schema.raftTermKeyBytes
       (u64Be k ++ u64Be rt) hP.1 (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
-        (fun h => (term_ne_rt h.symm).elim)))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ ⟨fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
+        (fun h => (term_ne_rt h.symm).elim), fun h => absurd h (by decide)⟩)
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
@@ -1534,8 +1534,8 @@ abbrev dataR.bootstrapBackend.specRtWired
             □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
             ⌜uint.nat (metaIdx Dn) = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-              claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+              (claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk Dn) ∧
               (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
                   apply.MemberM.peerURLs =
                 ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map
@@ -1712,7 +1712,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     with ⟨#Hdb0, %A0, %u0, %hImg0, #HLb0, #Hmv0, #Hpair0, #Hconf0⟩
   obtain ⟨hD0ne, hm0, hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩ := hImg0
   have hD0clmP : claimOfP (bootP (storage.openLimit cfg)) D0 = kvClaim γr'.kv A0 := by
-    unfold claimOfP; simp only [hkData_lookup, hclaimP, ↓reduceIte]; exact hClm0
+    unfold claimOfP; simp only [hkData_lookup, hclaimP, ↓reduceIte]; exact hClm0.1
   imod dghostVar_alloc (GF := GF) false with ⟨%ρ0, Hl0⟩
   ihave Hl0 : srvLive ρ0 $$ [Hl0]; · iunfold srvLive; iexact Hl0
   imod tokQ_alloc_cell L with ⟨%γo, Ho, Hbind0⟩
@@ -1978,7 +1978,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
   iapply wp_ncfupd_post _ _ rfl
   wp_apply hS $$ [Hfg HFx HnewF Hlaw0 Hcw HLB Hlc1 HlcPin Hlc2 Hlc3 Hl1 Hi0pin Ho' Hcap' Hlc4 Hpre0b Hcl0b Hpre1Full Hcl1a Hcl1b Hlw2] as %bkl %err Hr
   · iframe Hfg HFx HnewF Hlaw0 Hcw HsdAt HLB Hz Hvoff Htp
-    isplitr; · ipureintro; exact hm0
+    isplitr; · ipureintro; exact ⟨hm0, hClm0.2⟩
     isplitr
     · iintro !> %γ0 %π0 %W ⟨%hm', %hr', %hrs'⟩ Hbw
       iapply snap_createR_rt_bw γ.cl r0 lw γ0 π0 (bootP (storage.openLimit cfg)) D0 W hm' hr' hciP hrs' Lk Ir
@@ -2090,14 +2090,14 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       imod srvImageOn_confRowW γ p.1 Dj $$ [$Hsrl $HonJγ] with #HconfJγ
       ihave #HconfJ : iprop(∃ m : Membership, confAt c.γ.cl (uint.nat p.1) m ∗ confRowW c.γ.cl p.1 Dj m) $$ []
       · rw [hγcl]; iexact HconfJγ
-      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ
+      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ.1
       have hidxJ : uint.nat p.1 = uint.nat (metaIdx Dj) := by rw [hmiJ]
       ihave #HcertJ := bornInstall_certificate c p.1 Dj hidxJ $$ [$HsrvJ $HconfJ]
       imod dbCertS_restartImgFacts c.γ γ ρo hγcl hγboot hγmt hPin (some (uint.nat p.1)) Dj $$ Hsrl Hkv HcertJ
         with ⟨-, %AJ, %uJ, %hImgJ, #HLbJ, -, -, -⟩
       obtain ⟨-, -, hLenJ, -, hStJ, hClmJ, -, -, -, -, -⟩ := hImgJ
       have hDjclmP : claimOfP (bootP (storage.openLimit cfg)) Dj = kvClaim γr'.kv AJ := by
-        unfold claimOfP; simp only [hkData_lookup, hclaimP, ↓reduceIte]; exact hClmJ
+        unfold claimOfP; simp only [hkData_lookup, hclaimP, ↓reduceIte]; exact hClmJ.1
       ihave #HdsJ : dsRt γ.cl (some (uint.nat p.1)) Dj $$ []
       · ihave #HcJ := HcertJ
         iunfold dbCertS at HcJ
@@ -2186,7 +2186,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       isplitr
       · iintro %W HbwJ
         iapply snap_createR_rt_bw γ.cl (some (uint.nat p.1)) lw γA πJ (bootP (storage.openLimit cfg)) Dj W
-          (by rw [hπm]; exact hmJ) hπrk.symm hciP hπrs Lk Ir (fun _ _ => iprop(True))
+          (by rw [hπm]; exact hmJ.1) hπrk.symm hciP hπrs Lk Ir (fun _ _ => iprop(True))
           (fun γB' => PrI (γA.withPh (futPhys πJ γB'))) $$ [$HdsJ $HbwJ]
       isplitl [HbkRec Hi0a Hi0b]
       · iintro %P %W %Pk

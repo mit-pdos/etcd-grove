@@ -307,7 +307,7 @@ theorem snapFrozen_share (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb
     iintro ⟨⟨Ht, Ha⟩, Hσ, Ho⟩
     dsimp only [O]
     iunfold backend.obsInX at Ho
-    icases Ho with ⟨HW, -, Hva, Hdl, -, -, Hfk⟩
+    icases Ho with ⟨HW, -, Hva, Hdl, -, -, Hfk, -⟩
     iunfold mvccW at HW
     ihave %he := hP (backend.sData d.P S) X (backend.fkVals S) $$ [$Ht $HW $Hva $Hdl $Hfk]
     obtain ⟨rfl, hobs⟩ := he
@@ -573,6 +573,7 @@ theorem snapshotLive (g : GName) :
       backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
       (observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk) ∗
       ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
+      (backend.hvV bk.γB true -∗ ⌜backend.hvWfD bk.P D⌝) ∗
       ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u }} := by
   intro hSnap _ kv
   intro (γ : StoreNames)
@@ -594,7 +595,7 @@ theorem snapshotLive (g : GName) :
       [HFR' HW Hva Hdl Hfk]
     · iframe
     ipureintro; exact ⟨H1, H2.1, H2.2⟩
-  iintro !> %sp %D ⟨Hsn, Ho, Hrd, ⟨HR, HFR⟩, -, %HQD⟩
+  iintro !> %sp %D ⟨Hsn, Ho, Hrd, ⟨HR, HFR⟩, HfkD, %HQD⟩
   obtain ⟨hQ, hobs⟩ := HQD
   imod Hthaw $$ %D %hobs HFR with ⟨Hg, HB, %u, Himg⟩
   imodintro; iapply HΨ
@@ -602,6 +603,10 @@ theorem snapshotLive (g : GName) :
   isplitl [Hg]
   · iunfold observing; iexists p₀, o₀, r, C; iframe Hi Hg; ipureintro; exact ha
   isplitr; · ipureintro; exact hQ
+  isplitl [HfkD]
+  · iintro Hbit
+    ihave %Hwf := backend.hvRd_wf d.γB d.P (D, ⟨∅, W64 0⟩) $$ [$Hbit $HfkD]
+    ipureintro; exact backend.hvWfRv_data Hwf
   iexists σ, u; iframe HΦσ Himg
 
 /-- A pure consequence, the resources kept. -/
@@ -738,9 +743,9 @@ theorem mvccImage_snapshot.law_holds : mvccImage_snapshot.law (GF := GF) := by
   iapply TimerSlot.snapshotLive g hSnap kv γ d Pk qo R Q Φ $$
     [Hobs HB Ho Hwb Htok Hrd HR HAU]
   · iframe Hpkg Hmv Hobs HB Ho Hwb Htok Hrd HR HQ HAU
-  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, ⟨Hkey, HB⟩, HQd, Himg⟩
+  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, ⟨Hkey, HB⟩, HQd, Hwf, Himg⟩
   imod Hback $$ Hkey HB with HB
-  imodintro; iapply HΨ; iframe Hsn Ho Hrd HR HB HQd Himg
+  imodintro; iapply HΨ; iframe Hsn Ho Hrd HR HB HQd Hwf Himg
 
 theorem mvccImage_stop.law_holds : mvccImage_stop.law (GF := GF) := by
   intro kv

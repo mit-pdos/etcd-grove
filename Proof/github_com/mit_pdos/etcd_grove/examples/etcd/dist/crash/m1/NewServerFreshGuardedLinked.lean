@@ -1073,7 +1073,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     have h := mvcc.dget_of_keyView HbP HD k
     simpa using h
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d HdataF.1)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d HdataF.1 (svKeyOk_of_metaEmpty HdataF.2.2.2.2))]
   ihave HnOk : backend.okCl d.γB d.P D $$ [HnOk0]
   · unfold D; rw [bootGo.okCl_withMemBkts]; iexact HnOk0
   ihave Hrbo : backend.rbOwn d.γB (backend.rbData d.P D) $$ [HrboF]
@@ -1114,10 +1114,15 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     iframe HγbW HwN
     isplitr
     · ipureintro; rfl
-    iunfold apply.bkRT
-    isplitl [HrtM]
-    · iExactEq HrtM; rfl
-    iExactEq HoM; rfl
+    isplitl [HrtM HoM]
+    · iunfold apply.bkRT
+      isplitl [HrtM]
+      · iExactEq HrtM; rfl
+      iExactEq HoM; rfl
+    iunfold srvWTBk
+    isplitr
+    · iexists _, _, _; iExactEq HB; rfl
+    ipureintro; exact HbP.2.1
   have hd0 : d0 = dkF := srvBkTie_inj d0 dkF Hd0.symm
   subst d0
   ihave #HWBp : iprop(□ ∀ E : apply.AEnv etcdDistGF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) $$ []
@@ -2455,6 +2460,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   -- the persistent fields
   ipersist reqIDGen
   ipersist firstCommitInTerm
+  ipersist clusterVersionChanged
   ipersist errorc
   ipersist compactor
   ipersist MaxRequestBytesS
@@ -2695,11 +2701,15 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     isplitr; · iexists _; iexact memberID
     isplitr; · iexists _; iexact ElectionTicksS
     iexists _; iexact TickMsS
+  icases replicate_take1 _ _ hM1 $$ Hcvnr with ⟨HcvSV, -⟩
   ihave HSV : srvSVRes s
       (Eguard : apply.AEnv etcdDistGF)
-      $$ [HbmSV HlgSV]
+      $$ [HbmSV HlgSV HcvSV]
   · unfold srvSVRes srvBemuReaderAt
     iframe HbmSV HlgSV
+    isplitl [HcvSV]
+    · iexists _; iframe HcvSV; iexact clusterVersionChanged
+    iexists _; iexact NHst
   -- (D21 M5) the server is member `id` of the network: `RaftHandler`'s premise
   ihave #Hnm : srvNetMember γn s id ⟨t, c⟩ $$ []
   · iunfold srvNetMember

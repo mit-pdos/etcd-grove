@@ -4,6 +4,9 @@ Date: 2026-12-22 (#102 item 11, coordinator-E #102 7964170906, 7964370428). The 
 monitor (`server.go`, over its `opaque` body) returns without a panic from `isServerReqM`, `srvSVRes`, the write budget
 and its tokens. Go: the etcd fork at `a6650bcb13a`.
 
+**Closed 2026-12-22** (branch `p2-vermon2-schema/2026-12-22`): the axiom is gone, `EtcdServer.monitorStorageVersion.wp_proof` is over the
+body; the stored version's part of the gap is closed by the backend's `storageVersionOk`. Below, the review of the axiom as it was.
+
 ## Verdict: false as stated, until `apply.clusterMMOk` (#102 item 10, branch `p2-dgver`) is in
 
 **The gap.** `UpdateStorageVersionIfNeeded` migrates the backend to the cluster version unless that is 3.0.
@@ -56,21 +59,37 @@ package `etcdserver` (read, not checked).
 
 (The first two and the image are checked for 3.7.0; the rest by reading the statements.)
 
-## What remains after it: OPEN, a stored `3.8.1` arriving by snapshot
+## The stored storage version (closed by stage 2; OPEN until it lands)
 
-**Status (2026-12-22): OPEN until #102 item 11's stage 2 closes it** (branch `p2-vermon2`). Until then
-`monitorStorageVersion.implOk` still claims more than the specs guarantee, with `clusterMMOk` in: by reading, no program built.
+`clusterMMOk` does not bound the *stored* storage version. `newPlan` runs before `MinimalEtcdVersion` and returns an error
+for a stored minor above 3.8 or another major, but it compares versions trimmed to `major.minor`, while
+`target.LessThan(&current)` compares them whole. The target is `major.minor.0` of the cluster version, so a stored version
+of the same `major.minor` with a patch gives an empty plan and does reach the call:
 
-The stored storage version is in no invariant: the image certificate leaves `meta/storageVersion` free and `svRangeSpec`
-returns any bytes. `newPlan` runs before `MinimalEtcdVersion` and returns an error for a stored minor above 3.8 or another
-major. But it compares versions trimmed to `major.minor`, and `target.LessThan(&current)` compares them whole: a stored
-`3.8.1` gives an empty plan and does reach the call.
+- a stored `3.8.1` at cluster version 3.8;
+- a stored `3.0.5` at cluster version `3.0.1` (`clusterMMOk` admits any `3.0.x`; `UpdateStorageVersionIfNeeded` returns early
+  for exactly `3.0.0` only).
 
-`UpdateStorageVersionIfNeeded` returns early when the stored major.minor is the cluster's, so `3.8.1` must also appear between
-that read and `UnsafeMigrate`'s: `applySnapshot` can swap in such a backend. A member whose data directory was prepared with
-`3.8.1` could send one, since no spec's image excludes it. This is read, not run, and no Lean program was built. The server's own code
-writes only trimmed versions (`UnsafeMigrate`'s steps); `UnsafeMigrate` and `UpdateStorageVersion` have no spec, so no
-program our specs admit can use them.
+`UpdateStorageVersionIfNeeded` also returns early when the stored `major.minor` is the cluster's, so such a value must appear
+between that read and `UnsafeMigrate`'s: `applySnapshot` can swap in such a backend. The monitor's route is read, not run.
+`UnsafeMigrate`'s part is run (`examples/axiomcx/storagedowngrade`, `TestStoredPatchReachesWAL`): target `3.0.0`, a raw `3.0.5`
+and an unknown alarm type in the WAL panic; with `3.0.0` stored they do not.
 
-To close it: prove the monitor over its body with the invariant "a stored storage version that parses is at most the
-server's `major.minor.0`" (#102 item 11, stage 2).
+**The bound** (`storageVersionOk`, `version/StorageBound.lean`): a stored version that parses has patch 0, whatever its
+`major.minor`. True of etcd: `schema.UnsafeSetStorageVersion` is the only function that puts the key and it writes
+`major.minor.0` of whatever it is given. Its callers are the migration's steps (`migration.go`) and `etcdutl migrate --force`,
+which no deployment here runs (and which writes patch 0 too).
+
+**Where it is proved:**
+
+- the migration's write: `UnsafeSetStorageVersion.wp_proof`, into `UnsafePut`'s premise for the key;
+- a fresh backend: no value (`preCreateB`, `bootWin`);
+- a commit: the backend's persistent bit `hvV` gives it of the committed data (`obsInX_svKeyOk`), into the certificate of the
+  image on disk (`dbImageOn`) and of an image sent (`StopImage`, `senderImage`);
+- a restart, from the kept `db` file or a `.snap.db` file: the certificate's row (`NewServerR`, `bootstrapRestartBranch`);
+- an installed snapshot: the received image's certificate, from the sender's backend (`applySnapshot`'s contracts).
+
+**What is outside.** A database file that etcd did not write (edited by hand, or prepared) with a patch in the key. No new
+premise says so: the top-level statements already start every member with an empty data directory (`ServerStart`,
+`etcdWalAreasInit`), and every later file is one the proof's own steps wrote. The `bootstrap` axioms take the row as a
+premise about the image they open, as they take its other rows.

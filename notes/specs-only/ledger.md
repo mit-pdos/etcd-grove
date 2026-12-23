@@ -67322,3 +67322,108 @@ identifies a complete stream, or cover restart or crashes during restore.
 - **Checked** (full build; a scratch module, axioms `propext`, `Classical.choice`, `Quot.sound` only): the contract without the premise
   entails the new one, and the new one entails itself with semver's and the WAL's `isPkgInit` added to its post. So `Hprem₁` and
   `Hprem₂` don't get stronger by semver's facts. No axiom reaches the contract: every axiom fingerprint is as before this change.
+### 2026-12-22, #102 item 11 stage 2, the stored storage version's bound (backend part)
+
+- **Spec and defect.** Nothing bounds the value stored at `meta/storageVersion`: `batchTxBuffered.UnsafePut.spec` lets any
+  writer put any bytes there, and no image certificate mentions it. With a stored `3.8.1` `schema.UnsafeMigrate` calls
+  `MinimalEtcdVersion`, which can panic (`issues/etcd-wal-minversion-unknown-enum-panic.md`), so `monitorStorageVersion` cannot
+  be proved over its body.
+- **Evidence.** `notes/axiom-review/monitorstorageversion.md`, "What remains after it" (read, not run).
+- **Change.** `backend.BParams` gains `VK : Bool` (default false): whether puts at `svKey` (`meta/storageVersion`, one fixed
+  key, as `fkKey` and `okKey`) are value-checked; `BParams.hvk` is `hk` or, when `VK`, `svKey`, in a hook's bucket. `hvEnt`, so the persistent bit `hvV`, and the value premise of
+  `batchTxBuffered.UnsafePut.spec` (and `specCell`) range over `hvk` in place of `hk`; `batchTxBuffered.UnsafeSeqPut.spec`'s premise "not a
+  hook's own key" becomes "not a value-checked key" (`hvk` false), its caller writing the `Key` bucket only. With `VK` false nothing changes. Next, a
+  separate step: `mvcc.KBReal.P` sets `VK`, and its `HV` the bound at that key (tied to `apply.serverVersionStr`), and the
+  image certificates get its row beside `claimNum`. `batchTx.UnsafePut.spec` (the unbuffered writer's) has no value premise and
+  does not change.
+- **Decision.** Placement approved by the coordinator; no objection from coordinator E (#102 7965047814).
+
+### 2026-12-22, #102 item 11 stage 2, `storageVersionOk` bounds every stored version
+
+- **Spec and defect.** `storageVersionOk` bounded only a stored version of the server's own `major.minor` (3.8). A cluster version may
+  also be `3.0.x` with any patch (`apply.clusterMMOk`, `semverAtMostServer`), and `UpdateStorageVersionIfNeeded` returns early only at
+  exactly `3.0.0` (`cv.String() == version.MinClusterVersion`). At a cluster version `3.0.1` the target is `3.0.0`; a stored `3.0.5`, brought in
+  by `applySnapshot` between the monitor's read and `UnsafeMigrate`'s, gives an empty plan and reaches `MinimalEtcdVersion`.
+- **Evidence.** `examples/axiomcx/storagedowngrade`, `TestStoredPatchReachesWAL`: `UnsafeMigrate` called with target `3.0.0` on a backend with
+  a raw `3.0.5` and a WAL with an unknown alarm type panics in `MinimalEtcdVersion`; with `3.0.0` stored it does not. The monitor's route to that
+  call (the snapshot between its two reads) is read, not run.
+- **Writers.** `schema.UnsafeSetStorageVersion` is the only function of etcd that puts the key, and it writes `major.minor.0` whatever version it
+  is given; its callers are `migrationStep.unsafeExecute` (`migration.go:101`) and `etcdutl migrate --force` (`migrate_command.go:167`, in no deployment).
+- **Change.** `storageVersionOk v`: if `v` parses, its patch is `0`, whatever its `major.minor`. It implies the old one, so
+  `storageVersionOk.svAccepts` (the link to `apply.serverVersionStr`) stands. Every value etcd writes there satisfies it.
+- **Rejected.** `clusterMMOk`'s first case at exactly `3.0.0`: it changes `semverAtMostServer` and what the membership specs admit.
+- **Decision.** Stronger than what was first approved ("tied to `serverVersionStr`"): confirmed by the coordinator 2026-12-22; E's review pending.
+
+### 2026-12-22, #102 item 11 stage 2, the stored storage version's bound (certificates and opens)
+
+- **Spec and defect.** As the entry above: no certificate of a backend's data says anything of `meta/storageVersion`.
+- **Change.** `mvcc.KBReal.P` and `bootP` set `VK`; `mvcc.kbHV` also asks `storageVersionOk` at that key. `mvcc.svKeyOk D` (every stored
+  storage version of `D` is `storageVersionOk`) is conjoined to the `claimNum` equation in every certificate row that has one (the image
+  certificates, `hkSavedRows`, the restart and received-snapshot premises, `applySnapshot`'s contracts, `mvccImage_snapshot.law`,
+  `TimerSlot.snapshotLive`).
+  - *Opening.* `backend.New`/`newBackend` and the storage opens (`openPre`, `openPreR`, the guarded forms) ask `P.WfAt D` in place of
+    `P.Wf`: `P` sane and, where `VK`, `D` well formed at the value-checked keys (`hvWfD`). `VK` false: nothing new. The
+    `bootstrapBackend` specs ask `svKeyOk` beside each opened data's `metaIs` (the kept file, a recovered snapshot).
+  - *Committing.* `fkOkG` records that where `VK` the bit is `true`, so `obsInX` (the batch lock's inputs at a commit point) holds
+    `⌜P.VK = true → hvWfD P S⌝`; `obsIn_eq` is now one direction (`obsIn_of_X`), the only one used. A hook's certificate of `S` takes its row
+    from there (`obsInX_svKeyOk`). `senderImage.law` and `StopImage.stop_obs` take the persistent bit `hvV γB true`.
+- **Rejected.** The bound in `metaIs` (128 files, four bootstrap axioms) or in `mvccImage` (its congruence at the `Key` bucket fails); the bit in
+  the batch lock's data resource `metaTMR` (every place that builds one would need the bit from the fresh-names step).
+- **Decision.** Placement approved by the coordinator; the axioms whose fingerprints move are listed for coordinator E before landing.
+
+### 2026-12-22, #102 item 11 stage 2, the storage schema's migration
+
+- **Strengthened posts** (`Spec/.../storage/schema/`; no premise added): `trimToMinor`, `schemaChangesForVersion`,
+  `newMigrationStep` and `newPlan` said only that they return. `newPlan` now gives the plan's steps (`migStepOk`) and, without
+  an error, `planAccepts current target`; `UnsafeReadStorageVersion` and `UnsafeDetectSchemaVersion` say which version is
+  read (`svDetects SV`, over a read whose value is in `SV`, `svRangeSpecIn`). `UnsafeMigrate` needs all of it.
+- **Package facts**: `version`'s `V3_5` to `V3_8` are the versions `3.5.0` to `3.8.0` (`verOf`), not some versions; `schema`'s
+  `schemaChanges` has keys `3.6` to `3.8` and the actions of `MetaStorageVersionName` only (`svAct`, `scKey`). Both are proved
+  by the packages' initializers.
+- **`UnsafeMigrate.spec`** has a pure premise: a version detected and accepted by `newPlan` is not above the target. The code
+  does not check it: below the stored version it calls `wal.Version`'s `MinimalEtcdVersion`, which panics on some WALs
+  (`issues/etcd-wal-minversion-unknown-enum-panic.md`). A caller that can downgrade cannot use this spec.
+
+### 2026-12-22, #102 item 11 stage 2, `planAccepts` bounds a downgrade's target
+
+- **Spec and defect.** `newPlan`'s post (`schema.planAccepts cur tgt`) allowed a downgrade to any lower minor version. The caller's target
+  can be `3.0.0` (a cluster version `3.0.x`), and from it `UnsafeMigrate`'s premise (what is detected is not above the target)
+  does not follow: a stored `3.8.0` is above `3.0.0`.
+- **Evidence.** The code refuses it: each step down asks `schemaChanges` for the current minor, which has `3.6` to `3.8` only, so no plan
+  goes below `3.5`. Proved.
+- **Change.** `planAccepts`: if the target's minor is lower, `cur` is an `scKey` and the target's minor is at least `5`. Stronger post, no caller weakened.
+
+### 2026-12-22, #102 item 11 stage 2, the storage monitor's specs, and a receipt per migration write
+
+- **Spec and defect.** `schema.svPutSpec`/`svDeleteSpec` (what `UnsafeMigrate` asks of its caller's batch transaction) are persistent
+  triples from `Tok` to `Tok`, so any number of writes; the backend's `UnsafePut` and `UnsafeDelete` count the session's operations in an
+  `int` and need room for one more, which such a triple cannot give.
+- **Change.** Each write takes a time receipt `⧗ 1` too (a step of the calling function's own), so the caller's `Tok` can hold the count
+  below `receiptBound`. A weaker obligation on the caller; `UnsafeMigrate.spec`'s text is unchanged.
+- **New.** `Monitor.UpdateStorageVersionIfNeeded.spec`, over the four `Server` methods it calls (`version.storageServerOk`):
+  `UpdateStorageVersion` is asked only for the `major.minor.0` of a cluster version, `3.0` or this server's (`apply.clusterMMOk`). The code
+  returns early at exactly `3.0.0`, so a target `3.0.0` is reachable from `3.0.x`, and the adapter must accept it.
+- **New.** `serverVersionAdapter.UpdateStorageVersion.spec`, and `EtcdServer.StorageVersion.specLend`/`serverVersionAdapter.GetStorageVersion.specLend`
+  beside the existing specs. The latter need a share of the live flag `γlv`, which the monitor's goroutine does not have; the variants
+  take what the caller lends instead (`srvBkLend`: for the time of `s.bemu`'s read lock, a reader's token and the shared contract of the
+  current backend). `UpdateStorageVersion` rests on the real backend's check of the value at
+  `meta/storageVersion` (`VK` in `mvcc.KBReal.P`, `kbHV`: `svKey_hvk`, `svKey_HV`).
+
+### 2026-12-22, #102 item 11 stage 2, the storage monitor's exclusive token (option B), and the monitor over its body
+
+- **Spec and defect.** `EtcdServer.monitorStorageVersion.spec`, an axiom's until now, does not give what the body reads: the stop
+  channel, `s.clusterVersionChanged` with a reader slot of the notifier, and `s.r.storage`. And the write budget's pool cannot be given
+  its reader token back: `srvWTPool`'s right side is `bkRT d ∨ (a part of γbe, the monitor's receipt)`, so a monitor that checked the token
+  out finds at its return either case, and in the first (the token in) it has no way to get its receipt and its part of `γbe` back.
+- **Change, the pool.** `WTNames` gets `mon`, a ghost variable of `Option Qp` in two halves. The token-in case holds a half at `none`; the
+  checked-out case with the receipt holds a half at `some q`, `q` the part of `γbe` in it; the stop's case holds none. The other half is the
+  monitor's: `none` between sessions. The pool also holds `srvWTBk d`, persistent: the backend's contract (`isBackend`) at the parameters
+  the token is of, and that `Meta` is in its table. (The lock's `d` and the pool's agree on names and location only, `bkKey`.) Weaker than
+  the `srvBeRO d` first planned, which some allocation sites do not have yet (`rbNoClaim`); each has this, and the swap has `srvBeRO d'`.
+- **Change, who holds the half.** `srvWTReg γp`: the budget's register, unset, with the monitor's half (in place of the register alone in
+  `srvWTBudget` and the boots' posts). `start` sets the register and gives the half (`srvWTMon γp`) in its post, to `Start`, which hands it to the monitor.
+- **Change, `srvSVRes`** (`NewServer`'s post, handed on whole to `Start`): also `s.clusterVersionChanged` with a reader slot of its notifier, and
+  `s.r.storage`, read-only.
+- **Change, the monitor.** `monitorStorageVersion.spec` takes also `isServerReadM` (the stop channel), `srvWTMon γp` and,
+  as an instance (`notes/bounds-plan.md`, B1), `ReceiptBoundLe GF (2 ^ 48)`, from `Start`'s premise; so does `UpdateStorageVersion.spec`. It is a theorem, its axiom `implOk` and the opaque body gone, in the same commit.
+- **No premise above `NewServer`.** The posts of `NewServer` and `start` gain only; `Start`'s precondition keeps its text (`srvSVRes` says more).

@@ -404,14 +404,14 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
-      (∃ v : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
+      (∃ o6 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
-      (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
-      (∃ v5 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
+      (∃ o7 o8 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
+      (∃ o5 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
         (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#Hverv, -⟩
@@ -748,6 +748,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   iunfold srvWTBudget at HWB
   icases HWB with ⟨%γp, #HWB, #HWA0, HWreg⟩
   -- (H2, 2026-11-05) the budget's register set to `GoAttach`'s receipts' name, for good
+  iunfold srvWTReg at HWreg
+  icases HWreg with ⟨HWreg, HWmon⟩
   imod dghostVar_update (some γg.run) γp.reg none $$ HWreg with HWreg
   imod dghostVar_persist γp.reg 1 _ $$ HWreg with #HWreg
   -- `if s.compactor != nil { s.compactor.Run() }` (the fork's fix: `start()` runs the compactor,
@@ -882,10 +884,10 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iapply isReadRaft_of_raftNode hRSt hRI Er γn (srvRAddr s) $$ [$Hpkg $Hrn]
   icases replicate_take1 _ _ (by have := sync.actualMaxReaders_ge_2; omega) $$ Hlcslots with ⟨Hlc1, Hlcslots⟩
   ihave HWBx : iprop(∃ (γp : WTNames) (γg : GoNames), srvWTPool (GF := GF) E γp ∗
-      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
+      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWTMon γp ∗ srvWgReaderAt s γg ∗
       ∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
-        (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
-  · iexists γp, γg; iframe HWB HWreg Hwg2 Hright
+        (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)) $$ [HWmon Hwg2 Hright]
+  · iexists γp, γg; iframe HWB HWreg HWmon Hwg2 Hright
   iapply HΦ
   iexists γw
   ihave #HauLb := acRead_lb C s E $$ HaR

@@ -97,8 +97,8 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
               imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
               (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                 ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv A⌝ ∗
+              (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv A ∧ mvcc.svKeyOk D)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -320,7 +320,7 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hck
   ihave HckG' : dghostVar (futPhys π0 d.γB).ck (DFrac.own (1 : Qp).half.half)
       (kvClaim ρ.rd.kv A) $$ [HckG]
-  · rw [← hγA, ← Hclaim, ← claimOfP_KB d Dn]
+  · rw [← hγA, ← Hclaim.1, ← claimOfP_KB d Dn]
     iexact HckG
   ihave #HgateB : restartOpenGateInv ρ.rd γA π0 bkR.γB bkR.P bkR.gx ρw γpre γcl ρ.lw Dn A $$ []
   · iExactEq Hgate; rfl

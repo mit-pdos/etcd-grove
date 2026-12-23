@@ -38,7 +38,10 @@ theorem schema.unsafeValidate.wp_proof
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_auto
-  wp_apply hDetect $$ [$HT] as %cur %err HT
+  ihave #Hsv' : □ schema.svRangeSpecIn r (fun _ => True) Tok $$ []
+  · iintro !>
+    iapply schema.svRangeSpecIn_of $$ Hsv
+  wp_apply (hDetect lg r E View (fun _ => True) Tok) $$ [$HT] as %cur %err ⟨HT, -⟩
   · iframe #
   (try wp_auto)
   cases err with

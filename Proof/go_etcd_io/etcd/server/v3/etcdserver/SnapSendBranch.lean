@@ -748,8 +748,8 @@ def mergedImgM (M : auth.AuthMode) (lg : Bool) (γr : ReadNames) (ai : w64) (A :
         γr.raft.raft.boot (γr.raft.pre ++ A) D ∧
       imageStOk log crev ∧
       -- (claim tie step 4, A3, ledger 2026-12-08) the claim key's number the apply thread's claim after `A`
-      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A⌝ ∗
+      (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A ∧ mvcc.svKeyOk D)⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D log crev u) ∗
     -- (keepfix (c) step 1, G5) the stored pair a committed entry's (the sender's `metaTMR` row, S5): what
     -- the network's certificate carries (`srvImage`'s term row)
@@ -888,13 +888,13 @@ abbrev SnapshotRow.physical [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     isimp only [srvWindowShare_add] at HB
     iapply hImg hSnap kv γ d P qo R Q Φ $$ [Hm HB Ho Hwb Htok Hrd HR HAU]
     · iframe Hpkg Hm HB Ho Hwb Htok Hrd HR HQ HAU
-    iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, HQD, Himg⟩
+    iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, HQD, Hwf, Himg⟩
     ihave HB : mvcc.api.mvccBackend γ (srvWindowShare + (1 : Qp).half.half)
         (mvcc.api.etcdStorage d) P $$ [HB]
     · rw [srvWindowShare_add]; iexact HB
     icases ((hPers.2.2.2.2.2.2.2.2.2 γ (mvcc.api.etcdStorage d) P).fractional
       srvWindowShare (1 : Qp).half.half).1 $$ HB with ⟨HB, Hq⟩
-    iapply HΨ; iframe Hsn Ho Hrd HR HB HQD Himg
+    iapply HΨ; iframe Hsn Ho Hrd HR HB HQD Hwf Himg
     iunfold srvShareQ; iexists P; iexact Hq
 
 /-- I-L. (D1b, 2026-12-14, codex-1 #92 7701216670; ledger) **The send window's freeze law at the batch lock's data
@@ -1349,7 +1349,7 @@ theorem mergedCreate_window_replay
           claimNum (dd.lookup (go_etcd_io.etcd.server.v3.storage.schema.metaName,
             go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)) = srvClaimM γr A))
       $$ [HmB Ho Hwb Htok Hrd HR Hws]
-      as %sp %D ⟨Hsn, Ho, Hrd, HR, HmB, Hws, %HQD, %Hre, %u, #Him⟩
+      as %sp %D ⟨Hsn, Ho, Hrd, HR, HmB, Hws, %HQD, Hwf, %Hre, %u, #Him⟩
     · iframe #; iframe HmB Ho Hwb Htok Hrd HR Hws
       rw [hPkd]
       iintro !> %dd %r ⟨HY, ⟨Hrc, Hrn, HRL⟩, Hck⟩ HPk Hhk Hrb'
@@ -1370,6 +1370,13 @@ theorem mergedCreate_window_replay
       ipureintro
       exact ⟨Hob.1, fun n h => h.elim (fun hc => Hob.2.1 n (Or.inl hc))
         (fun hr => (Hrest n hr).symm), Hra, Hob.2.2.2⟩
+    -- (#102 item 11 stage 2) the snapshot's stored storage version is bounded, by the backend's value bit
+    ihave #HbitD : backend.hvV (GF := GF) d.γB true $$ []
+    · ihave #HbRO' := HbRO
+      iunfold srvBeRO at HbRO'
+      icases HbRO' with ⟨%_, %_, %_, -, #Hbit, -⟩
+      iexact Hbit
+    ihave %HsvD := Hwf $$ HbitD
     iapply HΦ
     simp only []
     iframe Hsn Hmr Ho Hrd HR HmB Hws
@@ -1385,7 +1392,7 @@ theorem mergedCreate_window_replay
         isplitr
         · ipureintro
           exact ⟨by simpa using hci1, ⟨t1, by simpa using ht1⟩,
-            bkRestAtM_of_obs E γr A d f D hRB hrbD Hfb hmtE, Hre, hclD'⟩
+            bkRestAtM_of_obs E γr A d f D hRB hrbD Hfb hmtE, Hre, hclD', svKeyOk_of_hvWfD d HsvD⟩
         isplitr
         · iexists u; iexact Him
         -- (keepfix (c) step 1, G5) the term row: the observed term the caller's committed one

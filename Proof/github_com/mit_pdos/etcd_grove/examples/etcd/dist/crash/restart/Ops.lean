@@ -422,8 +422,8 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           -- `confRowW`: matching, one conf change ahead, or inside the boot prefix)
           ⌜uint.nat (metaIdx Dn) = A.length ∧
             imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧ imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-            claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
-              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+            (claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk Dn) ∧
             -- (walk port, 2026-12-11) the image's members (`wp_restartKeptG`'s `Hpure` image facts, F12): the applied
             -- boot prefix's peer URLs the boot members', every member a voter, the cluster version's log and the
             -- tracked buckets an image of the members, and the full model's peer URLs the boot's (`bootContractRC`'s)
@@ -479,8 +479,8 @@ abbrev dataR.bootstrapBackend.specPr (R : ImgR GF) (W : RestartWI GF) (DM : Rest
           bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
           ⌜uint.nat (metaIdx Dn) = A.length ∧
             imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧ imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-            claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
-              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+            (claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk Dn) ∧
             (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
                 apply.MemberM.peerURLs =
               ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map
@@ -538,8 +538,8 @@ abbrev dataR.bootstrapBackend.specPrQ (R : ImgR GF) (W : RestartWI GF) (DM : Res
           bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗
           ⌜uint.nat (metaIdx Dn) = A.length ∧
             imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧ imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-            claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
-              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+            (claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk Dn) ∧
             (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
                 apply.MemberM.peerURLs =
               ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map

@@ -100,7 +100,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (qo := qo) $$ Hb with ⟨Hb, #HrvkS⟩
   wp_auto
   wp_apply hStart K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
-    as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
+    as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, HWmon, Hgo, Hright⟩
   · iframe #; iframe Hb; ipureintro; exact ⟨hm, hRB, Hrb, Hai0⟩
   iunfold srvStarted at Hst
   iNamed Hst
@@ -225,14 +225,15 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iframe
   -- `s.monitorStorageVersion` (with the `lgMu` pool and the goroutine's level 1)
   -- (H2, 2026-11-05) with its receipt at `γg`, the budget's registered name
-  wp_apply wp_GoAttach_tokT hGA s γg _ (srvSVRes s E) $$ [Hgr Hsv] as Hgr
-  · iframe Hgr Hsv
-    iintro !> %Φ' ⟨HL, Hrun, Htf⟩ HΦ'
+  wp_apply wp_GoAttach_tokT hGA s γg _ iprop(srvSVRes s E ∗ srvWTMon γp) $$ [Hgr Hsv HWmon] as Hgr
+  · iframe Hgr Hsv HWmon
+    iintro !> %Φ' ⟨⟨HL, HWmon⟩, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
     (try wp_auto)
     iunfold goRunning at Hrun
-    wp_apply hMSV γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γp γg.run $$ [HL Hrun G1] as ⟨Hrun, G1⟩
-    · iframe #; iframe HL Hrun G1
+    haveI : ReceiptBoundLe GF (2 ^ 48) := ⟨hRB⟩
+    wp_apply hMSV γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γr γp γg.run $$ [HL HWmon Hrun G1] as ⟨Hrun, G1⟩
+    · iframe #; iframe HL HWmon Hrun G1
     iapply HΦ'
     iunfold goRunning
     iframe Hrun

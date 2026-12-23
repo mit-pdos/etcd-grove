@@ -130,7 +130,7 @@ theorem access_meta [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasE
   iintro !> %rt #Hrt
   iapply (bk_metaReadTxAny readTx.wp_RLock readTx.wp_RUnlock readTx.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-    d Hci (mvcc.api.mvccW gx) Pk d.be rt qo Pr) $$ []
+    d Hci.1 (mvcc.api.mvccW gx) Pk d.be rt qo Pr) $$ []
   iframe #
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

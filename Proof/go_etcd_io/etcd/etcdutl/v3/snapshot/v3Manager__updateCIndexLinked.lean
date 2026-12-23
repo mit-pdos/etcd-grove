@@ -76,7 +76,7 @@ theorem v3Manager.updateCIndex.wp_proof
     isplitr
     · iunfold zapLoggerOrNil; iright; iexact Hlg
     isplitr
-    · ipureintro; exact ⟨trimP_wf, rfl, hsize⟩
+    · ipureintro; exact ⟨BParams.WfAt_of trimP_wf rfl, rfl, hsize⟩
     isplitr
     · ipureintro; exact hoff
     iapply trim_fresh

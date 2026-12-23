@@ -734,8 +734,8 @@ abbrev dataR.bootstrapBackend.specPrQTM
           bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗
           ⌜uint.nat (Skel.metaIdx Dn) = A.length ∧
             imageRestAtOn ρo.rd.kv γ.boot (Skel.metaIdx Dn) A A Dn ∧ imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-            claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
-              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+            (claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk Dn) ∧
             (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (Skel.metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
                 apply.MemberM.peerURLs =
               ((memBoot (γ.boot.take (min (uint.nat (Skel.metaIdx Dn)) γ.boot.length))).lookup f).map

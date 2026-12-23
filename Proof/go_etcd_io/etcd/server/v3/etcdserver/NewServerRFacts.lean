@@ -285,7 +285,7 @@ theorem dbImageOn_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64}
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
   exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0, ← h3]; exact hrest, by rw [← ha]; exact hau⟩,
-    ⟨hre.1, by rw [hre.2]; simp only [kvClaim, h0]⟩⟩
+    ⟨hre.1, by rw [hre.2.1]; simp only [kvClaim, h0], hre.2.2⟩⟩
 
 /-- (no-mode N3 m5a) **An image at the start's auth state** (`imageRestAt`'s body) from the one image's
 (`imageRestAtOn`), when the committed log's auth state is the start's (at `au = false`, `kvAuth_st0_of_lb`). -/

@@ -225,8 +225,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
         -- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log (`dbImage`'s):
         -- the claim `loadLeaseClaim` loads from the new backend
-        (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+        (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
         -- (k0, ledger 2026-12-12) the snapshot's entries hold the boot log, so the apply thread's recovered members
@@ -470,8 +470,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
         -- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log (`dbImage`'s):
         -- the claim `loadLeaseClaim` loads from the new backend
-        (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+        (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
         -- (k0, ledger 2026-12-12) the snapshot's entries hold the boot log, so the apply thread's recovered members

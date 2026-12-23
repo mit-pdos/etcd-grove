@@ -93,7 +93,7 @@ theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
 
   iintro ⟨#Hdf, #Hp, Hs, Hg, Hlv, #Hbe, Hpath, HT, HP, #Hro', #Hs', Hrt', HoN, Hlc, Hlc2⟩
   iunfold srvWTPool at Hp
-  iinv Hp with ⟨%a, %d2, >Ha, >Hg3, #Hs2, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d2, >Ha, >Hg3, -, >Hc, Hrt⟩ Hclose
   icombine Hg Hg3 gives %Hag2
   obtain ⟨-, Hk2⟩ := Hag2
   rw [← Hk2]
@@ -112,7 +112,7 @@ theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
     Subtype.ext (by simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind)
   rw [hq1]
   imod lc_fupd_elim_later (E := (⊤ \ ↑srvWTN) \ ↑srvDfN) $$ Hlc Hrt with Hrt
-  icases Hrt with (Hrt | ⟨%q, Hq, -⟩)
+  icases Hrt with (⟨Hrt, Hmo⟩ | ⟨%q, Hq, -⟩)
   rotate_left
   · iexfalso
     icombine Hg Hq gives %Hv
@@ -150,11 +150,13 @@ theorem srvDfCell_swapEnd (γp : WTNames) (d d' : mvcc.KBReal) :
   imod Hclose4 $$ [HgD Hs Hpath HT HP] with -
   · inext; iunfold srvDfBody; iexists d'; iframe HgD; ileft; iframe Hbe Hs HT HP
     iExactEq Hpath; rfl
-  imod Hclose $$ [Ha HgW Hc Hrt'] with -
+  imod Hclose $$ [Ha HgW Hc Hrt' Hmo] with -
   · inext
     iexists a, d'
     iframe Ha HgW Hs' Hc
-    ileft; iexact Hrt'
+    isplitr
+    · iapply srvWTBk_of_ro $$ Hro'
+    ileft; iframe Hrt' Hmo
   imodintro
 
   rw [← (bkKey_eq Hk4).2]

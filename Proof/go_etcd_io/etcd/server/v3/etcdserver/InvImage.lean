@@ -296,7 +296,7 @@ def dbImage (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : Data) : IProp 
     ⌜uint.Z i = uint.Z γ.ai0 + A.length ∧ imageRestAt γk γ.raft.boot i (γ.pre ++ A) D ∧
       imageStOk (kvModel γk A) (crevOf γk A) ∧
       -- (claim tie step 4, A3, ledger 2026-12-08) the claim key's number the log's claim
-      claimNum (dget D schema.metaName schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A)⌝ ∗
+      (claimNum (dget D schema.metaName schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A) ∧ mvcc.svKeyOk D)⌝ ∗
     mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u)
 
 instance dbImage_persistent (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : Data) :
@@ -344,7 +344,7 @@ theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
   exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0, ← h3]; exact hrest, hau⟩, hre,
-    by rw [hcl]; simp only [kvClaim, h0]⟩
+    by rw [hcl.1]; simp only [kvClaim, h0], hcl.2⟩
 
 /-- A member's image certificate is the network's. -/
 theorem srvImage_of_dbImage {γ : SrvRaft} {γk : KVNames} {i : w64} {D : Data}
