@@ -5,7 +5,7 @@ asked of the transport (`ActiveSince`), the earliest non-zero time kept. Lean-fi
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.longestConnected
-public import Spec.time.Time__IsZero
+public import Perennial.Spec.time.Time__IsZero
 
 @[expose] public section
 
@@ -64,13 +64,13 @@ theorem longestConnected.wp_proof
     iapply HAS1 $$ HRd
     iintro !> %t HRd
     (try wp_auto)
-    wp_apply hZ $$ [$tm] as %b0 ⟨-, tm⟩
+    wp_apply hZ as %b0 -
     cases b0
     · (try wp_auto)
-      wp_apply hZ $$ [$oldest] as %b1 ⟨-, oldest⟩
+      wp_apply hZ as %b1 -
       cases b1
       · (try wp_auto)
-        wp_apply time.Time.wp_ptr_Before $$ [$tm] as %b2 tm
+        wp_apply time.Time.wp_Before as %b2 -
         cases b2 <;> (try wp_auto) <;> wp_for_post <;>
         · iframe
           iexists n + W64 1, _, id0, _
@@ -78,7 +78,7 @@ theorem longestConnected.wp_proof
           iframe
           ipureintro; exact ⟨⟨by word, by word⟩, by first | exact Hlg | exact Or.inr Hmem⟩
       · (try wp_auto)
-        wp_apply time.Time.wp_ptr_Before $$ [$tm] as %b2 tm
+        wp_apply time.Time.wp_Before as %b2 -
         cases b2 <;> (try wp_auto) <;> wp_for_post <;>
         · iframe
           iexists n + W64 1, _, id0, _
