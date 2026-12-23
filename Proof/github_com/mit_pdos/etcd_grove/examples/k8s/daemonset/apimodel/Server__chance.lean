@@ -39,7 +39,9 @@ theorem Server.chance.wp_proof (wp_Int63n : rand.Int63n.spec (GF := GF) (hG := h
   all_goals first
     | (iapply HΦ; ipureintro; intro h; cases h)
     | skip
-  wp_apply wp_Int63n as %x %Hx
+  ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
+  · iPkgInit
+  wp_apply wp_Int63n $$ [$Hrand] as %x %Hx
   · ipureintro; decide
   iapply HΦ
   ipureintro

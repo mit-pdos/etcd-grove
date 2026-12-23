@@ -20,9 +20,9 @@ not compiled, unless a row says it is done.
   premise since `p2-b2/2026-12-23` ([user-role-codec](user-role-codec/README.md)).
 - **Four rows allow an argument on which the body is stuck**: `http.URLStringAny_ok`, `fmt.ErrorfStrs`,
   `cache.wp_Errorf_setArgs`, `appslisters.wp_Errorf_labelArgs`. No closed program was found that passes one; no closed theorem
-  rests on the last two.
+  rests on the last two. `fmt.ErrorfStrs` is repaired by `p2-axthm/2026-12-23`.
 - Ten rows lack a package-initialized or an extension premise, which every closed program meets.
-- `binary.WriteUint8` is wider than its evidence. The other rows show no problem.
+- `binary.WriteUint8` is wider than its evidence (repaired by `p2-axthm/2026-12-23`). The other rows show no problem.
 
 ## Which theorems
 
@@ -44,15 +44,15 @@ duplicate is not counted).
 | `proto.Marshal`, `proto.Unmarshal` | 9: the 8, `mvccfull_robust` | None found. The encoders are `opaque`, so the wire results were not compared with the code | read | - |
 | `grpc.Server.Serve` | 9: the 8 less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | Names no `isPkgInit grpc`, reflect or clock extension | read | F4 |
 | `context.WithValue.wp_core` | 8 | Missing `[HasExt reflectExt]`: the body checks that the key is comparable | read | F5 |
-| `binary.WriteUint8` | 8 | Allows any type with underlying `uint8`; a named one goes to an opaque path. The only call passes a plain one (`msgappv2_codec.go:135`) | read | F6 |
+| `binary.WriteUint8` | 8 | Allows any type with underlying `uint8`; a named one goes to an opaque path. The only call passes a plain one (`msgappv2_codec.go:135`) | read | F6; done by `p2-axthm/2026-12-23`: a theorem at `go.uint8` |
 | `io.Pipe`, `io.PipeWriter.CloseWithError` | 8 | Missing `isPkgInit io`: the body loads `io.EOF` | read | F7 |
 | `io.MultiReader` | 8 | The same; also allows a component that is a `*multiReader`. The only call is `snapshot_sender.go:196` | read | F7 |
 | `http.ReadAll_any_okP`, `ReadAll_resp_okP` | 8 | Missing `isPkgInit io` and a body-length bound | read | F8 |
 | `http.ReadAll_ok` | 7: the 8 less `putget_safe` | No length bound: overflow only at an unphysical size | read | F8 |
 | `http.URLString_okP` | 8 | None found; `Q.urlOf` is opaque | read | - |
 | `rafthttp.netErrNotRemoved_okP` | 8 | None found; `netErrRaw` is opaque | read | - |
-| `fmt.ErrorfStrs` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process`, `putget_safe`; `etcd_wal_safe` | Allows stuck formats: `*`, `[n]`, a width or precision over 7 digits. Every call found uses a literal `%q`, `%s`, `%v` or `%d` (`fileutil.go:116,161,170,183,202`, `deployment.go:356-447`, `k8s/dist/deploy.go:82-105`) | read | F9 |
-| `rand.Int63n` | 8: the 8 less `etcd_restart_robust_single_process`; `k8s_authz_robust` | Missing `isPkgInit math/rand`, without which the body is stuck | read | F10 |
+| `fmt.ErrorfStrs` | 6: the 8 less `etcd_restart_robust_single_process`, `k8s_robust_single_process`, `putget_safe`; `etcd_wal_safe` | Allows stuck formats: `*`, `[n]`, a width or precision over 7 digits. Every call found uses a literal `%q`, `%s`, `%v` or `%d` (`fileutil.go:116,161,170,183,202`, `deployment.go:356-447`, `k8s/dist/deploy.go:82-105`) | read | F9; done by `p2-axthm/2026-12-23`: a theorem, with `fmt.strArgsAt` for the arguments |
+| `rand.Int63n` | 8: the 8 less `etcd_restart_robust_single_process`; `k8s_authz_robust` | Missing `isPkgInit math/rand`, without which the body is stuck | read | F10; done by `p2-axthm/2026-12-23`: a theorem |
 | `proto.MarshalUser`, `proto.MarshalRole` | 8 | **False of Go at an encoding of 2^48 bytes or more**: `Marshal` makes a buffer of the computed size and panics; the axioms promise a return and have no size premise. A shared part is encoded once per reference, so memory does not bound the size. etcd marshals only users and roles it decoded or built, so it cannot reach this (read) | Go, `examples/axiomcx/marshaluserbig` | **proved**, with a size premise (`p2-b2/2026-12-23`, [user-role-codec](user-role-codec/README.md)) |
 | `proto.UnmarshalUser`, `proto.UnmarshalRole` | 8 | None found. Since `p2-marshalirr/2026-12-23`, `UnmarshalUser`'s post returns the user's `Options` owned (until then frozen) | read; Go, `examples/axiomcx/unmarshaluserfresh` | - |
 | `storage.NewBackendQuota` | 8 | None found; `humanize.Bytes` is opaque | read | - |
@@ -69,7 +69,7 @@ duplicate is not counted).
 | `redis.wp_initialize'` | 2: `rabia_robust`, `quepaxa_robust` | None found; the FIPS stuck point is excluded by its condition | read, partial | - |
 | `bridge.{New,Blackhole,Unblackhole,DropConnections}`, over `bridgeAt` | 1: `k8s_robust_single_process` | None found in `bridge.go` | read | - |
 | Net's `http.Serve`, `ServeMux.ServeHTTP`, `ReadResponse` | 1: `httpdriver_robust` | TLS, HTTP/2, chunked and malformed headers are excluded by `reqOk`, `junkOk`, `respOk`. Extensions not named | read | F4 |
-| zerolog `Event.{Bool,Float64,Int,Uint32,Msg}` | 1: `rabia_robust` | None found; look provable | read | prove |
+| zerolog `Event.{Bool,Float64,Int,Uint32,Msg}` | 1: `rabia_robust` | None found; look provable | read | prove; `Bool` is a theorem since `p2-axthm/2026-12-23`, statement unchanged |
 | `cache.wp_Errorf_setArgs` | 0 (roots `cache.AddIndexers`, `storeIndex.addIndexers`, `threadSafeMap.AddIndexers`) | **False of the model**: its map argument is stuck for every directive but `%T` and `%p` | read | F12 |
 | `appslisters.wp_Errorf_labelArgs` | 0 (`daemonSetLister.{GetHistoryDaemonSets,GetPodDaemonSets}`) | the same | read | F12 |
 | `proto.MarshalConfChange` | 0 | None found | read | - |
@@ -118,12 +118,12 @@ directives above. No stuck argument reachable only after a crash was found.
 - **F3.** Add `isPkgInit pkg_id.net.url ∗ ⌜u.User' = null⌝`, then prove it from `URL.String.spec`.
 - **F4.** Add `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`; for `Serve` also `isPkgInit grpc`.
 - **F5.** Add `[HasExt reflectExt]`, or prove it from Perennial's `context.wp_WithValue`.
-- **F6.** Fix the type to `go.uint8`, then prove it as `Proof/encoding/binary/WriteUint64.lean` does.
+- **F6.** (Done, `p2-axthm/2026-12-23`.) Fix the type to `go.uint8`, then prove it as `Proof/encoding/binary/WriteUint64.lean` does.
 - **F7.** Add `isPkgInit io`; for `MultiReader`, no component of type `*io.multiReader`.
 - **F8.** Add `isPkgInit io` and `body.length < 2 ^ 60`, then prove from Perennial's `io.ReadAll.spec` (the reader predicates need
   a law first).
-- **F9.** Add `fmtDirectives format = some ds`, then prove from Perennial's `fmt.Errorf.spec_bytes`.
-- **F10.** Add `isPkgInit math/rand`, then prove by `Perennial.math.rand.wp_Int63n`.
+- **F9.** (Done, `p2-axthm/2026-12-23`: each argument must also suit its directive, a `FileMode` only a verb that calls `String()`.) Add `fmtDirectives format = some ds`, then prove from Perennial's `fmt.Errorf.spec_bytes`.
+- **F10.** (Done, `p2-axthm/2026-12-23`.) Add `isPkgInit math/rand`, then prove by `Perennial.math.rand.wp_Int63n`.
 - **F11.** Add `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`.
 - **F12.** Perennial's `fmt` model needs maps, its own change; until then restrict the axiom to `%T` and `%p`, or drop it.
 - **B1.** Name the extensions in the four statements.
