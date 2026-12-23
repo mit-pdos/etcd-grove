@@ -67186,8 +67186,12 @@ it compares the original and restored key histories and MVCC images.
 These statements still assume the digest implementation contracts,
 a fixed backend epoch and the one-member input condition.
 
-SnapshotVoterLinked proves the one-member condition from the server
-batch's rest image at the same commit, the Raft log invariant, and a
-lower bound of one on the batch prefix. It returns the image resource.
-The current reader observation does not give access to that resource.
-This proof does not launch a new workload or cover an offline crash.
+SnapshotRestartLinked uses the reader record returned by the
+restart commit law. Its log prefix proves one-voter membership for
+the same bbolt image, even for the retired hook. A positive prefix
+at restart seeds the lower bound. Begin reads the membership and
+MVCC history for the same transaction. The proof returns the reader
+record and the commit invariant with the existing lock predicates.
+
+The constructor still needs to export the observer. This proof does
+not launch a new workload or cover an offline crash.
