@@ -1,6 +1,10 @@
-/- Link the proxy converters and write handlers to the client builders and response accessors. -/
+/- Link the proxy converters and KV handlers to the client builders and response accessors. -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__Range
+public import Proof.go_etcd_io.etcd.client.v3.OpResponse__Get
+public import Proof.google_golang_org.protobuf.proto.ClonePb
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__Put
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.kvProxy__DeleteRange
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.DelRequestToOp
@@ -57,6 +61,10 @@ theorem wp_RangeRequestToOp : RangeRequestToOp.spec (GF := GF) (hG := hG) :=
     WithSort.wp_proofRes WithMaxCreateRev.wp_proof WithMinCreateRev.wp_proof
     WithMaxModRev.wp_proof WithMinModRev.wp_proof WithCountOnly.wp_proof
     WithKeysOnly.wp_proof WithSerializable.wp_proof client.v3.wp_NewOp
+
+theorem kvProxy.wp_Range : kvProxy.Range.spec (GF := GF) (hG := hG) :=
+  kvProxy.Range.wp_proof wp_RangeRequestToOp OpResponse.Get.wp_proof
+    proto.ClonePb.wp_proof pbRangeReqC_codecOk_linked
 
 theorem wp_TxnRequestToOp (n : Nat) : TxnRequestToOp.spec (GF := GF) (hG := hG) n :=
   TxnRequestToOp.wp_proof (FromCompare.wp_proof client.v3.wp_cloneCompare)
