@@ -2738,6 +2738,16 @@ trusted model does nothing (`TrustedCode/google_golang_org/grpc/health/grpc_heal
             # the slice literal's second element, at index `sint.nat 1`
             'all_goals (simp [sint.nat, BitVec.toInt])'])
 
+# grpcproxy initializes the lock and election service descriptors. Both packages have
+# trivial facts. Step the two slice literals just as in grpc_health_v1 before init.0.
+for _service in ('Lock', 'Election'):
+    _api = 'v3' + _service.lower()
+    SPECIAL[f'go_etcd_io.etcd.server.v3.etcdserver.api.{_api}.{_api}pb'] = dict(
+        doc=f'''Its fact is `True`. Its initializer allocates and sets `{_service}_ServiceDesc` (a
+translated `grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.''',
+        alloc_types={_service + '_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'},
+        before=SPECIAL['google_golang_org.grpc.health.grpc_health_v1']['before'])
+
 SPECIAL['go_etcd_io.etcd.api.v3.etcdserverpb'] = dict(
     doc='''Its fact is `True`. Its initializer allocates and sets the translated gRPC service
 descriptors (`KV_ServiceDesc`, ...: `grpc.ServiceDesc` literals), initializes its imports and
