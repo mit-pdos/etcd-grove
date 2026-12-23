@@ -38,9 +38,6 @@ theorem serverVersionAdapter.GetMembersVersions.wp_proof
   ihave #Hcfgp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
   · iPkgInit
   wp_auto
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply hMID s lid
   · iframe #
   (try wp_auto)

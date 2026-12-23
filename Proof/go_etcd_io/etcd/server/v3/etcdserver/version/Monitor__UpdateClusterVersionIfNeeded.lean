@@ -57,13 +57,13 @@ theorem version.Monitor.UpdateClusterVersionIfNeeded.wp_proof
   ihave %hnn := typedPointsto_not_null $$ Hx
   rw [decide_eq_false hnn]
   (try wp_auto)
-  wp_apply (hMaj nv DFrac.discard x) $$ [$Hsp $Hx] as -
+  wp_apply (hMaj x) $$ [$Hsp]
   (try wp_auto)
-  wp_apply (hMin nv DFrac.discard x) $$ [$Hsp $Hx] as -
+  wp_apply (hMin x) $$ [$Hsp]
   (try wp_auto)
   wp_apply (hNew x.major' x.minor' (W64 0) go!"" go!"") $$ [$Hsp] as %w ⟨-, %orig, #Hw⟩
   (try wp_auto)
-  wp_apply (hStr w DFrac.discard _) $$ [$Hsp $Hw] as -
+  wp_apply (hStr _) $$ [$Hsp]
   (try wp_auto)
   have hren := version.render_mm0 hx orig
   simp only [version.mm0] at hren

@@ -109,7 +109,7 @@ theorem getVersion.wp_proof
     (hReadAll : ∀ H : http.HttpNet GF, http.ReadAll_resp_spec H)
     (hClose : ∀ H : http.HttpNet GF, http.RespClose_spec H)
     (hUnm : encoding.json.UnmarshalVersionsPtr.spec (GF := GF) (hG := hG))
-    (hID : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hID : types.ID.String.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG)) :
@@ -184,8 +184,7 @@ theorem getVersion.wp_proof
       | ok ei =>
         wp_auto
         wp_apply hZS as %f0 -
-        wp_apply hID _ _ _ $$ [] as %ids -
-        · iframe #
+        wp_apply hID _ as %ids -
         wp_apply hZS as %f1 -
         wp_apply hZE as %f2 -
         wp_apply (wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f0, f1, f2])
@@ -215,8 +214,7 @@ theorem getVersion.wp_proof
       -- the read failed: `continue`
       wp_auto
       wp_apply hZS as %f0 -
-      wp_apply hID _ _ _ $$ [] as %ids -
-      · iframe #
+      wp_apply hID _ as %ids -
       wp_apply hZS as %f1 -
       wp_apply hZE as %f2 -
       wp_apply (wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f0, f1, f2])
@@ -241,8 +239,7 @@ theorem getVersion.wp_proof
       -- the decode failed: `continue`
       wp_auto
       wp_apply hZS as %f0 -
-      wp_apply hID _ _ _ $$ [] as %ids -
-      · iframe #
+      wp_apply hID _ as %ids -
       wp_apply hZS as %f1 -
       wp_apply hZE as %f2 -
       wp_apply (wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f0, f1, f2])

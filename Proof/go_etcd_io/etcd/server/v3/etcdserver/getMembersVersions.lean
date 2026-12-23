@@ -126,7 +126,7 @@ theorem getMembersVersions.wp_proof
     (hMembers : membership.RaftCluster.Members.specU (GF := GF) (hG := hG))
     (hVer : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hVStr : semver.Version.String.spec (GF := GF) (hG := hG))
-    (hID : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hID : types.ID.String.spec (GF := GF) (hG := hG))
     (hGV : getVersion.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
@@ -192,8 +192,7 @@ theorem getMembersVersions.wp_proof
       · rw [decide_eq_true hv]
         wp_auto
         ipersist «$r0»
-        wp_apply hID _ _ _ $$ [Hid] as %ids ⟨Hid, -⟩
-        · iframe #; iframe Hid
+        wp_apply hID _ as %ids -
         wp_apply wp_mapInsert $$ Hvm with Hvm
         ileft
         isplitr
@@ -216,11 +215,10 @@ theorem getMembersVersions.wp_proof
         have hv2 : v2 ≠ null := fun h => by have := (Hr2 γcv true rfl).1 h; cases this
         icases Hv2 with (%h2 | ⟨-, %x2, #Hx2, -⟩)
         · exact absurd h2 hv2
-        wp_apply hVStr v2 _ x2 $$ [] as -
-        · iframe #
+        wp_auto
+        wp_apply hVStr x2
         ipersist «$r0»
-        wp_apply hID _ _ _ $$ [Hid] as %ids ⟨Hid, -⟩
-        · iframe #; iframe Hid
+        wp_apply hID _ as %ids -
         wp_apply wp_mapInsert $$ Hvm with Hvm
         ileft
         isplitr
@@ -251,8 +249,7 @@ theorem getMembersVersions.wp_proof
       | nil =>
         wp_auto
         icases Hans with (%hvp | ⟨%ver', Hver, %hver⟩)
-        · wp_apply hID _ _ _ $$ [] as %ids -
-          · iframe #
+        · wp_apply hID _ as %ids -
           wp_apply wp_mapInsert $$ Hvm with Hvm
           ileft
           isplitr
@@ -263,8 +260,7 @@ theorem getMembersVersions.wp_proof
           ileft
           ipureintro; exact hvp
         · ipersist Hver
-          wp_apply hID _ _ _ $$ [] as %ids -
-          · iframe #
+          wp_apply hID _ as %ids -
           wp_apply wp_mapInsert $$ Hvm with Hvm
           ileft
           isplitr
@@ -278,8 +274,7 @@ theorem getMembersVersions.wp_proof
           ipureintro; exact hver
       | ok ei =>
         wp_auto
-        wp_apply hID _ _ _ $$ [] as %ids -
-        · iframe #
+        wp_apply hID _ as %ids -
         wp_apply hZS as %f0 -
         wp_apply hZE as %f1 -
         wp_apply (wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f0, f1])
@@ -289,8 +284,7 @@ theorem getMembersVersions.wp_proof
         wp_auto
         wp_apply (hWarn lg _ _) $$ []
         · iframe #
-        wp_apply hID _ _ _ $$ [] as %ids -
-        · iframe #
+        wp_apply hID _ as %ids -
         wp_apply wp_mapInsert $$ Hvm with Hvm
         ileft
         isplitr

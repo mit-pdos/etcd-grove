@@ -146,7 +146,7 @@ theorem version.Monitor.membersMinimalServerVersion.wp_proof
     by_cases hlt : semver.lessThan xl x
     · rw [decide_eq_true hlt]
       (try wp_auto)
-      wp_apply (hStr lv DFrac.discard xl) $$ [$Hsp $Hlv] as -
+      wp_apply (hStr xl) $$ [$Hsp]
       (try wp_auto)
       wp_apply (hZS _ _) $$ [$Pzap] as %f1 -
       (try wp_auto)

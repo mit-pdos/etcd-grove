@@ -22,6 +22,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopChan
 public import Proof.context.LibKeys
 public import Proof.context.LibKeysChain
 public import Proof.context.ReqKeys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.IrrOwn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeIrr
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqSize
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 
 @[expose] public section
@@ -57,6 +60,21 @@ theorem monitorReq_irrClusterVersion (lid : w64) (ver : GoString) (hv : apply.se
   · intro v h; simp only [Option.some.injEq] at h; rw [← h]; exact hv
   · intro a h; simp [apply.irrEmpty] at h
   · intro v h; simp only [Option.some.injEq] at h; rw [← h]; exact hm
+
+/-- The request is small: a version that parses is at most 256 bytes long (semver's `MaxVersionLen`). -/
+theorem irrSizeOk_clusterVersion (ver : GoString) (hv : apply.semverValid ver) :
+    EtcdPb.irrSizeOk { EtcdPb.irrEmpty with clusterVersionSet := some ⟨ver, []⟩ } := by
+  have hl : ver.length ≤ 256 := by
+    unfold apply.semverValid semver.parseFields at hv
+    by_cases h : 256 < ver.length
+    · rw [if_pos h] at hv; cases hv
+    · omega
+  have h1 := EtcdPb.varintSize_le_nine (show ver.length < 2 ^ 63 by omega)
+  have h2 : EtcdPb.clusterVersionSetReqSize ⟨ver, []⟩ < EtcdPb.reqSizeMax := by
+    unfold EtcdPb.clusterVersionSetReqSize EtcdPb.lenSize EtcdPb.reqSizeMax
+    simp only [List.length_nil]
+    split <;> omega
+  irr_size h2
 
 end defs
 
@@ -199,8 +217,9 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
       have hv2 : v2 ≠ null := fun h => by have := (Hr2 γcv true rfl).1 h; cases this
       icases Hv2 with (%h2 | ⟨-, %x2, #Hx2, -⟩)
       · exact absurd h2 hv2
-      wp_apply hVStr v2 _ x2 $$ [] as -
-      · iframe #
+      wp_auto
+      wp_apply hVStr x2
+      (try wp_auto)
       wp_apply hCl as %cs1 -
       wp_apply hZS as %f0 -
       wp_apply hCl ver as %cs2 -
@@ -216,17 +235,9 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
   iintro %bv %hbv
   subst hbv
   wp_auto
-  -- the request `membershippb.ClusterVersionSetRequest{Ver: ver}`, read-only
-  ihave ⟨Hrq, %Hrqnn⟩ := typedPointsto_not_null_dup _ _ _ $$ req
-  iStructNamedSuffix Hrq "R"
-  ipersist VerR
-  ipersist unknownFieldsR
-  ihave #HufR := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.ClusterVersionSetRequest _ _ rfl $$ unknownFieldsR
-  iclear unknownFieldsR
-  ihave #Hcvs : apply.clusterVersionSetIs req_ptr ver $$ []
-  · iunfold apply.clusterVersionSetIs
-    iframe VerR
-    ipureintro; exact Hrqnn
+  -- the request `membershippb.ClusterVersionSetRequest{Ver: ver}`, frozen at the codec's content
+  imod EtcdPb.clusterVersionSetReq_freeze_lit _ _ ⊤ $$ [req] with #HrF
+  · iframe req; ipureintro; rfl
   -- `ctx, cancel := context.WithTimeout(s.ctx, s.Cfg.ReqTimeout())`, a child of `Background()`
   wp_apply hRT _ vq.electionTicks vq.tickMs $$ [] as %d -
   · iframe #
@@ -244,65 +255,17 @@ theorem EtcdServer.updateClusterVersionV3.wp_proof [ExtSemantics clockExt] [Cloc
   ihave #HtokR : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
   · iintro !> -; iexact Htk
   (try wp_auto)
-  -- `&pb.InternalRaftRequest{ClusterVersionSet: &req}`, every field but `Header` read-only
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrClusterVersion ver) $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [irrClusterVersion, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [irrClusterVersion, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-    iexists _; iframe #; try (ipureintro; simp)
+  -- `&pb.InternalRaftRequest{ClusterVersionSet: &req}`, its content the codec's
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with clusterVersionSet := some ⟨ver, []⟩ } _ (irrClusterVersion ver)
+    (irrRepr_of_none rfl rfl rfl rfl rfl rfl) rfl (irrSizeOk_clusterVersion ver Hver.1) $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrClusterVersion ver)
-      (fun _ _ => iprop(True)) iprop(True) log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
+      (fun _ _ => iprop(True)) iprop(True) log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Hirr]
     as %resp %err ⟨Hlt, HRD, Hout⟩
   · iframe; iframe #
     isplit

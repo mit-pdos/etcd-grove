@@ -34,17 +34,11 @@ theorem serverVersionAdapter.UpdateClusterVersion.wp_proof
   wp_auto
   ipersist s
   ipersist version
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply hGA s γg _ iprop(True) $$ [Hwg G1] as ⟨Hwg, G1⟩
   · iframe Hwg G1
     isplitr
     · itrivial
     iintro !> %Φ' ⟨-, Hrun, HT⟩ HΦ'
-    (try wp_auto)
-    wp_method_call
-    wp_call
     (try wp_auto)
     iapply fupd_wp
     imod HNR with Hid

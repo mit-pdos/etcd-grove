@@ -187,7 +187,7 @@ theorem version.Monitor.decideClusterVersion.wp_proof
       (try wp_auto)
       wp_apply (hZS _ _) $$ [$Pzap] as %f1 -
       (try wp_auto)
-      wp_apply (hStr cv DFrac.discard _) $$ [$Hsp $Hxc] as -
+      wp_apply (hStr _) $$ [$Hsp]
       (try wp_auto)
       wp_apply (hZS _ _) $$ [$Pzap] as %f2 -
       (try wp_auto)
@@ -213,7 +213,7 @@ theorem version.Monitor.decideClusterVersion.wp_proof
       (try wp_auto)
       wp_apply (hZS _ _) $$ [$Pzap] as %f1 -
       (try wp_auto)
-      wp_apply (hStr mv DFrac.discard _) $$ [$Hsp $Hxm] as -
+      wp_apply (hStr _) $$ [$Hsp]
       (try wp_auto)
       wp_apply (hZS _ _) $$ [$Pzap] as %f2 -
       (try wp_auto)
