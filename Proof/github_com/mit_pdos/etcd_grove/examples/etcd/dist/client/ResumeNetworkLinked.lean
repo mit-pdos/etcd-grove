@@ -123,13 +123,13 @@ theorem ElectionServer.wp_Resign_network [π : NetProtoGS]
     (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable)
     (hls : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b)
     (hkeep : ContenderWrites γ)
-    (name key : GoString) (rev lease : w64)
+    (name key : GoString) (rev lease lo : w64)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (maxReq : Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election ∗
       levelTok 0 ∗ isElectionService sv c ∗
       isNewClient c eps V ∗ clientNoProxy c ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ∗
       kvLeaseRight Γ.kv ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
-      ⌜v3rpc.etcdMaxRequestBytesOk maxReq⌝ ∗
+      etcdReached (EM := etcdModelOfKV γ) lo ∗ ⌜v3rpc.etcdMaxRequestBytesOk maxReq⌝ ∗
       structFieldRef v3electionpb.ResignRequest go!"Leader" req ↦□ lk ∗
       (⌜lk = null⌝ ∨ leaderKeyAt lk name key rev lease ∗ ⌜name ≠ []⌝ ∗
         ⌜v3rpc.grpcRecvBytesOk (v3rpc.etcdMaxRecvMsgSize maxReq) name ∧
@@ -138,13 +138,13 @@ theorem ElectionServer.wp_Resign_network [π : NetProtoGS]
     (App (App (Val #(methods sv.ty go!"Resign" sv.v))
       (Val #(GoInterface.ok ctx))) (Val #req))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-      resignReply (EM := etcdModelOfKV γ) lk name key rev resp err }} := by
+      resignReply (EM := etcdModelOfKV γ) lk name key rev lo resp err }} := by
   letI : EtcdModel GF := etcdModelOfKV γ
   iintro %Φ ⟨#Hpkg, Hlt, #Hs, #Hcl, #Hnp, #Hm, #HKR, #Hinv, #H1, Hreq⟩ HΦ
   ihave ⟨%cx, #Hsc, #Hready, #Hops⟩ :=
     resumedClient_of_new c eps V Γ γ hγ hauth hlm hls hkeep name
       $$ [$Hpkg $Hcl $Hnp $Hm $HKR $Hinv $H1]
-  iapply ElectionServer.wp_Resign_resumed sv c req lk cx name key rev lease ctx cs maxReq
+  iapply ElectionServer.wp_Resign_resumed sv c req lk cx name key rev lease lo ctx cs maxReq
     $$ [$Hpkg $Hlt $Hs $Hsc $Hready $Hops $Hreq] HΦ
 
 end Perennial.EtcdGrove.v3election

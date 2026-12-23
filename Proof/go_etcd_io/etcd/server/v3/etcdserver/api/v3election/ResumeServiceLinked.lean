@@ -220,22 +220,23 @@ theorem ElectionServer.wp_Proclaim_resumed (sv : GoInterfaceOk) (c req lk : Loc)
   iapply electionServer.Proclaim.wp_proofResumed es c req lk cx vsl name key val rev lease ctx cs maxReq
     $$ [$Hpkg $Hlt $Hes $Hargs] HΦ
 
-def resignReply (lk : Loc) (name key : GoString) (rev : w64)
+def resignReply (lk : Loc) (name key : GoString) (rev lo : w64)
     (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(((⌜lk = null ∧ resp = null⌝ ∗ globalAddr ErrMissingLeaderKey ↦□ err ∗
         ⌜err ≠ GoInterface.nil⌝) ∨
       (⌜err = GoInterface.nil⌝ ∗ ∃ (hdr : Loc) (v : v3electionpb.ResignResponse),
         resp ↦ v ∗ ⌜v.Header' = hdr⌝ ∗
-        (⌜¬ name <+: key⌝ ∨ ∃ R : w64, hdrRevAt hdr R ∗ etcdReached R ∗ notLeaderAt name key rev R)) ∨
+        (⌜¬ name <+: key⌝ ∨ ∃ R : w64, hdrRevAt hdr R ∗ etcdReached R ∗ notLeaderAt name key rev R ∗
+          ⌜sint.Z lo ≤ sint.Z R⌝)) ∨
       ⌜resp = null ∧ err ≠ GoInterface.nil⌝))
 
 theorem electionServer.Resign.wp_proofResumed (es c req lk : Loc) (cx : GoInterface)
-    (name key : GoString) (rev lease : w64)
+    (name key : GoString) (rev lease lo : w64)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (maxReq : Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election ∗
       levelTok 0 ∗ isElectionServer es c ∗ sessionStartClient c cx ∗
       sessionRevokeReady c ∗ □ (⌜name ≠ []⌝ -∗ resumedClient c name) ∗
-      ⌜v3rpc.etcdMaxRequestBytesOk maxReq⌝ ∗
+      etcdReached lo ∗ ⌜v3rpc.etcdMaxRequestBytesOk maxReq⌝ ∗
       structFieldRef v3electionpb.ResignRequest go!"Leader" req ↦□ lk ∗
       (⌜lk = null⌝ ∨ leaderKeyAt lk name key rev lease ∗ ⌜name ≠ []⌝ ∗
         ⌜v3rpc.grpcRecvBytesOk (v3rpc.etcdMaxRecvMsgSize maxReq) name ∧
@@ -244,8 +245,8 @@ theorem electionServer.Resign.wp_proofResumed (es c req lk : Loc) (cx : GoInterf
     (App (App (Val (es @!! go.GoType.PointerType electionServer.ty @!! go!"Resign"))
       (Val #(GoInterface.ok ctx))) (Val #req))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-      resignReply lk name key rev resp err }} := by
-  wp_start as ⟨Hlt, #Hes, #Hsc, #Hready, #Hops, %Hcfg, #Hlf, Hlk, #Hctx, #HctxC⟩
+      resignReply lk name key rev lo resp err }} := by
+  wp_start as ⟨Hlt, #Hes, #Hsc, #Hready, #Hops, #Hlo, %Hcfg, #Hlf, Hlk, #Hctx, #HctxC⟩
   unfold resignReply
   ihave #Hcpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency $$ []
   · iPkgInit
@@ -295,8 +296,7 @@ theorem electionServer.Resign.wp_proofResumed (es c req lk : Loc) (cx : GoInterf
     exact ⟨⟨Hne, Nat.le_of_lt (v3rpc.grpcRecvBytesOk.lt Hcfg Hrecv.1)⟩,
       Nat.le_of_lt (Nat.lt_trans (v3rpc.grpcRecvBytesOk.lt Hcfg Hrecv.2) (by decide))⟩
   (try wp_auto)
-  ihave #Hlo := etcdReached_zero (GF := GF)
-  wp_apply wp_resume_Resign e s γ c id name ⟨key, rev, s, null⟩ ctx cs (W64 0) $$
+  wp_apply wp_resume_Resign e s γ c id name ⟨key, rev, s, null⟩ ctx cs lo $$
       [$Hcpkg $Hlt $He $Hest $Hctx $HctxC $Hlo] as %err ⟨Hlt, Hp⟩
   icases Hp with (⟨%Hc, -⟩ | ⟨%Hok2, %hdr, Hest, Hfacts⟩ | ⟨%Hne', -⟩)
   · exact absurd Hc.1 Hsn
@@ -316,11 +316,11 @@ theorem electionServer.Resign.wp_proofResumed (es c req lk : Loc) (cx : GoInterf
     iframe Hr
     isplitr
     · ipureintro; rfl
-    icases Hfacts with (%Hnp | ⟨%R, #Hhr, #HR, Hnl, -⟩)
+    icases Hfacts with (%Hnp | ⟨%R, #Hhr, #HR, Hnl, Hle⟩)
     · ileft; ipureintro; exact Hnp
     · iright
       iexists R
-      iframe Hhr HR Hnl
+      iframe Hhr HR Hnl Hle
   · obtain ⟨-, Hne'⟩ := Hne'
     cases err with
     | nil => exact absurd rfl Hne'
@@ -333,12 +333,12 @@ theorem electionServer.Resign.wp_proofResumed (es c req lk : Loc) (cx : GoInterf
       exact ⟨rfl, Hne'⟩
 
 theorem ElectionServer.wp_Resign_resumed (sv : GoInterfaceOk) (c req lk : Loc) (cx : GoInterface)
-    (name key : GoString) (rev lease : w64)
+    (name key : GoString) (rev lease lo : w64)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (maxReq : Nat) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election ∗
       levelTok 0 ∗ isElectionService sv c ∗ sessionStartClient c cx ∗
       sessionRevokeReady c ∗ □ (⌜name ≠ []⌝ -∗ resumedClient c name) ∗
-      ⌜v3rpc.etcdMaxRequestBytesOk maxReq⌝ ∗
+      etcdReached lo ∗ ⌜v3rpc.etcdMaxRequestBytesOk maxReq⌝ ∗
       structFieldRef v3electionpb.ResignRequest go!"Leader" req ↦□ lk ∗
       (⌜lk = null⌝ ∨ leaderKeyAt lk name key rev lease ∗ ⌜name ≠ []⌝ ∗
         ⌜v3rpc.grpcRecvBytesOk (v3rpc.etcdMaxRecvMsgSize maxReq) name ∧
@@ -347,12 +347,12 @@ theorem ElectionServer.wp_Resign_resumed (sv : GoInterfaceOk) (c req lk : Loc) (
     (App (App (Val #(methods sv.ty go!"Resign" sv.v))
       (Val #(GoInterface.ok ctx))) (Val #req))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-      resignReply lk name key rev resp err }} := by
+      resignReply lk name key rev lo resp err }} := by
   iintro %Φ ⟨#Hpkg, Hlt, #Hs, Hargs⟩ HΦ
   iunfold isElectionService at Hs
   icases Hs with ⟨%es, %he, #Hes⟩
   obtain ⟨rfl, -⟩ := he
-  iapply electionServer.Resign.wp_proofResumed es c req lk cx name key rev lease ctx cs maxReq
+  iapply electionServer.Resign.wp_proofResumed es c req lk cx name key rev lease lo ctx cs maxReq
     $$ [$Hpkg $Hlt $Hes $Hargs] HΦ
 
 end Perennial.EtcdGrove.v3election
