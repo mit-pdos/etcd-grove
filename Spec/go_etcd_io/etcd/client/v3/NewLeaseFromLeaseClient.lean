@@ -39,7 +39,7 @@ abbrev NewLeaseFromLeaseClient.spec : Prop :=
         GoInterface))) (Val #c)) (Val #d))
   {{ (v : GoInterface), RET #v; ∃ l : Loc,
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty) #l⌝ ∗
-      lessorAtS l conn }}
+      lessorAtS l conn ∗ lessorCloseAt l }}
 
 end spec
 

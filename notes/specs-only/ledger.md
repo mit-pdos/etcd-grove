@@ -38,6 +38,29 @@ One entry per defect, newest first, in this format:
 - **Change.** Go: `seen[m.Health] = true`. Lean: `memberAddrs` is `flatMap Member.addrs` (peer, client and, if not empty,
   health), so `WellFormed` implies the old one. No top-level statement mentions either.
 - **Decision.** The Go change is **not approved yet** (it is not in the text posted on #102).
+## 2026-12-22: `snap.Snapshotter.DBFilePath` needs its package initialized (#102 item 12; zeldovich-proving-2, branch `p2-as-snap/2026-12-22`)
+
+- **Spec.** `snap.Snapshotter.DBFilePath.spec`.
+- **Defect.** Too weak a premise for the body: it calls `fmt.Sprintf` and `fileutil.ReadDir`, whose specs take their packages'
+  `isPkgInit`; as a trust-boundary axiom it did not ask for it.
+- **Change.** The precondition takes `isPkgInit` of `api/snap`. The post is unchanged. Discharged by its only caller,
+  `OpenSnapshotBackend`, from `isPkgInit` of `storage`. New specs: `Snapshotter.dbFilePath.spec`, `fsyncSnapDir.spec`.
+- **Decision.** The proof's; the axiom `snap.Snapshotter.DBFilePath.implOk` is gone.
+
+## 2026-12-22: `snap.NewMessage` claims `0 ≤ TotalSize` for a message of any size (#102 item 12; zeldovich-proving-2, branch `p2-as-newmsg/2026-12-22`)
+
+- **Spec.** `snap.NewMessage.spec` and its trust-boundary axiom `snap.NewMessage.implOk` (`implSpec`).
+- **Defect.** False: the post, through `msgIs` (`msgRO`, `api/snap/Defs.lean`), says `0 ≤ TotalSize` for every raft message that
+  meets `msgOwn`. `TotalSize` is `int64(proto.Size(rs)) + rcSize` (`server/etcdserver/api/snap/message.go:41-48`), `proto.Size`
+  sums with Go's wrapping `int`, and `msgOwn` admits one large entry repeated many times, and says nothing of what the
+  responses point to, which `proto.Size` also reads (so it admitted a racy read too).
+- **Evidence.** `TestSnapNewMessageNegative` (`examples/axiomcx/protosizewrap`): the real `NewMessage`; the wrap of `proto.Size`
+  itself is `notes/axiom-review/proto-size-wrap.md`.
+- **Change.** The precondition also takes `msgSzC False ml st`: the message frozen at a content of `st`, its responses' contents
+  included, of `msgSize` below `2^47`. With `0 ≤ rcSize < 2^62`, already there: `0 ≤ TotalSize < 2^47 + 2^62 < 2^63`. The post
+  is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
+- **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
+
 ## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
 
 - **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
@@ -66075,6 +66098,25 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
 
+### 2026-12-22, #102 item 12 (cclose), `Client.Close` over its body: what closing a client needs
+
+- **Specs.** `Client.Close.spec` (premise), `watcher.Close.spec` and `watchGRPCStream.close.spec` (premises, weaker),
+  `NewLease.spec`/`NewLeaseFromLeaseClient.spec` (posts, stronger), `isNewClient` (one more conjunct), grpc's
+  `ClientConn.Close.spec` (post, stronger), `grpcInit` (one more fact); new `lessor.Close.spec`.
+- **Why.** `Client.Close.spec` took `clientCoreAt c` (non-nil, logger, connection, options, configuration), which says
+  nothing of the cancel function, the `Watcher` or the `Lease` the body uses: not provable over the body, only assumed
+  (`Client.Close.implOk`). `watcher.Close.spec` took the servers' facts (`isClientWatcherR`), which a client holder does
+  not have, though closing reads none. grpc's `Close` said nothing of the error it returns, which `ContextError` needs
+  (`clientErr`, `statusErrOk`).
+- **Change.** `Client.Close.spec` takes `clientCloseAt c` (`InvClientClose.lean`, persistent: concurrent and repeated
+  closes): context and cancel function, the watcher without servers' facts (`isClientWatcherCore`), the lessor
+  (`lessorCloseAt`), the connection (`grpcConn`). `newClient` proves it before the token fetch (where it closes a failed
+  client itself) and `isNewClient` carries it, so every caller has it from its client (`isNewClient_close`). A stream in
+  the watcher's lock is kept with `wgsCloseAt` beside its guarded invariants (`wgsGuard`; `wgsCloseAt_of`).
+  `ClientConn.Close` returns `nil` or `ErrClientConnClosing`'s value, and `grpcInit` says that value is one grpc's
+  `status` accepts (from `status.Error`'s post, in grpc's proved initializer).
+- **Discharged.** All callers of `Client.Close` (`newClient`; `examples/etcd/dist/client`'s and `examples/k8s/dist`'s
+  programs) hold `isNewClient`; none holds less. No caller or theorem statement of a program changes.
 ### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
 
 - **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).

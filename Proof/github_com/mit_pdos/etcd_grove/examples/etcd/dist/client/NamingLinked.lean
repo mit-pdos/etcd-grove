@@ -75,7 +75,7 @@ theorem wp_RunNaming [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     naming.builder.wp_Build naming.resolver.wp_Close namingConn.UpdateState.wp_proof wp_namingWrites
     namingCollect.wp_proof (namingHistory.wp_proof namingSame.wp_proof namingRemoves.wp_proof)
     (namingFind.wp_proof namingHas.wp_proof) namingHas.wp_proof _root_.Perennial.time.wp_AfterFunc
-    _root_.Perennial.time.Timer.wp_Stop EtcdGrove.strconv.Itoa.wp_proof EtcdGrove.Client.Close.wp_proof
+    _root_.Perennial.time.Timer.wp_Stop EtcdGrove.strconv.Itoa.wp_proof client.v3.Client.wp_Close
 
 end linked
 

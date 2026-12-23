@@ -349,7 +349,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   ihave ⟨Hrs, #Hrcc⟩ := Hrc $$ Hsn2
   -- `snap.NewMessage(m, rc, size)`, with the reader's close contract (sweep repairs 1, S1)
   wp_apply hNM ml (mergedSt st c (if uint.Z snapi < uint.Z ci then ci else snapi) (if uint.Z snapi < uint.Z ci then backendTerm else snapt)) rc n $$ [] as %mg ⟨#Hmi, %tsz, %cc, %γc, #Htsz, #Hcc, #Hccb⟩
-  · simp only [mergedSt]; iframe Hm Hrcc; ipureintro; exact Hsz
+  · simp only [mergedSt]; iframe Hm HszC Hrcc; ipureintro; exact Hsz
   (try wp_auto)
   iapply HΦ
   simp only [mergedSt]

@@ -206,7 +206,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of unaryStreamDesc))
   -- translated initializer of ErrClientConnClosing))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing ⟨%HneCCC, -, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing ⟨%HneCCC, #HsokCCC, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   -- translated initializer of errConnDrain))
   try wp_auto
@@ -448,7 +448,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   isplitl []
   · iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing
   isplitl []
-  · iexists _; iframe HErrClientConnClosing; ipureintro; exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩
+  · iexists _; iframe HErrClientConnClosing HsokCCC; ipureintro; exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩
   iexists _; iframe HdefaultServerOptions
   ipureintro
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts

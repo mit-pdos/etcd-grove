@@ -209,8 +209,7 @@ theorem RunHealth.wp_proof [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
     (try wp_auto)
     ihave #HR : healthNew cl x $$ []
     · iunfold healthNew; iexists _; iexact HN
-    iunfold isMaintenanceClient at HM
-    icases HM with ⟨%mp, %conn, -, -, #Hcore, -⟩
+    ihave #Hclose := isNewClient_close cl [x] _ $$ HN
     ihave ⟨%dv', defer, #Hdv'⟩ : iprop(∃ dv' : GoFunc, defer ↦ dv' ∗
         □ (∀ Ψ : val → IProp GF, ▷ Ψ #() -∗ WP (App (Val #dv') (Val #())) {{ Ψ }})) $$ [defer]
     · iexists _

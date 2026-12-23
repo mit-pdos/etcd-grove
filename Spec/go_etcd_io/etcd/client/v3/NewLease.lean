@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `NewLease(c)` of a client `New` builds (its connection `conn`, call options, configuration and
 logger, read-only: `clientCoreAt`, `clientKVAtS`):
 `NewLeaseFromLeaseClient(RetryLeaseClient(c), c, c.cfg.DialTimeout + time.Second)`, a `*lessor`
-over the connection (`lessorAtS`), as a `Lease` (the auth plan's C1, 2026-10-28: without the connection's fact, which `newClient` attaches once
+over the connection (`lessorAtS`) that can be closed (`lessorCloseAt`), as a `Lease` (the auth plan's C1, 2026-10-28: without the connection's fact, which `newClient` attaches once
 the client is ready, `InvClientAuth.lean`). -/
 abbrev NewLease.spec : Prop :=
   ∀ (c conn : Loc),
@@ -36,7 +36,7 @@ abbrev NewLease.spec : Prop :=
     (App (Val (@! go_etcd_io.etcd.client.v3.NewLease)) (Val #c))
   {{ (v : GoInterface), RET #v; ∃ l : Loc,
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty) #l⌝ ∗
-      lessorAtS l conn }}
+      lessorAtS l conn ∗ lessorCloseAt l }}
 
 end spec
 

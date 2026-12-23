@@ -70,7 +70,7 @@ theorem wp_healthRound [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
 theorem wp_RunHealth [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [π : NetProtoGS] :
     RunHealth.spec (GF := GF) (hG := hG) :=
   RunHealth.wp_proof (proxyEnvSet.wp_proof os.Getenv.wp_linked) wp_newMaintenanceClientDist
-    transport.NewTimeoutTransport.wp_proof wp_healthRound ended.wp_proof Client.Close.wp_proof strconv.Itoa.wp_proof
+    transport.NewTimeoutTransport.wp_proof wp_healthRound ended.wp_proof client.v3.Client.wp_Close strconv.Itoa.wp_proof
     sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 
 end links
