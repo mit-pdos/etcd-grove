@@ -3,6 +3,7 @@ trimmed the old membership. The WAL uses a fresh directory and a single
 preallocated segment. The postcondition identifies the published
 segment, its encoded records and the zero tail after its last frame. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.OfflineOpenLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreSnapshotLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreFinalizeLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreSaveLinked
@@ -84,16 +85,16 @@ theorem v3Manager.saveWALAndSnap.wp_proof
      membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
      membership.memAt c 1 ms (membership.memOfList [mm]) ∗ membership.rcLgAddr c ↦□ lg ∗
      membership.rcCidAddr c ↦□ cid ∗ membership.rcLocalIDAddr c ↦□ lid ∗
-     ⌜EtcdVerifyOff (GF := GF)⌝ ∗ threadTok ∗ fileHolds (child sd go!"db") D ∗
+     ⌜EtcdVerifyOff (GF := GF)⌝ ∗ threadTok ∗ loanFile R parent (child sd go!"db") D ∗
      osInv ∗ osSharedInv R ∗ osAboveInv ∗ osPathS R parent (DFrac.own qp) jp ∗
      osCallPerm (callKey R parent) 1 ∗ osNames jp (.only [name]) (DFrac.own 1) hp ∗
      osNames jp (.only [tmpName name]) (.own 1) ht }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveWALAndSnap")) (Val #()))
   {{ (h : Loc), RET (PairV #h #GoInterface.nil);
-     hsROC h (firstHardState mm.id) ∗ threadTok ∗
+     ⌜apply.memberEnc mm ≠ []⌝ ∗ hsROC h (firstHardState mm.id) ∗ threadTok ∗
      s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"snapDir"] ↦ sd ∗
      s.[v3Manager, go!"initialMmapSize"] ↦ size ∗
-     fileHolds (child sd go!"db") (Restore.membership D [] [] [mm]) ∗
+     loanFile R parent (child sd go!"db") (Restore.membership D [] [] [mm]) ∗
      restoredWal R parent name jp qp (finalBytes mm.id cid (apply.memberEnc mm)) }} := by
   wp_start as ⟨Hlog, Hsnap, Hsize, Hwal, Hname, Hcl, Hbe, #Hlg, Hmu, Hmem, #Hclg, #Hcid, #Hlid, %hoff, Htok, Hdb, #Hi, #Hsi, #Ha, Hp, Hpc, Hpn, HX⟩
   wp_auto
@@ -116,9 +117,13 @@ theorem v3Manager.saveWALAndSnap.wp_proof
   · ipureintro; rfl
   iintro %sl ⟨Hsl, -⟩
   wp_auto
-  wp_apply (backend.NewDefaultBackend.wp_proof backend.wp_newBackend lg (child sd go!"db")
-    _ (.own 1) opt size trimP D trimUnit trimUnit bFresh) $$ [Hsl Hdb Htok] as %result ⟨-, Hnew⟩
-  · iframe Hsl Hopt Hdb Htok
+  wp_apply (backend.NewDefaultBackend.wp_withFile
+    (fun p D => iprop(loanFile R parent p D ∗ osCallPerm (callKey R parent) 1))
+    (fun γ p => iprop(loanBPath R parent γ p ∗ osCallPerm (callKey R parent) 1))
+    (fun cfg P D W Pk K => backend.newBackend.wp_offline cfg P D W Pk K R parent 1 hne)
+    lg (child sd go!"db")
+    _ (.own 1) opt size trimP D trimUnit trimUnit bFresh) $$ [Hsl Hdb Hpc Htok] as %result ⟨-, Hnew⟩
+  · iframe Hsl Hopt Hdb Hpc Htok
     isplitr
     · iunfold zapLoggerOrNil; iright; iexact Hlg
     isplitr
@@ -126,7 +131,7 @@ theorem v3Manager.saveWALAndSnap.wp_proof
     isplitr
     · ipureintro; exact hoff
     iapply trim_fresh
-  icases Hnew with (⟨%be, %γ, %heq, Hnew, -, -, Hbp, Htok⟩ | %hbad)
+  icases Hnew with (⟨%be, %γ, %heq, Hnew, -, -, ⟨Hbp, Hpc⟩, Htok⟩ | %hbad)
   rotate_left
   · exact absurd (show dbOpenOk from trivial) hbad.1
   subst result
@@ -366,13 +371,15 @@ theorem v3Manager.saveWALAndSnap.wp_proof
   have hdb : Restore.membership D [] [] [mm] =
       apply.bkPut (schema.withMemBkts D) go!"members" (apply.memberKey mm.id) (apply.memberEnc mm) := rfl
   rw [← hdb]
-  wp_apply (wp_trimClose γ be (child sd go!"db") (Restore.membership D [] [] [mm])
-    trimP (fun _ => rfl)) $$ [$Hbackend $HBS $Hstop $Ho $Hrb $Hbp] as Hdb
+  wp_apply (wp_trimCloseWith γ be (Restore.membership D [] [] [mm]) trimP (fun _ => rfl)
+    _ _ (loanBPath_join R parent γ.db (child sd go!"db") (Restore.membership D [] [] [mm]) hne)) $$ [$Hbackend $HBS $Hstop $Ho $Hrb $Hbp] as Hdb
   try wp_auto
   repeat imodintro
   wp_auto
   try imodintro
   iapply HΦ
+  isplit
+  · ipureintro; exact hctx
   iframe Hhs Htok Hlog Hsnap Hsize Hdb
   icases reclaimParent R jp J' parent name qp a x hname $$ [$Hclosed $Hp $Hpc]
     with ⟨Hp, Hpc, %hb, %h0, %seq, Hb, H0, -, %hh⟩

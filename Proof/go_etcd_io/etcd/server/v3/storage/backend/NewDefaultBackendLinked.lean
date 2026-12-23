@@ -14,16 +14,72 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+private theorem newBackend_plain (h : backend.newBackend.spec (GF := GF) (hG := hG))
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : BackendConfig) (P : BParams)
+    (D : Data) (W Pk K : BNames → IProp GF) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      zapLoggerOrNil cfg.Logger' ∗ fileHolds cfg.Path' D ∗
+      ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+        sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+      hooksOk P W Pk cfg.Hooks' ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
+    (App (Val (@! newBackend)) (Val #cfg))
+  {{ (r : val), RET r;
+      (∃ (b : Loc) (γ : BNames),
+        ⌜r = #b⌝ ∗ newPostK γ P W Pk K b D ∗
+          hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ bPath γ.db cfg.Path' ∗ threadTok) ∨
+      ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
+  have h' := h cfg P D W Pk K .plain (fun _ => iprop(True)) (fun _ => iprop(True))
+    (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
+  simp only [newFileM, newOutM, BModeF.at, BMode.tagOf] at h'
+  iintro %Φ ⟨Hpk, Hzl, Hf, Hc, Hh, Hv, Hmk, Ht⟩ HΦ
+  iapply h' $$ [Hpk Hzl Hf Hc Hh Hv Hmk Ht]
+  · iframe Hpk Hzl Hf Hc Hh Hv Ht
+    iapply fresh_R P D W Pk K (fun (_ : Fs.Ino) => (.plain : BMode HasLC.hasLC GF))
+    iapply fresh_hkc P D W Pk K (fun (_ : Fs.Ino) γ => kbIcM P W Pk (.plain : BMode HasLC.hasLC GF) γ)
+    iintro %i0 %γ Hin
+    imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
+    imodintro
+    iframe HW HPk HK
+    simp only [kbIcM]
+    itrivial
+  inext
+  iintro %r Hr
+  iapply HΦ
+  icases Hr with (⟨%b, %γ, %i0, %Hr, Hp, Hh, Hbf, Ht, Hbp, -⟩ | Hbad)
+  · ileft
+    iexists b, γ
+    iframe Hh Hbf Hbp Ht
+    isplitr
+    · ipureintro; exact Hr
+    rw [newPostK_eq]
+    iexact Hp
+  · iright; iexact Hbad
+
+
 /-- The singleton option overrides the initial mapping size and leaves
 the default logger, batch limit, sync flags, timeout and nil hooks intact.
 Use the plain backend contract for the copied database. -/
-theorem backend.NewDefaultBackend.wp_proof
-    (hNB : backend.newBackend.spec (GF := GF) (hG := hG))
+theorem backend.NewDefaultBackend.wp_withFile
+    (X : GoString → Data → IProp GF) (Y : VDB → GoString → IProp GF)
+    (hNB : ∀ (cfg : BackendConfig) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+          zapLoggerOrNil cfg.Logger' ∗ X cfg.Path' D ∗
+          ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+            sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+          hooksOk P W Pk cfg.Hooks' ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+          (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
+        (App (Val (@! newBackend)) (Val #cfg))
+      {{ (r : val), RET r;
+          (∃ (b : Loc) (γ : BNames),
+            ⌜r = #b⌝ ∗ newPostK γ P W Pk K b D ∗
+              hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ Y γ.db cfg.Path' ∗ threadTok) ∨
+          ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }})
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (lg : Loc) (path : GoString) (opts : GoSlice) (dq : DFrac) (f : GoFunc) (size : w64)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      opts ↦*{dq} [f] ∗ mmapSizeOption f size ∗ zapLoggerOrNil lg ∗ fileHolds path D ∗
+      opts ↦*{dq} [f] ∗ mmapSizeOption f size ∗ zapLoggerOrNil lg ∗ X path D ∗
       ⌜P.Wf ∧ P.limit = W64 10000 ∧ sint.Z size ≤ 0xFFFFFFFFFFFF⌝ ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
@@ -31,7 +87,7 @@ theorem backend.NewDefaultBackend.wp_proof
   {{ (r : val), RET r; opts ↦*{dq} [f] ∗
       ((∃ (b : Loc) (γ : BNames),
         ⌜r = #(interface.mkOk (go.GoType.PointerType backend.ty) #b)⌝ ∗ newPostK γ P W Pk K b D ∗
-          hooksAt b GoInterface.nil ∗ bFile γ path ∗ bPath γ.db path ∗ threadTok) ∨
+          hooksAt b GoInterface.nil ∗ bFile γ path ∗ Y γ.db path ∗ threadTok) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝) }} := by
   wp_start as ⟨Hopts, #Hf, #Hzl, Hfile, %HP, #Hvoff, Hmk, Htok⟩
   wp_auto
@@ -76,27 +132,19 @@ theorem backend.NewDefaultBackend.wp_proof
   · have he : j ≠ W64 0 := by word
     rw [ite_eq_right he]
     let cfg : BackendConfig := { c with Path' := path, MmapSize' := size }
-    have h' := hNB cfg P D W Pk K .plain (fun _ => iprop(True)) (fun _ => iprop(True))
-      (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
+    have h' := hNB cfg P D W Pk K
     obtain ⟨-, hlim, -, hlg, -, hh, hml, hfs, -, ht⟩ := hc
-    simp only [newFileM, newOutM, BModeF.at, BMode.tagOf,
+    simp only [
       show cfg.Logger' = lg from hlg, show cfg.Path' = path from rfl,
-      show cfg.Hooks' = GoInterface.nil from hh, show cfg.UnsafeNoFsync' = false from hfs] at h'
+      show cfg.Hooks' = GoInterface.nil from hh] at h'
     wp_apply h' $$ [Hfile Hmk Htok] as %r Hr
     · iframe Hzl Hfile Hvoff Htok
       isplitr
       · ipureintro; exact ⟨HP.1, HP.2.1.trans hlim.symm, hml, ht, HP.2.2⟩
       isplitr
       · iapply hooksOk_nil
-      iapply fresh_R P D W Pk K (fun (_ : Fs.Ino) => (.plain : BMode HasLC.hasLC GF))
-      iapply fresh_hkc P D W Pk K (fun (_ : Fs.Ino) γ => kbIcM P W Pk (.plain : BMode HasLC.hasLC GF) γ)
-      iintro %i0 %γ Hin
-      imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
-      imodintro
-      iframe HW HPk HK
-      simp only [kbIcM]
-      itrivial
-    icases Hr with (⟨%b, %γ, %i0, %hr, Hp, Hh, Hbf, Ht, Hbp, -⟩ | %Hpan)
+      iexact Hmk
+    icases Hr with (⟨%b, %γ, %hr, Hp, Hh, Hbf, Hbp, Ht⟩ | %Hpan)
     · subst r
       wp_auto
       iapply HΦ
@@ -106,7 +154,6 @@ theorem backend.NewDefaultBackend.wp_proof
       iframe Hh Hbf Hbp Ht
       isplitr
       · ipureintro; rfl
-      rw [newPostK_eq]
       iexact Hp
     · obtain ⟨Hno, pv, rfl⟩ := Hpan
       wp_auto
@@ -114,5 +161,25 @@ theorem backend.NewDefaultBackend.wp_proof
       iframe Hopts
       iright
       ipureintro; exact ⟨Hno, _, rfl⟩
+
+theorem backend.NewDefaultBackend.wp_proof
+    (hNB : backend.newBackend.spec (GF := GF) (hG := hG))
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (lg : Loc) (path : GoString) (opts : GoSlice) (dq : DFrac) (f : GoFunc) (size : w64)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      opts ↦*{dq} [f] ∗ mmapSizeOption f size ∗ zapLoggerOrNil lg ∗ fileHolds path D ∗
+      ⌜P.Wf ∧ P.limit = W64 10000 ∧ sint.Z size ≤ 0xFFFFFFFFFFFF⌝ ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗ threadTok }}
+    (App (App (App (Val (@! NewDefaultBackend)) (Val #lg)) (Val #path)) (Val #opts))
+  {{ (r : val), RET r; opts ↦*{dq} [f] ∗
+      ((∃ (b : Loc) (γ : BNames),
+        ⌜r = #(interface.mkOk (go.GoType.PointerType backend.ty) #b)⌝ ∗ newPostK γ P W Pk K b D ∗
+          hooksAt b GoInterface.nil ∗ bFile γ path ∗ bPath γ.db path ∗ threadTok) ∨
+      ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝) }} := by
+  exact backend.NewDefaultBackend.wp_withFile fileHolds bPath
+    (newBackend_plain hNB)
+    lg path opts dq f size P D W Pk K
 
 end Perennial.EtcdGrove

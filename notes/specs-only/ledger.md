@@ -66840,3 +66840,13 @@ replacement directory and its first file names the same inode that
 owns those bytes. The unused suffix of the 64 MB segment is zero.
 This does not prove restart or a crash during restore. The server WAL
 specification is unchanged.
+
+The restore proof now keeps the parent call permission separate from
+the database across copy, trim and offline reopen. This lets WAL creation
+take the whole permission even for sibling snap and wal directories.
+After WAL close, the named inode has the layout read by recovery. Its
+records at snapshot (1,1) give the same hard state as the one returned
+to the caller. The two getters supply the arguments to updateCIndex.
+This covers the one-voter case with a member encoding up to 1 MiB,
+fresh names, successful filesystem operations and no revision bump.
+It does not yet cover the outer Restore method or crashes during restore.

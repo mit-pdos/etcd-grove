@@ -6,6 +6,8 @@ public import Proof.go_etcd_io.raft.v3.PbEntryTypeCore
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Spec.go_etcd_io.raft.v3.raftpb.EntryType__Enum
 public import Spec.go_etcd_io.raft.v3.raftpb.ConfChangeType__Enum
+public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetTerm
+public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetCommit
 import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 
 @[expose] public section
@@ -25,6 +27,12 @@ theorem entryTypeEnum : raftpb.EntryType.Enum.spec (GF := GF) (hG := hG) :=
 
 theorem confChangeTypeEnum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.raftpb.ConfChangeType.wp_Enum
+
+theorem hardGetCommit : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.raftpb.HardState.wp_GetCommit
+
+theorem hardGetTerm : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.raftpb.HardState.wp_GetTerm
 
 theorem entryCodec : PbCodecOk (pbEntryC (GF := GF)) := pbEntryC_codecOk_linked
 
