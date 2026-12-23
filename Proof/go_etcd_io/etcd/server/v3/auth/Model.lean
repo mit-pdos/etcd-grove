@@ -197,6 +197,17 @@ def tokPrefixOk (pre : GoString) : Prop := W8 32 ∉ pre
 /-- The root role's name (`store.go`, `rootRole`). -/
 def rootRole : GoString := go!"root"
 
+/-- An `authpb.Permission` as data, its type as the `int32` on the wire (`permOfWire`). -/
+structure PermW where
+  ty : w32
+  key : GoString
+  rangeEnd : GoString
+  deriving Inhabited
+
+/-- **What `RoleGet` answers for the role `root`** (`store.go:44`, `rootPerm`): `READWRITE` from the empty key, with the
+range end `"\x00"`, which is open-ended (`isOpenEnded`, `range_perm_cache.go:185`): every key. -/
+def rootPermC : PermW := ⟨W32 2, [], [W8 0]⟩
+
 /-- `rangeEnd` is `"\x00"`: the range is open to the end of the key space (`isOpenEnded`). -/
 def isOpenEnded (rangeEnd : GoString) : Prop := rangeEnd = [(0 : w8)]
 

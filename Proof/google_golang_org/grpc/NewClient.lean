@@ -109,7 +109,7 @@ theorem grpc.NewClient.wp_proof
     wp_auto
     wp_for
     -- the options' closures, in order
-    obtain ⟨hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd13, hd14, hd15, hd16, hd17⟩ :=
+    obtain ⟨hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd13, hd14, hd15, hd16, hd17, -⟩ :=
       id Hd0
     ihave HL2 : (∃ (j : Nat) (ov : GoInterface) (d : google_golang_org.grpc.dialOptions),
         "i" ∷ i_ptr ↦ W64 (j : Int) ∗ "opt" ∷ opt_ptr ↦ ov ∗
@@ -303,7 +303,7 @@ theorem grpc.NewClient.wp_proof
         icases HArm with ⟨%pt, %rbv, %ii', %S, HArm⟩
         iNamed HArm
         obtain ⟨hda1, hda2, hda3, hda4, hda5, hda6, hda7, hda8, hda9, hda10, hda11, hda12, hda13, hda14,
-          hda15⟩ := Hj.2
+          hda15, hda16, hda17⟩ := Hj.2
         (try wp_auto)
         wp_for
         iterate 3 (
@@ -442,7 +442,7 @@ theorem grpc.NewClient.wp_proof
           obtain ⟨hu1, hu2⟩ := dialOptsAfter_unary ds d Hj.2
           refine ⟨hu1, by rw [hDu]; exact hu2, ?_⟩
           refine ⟨by rw [hDc]; exact htc, by rw [hDc]; exact hg13, by rw [hDc]; exact hg14,
-            by rw [hDst]; rfl, hDcmp, hDdc⟩
+            by rw [hDst]; rfl, hDcmp, hDdc, by rw [hDc]; exact hda16, by rw [hDc]; exact hda17⟩
         ihave #Hpcs' : D.copts'.PerRPCCredentials' ↦*□ credsOfDial ds $$ []
         · rw [hDc]; iexact Hpcs
         ihave #HcrD : (⌜credsOfDial ds = []⌝ ∨
@@ -456,7 +456,8 @@ theorem grpc.NewClient.wp_proof
         ihave #HpcD : ((⌜credsOfDial ds = []⌝ ∨
             (∃ (pc : GoInterface) (Q' : GrpcMd → IProp GF), ⌜credsOfDial ds = [pc]⌝ ∗ perRPCCredsOk pc Ok Q' ∗
               savedPredOwn γcr DFrac.discard (fun c => Q' (credsMdOf c))) ∨
-            ⌜2 ≤ (credsOfDial ds).length⌝) : IProp GF) $$ []
+            (⌜2 ≤ (credsOfDial ds).length⌝ ∗ ∃ Q' : GrpcMd → IProp GF,
+              [∗list] pc ∈ credsOfDial ds, perRPCCredsOk pc Ok Q')) : IProp GF) $$ []
         · rcases hcd : credsOfDial ds with _ | ⟨pc, _ | ⟨pc2, l⟩⟩
           · ileft; ipureintro; rfl
           · iright; ileft
@@ -464,7 +465,11 @@ theorem grpc.NewClient.wp_proof
             iexists pc, Q
             iframe #
             ipureintro; rfl
-          · iright; iright; ipureintro; simp
+          · iright; iright
+            isplitr
+            · ipureintro; simp
+            iexists Q
+            iexact Hcreds
         ihave #HmuInv : connMuInv (GF := GF) cc ⟨γf, γcr, γw⟩ addrs $$ []
         · iunfold connMuInv
           iframe #

@@ -40,7 +40,7 @@ theorem authClient.UserAdd.wp_proof
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
-  ihave Hpre := adminReqPre_of (GF := GF) conn addr vs _ Hvsc $$ Hpre
+  ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre
   wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨name, pw⟩ sl vs $$ [Hlt Hsend Hpre]
     as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #

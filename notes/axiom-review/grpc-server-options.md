@@ -88,9 +88,9 @@ is untested. By reading they cannot: a worker only receives from `serverWorkerCh
 (`server.go:687-708, 1071-1112, 1687-1719`). `srvOptsSameBut` admits the value; running out of memory is outside the
 semantics, for this or any other program.
 
-## Open: for `NewStream`'s own axiom pass
+## For `NewStream`'s own axiom pass
 
-That pass comes after this branch. To cover:
+Done 2026-12-22: `newstream.md`. The cases it was given:
 
 - **The client's buffer sizes.** `WithWriteBufferSize(math.MaxInt)` and `WithReadBufferSize(math.MaxInt)` panic in Go,
   measured by the third axiom pass: `makeslice: len out of range`, in the same `newFramer` as the server's

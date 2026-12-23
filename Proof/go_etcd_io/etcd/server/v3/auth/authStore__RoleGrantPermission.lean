@@ -18,6 +18,7 @@ public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.ByteString
 public import Spec.go_uber_org.zap.Logger__Info
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminLemmas
+public import Proof.go_etcd_io.etcd.server.v3.auth.RoleOutX
 public import Proof.go_etcd_io.etcd.server.v3.auth.PermSorter
 public import Perennial.Proof.sort.Link
 public import Perennial.Proof.bytes.Link
@@ -40,31 +41,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
-
-theorem auth.roleOutX_null (st : AuthState) (name : GoString) :
-    roleOutX (GF := GF) null st name ⊢ ⌜st.roles !! name = none⌝ := by
-  unfold roleOutX
-  cases h : st.roles !! name with
-  | none => iintro -; ipureintro; rfl
-  | some ps =>
-    iintro ⟨%rr, -, Hr⟩
-    iunfold ownRoleX at Hr
-    icases Hr with ⟨%s1, %n, %kp, %pl, %sc, Hp, -⟩
-    ihave %Hnn := typedPointsto_not_null $$ Hp
-    exact absurd rfl Hnn
-
-theorem auth.roleOutX_some (r : Loc) (st : AuthState) (name : GoString) (hnn : r ≠ null) :
-    roleOutX (GF := GF) r st name ⊢ ∃ (ps : Role) (rr : RoleRec),
-      ⌜st.roles !! name = some ps ∧ rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗
-        ownRoleX r rr := by
-  unfold roleOutX
-  cases h : st.roles !! name with
-  | none => iintro %Hn; exact absurd Hn hnn
-  | some ps =>
-    iintro ⟨%rr, %Hrr, Hr⟩
-    iexists ps, rr
-    iframe Hr
-    ipureintro; exact ⟨rfl, Hrr⟩
 
 /-- The `Key` of an owned permission message. -/
 theorem auth.wp_permX_key (p : Loc) (w : PermW) :

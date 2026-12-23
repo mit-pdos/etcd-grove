@@ -5,7 +5,10 @@ request through root's client of `eps[0]`: grants to user `w` of role `rw` (READ
 step that takes access away (`RoleRevokePermission`, `UserRevokeRole`, `RoleDelete`, `UserDelete` after a password
 change, `AuthDisable` then `AuthEnable` for the anonymous client) a Put of a fresh key in the range and a linearizable
 Get of it by the principal concerned (`w` of `eps[1 mod k]`, `w2` of `eps[2 mod k]`, anon of `eps[1 mod k]`), each of
-which must be refused (`aaRevoked`, a panic otherwise).
+which must be refused (`aaRevoked`, a panic otherwise). After the first grant, each of those steps, the password change,
+and the last `AuthEnable`, the answers of `UserList`, `RoleList`, `UserGet w`, `RoleGet rw` and `AuthStatus` to a second
+client of root (of `eps[1 mod k]`) must be what the steps made (`aaAnswers`), and `w` without its role and the anonymous
+client must be told nothing by the first four (`aaNotAdmin`); #102 item 5.
 
 **The triple** (`RunAuth.spec`'s, without its principal machines: authAdmin has none, `nodeCount .authAdmin = 0`):
 auth on (`Γ.auth = true`, the deployment with the token provider), the members' auth names distinct, each endpoint a

@@ -31,7 +31,8 @@ receiver gets `"bad"`, which was never sent.
 which panics in Go, does not, and meets the run contract `Serve`'s axiom asks for; `Handler_servesEnt` that it may be
 registered. No `sorry`; `#print axioms`: Lean's three, and for the second `pbStringValueT_reqReg` and
 `pbStringValueRT_repReg`. It stops short of a whole program calling `Serve`. The two stream cases are in Go only. The
-proof is `grpc-dec-reuse/Refutation.lean`, as text.
+proof is `grpc-dec-reuse/Refutation.lean`, as text. Branch `d4-deccx/2026-12-22` (`ff1e003631e`, on lean
+`12ed995827c`) keeps it as a module, with the handler's Goose translation; it proves only against the old axiom.
 
 **On the new text it no longer goes through.** It stops at the first step of `try_ok`
 (`grpcDecOk dec … m not persistent`). With `dec` taken as owned instead, one call is proved (`try_ok`), and the handler

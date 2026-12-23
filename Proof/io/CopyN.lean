@@ -1,12 +1,15 @@
 /-
 `io.CopyN` of a `*SectionReader` (see `Spec/io/CopyN.lean`), proved over Perennial's translation of
 Go's `CopyN`, `Copy`, `copyBuffer`, `LimitReader` and the `Read`s of `LimitedReader` and
-`SectionReader`, from the `ReaderAt` and `Writer` contracts (`io.readerAtOk`, `io.writerOkLe`). An
-axiom until 2026-11-21 (S4, 2026-11-18).
+`SectionReader`, from the `ReaderAt` and `Writer` contracts (`io.readerAtOk`, `io.writerOkLe`).
+An axiom until 2026-11-21 (S4, 2026-11-18).
+
+`CopyN.wp_proofIf` establishes the section byte relation before each `Write` call so a
+concurrent reader can use it while the writer is still blocked.
 -/
 module
 
-public import Spec.io.CopyN
+public import Spec.io.CopyNIf
 public import Proof.io.LimitedReader
 
 @[expose] public section
@@ -224,6 +227,23 @@ theorem io.wp_writer_Write (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 
   iapply Hw $$ %p %dq %chunk %bs %c %hL [Hp HWr] HΦ
   iframe Hp HWr
 
+/-- A call of `Write`, with `writerOkLeIf` kept folded in the caller's context. -/
+theorem io.wp_writer_WriteIf (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
+    (B : List w8 → List w8 → IProp GF) (E : GoInterface → IProp GF) (ok : List w8 → Prop)
+    (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool)
+    (hL : bs.length + chunk.length ≤ L ∧ ok (bs ++ chunk)) :
+    {{ io.writerOkLeIf w L Wr B E ok ∗ p ↦*{dq} chunk ∗ Wr c bs }}
+      (App (Val #(methods w.ty go!"Write" w.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err); p ↦*{dq} chunk ∗
+        ((⌜err = GoInterface.nil ∧ sint.Z n = chunk.length⌝ ∗ Wr true (bs ++ chunk)) ∨
+         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOkOrNil err ∗ E err ∗
+          ((⌜sint.Z n < chunk.length⌝ ∗ B bs chunk) ∨
+           (⌜sint.Z n = chunk.length⌝ ∗ Wr true (bs ++ chunk))))) }} := by
+  iintro %Φ ⟨#Hw, Hp, HWr⟩ HΦ
+  unfold io.writerOkLeIf
+  iapply Hw $$ %p %dq %chunk %bs %c %hL [Hp HWr] HΦ
+  iframe Hp HWr
+
 theorem io.sintZ_of_nonneg (x : w64) (h : 0 ≤ sint.Z x) : sint.Z x = x.toNat := by
   have hc := BitVec.toInt_eq_toNat_cond x
   simp only [sint.Z] at h ⊢; split at hc <;> omega
@@ -250,13 +270,16 @@ theorem io.copySize_bounds (n : w64) (hn : 0 ≤ sint.Z n) :
 
 /-- `copyBuffer(w, l, nil)` of the limited reader over a fresh section reader, `n` bytes long, and
 a writer without `ReadFrom`: it appends at most `n` bytes of the section, in order. -/
-theorem io.copyBuffer.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+theorem io.copyBuffer.wp_proofIf (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
     (B : List w8 → List w8 → IProp GF) (c : Bool)
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
     (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr B E ∗ Wr c bs₀ ∗
-        l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+        io.writerOkLeIf w (bs₀.length + n.toNat) Wr B E
+          (fun bs => ∃ ys, bs = bs₀ ++ ys ∧ ∀ j x, ys[j]? = some x → Hd (off.toNat + j) x) ∗
+        Wr c bs₀ ∗ l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗
+        io.readerAtOk r P Hd E ∗ P }}
       (App (App (App (Val (@! _root_.Perennial.io.copyBuffer)) (Val #(GoInterface.ok w)))
         (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))
         (Val #(slice.nil)))
@@ -366,10 +389,6 @@ theorem io.copyBuffer.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IP
       have hbk : (bs₀ ++ bs).length + (bv'.take k.toNat).length ≤ bs₀.length + n.toNat := by
         rw [htk]; simp only [List.length_append]; omega
       rw [hsk0]
-      wp_apply io.wp_writer_Write w (bs₀.length + n.toNat) Wr B E _ (DFrac.own 1) (bv'.take k.toNat)
-          (bs₀ ++ bs) c' hbk $$ [Hs1 HWr] as %nw %ew ⟨Hs1, Hres⟩
-      · iframe Hw Hs1 HWr
-      rw [htk]
       have hlen' : (bs ++ bv'.take k.toNat).length = bs.length + k.toNat := by
         simp only [List.length_append, htk]
       have hbn' : (bs ++ bv'.take k.toNat).length ≤ n.toNat := by rw [hlen']; omega
@@ -383,6 +402,12 @@ theorem io.copyBuffer.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IP
             rw [show off.toNat + W.toNat + (j - bs.length) = off.toNat + j by omega] at this
             exact this
           · simp at hx
+      wp_apply io.wp_writer_WriteIf w (bs₀.length + n.toNat) Wr B E
+          (fun bs => ∃ ys, bs = bs₀ ++ ys ∧ ∀ j x, ys[j]? = some x → Hd (off.toNat + j) x)
+          _ (DFrac.own 1) (bv'.take k.toNat) (bs₀ ++ bs) c'
+          ⟨hbk, _, List.append_assoc _ _ _, hHd'⟩ $$ [Hs1 HWr] as %nw %ew ⟨Hs1, Hres⟩
+      · iframe Hw Hs1 HWr
+      rw [htk]
       have hWk : (W + k).toNat = W.toNat + k.toNat := by rw [BitVec.toNat_add]; omega
       have hWz' : sint.Z (W + k) = (bs ++ bv'.take k.toNat).length := by
         rw [hlen']; simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
@@ -564,14 +589,17 @@ theorem io.copyBuffer.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IP
         exact ⟨by omega, hWb, hbn, hHd, hc'⟩
     done)
 
-/-- `Copy(w, l)` is `copyBuffer(w, l, nil)` (`io.copyBuffer.wp_proof`). -/
-theorem io.Copy.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+/-- `Copy(w, l)` is `copyBuffer(w, l, nil)` (`io.copyBuffer.wp_proofIf`). -/
+theorem io.Copy.wp_proofIf (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
     (B : List w8 → List w8 → IProp GF) (c : Bool)
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
     (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr B E ∗ Wr c bs₀ ∗
-        l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+        io.writerOkLeIf w (bs₀.length + n.toNat) Wr B E
+          (fun bs => ∃ ys, bs = bs₀ ++ ys ∧ ∀ j x, ys[j]? = some x → Hd (off.toNat + j) x) ∗
+        Wr c bs₀ ∗ l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗
+        io.readerAtOk r P Hd E ∗ P }}
       (App (App (Val (@! _root_.Perennial.io.Copy)) (Val #(GoInterface.ok w)))
         (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))
     {{ (written : w64) (err : GoInterface), RET (PairV #written #err);
@@ -583,13 +611,13 @@ theorem io.Copy.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
          (⌜err ≠ GoInterface.nil ∧ sint.Z written < sint.Z n⌝ ∗ ∃ out xs : List w8, B out xs)) }} := by
   wp_start as ⟨#Hw, HWr, Hl, Hsr, #Hr, HP⟩
   wp_auto
-  wp_apply io.copyBuffer.wp_proof w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+  wp_apply io.copyBuffer.wp_proofIf w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
     $$ [HWr Hl Hsr HP] as %wr %e H
   · iframe; iframe #
   try wp_auto
   iapply HΦ $$ H
 
-theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
+theorem io.CopyN.wp_proofIf : io.CopyN.specIf (GF := GF) (hG := hG) := by
   intro w Wr B c bs₀ sr r off n P Hd E hplain hn
   wp_start as ⟨#Hw, HWr, Hsr, #Hr, HP⟩
   unfold io.secReader
@@ -613,7 +641,7 @@ theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
         { r' := GoInterface.ok r, base' := off, off' := off, limit' := off + n, n' := n } by
       simp only [io.secAt, show off + W64 0 = off by word]]
     iexact Hsr
-  wp_apply io.Copy.wp_proof w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+  wp_apply io.Copy.wp_proofIf w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
     $$ [HWr Hl Hsr HP] as %wr %e ⟨HP, HE, Hres⟩
   · iframe; iframe #
   have hnz : sint.Z n = n.toNat := by
@@ -691,6 +719,60 @@ theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
           have : sint.Z wr = wr.toInt := rfl
           rw [BitVec.toInt_eq_toNat_cond] at this; split at this <;> omega
         omega
+
+/-! The original contracts follow by ignoring the evidence at each call. -/
+
+theorem io.copyBuffer.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (B : List w8 → List w8 → IProp GF) (c : Bool)
+    (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
+    (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
+    (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr B E ∗ Wr c bs₀ ∗
+        l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
+      (App (App (App (Val (@! _root_.Perennial.io.copyBuffer)) (Val #(GoInterface.ok w)))
+        (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))
+        (Val #(slice.nil)))
+    {{ (written : w64) (err : GoInterface), RET (PairV #written #err);
+        P ∗ (http.errStrOk err ∨ E err) ∗
+        ((∃ (c' : Bool) (bs : List w8), Wr c' (bs₀ ++ bs) ∗
+          ⌜sint.Z written = bs.length ∧ bs.length ≤ n.toNat ∧
+            (∀ j x, bs[j]? = some x → Hd (off.toNat + j) x) ∧
+            (c' = true ∨ (c' = c ∧ bs = []))⌝) ∨
+         (⌜err ≠ GoInterface.nil ∧ sint.Z written < sint.Z n⌝ ∗ ∃ out xs : List w8, B out xs)) }} := by
+  iintro %Φ ⟨#Hpkg, #Hw, HWr, Hl, Hsr, #Hr, HP⟩ HΦ
+  iapply io.copyBuffer.wp_proofIf w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+    $$ [HWr Hl Hsr HP] HΦ
+  iframe Hpkg HWr Hl Hsr Hr HP
+  iapply io.writerOkLe.writerOkLeIf $$ Hw
+
+theorem io.Copy.wp_proof (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (B : List w8 → List w8 → IProp GF) (c : Bool)
+    (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
+    (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
+    (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr B E ∗ Wr c bs₀ ∗
+        l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
+      (App (App (Val (@! _root_.Perennial.io.Copy)) (Val #(GoInterface.ok w)))
+        (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))
+    {{ (written : w64) (err : GoInterface), RET (PairV #written #err);
+        P ∗ (http.errStrOk err ∨ E err) ∗
+        ((∃ (c' : Bool) (bs : List w8), Wr c' (bs₀ ++ bs) ∗
+          ⌜sint.Z written = bs.length ∧ bs.length ≤ n.toNat ∧
+            (∀ j x, bs[j]? = some x → Hd (off.toNat + j) x) ∧
+            (c' = true ∨ (c' = c ∧ bs = []))⌝) ∨
+         (⌜err ≠ GoInterface.nil ∧ sint.Z written < sint.Z n⌝ ∗ ∃ out xs : List w8, B out xs)) }} := by
+  iintro %Φ ⟨#Hpkg, #Hw, HWr, Hl, Hsr, #Hr, HP⟩ HΦ
+  iapply io.Copy.wp_proofIf w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+    $$ [HWr Hl Hsr HP] HΦ
+  iframe Hpkg HWr Hl Hsr Hr HP
+  iapply io.writerOkLe.writerOkLeIf $$ Hw
+
+theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
+  intro w Wr B c bs₀ sr r off n P Hd E hplain hn
+  iintro %Φ ⟨#Hpkg, #Hw, HWr, Hsr, #Hr, HP⟩ HΦ
+  iapply io.CopyN.wp_proofIf w Wr B c bs₀ sr r off n P Hd E hplain hn $$ [HWr Hsr HP] HΦ
+  iframe Hpkg HWr Hsr Hr HP
+  iapply io.writerOkLe.writerOkLeIf $$ Hw
 
 end proof
 

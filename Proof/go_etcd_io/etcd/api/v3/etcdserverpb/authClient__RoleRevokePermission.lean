@@ -10,7 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceAdmin
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.go_etcd_io.etcd.client.v3.InvRefund
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ theorem etcdserverpb.authClient.RoleRevokePermission.wp_proof
   simp only [pbAuthRoleRevokePermissionRequestT, pbAuthRoleRevokePermissionResponseT] at hI
   rw [show (pbAuthRoleRevokePermissionRequest (GF := GF)).ty = etcdserverpb.AuthRoleRevokePermissionRequest.ty from rfl,
     show (pbAuthRoleRevokePermissionResponse (GF := GF)).ty = etcdserverpb.AuthRoleRevokePermissionResponse.ty from rfl] at hI
-  ihave Hpre' := adminReqPre_scalar_app (GF := GF) conn addr [sm] vs _ Hsms $$ Hpre
+  ihave Hpre' := adminReqPre_scalar_app (GF := GF) [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
