@@ -46,7 +46,7 @@ theorem etcd_robust_nocrash.premisesSat :
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
-    initGlobal, serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
+    initGlobal, none, (by simp [readlaunch.starts]), serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
     serverStates_env _ _, witnessStates_env _ _ _ _,
     robustStart_nocrash _ witnessDeployment_names⟩
 
@@ -55,7 +55,7 @@ theorem etcd_robust.premisesSat :
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
-    initGlobal, serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
+    initGlobal, none, (by simp [readlaunch.starts]), serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
     serverStates_env _ _, witnessStates_env _ _ _ _,
     robustStart_crash _ witnessDeployment_names⟩
 

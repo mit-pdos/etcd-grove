@@ -2,7 +2,7 @@
 
 # `etcd/dist/kvremote`: M1, `etcd_kv_safe_nocrash` (`notes/etcd-dist-plan.md` §11.3 step 6, §21)
 
-- `etcd_kv_safe_nocrash_of_full`: the full statement `etcd_robust_nocrash.spec` implies M1's
+- `etcd_kv_safe_nocrash_of_full`: the full statement `etcd_robust_nocrash.direct` implies M1's
   `etcd_kv_safe_nocrash.spec`. This checks that M1 is the full statement with one premise added.
 - `EtcdKvBootNC`: `EtcdBootNC` (`dist/TopLevelRobustness.lean`) at the deployments of M1's scope.
 - `etcd_kv_safe_nocrash_of_boot`: M1 from `EtcdKvBootNC`, by the same all-stable bridge as
@@ -15,6 +15,7 @@ cluster's start, `kvremote/Start.lean`'s kv part) and each machine's boot WP: th
 (`wp_OrchestratorKv`, `wp_NodeDeploymentKv`) at `kvremote`'s `wp_Orch`/`wp_Node`.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DirectStatements
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
@@ -51,7 +52,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **M1 is the full statement with one more premise**: `etcd_safe_nocrash` implies
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
 fails to compile if the two statements differ in anything but `Hscope`. -/
-theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.spec) : etcd_kv_safe_nocrash.spec := by
+theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.direct) : etcd_kv_safe_nocrash.spec := by
   intro _ _ _ _ _ d _Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   exact H d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
 

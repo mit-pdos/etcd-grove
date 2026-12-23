@@ -1,6 +1,7 @@
 /- Boot the read proxy from the same deployment literal as the KV clients.
    On success the proxy uses the endpoint list returned by Deployment.Endpoints. -/
 module
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ReadLaunch
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.AdequacyClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.InitLinked
@@ -60,11 +61,6 @@ theorem Serve.wp_proof (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.de
     iapply HΦ; itrivial
 
 end serve
-
-def serveProg [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
-    (d : Deployment) (proxy : GoString) : Expr :=
-  initialize' #() ;;
-  App (App (Val (@! Serve)) (deploymentLit d)) (Val #proxy)
 
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue

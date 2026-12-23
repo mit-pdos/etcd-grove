@@ -18,18 +18,6 @@ set_option maxHeartbeats 2400000
 set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 
-def routedProg [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
-    (d : Deployment) (p : GoString) (count n : Nat) : Expr :=
-  match d.nodeList[n]? with
-  | some (w, i, _) =>
-    if w.kind = W64 0 ∧ i < count then nodeProg d n p else etcd_dist.nodeProg d n
-  | none => etcd_dist.nodeProg d n
-
-def stable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
-    (d : Deployment) (p : GoString) (count : Nat) (σc σn : List state) (σp : state) :
-    List (Expr × state) :=
-  clients d σc ++ σn.mapIdx (fun n σ => (routedProg d p count n, σ)) ++ [(serveProg d p, σp)]
-
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall

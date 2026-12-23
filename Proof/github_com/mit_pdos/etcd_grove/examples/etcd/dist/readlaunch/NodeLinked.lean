@@ -119,11 +119,6 @@ theorem Node.wp_proof (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.dep
 
 end node
 
-def nodeProg [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
-    (d : Deployment) (n : Nat) (proxy : GoString) : Expr :=
-  initialize' #() ;;
-  App (App (App (Val (@! Node)) (deploymentLit d)) (Val #(W64 n))) (Val #proxy)
-
 variable [ExtSemantics clockExt] [ClockSemOk]
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
