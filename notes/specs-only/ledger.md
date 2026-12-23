@@ -66204,4 +66204,27 @@ assumption that the proxy metrics register successfully.
   `strings.SplitN.implOk` had no such premise, and after the move it was about that translated body.
 - **Change.** `plainEndpoint ep` also says `ep.length < 2 ^ 63 - 1`; every endpoint proves it. `strings.SplitN.implOk` is deleted
   (`authority` uses Perennial's proved spec).
-- **Decision.** Pending coordinator-E.
+- **Decision.** coordinator-E: OK (#91, 7980407548), if no axiom or top-level statement reaches `plainEndpoint` and every caller
+  proves the bound in the build. Both checks are still to be done.
+
+## 2026-12-23: the client port table names the embedded `AuthAdmin`'s specs (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`)
+
+- **Spec.** `v3rpc.clientPortTable` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ClientPortTable.lean`), over which the exported
+  `clientPortTable_ok` and `client_port_mediated` (`Results.lean`, same directory) are stated.
+- **Defect.** Eight Maintenance rows (Defragment, Snapshot, Hash, HashKV, MoveLeader, Downgrade, Alarm, Status) named the specs of
+  `authMaintenanceServer`'s promoted `isPermitted`/`requireAuthInfo`. Since perennial#759 a promoted call goes to the embedded object's
+  own method, so the handlers no longer call those wrappers, and their specs are deleted.
+- **Change.** The rows name `v3rpc.AuthAdmin.isPermitted.spec` and `v3rpc.AuthAdmin.requireAuthInfo.spec`: the same posts, and the
+  preconditions without `amsIs p ms aa`, the wrapper's own fact. The two theorems' texts otherwise gain only `[HasExt reflectExt]`.
+- **Evidence.** Checked in Lean at `e2aac42b2d9`, in a file not kept in the tree (so as not to bring the wrappers back), with the old specs,
+  their proofs and the old table copied from `e669ee49a98`:
+  - each new spec gives the old one, through the generated wrapper's body: the old proofs
+    (`git show e669ee49a98:Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__{isPermitted,requireAuthInfo}.lean`)
+    work unchanged;
+  - all 50 rows of the new table, in order, have the old rows' `key`, `isPrefix`, `cls`, `status` and `why`, and their `specs` imply the
+    old rows' (`List.Forall₂`; by the two lemmas above, and `id` for the other rows);
+  - hence what `clientPortTable_ok` says of the new table gives what it said of the old one. `client_port_mediated`'s coverage part
+    depends only on `key` and `isPrefix`, which are equal.
+  `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`. Not attempted: old gives new, so the claim is "at least as strong", not
+  "equivalent". The rows' other specs are the current ones on both sides of the comparison.
+- **Decision.** coordinator-E: OK for `clientPortTable_ok` given this check (#91, 7980460059); whether it covers `client_port_mediated` is asked.
