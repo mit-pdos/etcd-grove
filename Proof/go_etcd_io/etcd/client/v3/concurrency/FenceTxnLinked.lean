@@ -159,7 +159,7 @@ private theorem fence_key (γ : KMNames) (pfx k : GoString) (id c : w64) (t : Lo
 /-- Once both waits have returned, a Commit of the concrete builder cannot
 report both guards true. The first key may have expired or been released.
 The caller may protect any union of prefixes containing this one. -/
-theorem wp_fence_Commit [HasExt reflectExt] (api tp : Loc) (addr : List GoString)
+theorem wp_fence_Commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString)
     (γ : KMNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (P : GoString → Prop) (hW : γ.W = onePutLog P)
     (pfx k₁ k₂ : GoString) (id₁ id₂ c₁ c₂ R₁ R₂ : w64)

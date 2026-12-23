@@ -50,10 +50,13 @@ of every error the reader returns). Every return of `(*PipeReader).Read` (`:133-
 what the writer's first `CloseWithError(err)` (`:176-178`) stored (`closeWrite`, `:98-105`), a nil
 `err` (so `Close`, `:166-168`) stored as `EOF` (`:99-101`). So the caller gives `E` of the values of
 the variables `io.EOF` and `io.ErrClosedPipe` (which Go never writes after their initializers), and
-`CloseWithError` takes `E` of any other error it closes with (`io.pipeW` carries `E`). -/
+`CloseWithError` takes `E` of any other error it closes with (`io.pipeW` carries `E`).
+
+(2026-12-23, #91) `io` is initialized: the ends' methods load `io.EOF` and `io.ErrClosedPipe`, which its initializer sets. -/
 abbrev io.Pipe.spec : Prop :=
   ∀ (Φ : List w8 → Prop) (T : IProp GF) (R : GoInterface → Prop) (E : GoInterface → IProp GF),
-  {{ □ (∀ e, globalAddr _root_.Perennial.io.EOF ↦□ e -∗ E e) ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
+      □ (∀ e, globalAddr _root_.Perennial.io.EOF ↦□ e -∗ E e) ∗
       □ (∀ e, globalAddr _root_.Perennial.io.ErrClosedPipe ↦□ e -∗ E e) }}
     (App (Val (@! _root_.Perennial.io.Pipe)) (Val #()))
   {{ (pr pw : Loc), RET (PairV #pr #pw);

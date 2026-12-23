@@ -153,7 +153,7 @@ theorem Client.wp_GetV :
     EtcdGrove.kubernetes.Client.Get.specV (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.Get.wp_proofV v3.wp_WithRev v3.wp_WithLimit
 
-theorem Client.wp_Get [HasExt reflectExt] :
+theorem Client.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.Get.wp_proof Client.wp_GetV client.client_range_any_law_holds
 
@@ -161,7 +161,7 @@ theorem Client.wp_ListV :
     EtcdGrove.kubernetes.Client.List.specV (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.List.wp_proofV v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange v3.wp_GetPrefixRangeEnd
 
-theorem Client.wp_List [HasExt reflectExt] :
+theorem Client.wp_List [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.List.wp_proof Client.wp_ListV client.client_range_any_law_holds
 

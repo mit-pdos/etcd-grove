@@ -36,19 +36,19 @@ variable [esrv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem wp_Auth_UserGet_dist [HasExt reflectExt] : etcd_dist.authd.Auth_UserGet_dist.spec (GF := GF) (hG := hG) :=
+theorem wp_Auth_UserGet_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_UserGet_dist.spec (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserGet_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_UserGet
 
-theorem wp_Auth_UserList_dist [HasExt reflectExt] : etcd_dist.authd.Auth_UserList_dist.spec (GF := GF) (hG := hG) :=
+theorem wp_Auth_UserList_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_UserList_dist.spec (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserList_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_UserList
 
-theorem wp_Auth_RoleGet_dist [HasExt reflectExt] : etcd_dist.authd.Auth_RoleGet_dist.spec (GF := GF) (hG := hG) :=
+theorem wp_Auth_RoleGet_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_RoleGet_dist.spec (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_RoleGet_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_RoleGet
 
-theorem wp_Auth_RoleList_dist [HasExt reflectExt] : etcd_dist.authd.Auth_RoleList_dist.spec (GF := GF) (hG := hG) :=
+theorem wp_Auth_RoleList_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_RoleList_dist.spec (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_RoleList_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_RoleList
 
-theorem wp_Auth_AuthStatus_dist [HasExt reflectExt] : etcd_dist.authd.Auth_AuthStatus_dist.spec (GF := GF) (hG := hG) :=
+theorem wp_Auth_AuthStatus_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_AuthStatus_dist.spec (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_AuthStatus_dist.wp_proof Perennial.EtcdGrove.client.v3.authClient.wp_AuthStatus
 
 end links

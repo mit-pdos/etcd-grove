@@ -8,6 +8,54 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
+
+- **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
+  and `http.ReadAll_any_specP`.
+- **Defect.** The translated bodies, or the methods of what they return (the pipe's two ends, the `*multiReader`), load `io.EOF` and, for the
+  pipe, `io.ErrClosedPipe`, which only `io`'s initializer sets; the five axioms did not ask for it.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F7 and F8. No closed program meets it: every machine initializes `io` first.
+- **Change.** Each precondition gains `isPkgInit io`. Each claims less than before. The callers (`newSnapshotReaderCloser`, `createSnapBody`,
+  `pipelineHandler.ServeHTTP`, `hashKVHandler.ServeHTTP`, `snapshotSender.post`) have it from their own package's.
+- **Left open.** `MultiReader` still allows a component that is itself a `*io.multiReader`, and `ReadAll_ok` a body of 2^60 bytes or more: no
+  caller can supply either premise today. Both stay in the audit's table.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: `context.WithValue`'s axiom takes the reflect extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `context.WithValue.wp_core`; `context.WithValue.spec` unchanged.
+- **Defect.** The translated body asks `reflectlite` whether the key's type is comparable, which has no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F5.
+- **Change.** `[HasExt reflectExt]` on the axiom and on `context.WithValue.wp_proof`; the linked `context.wp_WithValue` and what is linked from it
+  take the instance where they did not have it.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: the weak-context `context.WithTimeout` takes the clock extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `v3rpc.wp_WithTimeout_weak`.
+- **Defect.** The translated body reads the clock (`time.Now`, `time.Until`) and arms a timer, which have no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F11.
+- **Change.** `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the axiom, on `v3rpc.wp_WithTimeout_parent` and on the proofs of its two
+  callers, `EtcdServer.LeaseRenew` and `EtcdServer.getPeerHashKVs`, whose linked theorems have them already.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: `Net/`'s three `net/http` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `net.http.Serve.wp_proof`, `net.http.ServeMux.ServeHTTP.wp_proof`, `net.http.ReadResponse.wp_proof_resp`; their specs unchanged.
+- **Defect.** The translated bodies use `reflect` and the clock; the axioms named neither extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F4.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on each; `httpdriver`'s linked `wp_session`, `wp_Client`
+  and `wp_Server` take them.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: the four `bootstrap` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`; their specs unchanged.
+- **Defect.** `bootstrap` reaches `reflect` (JSON) and the clock; the first three axioms named neither, `wp_proof_dist` only `reflect`.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, B1.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the first three, the three clock ones on
+  `wp_proof_dist`; the `*Lit` theorems and `etcdstart.premises_holds` take them. This names the extensions and proves nothing of the body.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
 ## 2026-12-23: `rand.Int63n` runs after `math/rand` is initialized (#91, audit F10)
 
 - **Spec.** `rand.Int63n.spec`.
@@ -67291,3 +67339,119 @@ The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
 E approved the rule and amendment in #102 comments 7995416821 and
 7995957369. Frans deferred this review to E in 7998074953. No
 workload or Go model changed.
+
+### 2026-12-23, grpc's three axioms take the extensions their bodies run on
+
+- **Spec and defect.** The axioms `grpc.ClientConn.Invoke.wp_proof`, `grpc.ClientConn.NewStream.wp_proof` and
+  `grpc.Server.Serve.wp_proof` claim that translated bodies run. Those bodies use the reflection and clock extensions,
+  whose operations have no step under a list of extensions without them. The axioms did not ask for the extensions.
+- **Evidence.** Read in the source, not a proof of `False`: no closed theorem's extension list lacks either one.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the three axioms. Their specs
+  stay as they are. Linked and exported theorems over them that did not have the instances gain them (the client's
+  results mostly), so those say less; no closed theorem's statement changes.
+- **Open.** `Serve`'s spec does not ask for `isPkgInit grpc` either, which its body needs too. Not changed: coordinator-E
+  has not ruled on it. (Ruled later the same day: the next entry.)
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006993819.
+
+### 2026-12-23, `grpc.Server.Serve.spec` asks for grpc's package initialization
+
+- **Spec and defect.** `grpc.Server.Serve.spec` claimed `Serve` runs without grpc's package having been initialized. The
+  translated body reads the package's variables (`ErrServerStopped`), which exist only after it. `Invoke`'s and
+  `NewStream`'s specs, and the plan's `SpecPlan/Spec/google_golang_org/grpc/Server__Serve.lean`, already ask for it.
+- **Evidence.** Read in the source, not a proof of `False`: every caller has it.
+- **Change.** `isPkgInit pkg_id.google_golang_org.grpc` in the precondition. The callers (`etcdstart.Serve`, `ServeAt`,
+  `cluster3.StartMember`, `grpcdriver.Server`, QuePaxa's `Recorder.serve`) prove it from their own package's
+  initialization; their specs stay as they are. `Serve`'s spec is a field of QuePaxa's class `hyp.GrpcSpecs`, so the
+  results that take the class assume less.
+- **Decision.** approved: the kind, #91 8005270462; the text and the row, #91 8006993819.
+### 2026-12-23, #102 item 1, proxy KV methods
+
+NewKvProxy retains the actual client KV field and the result of NewCache,
+and returns the completion channel already closed. Its caller supplies
+the cache constructor contract and the cache capacity global.
+
+The handler proofs expose the calls to the client, cache and metric
+interfaces. Put and DeleteRange invalidate before forwarding. Range is
+restricted to a linearizable request. The outgoing request keeps that
+mode and only the cache clone becomes serializable. Compact sets the
+physical option only when requested and compacts the cache on success.
+
+Txn invalidates each comparison range and uses the branch selected by
+Succeeded. The cache loop requires matched requests and responses.
+A nested transaction has no cache action in the switch.
+
+The proxy shallow-copies each top-level RangeRequest in the chosen
+branch. Its state and size cache would normally be protected by the
+protobuf invariant. Instead, txnHandlerRequest_codecOkE takes the
+owned result of decoding and freezes the complete struct for these
+ranges. It produces both txnAt for forwarding and copiesAt for the
+copy. This requires a private incoming request, before any other
+user can mutate the runtime fields.
+
+The gRPC proof uses the client's wire format and send predicate.
+On receipt, kvProxy.wp_Txn_recv uses the request resources from the
+codec. txnMethod connects the generated _KV_Txn_Handler with no
+interceptors to that method, given txnServiceCalls for the outgoing
+client, cache, metrics and response. The service still needs those
+contracts instantiated and a listener. There is no cache-hit guarantee
+or proof of the LRU and interval tree.
+
+The other four generated handlers also have no-interceptor proofs.
+Put, DeleteRange and Compact use their registered request models.
+Range requires the richer pbRangeRequestU and a linearizable call.
+The current pbRangeRequest registration only supplies the visible
+fields. For Txn, txnMethod_registered works with pbTxnRequestU when
+the service contract rules out a top-level Range in either branch.
+Nested transactions may still contain ranges. The more general
+txnMethod uses the dedicated receiver above. Neither proof changes
+a registration.
+
+### 2026-12-23 KV proxy replies and client forwarding (#102 item 1)
+
+The five KV response registrations remain unique per Go type. A proxy
+needs a sendable reply over the same decoded pointer. Persisting just
+the fields of the old client view loses the evidence needed to allocate
+protobuf's hidden-field invariant. At the decoder store we still have
+full ownership. The four ownership-sensitive replies now offer a choice
+between the former client view and an update to a frozen send. Compact
+supplies the frozen view directly. The ordinary stub specs project the
+client view. Forwarding selects the frozen arm once, before retry and
+client wrappers return. The Txn proof transfers the sender's recursion
+bound to every decoded level.
+
+Coordinator-E approved the five meanings in [8007819422](https://github.com/mit-pdos/etcd-grove/issues/102#issuecomment-8007819422)
+subject to recount and the real-codec test. See the [statement comparison](../axiom-review/kv-proxy-walk/README.md)
+and `examples/axiomcx/respkvown.TestProxyForwardsDecodedReply`. The test
+uses a stub unary transport with the real registered codec, generated
+client, clientv3 and proxy. It checks nonempty unknown fields throughout
+the reply graph, disjoint storage across two decodes and the wire buffer,
+and concurrent forwarding under the race detector.
+
+`grpcproxy.started_at_members` uses ordinary member registrations to
+supply the five outbound client calls. The proxy accepts linearizable
+Range, nonphysical Compact and transactions satisfying `forwardTxnOk`.
+In particular neither branch may contain a direct Range. Inner ranges
+must have revision zero and canonical sort. The member result determines
+the tags on the selected branch. The server's context chain for outgoing
+metadata, cache operations, listener, metric and reply bounds remain
+premises. This does not add a workload or change a top-level theorem.
+
+### 2026-12-23 Outgoing metadata in the server context (#102 item 1)
+
+The proxy forwards a unary run context through the regular client. A retry
+wrapper can use Go's direct traversal of the context chain. The server
+now supplies `metadata.outgoingCtxOkC ci` in `grpcRunCtx` for the context
+it hands to the chain. An interceptor remains responsible for its own
+changes. The caller can use any outgoing metadata model. No equality
+with incoming metadata is assumed.
+
+This affects `grpc.Server.Serve.wp_proof`, the three ServerMetrics rows
+(InitializeMetrics, UnaryServerInterceptor and StreamServerInterceptor)
+and `otelgrpc.NewServerHandler.implOk`. See [approval](https://github.com/mit-pdos/etcd-grove/issues/102#issuecomment-8008083320),
+[transport argument and test](../axiom-review/pinS-srvctx.md#forwarded-unary-calls-102-2026-12-23)
+and `examples/premisefix/streamctx.TestRunCtxChainUnary`.
+
+`wp_RegisterKVServer_at_members` now derives the outgoing context, error
+and sort facts from the proxy package initialization and error target.
+The five unary registrations exclude RangeStream. The test and proofs
+leave the distributed workload unchanged.

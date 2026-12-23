@@ -30,7 +30,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions] [HasExt reflectExt]
 
 /-- The writing branch of kv_txn_commit_km_mode with the full error retained. -/
-theorem queue_commit_km (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
+theorem queue_commit_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
     (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : ∀ o : OpFull,
       TxnOp.get o ∈ b.model.thenOps ++ b.model.elseOps → o.base.rev = W64 0 ∧ o.getExact)
@@ -120,7 +120,7 @@ theorem queue_commit_km (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci
 
 /-- A transaction on the client's own KV field, at context.TODO().
 Only leased creations require a revocable server. -/
-theorem queueTxn_of_km (api : Loc) (γ : KMNames) (pfx : GoString) (lease : w64)
+theorem queueTxn_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (api : Loc) (γ : KMNames) (pfx : GoString) (lease : w64)
     (hl : lease ≠ W64 0 → γ.kv.lm = .revocable)
     (hkeep : ∀ t, queueWrite lease t → ∀ σ : KVState,
       γ.W σ.changes → γ.W (kvOpStep (.txn (txnWireOf t)) σ).changes) :

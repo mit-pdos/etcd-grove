@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
+public import Proof.go_etcd_io.etcd.client.v3.Forward.Outcome
 
 @[expose] public section
 
@@ -27,9 +28,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 for a metadata-indexed spec `Spec` the server registered for the method and the caller's `Φ` at
 every metadata an attempt may deliver (`attemptPre`), as `kVClient.Put`: `Invoke` of
 `"/etcdserverpb.KV/Compact"` with `grpc.StaticMethod()` before the options, into a new
-`*CompactionResponse`: the call's answer (`compactCallOut`); the request comes back. (The client's
+`*CompactionResponse`: the call's answer (`compactCallOutFor fwd`); the request comes back. (The client's
 `kv.Compact`, 2026-11-01.) -/
-abbrev kVClient.Compact.spec : Prop :=
+abbrev kVClient.Compact.specWith
+    (post : (CompactRespM → IProp GF) → Loc → GoInterface → IProp GF) : Prop :=
   ∀ (kc conn : Loc) (addr : List GoString)
     (Spec : GrpcSpecMd (GF := GF) pbCompactionRequestU pbCompactionResponse)
     (Φ : CompactRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
@@ -42,7 +44,11 @@ abbrev kVClient.Compact.spec : Prop :=
       ⌜req.unknownFields' = slice.nil⌝) }}
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Compact"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.CompactionRequest, inp ↦ req') ∗ compactCallOut Φ resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.CompactionRequest, inp ↦ req') ∗ post Φ resp err) }}
+
+abbrev kVClient.Compact.specFor (fwd : Bool) : Prop := kVClient.Compact.specWith (GF := GF) (compactCallOutFor fwd)
+
+abbrev kVClient.Compact.spec : Prop := kVClient.Compact.specWith (GF := GF) compactCallOut
 
 end spec
 
