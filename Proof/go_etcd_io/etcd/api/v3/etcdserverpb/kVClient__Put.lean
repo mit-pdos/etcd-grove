@@ -30,10 +30,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem kVClient.Put.wp_proof
+theorem kVClient.Put.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
-    kVClient.Put.spec (GF := GF) (hG := hG) := by
+    kVClient.Put.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req k v opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #Hv, #Hopts, #Hok, %Hsz⟩
   wp_auto
@@ -67,14 +67,14 @@ theorem kVClient.Put.wp_proof
   ihave Hin' := pbPutRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
-    imod pbPutResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    imod pbPutResponse_recv_for (GF := GF) fwd «$r0_ptr» m' $$ [Hm Ho] with Hm
     · iframe
     wp_auto
     iapply HΦ
     iframe Hlt
     iframe
     isplitl
-    · unfold putCallOut
+    · unfold putCallOutFor
       ileft
       isplitl []
       · ipureintro; rfl
@@ -91,12 +91,18 @@ theorem kVClient.Put.wp_proof
       isplitl [Hin']
       · iframe
       isplitr [Heo]
-      · unfold putCallOut
+      · unfold putCallOutFor
         iright
         iframe #
         ipureintro
         exact ⟨Hne, Hce, rfl⟩
       · iintro -; iexact Heo
+
+theorem kVClient.Put.wp_proof
+    (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    kVClient.Put.spec (GF := GF) (hG := hG) :=
+  kVClient.Put.wp_proofFor false wp_StaticMethod wp_Invoke
 
 end proof
 

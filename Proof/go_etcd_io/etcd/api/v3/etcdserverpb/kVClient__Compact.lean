@@ -30,10 +30,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem kVClient.Compact.wp_proof
+theorem kVClient.Compact.wp_proofFor (fwd : Bool)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
-    kVClient.Compact.spec (GF := GF) (hG := hG) := by
+    kVClient.Compact.specFor (GF := GF) (hG := hG) fwd := by
   intro kc conn addr Spec Q ctx om cd inp req opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
   wp_auto
@@ -66,13 +66,13 @@ theorem kVClient.Compact.wp_proof
   ihave Hin' := pbCompactionRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr
-    imod pbCompactionResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    imod pbCompactionResponse_recv_for (GF := GF) fwd «$r0_ptr» m' $$ [Hm Ho] with Hm
     · iframe
     wp_auto
     iapply HΦ
     iframe Hlt
     iframe
-    unfold compactCallOut
+    unfold compactCallOutFor
     ileft
     isplitl []
     · ipureintro; rfl
@@ -86,11 +86,17 @@ theorem kVClient.Compact.wp_proof
       iapply HΦ
       iframe Hlt
       iframe
-      unfold compactCallOut
+      unfold compactCallOutFor
       iright
       iframe #
       ipureintro
       exact ⟨Hne, Hce, rfl⟩
+
+theorem kVClient.Compact.wp_proof
+    (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    kVClient.Compact.spec (GF := GF) (hG := hG) :=
+  kVClient.Compact.wp_proofFor false wp_StaticMethod wp_Invoke
 
 end proof
 
