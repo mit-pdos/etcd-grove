@@ -888,9 +888,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           ihave #Hlt1 := HltL
           iunfold fileutil.lockedFile at Hlt1
           iStructNamed Hlt1
-          rw [MethodUnfold.method_unfold
-            (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-          wp_call
           (try wp_auto)
           iapply (Fs.wp_osMeta_size _ _ rfl gl.ino _ gl.om) $$ Hml
           iintro %hszl Hml
@@ -2580,8 +2577,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                 ihave #Hfn := HlockNames $$ %n %g %f %(⟨hg', hf⟩)
                 simp only [List.getD, hf, Option.getD_some] at *
                 iStructNamed Hlock
-                wp_method_call
-                wp_call
                 (try wp_auto)
                 wp_apply os.File.Name.wp_proofNamed f (child dir g.name) $$ Hfn
                 (try wp_auto)

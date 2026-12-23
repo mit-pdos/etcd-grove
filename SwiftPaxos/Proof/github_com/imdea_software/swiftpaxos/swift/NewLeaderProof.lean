@@ -854,8 +854,6 @@ theorem swift.Replica.handleNewLeader.wp_proofN (rp : Loc) (γ : sp.Names) (γc 
       iexact HI
     · -- another replica's recovery: the ack to its sender
       try wp_auto
-      rw [MethodUnfold.method_unfold (t := go.GoType.PointerType replica.Sender.ty)
-        (m := go!"SendTo")]
       try wp_auto
       wp_apply (wp_SendTo x.rr γ γc γm x.γw x.N me γs sS r
           (interface.mkOk (go.GoType.PointerType swift.MNewLeaderAckN.ty) #«$r0_ptr»)

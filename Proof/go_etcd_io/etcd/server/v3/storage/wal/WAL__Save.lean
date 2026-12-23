@@ -616,8 +616,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
   ihave #Hlt0 := Hltf
   iunfold fileutil.lockedFile at Hlt0
   iStructNamed Hlt0
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-  wp_call
   (try wp_auto)
   obtain ⟨ho1, ho2, ho3⟩ := save_off_toInt hc2.o0 hc2.out.length hsk.2
   wp_apply (os.File.Seek.wp_proofCur f fd name (DFrac.own 1) _ hsk.1 ho1 ho2) $$ [$Hf $Hoff] as ⟨Hf, Hoff⟩

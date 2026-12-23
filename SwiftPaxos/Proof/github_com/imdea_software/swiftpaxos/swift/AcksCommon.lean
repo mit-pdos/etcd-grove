@@ -136,9 +136,8 @@ theorem swift.Replica.commonCaseFastAck.wp_proof (RC : Loc → w32 → IProp net
       · imodintro; iintro HR; isplitl []; · itrivial
         iintro -; iexact HR
       ackCond
-    wp_apply (wp_String c) $$ [$msgCmdId] as msgCmdId
-    wp_method_call
-    wp_auto
+    try wp_auto
+    wp_apply (wp_String c)
     icases Hres with (⟨HdS, HR⟩ | Hgone)
     · ihave ⟨HrdR, HRr⟩ := swift.setR_rdr c RC MP γd d x b _ s f qF szF memF hd true $$ HR
       ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm c.γdl swift.deliveredR ∗

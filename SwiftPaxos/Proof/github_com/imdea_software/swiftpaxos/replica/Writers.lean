@@ -236,7 +236,6 @@ theorem replica.Replica.ReplyBeacon.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨-, -⟩
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType replica.Replica.ty) (m := go!"Printf") #r]
     try wp_auto
     try wp_load
     try wp_pures
@@ -316,7 +315,6 @@ theorem replica.Replica.SendBeacon.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨-, -⟩
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType replica.Replica.ty) (m := go!"Printf") #r]
     try wp_auto
     try wp_load
     try wp_pures
@@ -410,7 +408,6 @@ theorem replica.Replica.SendMsg.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨-, -⟩
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType replica.Replica.ty) (m := go!"Printf") #r]
     try wp_auto
     try wp_load
     try wp_pures
@@ -489,7 +486,6 @@ theorem replica.Replica.SendClientMsg.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨-, -⟩
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType replica.Replica.ty) (m := go!"Printf") #r]
     try wp_auto
     try wp_load
     try wp_pures
@@ -605,7 +601,6 @@ theorem replica.Replica.SendMsgP.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨-, -⟩
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType replica.Replica.ty) (m := go!"Printf") #r]
     try wp_auto
     try wp_load
     try wp_pures
@@ -656,7 +651,6 @@ theorem replica.Replica.SendClientMsgP.wp_proof
     · ipureintro; rfl
     iintro %asl ⟨-, -⟩
     wp_auto
-    rw [method_unfold (t := go.GoType.PointerType replica.Replica.ty) (m := go!"Printf") #r]
     try wp_auto
     try wp_load
     try wp_pures

@@ -93,7 +93,6 @@ theorem quorum.JointConfig.VoteResultWithDifference.wp_proof
   subst Hd1 Hd2
   rw [show quorum.VoteLost = #VoteLost from rfl, show quorum.VotePending = #VotePending from rfl]
   have Hf := jointVote_facts' r1 r2 Hr1 Hr2
-  wp_auto
   by_cases h12 : r1 = r2
   · rw [decide_eq_true h12]
     wp_auto

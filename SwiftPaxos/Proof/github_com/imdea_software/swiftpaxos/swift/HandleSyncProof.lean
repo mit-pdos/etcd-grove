@@ -364,7 +364,6 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   imod swift.descPoolCtxS_F (DF bc.2) (PS bc.2) rp Mc $$ [HpoolS HPS] with #Hpool
   · iframe HpoolS HPS
   imodintro
-  wp_method_call
   try wp_auto
   wp_apply (github_com.orcaman.concurrent_map.ConcurrentMap.wp_IterCbOwnN wp_IterCbVN dm1 γdc
       (swift.descR γd) _ Mc (fun vis => iprop([∗map] _k ↦ vv ∈
@@ -442,7 +441,6 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   · ipureintro; rfl
   iintro %dsl0 ⟨Hdsl, Hdcap⟩
   try wp_auto
-  wp_method_call
   try wp_auto
   wp_apply (swift.deliv_iter wp_IterCbV γ N r n.γdl n.γx n.γxp n.γxm n.γa n.γxe n.γrm n.str dmd _ Md
       (bc.2, stpX) false (fun vis => iprop(∃ sl : GoSlice, dkeys_ptr ↦ sl ∗
@@ -488,7 +486,6 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
       (vis.map Prod.fst)[sint.nat i] Hi.1 $$ [Hdsl] as Hdsl
     · iframe Hdsl; ipureintro; exact List.getElem?_eq_getElem hiD
     try wp_auto
-    wp_method_call
     try wp_auto
     wp_apply (swift.deliv_remove wp_RemoveV γ N r n.γdl n.γx n.γxp n.γxm n.γa n.γxe n.γrm n.str dmd
       _ _ (bc.2, stpX) false) $$ [Hrm] as Hrm
@@ -1222,8 +1219,6 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
       · iframe; ipureintro
         rw [show (sint.Z j2).toNat = sint.nat j2 by word, List.getElem?_map, hy]; rfl
       try wp_auto
-      rw [MethodUnfold.method_unfold (t := go.GoType.PointerType replica.Sender.ty)
-        (m := go!"SendToClient")]
       try wp_auto
       ihave #Hay := (BigSepL.bigSepL_lookup hy) $$ Haccs
       wp_apply (wp_sendc rr γ γc γm γw4 N me3 γs s y.cl

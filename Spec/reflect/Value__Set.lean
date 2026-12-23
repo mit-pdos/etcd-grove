@@ -7,7 +7,7 @@ or, for a slice type `[]E`, the `Value` of a slice `s` (`reflect.MakeSlice`'s, `
 Faithful: `Set` stores the value's contents into the addressable location (`reflect/value.go`:
 `typedmemmove`; for a slice, its header).
 
-The trust boundary: an axiom, `Proof/reflect/Value__Set.lean` (`reflect` is names-only; the reasoning principles of `Proof/reflect/Values.lean`). Lean-first (no Rocq counterpart).
+The trust boundary: an axiom, `Proof/reflect/Value__Set.lean` (Perennial translates `reflect` with bodies, but this statement is still assumed, not proved; the reasoning principles of `Proof/reflect/Values.lean`). Lean-first (no Rocq counterpart).
 -/
 module
 

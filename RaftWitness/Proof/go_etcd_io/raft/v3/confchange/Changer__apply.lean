@@ -38,7 +38,7 @@ theorem wp_remove_work
     (s : CCState) (id : w64)
     -- (2026-10-20, witness support) no witness at a joint configuration
     (Hj : s.cfg.outgoing = ∅ ∨ s.cfg.wit = W64 0) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗
         ownWork chg base cfgp trk s }}
       (App (App (App (Val (chg @!! confchange.Changer.ty @!! go!"remove"))
         (Val #cfgp)) (Val #trk)) (Val #id))

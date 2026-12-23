@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.BytesToBucketKey.wp_proof
-    (hGet _ : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
+    (hGet : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hIs : mvcc.isTombstone.spec (GF := GF) (hG := hG)) :
     mvcc.BytesToBucketKey.spec (GF := GF) (hG := hG) := by
   intro s r rest dq hrest hm hs

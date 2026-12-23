@@ -13,7 +13,7 @@
   hence (the tail being the largest `.wal` name) not the last, and not a locked segment's
   (`walDirLks_purgeStep`); it is the smallest `.wal` name of the claim, so `os.Remove` commits with the
   segment's update (`walPurge_osAUnc`, the caller's repeatable commit) or a leftover's
-  (`walPurgeOther_osAUnc`). The lock is closed (`wp_lockedClose`).
+  (`walPurgeOther_osAUnc`). The lock is closed (`wp_closeLocks`).
 * Every exit gives the handle back (`WalSub`: only `.wal` names but the tail's removed).
 
 Lean-first (no Rocq counterpart).
@@ -563,10 +563,13 @@ theorem purgeRound.wp_proof
   have hsubN : WalSub hj hjN nm0 := walSub_trans_at hsub hsa hne0
   ihave Hlocks := lkFd_locks lk0 i (W64 1) fd $$ [Hlk0 Hkind]
   · iframe; iexact Hkind
+  ihave #Hlf2 := Hlf
+  iunfold fileutil.lockedFile at Hlf2
+  iStructNamed Hlf2
   cases rerr with
   | ok e =>
     try wp_auto
-    wp_apply (wp_lockedClose wp_Close lf f fd (child dir bt) (fileutil.lkFd lk0 i (W64 1))) $$ [Hf Hfd Hlocks]
+    wp_apply (wp_closeLocks wp_Close f fd (child dir bt) (fileutil.lkFd lk0 i (W64 1))) $$ [Hf Hfd Hlocks]
       as %cerr -
     · iframe; iframe #
     try wp_auto
@@ -576,7 +579,7 @@ theorem purgeRound.wp_proof
     iapply Hback $$ %hjN %hsubN Hn Hp Hsh Hc Ho Hlk Htk Hv Hcf Htl HIq
   | nil =>
     try wp_auto
-    wp_apply (wp_lockedClose wp_Close lf f fd (child dir bt) (fileutil.lkFd lk0 i (W64 1))) $$ [Hf Hfd Hlocks]
+    wp_apply (wp_closeLocks wp_Close f fd (child dir bt) (fileutil.lkFd lk0 i (W64 1))) $$ [Hf Hfd Hlocks]
       as %cerr -
     · iframe; iframe #
     try wp_auto

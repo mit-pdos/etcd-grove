@@ -195,15 +195,14 @@ theorem swift.Replica.deliver.wp_proofE (str : swift.CommandId → GoString)
   iunfold swift.tixD at Htix
   icases Htix with (%Hn | Htix)
   · exfalso; exact hpn Hn
-  wp_apply wp_String $$ [$cmdId] as cmdId
+  try wp_auto
+  wp_apply wp_String
   ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm γdl swift.deliveredR ∗
       (github_com.orcaman.concurrent_map.readerV dm γdl swift.deliveredR ={⊤}=∗ swift.ownRdr rp γdl)) $$ [HrdR]
   · iapply swift.ownRdr_take; iframe Hdm HrdR
   iapply fupd_wp
   imod Hb with ⟨Hrdr, Hback⟩
   imodintro
-  wp_method_call
-  wp_auto
   -- round 46 (gap 46-1): an executed `x` (the ticket used) is in `delivered`, by the pin
   wp_apply (wp_HasV dm _ ((⊤ \ ↑github_com.orcaman.concurrent_map.cmapN) \ (↑swift.delivN : CoPset))
       (fun dl => iprop((swift.xTix γxu b x ∨ (swift.exIn γxm b x ∗ ⌜dl = true⌝)) ∗
@@ -316,9 +315,8 @@ theorem swift.Replica.deliver.wp_proofE (str : swift.CommandId → GoString)
     wp_apply wp_load_slice_index (t := swift.CommandId.ty) dv.dep (sint.Z i) dv.D _ dj Hi.1
       $$ [HD] as -
     · iframe HD; ipureintro; exact hdj
-    wp_apply wp_String $$ [$cp] as cp
-    wp_method_call
-    wp_auto
+    try wp_auto
+    wp_apply wp_String
     ihave Hb : iprop(|={⊤}=> github_com.orcaman.concurrent_map.readerV dm γdl swift.deliveredR ∗
         (github_com.orcaman.concurrent_map.readerV dm γdl swift.deliveredR ={⊤}=∗ swift.ownRdr rp γdl)) $$ [HrdR]
     · iapply swift.ownRdr_take; iframe Hdm HrdR
@@ -377,9 +375,8 @@ theorem swift.Replica.deliver.wp_proofE (str : swift.CommandId → GoString)
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hdj
     have hle : ¬ sint.Z i < sint.Z dv.dep.len := by simpa using Hif
     exact Hi.2.2 j _ (by rw [HDlen.1] at hj; word) (List.getElem?_eq_getElem hj)
-  wp_apply wp_String $$ [$cmdId] as cmdId
-  wp_method_call
-  wp_auto
+  try wp_auto
+  wp_apply wp_String
   -- why it may execute, for the record (`exOk`, `delivX`'s) and the log (`exEntOk`, D32/G-ldr)
   iunfold swift.execWhy at HwhyE
   icases HwhyE with ⟨#HE1, #HdW⟩
