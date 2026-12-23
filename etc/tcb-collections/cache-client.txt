@@ -14,8 +14,8 @@ axiom addrClaim 2856782305012976628
 axiom context.WithCancelValCtx.wp_core 8547304752827444716
 axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
-axiom grpc.ClientConn.NewStream.wp_proof 697380964757931064
+axiom grpc.ClientConn.Invoke.wp_proof 15581144367044957870
+axiom grpc.ClientConn.NewStream.wp_proof 1885823215947029721
 axiom pbCompactionRequestT_reg 17645828155526647308
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 3385837090526552138

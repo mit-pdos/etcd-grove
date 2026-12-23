@@ -59,9 +59,9 @@ axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
-axiom grpc.ClientConn.NewStream.wp_proof 697380964757931064
-axiom grpc.Server.Serve.wp_proof 2969359671162062674
+axiom grpc.ClientConn.Invoke.wp_proof 15581144367044957870
+axiom grpc.ClientConn.NewStream.wp_proof 1885823215947029721
+axiom grpc.Server.Serve.wp_proof 14451483362802693820
 axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
 axiom grpc_prometheus.NewServerMetrics.implOk 3990489214078996658
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 680267406275867068

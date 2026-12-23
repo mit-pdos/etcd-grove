@@ -17,7 +17,7 @@ roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
 axiom RangeRequest.String.implOk 2468578970409628083
 axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
+axiom grpc.ClientConn.Invoke.wp_proof 15581144367044957870
 axiom pbCompactionRequestT_reg 17645828155526647308
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 3385837090526552138

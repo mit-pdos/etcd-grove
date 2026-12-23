@@ -47,9 +47,9 @@ axiom auth.redactToken.implOk 13953799763608321140
 axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom bootstrap.wp_proofOne 17819579187007295807
-axiom bootstrap.wp_proofRestart 16148673398861207891
-axiom bootstrap.wp_proofUnserved 3364822161204847657
+axiom bootstrap.wp_proofOne 5671775610244943844
+axiom bootstrap.wp_proofRestart 7598858100689559336
+axiom bootstrap.wp_proofUnserved 1927782967819580581
 axiom context.WithValue.wp_core 17828242031325267059
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
