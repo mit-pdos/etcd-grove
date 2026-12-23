@@ -42,7 +42,7 @@ structure Plan [GooseExts] where
   initial : state
 
 def Plan.enabled [GooseExts] (r : Plan) (d : Deployment) : Prop :=
-  d.WellFormed ∧ d.cfg.auth = false ∧ Net.addrOk r.addr = true ∧ r.addr ∉ d.addrs ∧
+  d.cfg.auth = false ∧ Net.addrOk r.addr = true ∧ r.addr ∉ d.addrs ∧
   r.addr.length ≤ typed.maxLen ∧ 0 < r.count ∧
   ∃ w ∈ d.workloads, w.kind = W64 0 ∧ (r.count : Int) ≤ sint.Z w.clients
 

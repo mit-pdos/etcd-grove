@@ -1,5 +1,6 @@
 /- Distributed etcd crash safety, including authenticated workloads and revocable leases. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.BadLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.BootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintBootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServerLinked
@@ -77,7 +78,7 @@ theorem etcd_safe : etcd_robust.spec := by
   | some r =>
     by_cases he : r.enabled d
     · rw [readlaunch.programs, ite_eq_left he]
-      obtain ⟨Hd, ha, hok, hfresh, -⟩ := he
+      obtain ⟨ha, hok, hfresh, -⟩ := he
       obtain ⟨hstart, hbp⟩ := Hplan r rfl
       refine etcdNetExts_robust_stall ?_
       have hfs : ∀ m, m ∈ servers d σs ++ readlaunch.stable d r.addr r.count σc σn r.initial →
@@ -92,16 +93,41 @@ theorem etcd_safe : etcd_robust.spec := by
         · obtain ⟨i, hi, rfl⟩ := List.mem_mapIdx.mp hm
           exact Hσn.2 _ (List.getElem_mem hi)
         · subst m; exact hstart
+      by_cases Hd : d.WellFormed
+      · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF)
+          (r.addr :: d.addrs) (servers d σs) (readlaunch.stable d r.addr r.count σc σn r.initial)
+          g etcdThreads etcdSteps 0 (Nat.zero_le _)
+          (List.nodup_cons.mpr ⟨hfresh, Hd.addrs.1⟩) ?_ hfs (fun _ hb => ?_)
+        · intro a ha'
+          rcases List.mem_cons.mp ha' with rfl | h
+          · exact hok
+          · exact Hd.addrs.2 _ h
+        exact bootWithReadProxy d Hd ha r.addr r.count (addrOk_plainEndpoint hok)
+          r.initial hbp σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb
       refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF)
-        (r.addr :: d.addrs) (servers d σs) (readlaunch.stable d r.addr r.count σc σn r.initial)
-        g etcdThreads etcdSteps 0 (Nat.zero_le _)
-        (List.nodup_cons.mpr ⟨hfresh, Hd.addrs.1⟩) ?_ hfs (fun _ hb => ?_)
-      · intro a ha'
-        rcases List.mem_cons.mp ha' with rfl | h
-        · exact hok
-        · exact Hd.addrs.2 _ h
-      exact bootWithReadProxy d Hd ha r.addr r.count (addrOk_plainEndpoint hok)
-        r.initial hbp σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb
+        [] (servers d σs) (readlaunch.stable d r.addr r.count σc σn r.initial)
+        g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) hfs (fun _ hb => ?_)
+      obtain ⟨Hc, -⟩ := etcdBootCBad_holds d Hd σs σc σn Hfips Hbinlog hb
+      have Hst := readlaunch.stableBootBad d Hd r.addr r.count σc σn r.initial Hfips
+        (fun σ h => Hbinlog σ (by rw [List.append_assoc]; exact List.mem_append_right _ h)) hbp
+      iintro -
+      imodintro
+      iexists (fun _ (L : GooseLocalGS etcdDistGF) => ownGoState (hG := L.goose_go_stateGS) ∅),
+        (fun _ => (iprop(True) : IProp etcdDistGF))
+      isplitr
+      · ipureintro
+        exact Hc
+      isplitr
+      · ipureintro
+        exact Hst
+      isplitl
+      · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => by
+          iintro - %L %_ %_ - Hgs
+          imodintro
+          iexact Hgs))
+        iempintro
+      · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
+        iempintro
     rw [readlaunch.programs, ite_eq_right he]
     exact hd
 
