@@ -65,7 +65,6 @@ theorem resolver.EtcdManualResolver.Build.wp_proof
   · iapply typedPointsto_combine _ _ _ Hrnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  wp_mcall (go.GoType.PointerType EtcdManualResolver.ty) go!"state"
   wp_auto
   wp_apply wp_state $$ [] as %st #Hstok
   · iframe #

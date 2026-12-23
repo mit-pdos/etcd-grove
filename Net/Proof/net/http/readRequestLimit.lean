@@ -398,8 +398,6 @@ theorem readRequestLimit.wp_proof
   wp_auto
   wp_apply (wp_map_lookup1 (V := GoSlice) go.string (go.SliceType go.string) m _ go!"Host" _) $$ Hm
     as Hm
-  rw [method_unfold (t := go.GoType.PointerType Header.ty) (m := go!"get")]
-  wp_auto
   rw [method_unfold (t := Header.ty) (m := go!"get")]
   wp_auto
   wp_apply (wp_map_lookup1 (V := GoSlice) go.string (go.SliceType go.string) m _ go!"Host" _) $$ Hm

@@ -68,10 +68,8 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
     by_cases hb : sint.Z n ≤ 1024
     · simp only [hb, decide_true]
       wp_auto
-      wp_apply wp_MarshalCachedPbOwned I hok O hO marshalOptions_ptr (DFrac.own 1) l c hm (by omega)
-        $$ [$Hproto marshalOptions $Hfr] as %d ⟨Hmo, Hfr, Hd, Hdc, %Hdn⟩
-      · unfold cachedSizeOpts
-        iexact marshalOptions
+      wp_apply wp_MarshalCachedPbOwned I hok O hO l c hm (by omega)
+        $$ [$Hproto $Hfr] as %d ⟨Hfr, Hd, Hdc, %Hdn⟩
       try wp_auto
       wp_bind (App (Val (GoInstruction (CompositeLiteral
         (go.GoType.SliceType google_golang_org.grpc.mem.Buffer.ty)))) (Val (LiteralValueV _)))
@@ -126,13 +124,10 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
         by rw [h00]; omega⟩) $$ [Hsl Hcap] with ⟨-, H0, Hcap0⟩
       · iframe
       wp_auto
-      wp_apply wp_MarshalAppendCachedPbOwned I hok O hO marshalOptions_ptr (DFrac.own 1) l c
+      wp_apply wp_MarshalAppendCachedPbOwned I hok O hO l c
         (slice.slice sl w8 (W64 0) (W64 0)) [] hm (by simp only [List.length_nil]; omega)
-        $$ [$Hproto marshalOptions $Hfr H0 $Hcap0] as %b' ⟨Hmo, Hfr, Hb', Hcapb', Hfit⟩
-      · isplitl [marshalOptions]
-        · unfold cachedSizeOpts
-          iexact marshalOptions
-        rw [show ([] : List w8) = subslice (sint.nat (W64 0)) (sint.nat (W64 0)) bs from rfl]
+        $$ [$Hproto $Hfr H0 $Hcap0] as %b' ⟨Hfr, Hb', Hcapb', Hfit⟩
+      · rw [show ([] : List w8) = subslice (sint.nat (W64 0)) (sint.nat (W64 0)) bs from rfl]
         iexact H0
       have hencl : ([] ++ pbEncC I c).length = sint.nat sl.len := by
         rw [List.nil_append, hlen, ← Hsll.1, Hbs]
@@ -206,10 +201,8 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
     by_cases hb : sint.Z n ≤ 1024
     · simp only [hb, decide_true]
       wp_auto
-      wp_apply wp_MarshalCachedPb I hok marshalOptions_ptr (DFrac.own 1) l c hm (by omega)
-        $$ [$Hproto marshalOptions $Hro $Hfr] as %d ⟨Hmo, Hd, Hdc, %Hdn⟩
-      · unfold cachedSizeOpts
-        iexact marshalOptions
+      wp_apply wp_MarshalCachedPb I hok l c hm (by omega)
+        $$ [$Hproto $Hro $Hfr] as %d ⟨Hd, Hdc, %Hdn⟩
       try wp_auto
       wp_bind (App (Val (GoInstruction (CompositeLiteral
         (go.GoType.SliceType google_golang_org.grpc.mem.Buffer.ty)))) (Val (LiteralValueV _)))
@@ -263,13 +256,10 @@ theorem grpc.encoding.proto.codecV2__Marshal.wp_proof
         by rw [h00]; omega⟩) $$ [Hsl Hcap] with ⟨-, H0, Hcap0⟩
       · iframe
       wp_auto
-      wp_apply wp_MarshalAppendCachedPb I hok marshalOptions_ptr (DFrac.own 1) l c
+      wp_apply wp_MarshalAppendCachedPb I hok l c
         (slice.slice sl w8 (W64 0) (W64 0)) [] hm (by simp only [List.length_nil]; omega)
-        $$ [$Hproto marshalOptions $Hro $Hfr H0 $Hcap0] as %b' ⟨Hmo, Hb', Hcapb', Hfit⟩
-      · isplitl [marshalOptions]
-        · unfold cachedSizeOpts
-          iexact marshalOptions
-        rw [show ([] : List w8) = subslice (sint.nat (W64 0)) (sint.nat (W64 0)) bs from rfl]
+        $$ [$Hproto $Hro $Hfr H0 $Hcap0] as %b' ⟨Hb', Hcapb', Hfit⟩
+      · rw [show ([] : List w8) = subslice (sint.nat (W64 0)) (sint.nat (W64 0)) bs from rfl]
         iexact H0
       have hencl : ([] ++ pbEncC I c).length = sint.nat sl.len := by
         rw [List.nil_append, hlen, ← Hsll.1, Hbs]

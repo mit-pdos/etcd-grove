@@ -29,7 +29,7 @@ theorem Op.IsGet.wp_proof : Op.IsGet.spec (GF := GF) (hG := hG) := by
   wp_auto
   rw [Ht]
   iapply HΦ
-  iframe
+  itrivial
 
 end proof
 

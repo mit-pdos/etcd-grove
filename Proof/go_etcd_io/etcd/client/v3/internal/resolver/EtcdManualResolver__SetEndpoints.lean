@@ -49,7 +49,6 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   · iapply typedPointsto_combine _ _ _ Hrnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  wp_method_call
   wp_auto
   iStructNamed Hst
   ihave Hend := (typedPointsto_half_split _ _ 1).2 $$ [endpoints Hend2]

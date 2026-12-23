@@ -29,7 +29,7 @@ theorem Op.IsKeysOnly.wp_proof : Op.IsKeysOnly.spec (GF := GF) (hG := hG) := by
   wp_auto
   rw [Hko]
   iapply HΦ
-  iframe
+  itrivial
 
 end proof
 

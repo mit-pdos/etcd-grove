@@ -35,8 +35,6 @@ set_option hygiene false in
 /-- The wait for `b.key/ready` (`WaitEvents`) and `Enter`'s return, when `ek` is an earlier waiter (`ek.rev < lastWaiter.CreateRevision`) and when there are fewer than `b.count` waiters. -/
 local macro "enter_wait" : tactic => `(tactic| (
     (try wp_auto)
-    wp_method_call
-    wp_auto
     wp_apply wp_Revision (structFieldRef EphemeralKV go!"RemoteKV" ek) ⟨GoInterface.ok kv, k, r, []⟩
       $$ [Hek] as Hek
     · unfold ownRemoteKV RemoteKVSt.val'; iframe Hek; ipureintro; exact Hkl'
@@ -226,7 +224,6 @@ theorem DoubleBarrier.Enter.wp_proof
     wp_auto
     wp_if_destruct
     · -- too late: delete the key (its error ignored), `ErrTooManyClients`
-      wp_method_call
       wp_auto
       wp_apply wp_Delete (structFieldRef EphemeralKV go!"RemoteKV" ek) ⟨GoInterface.ok kv, k, r, []⟩
         (key ++ go!"/") r $$ [Hlt Hek] as %derr ⟨Hlt, Hek, -⟩

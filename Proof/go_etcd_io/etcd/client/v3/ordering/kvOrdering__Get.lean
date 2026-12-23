@@ -101,7 +101,7 @@ theorem kvOrdering.Get.wp_proof
     iunfold ordSeen at Hseen
     icases Hseen with ⟨%h, %rv, #Hh, %Hhn, #Hrv, %Hrvlt, #HRrv, #Hor⟩
     try wp_auto
-    wp_apply wp_RGet $$ [$r] as r
+    wp_apply wp_RGet
     try wp_auto
     have hz : sint.Z (W64 (rv : Int)) = (rv : Int) := by word
     wp_if_destruct

@@ -29,7 +29,7 @@ theorem Op.IsDelete.wp_proof : Op.IsDelete.spec (GF := GF) (hG := hG) := by
   wp_auto
   rw [Ht]
   iapply HΦ
-  iframe
+  itrivial
 
 end proof
 

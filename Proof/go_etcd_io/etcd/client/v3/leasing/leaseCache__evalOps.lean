@@ -81,7 +81,7 @@ theorem leaseCache.evalOps.wp_proof
     wp_apply wp_load_slice_index sl (sint.Z n) vs DFrac.discard v Hn.1 $$ [Hvs] as -
     · iframe #; ipureintro; exact Hvi
     ihave #Hat := Hv $$ %(sint.nat n) %v %o %Hvi %Hoi
-    wp_apply hIsGet $$ [$Hat] as -
+    wp_apply hIsGet $$ [$Hat]
     wp_if_destruct
     · wp_apply hbad $$ [$Hat]
       by_cases Hbad : isBadOpM o = true

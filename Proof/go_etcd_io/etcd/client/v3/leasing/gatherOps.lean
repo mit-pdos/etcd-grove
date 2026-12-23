@@ -85,7 +85,7 @@ theorem gatherOps_wp_size
     | leaf o =>
       iunfold opTAtC at Ht
       icases Ht with ⟨#Hat, %Ho4⟩
-      wp_apply hIsTxn $$ [$Hat] as -
+      wp_apply hIsTxn $$ [$Hat]
       rw [decide_eq_false Ho4]
       (try wp_auto)
       wp_apply wp_slice_literal (l := [v])
@@ -117,7 +117,7 @@ theorem gatherOps_wp_size
     | txn o cs ts' es' =>
       iunfold opTAtC at Ht
       icases Ht with ⟨#Hat, %Ho4, #Hcs, %tvs, %evs, #Htvs, #Hevs, Hcapt, Hts', Hes'⟩
-      wp_apply hIsTxn $$ [$Hat] as -
+      wp_apply hIsTxn $$ [$Hat]
       rw [decide_eq_true Ho4]
       (try wp_auto)
       wp_apply hTxn

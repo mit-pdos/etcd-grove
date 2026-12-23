@@ -13,7 +13,8 @@ signatures", §3), what the Transport writes a request body of unknown length th
   failed call, with its error): a `Write` of some bytes accepts all of them (`(len, nil)`) or fails;
   the same for `io.WriteString` of a string (`EtcdGrove.io.stringWriteOk`: `WriteString` when the
   dynamic type has one, as `*bufio.Writer` has); and, when `wi` is a `*FlushAfterChunkWriter`, its
-  `Flush` (promoted from its `*bufio.Writer`) keeps `W out` or fails (its value a pointer);
+  embedded `*bufio.Writer` (never written) has a `Flush` that keeps `W out` or fails (`wi`'s value a
+  pointer);
 * `chunkedW cw wi` (exclusive, given back by `Write` and `Close`): the `*chunkedWriter` at `cw` has the `Wire` `wi` (never written:
   `NewChunkedWriter`'s).
 -/
@@ -66,12 +67,12 @@ def chunkSink (wi : GoInterfaceOk) (W : List w8 → IProp GF) (B : GoInterface �
     (□ ∀ (out : List w8) (s : GoString),
       EtcdGrove.io.stringWriteOk wi s (W out) (sinkPost W B out s)) ∗
     ⌜wi.ty = go.GoType.PointerType FlushAfterChunkWriter.ty → ∃ bw : Loc, wi.v = #bw⌝ ∗
-    (□ ∀ (bw : Loc) (out : List w8),
-      ⌜wi = ⟨go.GoType.PointerType FlushAfterChunkWriter.ty, #bw⟩⌝ →
-      {{ W out }}
-        (App (Val #(methods (go.GoType.PointerType FlushAfterChunkWriter.ty) go!"Flush" #bw))
-          (Val #()))
-      {{ (err : GoInterface), RET #err; sinkPost W B out [] (W64 0) err }}))
+    (□ ∀ (bw : Loc), ⌜wi = ⟨go.GoType.PointerType FlushAfterChunkWriter.ty, #bw⟩⌝ →
+      ∃ b : Loc, structFieldRef FlushAfterChunkWriter go!"Writer" bw ↦□ b ∗
+        □ ∀ (out : List w8),
+          {{ W out }}
+            (App (Val #(methods (go.GoType.PointerType bufio.Writer.ty) go!"Flush" #b)) (Val #()))
+          {{ (err : GoInterface), RET #err; sinkPost W B out [] (W64 0) err }}))
 
 instance chunkSink_persistent (wi : GoInterfaceOk) (W : List w8 → IProp GF)
     (B : GoInterface → IProp GF) : Persistent (chunkSink wi W B) := by

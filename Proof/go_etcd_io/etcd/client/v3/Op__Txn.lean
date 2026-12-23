@@ -26,7 +26,7 @@ theorem Op.Txn.wp_proof : Op.Txn.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
   iapply HΦ
-  iframe
+  itrivial
 
 end proof
 

@@ -81,17 +81,8 @@ theorem mkSTM.wp_proof
       icases Hr with ⟨%rm, %rsMap, Hrf, Hrm, #Hrs⟩
       icases Hw with ⟨%wm, %wsMap, Hwf, Hwm, #Hws⟩
       wp_auto
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply hRC rm (DFrac.own 1) pfx rsMap reads $$ [$Hpkg $Hrm $Hrs] as %sl1 ⟨Hrm, %ms1, Hsl1, Hcap1, %Hms1⟩
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply hRF rm (DFrac.own 1) pfx rsMap reads $$ [$Hpkg $Hrm $Hrs] as %f ⟨Hrm, %Hf⟩
-      wp_method_call
-      wp_call
-      wp_auto
       wp_apply hWC wm (DFrac.own 1) pfx wsMap writes (f + W64 1) $$ [$Hpkg $Hwm $Hws]
         as %sl2 ⟨Hwm, %ms2, Hsl2, %Hms2⟩
       wp_apply wp_cmps_append sl1 sl2 ms1 ms2 $$ [$Hsl1 $Hcap1 $Hsl2] as %sl #Hsl
@@ -135,9 +126,6 @@ theorem mkSTM.wp_proof
       wp_start_folded as ⟨Hr, Hw⟩
       unfold stmRsetOwn stmWsetOwn
       icases Hr with ⟨%rm, %rsMap, Hrf, Hrm, #Hrs⟩
-      wp_auto
-      wp_method_call
-      wp_call
       wp_auto
       wp_apply hRC rm (DFrac.own 1) pfx rsMap reads $$ [$Hpkg $Hrm $Hrs] as %sl1 ⟨Hrm, %ms1, #Hsl1, -, %Hms1⟩
       iapply HΦ
@@ -197,9 +185,6 @@ theorem mkSTM.wp_proof
       wp_start_folded as ⟨Hr, Hw⟩
       unfold stmRsetOwn stmWsetOwn
       icases Hr with ⟨%rm, %rsMap, Hrf, Hrm, #Hrs⟩
-      wp_auto
-      wp_method_call
-      wp_call
       wp_auto
       wp_apply hRC rm (DFrac.own 1) pfx rsMap reads $$ [$Hpkg $Hrm $Hrs] as %sl1 ⟨Hrm, %ms1, #Hsl1, -, %Hms1⟩
       iapply HΦ

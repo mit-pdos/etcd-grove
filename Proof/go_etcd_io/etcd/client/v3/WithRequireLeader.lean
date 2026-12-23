@@ -17,7 +17,6 @@ public import Spec.google_golang_org.grpc.metadata.FromOutgoingContext
 public import Spec.google_golang_org.grpc.metadata.MD__Set
 public import Spec.google_golang_org.grpc.metadata.Pairs
 public import Spec.google_golang_org.grpc.metadata.NewOutgoingContext
-public import Proof.google_golang_org.grpc.metadata.CopyPtr
 public import Proof.go_etcd_io.etcd.client.v3.CtxOkValueCtx
 
 @[expose] public section

@@ -29,7 +29,7 @@ theorem Op.IsPut.wp_proof : Op.IsPut.spec (GF := GF) (hG := hG) := by
   wp_auto
   rw [Ht]
   iapply HΦ
-  iframe
+  itrivial
 
 end proof
 

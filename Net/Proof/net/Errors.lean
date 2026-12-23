@@ -476,18 +476,6 @@ theorem conn.ok.wp_proof (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF
   (try wp_auto)
   iexact HΦ
 
-/-- `(*TCPConn).ok()` (`conn`'s, promoted) on a `TCPConn` holding a non-nil `fd`: `true`. -/
-theorem wp_TCPConn_ok (t fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
-    (t ↦□ (TCPConn.mk (conn.mk fd)) : IProp GF) -∗ Φ #true -∗
-    WP (App (Val #(methods (go.GoType.PointerType TCPConn.ty) go!"ok" #t)) (Val #())) {{ Φ }} := by
-  iintro #Ht HΦ
-  iStructNamed Ht
-  wp_method_call
-  (try wp_auto)
-  wp_apply conn.ok.wp_proof _ fd hfd $$ conn
-  (try wp_auto)
-  iexact HΦ
-
 /-- `(*TCPListener).ok()` on a listener holding a non-nil `fd`: `true`. -/
 theorem TCPListener.ok.wp_proof (t fd : Loc) (lc : ListenConfig) (hfd : fd ≠ null) (Φ : val → IProp GF) :
     (t ↦□ (TCPListener.mk fd lc) : IProp GF) -∗ Φ #true -∗

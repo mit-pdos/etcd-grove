@@ -103,7 +103,7 @@ theorem kvPrefix.Get.wp_proof
   icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke⟩)
   · subst Herr
     try wp_auto
-    wp_apply wp_RGet $$ [$r] as r
+    wp_apply wp_RGet
     try wp_auto
     icases (rangeStOk_keys (GF := GF) γ (p ++ q) (opGetModel key opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
     iunfold rangeRespMsgK at Hm

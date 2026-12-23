@@ -66,12 +66,12 @@ theorem prefixOp_wp_size
     icases Hat2 with ⟨-, #Hend⟩
     ihave %Hel := ownSlice_len _ _ _ $$ Hend
     wp_auto
-    wp_apply wp_IsTxn $$$$ [$Hf] as -
+    wp_apply wp_IsTxn $$ [$Hf]
     simp only [show decide (o.t = W64 4) = false from decide_eq_false Ht4]
     wp_auto
-    wp_apply wp_KeyBytes $$$$ [$Hf] as %ksl #Hk
+    wp_apply wp_KeyBytes $$ [$Hf] as %ksl #Hk
     try wp_auto
-    wp_apply wp_RangeBytes $$$$ [$Hat] as %esl #He
+    wp_apply wp_RangeBytes $$ [$Hat] as %esl #He
     try wp_auto
     wp_apply (wp_PI kv q ksl esl o.key o.base.rangeEnd DFrac.discard DFrac.discard) $$ [$Hq $Hk $He]
       as %k' %e' ⟨-, -, Hk', He', %He0⟩
@@ -112,7 +112,7 @@ theorem prefixOp_wp_size
     ihave #Heo : opsTAt (GF := GF) op.elseOps' es $$ []
     · iunfold opsTAt; iexists evs; iframe #
     wp_auto
-    wp_apply wp_IsTxn $$$$ [$Hf] as -
+    wp_apply wp_IsTxn $$ [$Hf]
     simp only [show decide (o.t = W64 4) = true from decide_eq_true Ht4]
     wp_auto
     wp_apply wp_Txn

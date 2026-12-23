@@ -34,6 +34,8 @@ theorem grpc.readData.wp_proof (wp_readFull : grpc.readFull.spec (GF := GF) (hG 
     grpc.readData.spec (GF := GF) (hG := hG) := by
   intro t cn s a la ra mx P F eof ueof ed
   wp_start as ⟨#Hc, #Hio, #Hbin, #Heof, #Hueof, #Hed, HP, #Hacc⟩
+  ihave #Hbini := _root_.Perennial.encoding.binary.isInit_access $$ Hbin
+  icases Hbini with ⟨#Hle, #Hbe, -⟩
   wp_auto
   icases typedPointsto_not_null_dup _ _ _ $$ m with ⟨m, %Hmnn⟩
   iStructNamedPrefix m "m"
@@ -80,8 +82,8 @@ theorem grpc.readData.wp_proof (wp_readFull : grpc.readFull.spec (GF := GF) (hG 
     simp only [subslice, List.append_nil]
     rw [List.take_of_length_le (by omega)]
   rw [hsl, hsub]
-  wp_apply _root_.Perennial.encoding.binary.wp_BigEndian_Uint32 _ (got.drop 1) _ [] (by simp; omega)
-    $$ [$Hbin $H15] as H15
+  wp_apply _root_.Perennial.encoding.binary.wp_bigEndian_Uint32 _ _ (got.drop 1) [] _ (by simp; omega)
+    $$ [$H15] as H15
   ihave Hh := (ownSlice_slice (W64 1) (W64 5) (slice.mk (arrayIndexRef w8 (sint.Z (W64 0))
       (structFieldRef google_golang_org.grpc.recvMsg go!"hdr" m_ptr)) (W64 5 - W64 0) (W64 5 - W64 0))
     (DFrac.own 1) got hb15).2 $$ [H0 H15 H5]

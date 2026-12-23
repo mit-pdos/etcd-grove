@@ -113,7 +113,7 @@ theorem txnLeasing.guardRanges.wp_proof
     ihave #Hat' := Hat
     iunfold opFullAt at Hat'
     icases Hat' with ⟨#Hbase, -⟩
-    wp_apply hIsGet $$ [$Hat] as -
+    wp_apply hIsGet $$ [$Hat]
     wp_if_destruct
     · (try wp_auto)
       wp_for_post

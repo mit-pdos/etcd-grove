@@ -76,7 +76,7 @@ theorem leasingKV.get.wp_proof
     wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
     · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
     try wp_auto
-    wp_apply hRG $$ [$Hcv $r] as r
+    wp_apply hRG $$ [$Hcv]
     try wp_auto
     imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
     · iframe #; iframe
@@ -101,7 +101,7 @@ theorem leasingKV.get.wp_proof
     wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
     · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
     try wp_auto
-    wp_apply hRG $$ [$Hcv $r] as r
+    wp_apply hRG $$ [$Hcv]
     try wp_auto
     imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
     · iframe #; iframe
@@ -117,7 +117,7 @@ theorem leasingKV.get.wp_proof
     ihave #Hop' := Hop
     iunfold opFullAt at Hop'
     icases Hop' with ⟨#HopAt, #HopKey, -⟩
-    wp_apply hSer $$ [$Hcv $HopAt] as -
+    wp_apply hSer $$ [$Hcv $HopAt]
     cases hser : o.base.serializable
     · wp_auto
       wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
@@ -131,7 +131,7 @@ theorem leasingKV.get.wp_proof
         wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
         · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
         try wp_auto
-        wp_apply hRG $$ [$Hcv $resp] as resp
+        wp_apply hRG $$ [$Hcv]
         try wp_auto
         imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
         · iframe #; iframe
@@ -297,7 +297,7 @@ theorem leasingKV.get.wp_proof
       wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
       · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
       try wp_auto
-      wp_apply hRG $$ [$Hcv $r] as r
+      wp_apply hRG $$ [$Hcv]
       try wp_auto
       imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
       · iframe #; iframe

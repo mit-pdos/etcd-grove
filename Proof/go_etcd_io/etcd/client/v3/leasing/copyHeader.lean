@@ -56,7 +56,7 @@ theorem copyHeader.wp_proof
     · ipureintro; exact hn
     wp_apply hmid $$ [$Hm]
     · ipureintro; exact hn
-    wp_apply hrev $$ [] as -
+    wp_apply hrev $$ []
     · unfold hdrAt; iright; iframe #; ipureintro; exact hn
     wp_apply hraft $$ [$Ht]
     · ipureintro; exact hn

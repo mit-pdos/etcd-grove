@@ -53,9 +53,6 @@ theorem Op.toRequestOp.wp_proof (wp_toRangeRequest : Op.toRangeRequest.spec (GF 
     rcases Ht with h1 | h2 | h3
     · rw [h1]
       wp_auto
-      wp_method_call
-      wp_call
-      wp_auto
       iapply wp_fupd
       wp_apply wp_toRangeRequest opv o $$ [] as %r ⟨%req, Hr, #Hk, #He, %Hreq⟩
       · iframe #; ipureintro; exact h1

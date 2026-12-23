@@ -101,7 +101,7 @@ theorem txnLeasing.guardKeys.wp_proof
     wp_apply hKey $$ [$Hat] as %ksl #Hk
     wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
     (try wp_auto)
-    wp_apply hIsGet $$ [$Hat] as -
+    wp_apply hIsGet $$ [$Hat]
     wp_if_destruct
     · (try wp_auto)
       wp_for_post

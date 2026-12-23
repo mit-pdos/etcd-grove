@@ -62,9 +62,6 @@ theorem kv.Do.wp_proofGeneric
     iunfold doRunTxnGen at Hrun
     icases Hrun with ⟨#Hrpc, Hpre, %Hsz⟩
     wp_auto
-    try wp_method_call
-    try wp_call
-    wp_auto
     wp_apply wp_toTxnRequest opv o W.cmps ts es $$ [Hot] as %r ⟨%v, Hr, #Hfr, %Huf⟩
     · iframe #
       iframe Hot
@@ -175,9 +172,6 @@ theorem kv.Do.wp_proofGeneric
       iframe #
       ipureintro
       exact ⟨(Herr'.2 Hev.1).1, (Herr'.2 Hev.1).2, rfl⟩
-    wp_auto
-    try wp_method_call
-    try wp_call
     wp_auto
     wp_apply wp_toRangeRequest opv o $$ [] as %r ⟨%req, Hr, #Hk, #He, %Hreq⟩
     · iframe #; ipureintro; exact Ht

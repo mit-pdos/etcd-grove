@@ -68,7 +68,7 @@ theorem kvPrefix.Do.wp_proof
     wp_method_call
     wp_call
     wp_auto
-    wp_apply wp_KeyBytes $$$$ [$Hat] as %ksl #Hk
+    wp_apply wp_KeyBytes $$ [$Hat] as %ksl #Hk
     ihave %Hkl := ownSlice_len _ _ _ $$ Hk
     have hk0 : decide (ksl.len = W64 0) = false := by
       have := List.length_pos_iff.2 Hk
@@ -118,11 +118,11 @@ theorem kvPrefix.Do.wp_proof
         · iunfold rangeRespRecv at Hrecv
           icases Hrecv with ⟨%h, -⟩
           ipureintro; exact h
-        wp_apply wp_RGet $$ [$r] as r
+        wp_apply wp_RGet
         simp only [show decide (r.get' = null) = false from decide_eq_false Hnn]
         try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
         try wp_auto
-        wp_apply wp_RGet $$ [$r] as r
+        wp_apply wp_RGet
         try wp_auto
         wp_apply wp_unprefixG kv r.get' q ksl ps ((m.unpfx p.length).kvs) $$ [$Hq $Hkf $Hsl $Hks] as Hks
         · iframe #
@@ -170,15 +170,15 @@ theorem kvPrefix.Do.wp_proof
         icases (putStOk_keys (GF := GF) γ (p ++ q) o Q m) $$ Hst with ⟨Hst, %Hkeys⟩
         rw [putRespMsgK_eq] at *
         icases Hm with ⟨%Hnn, %h, %pk, #Hh, #Hhdr, #Hpk, Hprev⟩
-        wp_apply wp_RGet $$ [$r] as r
+        wp_apply wp_RGet
         simp only [hg]
         try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
         try wp_auto
-        wp_apply wp_RPut $$ [$r] as r
+        wp_apply wp_RPut
         simp only [show decide (r.put' = null) = false from decide_eq_false Hnn]
         try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
         try wp_auto
-        wp_apply wp_RPut $$ [$r] as r
+        wp_apply wp_RPut
         try wp_auto
         wp_apply wp_unprefixP kv r.put' q pk ((m.unpfx p.length).prev) $$ [$Hq $Hpk $Hprev] as Hprev
         · iframe #
@@ -234,19 +234,19 @@ theorem kvPrefix.Do.wp_proof
         icases (delStOk_keys (GF := GF) (p ++ q) o Q m) $$ Hst with ⟨Hst, %Hkeys⟩
         iunfold delRespMsgK at Hm
         icases Hm with ⟨%Hnn, %h, %psl, %ps, #Hh, #Hhdr, #Hdel, #Hkf, #Hsl, Hks⟩
-        wp_apply wp_RGet $$ [$r] as r
+        wp_apply wp_RGet
         simp only [hg]
         try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
         try wp_auto
-        wp_apply wp_RPut $$ [$r] as r
+        wp_apply wp_RPut
         simp only [hp]
         try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
         try wp_auto
-        wp_apply wp_RDel $$ [$r] as r
+        wp_apply wp_RDel
         simp only [show decide (r.del' = null) = false from decide_eq_false Hnn]
         try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
         try wp_auto
-        wp_apply wp_RDel $$ [$r] as r
+        wp_apply wp_RDel
         try wp_auto
         wp_apply wp_unprefixD kv r.del' q psl ps ((m.unpfx p.length).prevs) $$ [$Hq $Hkf $Hsl $Hks] as Hks
         · iframe #
@@ -295,13 +295,13 @@ theorem kvPrefix.Do.wp_proof
   wp_method_call
   wp_call
   wp_auto
-  wp_apply wp_KeyBytes $$$$ [$Hat] as %ksl #Hk
+  wp_apply wp_KeyBytes $$ [$Hat] as %ksl #Hk
   by_cases hk : ksl.len = W64 0
   case' pos =>
     have hk1 : decide (ksl.len = W64 0) = true := decide_eq_true hk
     simp only [hk1]
     try wp_auto
-    wp_apply wp_IsTxn $$$$ [$Hat] as -
+    wp_apply wp_IsTxn $$ [$Hat]
     simp only [show decide (o.t = W64 4) = true from decide_eq_true ht4]
     try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
     try wp_auto
@@ -353,23 +353,23 @@ theorem kvPrefix.Do.wp_proof
       iunfold txnRespMsgK at Hm
       simp only [TxnRespM.unpfx]
       icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhdr, #Hsucc, #Hrs, #Hsl, Hks⟩
-      wp_apply wp_RGet $$ [$r] as r
+      wp_apply wp_RGet
       simp only [hg]
       try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
       try wp_auto
-      wp_apply wp_RPut $$ [$r] as r
+      wp_apply wp_RPut
       simp only [hp]
       try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
       try wp_auto
-      wp_apply wp_RDel $$ [$r] as r
+      wp_apply wp_RDel
       simp only [hd]
       try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
       try wp_auto
-      wp_apply wp_RTxn $$ [$r] as r
+      wp_apply wp_RTxn
       simp only [show decide (r.txn' = null) = false from decide_eq_false Hnn]
       try simp only [decide_true, decide_false, Bool.not_true, Bool.not_false, Bool.true_eq_false, ↓reduceIte]
       try wp_auto
-      wp_apply wp_RTxn $$ [$r] as r
+      wp_apply wp_RTxn
       try wp_auto
       have hkeys : OpRespM.keysGeL q.length (OpRespM.unpfxL p.length m.resps) :=
         OpRespM.keysGeL_unpfxL p q m.resps

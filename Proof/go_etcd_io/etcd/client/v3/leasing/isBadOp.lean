@@ -36,7 +36,7 @@ theorem isBadOp.wp_proof (hrev : Op.Rev.spec (GF := GF) (hG := hG))
   unfold opFullAt
   icases Hop with ⟨#Hat, #Hkey, %Hf, #Hval, #Hsort⟩
   wp_auto
-  wp_apply hrev $$ [$Hat] as -
+  wp_apply hrev $$ [$Hat]
   unfold isBadOpM
   by_cases h1 : 0 < sint.Z o.base.rev
   · simp only [show sint.Z (W64 0) = 0 from rfl, h1, decide_true, true_or]

@@ -67,7 +67,6 @@ theorem etcdserverpb.AlarmType.String.wp_proof
       go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty := by with_unfolding_all rfl
   have hnm : (go_etcd_io.etcd.api.v3.etcdserverpb.model.AlarmType_name : GoString) =
       go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType_name := by with_unfolding_all rfl
-  unfold go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.String.impl
   simp only [hty, hnm]
   wp_auto
   -- the table kept opaque (`wp_auto`'s `simp` would compute its lookups)
