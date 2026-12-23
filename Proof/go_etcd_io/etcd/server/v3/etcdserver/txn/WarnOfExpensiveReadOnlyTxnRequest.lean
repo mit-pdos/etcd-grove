@@ -41,7 +41,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof [HasExt reflectExt]
     (hGen : txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG)) :
     txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) := by
   intro lg d now r t resp err P
-  wp_start as ⟨#Hlg, #Hr, HP, Hresp⟩
+  wp_start as ⟨#Hlg, #Hr, #HrC, HP, Hresp⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
