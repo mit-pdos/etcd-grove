@@ -197,7 +197,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCKeyNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCKeyNotFound ⟨%NErrGRPCKeyNotFound, #OErrGRPCKeyNotFound, #DRErrGRPCKeyNotFound, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCKeyNotFound ⟨%NErrGRPCKeyNotFound, #OErrGRPCKeyNotFound, #DRErrGRPCKeyNotFound, -, -, #CErrGRPCKeyNotFound, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCKeyNotFound, rfl⟩ : ∃ e, rErrGRPCKeyNotFound = GoInterface.ok e := match rErrGRPCKeyNotFound, NErrGRPCKeyNotFound with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCKeyNotFound : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCKeyNotFound : IProp GF) $$ []
@@ -260,7 +260,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCCompacted))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCCompacted ⟨%NErrGRPCCompacted, #OErrGRPCCompacted, #DRErrGRPCCompacted, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCCompacted ⟨%NErrGRPCCompacted, #OErrGRPCCompacted, #DRErrGRPCCompacted, -, -, #CErrGRPCCompacted, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCCompacted, rfl⟩ : ∃ e, rErrGRPCCompacted = GoInterface.ok e := match rErrGRPCCompacted, NErrGRPCCompacted with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCCompacted : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCCompacted : IProp GF) $$ []
@@ -271,7 +271,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCFutureRev))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCFutureRev ⟨%NErrGRPCFutureRev, #OErrGRPCFutureRev, #DRErrGRPCFutureRev, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCFutureRev ⟨%NErrGRPCFutureRev, #OErrGRPCFutureRev, #DRErrGRPCFutureRev, -, -, #CErrGRPCFutureRev, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCFutureRev, rfl⟩ : ∃ e, rErrGRPCFutureRev = GoInterface.ok e := match rErrGRPCFutureRev, NErrGRPCFutureRev with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCFutureRev : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCFutureRev : IProp GF) $$ []
@@ -282,7 +282,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCNoSpace))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoSpace ⟨%NErrGRPCNoSpace, #OErrGRPCNoSpace, #DRErrGRPCNoSpace, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoSpace ⟨%NErrGRPCNoSpace, #OErrGRPCNoSpace, #DRErrGRPCNoSpace, -, -, #CErrGRPCNoSpace, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCNoSpace, rfl⟩ : ∃ e, rErrGRPCNoSpace = GoInterface.ok e := match rErrGRPCNoSpace, NErrGRPCNoSpace with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCNoSpace : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCNoSpace : IProp GF) $$ []
@@ -291,7 +291,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCLeaseNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaseNotFound ⟨%NErrGRPCLeaseNotFound, #OErrGRPCLeaseNotFound, #DRErrGRPCLeaseNotFound, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaseNotFound ⟨%NErrGRPCLeaseNotFound, #OErrGRPCLeaseNotFound, #DRErrGRPCLeaseNotFound, -, -, #CErrGRPCLeaseNotFound, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCLeaseNotFound, rfl⟩ : ∃ e, rErrGRPCLeaseNotFound = GoInterface.ok e := match rErrGRPCLeaseNotFound, NErrGRPCLeaseNotFound with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCLeaseNotFound : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCLeaseNotFound : IProp GF) $$ []
@@ -300,7 +300,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCLeaseExist))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaseExist ⟨%NErrGRPCLeaseExist, #OErrGRPCLeaseExist, #DRErrGRPCLeaseExist, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaseExist ⟨%NErrGRPCLeaseExist, #OErrGRPCLeaseExist, #DRErrGRPCLeaseExist, -, -, #CErrGRPCLeaseExist, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCLeaseExist, rfl⟩ : ∃ e, rErrGRPCLeaseExist = GoInterface.ok e := match rErrGRPCLeaseExist, NErrGRPCLeaseExist with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCLeaseExist : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCLeaseExist : IProp GF) $$ []
@@ -309,7 +309,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCLeaseTTLTooLarge))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaseTTLTooLarge ⟨%NErrGRPCLeaseTTLTooLarge, #OErrGRPCLeaseTTLTooLarge, #DRErrGRPCLeaseTTLTooLarge, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaseTTLTooLarge ⟨%NErrGRPCLeaseTTLTooLarge, #OErrGRPCLeaseTTLTooLarge, #DRErrGRPCLeaseTTLTooLarge, -, -, #CErrGRPCLeaseTTLTooLarge, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCLeaseTTLTooLarge, rfl⟩ : ∃ e, rErrGRPCLeaseTTLTooLarge = GoInterface.ok e := match rErrGRPCLeaseTTLTooLarge, NErrGRPCLeaseTTLTooLarge with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCLeaseTTLTooLarge : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCLeaseTTLTooLarge : IProp GF) $$ []
@@ -327,7 +327,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCMemberExist))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCMemberExist ⟨%NErrGRPCMemberExist, #OErrGRPCMemberExist, #DRErrGRPCMemberExist, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCMemberExist ⟨%NErrGRPCMemberExist, #OErrGRPCMemberExist, #DRErrGRPCMemberExist, -, -, #CErrGRPCMemberExist, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCMemberExist, rfl⟩ : ∃ e, rErrGRPCMemberExist = GoInterface.ok e := match rErrGRPCMemberExist, NErrGRPCMemberExist with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCMemberExist : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCMemberExist : IProp GF) $$ []
@@ -336,7 +336,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCPeerURLExist))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPeerURLExist ⟨%NErrGRPCPeerURLExist, #OErrGRPCPeerURLExist, #DRErrGRPCPeerURLExist, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPeerURLExist ⟨%NErrGRPCPeerURLExist, #OErrGRPCPeerURLExist, #DRErrGRPCPeerURLExist, -, -, #CErrGRPCPeerURLExist, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCPeerURLExist, rfl⟩ : ∃ e, rErrGRPCPeerURLExist = GoInterface.ok e := match rErrGRPCPeerURLExist, NErrGRPCPeerURLExist with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCPeerURLExist : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCPeerURLExist : IProp GF) $$ []
@@ -363,7 +363,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCMemberNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCMemberNotFound ⟨%NErrGRPCMemberNotFound, #OErrGRPCMemberNotFound, #DRErrGRPCMemberNotFound, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCMemberNotFound ⟨%NErrGRPCMemberNotFound, #OErrGRPCMemberNotFound, #DRErrGRPCMemberNotFound, -, -, #CErrGRPCMemberNotFound, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCMemberNotFound, rfl⟩ : ∃ e, rErrGRPCMemberNotFound = GoInterface.ok e := match rErrGRPCMemberNotFound, NErrGRPCMemberNotFound with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCMemberNotFound : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCMemberNotFound : IProp GF) $$ []
@@ -372,7 +372,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCMemberNotLearner))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCMemberNotLearner ⟨%NErrGRPCMemberNotLearner, #OErrGRPCMemberNotLearner, #DRErrGRPCMemberNotLearner, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCMemberNotLearner ⟨%NErrGRPCMemberNotLearner, #OErrGRPCMemberNotLearner, #DRErrGRPCMemberNotLearner, -, -, #CErrGRPCMemberNotLearner, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCMemberNotLearner, rfl⟩ : ∃ e, rErrGRPCMemberNotLearner = GoInterface.ok e := match rErrGRPCMemberNotLearner, NErrGRPCMemberNotLearner with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCMemberNotLearner : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCMemberNotLearner : IProp GF) $$ []
@@ -381,7 +381,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCLearnerNotReady))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLearnerNotReady ⟨%NErrGRPCLearnerNotReady, #OErrGRPCLearnerNotReady, #DRErrGRPCLearnerNotReady, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLearnerNotReady ⟨%NErrGRPCLearnerNotReady, #OErrGRPCLearnerNotReady, #DRErrGRPCLearnerNotReady, -, -, #CErrGRPCLearnerNotReady, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCLearnerNotReady, rfl⟩ : ∃ e, rErrGRPCLearnerNotReady = GoInterface.ok e := match rErrGRPCLearnerNotReady, NErrGRPCLearnerNotReady with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCLearnerNotReady : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCLearnerNotReady : IProp GF) $$ []
@@ -390,7 +390,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCTooManyLearners))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTooManyLearners ⟨%NErrGRPCTooManyLearners, #OErrGRPCTooManyLearners, #DRErrGRPCTooManyLearners, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTooManyLearners ⟨%NErrGRPCTooManyLearners, #OErrGRPCTooManyLearners, #DRErrGRPCTooManyLearners, -, -, #CErrGRPCTooManyLearners, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCTooManyLearners, rfl⟩ : ∃ e, rErrGRPCTooManyLearners = GoInterface.ok e := match rErrGRPCTooManyLearners, NErrGRPCTooManyLearners with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCTooManyLearners : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCTooManyLearners : IProp GF) $$ []
@@ -409,7 +409,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of ErrGRPCClusterIdMismatch))
   -- translated initializer of ErrGRPCRequestTooLarge))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRequestTooLarge ⟨%NErrGRPCRequestTooLarge, #OErrGRPCRequestTooLarge, #DRErrGRPCRequestTooLarge, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRequestTooLarge ⟨%NErrGRPCRequestTooLarge, #OErrGRPCRequestTooLarge, #DRErrGRPCRequestTooLarge, -, -, #CErrGRPCRequestTooLarge, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCRequestTooLarge, rfl⟩ : ∃ e, rErrGRPCRequestTooLarge = GoInterface.ok e := match rErrGRPCRequestTooLarge, NErrGRPCRequestTooLarge with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCRequestTooLarge : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCRequestTooLarge : IProp GF) $$ []
@@ -427,7 +427,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCRootUserNotExist))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRootUserNotExist ⟨%NErrGRPCRootUserNotExist, #OErrGRPCRootUserNotExist, #DRErrGRPCRootUserNotExist, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRootUserNotExist ⟨%NErrGRPCRootUserNotExist, #OErrGRPCRootUserNotExist, #DRErrGRPCRootUserNotExist, -, -, #CErrGRPCRootUserNotExist, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCRootUserNotExist, rfl⟩ : ∃ e, rErrGRPCRootUserNotExist = GoInterface.ok e := match rErrGRPCRootUserNotExist, NErrGRPCRootUserNotExist with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCRootUserNotExist : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCRootUserNotExist : IProp GF) $$ []
@@ -436,7 +436,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCRootRoleNotExist))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRootRoleNotExist ⟨%NErrGRPCRootRoleNotExist, #OErrGRPCRootRoleNotExist, #DRErrGRPCRootRoleNotExist, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRootRoleNotExist ⟨%NErrGRPCRootRoleNotExist, #OErrGRPCRootRoleNotExist, #DRErrGRPCRootRoleNotExist, -, -, #CErrGRPCRootRoleNotExist, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCRootRoleNotExist, rfl⟩ : ∃ e, rErrGRPCRootRoleNotExist = GoInterface.ok e := match rErrGRPCRootRoleNotExist, NErrGRPCRootRoleNotExist with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCRootRoleNotExist : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCRootRoleNotExist : IProp GF) $$ []
@@ -445,7 +445,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCUserAlreadyExist))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUserAlreadyExist ⟨%NErrGRPCUserAlreadyExist, #OErrGRPCUserAlreadyExist, #DRErrGRPCUserAlreadyExist, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUserAlreadyExist ⟨%NErrGRPCUserAlreadyExist, #OErrGRPCUserAlreadyExist, #DRErrGRPCUserAlreadyExist, -, -, #CErrGRPCUserAlreadyExist, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCUserAlreadyExist, rfl⟩ : ∃ e, rErrGRPCUserAlreadyExist = GoInterface.ok e := match rErrGRPCUserAlreadyExist, NErrGRPCUserAlreadyExist with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCUserAlreadyExist : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCUserAlreadyExist : IProp GF) $$ []
@@ -454,7 +454,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCUserEmpty))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUserEmpty ⟨%NErrGRPCUserEmpty, #OErrGRPCUserEmpty, #DRErrGRPCUserEmpty, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUserEmpty ⟨%NErrGRPCUserEmpty, #OErrGRPCUserEmpty, #DRErrGRPCUserEmpty, -, -, #CErrGRPCUserEmpty, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCUserEmpty, rfl⟩ : ∃ e, rErrGRPCUserEmpty = GoInterface.ok e := match rErrGRPCUserEmpty, NErrGRPCUserEmpty with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCUserEmpty : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCUserEmpty : IProp GF) $$ []
@@ -463,7 +463,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCUserNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUserNotFound ⟨%NErrGRPCUserNotFound, #OErrGRPCUserNotFound, #DRErrGRPCUserNotFound, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUserNotFound ⟨%NErrGRPCUserNotFound, #OErrGRPCUserNotFound, #DRErrGRPCUserNotFound, -, -, #CErrGRPCUserNotFound, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCUserNotFound, rfl⟩ : ∃ e, rErrGRPCUserNotFound = GoInterface.ok e := match rErrGRPCUserNotFound, NErrGRPCUserNotFound with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCUserNotFound : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCUserNotFound : IProp GF) $$ []
@@ -472,7 +472,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCRoleAlreadyExist))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleAlreadyExist ⟨%NErrGRPCRoleAlreadyExist, #OErrGRPCRoleAlreadyExist, #DRErrGRPCRoleAlreadyExist, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleAlreadyExist ⟨%NErrGRPCRoleAlreadyExist, #OErrGRPCRoleAlreadyExist, #DRErrGRPCRoleAlreadyExist, -, -, #CErrGRPCRoleAlreadyExist, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCRoleAlreadyExist, rfl⟩ : ∃ e, rErrGRPCRoleAlreadyExist = GoInterface.ok e := match rErrGRPCRoleAlreadyExist, NErrGRPCRoleAlreadyExist with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCRoleAlreadyExist : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCRoleAlreadyExist : IProp GF) $$ []
@@ -481,7 +481,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCRoleNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleNotFound ⟨%NErrGRPCRoleNotFound, #OErrGRPCRoleNotFound, #DRErrGRPCRoleNotFound, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleNotFound ⟨%NErrGRPCRoleNotFound, #OErrGRPCRoleNotFound, #DRErrGRPCRoleNotFound, -, -, #CErrGRPCRoleNotFound, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCRoleNotFound, rfl⟩ : ∃ e, rErrGRPCRoleNotFound = GoInterface.ok e := match rErrGRPCRoleNotFound, NErrGRPCRoleNotFound with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCRoleNotFound : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCRoleNotFound : IProp GF) $$ []
@@ -490,7 +490,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCRoleEmpty))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleEmpty ⟨%NErrGRPCRoleEmpty, #OErrGRPCRoleEmpty, #DRErrGRPCRoleEmpty, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleEmpty ⟨%NErrGRPCRoleEmpty, #OErrGRPCRoleEmpty, #DRErrGRPCRoleEmpty, -, -, #CErrGRPCRoleEmpty, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCRoleEmpty, rfl⟩ : ∃ e, rErrGRPCRoleEmpty = GoInterface.ok e := match rErrGRPCRoleEmpty, NErrGRPCRoleEmpty with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCRoleEmpty : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCRoleEmpty : IProp GF) $$ []
@@ -499,7 +499,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCAuthFailed))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCAuthFailed ⟨%NErrGRPCAuthFailed, #OErrGRPCAuthFailed, #DRErrGRPCAuthFailed, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCAuthFailed ⟨%NErrGRPCAuthFailed, #OErrGRPCAuthFailed, #DRErrGRPCAuthFailed, -, -, #CErrGRPCAuthFailed, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCAuthFailed, rfl⟩ : ∃ e, rErrGRPCAuthFailed = GoInterface.ok e := match rErrGRPCAuthFailed, NErrGRPCAuthFailed with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCAuthFailed : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCAuthFailed : IProp GF) $$ []
@@ -508,7 +508,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCPermissionNotGiven))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPermissionNotGiven ⟨%NErrGRPCPermissionNotGiven, #OErrGRPCPermissionNotGiven, #DRErrGRPCPermissionNotGiven, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPermissionNotGiven ⟨%NErrGRPCPermissionNotGiven, #OErrGRPCPermissionNotGiven, #DRErrGRPCPermissionNotGiven, -, -, #CErrGRPCPermissionNotGiven, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCPermissionNotGiven, rfl⟩ : ∃ e, rErrGRPCPermissionNotGiven = GoInterface.ok e := match rErrGRPCPermissionNotGiven, NErrGRPCPermissionNotGiven with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCPermissionNotGiven : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCPermissionNotGiven : IProp GF) $$ []
@@ -517,7 +517,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCPermissionDenied))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPermissionDenied ⟨%NErrGRPCPermissionDenied, #OErrGRPCPermissionDenied, #DRErrGRPCPermissionDenied, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPermissionDenied ⟨%NErrGRPCPermissionDenied, #OErrGRPCPermissionDenied, #DRErrGRPCPermissionDenied, -, -, #CErrGRPCPermissionDenied, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCPermissionDenied, rfl⟩ : ∃ e, rErrGRPCPermissionDenied = GoInterface.ok e := match rErrGRPCPermissionDenied, NErrGRPCPermissionDenied with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCPermissionDenied : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCPermissionDenied : IProp GF) $$ []
@@ -526,7 +526,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCRoleNotGranted))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleNotGranted ⟨%NErrGRPCRoleNotGranted, #OErrGRPCRoleNotGranted, #DRErrGRPCRoleNotGranted, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCRoleNotGranted ⟨%NErrGRPCRoleNotGranted, #OErrGRPCRoleNotGranted, #DRErrGRPCRoleNotGranted, -, -, #CErrGRPCRoleNotGranted, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCRoleNotGranted, rfl⟩ : ∃ e, rErrGRPCRoleNotGranted = GoInterface.ok e := match rErrGRPCRoleNotGranted, NErrGRPCRoleNotGranted with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCRoleNotGranted : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCRoleNotGranted : IProp GF) $$ []
@@ -535,7 +535,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCPermissionNotGranted))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPermissionNotGranted ⟨%NErrGRPCPermissionNotGranted, #OErrGRPCPermissionNotGranted, #DRErrGRPCPermissionNotGranted, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCPermissionNotGranted ⟨%NErrGRPCPermissionNotGranted, #OErrGRPCPermissionNotGranted, #DRErrGRPCPermissionNotGranted, -, -, #CErrGRPCPermissionNotGranted, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCPermissionNotGranted, rfl⟩ : ∃ e, rErrGRPCPermissionNotGranted = GoInterface.ok e := match rErrGRPCPermissionNotGranted, NErrGRPCPermissionNotGranted with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCPermissionNotGranted : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCPermissionNotGranted : IProp GF) $$ []
@@ -544,7 +544,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCAuthNotEnabled))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCAuthNotEnabled ⟨%NErrGRPCAuthNotEnabled, #OErrGRPCAuthNotEnabled, #DRErrGRPCAuthNotEnabled, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCAuthNotEnabled ⟨%NErrGRPCAuthNotEnabled, #OErrGRPCAuthNotEnabled, #DRErrGRPCAuthNotEnabled, -, -, #CErrGRPCAuthNotEnabled, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCAuthNotEnabled, rfl⟩ : ∃ e, rErrGRPCAuthNotEnabled = GoInterface.ok e := match rErrGRPCAuthNotEnabled, NErrGRPCAuthNotEnabled with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCAuthNotEnabled : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCAuthNotEnabled : IProp GF) $$ []
@@ -553,7 +553,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCInvalidAuthToken))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCInvalidAuthToken ⟨%NErrGRPCInvalidAuthToken, #OErrGRPCInvalidAuthToken, #DRErrGRPCInvalidAuthToken, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCInvalidAuthToken ⟨%NErrGRPCInvalidAuthToken, #OErrGRPCInvalidAuthToken, #DRErrGRPCInvalidAuthToken, -, -, #CErrGRPCInvalidAuthToken, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCInvalidAuthToken, rfl⟩ : ∃ e, rErrGRPCInvalidAuthToken = GoInterface.ok e := match rErrGRPCInvalidAuthToken, NErrGRPCInvalidAuthToken with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCInvalidAuthToken : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCInvalidAuthToken : IProp GF) $$ []
@@ -562,7 +562,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCInvalidAuthMgmt))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCInvalidAuthMgmt ⟨%NErrGRPCInvalidAuthMgmt, #OErrGRPCInvalidAuthMgmt, #DRErrGRPCInvalidAuthMgmt, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCInvalidAuthMgmt ⟨%NErrGRPCInvalidAuthMgmt, #OErrGRPCInvalidAuthMgmt, #DRErrGRPCInvalidAuthMgmt, -, -, #CErrGRPCInvalidAuthMgmt, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCInvalidAuthMgmt, rfl⟩ : ∃ e, rErrGRPCInvalidAuthMgmt = GoInterface.ok e := match rErrGRPCInvalidAuthMgmt, NErrGRPCInvalidAuthMgmt with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCInvalidAuthMgmt : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCInvalidAuthMgmt : IProp GF) $$ []
@@ -571,7 +571,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCAuthOldRevision))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCAuthOldRevision ⟨%NErrGRPCAuthOldRevision, #OErrGRPCAuthOldRevision, #DRErrGRPCAuthOldRevision, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCAuthOldRevision ⟨%NErrGRPCAuthOldRevision, #OErrGRPCAuthOldRevision, #DRErrGRPCAuthOldRevision, -, -, #CErrGRPCAuthOldRevision, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCAuthOldRevision, rfl⟩ : ∃ e, rErrGRPCAuthOldRevision = GoInterface.ok e := match rErrGRPCAuthOldRevision, NErrGRPCAuthOldRevision with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCAuthOldRevision : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCAuthOldRevision : IProp GF) $$ []
@@ -580,7 +580,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCNoLeader))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoLeader ⟨%NErrGRPCNoLeader, #OErrGRPCNoLeader, #DRErrGRPCNoLeader, %TErrGRPCNoLeader, %LErrGRPCNoLeader, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoLeader ⟨%NErrGRPCNoLeader, #OErrGRPCNoLeader, #DRErrGRPCNoLeader, %TErrGRPCNoLeader, %LErrGRPCNoLeader, #CErrGRPCNoLeader, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCNoLeader, rfl⟩ : ∃ e, rErrGRPCNoLeader = GoInterface.ok e := match rErrGRPCNoLeader, NErrGRPCNoLeader with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCNoLeader : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCNoLeader : IProp GF) $$ []
@@ -591,7 +591,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCNotLeader))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNotLeader ⟨%NErrGRPCNotLeader, #OErrGRPCNotLeader, #DRErrGRPCNotLeader, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNotLeader ⟨%NErrGRPCNotLeader, #OErrGRPCNotLeader, #DRErrGRPCNotLeader, -, -, #CErrGRPCNotLeader, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCNotLeader, rfl⟩ : ∃ e, rErrGRPCNotLeader = GoInterface.ok e := match rErrGRPCNotLeader, NErrGRPCNotLeader with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCNotLeader : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCNotLeader : IProp GF) $$ []
@@ -600,7 +600,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCLeaderChanged))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaderChanged ⟨%NErrGRPCLeaderChanged, #OErrGRPCLeaderChanged, #DRErrGRPCLeaderChanged, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaderChanged ⟨%NErrGRPCLeaderChanged, #OErrGRPCLeaderChanged, #DRErrGRPCLeaderChanged, -, -, #CErrGRPCLeaderChanged, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCLeaderChanged, rfl⟩ : ∃ e, rErrGRPCLeaderChanged = GoInterface.ok e := match rErrGRPCLeaderChanged, NErrGRPCLeaderChanged with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCLeaderChanged : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCLeaderChanged : IProp GF) $$ []
@@ -618,7 +618,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCStopped))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCStopped ⟨%NErrGRPCStopped, #OErrGRPCStopped, #DRErrGRPCStopped, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCStopped ⟨%NErrGRPCStopped, #OErrGRPCStopped, #DRErrGRPCStopped, -, -, #CErrGRPCStopped, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCStopped, rfl⟩ : ∃ e, rErrGRPCStopped = GoInterface.ok e := match rErrGRPCStopped, NErrGRPCStopped with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCStopped : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCStopped : IProp GF) $$ []
@@ -627,7 +627,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCTimeout))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeout ⟨%NErrGRPCTimeout, #OErrGRPCTimeout, #DRErrGRPCTimeout, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeout ⟨%NErrGRPCTimeout, #OErrGRPCTimeout, #DRErrGRPCTimeout, -, -, #CErrGRPCTimeout, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCTimeout, rfl⟩ : ∃ e, rErrGRPCTimeout = GoInterface.ok e := match rErrGRPCTimeout, NErrGRPCTimeout with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCTimeout : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCTimeout : IProp GF) $$ []
@@ -636,7 +636,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCTimeoutDueToLeaderFail))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeoutDueToLeaderFail ⟨%NErrGRPCTimeoutDueToLeaderFail, #OErrGRPCTimeoutDueToLeaderFail, #DRErrGRPCTimeoutDueToLeaderFail, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeoutDueToLeaderFail ⟨%NErrGRPCTimeoutDueToLeaderFail, #OErrGRPCTimeoutDueToLeaderFail, #DRErrGRPCTimeoutDueToLeaderFail, -, -, #CErrGRPCTimeoutDueToLeaderFail, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCTimeoutDueToLeaderFail, rfl⟩ : ∃ e, rErrGRPCTimeoutDueToLeaderFail = GoInterface.ok e := match rErrGRPCTimeoutDueToLeaderFail, NErrGRPCTimeoutDueToLeaderFail with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCTimeoutDueToLeaderFail : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCTimeoutDueToLeaderFail : IProp GF) $$ []
@@ -645,7 +645,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCTimeoutDueToConnectionLost))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeoutDueToConnectionLost ⟨%NErrGRPCTimeoutDueToConnectionLost, #OErrGRPCTimeoutDueToConnectionLost, #DRErrGRPCTimeoutDueToConnectionLost, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeoutDueToConnectionLost ⟨%NErrGRPCTimeoutDueToConnectionLost, #OErrGRPCTimeoutDueToConnectionLost, #DRErrGRPCTimeoutDueToConnectionLost, -, -, #CErrGRPCTimeoutDueToConnectionLost, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCTimeoutDueToConnectionLost, rfl⟩ : ∃ e, rErrGRPCTimeoutDueToConnectionLost = GoInterface.ok e := match rErrGRPCTimeoutDueToConnectionLost, NErrGRPCTimeoutDueToConnectionLost with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCTimeoutDueToConnectionLost : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCTimeoutDueToConnectionLost : IProp GF) $$ []
@@ -654,7 +654,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCTimeoutWaitAppliedIndex))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeoutWaitAppliedIndex ⟨%NErrGRPCTimeoutWaitAppliedIndex, #OErrGRPCTimeoutWaitAppliedIndex, #DRErrGRPCTimeoutWaitAppliedIndex, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCTimeoutWaitAppliedIndex ⟨%NErrGRPCTimeoutWaitAppliedIndex, #OErrGRPCTimeoutWaitAppliedIndex, #DRErrGRPCTimeoutWaitAppliedIndex, -, -, #CErrGRPCTimeoutWaitAppliedIndex, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCTimeoutWaitAppliedIndex, rfl⟩ : ∃ e, rErrGRPCTimeoutWaitAppliedIndex = GoInterface.ok e := match rErrGRPCTimeoutWaitAppliedIndex, NErrGRPCTimeoutWaitAppliedIndex with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCTimeoutWaitAppliedIndex : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCTimeoutWaitAppliedIndex : IProp GF) $$ []
@@ -663,7 +663,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCUnhealthy))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUnhealthy ⟨%NErrGRPCUnhealthy, #OErrGRPCUnhealthy, #DRErrGRPCUnhealthy, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCUnhealthy ⟨%NErrGRPCUnhealthy, #OErrGRPCUnhealthy, #DRErrGRPCUnhealthy, -, -, #CErrGRPCUnhealthy, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCUnhealthy, rfl⟩ : ∃ e, rErrGRPCUnhealthy = GoInterface.ok e := match rErrGRPCUnhealthy, NErrGRPCUnhealthy with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCUnhealthy : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCUnhealthy : IProp GF) $$ []
@@ -672,7 +672,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCCorrupt))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCCorrupt ⟨%NErrGRPCCorrupt, #OErrGRPCCorrupt, #DRErrGRPCCorrupt, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCCorrupt ⟨%NErrGRPCCorrupt, #OErrGRPCCorrupt, #DRErrGRPCCorrupt, -, -, #CErrGRPCCorrupt, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCCorrupt, rfl⟩ : ∃ e, rErrGRPCCorrupt = GoInterface.ok e := match rErrGRPCCorrupt, NErrGRPCCorrupt with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCCorrupt : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCCorrupt : IProp GF) $$ []
@@ -691,7 +691,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCBadLeaderTransferee))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCBadLeaderTransferee ⟨%NErrGRPCBadLeaderTransferee, #OErrGRPCBadLeaderTransferee, #DRErrGRPCBadLeaderTransferee, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCBadLeaderTransferee ⟨%NErrGRPCBadLeaderTransferee, #OErrGRPCBadLeaderTransferee, #DRErrGRPCBadLeaderTransferee, -, -, #CErrGRPCBadLeaderTransferee, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCBadLeaderTransferee, rfl⟩ : ∃ e, rErrGRPCBadLeaderTransferee = GoInterface.ok e := match rErrGRPCBadLeaderTransferee, NErrGRPCBadLeaderTransferee with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCBadLeaderTransferee : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCBadLeaderTransferee : IProp GF) $$ []
@@ -700,7 +700,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCWrongDowngradeVersionFormat))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCWrongDowngradeVersionFormat ⟨%NErrGRPCWrongDowngradeVersionFormat, #OErrGRPCWrongDowngradeVersionFormat, #DRErrGRPCWrongDowngradeVersionFormat, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCWrongDowngradeVersionFormat ⟨%NErrGRPCWrongDowngradeVersionFormat, #OErrGRPCWrongDowngradeVersionFormat, #DRErrGRPCWrongDowngradeVersionFormat, -, -, #CErrGRPCWrongDowngradeVersionFormat, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCWrongDowngradeVersionFormat, rfl⟩ : ∃ e, rErrGRPCWrongDowngradeVersionFormat = GoInterface.ok e := match rErrGRPCWrongDowngradeVersionFormat, NErrGRPCWrongDowngradeVersionFormat with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCWrongDowngradeVersionFormat : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCWrongDowngradeVersionFormat : IProp GF) $$ []
@@ -709,7 +709,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCInvalidDowngradeTargetVersion))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCInvalidDowngradeTargetVersion ⟨%NErrGRPCInvalidDowngradeTargetVersion, #OErrGRPCInvalidDowngradeTargetVersion, #DRErrGRPCInvalidDowngradeTargetVersion, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCInvalidDowngradeTargetVersion ⟨%NErrGRPCInvalidDowngradeTargetVersion, #OErrGRPCInvalidDowngradeTargetVersion, #DRErrGRPCInvalidDowngradeTargetVersion, -, -, #CErrGRPCInvalidDowngradeTargetVersion, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCInvalidDowngradeTargetVersion, rfl⟩ : ∃ e, rErrGRPCInvalidDowngradeTargetVersion = GoInterface.ok e := match rErrGRPCInvalidDowngradeTargetVersion, NErrGRPCInvalidDowngradeTargetVersion with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCInvalidDowngradeTargetVersion : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCInvalidDowngradeTargetVersion : IProp GF) $$ []
@@ -718,7 +718,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCClusterVersionUnavailable))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCClusterVersionUnavailable ⟨%NErrGRPCClusterVersionUnavailable, #OErrGRPCClusterVersionUnavailable, #DRErrGRPCClusterVersionUnavailable, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCClusterVersionUnavailable ⟨%NErrGRPCClusterVersionUnavailable, #OErrGRPCClusterVersionUnavailable, #DRErrGRPCClusterVersionUnavailable, -, -, #CErrGRPCClusterVersionUnavailable, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCClusterVersionUnavailable, rfl⟩ : ∃ e, rErrGRPCClusterVersionUnavailable = GoInterface.ok e := match rErrGRPCClusterVersionUnavailable, NErrGRPCClusterVersionUnavailable with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCClusterVersionUnavailable : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCClusterVersionUnavailable : IProp GF) $$ []
@@ -727,7 +727,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCDowngradeInProcess))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCDowngradeInProcess ⟨%NErrGRPCDowngradeInProcess, #OErrGRPCDowngradeInProcess, #DRErrGRPCDowngradeInProcess, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCDowngradeInProcess ⟨%NErrGRPCDowngradeInProcess, #OErrGRPCDowngradeInProcess, #DRErrGRPCDowngradeInProcess, -, -, #CErrGRPCDowngradeInProcess, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCDowngradeInProcess, rfl⟩ : ∃ e, rErrGRPCDowngradeInProcess = GoInterface.ok e := match rErrGRPCDowngradeInProcess, NErrGRPCDowngradeInProcess with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCDowngradeInProcess : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCDowngradeInProcess : IProp GF) $$ []
@@ -736,7 +736,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCNoInflightDowngrade))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoInflightDowngrade ⟨%NErrGRPCNoInflightDowngrade, #OErrGRPCNoInflightDowngrade, #DRErrGRPCNoInflightDowngrade, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoInflightDowngrade ⟨%NErrGRPCNoInflightDowngrade, #OErrGRPCNoInflightDowngrade, #DRErrGRPCNoInflightDowngrade, -, -, #CErrGRPCNoInflightDowngrade, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCNoInflightDowngrade, rfl⟩ : ∃ e, rErrGRPCNoInflightDowngrade = GoInterface.ok e := match rErrGRPCNoInflightDowngrade, NErrGRPCNoInflightDowngrade with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCNoInflightDowngrade : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCNoInflightDowngrade : IProp GF) $$ []
@@ -745,7 +745,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCCanceled))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCCanceled ⟨%NErrGRPCCanceled, #OErrGRPCCanceled, #DRErrGRPCCanceled, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCCanceled ⟨%NErrGRPCCanceled, #OErrGRPCCanceled, #DRErrGRPCCanceled, -, -, #CErrGRPCCanceled, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCCanceled, rfl⟩ : ∃ e, rErrGRPCCanceled = GoInterface.ok e := match rErrGRPCCanceled, NErrGRPCCanceled with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCCanceled : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCCanceled : IProp GF) $$ []
@@ -754,7 +754,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCDeadlineExceeded))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCDeadlineExceeded ⟨%NErrGRPCDeadlineExceeded, #OErrGRPCDeadlineExceeded, #DRErrGRPCDeadlineExceeded, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCDeadlineExceeded ⟨%NErrGRPCDeadlineExceeded, #OErrGRPCDeadlineExceeded, #DRErrGRPCDeadlineExceeded, -, -, #CErrGRPCDeadlineExceeded, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCDeadlineExceeded, rfl⟩ : ∃ e, rErrGRPCDeadlineExceeded = GoInterface.ok e := match rErrGRPCDeadlineExceeded, NErrGRPCDeadlineExceeded with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCDeadlineExceeded : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCDeadlineExceeded : IProp GF) $$ []
@@ -1692,113 +1692,178 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #RMV : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []
   isplitl []
   · iexists eErrGRPCMemberNotFound; iframe HErrGRPCMemberNotFound OErrGRPCMemberNotFound DRErrGRPCMemberNotFound
+    iexists _; iframe CErrGRPCMemberNotFound; ipureintro; decide
   isplitl []
   · iexists eErrGRPCMemberExist; iframe HErrGRPCMemberExist OErrGRPCMemberExist DRErrGRPCMemberExist
+    iexists _; iframe CErrGRPCMemberExist; ipureintro; decide
   isplitl []
   · iexists eErrGRPCPeerURLExist; iframe HErrGRPCPeerURLExist OErrGRPCPeerURLExist DRErrGRPCPeerURLExist
+    iexists _; iframe CErrGRPCPeerURLExist; ipureintro; decide
   isplitl []
   · iexists eErrGRPCMemberNotLearner; iframe HErrGRPCMemberNotLearner OErrGRPCMemberNotLearner DRErrGRPCMemberNotLearner
+    iexists _; iframe CErrGRPCMemberNotLearner; ipureintro; decide
   isplitl []
   · iexists eErrGRPCTooManyLearners; iframe HErrGRPCTooManyLearners OErrGRPCTooManyLearners DRErrGRPCTooManyLearners
+    iexists _; iframe CErrGRPCTooManyLearners; ipureintro; decide
   isplitl []
   · iexists ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #xErrMemberNotEnoughStarted⟩
     iframe HErrMemberNotEnoughStarted
     isplitl []
     · iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc xErrMemberNotEnoughStarted)
+    isplitl []
     · iapply (go_etcd_io.etcd.cache.v3.descIs_etcdError_of _ _ XErrMemberNotEnoughStarted)
+    iexists W32 2
+    isplitl []
+    · ipureintro; decide
+    unfold go_etcd_io.etcd.cache.v3.statusCodeIs
+    iright; ileft
+    iexists ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #xErrMemberNotEnoughStarted⟩
+    ipureintro; exact ⟨rfl, (fun hg => by cases HtyRpc.2.1.symm.trans hg), rfl⟩
   isplitl []
   · iexists eErrGRPCLearnerNotReady; iframe HErrGRPCLearnerNotReady OErrGRPCLearnerNotReady DRErrGRPCLearnerNotReady
+    iexists _; iframe CErrGRPCLearnerNotReady; ipureintro; decide
   isplitl []
   · iexists eErrGRPCCompacted; iframe HErrGRPCCompacted OErrGRPCCompacted DRErrGRPCCompacted
+    iexists _; iframe CErrGRPCCompacted; ipureintro; decide
   isplitl []
   · iexists eErrGRPCFutureRev; iframe HErrGRPCFutureRev OErrGRPCFutureRev DRErrGRPCFutureRev
+    iexists _; iframe CErrGRPCFutureRev; ipureintro; decide
   isplitl []
   · iexists eErrGRPCRequestTooLarge; iframe HErrGRPCRequestTooLarge OErrGRPCRequestTooLarge DRErrGRPCRequestTooLarge
+    iexists _; iframe CErrGRPCRequestTooLarge; ipureintro; decide
   isplitl []
   · iexists eErrGRPCNoSpace; iframe HErrGRPCNoSpace OErrGRPCNoSpace DRErrGRPCNoSpace
+    iexists _; iframe CErrGRPCNoSpace; ipureintro; decide
   isplitl []
   · iexists ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #xErrTooManyRequests⟩
     iframe HErrTooManyRequests
     isplitl []
     · iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc xErrTooManyRequests)
+    isplitl []
     · iapply (go_etcd_io.etcd.cache.v3.descIs_etcdError_of _ _ XErrTooManyRequests)
+    iexists W32 2
+    isplitl []
+    · ipureintro; decide
+    unfold go_etcd_io.etcd.cache.v3.statusCodeIs
+    iright; ileft
+    iexists ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #xErrTooManyRequests⟩
+    ipureintro; exact ⟨rfl, (fun hg => by cases HtyRpc.2.1.symm.trans hg), rfl⟩
   isplitl []
   · iexists eErrGRPCNoLeader; iframe HErrGRPCNoLeader OErrGRPCNoLeader DRErrGRPCNoLeader
+    iexists _; iframe CErrGRPCNoLeader; ipureintro; decide
   isplitl []
   · iexists eErrGRPCNotLeader; iframe HErrGRPCNotLeader OErrGRPCNotLeader DRErrGRPCNotLeader
+    iexists _; iframe CErrGRPCNotLeader; ipureintro; decide
   isplitl []
   · iexists eErrGRPCLeaderChanged; iframe HErrGRPCLeaderChanged OErrGRPCLeaderChanged DRErrGRPCLeaderChanged
+    iexists _; iframe CErrGRPCLeaderChanged; ipureintro; decide
   isplitl []
   · iexists eErrGRPCCanceled; iframe HErrGRPCCanceled OErrGRPCCanceled DRErrGRPCCanceled
+    iexists _; iframe CErrGRPCCanceled; ipureintro; decide
   isplitl []
   · iexists eErrGRPCStopped; iframe HErrGRPCStopped OErrGRPCStopped DRErrGRPCStopped
+    iexists _; iframe CErrGRPCStopped; ipureintro; decide
   isplitl []
   · iexists eErrGRPCTimeout; iframe HErrGRPCTimeout OErrGRPCTimeout DRErrGRPCTimeout
+    iexists _; iframe CErrGRPCTimeout; ipureintro; decide
   isplitl []
   · iexists eErrGRPCTimeoutDueToLeaderFail; iframe HErrGRPCTimeoutDueToLeaderFail OErrGRPCTimeoutDueToLeaderFail DRErrGRPCTimeoutDueToLeaderFail
+    iexists _; iframe CErrGRPCTimeoutDueToLeaderFail; ipureintro; decide
   isplitl []
   · iexists eErrGRPCTimeoutDueToConnectionLost; iframe HErrGRPCTimeoutDueToConnectionLost OErrGRPCTimeoutDueToConnectionLost DRErrGRPCTimeoutDueToConnectionLost
+    iexists _; iframe CErrGRPCTimeoutDueToConnectionLost; ipureintro; decide
   isplitl []
   · iexists eErrGRPCTimeoutWaitAppliedIndex; iframe HErrGRPCTimeoutWaitAppliedIndex OErrGRPCTimeoutWaitAppliedIndex DRErrGRPCTimeoutWaitAppliedIndex
+    iexists _; iframe CErrGRPCTimeoutWaitAppliedIndex; ipureintro; decide
   isplitl []
   · iexists eErrGRPCUnhealthy; iframe HErrGRPCUnhealthy OErrGRPCUnhealthy DRErrGRPCUnhealthy
+    iexists _; iframe CErrGRPCUnhealthy; ipureintro; decide
   isplitl []
   · iexists eErrGRPCKeyNotFound; iframe HErrGRPCKeyNotFound OErrGRPCKeyNotFound DRErrGRPCKeyNotFound
+    iexists _; iframe CErrGRPCKeyNotFound; ipureintro; decide
   isplitl []
   · iexists eErrGRPCCorrupt; iframe HErrGRPCCorrupt OErrGRPCCorrupt DRErrGRPCCorrupt
+    iexists _; iframe CErrGRPCCorrupt; ipureintro; decide
   isplitl []
   · iexists eErrGRPCBadLeaderTransferee; iframe HErrGRPCBadLeaderTransferee OErrGRPCBadLeaderTransferee DRErrGRPCBadLeaderTransferee
+    iexists _; iframe CErrGRPCBadLeaderTransferee; ipureintro; decide
   isplitl []
   · iexists eErrGRPCClusterVersionUnavailable; iframe HErrGRPCClusterVersionUnavailable OErrGRPCClusterVersionUnavailable DRErrGRPCClusterVersionUnavailable
+    iexists _; iframe CErrGRPCClusterVersionUnavailable; ipureintro; decide
   isplitl []
   · iexists eErrGRPCWrongDowngradeVersionFormat; iframe HErrGRPCWrongDowngradeVersionFormat OErrGRPCWrongDowngradeVersionFormat DRErrGRPCWrongDowngradeVersionFormat
+    iexists _; iframe CErrGRPCWrongDowngradeVersionFormat; ipureintro; decide
   isplitl []
   · iexists eErrGRPCInvalidDowngradeTargetVersion; iframe HErrGRPCInvalidDowngradeTargetVersion OErrGRPCInvalidDowngradeTargetVersion DRErrGRPCInvalidDowngradeTargetVersion
+    iexists _; iframe CErrGRPCInvalidDowngradeTargetVersion; ipureintro; decide
   isplitl []
   · iexists eErrGRPCDowngradeInProcess; iframe HErrGRPCDowngradeInProcess OErrGRPCDowngradeInProcess DRErrGRPCDowngradeInProcess
+    iexists _; iframe CErrGRPCDowngradeInProcess; ipureintro; decide
   isplitl []
   · iexists eErrGRPCNoInflightDowngrade; iframe HErrGRPCNoInflightDowngrade OErrGRPCNoInflightDowngrade DRErrGRPCNoInflightDowngrade
+    iexists _; iframe CErrGRPCNoInflightDowngrade; ipureintro; decide
   isplitl []
   · iexists eErrGRPCLeaseNotFound; iframe HErrGRPCLeaseNotFound OErrGRPCLeaseNotFound DRErrGRPCLeaseNotFound
+    iexists _; iframe CErrGRPCLeaseNotFound; ipureintro; decide
   isplitl []
   · iexists eErrGRPCLeaseExist; iframe HErrGRPCLeaseExist OErrGRPCLeaseExist DRErrGRPCLeaseExist
+    iexists _; iframe CErrGRPCLeaseExist; ipureintro; decide
   isplitl []
   · iexists eErrGRPCLeaseTTLTooLarge; iframe HErrGRPCLeaseTTLTooLarge OErrGRPCLeaseTTLTooLarge DRErrGRPCLeaseTTLTooLarge
+    iexists _; iframe CErrGRPCLeaseTTLTooLarge; ipureintro; decide
   isplitl []
   · iexists eErrGRPCRootUserNotExist; iframe HErrGRPCRootUserNotExist OErrGRPCRootUserNotExist DRErrGRPCRootUserNotExist
+    iexists _; iframe CErrGRPCRootUserNotExist; ipureintro; decide
   isplitl []
   · iexists eErrGRPCRootRoleNotExist; iframe HErrGRPCRootRoleNotExist OErrGRPCRootRoleNotExist DRErrGRPCRootRoleNotExist
+    iexists _; iframe CErrGRPCRootRoleNotExist; ipureintro; decide
   isplitl []
   · iexists eErrGRPCUserAlreadyExist; iframe HErrGRPCUserAlreadyExist OErrGRPCUserAlreadyExist DRErrGRPCUserAlreadyExist
+    iexists _; iframe CErrGRPCUserAlreadyExist; ipureintro; decide
   isplitl []
   · iexists eErrGRPCUserEmpty; iframe HErrGRPCUserEmpty OErrGRPCUserEmpty DRErrGRPCUserEmpty
+    iexists _; iframe CErrGRPCUserEmpty; ipureintro; decide
   isplitl []
   · iexists eErrGRPCUserNotFound; iframe HErrGRPCUserNotFound OErrGRPCUserNotFound DRErrGRPCUserNotFound
+    iexists _; iframe CErrGRPCUserNotFound; ipureintro; decide
   isplitl []
   · iexists eErrGRPCRoleAlreadyExist; iframe HErrGRPCRoleAlreadyExist OErrGRPCRoleAlreadyExist DRErrGRPCRoleAlreadyExist
+    iexists _; iframe CErrGRPCRoleAlreadyExist; ipureintro; decide
   isplitl []
   · iexists eErrGRPCRoleNotFound; iframe HErrGRPCRoleNotFound OErrGRPCRoleNotFound DRErrGRPCRoleNotFound
+    iexists _; iframe CErrGRPCRoleNotFound; ipureintro; decide
   isplitl []
   · iexists eErrGRPCRoleEmpty; iframe HErrGRPCRoleEmpty OErrGRPCRoleEmpty DRErrGRPCRoleEmpty
+    iexists _; iframe CErrGRPCRoleEmpty; ipureintro; decide
   isplitl []
   · iexists eErrGRPCAuthFailed; iframe HErrGRPCAuthFailed OErrGRPCAuthFailed DRErrGRPCAuthFailed
+    iexists _; iframe CErrGRPCAuthFailed; ipureintro; decide
   isplitl []
   · iexists eErrGRPCPermissionNotGiven; iframe HErrGRPCPermissionNotGiven OErrGRPCPermissionNotGiven DRErrGRPCPermissionNotGiven
+    iexists _; iframe CErrGRPCPermissionNotGiven; ipureintro; decide
   isplitl []
   · iexists eErrGRPCPermissionDenied; iframe HErrGRPCPermissionDenied OErrGRPCPermissionDenied DRErrGRPCPermissionDenied
+    iexists _; iframe CErrGRPCPermissionDenied; ipureintro; decide
   isplitl []
   · iexists eErrGRPCRoleNotGranted; iframe HErrGRPCRoleNotGranted OErrGRPCRoleNotGranted DRErrGRPCRoleNotGranted
+    iexists _; iframe CErrGRPCRoleNotGranted; ipureintro; decide
   isplitl []
   · iexists eErrGRPCPermissionNotGranted; iframe HErrGRPCPermissionNotGranted OErrGRPCPermissionNotGranted DRErrGRPCPermissionNotGranted
+    iexists _; iframe CErrGRPCPermissionNotGranted; ipureintro; decide
   isplitl []
   · iexists eErrGRPCAuthNotEnabled; iframe HErrGRPCAuthNotEnabled OErrGRPCAuthNotEnabled DRErrGRPCAuthNotEnabled
+    iexists _; iframe CErrGRPCAuthNotEnabled; ipureintro; decide
   isplitl []
   · iexists eErrGRPCInvalidAuthToken; iframe HErrGRPCInvalidAuthToken OErrGRPCInvalidAuthToken DRErrGRPCInvalidAuthToken
+    iexists _; iframe CErrGRPCInvalidAuthToken; ipureintro; decide
   isplitl []
   · iexists eErrGRPCInvalidAuthMgmt; iframe HErrGRPCInvalidAuthMgmt OErrGRPCInvalidAuthMgmt DRErrGRPCInvalidAuthMgmt
+    iexists _; iframe CErrGRPCInvalidAuthMgmt; ipureintro; decide
   isplitl []
   · iexists eErrGRPCAuthOldRevision; iframe HErrGRPCAuthOldRevision OErrGRPCAuthOldRevision DRErrGRPCAuthOldRevision
+    iexists _; iframe CErrGRPCAuthOldRevision; ipureintro; decide
   · iexists eErrGRPCDeadlineExceeded; iframe HErrGRPCDeadlineExceeded OErrGRPCDeadlineExceeded DRErrGRPCDeadlineExceeded
+    iexists _; iframe CErrGRPCDeadlineExceeded; ipureintro; decide
   iframe Hown
   imodintro
   isplitr

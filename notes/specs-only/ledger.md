@@ -45,6 +45,18 @@ One entry per defect, newest first, in this format:
   fraction. On formats, on `FileMode`s and on the fractions the spec claims less. In two ways it claims more, which the proof covers: a
   `[]byte` may be lent too, and a lent slice comes back with the same contents (before: some contents). The axiom `fmt.ErrorfStrs.wp_proof` becomes a theorem over Perennial's `fmt.wp_Errorf_bytes`.
 - **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+## 2026-12-23: the transaction's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** The axiom `txnRequestStringer.String.implOk`; `NewLoggableTxnRequest.spec`; `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`.
+- **Defect.** False of Go: none asked that the request's unknown fields be well formed, and prototext's `marshalUnknown` panics on malformed
+  ones, in a compare, an operation, or a range or delete inside one, at any nesting.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests. gRPC's decoder refuses such a request, so no client reaches this.
+- **Change.** One premise more in each: `∃ rc, EtcdPb.txnReqRoC r rc` (`ufWire` at every level). `EtcdServer.Txn` gives it from
+  `txnReqFrozen`, which its spec takes since landing B1 (#91); its spec and everything above it are unchanged.
+- **Not in the change.** `RangeRequest.String.implOk` stays false: `EtcdServer.Range`'s spec has no such premise, and adding it changes eight exported
+  theorems (branch `p2-as-strfix/2026-12-22`, awaiting Upamanyu's answer).
+- **Decision.** Approved by coordinator-E (#102, 8003388412): `txnRequestStringer.String.implOk` 12866005414093814514 -> 11947497170324450542, the only row that
+  moves.
 
 ## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
 
@@ -67197,3 +67209,73 @@ consistent index and term (1,1) and published WAL. The rule permits an
 error return. It still takes the same checksum implementation contracts
 as saveDB and a complete input image. It does not prove that a client EOF
 identifies a complete stream, or cover restart or crashes during restore.
+
+### 2026-12-23, #102 item 2, comparison after the full restore
+
+RestoreDownloadedLinked uses the receiver's savedAt file and the
+server's completed resource for the same response list. It applies
+the translated Restore method to the published path. On success the
+exact Key history matches, and the input and output satisfy the same
+MVCC log, compaction revision and unfinished-compaction flag. The theorem still
+needs the transport to connect those two lists at a successful EOF.
+
+### 2026-12-23, #102 item 2, Snapshot under the gRPC thread budget
+
+The handler keeps the upper levels of the caller's thread token available.
+The backend transfers level 0 to the snapshot's read transaction. At fork
+the caller takes level 0 from the new token. The writer holds the remaining
+levels and recovers the transaction's level 0 at Close. The measured Size
+and WriteTo proofs allow the extra resource to vary, with the original
+thread resource as the default. The existing backend Snapshot and Close
+contracts still follow.
+
+On an error the handler preserves evidence of an empty response list,
+a nonzero status, or the actual entry found during error conversion.
+Merely having an error interface does not exclude an OK status. These
+proofs do not assume a new transport contract.
+
+### 2026-12-23, #102 item 2, reader slots and registration
+
+SnapshotSlotsLinked builds the bounded read pool for a single backend
+epoch from the backend's reader stock, open shares and a fraction of
+the current backend key. It leaves the existing backend reader pool
+available. This construction reserves its shares for the epoch and
+does not support reclaiming them to close or replace the backend.
+The authorization check takes just E.RD. The registration proof keeps
+the actual stream interceptors for use by additional handlers on the
+same address. wp_Serve_maintenance_with requires a proof of every
+entry on the requested table at that registration. The existing Serve
+proof specializes it to the original table with the same Range floor.
+
+### 2026-12-23, #102 item 2, one-member restore input
+
+SingleVoterLinked derives the two enumerations used by restore from
+either a covered one-voter log or a one-member recovery image for the
+same projected database. This proof needs coverage after bootstrap.
+A fixed voter set alone does not imply that the member is on disk.
+The Snapshot RPC still needs evidence about those projected buckets
+at its own commit point to use these lemmas unconditionally.
+
+### 2026-12-23, #102 item 2, Snapshot package initialization
+
+The generated descriptor proof retains the non-client-streaming flag
+for Maintenance. The generated status error proofs keep a nonzero
+gRPC code for each value in the error map. ErrMapInit proves the same
+property for every lookup in the initialized map. The server can now
+exclude an OK code when the handler uses a mapped error. The three
+stronger premises were approved in #102 comment 7997257997. There is
+no new transport rule in this change.
+
+### 2026-12-23, #102 item 2, completion of an opted-in gRPC stream
+
+The completion rule applies after a successful receive on the same
+attempt. It covers the whole intercepted run. A replay ending in EOF
+before the first response still carries no completion. After a send,
+an error branch must supply a nonzero status. Before a send it can
+return the empty sender share instead. Ordinary registrations keep
+their existing contracts.
+
+The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
+E approved the rule and amendment in #102 comments 7995416821 and
+7995957369. Frans deferred this review to E in 7998074953. No
+workload or Go model changed.

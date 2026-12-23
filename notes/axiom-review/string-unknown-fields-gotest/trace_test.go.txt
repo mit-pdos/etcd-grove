@@ -1,0 +1,29 @@
+package tracetest
+
+import (
+	"flag"
+	"testing"
+	"time"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"k8s.io/klog/v2"
+	"k8s.io/utils/trace"
+)
+
+type p struct{}
+
+func (p) String() string { panic("boom") }
+
+// fmt recovers a panicking String, so no field value makes LogIfLong panic this way.
+func TestLogIfLong(t *testing.T) {
+	fs := flag.NewFlagSet("klog", flag.PanicOnError)
+	klog.InitFlags(fs)
+	fs.Set("v", "4")
+	r := &pb.RangeRequest{Key: []byte("k")}
+	r.ProtoReflect().SetUnknown([]byte{0x80})
+	tr := trace.New("t", trace.Field{Key: "r", Value: r}, trace.Field{Key: "p", Value: p{}}, trace.Field{Key: "nil", Value: nil})
+	tr.Step("s", trace.Field{Key: "r", Value: r})
+	time.Sleep(2 * time.Millisecond)
+	tr.LogIfLong(time.Millisecond)
+	new(trace.Trace).LogIfLong(0)
+}
