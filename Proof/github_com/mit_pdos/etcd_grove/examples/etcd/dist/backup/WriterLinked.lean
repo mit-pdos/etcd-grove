@@ -109,8 +109,10 @@ theorem snapshotAddrAt_caller [GoGlobalContext] [GoLocalContext] [go.Semantics]
   ipureintro
   exact fun h => absurd h Bool.false_ne_true
 
-/-- A concurrent generated PutGet client exercises the same server that
-takes the snapshot. The two stable clients start on separate disks. -/
+/-- One voter, auth off, explicit streaming checksum bindings. The generated
+PutGet client uses the same server that takes the snapshot. The two stable
+clients start on separate disks. A successful restore preserves the downloaded
+history. There is no guarantee of completion or freshness relative to PutGet. -/
 theorem etcd_robust_backup_putget [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [backup.Assumptions]
     [client.Assumptions]

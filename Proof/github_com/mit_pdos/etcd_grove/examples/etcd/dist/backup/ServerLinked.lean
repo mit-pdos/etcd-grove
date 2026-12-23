@@ -112,8 +112,9 @@ theorem robust_of_snapshot_boot [GoGlobalContext] [lctx : GoLocalContext] [sem :
     iapply Hfirst $$ %L %σ %hL %hth %Hσ Hfs Hgs
   · iexact Hshares
 
-/-- The sole member can crash and restart during backup. The client uses its own
-stable disk. This safety theorem gives no guarantee of completion or freshness. -/
+/-- One voter, auth off, explicit streaming checksum bindings. The member
+can crash and restart during backup. The client uses its own stable disk.
+Completion and freshness relative to the last write are outside this result. -/
 theorem etcd_robust_backup [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [backup.Assumptions]
     [FuncUnfold _root_.Perennial.crypto.sha256.New [] newImpl]
