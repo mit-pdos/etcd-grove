@@ -100,6 +100,90 @@ theorem backend.snapshot.WriteTo.wp_proof
   iexists tx, γd
   iframe Ha Hg Hl Hle
 
+/-- Carry a transaction measurement through all writes, including a failed write. -/
+private theorem writer_frame (w : GoInterfaceOk) (size : Nat)
+    (Wr : Bool → List w8 → IProp GF) (B : List w8 → List w8 → IProp GF)
+    (ok : List w8 → Prop) (P : IProp GF) :
+    io.writerOkLeIf w size Wr B http.errStrOk ok ⊢
+      io.writerOkLeIf w size (fun c bs => iprop(Wr c bs ∗ P))
+        (fun out xs => iprop(B out xs ∗ P)) http.errStrOk ok := by
+  unfold io.writerOkLeIf
+  iintro #Hw !> %p %dq %chunk %bs %c %h %Φ !> ⟨Hp, HWr, HP⟩ HΦ
+  iapply Hw $$ %p %dq %chunk %bs %c %h [Hp HWr]
+  · iframe Hp HWr
+  inext
+  iintro %n %err ⟨Hp, Hr⟩
+  iapply HΦ
+  try dsimp only
+  iframe Hp
+  icases Hr with (⟨%hs, HWr⟩ | ⟨%hne, Hfmt, HE, Hr⟩)
+  · ileft; iframe HWr HP %hs
+  iright
+  iframe Hfmt HE %hne
+  icases Hr with (⟨%hlt, HB⟩ | ⟨%heq, HWr⟩)
+  · ileft; iframe HB HP %hlt
+  iright; iframe HWr HP %heq
+
+/-- The reserved size is fixed before forking. Use it once when the writer sees
+the first offer, then again to recover the exact length on return. -/
+theorem backend.snapshot.WriteTo.wp_proofExact
+    (hWT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      bbolt.Tx.WriteTo.specExact (GF := GF) (hG := hG)) :
+    backend.snapshot.WriteTo.specExact (GF := GF) (hG := hG) := by
+  intro sp D γ q T size w Wr B hw
+  wp_start as ⟨Hs, #Hw, HW⟩
+  iunfold measuredShare at Hs
+  icases Hs with ⟨%tx, %γd, #Ha, Hg, Hl, Hm, #Hle⟩
+  ihave #Ha' := Ha
+  iunfold snapAt at Ha'
+  icases Ha' with ⟨%sc, %dc, %γsc, %γdc, #Htx, -, -, -, -, -⟩
+  wp_auto
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · simp only [txLive, onFs_none hfs]
+    iexfalso; iexact Hl
+  · have hs := (txLive_split_half (GF := GF) tx γd q (bbolt.TxView.ro D)).2
+    simp only [txLive, onFs_some hfs] at hs ⊢
+    let M := bbolt.Tx.Size.specExact.measured tx size
+      (bbolt.boltTx (GF := GF) tx γd q.half (bbolt.TxView.ro D))
+    wp_apply (hWT tx γd q.half D w (fun c bs => iprop(Wr c bs ∗ M))
+        (fun out xs => iprop(B out xs ∗ M)) false [] T hw)
+      $$ [$Hl $Hle Hm HW] as %n %err ⟨%s, Hs, Hr⟩
+    · iintro %s %P %_ Hs
+      icases bbolt.Tx.Size.specExact.measured.agree_keep tx s size _ _ $$ [$Hs $Hm] with
+        ⟨Hs, Hm, %he⟩
+      subst s
+      ihave HP := bbolt.Tx.Size.specExact.measured.release tx size P $$ Hs
+      simp only [List.length_nil, Nat.zero_add, List.drop_zero, M]
+      iframe HP HW Hm
+      simp only [backend.boltImage, backend.boltImageLe]
+      iapply writer_frame w size Wr B _ M $$ Hw
+    simp only [List.nil_append, List.length_nil, Nat.zero_add]
+    ihave ⟨Hm, Hr⟩ : (M ∗
+        ((∃ bs : List w8, Wr true bs ∗
+          ⌜err = GoInterface.nil ∧ boltImage bs D ∧ boltImageLe bs T ∧ bs.length = s⌝) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗
+          ((∃ bs : List w8, Wr true bs ∗ ⌜bs.length < s⌝) ∨
+           (∃ out xs : List w8, B out xs ∗ ⌜out.length + xs.length ≤ s⌝)))) : IProp GF) $$ [Hr]
+    · icases Hr with (⟨%bs, ⟨HW, Hm⟩, %h⟩ | ⟨%hne, HE, Hr⟩)
+      · iframe Hm; ileft; iexists bs
+        iframe HW
+        ipureintro; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+      icases Hr with (⟨%bs, ⟨HW, Hm⟩, %hlt⟩ | ⟨%out, %xs, ⟨HB, Hm⟩, %hle⟩)
+      · iframe Hm; iright; iframe HE %hne
+        ileft; iexists bs; iframe HW %hlt
+      · iframe Hm; iright; iframe HE %hne
+        iright; iexists out, xs; iframe HB %hle
+    icases bbolt.Tx.Size.specExact.measured.agree tx s size _ _ $$ [$Hs $Hm] with
+      ⟨Hl, Hm, %he⟩
+    subst s
+    iapply HΦ
+    iframe Hr
+    unfold snapOpenLe
+    iexists tx, γd
+    simp only [txLive, onFs_some hfs]
+    iframe Ha Hg Hle
+    iapply hs; iframe Hl Hm
+
 end proof
 
 end EtcdGrove
