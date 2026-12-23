@@ -38,7 +38,7 @@ public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PerTypeStr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeWatch
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeRangeStream
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeSnapshotLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotModels
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvStatusMsg
 
 @[expose] public section
