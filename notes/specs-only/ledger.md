@@ -66309,6 +66309,62 @@ without reaching the handler's success path.
   `etc/send-check.py`.
 - **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.
 
+### 2026-12-23, #102 item 1, proxy transaction conversion
+
+The three proxy converters used the server apply predicates. Those ask for
+a put size-cache invariant, a key length bound and a nil or nonempty range
+end. The proxy reads the request fields and uses the length of the range
+end. It neither sizes the put nor examines the slice pointer. Use the
+existing client field views `putReqAt`, `rangeReqAt` and `deleteReqAt` so
+a frozen protobuf request supplies exactly the inputs the converters need.
+These are local proved specs. The client and server specs are unchanged.
+
+The proxy visits both branches recursively and calls `FromCompare` before
+`OpTxn` clones the comparisons again. Use `compareFrozenAt` for this
+first clone and `opTAtC false` for the result. The induction index counts
+available levels of nested transactions. It imposes no fixed depth limit.
+
+The linked result `wp_TxnRequestToOp_frozen` uses the decoder's depth and
+requires a populated oneof and a valid comparison with no unknown fields
+at each occurrence. The field views use the same later credits as the
+client's transaction model. `wp_TxnRequestToOp_do` additionally supplies
+`opFullAt` and `client.opTxnIs` for the current-revision fragment with
+canonical sort orders and supported ignore flags. The caller still owes
+the commit update and the client connection.
+
+### 2026-12-23, #102 item 2, the measured snapshot pipe
+
+A reader can stop at the advertised size before the final Write returns.
+Waiting for a clean EOF to certify the bytes would miss this case. Use
+`io.PipeExact` to prove the reader's prefix guarantee at each copy, before
+the acknowledgement. The writer lends the slice over wrCh and gets it
+back over rdCh. A reader that calls Size deposits its open share before
+reading or closing. The first acknowledgement or observation of done
+lets the writer take that share once. The writer needs it to close the
+snapshot before closing the pipe.
+
+The linked constructor, read, write and close proofs use Go's translated
+pipe bodies. They leave the older general-purpose pipe specification
+unchanged. `backend.SnapshotPipe` connects them to Size, WriteTo and
+ReadFull. The buffer premise is at most 32 KiB, matching the constant
+in maintenance.go. A short transfer or an early close need not deliver
+an image. The guarantee is conditional on the bytes reaching the measured
+size, even if the writer later reports an error.
+
+### 2026-12-23, #102 item 4, constructing Lock and Election services
+
+The new specs for `NewLockServer` and `NewElectionServer` keep the client
+address in the returned interface. The proofs dispatch Lock, Unlock,
+Campaign, Resign, Leader and Proclaim through those interfaces with the
+existing method preconditions. Both services use the same client fields.
+
+Given the lease contract, `electionClientOk_of_new` obtains the context,
+logger and concrete KV and Watcher addresses from the network client's
+constructor result. It leaves the caller to prove the KV, transaction,
+delete and range watch contracts for every prefix on those objects.
+The service constructors alone do not establish these contracts.
+The session and authentication requirements stay unchanged.
+
 ### 2026-12-22, `grpc.ClientConn.NewStream` and `Invoke` cover connections on which grpc panics
 
 - **Spec and defect.** The connection predicate `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`), a premise of both
