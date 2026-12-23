@@ -16,6 +16,93 @@ noncomputable section
 
 namespace google_golang_org.grpc
 
+/-- SetSendCompressor sets a compressor for outbound messages from the server.
+    It must not be called after any event that causes headers to be sent
+    (see ServerStream.SetHeader for the complete list). Provided compressor is
+    used when below conditions are met:
+
+      - compressor is registered via encoding.RegisterCompressor
+      - compressor name must exist in the client advertised compressor names
+        sent in grpc-accept-encoding header. Use ClientSupportedCompressors to
+        get client supported compressor names.
+
+    The context provided must be the context passed to the server's handler.
+    It must be noted that compressor name encoding.Identity disables the
+    outbound compression.
+    By default, server messages will be sent using the same compressor with
+    which request messages were sent.
+
+    It is not safe to call SetSendCompressor concurrently with SendHeader and
+    SendMsg.
+
+    # Experimental
+
+    Notice: This function is EXPERIMENTAL and may be changed or removed in a
+    later release.
+
+    go: server.go:1601:6 -/
+noncomputable def SetSendCompressor.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ctx"
+  (Lam "name"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType serverTransportStream.ty)))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (FuncResolve ServerTransportStreamFromContext []))) (Val #())) (Var "$a0"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "stream" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType serverTransportStream.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType serverTransportStream.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType serverTransportStream.ty) go!"SetSendCompress"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "stream"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType serverTransportStream.ty) go!"ClientAdvertisedCompressors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "stream"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve validateSendCompressor []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"unable to set send compressor: %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType serverTransportStream.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverTransportStream.ty)))) (Var "stream")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType serverTransportStream.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Let "$a0" (Val #(go!"failed to fetch the stream from the given context"))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType serverTransportStream.ty)))) (Pair (Var "stream") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- ClientSupportedCompressors returns compressor names advertised by the client
     via grpc-accept-encoding header.
 
@@ -119,7 +206,7 @@ noncomputable def SetTrailer.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore ServerTransportStream.ty))) (Pair (Var "stream") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.metadata.MD.ty) go!"Len"))) (Var "md")) (Val #())) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.metadata.MD.ty go!"Len"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.metadata.MD.ty))) (Var "md"))) (Val #())) (Val #(W64 0)))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
