@@ -205,9 +205,10 @@ store__pagedChunks: store__getList store__listReadError
 store__GetList: reflect_KindCompare store__prepareKey store__pagedChunks store__appendChunk store__finalizeList store__validateMinimumResourceVersion shouldStream getNewItemFunc ValidateListOptions PrepareContinueToken EnforcePtr reflect_Value__Kind reflect_Value__Len RecordStorageListMetrics RecordListLatency tracing_Start Span__End attribute_String attribute_Int GetAuditIDTruncated
 #
 # (k8s 7f-5a-P step 7) the watcher's producer, `watcher.go`: startWatching and sync/syncPaginated with
-# their callees. The trust boundary (approved: T5-d `wait.Jitter`, T5-f the metrics recorders and the
+# their callees. The trust boundary (approved: T5-f the metrics recorders and the
 # pointer `String`, klog's restricted `Warningf`, T5-g `Verbose.InfoS`, E1 `Status.Code`, AsLeafTy)
-Jitter:
+# (#102, 2026-12-23) `Jitter`: proved over its body, from `math/rand`'s `Float64` (an axiom's theorem)
+Jitter: =EtcdGrove.rand.Float64.wp_proof
 v2_Warningf:
 Verbose__InfoS:
 RecordEtcdEvent:
