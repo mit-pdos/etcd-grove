@@ -8,6 +8,8 @@ public import Proof.go_etcd_io.etcd.client.v3.snapshot.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Base
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
+public import Proof.go_etcd_io.raft.v3.Base
 
 @[expose] public section
 

@@ -77,7 +77,7 @@ theorem trim_open (γ : BNames) (b : Loc) (D : Data) :
       isBackendS γ trimP iprop(True) iprop(True) iprop(True) iprop(True) b ∗
       isStopChans γ trimP iprop(True) iprop(True) b ∗ bOpen γ 1 ∗ wbTok γ ∗
       ownToks γ.wb (wbInit - 1) ∗ rbOwn γ D ∗
-      bViewC γ 1 (vData trimP (D, ⟨∅, W64 0⟩)) true := by
+      bViewC γ 1 (vData trimP (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil := by
   iintro Hnew
   ihave H := newPost_of_K γ trimP trimUnit trimUnit b D $$ Hnew
   ihave Hpost := newPost_named γ trimP trimUnit trimUnit b D $$ H
@@ -86,7 +86,7 @@ theorem trim_open (γ : BNames) (b : Loc) (D : Data) :
   isimp only [trimP_data] at HnRB
   icases (ownToks_add 1 (wbInit - 1) γ.wb).1 $$ [HnWb] with ⟨Hrest, H1⟩
   · rw [show wbInit - 1 + 1 = wbInit by decide]; iexact HnWb
-  iframe Hbe HnB HnSC HnOpen HnV HnRB Hrest
+  iframe Hbe HnB HnSC HnOpen HnV HnRB Hrest HnH
   iapply (wbTok_toks γ).2 $$ H1
 
 end Perennial.EtcdGrove.restore

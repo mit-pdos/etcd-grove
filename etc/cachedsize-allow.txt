@@ -1250,3 +1250,8 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppen
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbAppendErr 1
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrOk.lean PbMarshalErrOk 1
 spec Proof/google_golang_org/protobuf/proto/PbMarshalErrWp.lean wp_modelMarshalErr_pb 1
+# #102 item 2. The restore caller owns both scalar fields throughout
+# Size(false) and Append(true). Metadata has no nested cache to read.
+# Both generated bodies are proved on these same two unchanged cells.
+spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelSize.wp_proofRestore 1
+spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelAppend.wp_proofRestore 1
