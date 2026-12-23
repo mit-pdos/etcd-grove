@@ -87,7 +87,7 @@ theorem wp_RangeRequestToOp : RangeRequestToOp.spec (GF := GF) (hG := hG) :=
     WithKeysOnly.wp_proof WithSerializable.wp_proof client.v3.wp_NewOp
 
 theorem kvProxy.wp_Range : kvProxy.Range.spec (GF := GF) (hG := hG) :=
-  kvProxy.Range.wp_proof wp_RangeRequestToOp OpResponse.Get.wp_proof cache.wp_cloneRange
+  kvProxy.Range.wp_proof wp_RangeRequestToOp OpResponse.Get.wp_proof cache.Clone.wp_proofRange
 
 theorem wp_TxnRequestToOp (n : Nat) : TxnRequestToOp.spec (GF := GF) (hG := hG) n :=
   TxnRequestToOp.wp_proof (FromCompare.wp_proof client.v3.wp_cloneCompare)

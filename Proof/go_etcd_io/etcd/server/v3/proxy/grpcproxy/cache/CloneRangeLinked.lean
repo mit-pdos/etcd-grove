@@ -18,7 +18,7 @@ variable [etcdserverpb.Assumptions] [models_lab.pbcodec.Assumptions]
 
 set_option goose.wp.extras true
 
-private theorem cache.cloneRangeModel (l : Loc) (c : RangeReqC) :
+private theorem cache.RangeRequest.PbModelClone.wp_proofProxy (l : Loc) (c : RangeReqC) :
     {{ rangeReqRoC (GF := GF) l c }}
       (App (Val (l @!! go.GoType.PointerType etcdserverpb.RangeRequest.ty @!! go!"PbModelClone")) (Val #()))
     {{ (l' : Loc), RET #(interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l');
@@ -63,7 +63,7 @@ private theorem cache.cloneRangeModel (l : Loc) (c : RangeReqC) :
   ipureintro
   exact hs
 
-theorem cache.wp_cloneRange : cache.cloneRange.spec (GF := GF) := by
+theorem cache.Clone.wp_proofRange : cache.cloneRange.spec (GF := GF) := by
   intro q r
   obtain ⟨hty, htyM, -⟩ := pbRangeReqC_codecOk_linked (GF := GF)
   wp_start as #Hro
@@ -71,7 +71,7 @@ theorem cache.wp_cloneRange : cache.cloneRange.spec (GF := GF) := by
   have hm := modelOf.wp_proofPb (pbRangeReqC (GF := GF)) hty q
   simp only [pbRangeReqC_ty] at hm htyM
   wp_apply hm
-  wp_apply (cache.cloneRangeModel q r) $$ [$Hro] as %l' Hc
+  wp_apply (cache.RangeRequest.PbModelClone.wp_proofProxy q r) $$ [$Hro] as %l' Hc
   simp only [htyM, ↓reduceIte]
   wp_auto
   iapply HΦ
