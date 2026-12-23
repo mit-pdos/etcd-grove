@@ -106,7 +106,7 @@ theorem render_wire [GooseExts] {s : GoString} {x : github_com.Masterminds.semve
     split <;> split <;> simp only [List.length_append, List.length_cons, List.length_nil] <;> omega
   have hlen := EtcdPb.lenSize_le_of _ hl
   have hv := varintSize_le_of_lt128 1 320 (by decide)
-  unfold grpcMsgMax
+  have hroom : 72 + 32 * 1024 + (1 + 2 + 320) < grpcMsgMax := by decide
   omega
 
 /-- This is a size and encoding condition. ReadStorageVersion happens
