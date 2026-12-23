@@ -19,10 +19,10 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- The first open on a positive one-voter restart. The old caller
+/-- The first open on a one-voter restart. The old caller
 receives its guard back beside the observation for this backend. -/
 theorem firstOpen_snapshot
-    (lim : w64) (D : Data) (m0 : MetaCI) (hi : 1 ≤ uint.nat m0.1)
+    (lim : w64) (D : Data) (m0 : MetaCI)
     (id : w64) (γr : ReadNames) (k0 : Nat)
     (hc : γr.kv.c0 = W64 0) (hv : γr.raft.raft.vs = [id])
     (G : ApplyNames → ApplyPhys → BNames → Data → IProp GF)
@@ -40,20 +40,19 @@ theorem firstOpen_snapshot
           (batchLockInv (γA.withPh (futPhys π γ)) (TM (futPhys π γ) γ (bootP lim) (Ir γ) (Q γ)))
           (srvPrI γr k0 π.ls))) := by
   intro γA π gx Hk _ read pack
-  let Seed := fun γ => iprop(Ex γA π gx γ ∗ srvRaftLogInv γr.raft ∗ monoNatLbOwn π.ls 1 ∗ ⌜snapshotMembers D⌝)
+  let Seed := fun γ => iprop(Ex γA π gx γ ∗ srvRaftLogInv γr.raft ∗ ⌜snapshotMembers D⌝)
   refine ⟨Seed, ?_, ?_⟩
   · intro γ
-    iintro ⟨#Hn, ⟨Hex, #Hlog⟩, Hpr⟩
-    ihave #Hlb := monoNatLbOwn_le 1 hi $$ Hn
+    iintro ⟨-, ⟨Hex, #Hlog⟩, Hpr⟩
     imod snapshotMembers_reader (bootKB γ null gx lim) D id γr k0 π.ls hc hv ⊤ (by simp)
       $$ [Hpr] with ⟨Hpr, %hs⟩
-    · iframe Hlog Hlb
+    · iframe Hlog
       iExactEq Hpr; rfl
     imodintro
     isplitl [Hpr]
     · iExactEq Hpr; rfl
     unfold Seed
-    iframe Hex Hlog Hlb
+    iframe Hex Hlog
     ipureintro; exact hs
   intro i0 γ path hn
   let Pk := batchLockInv (γA.withPh (futPhys π γ)) (TM (futPhys π γ) γ (bootP lim) (Ir γ) (Q γ))

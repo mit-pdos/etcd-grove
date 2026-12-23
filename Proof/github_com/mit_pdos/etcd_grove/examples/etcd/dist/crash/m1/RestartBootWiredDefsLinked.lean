@@ -156,9 +156,9 @@ def bootOkRKPreH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : Srv
     "HpreW" ∷ mvccPreOpenWand { d with cm := true }
       (batchLockInv γA (TM γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
       D (kvModel γr.kv A) (crevOf γr.kv A) u (Pr γA) ∗
-    "Hsnapshot" ∷ (⌜1 ≤ uint.nat i ∧ ∃ voter, γ.vs = [voter]⌝ -∗
+    "Hsnapshot" ∷ (⌜∃ voter, γ.vs = [voter]⌝ -∗
       □ mvccRegd {d with cm := true} -∗
-      SnapshotPipe.observedBackend {d with cm := true} restore.oneVoterImage) ∗
+      SnapshotPipe.observedBackend {d with cm := true} restore.bootImage) ∗
     "HgateL" ∷ restartGateLive γr γA { d with cm := true } D A ρ lw γs ∗
     "%Hm0" ∷ ⌜metaIs D γA.m0 ∧ γA.m0.1 = i ∧ metaRaftTermOf D = γA.rk0⌝ ∗
     "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
@@ -386,9 +386,9 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
       mvccPreOpenWand { d with cm := true }
         (batchLockInv γA (TM γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
         D (kvModel γr.kv A) (crevOf γr.kv A) u (Pr γA) ∗
-      (⌜1 ≤ uint.nat i ∧ ∃ voter, γ.vs = [voter]⌝ -∗
+      (⌜∃ voter, γ.vs = [voter]⌝ -∗
         □ mvccRegd {d with cm := true} -∗
-        SnapshotPipe.observedBackend {d with cm := true} restore.oneVoterImage) ∗
+        SnapshotPipe.observedBackend {d with cm := true} restore.bootImage) ∗
       restartGateLive γr γA { d with cm := true } D A ρ lw γsNew ∗
       ⌜cfg.DataDir'.length < 2 ^ 60⌝ ⊢
     |={⊤}=> bootSeal gBoot i ∗ monoNatLbOwn gBoot 0 ∗

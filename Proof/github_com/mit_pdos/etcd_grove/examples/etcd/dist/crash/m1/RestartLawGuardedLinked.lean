@@ -60,7 +60,7 @@ def builtPinned (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (sr
     (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (lg : Loc) (γn : NetNames etcdDistGF)
     (idm : w64) (lm : lease.Mode) (γl : GName) : IProp etcdDistGF :=
   iprop(builtRFFreshPinned L c d bl i π a srv ρ E₀ lg γn idm lm γl ∨
-    ∃ opened : w64, builtRFRestartPinned L c d bl i π a srv ρ E₀ lg γn idm lm γl opened)
+    builtRFRestartPinned L c d bl i π a srv ρ E₀ lg γn idm lm γl)
 
 def memberGuarded (π : NetProtoGS) (a : Inputs) : ImgR etcdDistGF :=
   { member c d bl i (pinInputs a) with BuiltR := builtPinned c d bl i π a }
@@ -70,19 +70,29 @@ theorem memberGuarded_built (π : NetProtoGS) (a : Inputs) :
 
 variable [π : NetProtoGS]
 
+/-- The Snapshot service needs the defragmentation reader and the pool
+for the backend opened by this generation of the member. -/
+def backupAt (c : ClusterNames) (L : GooseLocalGS etcdDistGF)
+    (s : Loc) (E : apply.AEnv etcdDistGF) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(etcd_dist.server.srvLiveDf s E ∗ backend.SnapshotPipe.snapshotReady c.γ E)
+
 /-- Law (6) for both constructors at the same member. -/
 theorem start_guarded (a : Inputs) (lm : lease.Mode)
     -- (#99 walx, 2026-12-19) the #99 premises, bundled (`Start` with the pool takes `CompactHashCheck`'s spec)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (enabled : Bool := false)
-    (pub : Bool := decide (lm ≠ .none)) :
+    (pub : Bool := decide (lm ≠ .none)) (backup : Bool := false) :
     Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm
-      (df := if enabled then some etcd_dist.server.liveDfAt else none) (pub := pub) (wt := false) := by
+      (df := if enabled then some (if backup then backupAt c else etcd_dist.server.liveDfAt) else none) (pub := pub) (wt := false) := by
   intro L γm ds lg _ _ _ hrb high
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  have hmode : (if enabled then some etcd_dist.server.liveDfAt else none).map (fun f => f L) =
-      (if enabled then some etcd_dist.server.srvLiveDf else none) := by cases enabled <;> rfl
+  have hmode : (if enabled then some (if backup then backupAt c else etcd_dist.server.liveDfAt) else none).map (fun f => f L) =
+      (if enabled && backup then some (fun s E =>
+        iprop(etcd_dist.server.srvLiveDf s E ∗ backend.SnapshotPipe.snapshotReady c.γ E))
+       else if enabled then some etcd_dist.server.srvLiveDf else none) := by
+    cases enabled <;> cases backup <;> rfl
   rw [hmode]
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Hpkg, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
@@ -90,14 +100,12 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode)
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
   · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-      (memberIdD d i) lm ((hCK L).2) hrb high enabled pub srv ρ E₀ γl) $$ [Hb Htok] HΦ
+      (memberIdD d i) lm ((hCK L).2) hrb high enabled pub (enabled && backup) srv ρ E₀ γl) $$ [Hb Htok] HΦ
     iframe Hpkg Htok; isplitl [Hb]
     · iexact Hb
     iframe Hhigh Hcap
-  icases Hb with ⟨%opened, Hb⟩
   have hStart := (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-    (memberIdD d i) lm ((hCK L).2) hrb high enabled pub opened false srv ρ E₀ γl)
-  simp only [Bool.false_eq_true, ↓reduceIte] at hStart
+    (memberIdD d i) lm ((hCK L).2) hrb high enabled pub (enabled && backup) srv ρ E₀ γl)
   iapply hStart $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
@@ -438,7 +446,6 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     isplitr
     · iexact Hfgc
     iExactEq Hmw; rfl
-  iexists γA.m0.1
   iunfold builtRFRestartPinned
   iexists γw, γd, γf, (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
@@ -455,7 +462,6 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   · iExactEq HQo; rfl
   isplitl [HQs]
   · iExactEq HQs; rfl
-  isplitr; · ipureintro; rfl
   isplitr; · iExactEq HreadySnap; rfl
   isplitl [Hbg]
   · rw [hraftR]

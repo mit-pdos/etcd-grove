@@ -357,8 +357,8 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
     have hmax : d.hookMax = 4 := congrArg backend.BParams.hookMax hdP
     have hlim : d.limit = storage.openLimit cfg := congrArg backend.BParams.limit hdP
     simp only [bkR, bootKB, hbt, hmax, hlim]
-  ihave Hsnapshot : iprop(⌜1 ≤ uint.nat (metaIdx Dn) ∧ ∃ voter, γ.vs = [voter]⌝ -∗
-      □ mvcc.api.mvccRegd bkR -∗ backend.SnapshotPipe.observedBackend bkR restore.oneVoterImage) $$ [Hobs]
+  ihave Hsnapshot : iprop(⌜∃ voter, γ.vs = [voter]⌝ -∗
+      □ mvcc.api.mvccRegd bkR -∗ backend.SnapshotPipe.observedBackend bkR restore.bootImage) $$ [Hobs]
   · iintro %hok #Hreg
     ihave Huse := Hobs $$ %hok
     iunfold snapshotAtOpen at Huse

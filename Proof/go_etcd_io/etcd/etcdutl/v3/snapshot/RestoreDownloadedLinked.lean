@@ -3,7 +3,7 @@ completion proof. The publisher identifies the same response list for both
 the durable file bytes and the accepted server image. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotHashFactoryLinked
-public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.ObserveOneVoterLinked
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.BootImageLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.v3Manager__RestoreLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreSavedLinked
 
@@ -98,17 +98,17 @@ theorem v3Manager.Restore.wp_fromDownload
      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ threadTok ∗
      zapLoggerOk lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗
      osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
-     published b j cid mid digest vs D T ∗ ⌜oneVoterImage D T⌝ ∗
+     published b j cid mid digest vs D T ∗ ⌜bootImage D T⌝ ∗
      osPathS R root (.own qr) jr ∗ osNames jr (.except []) (.own 1) hr }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"Restore"))
       (Val #(singleConfig (child d b) root name url token peers size)))
   {{ (err : GoInterface), RET #err;
-     ⌜err ≠ GoInterface.nil⌝ ∨ (∃ (jp : Ino) (id : w64),
-       ⌜Restore.history (restoredData D id (singleMember name url token)) = Restore.history D ∧
+     ⌜err ≠ GoInterface.nil⌝ ∨ (∃ (jp : Ino) (old : Option w64),
+       ⌜sourceMembers D old ∧ Restore.history (restoredData D old (singleMember name url token)) = Restore.history D ∧
          ∃ L rev u, mvcc.api.mvccImageOk D L rev u ∧
-           mvcc.api.mvccImageOk (restoredData D id (singleMember name url token)) L rev u⌝ ∗
+           mvcc.api.mvccImageOk (restoredData D old (singleMember name url token)) L rev u⌝ ∗
        restoreDone s lg (child (child root go!"member") go!"snap") (child (child root go!"member") go!"wal")
-         (child root go!"member") go!"wal" size R jp D id
+         (child root go!"member") go!"wal" size R jp D old
          (membership.clusterIdOf [(singleMember name url token).id]) (singleMember name url token)) }} := by
   iintro %Φ ⟨#Hpkg, Hs, Hpeers, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, Hd, Hc, Hsave, %himage, Hr, Hrn⟩ HΦ
   iunfold published at Hsave
@@ -116,10 +116,10 @@ theorem v3Manager.Restore.wp_fromDownload
   have hdata := h.2
   iunfold savedAt at Hsave
   icases Hsave with ⟨%src, %dst, %i, %m, %eof, %c, -, Hdst, Hm, Hb, -, -, %hs⟩
-  obtain ⟨⟨id, v, hmem⟩, hrem⟩ := himage.2
+  obtain ⟨⟨old, hmem⟩, hrem⟩ := himage.2
   wp_apply (v3Manager.Restore.wp_proof s lg d b root R j i jr qd qr dst hr m (payload xs)
     hb hs.2.1 hs.2.2.1 hne hdb hsnap hparent htouch D T digest hdata.2 hashState hcmp hNew.restore
-    size id v hsize hmem hrem name url token peers hcomma heq hurl hip hurllen hnz hempty hroot
+    size old hsize hmem hrem name url token peers hcomma heq hurl hip hurllen hnz hempty hroot
     henv hfips hk hwd hwt hshort htmp htt hts hpf hctxlen)
     $$ [Hs Hpeers Htok HT Hd Hc Hdst Hm Hb Hr Hrn] as %err Hres
   · iframe; iframe #
@@ -128,12 +128,12 @@ theorem v3Manager.Restore.wp_fromDownload
   icases Hres with (Herr | ⟨%jp, Hrest⟩)
   · ileft; iexact Herr
   iright
-  iexists jp, id
+  iexists jp, old
   isimp only [singleMember, membership.memberOfURLs] at Hrest
   isimp only [singleMember, membership.memberOfURLs]
   iframe Hrest
   ipureintro
   obtain ⟨L, rev, u, hin, hout⟩ := hdata.1
-  exact ⟨Restore.history_eq _ _ _ _, L, rev, u, hin, hout _ _ _⟩
+  exact ⟨hmem, Restore.history_eq _ _ _ _, L, rev, u, hin, hout _ _ _⟩
 
 end Perennial.EtcdGrove.restore

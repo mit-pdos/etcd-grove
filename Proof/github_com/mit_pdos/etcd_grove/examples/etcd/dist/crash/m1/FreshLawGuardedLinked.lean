@@ -479,7 +479,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
-    %p, %key, %HE, #Hil, HQo, HQs, Hstk, Hwb, #Hlive, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
+    %p, %key, %HE, #Hil, HQo, HQs, Hstk, Hwb, #Hlive, #HreadySnap, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -504,7 +504,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
     iexact Hpao
   icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
-      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf (1 : Qp).half.half $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
   · iframe Hcf Hraw Hstk
   have hLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
@@ -529,7 +529,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
-  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res_pooled srv E ρ.rd
       (memberCfg (configOf d m cl) lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
@@ -559,6 +559,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   · iExactEq HQo; rfl
   isplitl [HQs]
   · iExactEq HQs; rfl
+  isplitr; · iExactEq HreadySnap; rfl
   isplitl [Hbg]
   · iExactEq Hbg; rfl
   isplitl [Hlgm]
@@ -597,14 +598,14 @@ theorem Stage1.liveLaws [π : NetProtoGS] (c : ClusterNames) (d : Deployment)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (pub : Bool := decide (lm ≠ .none)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (pub : Bool := decide (lm ≠ .none)) (backup : Bool := false) :
     Robust.MemberDiskI.Laws (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i))
-      c d bl i d.cfg.auth lm Addr (some etcd_dist.server.liveDfAt) pub (wt := false) := by
+      c d bl i d.cfg.auth lm Addr (some (if backup then X04.backupAt c else etcd_dist.server.liveDfAt)) pub (wt := false) := by
   let a := Stage1.inputs Stage1.seamsX π bl c d i
   apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
   exact X04.hypsGuarded_lx c d bl i a Hd hcret hb Henv hlx hprefix hs hCL Addr true
     (X04.newServerFresh_law_guarded_lx c d bl i a (fun _ _ _ _ => rfl)
-      (fun _ _ _ _ => rfl) Hd hcret hb Henv hlx hprefix hs Hfips hCL Addr true) pub
+      (fun _ _ _ _ => rfl) Hd hcret hb Henv hlx hprefix hs Hfips hCL Addr true) pub backup
 
 end member
 attribute [local instance] GooseGlobalGS.gooseInvGS

@@ -1,6 +1,7 @@
 /- A restarted member serves Snapshot on its existing Maintenance address.
 Its wait registry and the slots for the restored backend are local to this generation. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintSnapshotAddrLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintSnapshotRestartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintServeMemberLinked
@@ -37,7 +38,7 @@ server and the lease and maintenance resources used by the other entries. -/
 theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.Perennial.net.Assumptions]
     [ErrorStringLeaf] [π : NetProtoGS] (kf : w64 → Option GName) (c : ClusterNames) (lm : lease.Mode) (a : GoString) (mid : w64)
     (hch : c.γk.ch0 = apply.alarmChain true false false)
-    (opened : w64) (h : eligible c.γ opened)
+    (h : eligible c.γ)
     (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : hashFactory hashState digest)
@@ -48,8 +49,8 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
     Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid (kf mid)
       iprop(∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
         (withSnapshot (etcdSvcMaintW c.view none mid (hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk)
-          (kvFloorSeen (kf mid))) restore.oneVoterImage digest))
-      (some (fun s E => iprop(server.srvLiveDf s E ∗ snapshotReady c.γ opened E))) := by
+          (kvFloorSeen (kf mid))) restore.bootImage digest))
+      (some (fun s E => iprop(server.srvLiveDf s E ∗ snapshotReady c.γ E))) := by
   intro hTB hRB s ρ E₀ lg γn γl wt _ hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
@@ -83,7 +84,7 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
   wp_apply (Serve_dist.wp_Serve_snapshot_restart s a {ρ with wait := γw} E cfg mid c.view none γn rfl
     Hau hk HL Hms Hbuq Hfit _ leases
     (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc
-    c.γ opened h digest hashState hNew hdigest hp hap (kvFloorSeen (kf mid)))
+    c.γ h digest hashState hNew hdigest hp hap (kvFloorSeen (kf mid)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo Hrr Hpc
     iframe #
@@ -91,6 +92,24 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
     · ipureintro; exact ⟨Htos, Hwpi, Hany, Hmto⟩
     iExactEq Ha; rfl
   iapply HΦ; itrivial
+
+/-- Serve at the very address registered for the backup client. -/
+theorem Serve_dist.specAtMember_snapshot [ExtSemantics netExt] [_root_.Perennial.net.Assumptions]
+    [ErrorStringLeaf] [π : NetProtoGS] (kf : w64 → Option GName) (c : ClusterNames) (lm : lease.Mode) (a : GoString) (mid : w64)
+    (hch : c.γk.ch0 = apply.alarmChain true false false)
+    (h : eligible c.γ)
+    (digest : List w8 → List w8)
+    (hashState : GoInterfaceOk → List w8 → IProp GF)
+    (hNew : hashFactory hashState digest)
+    (hdigest : ∀ bs, (digest bs).length = 32)
+    (hget : ∀ s (E : apply.AEnv GF) (ρ : ReqNames), ρ.kv.au = false → E.authMode ≠ .any →
+      ρ.kv.ch0 = apply.alarmChain true false false →
+      alarmListProposable s E ρ ∧ alarmListApplied E ρ) :
+    Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid (kf mid)
+      (snapshotAddrAt (G := hG.goose_globalGS) kf c a mid digest)
+      (some (fun s E => iprop(server.srvLiveDf s E ∗ snapshotReady c.γ E))) := by
+  exact Serve_dist.specAtMember_mono (snapshotAddrAt_local kf c a mid digest)
+    (Serve_dist.specAtMember_snapshot_restart kf c lm a mid hch h digest hashState hNew hdigest hget)
 
 end Perennial.EtcdGrove.etcd_dist
 end

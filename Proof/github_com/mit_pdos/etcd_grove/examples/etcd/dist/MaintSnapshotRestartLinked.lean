@@ -36,13 +36,13 @@ open backend.SnapshotPipe
 /-- Use the election domain returned by clusterStartDC_tie_at. No
 restriction on sending or receiving snapshots is assumed of the network. -/
 theorem snapshotEligible_of_start (d : Deployment) (hd : d.WellFormed)
-    (γ : SrvRaft) (id opened : w64)
+    (γ : SrvRaft) (id : w64)
     (hcl : γ.vs = distPs d ∧ γ.cl.leaderIds = GMap.listToSet (distPs d))
-    (hid : d.ids = [id]) (hi : 1 ≤ uint.nat opened) :
-    eligible γ opened := by
+    (hid : d.ids = [id]) :
+    eligible γ := by
   have hp : distPs d = [id] :=
     List.perm_singleton.1 ((BootGoD.distPs_perm hd).trans (by rw [hid]))
-  exact ⟨⟨hi, id, hcl.1.trans hp⟩, id, by rw [hcl.2, hp]⟩
+  exact ⟨⟨id, hcl.1.trans hp⟩, id, by rw [hcl.2, hp]⟩
 
 /-- The restart's live server supports both Defragment and Snapshot.
 The latter serves only images acceptable to the one-voter restore. -/
@@ -60,7 +60,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot_restart
     (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
-    (γ0 : SrvRaft) (opened : w64) (h : eligible γ0 opened)
+    (γ0 : SrvRaft) (h : eligible γ0)
     (digest : List w8 → List w8)
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : hashFactory hashState digest)
@@ -71,8 +71,8 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot_restart
       ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
         cfg.WatchProgressNotifyInterval' = 0 ∧ E.authMode ≠ .any ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
       (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
-        (withSnapshot (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) restore.oneVoterImage digest)) ∗
-      etcd_dist.server.srvLiveDf s E ∗ snapshotReady γ0 opened E ∗
+        (withSnapshot (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) restore.bootImage digest)) ∗
+      etcd_dist.server.srvLiveDf s E ∗ snapshotReady γ0 E ∗
       kvWlIs ρ.kv wl ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
@@ -93,7 +93,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot_restart
   icases Hlive with ⟨-, %γp, #Hwt⟩
   iapply etcd_dist.Serve_dist.wp_Serve_snapshot s a ρ E cfg mid Γ wl γn hauth hau hk HL
     Hms Hbuq Hfit L leaseEntries kaReady γ hm hc d (.own (epochShare (1 : Qp).half.half.half))
-    γp (epochShare q) restore.oneVoterImage digest hashState hNew hdigest N γslot hprop happly fl
+    γp (epochShare q) restore.bootImage digest hashState hNew hdigest N γslot hprop happly fl
     $$ [Hz Hcfg Ha Hrr Hpc Hwb Hlg Hbemu Hgo] HΦ
   iframe Hpkg Hz Hcfg Ha Hro Hwt Hreg Hslots Hpin Hreq Hread Hlb Hpool Hrev Hsf Hlr Hcca
     Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl

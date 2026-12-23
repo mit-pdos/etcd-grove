@@ -202,7 +202,7 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
           K.Qo γrn ∗ K.Qs i0 h ∗
           srvServePooled srv E ∗
           srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
-          backend.SnapshotPipe.snapshotReady γ γA.m0.1 E ∗
+          backend.SnapshotPipe.snapshotReady γ E ∗
           srvBuiltRCL (some ((K.withTickets (pinned γA ρw p key)).liveAt srv γrn.commit0 (slot key))) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk) true)
@@ -2504,7 +2504,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
       (1 : Qp).half.half (1 : Qp).half.half |>.1 $$ [HlvS] with ⟨HlvS, HlvSnap⟩
   · rw [Qp.half_add_half]; iexact HlvS
   imod dghostVar_persist γlv (1 : Qp).half.half false $$ HlvSnap with #HliveSnap
-  imod backend.SnapshotPipe.reserve γ i Eguard bkR (srvOpenQ M) Hbnd
+  imod backend.SnapshotPipe.reserve γ Eguard bkR (srvOpenQ M) Hbnd
     $$ [$HγbD $Hopen $HliveSnap $HroR Hsnapshot] with ⟨%qd, %hqd, HγbD, Hopen, #HreadySnap⟩
   · iintro %hok
     iapply Hsnapshot $$ %hok HregSnapshot
@@ -2952,7 +2952,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     isplitr; · iExactEq HreadyDf; rfl
     iexists γp; iapply HWBp; ipureintro; rfl
   isplitr
-  · rw [Hm0.2.1]; iExactEq HreadySnap; rfl
+  · iExactEq HreadySnap; rfl
   -- (D22 S-g, S-j2) the KV's closer and the backend file's directory entry: in the built part
   -- since D22 J1b (`srvSnapBoot`)
   -- (2026-11-02, branch `snap-window`) the server's backend with its hooks (`srvBeHooked`):

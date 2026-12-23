@@ -1575,8 +1575,7 @@ abbrev dataR.bootstrapBackend.specRtWired
             mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
             (∃ mb, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
-            (⌜1 ≤ uint.nat (metaIdx Dn) ∧
-                  ∃ id, γ.vs = [id]⌝ -∗
+            (⌜∃ id, γ.vs = [id]⌝ -∗
               snapshotAtOpen {bootKB d.γB null d.gx (storage.openLimit cfg) with cm := true}
                 (batchLockInv γA (rtMeta γ.cl r γA.ph d.γB (bootP (storage.openLimit cfg))
                   iprop(Ir d.γB ∗ batchWrites lw γA.ph.q γA.ph.m0.1) (fun _ => iprop(True))))
@@ -1920,8 +1919,8 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     unfold ExIn
     iframe Hq Hic HG Hex
     iExactEq Hsrl; rfl
-  -- An initial index of zero or a multi-voter cluster uses the original record.
-  let eligible := 1 ≤ uint.nat (metaIdx D0) ∧ ∃ id, γ.vs = [id]
+  -- Only a multi-voter cluster needs the original record.
+  let eligible := ∃ id, γ.vs = [id]
   letI : Decidable eligible := Classical.propDecidable eligible
   let ExAfter := fun γA π gx γB => iprop(ExOut0 γA π gx γB ∗
     (if eligible then
@@ -1934,18 +1933,16 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       G0 TM0 TM0h Ir (fun _ _ => iprop(True)) PrI md0 ExIn ExAfter := by
     by_cases he : eligible
     · simp only [ExAfter, ite_eq_left he]
-      obtain ⟨hi, id, hv⟩ := he
-      exact firstOpen_snapshot _ D0 (metaIdx D0, metaTermOf D0) hi id γr k0 hPin.1 hv
+      obtain ⟨id, hv⟩ := he
+      exact firstOpen_snapshot _ D0 (metaIdx D0, metaTermOf D0) id γr k0 hPin.1 hv
         G0 TM0 TM0h Ir (fun _ _ => iprop(True)) c γc g.γb ρ0 r (1 : Qp).half.half gic gout γo ExOut0
     simp only [ExAfter, ite_eq_right he]
     exact bootstrapBackend.firstOpen_same _ _ _ _ _ _ _ _ _ _ ExIn
   let bmJ : w64 → Data → ApplyNames → ApplyPhys → Fs.Ino → BModeF HasLC.hasLC GF := fun j _ γA πJ _ =>
     restartPendingMd c γc' g.γb ρ1 (some (uint.nat j)) γA πJ (1 : Qp).half.half gic' gout' γo'
   let ExInJ := fun j Dj γA π gx γB => iprop(ExOutJ j Dj γA π gx γB ∗ srvRaftLogInv γr.raft)
-  let eligibleJ := fun j : w64 => 1 ≤ uint.nat j ∧ ∃ id, γ.vs = [id]
-  letI : DecidablePred eligibleJ := fun _ => Classical.propDecidable _
   let ExAfterJ := fun j Dj γA π gx γB => iprop(ExOutJ j Dj γA π gx γB ∗
-    (if eligibleJ j then
+    (if eligible then
       snapshotAtOpen {bootKB γB null gx (storage.openLimit cfg) with cm := true}
         (batchLockInv (γA.withPh (futPhys π γB))
           (TMJ j (futPhys π γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (fun _ => iprop(True))))
@@ -1955,10 +1952,10 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
       (GJ j Dj) (TMJ j) (TMJh j) Ir (fun _ _ => iprop(True)) PrI
       (fun ga π => bmJ j Dj ga π is) (ExInJ j Dj) (ExAfterJ j Dj) := by
     intro j Dj is
-    by_cases he : eligibleJ j
+    by_cases he : eligible
     · simp only [ExAfterJ, ite_eq_left he]
-      obtain ⟨hi, id, hv⟩ := he
-      exact firstOpen_snapshot _ Dj (j, metaTermOf Dj) hi id γr k0 hPin.1 hv
+      obtain ⟨id, hv⟩ := he
+      exact firstOpen_snapshot _ Dj (j, metaTermOf Dj) id γr k0 hPin.1 hv
         (GJ j Dj) (TMJ j) (TMJh j) Ir (fun _ _ => iprop(True)) c γc' g.γb ρ1 (some (uint.nat j))
         (1 : Qp).half.half gic' gout' γo' (ExOutJ j Dj)
     simp only [ExAfterJ, ite_eq_right he]
@@ -2579,8 +2576,7 @@ theorem dataR.bootstrapBackend_holdsB_RtWired [HasExt reflectExt]
     · ipureintro; exact ⟨hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩
     isplitl [HobsJ]
     · iintro %hnew
-      rw [hidx1] at hnew
-      have he : eligibleJ p.1 := hnew
+      have he : eligible := hnew
       isimp only [ite_eq_left he] at HobsJ
       rw [hγA.1]
       iExactEq HobsJ; rfl

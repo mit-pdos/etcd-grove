@@ -27,7 +27,7 @@ theorem withMembers_boot (hcommit : mvccImage_commit.law (GF := GF))
     let md : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt gq rfl ht
     let Pr := srvPrI (GF := GF) γr k0 ls
     handsOffCommit (bootP lim) (fun _ => mvccW gx) Pk Pkh
-      (fun γ => iprop(K γ ∗ srvRaftLogInv γr.raft ∗ monoNatLbOwn ls 1 ∗ ⌜snapshotMembers D⌝))
+      (fun γ => iprop(K γ ∗ srvRaftLogInv γr.raft ∗ ⌜snapshotMembers D⌝))
       (fun γ => iprop(K γ ∗ snapshotAtOpen {bootKB γ null gx lim with cm := true} (Pk γ) Pr))
       md D (fun _ => Pr) Hk := by
   intro md Pr i0 γ path hn
@@ -42,8 +42,7 @@ open backend.SnapshotPipe
 
 /-- Retain exactly the original opener post, plus a persistent observer
 available once bootstrap releases the pre-registration guard and registers
-the live MVCC store. The prefix bound is available from the reader half
-allocated before the seed wand takes it. -/
+the live MVCC store. The seed supplies the initial reader record. -/
 theorem storage.OpenBackend.wp_snapshotRestart
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface)
@@ -62,7 +61,7 @@ theorem storage.OpenBackend.wp_snapshotRestart
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
         storage.openPreRGH G cfg h P D W Pk Pkh K md Pr Hk ∗
-        srvRaftLogInv γr.raft ∗ monoNatLbOwn ls 1 }}
+        srvRaftLogInv γr.raft }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
     {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
         RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
@@ -70,14 +69,14 @@ theorem storage.OpenBackend.wp_snapshotRestart
         bFile γ (config.backendPathOf cfg.DataDir') ∗
         openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk ∗
         □ (□ (∀ S : Data, G γ S) -∗ □ mvccRegd {bootKB γ b gx (storage.openLimit cfg) with cm := true} -∗
-          observedBackend {bootKB γ b gx (storage.openLimit cfg) with cm := true} restore.oneVoterImage) }} := by
+          observedBackend {bootKB γ b gx (storage.openLimit cfg) with cm := true} restore.bootImage) }} := by
   intro md Pr W P
   let lim := storage.openLimit cfg
-  let K0 := fun γ => iprop(K γ ∗ srvRaftLogInv γr.raft ∗ monoNatLbOwn ls 1 ∗ ⌜snapshotMembers D⌝)
+  let K0 := fun γ => iprop(K γ ∗ srvRaftLogInv γr.raft ∗ ⌜snapshotMembers D⌝)
   let K1 := fun γ => iprop(K γ ∗ snapshotAtOpen {bootKB γ null gx lim with cm := true} (Pk γ) (Pr γ))
   have ha := withMembers_boot (GF := GF) mvccApi_mvccImage_commit_law_holds gx lim id γr k0 ls hc hv
     Pk Pkh K Hk D KB IC Out gic gout γt gq ht
-  iintro %Φ ⟨#Hpkg, Hfile, Hpre, #Hlog, #Hlb⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hfile, Hpre, #Hlog⟩ HΦ
   iapply storage.wp_OpenBackendInGHWith G cfg h P D W Pk Pkh K1 md Qc Qo Pr Hk hrel K0 ha
     $$ [Hfile Hpre]
   · iframe Hpkg Hfile
@@ -92,11 +91,11 @@ theorem storage.OpenBackend.wp_snapshotRestart
       imod Hmk $$ %i0 %γ Hseed with ⟨HW, HPk, HK, Hic, Hpr, HG, Hlaw⟩
       imod snapshotMembers_reader (bootKB γ null gx lim) D id γr k0 ls hc hv ⊤ (by simp)
         $$ [Hpr] with ⟨Hpr, %hs⟩
-      · iframe Hlog Hlb
+      · iframe Hlog
         iExactEq Hpr; rfl
       imodintro
       unfold K0
-      iframe HW HPk HK Hlog Hlb Hic HG Hlaw
+      iframe HW HPk HK Hlog Hic HG Hlaw
       isplitr
       · ipureintro; exact hs
       iExactEq Hpr; rfl

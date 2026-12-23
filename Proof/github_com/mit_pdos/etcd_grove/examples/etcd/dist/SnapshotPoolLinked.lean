@@ -1,7 +1,7 @@
 /- A restart can publish the restored writer for the lifetime of a
 single-voter server. A different server keeps its full install resources. -/
 module
-public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.ObserveOneVoterLinked
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.BootImageLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotSlotsLinked
 
@@ -15,38 +15,38 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-def eligible (γ : SrvRaft) (i : w64) : Prop :=
-  (1 ≤ uint.nat i ∧ ∃ voter, γ.vs = [voter]) ∧
+def eligible (γ : SrvRaft) : Prop :=
+  (∃ voter, γ.vs = [voter]) ∧
   (∃ id, γ.cl.leaderIds = GMap.listToSet [id])
 
 open Classical in
-def snapshotReady (γ : SrvRaft) (i : w64) (E : apply.AEnv GF) : IProp GF :=
-  if eligible γ i then
+def snapshotReady (γ : SrvRaft) (E : apply.AEnv GF) : IProp GF :=
+  if eligible γ then
     iprop(∃ (d : mvcc.KBReal) (N : Namespace) (g : GName) (q : Qp),
-      srvBeRO d ∗ observedBackend d restore.oneVoterImage ∗
+      srvBeRO d ∗ observedBackend d restore.bootImage ∗
       threadPool.isThreadPoolL N 3 g
         (callResources E d (.own (epochShare (1 : Qp).half.half.half)) (epochShare q)))
   else iprop(True)
 
-instance snapshotReady_persistent (γ : SrvRaft) (i : w64) (E : apply.AEnv GF) :
-    Persistent (snapshotReady γ i E) := by
+instance snapshotReady_persistent (γ : SrvRaft) (E : apply.AEnv GF) :
+    Persistent (snapshotReady γ E) := by
   unfold snapshotReady
   split <;> infer_instance
 
 /-- Before publishing the defrag cell, split its key with the snapshot
 pool if recovery found a positive one-voter prefix. The retained live
 flag prevents a concurrent close from assembling the whole flag. -/
-theorem reserve (γ : SrvRaft) (i : w64) (E : apply.AEnv GF) (d : mvcc.KBReal)
+theorem reserve (γ : SrvRaft) (E : apply.AEnv GF) (d : mvcc.KBReal)
     (qo : Qp) (h : threadBound GF ≤ 2 ^ 28) :
     dghostVar E.γbe (.own (1 : Qp).half.half) (bkKey d) ∗ bOpen d.γB qo ∗
     dghostVar E.γlv .discard false ∗ srvBeRO d ∗
-    (⌜1 ≤ uint.nat i ∧ ∃ voter, γ.vs = [voter]⌝ -∗ observedBackend d restore.oneVoterImage) ⊢
+    (⌜∃ voter, γ.vs = [voter]⌝ -∗ observedBackend d restore.bootImage) ⊢
     |={⊤}=> ∃ qd : Qp, ⌜(¬ ∃ id, γ.cl.leaderIds = GMap.listToSet [id]) →
       qd = (1 : Qp).half.half⌝ ∗ dghostVar E.γbe (.own qd) (bkKey d) ∗
-      srvEpochOpen true γ.cl E.γlv d.γB qo ∗ snapshotReady γ i E := by
+      srvEpochOpen true γ.cl E.γlv d.γB qo ∗ snapshotReady γ E := by
   iintro ⟨Hkey, Ho, #Hlive, #Hro, Hobs⟩
   unfold snapshotReady
-  by_cases he : eligible γ i
+  by_cases he : eligible γ
   · rw [if_pos he]
     ihave #Hobs := Hobs $$ %he.1
     icases (dghostVar_split (GF := GF) E.γbe (bkKey d)
