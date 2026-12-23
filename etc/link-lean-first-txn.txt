@@ -106,6 +106,17 @@ isNil:
 warnOfExpensiveGenericRequest: zap_Duration zap_String zap_Error zap_Logger__Warn
 WarnOfExpensiveReadOnlyRangeRequest: isNil warnOfExpensiveGenericRequest
 WarnOfExpensiveReadOnlyTxnRequest: etcdserverpb_NewLoggableTxnRequest isNil etcdserverpb_ResponseOp__GetResponseRange etcdserverpb_RangeResponse__GetKvs warnOfExpensiveGenericRequest
+# (as-warnof, #102, 2026-12-23) the apply thread's loggers, proved (until then trust-boundary axioms, linked in
+# apply's Link), over the raft request's redacting stringer and the trust boundary it reaches (protobuf's `String()` of
+# the header, of the request, of the redacted put)
+etcdserverpb_RequestHeader__String:
+etcdserverpb_InternalRaftRequest__String:
+etcdserverpb_NewLoggablePutRequest:
+etcdserverpb_loggablePutRequest__String:
+etcdserverpb_InternalRaftStringer__String: etcdserverpb_RequestHeader__String etcdserverpb_InternalRaftRequest__String etcdserverpb_NewLoggablePutRequest etcdserverpb_loggablePutRequest__String etcdserverpb_NewLoggableTxnRequest
+isNil+Nil:
+WarnOfExpensiveRequest: etcdserverpb_InternalRaftStringer__String isNil isNil+Nil warnOfExpensiveGenericRequest
+WarnOfFailedRequest: etcdserverpb_InternalRaftStringer__String isNil isNil+Nil zap_Duration zap_String zap_Error zap_Logger__Warn
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

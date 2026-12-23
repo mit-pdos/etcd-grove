@@ -113,8 +113,6 @@ public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__IsEmpty
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.newTrace
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier__Alarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier__Apply
@@ -302,14 +300,6 @@ theorem storage.passthroughQuota.wp_Available :
 theorem storage.passthroughQuota.wp_Cost :
     EtcdGrove.storage.passthroughQuota.Cost.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.passthroughQuota.Cost.wp_proof
-
-theorem txn.wp_WarnOfExpensiveRequest :
-    EtcdGrove.txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.WarnOfExpensiveRequest.wp_proof
-
-theorem txn.wp_WarnOfFailedRequest :
-    EtcdGrove.txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.WarnOfFailedRequest.wp_proof
 
 theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
@@ -638,11 +628,11 @@ theorem uberApplier.wp_Alarm :
     EtcdGrove.apply.uberApplier.Alarm.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Alarm.wp_proof uberApplier.wp_restoreAlarms
 
-theorem uberApplier.wp_dispatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem uberApplier.wp_dispatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.dispatch.wp_proof errors.wp_Is txn.wp_ApplySecObserve txn.wp_WarnOfExpensiveRequest txn.wp_WarnOfFailedRequest uberApplier.wp_Alarm apply.warnLend_law_holds
 
-theorem uberApplier.wp_Apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem uberApplier.wp_Apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.apply.uberApplier.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Apply.wp_proof uberApplier.wp_dispatch
 
