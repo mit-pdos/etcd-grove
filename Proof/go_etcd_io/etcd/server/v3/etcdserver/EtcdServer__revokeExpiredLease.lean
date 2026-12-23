@@ -152,7 +152,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
       unfold EtcdPb.irrSizeOk EtcdPb.irrHdrRoom EtcdPb.irrSize
       simp only [EtcdPb.irrEmpty, Option.map_none, Option.map_some, EtcdPb.optLenSizeT, List.length_nil,
         EtcdPb.varSize, ite_true]
-      dsimp only [EtcdPb.irrWLeaseRevoke]
+      dsimp only [EtcdPb.irrWLeaseRevoke, Option.map]
       split <;> omega) $$ [«$a1»]
   · iframe «$a1»
     isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
