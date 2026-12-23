@@ -1,11 +1,49 @@
-# Audit fixes F3-F12 and B1: what coordinator-E is asked to rule on
+# Audit fixes F3-F12 and B1: axioms with a missing premise
 
-At lean `62b9d9ca9a9` (Perennial `bb63cbb4a`). Nothing in the tree was edited. Trials are beside this file (`T1Easy` to `T8Stuck.lean.txt`); each
-compiled on the VM with no error. "std" = `propext`, `Classical.choice`, `Quot.sound` only.
+**This file has two parts.** "Outcome" says what became of each row, as of 2026-12-23. Everything from "The audit" on is the audit as it was
+written before any fix, at lean `62b9d9ca9a9`: its "today", "current", "ready", "blocked", its diffs' `-` lines, its fingerprints and its
+appendix describe that lean, not the present one. The findings F3 to F12 and B1 are those of [translated-bodies](../translated-bodies.md),
+which holds the present state of every row.
+
+## Outcome
+
+Of the 25 axioms below, 4 became theorems, 17 took a premise or instances, and 4 are unchanged. The rulings are coordinator-E's, in #91.
+
+| Landed | Merge on `lean` | Rows approved |
+|---|---|---|
+| Branch 1, `p2-axthm/2026-12-23` (`c32084eb3f9`) | `51f87c68255` | #91 8006103716 |
+| Branch 2, `p2-axinst/2026-12-23` (`78f2c8622a0`) | `9754fb16b36` | #91 8006427516 |
+| Branch 3, `p2-axgrpc/2026-12-23` (`ba7ae592bbf`), which contains branch 2 | `9754fb16b36` | #91 8006993819 |
+
+The "Outcome" column of the table under "Reach" says it per axiom. In short:
+
+- **Proved** (branch 1): `rand.Int63n`, `binary.WriteUint8`, `fmt.ErrorfStrs`, zerolog's `Event.Bool`.
+- **Corrected** (branches 2 and 3): every axiom of group 2, by the premise or the instances proposed there.
+- **Corrected in part**: `io.MultiReader` still allows a component that is a `*multiReader`; `http.ReadAll_ok` and `http.ReadAll_any_okP` still
+  have no bound on the body's length. No caller has either fact.
+- **Left as they were** (#91 8004250852): `http.URLStringAny_ok` and `http.ReadAll_resp_okP`, each with a caller that cannot supply the premise;
+  `cache.wp_Errorf_setArgs` and `appslisters.wp_Errorf_labelArgs`, which wait for maps in Perennial's `fmt` model
+  (`notes/perennial-changes.md`). No closed theorem rests on the last two.
+- **The question about exported results** (the box in group 2) was answered in #91 8004250852: gaining an instance that every top-level theorem
+  supplies needs no further sign-off. `Serve`'s new `isPkgInit grpc` also changes QuePaxa's results over the class `hyp.GrpcSpecs`, approved with
+  the rows. No `TopLevelRobustness` statement changed.
+
+**Still open, and not rows of this audit:**
+
+- **`reflect.Zero` and `reflect.Value.Set`** need premises, and they and `reflect.New`, `MakeSlice`, `Append`, `Copy` do not name the reflection
+  extension. The fix is written (`p2-reflfix-v2/2026-12-23`) and coordinator-E approved its six rows (#91 8005270462). It has not landed: it waits for
+  Upamanyu's review.
+- **`EtcdServer.monitorStorageVersion.implOk`** is false as stated (#91 7970390786). The fix (`p2-dgver/2026-12-22`) strengthens two startup
+  hypotheses of `k8s_robust_single_process`, so it waits for Upamanyu's answer there (asked again in #91 8005000596).
+
+## The audit, as written before the fixes
+
+At lean `62b9d9ca9a9` (Perennial `bb63cbb4a`). Nothing in the tree was edited for it. Trials are beside this file (`T1Easy` to `T8Stuck.lean.txt`, kept
+as text so that no build reads them); each compiled at that lean with no error. "std" = `propext`, `Classical.choice`, `Quot.sound` only.
 
 **(Lean)** = checked by the kernel in a trial. **(read)** = from the source or a script over it. The exact current texts are in the appendix.
 
-## Result
+### Result
 
 | Group | Axioms |
 |---|---|
@@ -21,7 +59,7 @@ compiled on the VM with no error. "std" = `propext`, `Classical.choice`, `Quot.s
 
 Every proposal claims **less** than today, unless a row says otherwise.
 
-### Decisions wanted
+### Decisions wanted then
 
 1. Land `Int63n`, `WriteUint8`, `ErrorfStrs` as theorems? (Recommended: every caller has the premise, but for one spec of `apimodel`.)
 2. `Invoke`, `NewStream`: accept clock instances in the client's exported results? (box below)
@@ -227,32 +265,33 @@ Read off the TCB report and its JSON at this lean. "Rests" counts linked theorem
 The **eight** = `etcd_safe`, `etcd_safe_nocrash`, `etcd_kv_safe_nocrash`, `etcd_restart_robust_single_process`, `k8s_robust`, `k8s_safe_nocrash`, `k8s_robust_single_process`, `putget_safe`.
 (`etcd_safe` and `k8s_robust` are in `Results.lean` files.)
 
-| Axiom | Rests | R/L | Closed theorems resting on it | Row today | Row after |
-|---|---|---|---|---|---|
-| `rand.Int63n` | 133 | 71 | the eight less `etcd_restart_robust_single_process`; `k8s_authz_robust` | 286, 553358378012113509 | gone |
-| `binary.WriteUint8` | 140 | 99 | the eight | 96, 11372365715591859142 | gone |
-| `fmt.ErrorfStrs` | 42 | 23 | the eight less the two single-process and `putget_safe`; `etcd_wal_safe` | 130, 6407367232287488403 | gone |
-| `URLStringAny_ok` | 185 | 103 | the eight | 161, 9011380388339361788 | gone if unblocked |
-| `ReadAll_resp_okP` | 157 | 99 | the eight | 154, 12122850642384671945 | gone if unblocked, else changed |
-| `ReadAll_ok` | 76 | 65 | the eight less `putget_safe` | 153, 18092042108982818835 | changed |
-| `ReadAll_any_okP` | 121 | 89 | the eight | 152, 16867656804290867841 | changed |
-| `Server.Serve` | 88 | 73 | the eight less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | 137, 5797216949804366771 | changed |
-| `ClientConn.Invoke` | 289 | 128 | as `Serve` | 135, 5223664327862034717 | changed |
-| `ClientConn.NewStream` | 84 | 52 | the eight less `etcd_kv_safe_nocrash`, `etcd_restart_robust_single_process`, `putget_safe`; `grpcdriver_robust` | 136, 13808651386002871754 | changed |
-| Net `http.Serve` | 2 | 1 | `httpdriver_robust` | 57, 15311149778450527654 | changed |
-| Net `ServeMux.ServeHTTP` | 2 | 1 | `httpdriver_robust` | 58, 16359413533955108135 | changed |
-| Net `ReadResponse` | 3 | 1 | `httpdriver_robust` | 56, 2581745441826472920 | changed |
-| `WithValue.wp_core` | 218 | 144 | the eight | 109, 8582682164233571869 | changed |
-| `io.Pipe` | 113 | 91 | the eight | 175, 8757192280989588453 | changed |
-| `CloseWithError` | 113 | 91 | the eight | 176, 14349094412867941202 | changed |
-| `MultiReader` | 122 | 89 | the eight | 174, 2059285610789810168 | changed |
-| `wp_WithTimeout_weak` | 24 | 21 | the eight less the two single-process | 324, 17067667311133941895 | changed |
-| `bootstrap` dist | 10 | all | `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` | 100, 5466745586799676228 | changed |
-| `bootstrap` One | 3 | all | `etcd_restart_robust_single_process`, `putget_safe` | 97, 16789763666109578491 | changed |
-| `bootstrap` Restart | 2 | all | `etcd_restart_robust_single_process` | 98, 15231739508326089483 | changed |
-| `bootstrap` Unserved | 2 | all | `etcd_restart_robust_single_process` | 99, 5453849980329277521 | changed |
-| `wp_Errorf_setArgs` | 3 | 0 | none | 106, 1289193606912384819 | same |
-| `wp_Errorf_labelArgs` | 2 | 0 | none | 85, 17547201888613142947 | same |
+| Axiom | Rests | R/L | Closed theorems resting on it | Row today | Row after | Outcome |
+|---|---|---|---|---|---|---|
+| `rand.Int63n` | 133 | 71 | the eight less `etcd_restart_robust_single_process`; `k8s_authz_robust` | 286, 553358378012113509 | gone | **proved**, branch 1 |
+| `binary.WriteUint8` | 140 | 99 | the eight | 96, 11372365715591859142 | gone | **proved**, branch 1, at `go.uint8` |
+| `fmt.ErrorfStrs` | 42 | 23 | the eight less the two single-process and `putget_safe`; `etcd_wal_safe` | 130, 6407367232287488403 | gone | **proved**, branch 1 |
+| `URLStringAny_ok` | 185 | 103 | the eight | 161, 9011380388339361788 | gone if unblocked | **left**: `checkPostResponse` cannot supply the premise |
+| `ReadAll_resp_okP` | 157 | 99 | the eight | 154, 12122850642384671945 | gone if unblocked, else changed | **left**: no bound on the answer's length at the callers |
+| `ReadAll_ok` | 76 | 65 | the eight less `putget_safe` | 153, 18092042108982818835 | changed | **corrected**, branch 2: `isPkgInit io`; length open |
+| `ReadAll_any_okP` | 121 | 89 | the eight | 152, 16867656804290867841 | changed | **corrected**, branch 2: `isPkgInit io`; length open |
+| `Server.Serve` | 88 | 73 | the eight less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | 137, 5797216949804366771 | changed | **corrected**, branch 3: instances, `isPkgInit grpc` |
+| `ClientConn.Invoke` | 289 | 128 | as `Serve` | 135, 5223664327862034717 | changed | **corrected**, branch 3: instances |
+| `ClientConn.NewStream` | 84 | 52 | the eight less `etcd_kv_safe_nocrash`, `etcd_restart_robust_single_process`, `putget_safe`; `grpcdriver_robust` | 136, 13808651386002871754 | changed | **corrected**, branch 3: instances |
+| Net `http.Serve` | 2 | 1 | `httpdriver_robust` | 57, 15311149778450527654 | changed | **corrected**, branch 2: instances |
+| Net `ServeMux.ServeHTTP` | 2 | 1 | `httpdriver_robust` | 58, 16359413533955108135 | changed | **corrected**, branch 2: instances |
+| Net `ReadResponse` | 3 | 1 | `httpdriver_robust` | 56, 2581745441826472920 | changed | **corrected**, branch 2: instances |
+| `WithValue.wp_core` | 218 | 144 | the eight | 109, 8582682164233571869 | changed | **corrected**, branch 2: instances |
+| `io.Pipe` | 113 | 91 | the eight | 175, 8757192280989588453 | changed | **corrected**, branch 2: `isPkgInit io` |
+| `CloseWithError` | 113 | 91 | the eight | 176, 14349094412867941202 | changed | **corrected**, branch 2: `isPkgInit io` |
+| `MultiReader` | 122 | 89 | the eight | 174, 2059285610789810168 | changed | **corrected**, branch 2: `isPkgInit io`; component's type open |
+| `wp_WithTimeout_weak` | 24 | 21 | the eight less the two single-process | 324, 17067667311133941895 | changed | **corrected**, branch 2: instances |
+| `bootstrap` dist | 10 | all | `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` | 100, 5466745586799676228 | changed | **corrected**, branch 2: instances |
+| `bootstrap` One | 3 | all | `etcd_restart_robust_single_process`, `putget_safe` | 97, 16789763666109578491 | changed | **corrected**, branch 2: instances |
+| `bootstrap` Restart | 2 | all | `etcd_restart_robust_single_process` | 98, 15231739508326089483 | changed | **corrected**, branch 2: instances |
+| `bootstrap` Unserved | 2 | all | `etcd_restart_robust_single_process` | 99, 5453849980329277521 | changed | **corrected**, branch 2: instances |
+| `wp_Errorf_setArgs` | 3 | 0 | none | 106, 1289193606912384819 | same | **left**: needs maps in Perennial's `fmt` |
+| `wp_Errorf_labelArgs` | 2 | 0 | none | 85, 17547201888613142947 | same | **left**: the same |
+| zerolog `Event.Bool` | - | - | `rabia_robust` | 13008120385960747153 at `d02ec01eb7a` | gone | **proved**, branch 1, statement unchanged |
 
 **Text would change, beside the box above** (all in Link files unless said):
 - where a spec itself is edited, the linked theorem of that spec: `rand.wp_Int63n` (authz, v3rpc, apimodel), `binary.wp_WriteUint8`, `fmt.wp_ErrorfStrs`, `io.wp_Pipe`,
