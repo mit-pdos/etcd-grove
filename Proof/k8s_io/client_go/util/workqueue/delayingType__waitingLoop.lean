@@ -3,6 +3,11 @@ Proof of `Spec/k8s_io/client_go/util/workqueue/delayingType__waitingLoop.lean`. 
 -/
 module
 
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Len
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Less
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Pop
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Push
+public import Spec.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Swap
 public import Spec.k8s_io.client_go.util.workqueue.delayingType__waitingLoop
 public import Spec.k8s_io.client_go.util.workqueue.delayingType__Add
 public import Spec.k8s_io.client_go.util.workqueue.Typed__ShuttingDown
@@ -130,9 +135,9 @@ theorem delayingType.waitingLoop.wp_proof
         wp_apply (wqHeap_Peek_of (K := K) (T := T) @hPeek pq a ws') $$ [$Hq] as Hq
         (try wp_auto)
         icases wqHeap_first_readyAt (K := K) pq a ws' $$ Hq with ⟨%t, Ht, Hq⟩
-        wp_apply Time.wp_ptr_After_dq $$ [$Ht] as %b Ht
+        wp_apply time.Time.wp_After
         ihave Hq := Hq $$ Ht
-        cases b
+        cases time.Time.after _ _
         · -- due: popped and added
           wp_auto
           wp_apply (wp_Pop (Loc × K) (interface.mk (go.GoType.PointerType (waitForPriorityQueue.ty T)) #pq)
@@ -202,7 +207,7 @@ theorem delayingType.waitingLoop.wp_proof
         wp_apply (wqHeap_Peek_of (K := K) (T := T) @hPeek pq a ws') $$ [$Hq] as Hq
         (try wp_auto)
         icases wqHeap_first_readyAt (K := K) pq a ws' $$ Hq with ⟨%t, Ht, Hq⟩
-        wp_apply Time.wp_ptr_Sub_dq $$ [$Ht] as %d Ht
+        wp_apply time.Time.wp_Sub as %d -
         ihave Hq := Hq $$ Ht
         (try wp_auto)
         wp_apply HNewTimer as %tm2 #Htm2
@@ -304,8 +309,8 @@ theorem delayingType.waitingLoop.wp_proof
           as ⟨%ws, %mm, Hq, Hm, %Hok, waitingForQueue, waitingEntryByData, q⟩
       · wp_apply HNow as %now2 -
         (try wp_auto)
-        wp_apply Time.wp_ptr_After_dq $$ [$Hr] as %b Hr
-        cases b
+        wp_apply time.Time.wp_After
+        cases time.Time.after _ _
         · -- due: added
           (try wp_auto)
           wp_apply wp_Add $$ [$Hdq]
@@ -353,8 +358,8 @@ theorem delayingType.waitingLoop.wp_proof
             icases Hw with ⟨Hd, Hr, Hi⟩
             wp_apply HNow as %now2 -
             (try wp_auto)
-            wp_apply Time.wp_ptr_After_dq $$ [$Hr] as %b Hr
-            cases b
+            wp_apply time.Time.wp_After
+            cases time.Time.after _ _
             · (try wp_auto)
               wp_apply wp_Add $$ [$Hdq]
               wp_for_post

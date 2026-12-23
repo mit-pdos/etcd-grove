@@ -14,7 +14,6 @@ public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAware
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__ContainsUnconditionalAllowOrDeny
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecisionUnion__ToDecision
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsUnconditional
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB4
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.ForRangeB4
 
 @[expose] public section
@@ -90,18 +89,17 @@ theorem PartiallyEvaluateConditionsAwareDecision.wp_proof
   wp_start as ⟨#Hd, %Hwf, #Hdn, %Hfit, #Hf⟩
   icases isDecision_tag d m $$ Hd with %Htag
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap
-    unevaluatedDecision_ptr (DFrac.own 1) d) $$ [$unevaluatedDecision] as unevaluatedDecision
+  wp_apply (wp_ConditionsAwareDecision_IsConditionsMap d)
   rw [Htag, Dec.tag_cmap]
   cases m
   case cmap dn no al =>
     simp only [Dec.isCMap]
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_ConditionsMap_of wp_ConditionsAwareDecision_ConditionsMap
-      unevaluatedDecision_ptr (DFrac.own 1) d) $$ [$unevaluatedDecision] as unevaluatedDecision
+    wp_apply (wp_ConditionsAwareDecision_ConditionsMap d)
     (try wp_auto)
     ihave #Hc := isDecision_cmap d dn no al $$ Hd
-    wp_apply (wp_partiallyEvaluateConditionsMapInternal ctx d.conditionsMap' dn no al data f) as %d' #Hd'
+    wp_apply (wp_partiallyEvaluateConditionsMapInternal ctx d.conditionsMap' dn no al data f)
+      as %d' #Hd'
     · iframe #
     (try wp_auto)
     iapply HΦ
@@ -113,14 +111,12 @@ theorem PartiallyEvaluateConditionsAwareDecision.wp_proof
   case union ks =>
     simp only [Dec.isCMap]
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsUnion_of wp_ConditionsAwareDecision_IsUnion
-      unevaluatedDecision_ptr (DFrac.own 1) d) $$ [$unevaluatedDecision] as unevaluatedDecision
+    wp_apply (wp_ConditionsAwareDecision_IsUnion d)
     rw [Htag, Dec.tag_union]
     simp only [Dec.isUnion]
     wp_auto
     icases isDecision_union_names N d ks $$ Hd Hdn with ⟨%nds, #Hnds, #HL, %Hnm, #HN⟩
-    wp_apply (ConditionsAwareDecision.wp_ptr_UnionedDecisions_of wp_ConditionsAwareDecision_UnionedDecisions
-      unevaluatedDecision_ptr (DFrac.own 1) d nds) $$ [$unevaluatedDecision] as %rng ⟨unevaluatedDecision, #Hrng⟩
+    wp_apply (wp_ConditionsAwareDecision_UnionedDecisions d nds) as %rng #Hrng
     · iexact Hnds
     ihave Hb := ownBuilder_zero newDecisionChain_ptr N $$ newDecisionChain
     have hfitB : ∀ ks' : List Dec, Dec.depthL ks' ≤ Dec.depthL ks → Dec.sizeL ks' ≤ Dec.sizeL ks →
@@ -180,19 +176,16 @@ theorem PartiallyEvaluateConditionsAwareDecision.wp_proof
             Dec.sizeL (if Dec.cuadL ks' then ks' else ks' ++ [m'']) ≤ Dec.sizeL (ks.take (i + 1)) :=
           ⟨Dec.depthL_add_le (Dec.cuadL ks') ks' m'' (Dec.depthL ks) Hks'.1 (by omega),
            Dec.sizeL_add_le (Dec.cuadL ks') ks' m'' _ (by have := Hks'.2; have := hwf''.2.2; omega)⟩
-        wp_apply (wp_ConditionsAwareDecisionUnion_Add newDecisionChain_ptr ks' k d' m'' N) $$ [$Hb] as Hb
+        wp_apply (wp_ConditionsAwareDecisionUnion_Add newDecisionChain_ptr ks' k d' m'' N)
+          $$ [$Hb] as Hb
         · iframe #
           ipureintro; exact ⟨hwf''.1, by have := hwf''.2.1; omega, hkN⟩
         (try wp_auto)
-        wp_apply (ConditionsAwareDecision.wp_ptr_ContainsUnconditionalAllowOrDeny_of
-          wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny possiblyEvaluatedSubDecision_ptr
-          (DFrac.own 1) d' m'') $$ [$possiblyEvaluatedSubDecision] as possiblyEvaluatedSubDecision
+        wp_apply (wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny d' m'') as -
         · iexact Hd''
         cases hcu : m''.cuad
         · wp_auto
-          wp_apply (ConditionsAwareDecision.wp_ptr_IsUnconditional_of
-            wp_ConditionsAwareDecision_IsUnconditional possiblyEvaluatedSubDecision_ptr (DFrac.own 1) d')
-            $$ [$possiblyEvaluatedSubDecision] as possiblyEvaluatedSubDecision
+          wp_apply (wp_ConditionsAwareDecision_IsUnconditional d')
           by_cases hu : (d'.decisionType' = W64 11 ∨ d'.decisionType' = W64 0 ∨
               d'.decisionType' = W64 12)
           · rw [decide_eq_true hu]
@@ -252,7 +245,8 @@ theorem PartiallyEvaluateConditionsAwareDecision.wp_proof
             Dec.sizeL (if Dec.cuadL ks' then ks' else ks' ++ [m']) ≤ Dec.sizeL (ks.take (i + 1)) :=
           ⟨Dec.depthL_add_le (Dec.cuadL ks') ks' m' (Dec.depthL ks) Hks'.1 hdep',
            Dec.sizeL_add_le (Dec.cuadL ks') ks' m' _ (by have := Hks'.2; omega)⟩
-        wp_apply (wp_ConditionsAwareDecisionUnion_Add newDecisionChain_ptr ks' k v m' N) $$ [$Hb] as Hb
+        wp_apply (wp_ConditionsAwareDecisionUnion_Add newDecisionChain_ptr ks' k v m' N)
+          $$ [$Hb] as Hb
         · iframe #
           ipureintro; exact ⟨hwf', by omega, hkN⟩
         (try wp_auto)
@@ -301,8 +295,7 @@ theorem PartiallyEvaluateConditionsAwareDecision.wp_proof
   all_goals
     simp only [Dec.isCMap]
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsUnion_of wp_ConditionsAwareDecision_IsUnion
-      unevaluatedDecision_ptr (DFrac.own 1) d) $$ [$unevaluatedDecision] as unevaluatedDecision
+    wp_apply (wp_ConditionsAwareDecision_IsUnion d)
     rw [Htag, Dec.tag_union]
     simp only [Dec.isUnion]
     wp_auto

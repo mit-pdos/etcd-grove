@@ -146,10 +146,6 @@ theorem New.wp_proof
       · iPkgInit
       wp_apply wp_mt gr hu1 hu2 as %mt %lt ⟨#Hmt, %Hlt⟩
       (try wp_auto)
-      rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
-        (m := go!"Ctx")]
-      wp_call
-      (try wp_auto)
       wp_apply wp_Ctx cl cx $$ []
       · iframe #
       (try wp_auto)

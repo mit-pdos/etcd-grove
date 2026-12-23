@@ -212,7 +212,7 @@ theorem ownerRecord.EnsureReady.wp_proof
       all_goals (
         wp_auto
         imod ens_err_commit γ T S G K $$ [$Hinv $Hlc1 $Hlc2 $Htok $HAU] with ⟨HT, HK⟩
-        wp_apply (wp_String gr_ptr (DFrac.own 1) key) $$ [$gr] as %str gr
+        wp_apply (wp_String key) as %str
         wp_apply wp_slice_literal
         isplitr
         · ipureintro; rfl

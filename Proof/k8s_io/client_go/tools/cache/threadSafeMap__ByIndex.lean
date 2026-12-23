@@ -6,7 +6,6 @@ module
 public import Spec.k8s_io.client_go.tools.cache.threadSafeMap__ByIndex
 public import Spec.k8s_io.client_go.tools.cache.storeIndex__getKeysByIndex
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Len
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -27,34 +26,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.tools.cache.Assumptions]
 
-/-- `(*Set[string]).Len` on a `nil` set. -/
-theorem set_ptr_Len_nil (l : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗
-        l ↦ (null : Loc) }}
-      (App (Val (l @!! go.GoType.PointerType
-        (k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) @!! go!"Len")) (Val #()))
-    {{ RET #(W64 0); l ↦ (null : Loc) }} := by
-  wp_start as Hl
-  wp_auto
-  wp_method_call
-  wp_call
-  (try wp_auto)
+/-- `Set[string].Len` of a `nil` set. -/
+theorem set_Len_nil :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets }}
+      (App (Val ((null : Loc) @!! k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string @!! go!"Len"))
+        (Val #()))
+    {{ RET #(W64 0); True }} := by
+  wp_start
   rw [show (null : Loc) = map.nil from rfl]
   wp_auto
-  iapply HΦ; iframe
+  iapply HΦ; itrivial
 
-/-- `(*Set[string]).Len` on a set owned at any fraction, with the model's bound on its size. -/
-theorem set_ptr_Len_lt (l m : Loc) (dq : DFrac) (S : KSet) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗
-        l ↦ m ∗ m ↦${dq} S }}
-      (App (Val (l @!! go.GoType.PointerType
-        (k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) @!! go!"Len")) (Val #()))
-    {{ RET #(W64 (GMap.size S)); l ↦ m ∗ m ↦${dq} S ∗ ⌜GMap.size S < 2 ^ 63⌝ }} := by
-  wp_start as ⟨Hl, Hm⟩
+/-- `Set[string].Len` of a set owned at any fraction, with the model's bound on its size. -/
+theorem set_Len_lt (m : Loc) (dq : DFrac) (S : KSet) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.sets ∗ m ↦${dq} S }}
+      (App (Val (m @!! k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string @!! go!"Len")) (Val #()))
+    {{ RET #(W64 (GMap.size S)); m ↦${dq} S ∗ ⌜GMap.size S < 2 ^ 63⌝ }} := by
+  wp_start as Hm
   wp_auto
-  wp_method_call
-  wp_call
-  (try wp_auto)
   wp_apply (wp_map_len_lt (t := k8s_io.apimachinery.pkg.util.sets.Set'.ty go.string) m S dq)
     $$ [$Hm] as ⟨Hm, %hlt⟩
   (try wp_auto)
@@ -123,7 +112,7 @@ theorem threadSafeMap.ByIndex.wp_proof
     · -- no set: no keys
       obtain ⟨hsl, hsv⟩ := hsn
       rw [hsl]
-      wp_apply set_ptr_Len_nil $$ [$Hsets $set] as set
+      wp_apply set_Len_nil $$ [$Hsets] as -
       wp_apply (wp_slice_make3 (V := GoInterface) (W64 0) (W64 0) ⟨by word, by word⟩)
         as %sl0 ⟨Hsl0, Hcap0, -⟩
       (try wp_auto)
@@ -164,7 +153,7 @@ theorem threadSafeMap.ByIndex.wp_proof
       · iexact Hsl0
       · iapply BigSepL.bigSepL_nil.2; itrivial
     · -- the set's keys
-      wp_apply set_ptr_Len_lt $$ [$Hsets $set $Hs] as ⟨set, Hs, %hlt⟩
+      wp_apply set_Len_lt $$ [$Hsets $Hs] as ⟨Hs, %hlt⟩
       wp_apply (wp_slice_make3 (V := GoInterface) (W64 0)
         (W64 (GMap.size (viewN (ixAt ph.ix n) v))) ⟨by word, by word⟩)
         as %sl0 ⟨Hsl0, Hcap0, -⟩

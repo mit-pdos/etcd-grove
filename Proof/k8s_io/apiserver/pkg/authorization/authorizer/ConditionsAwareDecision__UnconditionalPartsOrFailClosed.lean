@@ -18,8 +18,6 @@ public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.Decision__Strin
 public import Perennial.Spec.fmt.Sprintf
 public import Proof.fmt.SprintfPure
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.SliceRange
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB1
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B1Lemmas
 
 @[expose] public section
@@ -62,44 +60,33 @@ theorem ConditionsAwareDecision.UnconditionalPartsOrFailClosed.wp_proof
   wp_start as #Hd
   simp only [DecisionDeny, DecisionNoOpinion, DecisionAllow]
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny d_ptr
-    (DFrac.own 1) d) $$ [$d] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsDeny d)
   cases h0 : decide (d.decisionType' = W64 0)
   rotate_left
   · wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
-    wp_apply (ConditionsAwareDecision.wp_ptr_Error_of wp_ConditionsAwareDecision_Error d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_Reason d)
+    wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-    (DFrac.own 1) d) $$ [$Hdp] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
   cases h12 : decide (d.decisionType' = W64 12)
   rotate_left
   · wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
-    wp_apply (ConditionsAwareDecision.wp_ptr_Error_of wp_ConditionsAwareDecision_Error d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_Reason d)
+    wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow d_ptr
-    (DFrac.own 1) d) $$ [$Hdp] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsAllow d)
   cases h11 : decide (d.decisionType' = W64 11)
   rotate_left
   · wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
-    wp_apply (ConditionsAwareDecision.wp_ptr_Error_of wp_ConditionsAwareDecision_Error d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_Reason d)
+    wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_FailureDecision_of wp_ConditionsAwareDecision_FailureDecision
-    d_ptr (DFrac.own 1) d m) $$ [$Hdp] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_FailureDecision d m) as -
   · iexact Hd
-  wp_apply (ConditionsAwareDecision.wp_ptr_PossibleDecisions_of wp_ConditionsAwareDecision_PossibleDecisions
-    d_ptr (DFrac.own 1) d m) $$ [$Hdp] as %s ⟨⟨%S, HS, %HSm⟩, Hdp⟩
+  wp_apply (wp_ConditionsAwareDecision_PossibleDecisions d m) as %s ⟨%S, HS, %HSm⟩
   · iexact Hd
   wp_apply (wp_List s (DFrac.own 1) S (setIs_size_le_b1 HSm)) $$ [$HS] as %sl %ks ⟨HS, Hsl, %Hks⟩
   -- the possible decisions spelled out, as `%v` prints a `[]Decision` (without its brackets)
@@ -111,20 +98,19 @@ theorem ConditionsAwareDecision.UnconditionalPartsOrFailClosed.wp_proof
     iintro %j %x %hx ⟨%ps, possible, ⟨%x0, p⟩, %j0, i⟩ Hsl
     wp_auto
     wp_if_destruct
-    · wp_apply (Decision.wp_ptr_String_of wp_Decision_String p_ptr (DFrac.own 1) _) $$ [$p] as %str Hp
+    · wp_apply (wp_Decision_String _) as %str -
       try wp_auto
       isplitr
       · ipureintro; rfl
       iframe
-    · wp_apply (Decision.wp_ptr_String_of wp_Decision_String p_ptr (DFrac.own 1) _) $$ [$p] as %str Hp
+    · wp_apply (wp_Decision_String _) as %str -
       try wp_auto
       isplitr
       · ipureintro; rfl
       iframe
   iintro ⟨%ps, possible, ⟨%x0, p⟩, %j0, i⟩ Hsl
   wp_auto
-  wp_apply (Decision.wp_ptr_String_of wp_Decision_String failureDecision_ptr (DFrac.own 1) _)
-    $$ [$failureDecision] as %str Hfd
+  wp_apply (wp_Decision_String _) as %str -
   wp_apply wp_slice_literal (V := GoInterface)
     [interface.mkOk go.string #ps, interface.mkOk go.string #str]
   isplitr

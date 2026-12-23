@@ -8,7 +8,6 @@ module
 public import Spec.k8s_io.apiserver.pkg.authorization.union.unionAuthzHandler__evaluateConditions
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__FailureDecision
 public import Spec.fmt.ErrorfLeaf
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
 
 @[expose] public section
 
@@ -39,15 +38,15 @@ theorem unionAuthzHandler.evaluateConditions.wp_proof
   iunfold isUnionAuthz at Hu
   icases Hu with ⟨%nas, %m, #Hch, #Hchs, #Hm, #Hms, -⟩
   wp_auto
-  wp_apply (wp_map_lookup2 go.string Authorizer.ty h.nameToAuthorizer' m name DFrac.discard) $$ [$Hm] as -
+  wp_apply (wp_map_lookup2 go.string Authorizer.ty h.nameToAuthorizer' m name DFrac.discard)
+    $$ [$Hm] as -
   cases hl : m !! name with
   | none =>
     simp only [Option.isSome_none, Option.getD_none]
     wp_auto
     iunfold isWFDecisionFit at Hd
     icases Hd with ⟨%md, #Hdm, -, -⟩
-    wp_apply (ConditionsAwareDecision.wp_ptr_FailureDecision_of wp_ConditionsAwareDecision_FailureDecision)
-      $$ [$unevaluatedSubDecision] as unevaluatedSubDecision
+    wp_apply wp_ConditionsAwareDecision_FailureDecision as -
     · iexact Hdm
     (try wp_auto)
     wp_apply wp_slice_literal

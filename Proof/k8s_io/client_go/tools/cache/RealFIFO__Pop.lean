@@ -217,7 +217,7 @@ theorem RealFIFO.Pop.wp_proof
       iintro %fl ⟨Hfl, Hflc⟩
       simp only [go.arrayLiteralSize, List.foldl]
       (try wp_auto)
-      wp_apply (wp_iname (f.[RealFIFO, go!"identifier"]) DFrac.discard idn) $$ [$Hid] as -
+      wp_apply (wp_iname idn)
       (try wp_auto)
       ihave Hfields : iprop(∃ (fs : GoSlice) (fv : List k8s_io.utils.trace.Field),
           fields_ptr ↦ fs ∗ fs ↦* fv ∗ ownSliceCap k8s_io.utils.trace.Field fs (DFrac.own 1))

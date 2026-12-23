@@ -16,10 +16,7 @@ public import Spec.k8s_io.apimachinery.pkg.util.sets.New
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__PossibleDecisions
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__UnsortedList
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB3
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B3Lemmas
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -64,7 +61,7 @@ theorem ConditionsAwareDecisionUnion.Add.wp_proof
   icases Hb with ⟨%u, %nds, %es, %Hwn, Hp, Hin, Hinc, #HL, Hes, Hesc, #Hest, Hsub, #HN⟩
   obtain ⟨Hwfl, Hnm⟩ := Hwn
   wp_auto
-  wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p (DFrac.own 1) u)
+  wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p (DFrac.own 1) u) as -
     $$ [$Hp] as Hp
   iunfold subOk at Hsub
   icases Hsub with ⟨%Hflag, Hset⟩
@@ -197,9 +194,7 @@ theorem ConditionsAwareDecisionUnion.Add.wp_proof
     obtain ⟨h1, h2, h3⟩ := Hu3
     rw [← h1, ← h3]
     rw [← h2] at Hflag
-    wp_apply (ConditionsAwareDecision.wp_ptr_ContainsUnconditionalAllowOrDeny_of
-      wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny d_ptr (DFrac.own 1) d m) $$ [$d]
-      as d
+    wp_apply (wp_ConditionsAwareDecision_ContainsUnconditionalAllowOrDeny d m) as -
     · iexact Hd
     wp_join iprop(∃ (u' : ConditionsAwareDecisionUnion), p ↦ u' ∗
         ⌜u'.inner' = u3.inner' ∧ u'.errs' = u3.errs' ∧
@@ -235,7 +230,8 @@ theorem ConditionsAwareDecisionUnion.Add.wp_proof
       · subst Hks
         rw [Hnil]
         wp_auto
-        wp_apply (wp_sets_New (K := w64) (T := Decision.ty) slice.nil (DFrac.own 1) []) as %r ⟨HS, -⟩
+        wp_apply (wp_sets_New (K := w64) (T := Decision.ty) slice.nil (DFrac.own 1) [])
+          as %r ⟨HS, -⟩
         · iapply ownSlice_nil
         iframe
         ipureintro
@@ -252,16 +248,14 @@ theorem ConditionsAwareDecisionUnion.Add.wp_proof
         ipureintro
         exact ⟨rfl, rfl, rfl, HSs⟩
     obtain ⟨h1, h2, h3, hS⟩ := Hu5
-    wp_apply (ConditionsAwareDecision.wp_ptr_PossibleDecisions_of
-      wp_ConditionsAwareDecision_PossibleDecisions d_ptr (DFrac.own 1) d m) $$ [$d]
-      as %sp ⟨⟨%P, HP, %HPm⟩, d⟩
+    wp_apply (wp_ConditionsAwareDecision_PossibleDecisions d m) as %sp ⟨%P, HP, %HPm⟩
     · iexact Hd
     wp_apply (wp_Set__UnsortedList (K := w64) (T := Decision.ty) sp (DFrac.own 1) P) $$ [$HP]
       as %psl %ps ⟨HP, Hpsl, %Hps⟩
     icases (ConditionsAwareDecisionUnion.ConditionsAwareDecisionUnion_access_load_subDecisionsPossibleDecisions
       p u5 (DFrac.own 1)).access_strict $$ Hp with ⟨Hf, Hclose⟩
-    wp_apply (sets.Set.wp_ptr_Insert_of wp_Set__Insert _ (DFrac.own 1) u5.subDecisionsPossibleDecisions' S
-      psl (DFrac.own 1) ps) $$ [$Hf $HS $Hpsl] as ⟨Hf, HS, -⟩
+    wp_apply (wp_Set__Insert u5.subDecisionsPossibleDecisions' S psl (DFrac.own 1) ps)
+      $$ [$HS $Hpsl] as ⟨HS, -⟩
     ihave Hp := Hclose $$ Hf
     ihave #HL' := isDecisionL_snoc _ ks d m $$ HL Hd
     iapply HΦ

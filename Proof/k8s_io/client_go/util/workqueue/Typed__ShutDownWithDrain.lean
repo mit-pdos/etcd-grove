@@ -5,7 +5,6 @@ module
 
 public import Spec.k8s_io.client_go.util.workqueue.Typed__ShutDownWithDrain
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Len
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -62,11 +61,12 @@ theorem Typed.ShutDownWithDrain.wp_proof
   wp_for HI
   icases HI with ⟨Hlocked, HI⟩
   iNamedSuffix HI "_i"
-  wp_apply (sets.Set.wp_ptr_Len_of (T := T) wp_Len) $$ [$Hproc $Hproc_i] as ⟨-, Hproc_i⟩
+  wp_apply (wp_Len (T := T)) $$ [$Hproc_i] as Hproc_i
   wp_if_destruct
   · -- nothing is being processed: done
     try simp only [val_false_ne_true, decide_false, _root_.decide_true, Bool.false_eq_true, ↓reduceIte]
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
+    wp_apply sync.Mutex.wp_Unlock
+      $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
     · inext; iunfold qLockInv; iexists σ, drain; iframe; ipureintro; exact Hwf_i
     wp_apply wp_wgWait $$ [$Hst] as Hst
     · iframe #
@@ -76,7 +76,8 @@ theorem Typed.ShutDownWithDrain.wp_proof
     · -- `drain` cleared by a `ShutDown`: done
       simp only [val_false_ne_true, decide_false, _root_.decide_true, Bool.false_eq_true, ↓reduceIte]
       wp_auto
-      wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
+      wp_apply sync.Mutex.wp_Unlock
+        $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
       · inext; iunfold qLockInv; iexists σ, false; iframe; ipureintro; exact Hwf_i
       wp_apply wp_wgWait $$ [$Hst] as Hst
       · iframe #

@@ -11,8 +11,6 @@ public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__UnsortedList
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecisionUnion__ContainsUnconditionalAllowOrDeny
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Delete
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethodsB1
 public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.B1Lemmas
 
 @[expose] public section
@@ -65,7 +63,8 @@ theorem ConditionsAwareDecisionUnion.PossibleDecisions.wp_proof
     rw [Hnil]
     wp_auto
     ihave Hp := Hclose $$ Hf
-    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u) $$ [$Hp] as Hp
+    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u) as -
+      $$ [$Hp] as Hp
     rw [Hc]
     simp only [Dec.cuadL]
     wp_auto
@@ -80,13 +79,12 @@ theorem ConditionsAwareDecisionUnion.PossibleDecisions.wp_proof
     wp_auto
     rw [decide_eq_false Hnn, Bool.not_false]
     wp_auto
-    wp_apply (Set.wp_ptr_UnsortedList_of (T := Decision.ty) wp_Set__UnsortedList _ dq _ dq' S)
-      $$ [$Hf $HS] as %sl %ks' ⟨Hf, HS, Hsl, %Hks'⟩
-    wp_apply (Set.wp_ptr_Insert_of (T := Decision.ty) wp_Set__Insert possibleDecisions_ptr (DFrac.own 1) m _ _ _ ks')
-      $$ [$possibleDecisions $Hm $Hsl] as ⟨possibleDecisions, Hm, -⟩
+    wp_apply (wp_Set__UnsortedList (T := Decision.ty) _ dq' S) $$ [$HS] as %sl %ks' ⟨HS, Hsl, %Hks'⟩
+    wp_apply (wp_Set__Insert (T := Decision.ty) m _ _ _ ks') $$ [$Hm $Hsl] as ⟨Hm, -⟩
     have HS1 := setIs_insertAll_set _ S _ _ ks' Hs0 HSm Hks'.1
     ihave Hp := Hclose $$ Hf
-    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u) $$ [$Hp] as Hp
+    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny p dq u) as -
+      $$ [$Hp] as Hp
     rw [Hc]
     cases hcu : Dec.cuadL ks
     · wp_auto
@@ -103,8 +101,7 @@ theorem ConditionsAwareDecisionUnion.PossibleDecisions.wp_proof
       · ipureintro; rfl
       iintro %dsl ⟨Hdsl, -⟩
       try wp_auto
-      wp_apply (Set.wp_ptr_Delete_of (T := Decision.ty) wp_Set__Delete possibleDecisions_ptr (DFrac.own 1) m _ _ _
-        [W64 2]) $$ [$possibleDecisions $Hm $Hdsl] as ⟨possibleDecisions, Hm, -⟩
+      wp_apply (wp_Set__Delete (T := Decision.ty) m _ _ _ [W64 2]) $$ [$Hm $Hdsl] as ⟨Hm, -⟩
       iapply HΦ
       iframe
       isplitr

@@ -8,7 +8,7 @@ public import Spec.k8s_io.kubernetes.pkg.controller.ControllerExpectations__Sati
 public import Spec.k8s_io.kubernetes.pkg.controller.ControllerExpectations__GetExpectations
 public import Spec.k8s_io.kubernetes.pkg.controller.ControlleeExpectations__Fulfilled
 public import Spec.k8s_io.kubernetes.pkg.controller.ControlleeExpectations__isExpired
-public import Spec.github_com.go_logr.logr.Logger__V_ptr
+public import Spec.github_com.go_logr.logr.Logger__V
 public import Spec.github_com.go_logr.logr.Logger__Info
 
 @[expose] public section
@@ -36,7 +36,7 @@ theorem ControllerExpectations.SatisfiedExpectations.wp_proof
     (wp_GetExpectations : ControllerExpectations.GetExpectations.spec (GF := GF) (hG := hG))
     (wp_Fulfilled : ControlleeExpectations.Fulfilled.spec (GF := GF) (hG := hG))
     (wp_isExpired : ControlleeExpectations.isExpired.spec (GF := GF) (hG := hG))
-    (wp_V : logr.Logger.V_ptr.spec (GF := GF) (hG := hG))
+    (wp_V : logr.Logger.V.spec (GF := GF) (hG := hG))
     (wp_Info : logr.Logger.Info.spec (GF := GF) (hG := hG)) :
     ControllerExpectations.SatisfiedExpectations.spec (GF := GF) (hG := hG) := by
   intro r γe logger key
@@ -54,7 +54,7 @@ theorem ControllerExpectations.SatisfiedExpectations.wp_proof
     · ipureintro; rfl
     iintro %_sl ⟨Hsl, -⟩
     (try wp_auto)
-    wp_apply wp_V $$ [$logger] as %_l' logger
+    wp_apply wp_V as %_l' -
     wp_apply wp_Info $$ [$Hsl] as -
     iapply HΦ; iframe
   · simp only [↓reduceIte]
@@ -71,7 +71,7 @@ theorem ControllerExpectations.SatisfiedExpectations.wp_proof
         · ipureintro; rfl
         iintro %_sl ⟨Hsl, -⟩
         (try wp_auto)
-        wp_apply wp_V $$ [$logger] as %_l' logger
+        wp_apply wp_V as %_l' -
         wp_apply wp_Info $$ [$Hsl] as -
         iapply HΦ; iframe
       · wp_auto
@@ -80,7 +80,7 @@ theorem ControllerExpectations.SatisfiedExpectations.wp_proof
         · ipureintro; rfl
         iintro %_sl ⟨Hsl, -⟩
         (try wp_auto)
-        wp_apply wp_V $$ [$logger] as %_l' logger
+        wp_apply wp_V as %_l' -
         wp_apply wp_Info $$ [$Hsl] as -
         iapply HΦ; iframe
     · wp_auto
@@ -89,7 +89,7 @@ theorem ControllerExpectations.SatisfiedExpectations.wp_proof
       · ipureintro; rfl
       iintro %_sl ⟨Hsl, -⟩
       (try wp_auto)
-      wp_apply wp_V $$ [$logger] as %_l' logger
+      wp_apply wp_V as %_l' -
       wp_apply wp_Info $$ [$Hsl] as -
       iapply HΦ; iframe
 

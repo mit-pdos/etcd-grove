@@ -137,7 +137,6 @@ public import Proof.k8s_io.client_go.tools.cache.threadSafeMap__Resync
 public import Proof.k8s_io.client_go.tools.cache.threadSafeMap__Update
 public import Proof.k8s_io.client_go.tools.cache.threadSafeMap__deleteLocked
 public import Proof.k8s_io.client_go.tools.cache.threadSafeMap__updateLocked
-public import Perennial.Proof.time.Link
 public import Proof.k8s_io.utils.trace.New
 public import Proof.k8s_io.utils.trace.Trace__LogIfLong
 public import Perennial.Proof.slices.Link
@@ -150,8 +149,7 @@ public import Spec.k8s_io.apimachinery.pkg.api.errors.IsInternalError
 public import Spec.k8s_io.client_go.tools.cache.handleAnyWatch
 public import Spec.k8s_io.client_go.tools.cache.isTooLargeResourceVersionError
 public import Spec.github_com.go_logr.logr.Logger__Info
-public import Spec.github_com.go_logr.logr.Logger__Info_ptr
-public import Spec.github_com.go_logr.logr.Logger__V_ptr
+public import Spec.github_com.go_logr.logr.Logger__V
 public import Spec.k8s_io.apimachinery.pkg.api.meta.ExtractListWithAlloc
 public import Spec.k8s_io.apimachinery.pkg.api.meta.LenList
 public import Spec.k8s_io.apimachinery.pkg.util.net.IsConnectionRefused
@@ -180,14 +178,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.tools.cache.Assumptions]
-
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
-
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
 
 end links
 
@@ -322,7 +312,7 @@ theorem trace.Trace.wp_LogIfLong :
 
 theorem cache.RealFIFO.wp_whileProcessing_locked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.cache.RealFIFO.whileProcessing_locked.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cache.RealFIFO.whileProcessing_locked.wp_proof time.Duration.wp_Seconds
+  EtcdGrove.cache.RealFIFO.whileProcessing_locked.wp_proof _root_.Perennial.time.Duration.wp_Seconds
 
 theorem cache.RealFIFO.wp_Pop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.cache.RealFIFO.Pop.spec (GF := GF) (hG := hG) :=
@@ -682,8 +672,7 @@ variable (h_errors_IsInternalError : EtcdGrove.apierrors.IsInternalError.spec (G
 variable (h_handleAnyWatch : EtcdGrove.cache.handleAnyWatch.spec (GF := GF) (hG := hG))
 variable (h_isTooLargeResourceVersionError : EtcdGrove.cache.isTooLargeResourceVersionError.spec (GF := GF) (hG := hG))
 variable (h_logr_Logger__Info : EtcdGrove.logr.Logger.Info.spec (GF := GF) (hG := hG))
-variable (h_logr_Logger__Info_ptr : EtcdGrove.logr.Logger.Info_ptr.spec (GF := GF) (hG := hG))
-variable (h_logr_Logger__V_ptr : EtcdGrove.logr.Logger.V_ptr.spec (GF := GF) (hG := hG))
+variable (h_logr_Logger__V : EtcdGrove.logr.Logger.V.spec (GF := GF) (hG := hG))
 variable (h_meta_ExtractListWithAlloc : EtcdGrove.apimeta.ExtractListWithAlloc.spec (GF := GF) (hG := hG))
 variable (h_meta_LenList : EtcdGrove.apimeta.LenList.spec (GF := GF) (hG := hG))
 variable (h_net_IsConnectionRefused : EtcdGrove.net.IsConnectionRefused.spec (GF := GF) (hG := hG))
@@ -694,7 +683,7 @@ variable (h_trace_Trace__Step : EtcdGrove.trace.Trace.Step.spec (GF := GF) (hG :
 variable (h_typedListMeta : EtcdGrove.cache.typedListMeta.spec (GF := GF) (hG := hG))
 variable (h_v2_FromContext : EtcdGrove.klog.FromContext.spec (GF := GF) (hG := hG))
 variable (h_wait_Group__Start : EtcdGrove.wait.Group.Start.spec (GF := GF) (hG := hG))
-include h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start
+include h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start
 
 theorem cache.wp_isExpiredError [HasExt reflectExt] :
     EtcdGrove.cache.isExpiredError.spec (GF := GF) (hG := hG) :=
@@ -706,11 +695,11 @@ theorem pager.ListPager.wp_list [HasExt reflectExt] :
 
 theorem pager.ListPager.wp_ListWithAlloc [HasExt reflectExt] :
     EtcdGrove.pager.ListPager.ListWithAlloc.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.pager.ListPager.ListWithAlloc.wp_proof (pager.ListPager.wp_list h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start)
+  EtcdGrove.pager.ListPager.ListWithAlloc.wp_proof (pager.ListPager.wp_list h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start)
 
 theorem cache.Reflector.wp_list [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.cache.Reflector.list.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cache.Reflector.list.wp_proof cache.Reflector.wp_relistResourceVersion cache.Reflector.wp_setIsLastSyncResourceVersionUnavailable cache.Reflector.wp_setLastSyncResourceVersion cache.Reflector.wp_syncWith (cache.wp_isExpiredError h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_isTooLargeResourceVersionError cache.wp_isUnsupportedTableListObject pager.wp_New pager.wp_SimplePageFunc (pager.ListPager.wp_ListWithAlloc h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) apimeta.wp_ListAccessor h_typedListMeta h_meta_ExtractListWithAlloc h_meta_LenList trace.wp_New trace.Trace.wp_LogIfLong h_trace_Trace__Step fmt.wp_Errorf
+  EtcdGrove.cache.Reflector.list.wp_proof cache.Reflector.wp_relistResourceVersion cache.Reflector.wp_setIsLastSyncResourceVersionUnavailable cache.Reflector.wp_setLastSyncResourceVersion cache.Reflector.wp_syncWith (cache.wp_isExpiredError h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_isTooLargeResourceVersionError cache.wp_isUnsupportedTableListObject pager.wp_New pager.wp_SimplePageFunc (pager.ListPager.wp_ListWithAlloc h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) apimeta.wp_ListAccessor h_typedListMeta h_meta_ExtractListWithAlloc h_meta_LenList trace.wp_New trace.Trace.wp_LogIfLong h_trace_Trace__Step fmt.wp_Errorf
 
 theorem cache.wp_handleWatch :
     EtcdGrove.cache.handleWatch.spec (GF := GF) (hG := hG) :=
@@ -722,7 +711,7 @@ theorem cache.wp_isWatchErrorRetriable [HasExt reflectExt] :
 
 theorem cache.Reflector.wp_watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.cache.Reflector.watch.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cache.Reflector.watch.wp_proof (cache.wp_handleWatch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) cache.Reflector.wp_LastSyncResourceVersion cache.Reflector.wp_setLastSyncResourceVersion cache.wp_NewRetryWithDeadline h_retryWithDeadlineImpl__After cache.retryWithDeadlineImpl.wp_ShouldRetry (cache.wp_isExpiredError h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.wp_isWatchErrorRetriable h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_v2_FromContext h_logr_Logger__V_ptr h_logr_Logger__Info h_logr_Logger__Info_ptr clock.RealClock.wp_Now clock.RealClock.wp_After h_rand_Float64 time.Duration.wp_Seconds apierrors.wp_IsTooManyRequests h_errors_IsInternalError
+  EtcdGrove.cache.Reflector.watch.wp_proof (cache.wp_handleWatch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) cache.Reflector.wp_LastSyncResourceVersion cache.Reflector.wp_setLastSyncResourceVersion cache.wp_NewRetryWithDeadline h_retryWithDeadlineImpl__After cache.retryWithDeadlineImpl.wp_ShouldRetry (cache.wp_isExpiredError h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.wp_isWatchErrorRetriable h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_v2_FromContext h_logr_Logger__V h_logr_Logger__Info clock.RealClock.wp_Now clock.RealClock.wp_After h_rand_Float64 _root_.Perennial.time.Duration.wp_Seconds apierrors.wp_IsTooManyRequests h_errors_IsInternalError
 
 theorem cache.Reflector.wp_startResync :
     EtcdGrove.cache.Reflector.startResync.spec (GF := GF) (hG := hG) :=
@@ -730,11 +719,11 @@ theorem cache.Reflector.wp_startResync :
 
 theorem cache.Reflector.wp_watchWithResync [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.cache.Reflector.watchWithResync.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cache.Reflector.watchWithResync.wp_proof (cache.Reflector.wp_watch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.Reflector.wp_startResync h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_wait_Group__Start
+  EtcdGrove.cache.Reflector.watchWithResync.wp_proof (cache.Reflector.wp_watch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.Reflector.wp_startResync h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_wait_Group__Start
 
 theorem cache.Reflector.wp_ListAndWatchWithContext [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.cache.Reflector.ListAndWatchWithContext.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cache.Reflector.ListAndWatchWithContext.wp_proof (cache.Reflector.wp_list h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.Reflector.wp_watchWithResync h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_v2_FromContext h_logr_Logger__V_ptr h_logr_Logger__Info
+  EtcdGrove.cache.Reflector.ListAndWatchWithContext.wp_proof (cache.Reflector.wp_list h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.Reflector.wp_watchWithResync h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_v2_FromContext h_logr_Logger__V h_logr_Logger__Info
 
 theorem cache.cache.wp_Transaction :
     EtcdGrove.cache.cache.Transaction.spec (GF := GF) (hG := hG) :=
@@ -746,7 +735,7 @@ theorem cache.controller.wp_processLoop [ExtSemantics clockExt] [ClockSemOk] [Ha
 
 theorem cache.wp_processDeltasInBatch :
     EtcdGrove.cache.processDeltasInBatch.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cache.processDeltasInBatch.wp_proof cache.cache.wp_GetByKey (cache.cache.wp_Transaction h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) errors.wp_Join
+  EtcdGrove.cache.processDeltasInBatch.wp_proof cache.cache.wp_GetByKey (cache.cache.wp_Transaction h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) errors.wp_Join
 
 theorem cache.processorListener.wp_pop :
     EtcdGrove.cache.processorListener.pop.spec (GF := GF) (hG := hG) :=
@@ -754,7 +743,7 @@ theorem cache.processorListener.wp_pop :
 
 theorem cache.sharedIndexInformer.wp_handleBatchDeltas :
     EtcdGrove.cache.sharedIndexInformer.handleBatchDeltas.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cache.sharedIndexInformer.handleBatchDeltas.wp_proof (cache.wp_processDeltasInBatch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start)
+  EtcdGrove.cache.sharedIndexInformer.handleBatchDeltas.wp_proof (cache.wp_processDeltasInBatch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__V h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start)
 
 end links_pending
 

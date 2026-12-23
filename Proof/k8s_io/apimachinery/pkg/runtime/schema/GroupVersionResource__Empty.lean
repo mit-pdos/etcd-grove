@@ -28,12 +28,9 @@ variable [package_sem : k8s_io.apimachinery.pkg.runtime.schema.Assumptions]
 
 theorem schema.GroupVersionResource.Empty.wp_proof :
   schema.GroupVersionResource.Empty.spec (GF := GF) (hG := hG) := by
-  intro l dq gvr
-  wp_start as Hl
-  wp_load
-  wp_pures
-  wp_method_call; wp_call
-  try wp_auto
+  intro gvr
+  wp_start
+  wp_auto
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
   wp_if_destruct
   · try wp_auto
@@ -44,13 +41,13 @@ theorem schema.GroupVersionResource.Empty.wp_proof :
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
       try wp_auto
       iapply HΦ
-      iexact Hl
+      itrivial
     · try wp_auto
       iapply HΦ
-      iexact Hl
+      itrivial
   · try wp_auto
     iapply HΦ
-    iexact Hl
+    itrivial
 
 end proof
 

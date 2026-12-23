@@ -83,10 +83,6 @@ theorem store.getCurrentState.wp_proof
   (try wp_auto)
   wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
-  rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
-    (m := go!"Get")]
-  wp_call
-  (try wp_auto)
   wp_apply (hK.getLatest (go_etcd_io.etcd.client.v3.kubernetes.Client.mk c.cl
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty) #c.kc))
       ci cd key (zero_val _) R rfl) $$ [Hlt Hmk]

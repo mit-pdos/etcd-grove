@@ -11,8 +11,6 @@ public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAware
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsNoOpinion
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__IsConditionsMap
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecisionUnion__ContainsUnconditionalAllowOrDeny
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB1
 
 @[expose] public section
 
@@ -45,8 +43,7 @@ theorem ConditionsAwareDecision.ContainsUnconditionalAllowOrDeny.wp_proof
   wp_start as #Hd
   icases isDecision_tag d m $$ Hd with %Htag
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow d_ptr
-    (DFrac.own 1) d) $$ [$d] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsAllow d)
   rw [Htag]
   cases m with
   | allow =>
@@ -56,60 +53,51 @@ theorem ConditionsAwareDecision.ContainsUnconditionalAllowOrDeny.wp_proof
   | deny =>
     simp only [Dec.cuad, Dec.tag] at Htag ⊢
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsDeny d)
     rw [Htag]
     try wp_auto
     iapply HΦ; itrivial
   | noOpinion =>
     simp only [Dec.cuad, Dec.tag] at Htag ⊢
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsDeny d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
     rw [Htag]
     try wp_auto
     iapply HΦ; itrivial
   | cmap dn no al =>
     simp only [Dec.cuad, Dec.tag] at Htag ⊢
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsDeny d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap
-      d_ptr (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsConditionsMap d)
     rw [Htag]
     try wp_auto
     iapply HΦ; itrivial
   | union ks =>
     simp only [Dec.cuad, Dec.tag] at Htag ⊢
     wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsDeny d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
     rw [Htag]
     try wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_IsConditionsMap_of wp_ConditionsAwareDecision_IsConditionsMap
-      d_ptr (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_IsConditionsMap d)
     rw [Htag]
     try wp_auto
     icases (ConditionsAwareDecision.ConditionsAwareDecision_access_load_union d_ptr d
-      (DFrac.own 1)).access_strict $$ Hdp with ⟨Hu, Hclose⟩
+      (DFrac.own 1)).access_strict $$ d with ⟨Hu, Hclose⟩
     ihave #Hsub := isDecision_union_subOk d ks $$ Hd
     unfold subOk
     icases Hsub with ⟨%Hc, -⟩
-    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny _ (DFrac.own 1) d.union')
+    wp_apply (wp_ConditionsAwareDecisionUnion_ContainsUnconditionalAllowOrDeny _ (DFrac.own 1) d.union') as -
       $$ [$Hu] as Hu
     rw [Hc]
     iapply HΦ; itrivial

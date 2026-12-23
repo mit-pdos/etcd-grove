@@ -45,8 +45,6 @@ theorem ControllerExpectations.DeleteExpectations.wp_proof
   iunfold isExp at Hexp'
   icases Hexp' with ⟨#Hst, #Hca, #Hkf, #Hinv⟩
   wp_auto
-  wp_method_call
-  wp_call
   wp_auto
   iunfold expReader at Hr
   wp_bind
@@ -73,8 +71,6 @@ theorem ControllerExpectations.DeleteExpectations.wp_proof
     icases Hce' with ⟨#Hk, -, -⟩
     rw [he]
     wp_auto
-    wp_method_call
-    wp_call
     wp_auto
     ihave #HkeyOk := ceD_keyOk γe.kf e k $$ Hkf
     ihave #Hacc := ceD_rvAcc wp_Acc e k

@@ -6,7 +6,7 @@ module
 
 public import Spec.k8s_io.kubernetes.pkg.controller.ControllerExpectations__SetExpectations
 public import Spec.k8s_io.utils.clock.RealClock__Now
-public import Spec.github_com.go_logr.logr.Logger__V_ptr
+public import Spec.github_com.go_logr.logr.Logger__V
 public import Spec.github_com.go_logr.logr.Logger__Info
 public import Spec.k8s_io.client_go.tools.cache.cache__Add
 public import Spec.k8s_io.apimachinery.pkg.api.meta.Accessor_ControlleeExpectations
@@ -35,7 +35,7 @@ variable [logr_sem : github_com.go_logr.logr.Assumptions]
 
 theorem ControllerExpectations.SetExpectations.wp_proof
     (wp_Now : clock.RealClock.Now.spec (GF := GF) (hG := hG))
-    (wp_V : logr.Logger.V_ptr.spec (GF := GF) (hG := hG))
+    (wp_V : logr.Logger.V.spec (GF := GF) (hG := hG))
     (wp_Info : logr.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_Add : cache.Add.spec (GF := GF) (hG := hG))
     (wp_Acc : apimeta.Accessor_ControlleeExpectations.spec (GF := GF) (hG := hG)) :
@@ -66,10 +66,8 @@ theorem ControllerExpectations.SetExpectations.wp_proof
   · ipureintro; rfl
   iintro %_sl ⟨Hsl, -⟩
   (try wp_auto)
-  wp_apply wp_V $$ [$logger] as %_l' logger
+  wp_apply wp_V as %_l' -
   wp_apply wp_Info $$ [$Hsl] as -
-  wp_method_call
-  wp_call
   wp_auto
   ihave #HkeyOk := ceD_keyOk γe.kf «$r0_ptr» key $$ Hkf
   ihave #Hacc := ceD_rvAcc wp_Acc «$r0_ptr» key

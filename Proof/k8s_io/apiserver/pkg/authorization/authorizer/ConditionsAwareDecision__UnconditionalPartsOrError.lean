@@ -13,8 +13,6 @@ public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAware
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__Error
 public import Spec.k8s_io.apiserver.pkg.authorization.authorizer.ConditionsAwareDecision__FailureDecision
 public import Spec.fmt.ErrorfLeaf
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethods
-public import Proof.k8s_io.apiserver.pkg.authorization.authorizer.PtrMethodsB1
 
 @[expose] public section
 
@@ -49,41 +47,31 @@ theorem ConditionsAwareDecision.UnconditionalPartsOrError.wp_proof
   wp_start as #Hd
   simp only [DecisionDeny, DecisionNoOpinion, DecisionAllow]
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsDeny_of wp_ConditionsAwareDecision_IsDeny d_ptr
-    (DFrac.own 1) d) $$ [$d] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsDeny d)
   cases h0 : decide (d.decisionType' = W64 0)
   rotate_left
   · wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
-    wp_apply (ConditionsAwareDecision.wp_ptr_Error_of wp_ConditionsAwareDecision_Error d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_Reason d)
+    wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsNoOpinion_of wp_ConditionsAwareDecision_IsNoOpinion d_ptr
-    (DFrac.own 1) d) $$ [$Hdp] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsNoOpinion d)
   cases h12 : decide (d.decisionType' = W64 12)
   rotate_left
   · wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
-    wp_apply (ConditionsAwareDecision.wp_ptr_Error_of wp_ConditionsAwareDecision_Error d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_Reason d)
+    wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_IsAllow_of wp_ConditionsAwareDecision_IsAllow d_ptr
-    (DFrac.own 1) d) $$ [$Hdp] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_IsAllow d)
   cases h11 : decide (d.decisionType' = W64 11)
   rotate_left
   · wp_auto
-    wp_apply (ConditionsAwareDecision.wp_ptr_Reason_of wp_ConditionsAwareDecision_Reason d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
-    wp_apply (ConditionsAwareDecision.wp_ptr_Error_of wp_ConditionsAwareDecision_Error d_ptr
-      (DFrac.own 1) d) $$ [$Hdp] as Hdp
+    wp_apply (wp_ConditionsAwareDecision_Reason d)
+    wp_apply (wp_ConditionsAwareDecision_Error d)
     iapply HΦ; itrivial
   wp_auto
-  wp_apply (ConditionsAwareDecision.wp_ptr_FailureDecision_of wp_ConditionsAwareDecision_FailureDecision
-    d_ptr (DFrac.own 1) d m) $$ [$Hdp] as Hdp
+  wp_apply (wp_ConditionsAwareDecision_FailureDecision d m) as -
   · iexact Hd
   wp_apply (wp_ErrorfLeaf _ slice.nil ([] : List GoInterface) (DFrac.own 1)) as %e -
   · isplitr; · iapply ownSlice_nil

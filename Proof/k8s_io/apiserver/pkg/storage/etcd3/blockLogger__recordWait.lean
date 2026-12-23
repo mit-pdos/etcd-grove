@@ -51,7 +51,7 @@ theorem blockLogger.recordWait.wp_proof
   iunfold clockNowOk at Hnow
   wp_apply Hnow as %now
   (try wp_auto)
-  wp_apply (time.Time.wp_ptr_Sub_of wp_Sub) $$ [$now] as %w now
+  wp_apply wp_Sub as %w -
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
