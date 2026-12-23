@@ -160,7 +160,7 @@ theorem real_readTxOk (hRLs : schema.authReadTx.RLock.spec (GF := GF) (hG := hG)
       iapply wp_fupd
       wp_apply (hGU l rt lg name (heldT γ d x D) D dU (schema.usersAt_dec hu)) $$ [$Htx $Hlg $Hrd $HD]
         as %u ⟨HD, Hu⟩
-      imod schema.userOutDX_persist u D.users name dU $$ Hu with Hu
+      imod schema.userOutDX_persist ⊤ u D.users name dU $$ Hu with Hu
       imodintro
       iapply HΦ
       isplitl [HD]

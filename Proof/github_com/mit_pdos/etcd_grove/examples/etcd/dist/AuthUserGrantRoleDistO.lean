@@ -50,12 +50,12 @@ theorem Auth_UserGrantRole_dist.wp_proofO (wp_UserGrantRole : authClient.UserGra
   · iframe Hlt Hobj Hom Hctx Hce
     (try iframe Pc)
     isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse)
+    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserGrantRoleRequestU) (Rep := pbAuthUserGrantRoleResponse)
         go!"/etcdserverpb.Auth/UserGrantRole" Γ hauth (fun _ => etcdUserGrantRoleSpecV (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl [Hau]
-    · iapply (adminPre_of_au (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse) Γ conn (principalOf cfg) om ms
+    · iapply (adminPre_of_au (Req := pbAuthUserGrantRoleRequestU) (Rep := pbAuthUserGrantRoleResponse) Γ conn (principalOf cfg) om ms
         (etcdUserGrantRoleSpecV (GF := GF) Γ) (etcdUserGrantRoleSpecV_mono Γ) (user, role)
         (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserGrantRole user role) Q L₀))
         (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserGrantRole user role) Q L₀))

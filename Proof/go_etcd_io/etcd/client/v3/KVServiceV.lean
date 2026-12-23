@@ -39,7 +39,7 @@ section wire
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 
-/-- A `PutRequest`'s wire part (`pbPutRequest.wire`). -/
+/-- A `PutRequest`'s wire part (`pbPutRequestU.wire`). -/
 abbrev putReqWire : ProtoWire := ⟨etcdserverpb.PutRequest.ty, OpFull, putReqTree, inferInstance⟩
 
 /-- A `PutResponse`'s wire part (`pbPutResponse.wire`). -/
@@ -54,7 +54,7 @@ abbrev rangeReqWire : ProtoWire :=
 abbrev rangeRespWire : ProtoWire :=
   ⟨etcdserverpb.RangeResponse.ty, RangeRespM, rangeRespTree, inferInstance⟩
 
-/-- A `DeleteRangeRequest`'s wire part (`pbDeleteRangeRequest.wire`). -/
+/-- A `DeleteRangeRequest`'s wire part (`pbDeleteRangeRequestU.wire`). -/
 abbrev delReqWire : ProtoWire :=
   ⟨etcdserverpb.DeleteRangeRequest.ty, OpFull, delReqTree, inferInstance⟩
 
@@ -62,7 +62,7 @@ abbrev delReqWire : ProtoWire :=
 abbrev delRespWire : ProtoWire :=
   ⟨etcdserverpb.DeleteRangeResponse.ty, DelRespM, delRespTree, inferInstance⟩
 
-/-- A `TxnRequest`'s wire part (`pbTxnRequest.wire`). -/
+/-- A `TxnRequest`'s wire part (`pbTxnRequestU.wire`). -/
 abbrev txnReqWire : ProtoWire :=
   ⟨etcdserverpb.TxnRequest.ty, TxnModel, txnReqTree, inferInstance⟩
 
@@ -70,7 +70,7 @@ abbrev txnReqWire : ProtoWire :=
 abbrev txnRespWire : ProtoWire :=
   ⟨etcdserverpb.TxnResponse.ty, TxnRespM, txnRespTree, inferInstance⟩
 
-/-- A `CompactionRequest`'s wire part (`pbCompactionRequest.wire`). -/
+/-- A `CompactionRequest`'s wire part (`pbCompactionRequestU.wire`). -/
 abbrev compactReqWire : ProtoWire :=
   ⟨etcdserverpb.CompactionRequest.ty, CompactReqM, compactReqTree, inferInstance⟩
 
@@ -89,15 +89,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem pbPutRequest_wire : (pbPutRequest (GF := GF)).wire = putReqWire := rfl
+theorem pbPutRequest_wire : (pbPutRequestU (GF := GF)).wire = putReqWire := rfl
 theorem pbPutResponse_wire : (pbPutResponse (GF := GF)).wire = putRespWire := rfl
 theorem pbRangeRequest_wire : (pbRangeRequest (GF := GF)).wire = rangeReqWire := rfl
 theorem pbRangeResponse_wire : (pbRangeResponse (GF := GF)).wire = rangeRespWire := rfl
-theorem pbDeleteRangeRequest_wire : (pbDeleteRangeRequest (GF := GF)).wire = delReqWire := rfl
+theorem pbDeleteRangeRequest_wire : (pbDeleteRangeRequestU (GF := GF)).wire = delReqWire := rfl
 theorem pbDeleteRangeResponse_wire : (pbDeleteRangeResponse (GF := GF)).wire = delRespWire := rfl
-theorem pbTxnRequest_wire : (pbTxnRequest (GF := GF)).wire = txnReqWire := rfl
+theorem pbTxnRequest_wire : (pbTxnRequestU (GF := GF)).wire = txnReqWire := rfl
 theorem pbTxnResponse_wire : (pbTxnResponse (GF := GF)).wire = txnRespWire := rfl
-theorem pbCompactionRequest_wire : (pbCompactionRequest (GF := GF)).wire = compactReqWire := rfl
+theorem pbCompactionRequest_wire : (pbCompactionRequestU (GF := GF)).wire = compactReqWire := rfl
 theorem pbCompactionResponse_wire :
     (pbCompactionResponse (GF := GF)).wire = compactRespWire := rfl
 
@@ -198,21 +198,21 @@ registering `Txn` at `etcdTxnSpecVLW γ wl` (leased writes admitted at the revoc
 writes sent at most once unless `dup` (`kvDupNR`). -/
 def isKvL (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) : IProp GF :=
   iprop(∃ addrs : List GoString, kvObjAt api addrs ∗
-    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
       (etcdTxnSpecVLW γ wl)) ∗ kvDupNR dup addrs)
 
 instance isKvL_persistent (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
     Persistent (isKvL (GF := GF) api γ wl dup) := by
-  have : ∀ a, Persistent (isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+  have : ∀ a, Persistent (isGrpcRpcMd (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
       go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)) := fun a =>
-    isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+    isGrpcRpcMd_persistent (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
       go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW (GF := GF) γ wl)
   unfold isKvL; infer_instance
 
 theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
-    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+    ([∗list] a ∈ addrs, isGrpcRpcMd (Req := pbTxnRequestU (GF := GF)) (Rep := pbTxnResponse) a
       go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVLW γ wl)) ⊢
-      isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
+      isGrpcRpcsMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
         (etcdTxnSpecVLW γ wl) :=
   isGrpcRpcsMd_of_each _ _ _ (fun _ => .rfl) addrs
 
@@ -223,7 +223,7 @@ theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : 
       txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t) :
     kvOpAu1 γ (.txn t) Q ⊢
-      attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+      attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
         (etcdTxnSpecVL γ) t (txnStOk γ t Q) (txnErrV t Q) := by
   iintro Hu
   unfold attemptPre etcdTxnSpecVL
@@ -289,7 +289,7 @@ theorem txnPre_VLW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) 
       txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t)
     (hw : KVOp.inWO wl (.txn t)) :
-    kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+    kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
       (etcdTxnSpecVLW γ wl) t (txnStOk γ t Q) (txnErrV t Q) := by
   iintro Hu
   ihave H := txnPre_VL conn om γ t Q hok hro hl $$ Hu

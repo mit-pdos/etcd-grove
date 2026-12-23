@@ -53,6 +53,19 @@ abbrev PutRequest.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, putReqOwnAt l c sc' ∗
       ⌜putReqSize c < 2 ^ 63 → sint.Z n = putReqSize c ∧ sc' = cacheStore (putReqSize c)⌝ }}
 
+/-- **On a put request whose hidden cells are in protobuf's invariant** (`txn.putRequestIs`'s; `proto.Size`'s
+call, the axiom's retirement, 2026-12-23): its visible fields read-only at `c`'s, its unknown fields read-only.
+Unlike `PbModelSize.spec` it does not ask that the unknown fields be well formed, which `txn.putRequestIs` does
+not say and the uncached call does not need. -/
+abbrev PutRequest.PbModelSize.specShared : Prop :=
+  ∀ (l : Loc) (c : PutReqC) (γ : GName),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ ⌜l ≠ null⌝ ∗ putReqCells (GF := GF) l c ∗
+      (∃ us : GoSlice, l.[etcdserverpb.PutRequest, go!"unknownFields"] ↦□ us ∗ us ↦*□ c.uf) ∗
+      pbCacheInv etcdserverpb.PutRequest l c.uf γ }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.PutRequest.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜putReqSize c < 2 ^ 63 → sint.Z n = putReqSize c⌝ }}
+
 end spec
 
 end EtcdGrove

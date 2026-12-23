@@ -16,12 +16,16 @@ Each takes the size triple it uses as a hypothesis (defs tier: the linking modul
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnPartRt
 public import Proof.google_golang_org.protobuf.proto.PbCodecOkWp
 public import Spec.google_golang_org.protobuf.proto.SizePb
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse__PbModelSize
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse__PbModelSizePart
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse__PbModelSize
@@ -114,6 +118,39 @@ theorem sizeOk_roC (hSz : proto.SizePb.spec (GF := GF) (hG := hG)) (I : PbTypeC 
 
 set_option synthInstance.maxSize 512 in
 set_option synthInstance.maxHeartbeats 200000 in
+/-- **A put request** (`putRequestIs`, its hidden cells in protobuf's invariant): lending nothing. -/
+theorem sizeOk_putReq (hS : PutRequest.PbModelSize.specShared (GF := GF) (hG := hG)) (p : Loc) (o : OpFull) :
+    putRequestIs p o ⊢
+      sizeOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #p) iprop(True) := by
+  have hS' : {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ putRequestIs p o }}
+      (App (Val (p @!! go.GoType.PointerType etcdserverpb.PutRequest.ty @!! go!"PbModelSize")) (Val #false))
+      {{ (n : w64), RET #n; ⌜True⌝ ∗ putRequestIs p o }} := by
+    iintro %Φ ⟨#Hat, #Hp⟩ HΦ
+    ihave #Hp' := Hp
+    iunfold putRequestIs at Hp'
+    icases Hp' with ⟨%Hnn, %ksl, %vsl, %k, %v, %lease, %pk, %iv, %il, #HK, #Hk, #HV, #Hv, #HL, #HP,
+      #HIV, #HIL, ⟨%u, ⟨%γ, #Hinv⟩, #HU⟩, -, -⟩
+    iunfold pbUfRo at HU
+    wp_apply (hS p ⟨k, v, lease, pk, iv, il, u⟩ γ) $$ [] as %n -
+    · isplitr
+      · ipureintro; exact Hnn
+      isplitr
+      · iunfold putReqCells
+        iunfold putReqFields
+        iexists ksl, vsl
+        iframe HK HV HL HP HIV HIL Hk Hv
+      iframe HU Hinv
+    iapply HΦ
+    iframe Hp
+  iintro #Hp
+  iunfold sizeOk
+  iintro !> %Φ !> ⟨#Hpkg, -⟩ HΦ
+  wp_apply (proto.Size.wp_proofOfModelSize _ (by go_type_set) p _ _ hS') $$ [$Hpkg $Hp] as %n -
+  iapply HΦ $$ []
+  itrivial
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
 /-- A `*PutResponse`, its header lent. -/
 theorem sizeOk_putRespLent (hS : PutResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG))
     (l : Loc) (dqI dqR : DFrac) (c : PutRespC) :
@@ -138,6 +175,23 @@ theorem sizeOk_rangeRespLent (hS : RangeResponse.PbModelSize.specHdrLent (GF := 
     ⊢ sizeOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #l)
       (rangeRespLent l dqI dqR c) :=
   sizeOk_of_modelSize _ (by go_type_set) l _ _ (hS l c dqI dqR)
+
+/-- **A range's reply** (the shared view and its runtime cells), lending its header's owned ids. -/
+theorem sizeOk_rangeRespRt (hS : RangeResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG))
+    (resp : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool) (count : w64) :
+    rangeResponseIs (GF := GF) resp rev kvs more count ∗ txn.rangeRespRt resp ⊢
+      sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #resp)
+        (respHdrOwn (resp.[etcdserverpb.RangeResponse, go!"Header"])) := by
+  iintro ⟨#Hv, #Hrt⟩
+  iunfold sizeOk
+  iintro !> %Φ !> ⟨#Hp, Hown⟩ HΦ
+  ihave ⟨%c, Hl, Hback⟩ := txn.rangeRespRt_lent resp rev kvs more count $$ [Hown]
+  · iframe Hv Hrt Hown
+  ihave #Hsz := sizeOk_rangeRespLent hS resp (DFrac.own 1) DFrac.discard c
+  iunfold sizeOk at Hsz
+  wp_apply Hsz $$ [$Hp $Hl] as %n Hl
+  iapply HΦ
+  iapply Hback $$ Hl
 
 set_option synthInstance.maxSize 512 in
 set_option synthInstance.maxHeartbeats 200000 in
@@ -199,6 +253,46 @@ theorem sizeOk_leaseRevokeRespLent (hS : LeaseRevokeResponse.PbModelSize.specHdr
     ⊢ sizeOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #l)
       (leaseRevokeRespLent l dqI dqR c) :=
   sizeOk_of_modelSize _ (by go_type_set) l _ _ (hS l c dqI dqR)
+
+/-- **A transaction's reply** (the shared view and its runtime cells), lending its header's owned ids. -/
+theorem sizeOk_txnRespRt (hS : TxnResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG)) (skip : Bool) (rv : w64)
+    (s : List EtcdKv) (resp : Loc) (rev : w64) (t : TxnModel) (ok : Bool) (rs : List TxnOpResult) :
+    txnResponseIs (GF := GF) skip rv s resp rev t ok rs ∗ txn.txnRespRt resp ⊢
+      sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #resp)
+        (respHdrOwn (resp.[etcdserverpb.TxnResponse, go!"Header"])) := by
+  iintro ⟨#Hv, #Hrt⟩
+  iunfold sizeOk
+  iintro !> %Φ !> ⟨#Hp, Hown⟩ HΦ
+  ihave ⟨%c, Hl, Hback⟩ := txn.txnRespRt_lent skip rv s resp rev t ok rs $$ [Hown]
+  · iframe Hv Hrt Hown
+  ihave #Hsz := sizeOk_txnRespLent hS resp (DFrac.own 1) DFrac.discard c
+  iunfold sizeOk at Hsz
+  wp_apply Hsz $$ [$Hp $Hl] as %n Hl
+  iapply HΦ
+  iapply Hback $$ Hl
+
+/-- **A partly filled read-only transaction reply** (the context done during a range), lending its header's owned
+ids. -/
+theorem sizeOk_txnRespPart (hS : TxnResponse.PbModelSize.specPart (GF := GF) (hG := hG)) (resp : Loc) :
+    roTxnRespRd (GF := GF) resp ∗ txn.txnRespPartRt resp ⊢
+      sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #resp)
+        (respHdrOwn (resp.[etcdserverpb.TxnResponse, go!"Header"])) := by
+  iintro ⟨#Hv, #Hrt⟩
+  iunfold sizeOk
+  iintro !> %Φ !> ⟨#Hp, Hown⟩ HΦ
+  ihave ⟨%c, Hl, Hback⟩ := txn.txnRespPartRt_lent resp $$ [Hown]
+  · iframe Hv Hrt Hown
+  have hS' : {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ txnRespPart resp c }}
+      (App (Val (resp @!! go.GoType.PointerType etcdserverpb.TxnResponse.ty @!! go!"PbModelSize")) (Val #false))
+      {{ (n : w64), RET #n; ⌜True⌝ ∗ txnRespPart resp c }} := by
+    iintro %Ψ ⟨#Hat, Hl⟩ HΨ
+    wp_apply (hS resp c) $$ [Hl] as %n Hl
+    · iframe Hl
+    iapply HΨ
+    iframe Hl
+  wp_apply (proto.Size.wp_proofOfModelSize _ (by go_type_set) resp _ _ hS') $$ [$Hp $Hl] as %n Hl
+  iapply HΦ
+  iapply Hback $$ Hl
 
 end lemmas
 

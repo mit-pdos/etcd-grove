@@ -45,6 +45,41 @@ theorem RequestOp.GetRequestTxn.wp_proof : RequestOp.GetRequestTxn.spec (GF := G
     · try wp_auto
       iapply HΦ; ipureintro; rfl
 
+theorem RequestOp.GetRequestTxn.wp_proofFrozen :
+    RequestOp.GetRequestTxn.specFrozen (GF := GF) (hG := hG) := by
+  intro p c
+  wp_start as #Hp
+  rcases c with ⟨o, uf⟩
+  iunfold EtcdPb.reqOpRoC at Hp
+  icases Hp with ⟨%Hnn, ⟨%iv, #Hreq, #HU⟩, -, -⟩
+  rcases o with _ | (r | r | r | t)
+  · iunfold EtcdPb.reqOpURo at HU
+    icases HU with %Hiv
+    subst Hiv
+    wp_auto
+    wp_if_destruct
+    · exact absurd rfl Hnn
+    · try wp_auto
+      iapply HΦ; ipureintro; rfl
+  case some.txn =>
+    iunfold EtcdPb.reqOpURo at HU
+    icases HU with ⟨%w, %q, %Hiv, #Hw, #Hr⟩
+    obtain ⟨rfl, -⟩ := Hiv
+    wp_auto
+    wp_if_destruct
+    · exact absurd rfl Hnn
+    · try wp_auto
+      iapply HΦ; iexact Hr
+  all_goals
+    iunfold EtcdPb.reqOpURo at HU
+    icases HU with ⟨%w, %q, %Hiv, -⟩
+    obtain ⟨rfl, -⟩ := Hiv
+    wp_auto
+    wp_if_destruct
+    · exact absurd rfl Hnn
+    · try wp_auto
+      iapply HΦ; ipureintro; rfl
+
 end proof
 
 end EtcdGrove

@@ -10,6 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.KVIface
+public import Proof.go_etcd_io.etcd.client.v3.KVIfaceU
 
 @[expose] public section
 
@@ -47,20 +48,20 @@ theorem kVClient.Compact.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  imod pbCompactionRequest_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
+  imod pbCompactionRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbCompactionResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.KV/Compact" pbCompactionRequestT pbCompactionResponseT pbCompactionRequestT_reg pbCompactionResponseT_reg Spec ⟨req.Revision', req.Physical'⟩ Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbCompactionRequestT, pbCompactionResponseT] at hI
-  rw [show (pbCompactionRequest (GF := GF)).ty = etcdserverpb.CompactionRequest.ty from rfl,
+  rw [show (pbCompactionRequestU (GF := GF)).ty = etcdserverpb.CompactionRequest.ty from rfl,
     show (pbCompactionResponse (GF := GF)).ty = etcdserverpb.CompactionResponse.ty from rfl] at hI
   ihave Hpre := reqPre_scalar_app conn _ addr [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre]
   · iframe #
     iframe
-    ipureintro; rw [pbCompactionRequest_wireLen]; decide
+    ipureintro; rw [pbCompactionRequestU_wireLen]; decide
   iintro %err ⟨Hlt, Hin', Hres⟩
-  ihave Hin' := pbCompactionRequest_send_own inp _ $$ Hin'
+  ihave Hin' := pbCompactionRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr
     imod pbCompactionResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm

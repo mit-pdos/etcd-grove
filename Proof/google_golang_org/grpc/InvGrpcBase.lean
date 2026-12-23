@@ -124,14 +124,13 @@ structure ProtoMsg (GF : BundledGFunctors) where
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** (`proto.Size`) of every message `send`
   holds at `m`, counting a submessage at each reference (as protobuf-go's `Size` does). Read it
-  against `send`: every wire field must be pinned by `send`, unknown fields included. **Known false
+  against `send`: every wire field must be pinned by `send`, unknown fields included. **False
   where `send` leaves a level's unknown fields free** (F10 sweep, 2026-12-05,
   `notes/axiom-review/f10-sweep.md`; `notes/audit.md`, `grpc.ClientConn.Invoke` (the size), "false
-  again"). The bounded request models that do: `pbAuthUserAddRequest` (`userOptsAt`) and
-  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted. There the
-  bound is false of a message with unknown fields (set only with `SetUnknown`, which is not
-  translated: Go-side), but each holds one slice in a message that is not repeated: past `2 ^ 32`
-  grpc refuses with an error. (`pbWatchRequest` was one until 2026-12-05, its `send` now pins them
+  again"). Two unregistered models do: `pbAuthUserAddRequest` (`userOptsAt`) and
+  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted; the ones
+  registered since 2026-12-23 (#91), `pbAuthUserAddRequestU` and `pbAuthRoleGrantPermissionRequestU`,
+  pin them nil at both levels. (`pbWatchRequest` was one until 2026-12-05, its `send` now pins them
   nil at every level, #81 lead 12; `pbTxnRequest` until 2026-12-05, its `send` now holds every nested
   comparison and operation frozen with no unknown fields (`txnReqFrozenAt`), and the bound is proved
   of every message it holds, per reference (`pbTxnRequest_send_U`, `txnReqSize_le_wire`); before,

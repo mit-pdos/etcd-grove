@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.client.v3.authClient__UserGrantRole
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__UserGrantRole
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
+public import Proof.go_etcd_io.etcd.client.v3.AuthIfaceU
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ theorem authClient.UserGrantRole.wp_proof
   iunfold authObjAtC at Hapi
   icases Hapi with ⟨%rac, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
-  imod pbAuthUserGrantRoleRequest_send_intro (GF := GF) «$a1_ptr» _ user role $$ [«$a1»] with Hsend
+  imod pbAuthUserGrantRoleRequestU_send_intro (GF := GF) «$a1_ptr» _ user role $$ [«$a1»] with Hsend
   · iframe «$a1»
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   iunfold callOptsAt at Hsl

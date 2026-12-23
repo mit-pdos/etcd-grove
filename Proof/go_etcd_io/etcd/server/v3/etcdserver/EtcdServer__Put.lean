@@ -50,12 +50,13 @@ theorem EtcdServer.Put.wp_proof
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
   intro s E ρ wl ctx cd tok r op Q F L₁
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #HputU, #Hpin, %Hwl, Hperm, #HF, #HL₁⟩
-  ihave #Hput := txn.putRequestIsU_base _ _ $$ HputU
-  ihave #HpU := HputU
-  iunfold txn.putRequestIsU at HpU
-  icases HpU with ⟨-, %upu, #HpU⟩
-  ihave #HpUf := apply.ufRoIs_intro _ _ _ $$ HpU
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #HputU, #HputV, #Hpin, %Hwl, Hperm, #HF, #HL₁⟩
+  ihave #HputF := (putReqFrozen_iff _ _).2 $$ [HputU HputV]
+  · iframe #
+  ihave #Hput := putReqFrozen_is _ _ $$ HputF
+  iunfold putReqFrozen at HputF
+  icases HputF with ⟨%cr, #HrF, %hcr⟩
+  obtain ⟨hop, hkF⟩ := hcr
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   ihave #PkgErrors : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
@@ -145,61 +146,13 @@ theorem EtcdServer.Put.wp_proof
     ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate ρ.kv.au ctx1 c2' tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
-  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-  iStructNamed Hirr
-  ipersist ID
-  ipersist Range
-  ipersist Put
-  ipersist DeleteRange
-  ipersist Txn
-  ipersist Compaction
-  ipersist LeaseGrant
-  ipersist LeaseRevoke
-  ipersist Alarm
-  ipersist LeaseCheckpoint
-  ipersist LeaseRevokeClaim
-  ipersist LeasePrimary
-  ipersist AuthEnable
-  ipersist AuthDisable
-  ipersist AuthStatus
-  ipersist Authenticate
-  ipersist AuthUserAdd
-  ipersist AuthUserDelete
-  ipersist AuthUserGet
-  ipersist AuthUserChangePassword
-  ipersist AuthUserGrantRole
-  ipersist AuthUserRevokeRole
-  ipersist AuthUserList
-  ipersist AuthRoleList
-  ipersist AuthRoleAdd
-  ipersist AuthRoleDelete
-  ipersist AuthRoleGet
-  ipersist AuthRoleGrantPermission
-  ipersist AuthRoleRevokePermission
-  ipersist ClusterVersionSet
-  ipersist ClusterMemberAttrSet
-  ipersist DowngradeInfoSet
-  ipersist DowngradeVersionTest
-  ipersist unknownFields
-  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-  ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrPut op) $$ []
-  · iunfold irrNoHdrIs
-    isplitr
-    · simp only [irrPut, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-      isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
-      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-      iexists _; iframe #; try (ipureintro; simp)
-    -- every `unknownFields` (F1's fix): the request's own, then each field's
-    iunfold apply.irrUfNoHdrIs
-    simp only [irrPut, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-    isplitr
-    · iexact Hpu0
-    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-    iexists _; iframe #; try (ipureintro; simp)
+  ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with put := some cr } _ (irrPut op)
+    ⟨nofun, fun r h => by cases h; exact hkF, nofun, nofun, nofun, nofun⟩ (by rw [← hop]; rfl) $$ [«$a1»]
+  · iframe «$a1»
+    isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+    repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+    first | (ipureintro; trivial) | (iExactEq HrF; rfl)
   (try wp_auto)
   -- (2026-10-19, D21 M6) the token of the put's result
   imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
@@ -213,9 +166,10 @@ theorem EtcdServer.Put.wp_proof
     rw [hon] at hRR
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
         (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
+        $$ [Hrd Hard Hcred Hirr Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
-      isplitl [Hperm]
+      isplitl [Hirr]
+      · iexact Hirr
       · isplit
         · itrivial
         iapply reqPropOkMC_intro
@@ -230,7 +184,6 @@ theorem EtcdServer.Put.wp_proof
         unfold putPermit
         iframe Hperm
         ipureintro; exact Hl0
-      iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr
@@ -328,13 +281,13 @@ theorem EtcdServer.Put.wp_proof
     ihave ⟨%L₀, %HL₀, Hperm⟩ := putPermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc L₁ $$ [$HL₁ $Hperm]
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
         (putQhOn ρ.raft.raft.log ρ.kv op γc Q L₀) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
+        $$ [Hrd Hard Hcred Hirr Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
-      isplitl [Hperm]
+      isplitl [Hirr]
+      · iexact Hirr
       · isplit
         · itrivial
         iexact Hperm
-      iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr

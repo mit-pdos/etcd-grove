@@ -33,6 +33,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PropNoRefusal
+public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
 
 @[expose] public section
 
@@ -159,7 +162,7 @@ variable [sem : go.Semantics]
 is `etcdUserAddSpecW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdUserAddSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpecMd (GF := GF) pbAuthUserAddRequest pbAuthUserAddResponse :=
+    GrpcSpecMd (GF := GF) pbAuthUserAddRequestU pbAuthUserAddResponse :=
   etcdUserAddSpecW T E ρ
 
 end defs
@@ -195,7 +198,7 @@ variable [sem : go.Semantics]
 spec is `etcdUserGrantRoleSpecW`, over the models alone, what a service table holds; this is its
 form at the message types). -/
 def etcdUserGrantRoleSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpecMd (GF := GF) pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse :=
+    GrpcSpecMd (GF := GF) pbAuthUserGrantRoleRequestU pbAuthUserGrantRoleResponse :=
   etcdUserGrantRoleSpecW T E ρ
 
 end defs
@@ -231,7 +234,7 @@ variable [sem : go.Semantics]
 is `etcdRoleAddSpecW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdRoleAddSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpecMd (GF := GF) pbAuthRoleAddRequest pbAuthRoleAddResponse :=
+    GrpcSpecMd (GF := GF) pbAuthRoleAddRequestU pbAuthRoleAddResponse :=
   etcdRoleAddSpecW T E ρ
 
 end defs
@@ -267,7 +270,7 @@ variable [sem : go.Semantics]
 2026-11-23: the spec is `etcdRoleGrantPermissionSpecW`, over the models alone, what a service table
 holds; this is its form at the message types). -/
 def etcdRoleGrantPermissionSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpecMd (GF := GF) pbAuthRoleGrantPermissionRequest pbAuthRoleGrantPermissionResponse :=
+    GrpcSpecMd (GF := GF) pbAuthRoleGrantPermissionRequestU pbAuthRoleGrantPermissionResponse :=
   etcdRoleGrantPermissionSpecW T E ρ
 
 end defs
@@ -303,7 +306,7 @@ variable [sem : go.Semantics]
 spec is `etcdAuthEnableSpecW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
 def etcdAuthEnableSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
-    GrpcSpecMd (GF := GF) pbAuthEnableRequest pbAuthEnableResponse :=
+    GrpcSpecMd (GF := GF) pbAuthEnableRequestU pbAuthEnableResponse :=
   etcdAuthEnableSpecW T E ρ
 
 end defs

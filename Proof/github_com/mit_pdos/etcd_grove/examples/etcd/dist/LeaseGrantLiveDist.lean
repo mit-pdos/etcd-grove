@@ -7,6 +7,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.lessor__Grant
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantLiveDist
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -42,7 +43,7 @@ theorem Lease_GrantLive_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (
   ihave #Hlc' := Hlc
   iunfold leaseClientAtL at Hlc'
   icases Hlc' with ⟨-, -, -, #Hms⟩
-  ihave #Hreg := view.leaseRegs_of_members (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+  ihave #Hreg := view.leaseRegs_of_members (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse)
     eps Γ M go!"/etcdserverpb.Lease/LeaseGrant"
     (fun mid => etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv)
     (view.leaseGrantLiveM (hG := hG) Γ M)
@@ -50,7 +51,7 @@ theorem Lease_GrantLive_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (
     (fun mid hM req Φ' => view.leaseGrantLiveM_le Γ M mid hM req Φ') $$ Hms
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
   wp_apply (wp_Grant lp conn eps
-      (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) (view.leaseGrantLiveM Γ M))
+      (GrpcSpec.md (Req := pbLeaseGrantRequestU) (Rep := pbLeaseGrantResponse) (view.leaseGrantLiveM Γ M))
       (fun (m : LeaseGrantRespM) =>
         (iprop(⌜m.id ≠ W64 0⌝ ∗ ∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
           lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) : IProp GF))
