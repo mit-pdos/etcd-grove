@@ -105,8 +105,7 @@ theorem RunLeaseCatchup.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore3 := clientCoreAt_of_new c3 [x3] (Classical.choice hV) $$ [Hnc3 Hnp3]
-  · iframe #
+  ihave #Hcore3 := isNewClient_close c3 [x3] (Classical.choice hV) $$ Hnc3
   ihave #Hmc3 : memberCli c3 x3 (Classical.choice hV) Γ mid3 $$ []
   · iunfold memberCli; iframe #
   (try wp_auto)
@@ -138,8 +137,7 @@ theorem RunLeaseCatchup.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore1 := clientCoreAt_of_new c1 [x1] (Classical.choice hV) $$ [Hnc1 Hnp1]
-  · iframe #
+  ihave #Hcore1 := isNewClient_close c1 [x1] (Classical.choice hV) $$ Hnc1
   ihave #Hmc1 : memberCli c1 x1 (Classical.choice hV) Γ mid1 $$ []
   · iunfold memberCli; iframe #
   (try wp_auto)

@@ -86,6 +86,9 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   -- (2026-11-02, the cluster-rows stage) the member id field, a voter: the monitors' permission
   icases isServerBuiltCL_mid lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _
     (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (qo := qo) $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
+  -- (#102 item 6) the request names are this server's read names'
+  ihave %Hρrd := isServerBuiltCL_rd lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _
+    (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (qo := qo) $$ Hb
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
   icases isServerBuiltCL_rn lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _
     (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (qo := qo) $$ Hb with ⟨Hb, #HrnS⟩
@@ -145,9 +148,14 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   -- kept for its goroutine below
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hch, Hattr, Hlt, HRD, Hll⟩
-  ihave Hrc : srvPublishRes s E $$ [Hch Hattr Hlt HRD]
+  -- (#102 item 6) the channel's close right against the boot evidence, and a receiver that gives it
+  iapply fupd_wp
+  imod srvReadyCh_after s (srvBootApplied ρ) $$ Hch with ⟨Hch, #Hrecv⟩
+  imodintro
+  ihave #Hrboot := srvReadyBoot_intro s ρ (srvBootApplied ρ) .rfl $$ Hrecv
+  ihave Hrc : srvPublishRes s E ρ $$ [Hch Hattr Hlt HRD]
   · iunfold srvPublishRes; iframe Hch Hattr Hlt HRD
-  wp_apply wp_GoAttach_tokT hGA s γg _ (srvPublishRes s E) $$ [Hgr Hrc] as Hgr
+  wp_apply wp_GoAttach_tokT hGA s γg _ (srvPublishRes s E ρ) $$ [Hgr Hrc] as Hgr
   · iframe Hgr Hrc
     iintro !> %Φ' ⟨Hrc, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
@@ -156,9 +164,10 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     · iframe #
     -- (prove-ps2-srvgoroutines, 2026-11-24) with the read view and the request names' credential
     wp_apply hPub γr.kv.au s _ E { wait := γw, rd := ρ.rd, lw := ρ.lw } γr $$ [Hrc G1] as G1
-    · iframe #; iframe Hrc G1
+    · rw [show srvPublishRes s E { ρ with wait := γw } = srvPublishRes s E ρ from rfl]
+      iframe #; iframe Hrc G1
       isplitr
-      · ipureintro; exact hau
+      · ipureintro; exact ⟨hau, Hρrd⟩
       iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γn.id HmidcS; iframe Hreq HlgOk HmidS
     iapply HΦ'
     iframe Hrun
@@ -457,7 +466,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   iapply HΦ
   iexists γw
   iunfold srvStartReaders
-  iframe Hreq Hrd Hlb Hgr Hlg Hrds Hpo Hwgs Hlcs Hright
+  iframe Hreq Hrd Hlb Hrboot Hgr Hlg Hrds Hpo Hwgs Hlcs Hright
 
 /-- I-L. The original Start proof at the default server link. -/
 theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}

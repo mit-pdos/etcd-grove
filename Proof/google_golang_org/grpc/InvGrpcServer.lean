@@ -21,8 +21,8 @@ it, `k`:
   given (the run's context, `grpcRunCtx`; the decoded request, `grpcDecOk`), nor how requests are
   decoded: it changes only the fields of a whitelist (`srvOptsSameBut`: message size limits, a call
   over the limit failing before its handler runs or its response not delivered, an error for the
-  client; `MaxConcurrentStreams`, calls wait; flow-control windows, buffers, header limits,
-  keepalive parameters and enforcement policy, the connection timeout, server workers, waiting for
+  client; `MaxConcurrentStreams`, calls wait; flow-control windows, the shared write buffer, header limits,
+  the keepalive enforcement policy, the connection timeout, server workers, waiting for
   handlers), and the codec only to a protobuf codec's (`srvCodecOk`: `CustomCodec` of a codec with
   `grpcProtoCodec`, so the wire models `ProtoMsg` are protobuf's). Every other field stays: an
   option setting `UnaryInterceptor`/`StreamInterceptor`, credentials, a compressor, an unknown-service
@@ -269,13 +269,20 @@ variable [sem : go.Semantics]
 the codec, the two interceptor chains and the stats handlers, which each option kind's clause of
 `srvOptFnOk` states (2026-11-26, `notes/axiom-review/grpc-neutral-narrow.md`). The whitelist, of
 grpc-go v1.84's `serverOptions` (`models/grpc/server.go`): the stream limit, the message size limits,
-the keepalive parameters and enforcement policy, the flow-control windows (`initialWindowSize`,
-`initialConnWindowSize`, `staticWindowSize`), the transport's buffers (`writeBufferSize`,
-`readBufferSize`, `sharedWriteBuffer`), the connection timeout, the header limits
+the keepalive enforcement policy, the flow-control windows (`initialWindowSize`,
+`initialConnWindowSize`, `staticWindowSize`), the transport's shared write buffer
+(`sharedWriteBuffer`), the connection timeout, the header limits
 (`maxHeaderListSize`, `headerTableSize`), the server workers (`numServerWorkers`, which run the same
 `handleStream`; the model has none) and `waitForHandlers` (read by `Stop` only). Every other field
 (`creds`, `cp`, `dc`, `unaryInt`, `streamInt`, `unknownStreamDesc`, `streamWrapper`, and any field
-grpc adds) is `so`'s. -/
+grpc adds) is `so`'s.
+
+`keepaliveParams`, `writeBufferSize` and `readBufferSize` were on the list until 2026-12-22, wrongly: some
+values panic on a connection's goroutine, where `Serve` promises none (grpc-go v1.84.0). A `MaxConnectionAge`
+that is negative or 1 to 9ns makes its jitter call `rand.Int64N` with a bound of 0 or less
+(`internal/transport/http2_server.go:234,1497-1505`); a buffer size over the largest slice panics in `make`
+(`internal/transport/http_util.go:337,427-438`). An option that sets one of them needs a kind that bounds it.
+No value of a field on the list panics: `examples/axiomcx/srvwbuf`, `notes/axiom-review/grpc-server-options.md`. -/
 def srvOptsSameBut (so so' : google_golang_org.grpc.serverOptions) : Prop :=
   so' = { so with
     codec' := so'.codec', chainUnaryInts' := so'.chainUnaryInts',
@@ -283,10 +290,9 @@ def srvOptsSameBut (so so' : google_golang_org.grpc.serverOptions) : Prop :=
     maxConcurrentStreams' := so'.maxConcurrentStreams',
     maxReceiveMessageSize' := so'.maxReceiveMessageSize',
     maxSendMessageSize' := so'.maxSendMessageSize',
-    keepaliveParams' := so'.keepaliveParams', keepalivePolicy' := so'.keepalivePolicy',
+    keepalivePolicy' := so'.keepalivePolicy',
     initialWindowSize' := so'.initialWindowSize',
     initialConnWindowSize' := so'.initialConnWindowSize',
-    writeBufferSize' := so'.writeBufferSize', readBufferSize' := so'.readBufferSize',
     sharedWriteBuffer' := so'.sharedWriteBuffer', connectionTimeout' := so'.connectionTimeout',
     maxHeaderListSize' := so'.maxHeaderListSize', headerTableSize' := so'.headerTableSize',
     numServerWorkers' := so'.numServerWorkers', waitForHandlers' := so'.waitForHandlers',
@@ -466,16 +472,34 @@ def srvRegIs (gs : Loc) (r : GrpcSrvReg) (il : Loc) : IProp GF :=
         cm ↦□ sliceIndexRef google_golang_org.grpc.MethodDesc (j : Int) msl ∗
         ml ↦□ google_golang_org.grpc.StreamDesc.mk d.MethodName' (wrapUnaryClosure cs cm) false false)
 
+/-- **`so` has `dso`'s keepalive parameters and buffer sizes**: the three settings some of whose values
+panic on a connection's goroutine (`srvOptsSameBut`). -/
+def srvConnOptsAs (so dso : google_golang_org.grpc.serverOptions) : Prop :=
+  so.keepaliveParams' = dso.keepaliveParams' ∧ so.writeBufferSize' = dso.writeBufferSize' ∧
+    so.readBufferSize' = dso.readBufferSize'
+
 /-- **The `serverOptions` of a server built with the chains `ics`, `sics`** (`NewServer`, after
 `chainUnaryServerInterceptors`/`chainStreamServerInterceptors`): the chains read-only, the stored
 interceptors theirs (`srvChainIs`), the stats handlers `hs` (`srvStatsIs`, with the server's
 `statsHandler` `sh`), no credentials, compressor, decompressor, unknown-stream handler or stream
-wrapper, and the codec nil or a protobuf codec's (`srvCodecOk`'s form). -/
+wrapper, and the codec nil or a protobuf codec's (`srvCodecOk`'s form).
+
+The keepalive parameters and the buffer sizes are those of `defaultServerOptions` (d4-deccx, 2026-12-22;
+until then unstated, so that `Serve`'s statement covered servers whose connections panic). `NewServer` copies
+that variable. grpc's initializer sets both buffer sizes to 32768 and leaves the keepalive parameters zero,
+which the proof of the translated initializer checks (`InitLinked.lean`, its last lines). The variable is
+unexported, and grpc-go v1.84.0 names it twice: its declaration (`server.go:188`) and `NewServer`'s read
+(`:713`), so nothing writes it afterwards. The transport replaces the zero keepalive fields by its defaults, no maximum age among them
+(`internal/transport/http2_server.go:226-245`). The variable is named rather than its values because
+grpc's package fact does not state them, and stating them would change 31 more axioms.
+`notes/axiom-review/grpc-server-options.md`. -/
 def srvOptsIs (so : google_golang_org.grpc.serverOptions) (sh : GoInterface) (ics sics : List GoFunc) :
     IProp GF :=
   iprop(srvChainIs chainUnaryClosure so.unaryInt' so.chainUnaryInts' ics ∗
     srvChainIs chainStreamClosure so.streamInt' so.chainStreamInts' sics ∗
     (∃ hs : List GoInterface, srvStatsIs sh so.statsHandlers' hs) ∗
+    (∃ dso : google_golang_org.grpc.serverOptions,
+      globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜srvConnOptsAs so dso⌝) ∗
     ⌜so.creds' = GoInterface.nil ∧ so.cp' = GoInterface.nil ∧ so.dc' = GoInterface.nil ∧
       so.unknownStreamDesc' = null ∧ so.streamWrapper' = zero_val GoFunc ∧
       (so.codec' = GoInterface.nil ∨ ∃ c : GoInterface, grpcProtoCodec c ∧

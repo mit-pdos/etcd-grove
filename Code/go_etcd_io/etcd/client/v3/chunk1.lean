@@ -494,6 +494,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Defragment"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Delete_unfold : MethodUnfold Client.ty go!"Delete" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Delete"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
+  Downgrade_unfold : MethodUnfold Client.ty go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Downgrade"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Get_unfold : MethodUnfold Client.ty go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   GetStream_unfold : MethodUnfold Client.ty go!"GetStream" (LamV "$r"
@@ -527,6 +529,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Delete_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Delete" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Delete"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Dial_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Dial" Client.Dial.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Downgrade"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_Endpoints_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Endpoints" Client.Endpoints.impl
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
@@ -612,6 +616,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.Compact_unfold
   Client.TypeAssumptions.Defragment_unfold
   Client.TypeAssumptions.Delete_unfold
+  Client.TypeAssumptions.Downgrade_unfold
   Client.TypeAssumptions.Get_unfold
   Client.TypeAssumptions.GetStream_unfold
   Client.TypeAssumptions.Grant_unfold
@@ -630,6 +635,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.ptr_Defragment_unfold
   Client.TypeAssumptions.ptr_Delete_unfold
   Client.TypeAssumptions.ptr_Dial_unfold
+  Client.TypeAssumptions.ptr_Downgrade_unfold
   Client.TypeAssumptions.ptr_Endpoints_unfold
   Client.TypeAssumptions.ptr_Get_unfold
   Client.TypeAssumptions.ptr_GetLogger_unfold
@@ -1241,97 +1247,6 @@ attribute [instance] ErrKeepAliveHalted.TypeAssumptions.type_repr
   ErrKeepAliveHalted.TypeAssumptions.set_Reason
   ErrKeepAliveHalted.TypeAssumptions.method_set
   ErrKeepAliveHalted.TypeAssumptions.ptr_method_set
-
-class lessor.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying lessor.underlying lessor
-  underlying : go.UnderlyingDirectedEq lessor.ty lessor.underlying
-  get_mu : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"mu") #x (Val #(x.mu'))
-  set_mu : ∀ (x : lessor) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : lessor)))
-  get_donec : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"donec") #x (Val #(x.donec'))
-  set_donec : ∀ (x : lessor) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"donec") (PairV #x #y) (Val #(({ x with donec' := y } : lessor)))
-  get_loopErr : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"loopErr") #x (Val #(x.loopErr'))
-  set_loopErr : ∀ (x : lessor) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"loopErr") (PairV #x #y) (Val #(({ x with loopErr' := y } : lessor)))
-  get_remote : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"remote") #x (Val #(x.remote'))
-  set_remote : ∀ (x : lessor) (y : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseClient), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"remote") (PairV #x #y) (Val #(({ x with remote' := y } : lessor)))
-  get_stream : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"stream") #x (Val #(x.stream'))
-  set_stream : ∀ (x : lessor) (y : (_root_.Perennial.google_golang_org.grpc.BidiStreamingClient _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRequest _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse)), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"stream") (PairV #x #y) (Val #(({ x with stream' := y } : lessor)))
-  get_streamCancel : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"streamCancel") #x (Val #(x.streamCancel'))
-  set_streamCancel : ∀ (x : lessor) (y : _root_.Perennial.context.CancelFunc), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"streamCancel") (PairV #x #y) (Val #(({ x with streamCancel' := y } : lessor)))
-  get_stopCtx : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"stopCtx") #x (Val #(x.stopCtx'))
-  set_stopCtx : ∀ (x : lessor) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"stopCtx") (PairV #x #y) (Val #(({ x with stopCtx' := y } : lessor)))
-  get_stopCancel : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"stopCancel") #x (Val #(x.stopCancel'))
-  set_stopCancel : ∀ (x : lessor) (y : _root_.Perennial.context.CancelFunc), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"stopCancel") (PairV #x #y) (Val #(({ x with stopCancel' := y } : lessor)))
-  get_keepAlives : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"keepAlives") #x (Val #(x.keepAlives'))
-  set_keepAlives : ∀ (x : lessor) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"keepAlives") (PairV #x #y) (Val #(({ x with keepAlives' := y } : lessor)))
-  get_firstKeepAliveTimeout : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"firstKeepAliveTimeout") #x (Val #(x.firstKeepAliveTimeout'))
-  set_firstKeepAliveTimeout : ∀ (x : lessor) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"firstKeepAliveTimeout") (PairV #x #y) (Val #(({ x with firstKeepAliveTimeout' := y } : lessor)))
-  get_firstKeepAliveOnce : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"firstKeepAliveOnce") #x (Val #(x.firstKeepAliveOnce'))
-  set_firstKeepAliveOnce : ∀ (x : lessor) (y : _root_.Perennial.sync.Once), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"firstKeepAliveOnce") (PairV #x #y) (Val #(({ x with firstKeepAliveOnce' := y } : lessor)))
-  get_callOpts : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"callOpts") #x (Val #(x.callOpts'))
-  set_callOpts : ∀ (x : lessor) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"callOpts") (PairV #x #y) (Val #(({ x with callOpts' := y } : lessor)))
-  get_lg : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"lg") #x (Val #(x.lg'))
-  set_lg : ∀ (x : lessor) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : lessor)))
-  method_set : go.MethodSetIs lessor.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType lessor.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Grant", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.int64] false [(go.GoType.PointerType LeaseGrantResponse.ty), go.error]))), (go!"KeepAlive", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.PointerType LeaseKeepAliveResponse.ty)), go.error]))), (go!"KeepAliveOnce", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseKeepAliveResponse.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType LeaseLeasesResponse.ty), go.error]))), (go!"Revoke", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseRevokeResponse.ty), go.error]))), (go!"TimeToLive", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty, (go.GoType.SliceType LeaseOption.ty)] true [(go.GoType.PointerType LeaseTimeToLiveResponse.ty), go.error]))), (go!"go.etcd.io/etcd/client/v3.closeRequireLeader", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.deadlineLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.keepAliveCtxCloser", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty, (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/client/v3.keepAliveOnce", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, LeaseID.ty] false [(go.GoType.PointerType LeaseKeepAliveResponse.ty), go.error]))), (go!"go.etcd.io/etcd/client/v3.recvKeepAlive", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.recvKeepAliveLoop", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/v3.resetRecv", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Lease_LeaseKeepAliveClient.ty, go.error]))), (go!"go.etcd.io/etcd/client/v3.sendKeepAliveLoop", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Lease_LeaseKeepAliveClient.ty] false [])))]
-  ptr_Grant_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Grant" lessor.Grant.impl
-  ptr_KeepAlive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"KeepAlive" lessor.KeepAlive.impl
-  ptr_KeepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"KeepAliveOnce" lessor.KeepAliveOnce.impl
-  ptr_Leases_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Leases" lessor.Leases.impl
-  ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Revoke" lessor.Revoke.impl
-  ptr_TimeToLive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"TimeToLive" lessor.TimeToLive.impl
-  ptr_closeRequireLeader_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"closeRequireLeader" lessor.closeRequireLeader.impl
-  ptr_deadlineLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"deadlineLoop" lessor.deadlineLoop.impl
-  ptr_keepAliveCtxCloser_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"keepAliveCtxCloser" lessor.keepAliveCtxCloser.impl
-  ptr_keepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"keepAliveOnce" lessor.keepAliveOnce.impl
-  ptr_recvKeepAlive_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"recvKeepAlive" lessor.recvKeepAlive.impl
-  ptr_recvKeepAliveLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"recvKeepAliveLoop" lessor.recvKeepAliveLoop.impl
-  ptr_resetRecv_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"resetRecv" lessor.resetRecv.impl
-  ptr_sendKeepAliveLoop_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"sendKeepAliveLoop" lessor.sendKeepAliveLoop.impl
-
-attribute [instance] lessor.TypeAssumptions.type_repr
-  lessor.TypeAssumptions.underlying
-  lessor.TypeAssumptions.get_mu
-  lessor.TypeAssumptions.set_mu
-  lessor.TypeAssumptions.get_donec
-  lessor.TypeAssumptions.set_donec
-  lessor.TypeAssumptions.get_loopErr
-  lessor.TypeAssumptions.set_loopErr
-  lessor.TypeAssumptions.get_remote
-  lessor.TypeAssumptions.set_remote
-  lessor.TypeAssumptions.get_stream
-  lessor.TypeAssumptions.set_stream
-  lessor.TypeAssumptions.get_streamCancel
-  lessor.TypeAssumptions.set_streamCancel
-  lessor.TypeAssumptions.get_stopCtx
-  lessor.TypeAssumptions.set_stopCtx
-  lessor.TypeAssumptions.get_stopCancel
-  lessor.TypeAssumptions.set_stopCancel
-  lessor.TypeAssumptions.get_keepAlives
-  lessor.TypeAssumptions.set_keepAlives
-  lessor.TypeAssumptions.get_firstKeepAliveTimeout
-  lessor.TypeAssumptions.set_firstKeepAliveTimeout
-  lessor.TypeAssumptions.get_firstKeepAliveOnce
-  lessor.TypeAssumptions.set_firstKeepAliveOnce
-  lessor.TypeAssumptions.get_callOpts
-  lessor.TypeAssumptions.set_callOpts
-  lessor.TypeAssumptions.get_lg
-  lessor.TypeAssumptions.set_lg
-  lessor.TypeAssumptions.method_set
-  lessor.TypeAssumptions.ptr_method_set
-  lessor.TypeAssumptions.ptr_Grant_unfold
-  lessor.TypeAssumptions.ptr_KeepAlive_unfold
-  lessor.TypeAssumptions.ptr_KeepAliveOnce_unfold
-  lessor.TypeAssumptions.ptr_Leases_unfold
-  lessor.TypeAssumptions.ptr_Revoke_unfold
-  lessor.TypeAssumptions.ptr_TimeToLive_unfold
-  lessor.TypeAssumptions.ptr_closeRequireLeader_unfold
-  lessor.TypeAssumptions.ptr_deadlineLoop_unfold
-  lessor.TypeAssumptions.ptr_keepAliveCtxCloser_unfold
-  lessor.TypeAssumptions.ptr_keepAliveOnce_unfold
-  lessor.TypeAssumptions.ptr_recvKeepAlive_unfold
-  lessor.TypeAssumptions.ptr_recvKeepAliveLoop_unfold
-  lessor.TypeAssumptions.ptr_resetRecv_unfold
-  lessor.TypeAssumptions.ptr_sendKeepAliveLoop_unfold
 
 end go_etcd_io.etcd.client.v3
 

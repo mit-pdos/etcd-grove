@@ -15,7 +15,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__HashK
 public import Proof.go_etcd_io.etcd.client.v3.retryMaintenanceClient__HashKV
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Alarm
 public import Proof.go_etcd_io.etcd.client.v3.retryMaintenanceClient__Alarm
-public import Proof.google_golang_org.grpc.ClientConn__Close
+public import Proof.google_golang_org.grpc.CloseLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maintRound
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMaint
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.pickInt
@@ -78,7 +78,7 @@ theorem wp_RunMaint_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   RunMaint.wp_proof Member Ready ready wp_newMaintenanceClientDist
     (maintRound.wp_proof Ready (pickInt.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
       wp_defrag wp_hash wp_alarm)
-    wp_alarm ended.wp_proof Client.Close.wp_proof strconv.Itoa.wp_proof
+    wp_alarm ended.wp_proof client.v3.Client.wp_Close strconv.Itoa.wp_proof
     sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 
 open Iris.ProofMode go_etcd_io.etcd.api.v3 in
@@ -108,12 +108,12 @@ theorem wp_RunMaint_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     (retryMaintenanceClient.Defragment.wp_proof
       (maintenanceClient.Defragment.wp_proof hDefragmentRequest hDefragmentResponse
         client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
-    client.v3.wp_ContextError grpc.ClientConn.Close.wp_proof
+    client.v3.wp_ContextError grpc.ClientConn.wp_Close
   have wh := maintenance.HashKV.wp_proof Member H svc
     (retryMaintenanceClient.HashKV.wp_proof client.v3.wp_withRepeatablePolicy
       (maintenanceClient.HashKV.wp_proof hHashKVRequest hHashKVResponse
         client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke))
-    client.v3.wp_ContextError grpc.ClientConn.Close.wp_proof
+    client.v3.wp_ContextError grpc.ClientConn.wp_Close
   have wa := maintenance.AlarmList.wp_proof Member H svc
     (retryMaintenanceClient.Alarm.wp_proof client.v3.wp_withRepeatablePolicy
       (maintenanceClient.Alarm.wp_proof hAlarmRequest hAlarmResponse

@@ -346,6 +346,9 @@ translate = [
   "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Status", "retryMaintenanceClient.Alarm",
   # #101 item 10 (the moveLeader workload): MoveLeader, through the same three layers
   "Client.MoveLeader", "maintenance.MoveLeader", "retryMaintenanceClient.MoveLeader",
+  # #102 item 10 (the downgrade workload): Downgrade, through the same three layers
+  "Client.Downgrade", "maintenance.Downgrade", "retryMaintenanceClient.Downgrade",
+  "DowngradeValidate", "DowngradeEnable", "DowngradeCancel",
   # (prove-ps2-rqb, 2026-11-22) the backoff functions: client.go's `roundRobinQuorumBackoff`,
   # retry_interceptor.go's `backoffLinearWithJitter` and the variable `defaultOptions` it initializes,
   # utils.go's `jitterUp` (float arithmetic over `math/rand.Float64`, the trust-boundary axiom
@@ -377,6 +380,9 @@ translate = [
   # from its model (models/golang-protobuf)
   "kv.GetStream", "RangeStreamResponse", "RangeStreamResponse.Err",
   "GetStreamChan", "retryKVClient.RangeStream", "Client.GetStream", "GetStreamToGetResponse",
+  # (#102 item 12, cclose, 2026-12-22) `(*Client).Close` and lease.go's `lessor.Close`, with bodies; until
+  # then `Client.Close` was goose `trusted`, an `opaque` body with the axiom `Client.Close.implOk`
+  "Client.Close", "lessor.Close",
 ]
 imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "github.com/golang/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version"]
 
@@ -394,4 +400,4 @@ translate_types = true
 # (TrustedCode/go_etcd_io/etcd/client/v3.lean) to which the `Assumptions` pin the entry, the axioms
 # restated over the bodies (`X.implOk`, Proof/go_etcd_io/etcd/client/v3/ImplOk.lean)
 # (pinEb, 2026-12-16) `WithRequireLeader` and `withVersion` translated (above), no longer trusted
-trusted = ["init.0", "Client.Close", "streamKeyFromCtx"]
+trusted = ["init.0", "streamKeyFromCtx"]

@@ -110,6 +110,9 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   · ipureintro; intro _; exact Hnn
   isplitr
   · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, a0, []⟩
+    isplitr
+    rotate_left
+    · ipureintro; rfl
     simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
     iexact Hro
   iunfold queryAns
@@ -179,6 +182,9 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
   · ipureintro; intro _; exact Hnn
   isplitr
   · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, names, []⟩
+    isplitr
+    rotate_left
+    · ipureintro; rfl
     simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
     iexact Hro
   iunfold queryAns
@@ -274,6 +280,9 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   · ipureintro; intro _; exact Hnn
   isplitr
   · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, ks, []⟩
+    isplitr
+    rotate_left
+    · ipureintro; rfl
     simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
     iexact Hro
   iunfold queryAns
@@ -349,6 +358,9 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
   · ipureintro; intro _; exact Hnn
   isplitr
   · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, names, []⟩
+    isplitr
+    rotate_left
+    · ipureintro; rfl
     simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
     iexact Hro
   iunfold queryAns
@@ -421,6 +433,9 @@ theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHe
   · ipureintro; intro _; exact Hnn
   isplitr
   · iunfold queryRespRo; iunfold adminRespRo; iright; iexists ⟨some hc, en, rev, []⟩
+    isplitr
+    rotate_left
+    · ipureintro; rfl
     simp only [EtcdPb.pbAuthUserGetRespC_roC, EtcdPb.pbAuthUserListRespC_roC, EtcdPb.pbAuthRoleGetRespC_roC, EtcdPb.pbAuthRoleListRespC_roC, EtcdPb.pbAuthStatusRespC_roC]
     iexact Hro
   iunfold queryAns

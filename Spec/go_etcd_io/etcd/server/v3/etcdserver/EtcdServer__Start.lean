@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRows
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRowsL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyRecv
 
 @[expose] public section
 
@@ -47,7 +48,9 @@ before. (I-L) The caller selects the protocol link at the server's raft and late
 The same link stays in the apply invariant through startup and the run loop. (#99 boot4, 2026-12-19) With
 `pool`, the caller hands the serving stocks in `srvMonitorsRun` and `Start` builds the gRPC run pool from them
 and its read-loop slots (the running hash monitors borrow from it); without, the checks are off and the
-slots come back raw (`srvStartReaders`). -/
+slots come back raw (`srvStartReaders`). (#102 item 6, 2026-12-22) It returns a receiver's share of
+`s.readych` whose receive gives that the server applied the cluster's bootstrap log (`srvReadyBoot`), what a
+stop request needs. -/
 abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
     (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
@@ -73,7 +76,7 @@ abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
       srvReadyCloser s E }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
-      isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗
+      isServerReadM γr.kv.au s E γr ∗ (srvAuthLb s E ∗ srvReadyBoot s ρ) ∗
       srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s E γr pool ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗

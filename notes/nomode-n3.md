@@ -410,6 +410,8 @@ Each its own branch off `lean`; the stop points are coordinator-E's conditions (
    `adminHistAuR`, `appliedErrM_refund` and `not_admRec_of_tieErr` (`AdminOn.lean`, 5). One is a `match`:
    `apply.permsRefusedL` (`apply/AuthLatest.lean`), a reason at `.on` and `True` at the other modes; the two
    `leaseTimeToLive` axioms reach it, so moving it changes their rows.
+   Since the second half (2026-12-22, coordinator-E, #101 7966948418; the baseline went 212 → 213) one more `match`:
+   `rangeRefusedD` (`v3rpc`), what a refused Range's description says, a reason at `.on` and `True` at the other modes.
 
 **Collision.** Milestones 3-6 edit the files the etcd_safe keepfix integration (`etcd-safe-keepfix-integ-wip/
 2026-11-28`, not on `lean`) rewrites (30 of milestone 1's 121 files; the apply, applyAll, applyEntryNormal,

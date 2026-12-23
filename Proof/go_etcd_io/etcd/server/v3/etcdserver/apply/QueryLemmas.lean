@@ -107,7 +107,7 @@ theorem authErrOf_ret (e : auth.AuthErr) (err : GoInterface) :
 /-- **A refused principal's reply**, `&pb.AuthUserGetResponse{}` frozen. -/
 theorem userGetResp_empty (l : Loc) :
     l ↦ (zero_val etcdserverpb.AuthUserGetResponse) ⊢ |={⊤}=> ⌜l ≠ null⌝ ∗
-      ∃ c, (EtcdPb.pbAuthUserGetRespC (GF := GF)).data.roC l c := by
+      ∃ c, (EtcdPb.pbAuthUserGetRespC (GF := GF)).data.roC l c ∗ ⌜topUfNil EtcdPb.pbAuthUserGetRespC c⌝ := by
   iintro Hl
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
   iStructNamedPrefix Hl "R"
@@ -119,6 +119,9 @@ theorem userGetResp_empty (l : Loc) :
   isplitr
   · ipureintro; exact Hnn
   iexists ⟨none, [], []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [EtcdPb.pbAuthUserGetRespC_roC]
   iunfold EtcdPb.authUserGetRespRoC
   iunfold EtcdPb.authUserGetRespSubs
@@ -135,7 +138,7 @@ theorem userGetResp_empty (l : Loc) :
 /-- **A refused principal's reply**, `&pb.AuthRoleGetResponse{}` frozen. -/
 theorem roleGetResp_empty (l : Loc) :
     l ↦ (zero_val etcdserverpb.AuthRoleGetResponse) ⊢ |={⊤}=> ⌜l ≠ null⌝ ∗
-      ∃ c, (EtcdPb.pbAuthRoleGetRespC (GF := GF)).data.roC l c := by
+      ∃ c, (EtcdPb.pbAuthRoleGetRespC (GF := GF)).data.roC l c ∗ ⌜topUfNil EtcdPb.pbAuthRoleGetRespC c⌝ := by
   iintro Hl
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
   iStructNamedPrefix Hl "R"
@@ -147,6 +150,9 @@ theorem roleGetResp_empty (l : Loc) :
   isplitr
   · ipureintro; exact Hnn
   iexists ⟨none, [], []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [EtcdPb.pbAuthRoleGetRespC_roC]
   iunfold EtcdPb.authRoleGetRespRoC
   iunfold EtcdPb.authRoleGetRespSubs

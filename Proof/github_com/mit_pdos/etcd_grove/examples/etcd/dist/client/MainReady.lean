@@ -17,6 +17,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunA
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthAdmin
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.NodeCount
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCompact
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMirror
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunWatch
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCache
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunPutGet
@@ -99,6 +100,7 @@ theorem MainReady.wp_proof
     (hRW : RunWatch.spec (GF := GF) (hG := hG))
     (hRC : RunCache.spec (GF := GF) (hG := hG))
     (hCo : RunCompact.spec (GF := GF) (hG := hG))
+    (hMi : RunMirror.spec (GF := GF) (hG := hG))
     (hPG : RunPutGet.spec (GF := GF) (hG := hG))
     (hDu : RunDurable.spec (GF := GF) (hG := hG))
     (hLR : RunLeaseRead.spec (GF := GF) (hG := hG))
@@ -163,6 +165,8 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd14 : decide (w.kind = W64 14) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd16 : decide (w.kind = W64 16) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
     wp_auto
     wp_if_destruct
@@ -174,12 +178,12 @@ theorem MainReady.wp_proof
       iterate 7 ((try simp only [hd1, hd2, hd5, hd6, hd8, hd12]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 15 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14]); (try wp_auto))
+      iterate 16 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14, hd16]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
@@ -508,6 +512,27 @@ theorem MainReady.wp_proof
         imodintro
         iintro %k %ep %he Hm
         iframe # Hm
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- mirror (#102 item 8)
+    rw [wlShare_mirror hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hMi eps epsL hV htb hpl hAs) $$ [Hlt Hsh] as %r -
+      · iframe #; iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial

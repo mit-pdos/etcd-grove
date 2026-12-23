@@ -81,7 +81,7 @@ theorem wp_RunKVNs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasEx
     (outsideNamespace.wp_proof wp_newClientDist
       (countRange.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
         EtcdGrove.WithRange.wp_proof EtcdGrove.WithCountOnly.wp_proof EtcdGrove.client.v3.kv.wp_Get)
-      Client.Close.wp_proof)
+      client.v3.Client.wp_Close)
     checked.wp_proof ended.wp_proof
 
 /-- **Workload `j`'s orchestrator machine of a `kv`-only deployment** (`Orchestrator.specKv` at
