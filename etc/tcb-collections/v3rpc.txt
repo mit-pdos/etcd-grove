@@ -23,7 +23,7 @@
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
 axiom EtcdServer.leaseTimeToLive.implOk 17052778639815427417
-axiom RangeRequest.String.implOk 13693011680883724654
+axiom RangeRequest.String.implOk 7743149533547299360
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
@@ -69,7 +69,7 @@ axiom types.NewURLs.implOk 3786061628326164446
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.logUnaryRequestStats.implOk 1686229981139721835
-axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
+axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134

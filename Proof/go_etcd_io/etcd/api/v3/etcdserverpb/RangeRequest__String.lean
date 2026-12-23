@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 abbrev RangeRequest.String.implSpec (impl : val) : Prop :=
   ∀ (r : Loc) (o : OpFull),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      txn.rangeRequestIs r o }}
+      txn.rangeRequestIs r o ∗ (∃ rc : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r rc) }}
     (App (App (Val impl) (Val #r))
       (Val #()))
   {{ (s : GoString), RET #s; True }}

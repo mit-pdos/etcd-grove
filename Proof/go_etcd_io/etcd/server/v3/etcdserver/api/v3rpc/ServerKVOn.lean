@@ -3452,7 +3452,7 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
       kvRangeOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok L₁) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
   iunfold kvRangeOk
-  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrC, %Hok⟩ HΦ
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, -⟩
   ihave #Hdep' := kvDep_of_depM ρ.kv.au s E ρ γr tok d $$ Hdep
@@ -3924,10 +3924,10 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
   isplitr
   · iunfold kvRangeOk
     iunfold kvRangeOk at Hrg
-    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrC, %Hok⟩ HΦ
     imod hcall ctx $$ Hcall with Hcall
     iapply Hrg $$ [Hcall]
-    · iframe Hcall Hr; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
+    · iframe Hcall Hr HrC; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
     inext
     iintro %resp %err Hans
     iapply HΦ
