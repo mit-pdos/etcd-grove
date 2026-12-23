@@ -7,6 +7,7 @@ through the package fact `stdDecInit`). Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__selectPassword
 public import Spec.golang_org.x.crypto.bcrypt.GenerateFromPassword
 
@@ -52,7 +53,7 @@ theorem auth.authStore.selectPassword.wp_proof
     iexists bs; iframe Hb; ipureintro
     unfold selectPwOk selectPwBytes
     rw [if_neg (by simp_all), if_neg (by simp_all), ← EtcdGrove.base64.stdDec_isSome]
-    exact Herr
+    exact ⟨Herr.1, Herr.2, fun h => auth.stdDec_ok_le hashed bs (Herr.1.1 h) Herr.2⟩
   · -- `password != ""`
     have hpw := Hif
     wp_if_destruct
@@ -67,7 +68,7 @@ theorem auth.authStore.selectPassword.wp_proof
         isplit <;> iPkgInit
       inext
       iintro %h %err ⟨Hpsl, Hor⟩
-      icases Hor with (⟨%ei, %Hei, #Hm, %Hnil, %Hcond⟩ | ⟨%Hnil, %Hcond, %hs, Hh, -⟩)
+      icases Hor with (⟨%ei, %Hei, #Hm, %Hnil, %Hcond⟩ | ⟨%Hnil, %Hcond, %hs, Hh, %Hh60⟩)
       · subst Hnil
         try wp_auto
         iapply HΦ
@@ -78,7 +79,7 @@ theorem auth.authStore.selectPassword.wp_proof
         unfold selectPwOk selectPwBytes
         have hc : password ≠ [] ∧ ([] : GoString) = [] := ⟨by simp_all, rfl⟩
         rw [if_pos hc, if_pos hc]
-        refine ⟨⟨?_, ?_⟩, fun h hh' => by cases hh'⟩
+        refine ⟨⟨?_, ?_⟩, fun h hh' => by cases hh', fun _ => by simp⟩
         · intro h; rw [Hei.1] at h; cases h
         · intro h; omega
       · imod ownSlice_persist h _ _ $$ Hh with #Hh
@@ -88,7 +89,7 @@ theorem auth.authStore.selectPassword.wp_proof
         unfold selectPwOk selectPwBytes
         have hc : password ≠ [] ∧ ([] : GoString) = [] := ⟨by simp_all, rfl⟩
         rw [if_pos hc, if_pos hc]
-        exact ⟨⟨fun _ => Hcond.1, fun _ => Hnil⟩, fun h hh' => by cases hh'⟩
+        exact ⟨⟨fun _ => Hcond.1, fun _ => Hnil⟩, fun h hh' => by cases hh', fun _ => by have := Hh60.2; omega⟩
     · -- decoded
       have hh := Hif
       try wp_auto
@@ -102,7 +103,7 @@ theorem auth.authStore.selectPassword.wp_proof
       iexists bs; iframe Hb; ipureintro
       unfold selectPwOk selectPwBytes
       rw [if_neg (by simp_all), if_neg (by simp_all), ← EtcdGrove.base64.stdDec_isSome]
-      exact Herr
+      exact ⟨Herr.1, Herr.2, fun h => auth.stdDec_ok_le hashed bs (Herr.1.1 h) Herr.2⟩
 
 end proof
 

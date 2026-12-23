@@ -5,6 +5,7 @@ counterpart). The loop over the user's roles keeps those other than the revoked 
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserRevokeRole
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
@@ -345,7 +346,8 @@ theorem auth.authStore.UserRevokeRole.wp_proofBatch
     ipureintro
     refine ⟨trivial, by decide, Hukn, hsorted', by
         rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok en) st0 Hl0).2.2.2.1 name (by rw [Hlook]; rfl)),
-      by rw [Hurn]; exact Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), fun x hx => ?_⟩
+      by rw [Hurn]; exact Hnamelen st0 Hl0 name (by rw [Hlook]; rfl),
+      by rw [hroles']; exact userEncode_lt_filter ur _ Hule, fun x hx => ?_⟩
     rw [hroles'] at hx
     exact (stepOk_at (Hok en) st0 Hl0).2.2.1 name roles Hlook x (Hurr ▸ (List.mem_filter.1 hx).1)
   inext

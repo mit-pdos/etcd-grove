@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **`apply.Apply(lg, e, uberApply, w, shouldApplyV3)`, over the uber-applier's contract** (step 6
 of the auth-mode merge, 2026-10-30; `notes/decisions.md`, "Step 6: one `apply.Apply.spec`"). It
-decodes the entry `e`'s request `rq` (the premise: its data decode, `irrDecode`), computes its id
+decodes the entry `e`'s request `rq` (the premise: its data, at most `2 ^ 27` bytes, decode, `irrDecodeLe`), computes its id
 (`irrId rq = some id`: an id, or a header's), asks the waiter (`w.IsRegistered(id)`, with the
 reader's resource `RD` of the wait, `waitOk`, given back) and then either calls the
 `UberApplier` interface's `Apply` method on a wrapper of `rq` (`irrWrapperFullIs`: the decoded request with every field `String()` formats, kvscw-r1a) whose skip flag `sk`
@@ -46,7 +46,7 @@ abbrev apply.Apply.spec : Prop :=
     (P : IProp GF) (Q : Bool → Loc → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ ∗
+      ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id⌝ ∗
       (∃ ui : GoInterfaceOk, ⌜ua = GoInterface.ok ui⌝ ∗
         □ ∀ (r : Loc) (sk : Bool),
           {{ apply.irrWrapperFullIs r rq sk ∗ ⌜sk = true → rq.txn.isSome = true⌝ ∗ P }}

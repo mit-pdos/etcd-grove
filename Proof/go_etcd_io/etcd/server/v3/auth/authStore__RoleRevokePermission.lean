@@ -7,6 +7,7 @@ removed exactly when no stored permission is on it.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleRevokePermission
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
@@ -440,7 +441,9 @@ theorem auth.authStore.RoleRevokePermission.wp_proofBatch
     ipureintro
     exact ⟨trivial, by decide, show 0 < rr.name.length by
         rw [Hrrn]; exact List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.2 role (by rw [Hlook]; rfl)),
-      show rr.name.length ≤ _ by rw [Hrrn]; exact Hrolelen st0 Hl0 role (by rw [Hlook]; rfl), hps', Hsrt0.filter _⟩
+      show rr.name.length ≤ _ by rw [Hrrn]; exact Hrolelen st0 Hl0 role (by rw [Hlook]; rfl), hps', Hsrt0.filter _,
+      by show (roleEncode { rr with perms := kept.map Prod.snd }).length < _
+         rw [hsnd]; exact roleEncode_lt_filter rr _ Hrle⟩
   inext
   iintro ⟨HL, Hsw, Huu⟩
   (try wp_auto)

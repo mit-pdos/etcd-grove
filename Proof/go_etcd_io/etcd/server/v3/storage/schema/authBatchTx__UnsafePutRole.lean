@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.authBatchTx.UnsafePutRole.wp_proof
     (hM : proto.MarshalRole.spec (GF := GF) (hG := hG)) :
     schema.authBatchTx.UnsafePutRole.spec (GF := GF) (hG := hG) := by
-  intro atx t lg p x R Q
+  intro atx t lg p x R Q hsz
   wp_start_folded as ⟨#Htx, #Hlg, Hu, HR, #HP⟩
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBatchTx.ty) (m := go!"UnsafePutRole")]
   wp_call

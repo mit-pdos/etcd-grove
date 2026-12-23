@@ -108,7 +108,7 @@ abbrev apply.Apply.adminSpecL : Prop :=
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
         apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post cl BLf ∗ apply.cmpOwn E x.crev Ch.loan) ∗
       apply.applyTok E ∗
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
+      ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
         apply.dispatchOk E.authOn rq ∧ E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧
         (apply.needAdminPermission rq = true → AG) ∧ (apply.needAdminPermission rq = true → BLf = apply.noRd)⌝ ∗
       ⌜x.chain = apply.baseChain E.authOn⌝ ∗

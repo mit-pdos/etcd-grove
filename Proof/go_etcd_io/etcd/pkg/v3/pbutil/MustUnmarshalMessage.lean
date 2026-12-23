@@ -38,13 +38,15 @@ theorem pbutil.MustUnmarshalMessage.wp_proofIRR [go_etcd_io.etcd.pkg.v3.pbutil.A
     (wp_Unmarshal : proto.UnmarshalIRR.spec (GF := GF) (hG := hG)) :
     pbutil.MustUnmarshalMessage.specIRR (GF := GF) (hG := hG) := by
   intro p x d bs dq rq
-  wp_start as ⟨Hp, Hd, %hdec⟩
+  wp_start as ⟨Hp, Hd, %hdec, %hlen⟩
   obtain ⟨c, hc, hr, rfl⟩ := apply.irrDecode_eq_some hdec
+  have hsz : irrSize c ≤ auth.reqFieldMax := by
+    have := irrDecodeC_size hc; unfold auth.reqFieldMax; omega
   wp_auto
   wp_apply (wp_Unmarshal d bs dq p x) $$ [$Hd $Hp] as %err ⟨Hd, Hr⟩
   rw [hc]
   icases Hr with ⟨%Herr, Hst⟩
-  imod (apply.irrDecSt_is p c hr (irrDecodeC_valid hc).1 ⊤) $$ Hst with ⟨#Hst, #Huf⟩
+  imod (apply.irrDecSt_is p c hr (irrDecodeC_valid hc).1 hsz ⊤) $$ Hst with ⟨#Hst, #Huf⟩
   subst Herr
   wp_auto
   ihave #Hu : iprop(apply.irrUfIs (GF := GF) p (apply.irrOfC c)) $$ []

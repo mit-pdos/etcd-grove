@@ -218,7 +218,7 @@ theorem Apply_revokeSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG) tru
         apply.cmpOwn { E with win := wn } x.crev Ch.loan) ∗
       apply.certPreVW v3 E x.chain rq x.log (fun oc => And (Not (apply.claimSkips cl rq v3))
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
+      ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq⌝ ∗ ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log wn T) ∧
           (E.lg = false → wn = none)⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
@@ -386,7 +386,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt [HasExt re
         have h1' : (sint.Z d.len).toNat = 0 := h1.symm
         have h3 : sint.Z d.len = 0 := by omega
         word
-      obtain ⟨rq, hdec, ⟨id0, hid⟩, hrq, hdk⟩ := Hok.resolve_left hdata
+      obtain ⟨rq, hdecL, ⟨id0, hid⟩, hrq, hdk⟩ := Hok.resolve_left hdata
+      have hdec := hdecL.1
       icombine Hw Hw' gives %Hweq
       subst Hweq
       imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2.1 HwOk ua x _
@@ -646,7 +647,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofApplyEntryRevokeCrBootOpt [HasExt re
         · iexact Hlgnn
         iframe HcF
         isplitr
-        · ipureintro; exact ⟨hdec, hid, hrq', HaOn ▸ hdk⟩
+        · ipureintro; exact ⟨hdecL, hid, hrq', HaOn ▸ hdk⟩
         ipureintro
         refine ⟨⟨fun hlg _ ⟨oc, hX, hne⟩ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc' hb _ => by
             have h1 : apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log oc' := by

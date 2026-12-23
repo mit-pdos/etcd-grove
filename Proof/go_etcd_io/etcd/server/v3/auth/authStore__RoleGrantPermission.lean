@@ -9,6 +9,7 @@ record's model role is the model's step, in order (`roleGrantPermissionR`, `gran
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleGrantPermission
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
@@ -219,6 +220,7 @@ theorem auth.authStore.RoleGrantPermission.wp_proofBatch
     iframe Hown
     iexists ePNG; iframe HePNG; ipureintro; rfl
   | some w =>
+    icases Hw with ⟨#Hw, %Hwle⟩
     ihave #Hw' := Hw
     iunfold ownPermW at Hw'
     icases Hw' with ⟨%Hwp, %wk, %wre, %wuf, %wub, #PermType, #Key, #RangeEnd, -, -, -, #Hwk, #Hwre, -⟩
@@ -524,13 +526,16 @@ theorem auth.authStore.RoleGrantPermission.wp_proofBatch
       have hkeys : M.isOn = true → M ≠ .any → ∀ p ∈ grantPerms ps w, rangeValid p.key p.rangeEnd :=
         fun h1 h2 => auth.grant_keys ps w hvalid (fun p hp => Hpk st0 Hl0 h1 h2 name ps Hlook p hp)
       have hgp := auth.grant_kept_eq rr ps w kl xs' «$r0_ptr» Hrrp Hsrt0 hkept Hperm Hsorted
+      have hsz : (roleEncode { rr with perms := xs'.map Prod.snd }).length < 2 ^ 48 :=
+        roleEncode_lt_grant rr _ w _ Hrle Hwle.1 Hwle.2
+          (by have h := Hperm.map Prod.snd; rw [List.map_append, hkept] at h; exact h)
       have hrn : ({ rr with perms := xs'.map Prod.snd } : RoleRec).name = name := Hrrn
-      generalize ({ rr with perms := xs'.map Prod.snd } : RoleRec) = rr' at hgp hrn ⊢
+      generalize ({ rr with perms := xs'.map Prod.snd } : RoleRec) = rr' at hgp hrn hsz ⊢
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #rl))
       iapply HPutR $$ %st0 %X %rl %rr' %(grantPerms ps w) %AuthSess.init [HL Hrc Hsw Hrm]
       · iframe HL Hrc Hsw Hrm; ipureintro; rw [hrn]
         exact ⟨trivial, by decide, List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.2 name (by rw [Hlook]; rfl)),
-          Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), hgp, auth.grantPerms_sorted ps w Hsrt0⟩
+          Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), hgp, auth.grantPerms_sorted ps w Hsrt0, hsz⟩
       inext
       iintro ⟨HL, Hsw, Hrr⟩
       (try wp_auto)

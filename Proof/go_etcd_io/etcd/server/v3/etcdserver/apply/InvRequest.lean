@@ -351,24 +351,34 @@ def authUserGetIs (u : Loc) (name : GoString) : IProp GF :=
 def authRoleGetIs (r : Loc) (role : GoString) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthRoleGetRequest go!"Role" r ↦□ role)
 
+/-- **The bytes `bs` of a committed entry decode to the request `rq`**, and are at most `2 ^ 27` of them (what the
+proposer's size check gives, the log invariant's `entryPutsOk`): the length bounds every field of the decoded request,
+the unknown ones included, which the auth store's records keep (`auth.reqFieldMax`; #91, landing B2, 2026-12-23). -/
+def irrDecodeLe (bs : List w8) (rq : IRRModel) : Prop := irrDecode bs = some rq ∧ bs.length ≤ 2 ^ 27
+
 /-- The `*pb.AuthUserAddRequest` `u` (not nil): its `Name` (unit N4, 2026-10-17), its passwords
-and its options' `NoPassword` (the auth plan's E2n and E2t, 2026-10-26), read-only. It gives the
+and its options' `NoPassword` (the auth plan's E2n and E2t, 2026-10-26), read-only, the hash's text and the
+options' unknown fields at most `auth.reqFieldMax` bytes (what the store keeps of them, B2 2026-12-23). It gives the
 auth store's request model (`auth.userAddReqIs`, `authUserAddIs_req`), which its `UserAdd` reads. -/
 def authUserAddIs (u : Loc) (m : UserAddModel) : IProp GF :=
   iprop(⌜u ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" u ↦□ m.name ∗
     structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" u ↦□ m.password ∗
     structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" u ↦□ m.hashed ∗
+    ⌜m.hashed.length ≤ auth.reqFieldMax⌝ ∗
     ∃ o : Loc, structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" u ↦□ o ∗
-      auth.userOptsAt o m.noPassword)
+      auth.userOptsLe o m.noPassword)
 
 /-- The request model gives the auth store's (`auth.userAddReqIs`). -/
 theorem authUserAddIs_req (u : Loc) (m : UserAddModel) :
     authUserAddIs (GF := GF) u m ⊢ auth.userAddReqIs u m.name m.noPassword := by
   unfold authUserAddIs auth.userAddReqIs
-  iintro ⟨%hu, #Hn, #Hp, #Hh, %o, #Ho, #Hb⟩
+  iintro ⟨%hu, #Hn, #Hp, #Hh, %hle, %o, #Ho, #Hb⟩
   isplit; · ipureintro; exact hu
   isplit; · iexact Hn
-  isplit; · iexists m.password, m.hashed; isplit <;> iassumption
+  isplit
+  · iexists m.password, m.hashed
+    iframe Hp Hh
+    ipureintro; exact hle
   iexists o; isplit <;> iassumption
 
 /-- A request whose model's password choice cannot fail gives the auth store's `userAddSure`
@@ -376,7 +386,8 @@ theorem authUserAddIs_req (u : Loc) (m : UserAddModel) :
 theorem authUserAddIs_sure (u : Loc) (m : UserAddModel) (h : m.pwSure) :
     authUserAddIs (GF := GF) u m ⊢ auth.userAddSure u := by
   unfold authUserAddIs auth.userAddSure
-  iintro ⟨%hu, #Hn, #Hp, #Hh, %o, #Ho, #Hb⟩
+  iintro ⟨%hu, #Hn, #Hp, #Hh, %hle, %o, #Ho, #Hb'⟩
+  ihave #Hb := auth.userOptsLe_at _ _ $$ Hb'
   iexists m.password, m.hashed, o, m.noPassword
   iframe Hp Hh Ho Hb
   ipureintro; exact h
@@ -417,13 +428,14 @@ def authUserDeleteIs (r : Loc) (name : GoString) : IProp GF :=
   auth.userDeleteReqIs r name
 
 /-- The `*pb.AuthUserChangePasswordRequest` `u` (not nil): its `Name`, `Password` and
-`HashedPassword`, read-only. It gives the auth store's request model
+`HashedPassword`, read-only, the hash's text at most `auth.reqFieldMax` bytes. It gives the auth store's request model
 (`auth.userChangePasswordReqIs`, `authUserChangePasswordIs_req`). -/
 def authUserChangePasswordIs (u : Loc) (m : ChangePasswordModel) : IProp GF :=
   iprop(⌜u ≠ null⌝ ∗
     structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Name" u ↦□ m.name ∗
     structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" u ↦□ m.password ∗
-    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" u ↦□ m.hashed)
+    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" u ↦□ m.hashed ∗
+    ⌜m.hashed.length ≤ auth.reqFieldMax⌝)
 
 /-- The `*pb.AuthUserRevokeRoleRequest` `r` (not nil): its `Name` and `Role`, read-only
 (`auth.userRevokeRoleReqIs`). -/

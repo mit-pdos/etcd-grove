@@ -6,6 +6,7 @@ since the role was not there (`pairwise_lt_of_sorted_perm`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserGrantRole
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
@@ -185,11 +186,18 @@ theorem auth.authStore.UserGrantRole.wp_proofBatch
   icases Hrl' with ⟨%ps, %rr, %Hrr, -⟩
   have hrole : rn0 = rootRole ∨ (st0.roles !! rn0).isSome := by
     right; rw [Hrr.1]; rfl
+  have hrlen : rn0.length ≤ 2 ^ 32 := by
+    have h1 := roleEncode_name rr
+    have h2 := Hrr.2.2.2.2
+    rw [Hrr.2.1] at h1; unfold bbolt.bboltEntryMax at h2; omega
   (try wp_auto)
   rotate_left
   have hrole : rn0 = rootRole ∨ (st0.roles !! rn0).isSome := by
     have h : rn0 = rt := by simpa using Hif
     exact Or.inl (h.trans hrt)
+  have hrlen : rn0.length ≤ 2 ^ 32 := by
+    have h : rn0 = rt := by simpa using Hif
+    rw [h.trans hrt]; decide
   all_goals (
       -- the common tail
       iunfold ownUserX at Hu
@@ -344,7 +352,8 @@ theorem auth.authStore.UserGrantRole.wp_proofBatch
         refine ⟨trivial, by decide, Hukn, hxs, by
             show 0 < ur.name.length; rw [Hurn]
             exact List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.1 user (by rw [Hlook]; rfl)),
-          by show ur.name.length ≤ _; rw [Hurn]; exact Hnamelen st0 Hl0 user (by rw [Hlook]; rfl), ?_⟩
+          by show ur.name.length ≤ _; rw [Hurn]; exact Hnamelen st0 Hl0 user (by rw [Hlook]; rfl),
+          userEncode_lt_grant ur rn0 xs' Hule hrlen Hperm.symm, ?_⟩
         exact ((stepOk_at Hok st0 Hl0).2.1 _ _ hstepR rfl).2 user xs'
           (by simp only [bump, putUser, GMap.lookup_insert])
       inext

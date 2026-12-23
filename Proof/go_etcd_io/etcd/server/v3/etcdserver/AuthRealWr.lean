@@ -1978,10 +1978,10 @@ theorem real_batchOps
   isplitr
   · iintro !> %st %X %u %ur %w %k0 !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
     ihave HRb := hRbA st (.putUser ur) $$ HRb
-    obtain ⟨hw, hkn, hs, hk0, hk1, hutf⟩ := Hc
+    obtain ⟨hw, hkn, hs, hk0, hk1, hsz, hutf⟩ := Hc
     wp_apply (hPU l (btIface t) lg u ur iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putUser ur))
         iprop(lkT γ d q0 W Pk Hk Pr (auth.putUserRec st ur k0) X ∗
-          bkSw γ (1 : Qp).half { w with users := .puts }) hutf)
+          bkSw γ (1 : Qp).half { w with users := .puts }) hutf hsz)
       $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
     · iframe Hlk Hr1 Hsw HRb
       iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, Hsw, HRb⟩ HΨ
@@ -2012,10 +2012,11 @@ theorem real_batchOps
   isplitr
   · iintro !> %st %X %r %rr %ps %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
     ihave HRb := hRbA st (.putRole rr.name rr) $$ HRb
-    obtain ⟨hw, hk0, hk1, hp⟩ := Hc
+    obtain ⟨hw, hk0, hk1, hp1, hp2, hsz⟩ := Hc
+    have hp := And.intro hp1 hp2
     wp_apply (hPR l (btIface t) lg r rr iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putRole rr.name rr))
         iprop(lkT γ d q0 W Pk Hk Pr (auth.putRole st rr.name ps) X ∗
-          bkSw γ (1 : Qp).half { w with roles := .puts }))
+          bkSw γ (1 : Qp).half { w with roles := .puts }) hsz)
       $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
     · iframe Hlk Hr1 Hsw HRb
       iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, Hsw, HRb⟩ HΨ

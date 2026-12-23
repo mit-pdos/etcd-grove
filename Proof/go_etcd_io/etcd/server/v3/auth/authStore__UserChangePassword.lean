@@ -3,6 +3,7 @@ Proof of the spec of the same name (the auth plan's S4, 2026-10-24). Lean-first 
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.auth.RecSize
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__selectPassword
@@ -58,7 +59,7 @@ theorem auth.authStore.UserChangePassword.wp_proofTie
   icases Htpok with ⟨%tpi, %Htpi, -, -, -, #HInval, -, -⟩
   subst Htpi
   iunfold userChangePasswordReqIs at Hr
-  icases Hr with ⟨%Hrnn, #HN, #Hpw, #Hhpw⟩
+  icases Hr with ⟨%Hrnn, #HN, #Hpw, #Hhpw, %Hhle⟩
   iunfold authWRx at HWR
   icases HWR with ⟨⟨%be, Hbe, #Hbeok⟩, HT, Hfl, #Hev, Hca, #Hcsn⟩
   ihave #Hbeok' := Hbeok
@@ -153,7 +154,7 @@ theorem auth.authStore.UserChangePassword.wp_proofTie
   · -- the password selected
     (try wp_auto)
     ihave #Hbc := auth.authInv_bcryptCost _ _ _ $$ Hinv
-    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, %Hpwb⟩
+    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, %Hpwb, %Hpwle⟩
     · isplitr
       · ipureintro; exact Hst
       iexact Hbc
@@ -214,6 +215,10 @@ theorem auth.authStore.UserChangePassword.wp_proofTie
       iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init %(selectPwBytes pw hpw) [$HL $Hrc $Hsw $Hnu]
       · ipureintro; exact ⟨trivial, by decide, Hpwb, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
+          userEncode_lt_pw ur urN Hur.2.2.2.2.2 (by
+              have := Hlen st0 Hl0 name (by rw [Hur.1]; rfl)
+              show name.length ≤ _; unfold backend.maxKeySize at this; omega)
+            (by have := Hpwle rfl; show pwb.length ≤ _; unfold reqFieldMax at Hhle; omega) rfl rfl,
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
       inext
       iintro ⟨HL, Hsw, -⟩
@@ -335,6 +340,10 @@ theorem auth.authStore.UserChangePassword.wp_proofTie
     iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init %(none : Option (List w8)) [$HL $Hrc $Hsw $Hnu]
     · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
+          userEncode_lt_pw ur urN Hur.2.2.2.2.2 (by
+              have := Hlen st0 Hl0 name (by rw [Hur.1]; rfl)
+              show name.length ≤ _; unfold backend.maxKeySize at this; omega)
+            (by simp [urN]) rfl rfl,
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
     inext
     iintro ⟨HL, Hsw, -⟩
@@ -469,7 +478,7 @@ theorem auth.authStore.UserChangePassword.wp_proofBatch
   icases Htpok with ⟨%tpi, %Htpi, -, -, -, #HInval, -, -⟩
   subst Htpi
   iunfold userChangePasswordReqIs at Hr
-  icases Hr with ⟨%Hrnn, #HN, #Hpw, #Hhpw⟩
+  icases Hr with ⟨%Hrnn, #HN, #Hpw, #Hhpw, %Hhle⟩
   iunfold authWRxU at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hfl, #Hev, Hca, #Hcsn⟩
   iunfold adminBatchAt at Hbatch
@@ -565,7 +574,7 @@ theorem auth.authStore.UserChangePassword.wp_proofBatch
   · -- the password selected
     (try wp_auto)
     ihave #Hbc := auth.authInv_bcryptCost _ _ _ $$ Hinv
-    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, %Hpwb⟩
+    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, %Hpwb, %Hpwle⟩
     · isplitr
       · ipureintro; exact Hst
       iexact Hbc
@@ -628,6 +637,10 @@ theorem auth.authStore.UserChangePassword.wp_proofBatch
       iapply HPutU $$ %st0 %X %«$r0_ptr» %urN %AuthSess.init %(selectPwBytes pw hpw) [$HL $Hrc $Hsw $Hnu]
       · ipureintro; exact ⟨trivial, by decide, Hpwb, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
+          userEncode_lt_pw ur urN Hur.2.2.2.2.2 (by
+              have := Hlen st0 Hl0 name (by rw [Hur.1]; rfl)
+              show name.length ≤ _; unfold backend.maxKeySize at this; omega)
+            (by have := Hpwle rfl; show pwb.length ≤ _; unfold reqFieldMax at Hhle; omega) rfl rfl,
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
       inext
       iintro ⟨HL, Hsw, -⟩
@@ -749,6 +762,10 @@ theorem auth.authStore.UserChangePassword.wp_proofBatch
     iapply HPutU $$ %st0 %X %«$r0_ptr» %urN %AuthSess.init %(none : Option (List w8)) [$HL $Hrc $Hsw $Hnu]
     · ipureintro; exact ⟨trivial, by decide, pwKnown_none _, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
+          userEncode_lt_pw ur urN Hur.2.2.2.2.2 (by
+              have := Hlen st0 Hl0 name (by rw [Hur.1]; rfl)
+              show name.length ≤ _; unfold backend.maxKeySize at this; omega)
+            (by simp [urN]) rfl rfl,
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
     inext
     iintro ⟨HL, Hsw, -⟩
