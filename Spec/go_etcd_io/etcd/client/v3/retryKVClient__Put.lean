@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
 
 @[expose] public section
 
@@ -25,7 +26,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `rkv.kc.Put(ctx, in, opts...)`: the call's answer (`putCallOut`), at an error the caller's error outcome
 (`ifcErrOutA`, whose direct part since 2026-12-22; kvscw, #84, 2026-12-06). -/
 abbrev retryKVClient.Put.spec : Prop :=
-  ∀ (rkv conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse)
+  ∀ (rkv conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse)
     (Q : PutRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.PutRequest) (k v : GoString) (opts : GoSlice)
     (vs : List GoInterface) (Ψe : GoString → IProp GF),
@@ -33,7 +34,7 @@ abbrev retryKVClient.Put.spec : Prop :=
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/Put" Spec ∗
       metadata.outMD ctx om ∗ reqPre conn go!"/etcdserverpb.KV/Put" addr vs (attemptPre conn om Spec (putReqOp req k v) Q Ψe) ∗ ctxOk ctx cd ∗ inp ↦ req ∗ req.Key' ↦*□ k ∗ req.Value' ↦*□ v ∗
       opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜req.unknownFields' = slice.nil ∧ (pbPutRequest (GF := GF)).wireLen (putReqOp req k v) < grpcMsgMax⌝) }}
+      ⌜req.unknownFields' = slice.nil ∧ (pbPutRequestU (GF := GF)).wireLen (putReqOp req k v) < grpcMsgMax⌝) }}
     (App (App (App (Val (rkv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryKVClient.ty @!!
         go!"Put")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.PutRequest, inp ↦ req') ∗ putCallOut Q resp err ∗

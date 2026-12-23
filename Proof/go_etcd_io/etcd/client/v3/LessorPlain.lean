@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.client.v3.lessor__Grant
 public import Spec.go_etcd_io.etcd.client.v3.lessor__Revoke
 public import Spec.go_etcd_io.etcd.client.v3.lessor__TimeToLive
 public import Spec.go_etcd_io.etcd.client.v3.lessor__Leases
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -33,7 +34,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `lessor.Grant.spec` at a plain spec over any connection (the form before auth-lease S4's §2.2). -/
 abbrev lessor.Grant.specP : Prop :=
   ∀ (l : Loc) (addr : List GoString)
-    (Spec : GrpcSpec (GF := GF) pbLeaseGrantRequest pbLeaseGrantResponse)
+    (Spec : GrpcSpec (GF := GF) pbLeaseGrantRequestU pbLeaseGrantResponse)
     (Q : LeaseGrantRespM → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (ttl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorRemoteAt l addr ∗
@@ -74,7 +75,7 @@ theorem lessor.Grant.specP_of (h : lessor.Grant.spec (GF := GF) (hG := hG)) :
 /-- `lessor.Revoke.spec` at a plain spec over any connection (the form before auth-lease S4's §2.2). -/
 abbrev lessor.Revoke.specP : Prop :=
   ∀ (l : Loc) (addr : List GoString)
-    (Spec : GrpcSpec (GF := GF) pbLeaseRevokeRequest pbLeaseRevokeResponse)
+    (Spec : GrpcSpec (GF := GF) pbLeaseRevokeRequestU pbLeaseRevokeResponse)
     (Q : LeaseRevokeRespM → IProp GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (id : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorRemoteAt l addr ∗

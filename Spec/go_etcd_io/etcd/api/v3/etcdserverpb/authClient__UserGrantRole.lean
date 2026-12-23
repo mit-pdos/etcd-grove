@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.client.v3.InvRefund
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -33,17 +34,17 @@ encoding is below `grpcMsgMax` (2026-10-30: grpc marshals before it checks a siz
 `grpcInvokerOk`). -/
 abbrev etcdserverpb.authClient.UserGrantRole.spec : Prop :=
   ∀ (ac conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse) (Φ : Unit → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd)
-    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthUserGrantRoleRequest (GF := GF)).M)
+    (Spec : GrpcSpecMd (GF := GF) pbAuthUserGrantRoleRequestU pbAuthUserGrantRoleResponse) (Φ : Unit → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd)
+    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthUserGrantRoleRequestU (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (authStubAt ac conn ∗
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserGrantRole" Spec ∗
       metadata.outMD ctx om ∗ adminReqPre vs (fun Ψ => attemptPre conn om Spec m Φ Ψ) ∗ ctxOk ctx cd ∗
-      (pbAuthUserGrantRoleRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜(pbAuthUserGrantRoleRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
+      (pbAuthUserGrantRoleRequestU (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
+      ⌜(pbAuthUserGrantRoleRequestU (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (ac @!! go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.authClient.ty @!! go!"UserGrantRole"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthUserGrantRoleRequest (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthUserGrantRoleRequestU (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}
 
 end spec
 

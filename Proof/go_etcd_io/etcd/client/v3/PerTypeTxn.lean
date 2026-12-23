@@ -1,7 +1,7 @@
 /-
-**Per-type prototype: `TxnRequest`'s request model is satisfiable** (stage A, CP1; the Scope's V
-for `ProtoMsg`, `[v5]`'s `pbTxnRequest`): `pbTxnRequestT`, today's `pbTxnRequest` (`InvKVConn.lean`)
-with its normalizing store `txnReqTree`, and `pbTxnRequestT_reqSat : pbTxnRequestT.ReqSat`.
+**`TxnRequest`'s request model is satisfiable** (stage A, CP1; the Scope's V for `ProtoMsg`): `pbTxnRequestT`,
+the codec's model `pbTxnRequestU` (`TxnReqCodec.lean`: the message held by its content through protobuf's
+instance) with its normalizing store `txnReqTree`, and `pbTxnRequestT_reqSat : pbTxnRequestT.ReqSat`.
 
 - **The store** is a mutual tree over the transaction model: the request's comparisons
   (`cmpTree`: `Result`, `Target`, `Key`, `RangeEnd` `nil` if empty, the operand's oneof wrapper of
@@ -11,21 +11,20 @@ with its normalizing store `txnReqTree`, and `pbTxnRequestT_reqSat : pbTxnReques
   empty. A put is stored from the model's `TxnOp` (`putOfOp`: the request `putTxnOp` maps back to
   it, without `PrevKv`, which the model forgets); a get and a delete from their `OpFull`, read
   back (`getStrct`, `delStrct`).
-- **What the sender gives the store** (pure, `OpsOk`): each get's `OpFull` is a range request's
-  (`rangeReqAt`'s `rangeOpOf`), each delete's a delete request's, and, from the request's `wireLen`
-  premise (`txnWireLen t < grpcMsgMax`), every key shorter than `2 ^ 32` (the decoded copy's
-  `sint.Z len < 2 ^ 63 - 1`) and the deletes of each branch fewer than `2 ^ 63` (`txnWireOk`'s
-  `delCountT` bound: `delCountT_le`, each delete counted in `txnWireLen`).
-- **The decoded copy** is `txn.txnRequestIs` (every operation's `requestOpIs`, its put's size cache
-  in an invariant allocated at mask `⊤`) and `txnWireOk` (every delete's `RangeEnd` `nil` or not
-  empty, at every depth, read through the stored points-tos' agreement).
-- The instance sets `wireLen := txnWireLen` explicitly, and `pbTxnRequestT_wireLen_ok` proves
-  `∃ m, wireLen m < grpcMsgMax` (`[v6a]` item 5).
+- **What the sender gives the store** (pure, `OpsOk`, by `reqOpToM_opOk`): each get's `OpFull` is a range
+  request's, each delete's a delete request's, each comparison's unused operand empty, and, from the request's
+  `wireLen` premise (`txnWireLen t < grpcMsgMax`), every key shorter than `2 ^ 32`.
+- **What the store builds** is what protobuf-go's decoder leaves (`txnReqDecSt`: every struct owned, its empty
+  `Key` and `RangeEnd` fields `nil`), of a content reading back as the model; frozen at once at the end
+  (`txnReqDecSt_dec`, `txnReqDecC_freeze`), it is the receive side (`txnReqRecvU`). What a server reads off it is
+  `ReqRecv.lean`'s `txnReqRecvU_is0U`.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKV
 public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenView
+public import Proof.go_etcd_io.etcd.client.v3.ReqRecv
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeTxn
 
 @[expose] public section
 
@@ -76,130 +75,6 @@ theorem sum_lt_of_mem {l : List Nat} {x : Nat} (h : x ∈ l) : x ≤ l.sum := by
     rcases List.mem_cons.1 h with rfl | h
     · simp
     · have := ih h; simp; omega
-
-/-- **The deletes are counted in the request's bound** (each at least `wireSlack` bytes). -/
-theorem delCountT_le : ∀ ops : List TxnOp, delCountT ops ≤ (ops.map TxnOp.wireLen).sum
-  | [] => by simp [delCountT]
-  | .delete o :: us => by
-    have := delCountT_le us
-    simp only [delCountT, List.map_cons, List.sum_cons, TxnOp.wireLen, opWireLen, wireSlack]
-    omega
-  | .txn cs ts es :: us => by
-    have h1 := delCountT_le ts
-    have h2 := delCountT_le es
-    have h3 := delCountT_le us
-    simp only [delCountT, List.map_cons, List.sum_cons, TxnOp.wireLen]
-    omega
-  | .get o :: us => by
-    have := delCountT_le us
-    simp only [delCountT, List.map_cons, List.sum_cons]; omega
-  | .put _ _ _ :: us => by
-    have := delCountT_le us
-    simp only [delCountT, List.map_cons, List.sum_cons]; omega
-  | .putKeep _ _ :: us => by
-    have := delCountT_le us
-    simp only [delCountT, List.map_cons, List.sum_cons]; omega
-  | .putIgnVal _ _ :: us => by
-    have := delCountT_le us
-    simp only [delCountT, List.map_cons, List.sum_cons]; omega
-
-section send
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-theorem rangeReqAt_ok (r : Loc) (o : OpFull) : rangeReqAt (GF := GF) r o ⊢ ⌜GetOk o⌝ := by
-  unfold rangeReqAt
-  iintro ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM,
-    %minC, %maxC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Ho⟩
-  ipureintro; exact ⟨k, e, rev, limit, order, target, ser, ko, co, minM, maxM, minC, maxC, Ho⟩
-
-theorem deleteReqAt_ok (d : Loc) (o : OpFull) : deleteReqAt (GF := GF) d o ⊢ ⌜DelOk o⌝ := by
-  unfold deleteReqAt
-  iintro ⟨-, %ksl, %esl, %k, %e, %pk, -, -, -, -, -, %Ho⟩
-  ipureintro; exact ⟨k, e, pk, Ho⟩
-
-theorem sum_map_lt {α : Type} (f : α → Nat) {l : List α} {a : α} (h : a ∈ l) (hs : (l.map f).sum < 2 ^ 32) :
-    f a < 2 ^ 32 :=
-  Nat.lt_of_le_of_lt (sum_lt_of_mem (List.mem_map_of_mem h)) hs
-
-/-- **The sender's comparisons pin their unused operands** (`compareUnionAt_wireNorm`). -/
-theorem comparesAt_wireNorm (ps : List Loc) (ms : List CmpModel) :
-    comparesAt (GF := GF) ps ms ⊢ ⌜∀ c ∈ ms, c.wireNorm⌝ := by
-  unfold comparesAt
-  iintro ⟨%hl, #H⟩
-  iapply BI.pure_forall.2
-  iintro %c
-  by_cases hc : c ∈ ms
-  · obtain ⟨i, hi, hci⟩ := List.mem_iff_getElem.1 hc
-    have hp : i < ps.length := by omega
-    ihave ⟨-, Hc⟩ := H $$ %i %(ps[i]) %c %(List.getElem?_eq_getElem hp)
-      %(by rw [List.getElem?_eq_getElem hi, hci])
-    unfold compareAt
-    icases Hc with ⟨%ksl, %esl, %u, -, -, -, -, -, -, -, Hu⟩
-    ihave %h := compareUnionAt_wireNorm u c $$ Hu
-    ipureintro; intro _; exact h
-  · ipureintro; intro h; exact absurd h hc
-
-mutual
-/-- **The sender's operation is one the store can build**, given the request's bound. -/
-theorem reqOpAt_ok : ∀ (p : Loc) (op : TxnOp),
-    reqOpAt (GF := GF) p op ⊢ ⌜op.wireLen < 2 ^ 32 → OpOk op⌝
-  | p, .get o => by
-    unfold reqOpAt
-    iintro ⟨-, %w, %r, -, -, Hr⟩
-    ihave %H := rangeReqAt_ok r o $$ Hr
-    ipureintro; intro hw
-    simp only [OpOk]
-    refine ⟨H, ?_⟩
-    simp only [TxnOp.wireLen, opWireLen] at hw; omega
-  | p, .delete o => by
-    unfold reqOpAt
-    iintro ⟨-, %w, %r, -, -, Hr⟩
-    ihave %H := deleteReqAt_ok r o $$ Hr
-    ipureintro; intro hw
-    simp only [OpOk]
-    refine ⟨H, ?_⟩
-    simp only [TxnOp.wireLen, opWireLen] at hw; omega
-  | p, .put k v l => by
-    iintro -; ipureintro; intro hw
-    simp only [OpOk, putKey]; simp only [TxnOp.wireLen] at hw; omega
-  | p, .putKeep k v => by
-    iintro -; ipureintro; intro hw
-    simp only [OpOk, putKey]; simp only [TxnOp.wireLen] at hw; omega
-  | p, .putIgnVal k l => by
-    iintro -; ipureintro; intro hw
-    simp only [OpOk, putKey]; simp only [TxnOp.wireLen] at hw; omega
-  | p, .txn cs ts es => by
-    unfold reqOpAt
-    iintro ⟨-, %w, %r, %csl, %ssl, %fsl, %cps, %sps, %fps, -, -, -, -, -, #Hc, -, -, #Hs, -, -, #Hf⟩
-    ihave %Hn := comparesAt_wireNorm cps cs $$ Hc
-    ihave %H1 := reqOpsAt_ok sps ts $$ Hs
-    ihave %H2 := reqOpsAt_ok fps es $$ Hf
-    ipureintro; intro hw
-    simp only [TxnOp.wireLen] at hw
-    simp only [OpOk]
-    refine ⟨fun c hc => ⟨?_, Hn c hc⟩, H1 (by omega), H2 (by omega)⟩
-    have := sum_map_lt cmpWireLen hc (by omega)
-    simp only [cmpWireLen] at this; omega
-theorem reqOpsAt_ok : ∀ (ps : List Loc) (ops : List TxnOp),
-    reqOpsAt (GF := GF) ps ops ⊢ ⌜(ops.map TxnOp.wireLen).sum < 2 ^ 32 → OpsOk ops⌝
-  | [], [] => by iintro -; ipureintro; intro; simp [OpsOk]
-  | p :: ps, op :: ops => by
-    unfold reqOpsAt
-    iintro ⟨#H1, #H2⟩
-    ihave %h1 := reqOpAt_ok p op $$ H1
-    ihave %h2 := reqOpsAt_ok ps ops $$ H2
-    ipureintro; intro hw
-    simp only [List.map_cons, List.sum_cons] at hw
-    exact ⟨h1 (by omega), h2 (by omega)⟩
-  | [], _ :: _ => by unfold reqOpsAt; iintro %H; cases H
-  | _ :: _, [] => by unfold reqOpsAt; iintro %H; cases H
-end
-
-end send
 
 /-! ## The store -/
 
@@ -285,668 +160,7 @@ theorem endOk_of_nil (sl : GoSlice) (e : GoString) (hnil : e = [] → sl = slice
   · exact Or.inl (hnil h)
   · exact Or.inr h
 
-theorem treeWp_union (c : CmpModel) (hn : c.wireNorm) (Φ : val → IProp GF) :
-    (∀ w : Loc, ⌜w ≠ null⌝ -∗ compareUnionAt (interface.mkOk (unionTy c.target) #w) c -∗ Φ #w) ⊢
-      treeWp (unionTree c) Φ := by
-  iintro H
-  rcases c with ⟨key, re, target, op, num, val⟩
-  cases target with
-  | value =>
-    simp only [unionTree]
-    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_Value))
-    simp only [treeWp, treeWpL]
-    iapply treeWp_bytes
-    iintro %vsl %Hv Hvs -
-    isplitr
-    · ipureintro; exact isPanic_intoVal vsl
-    simp [litBody, strctKes, kesσ, envσ]
-    repeat (isplitr; · ipureintro; trivial)
-    wp_auto
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro %w Hw
-    ihave %Hnn := typedPointsto_not_null $$ Hw
-    icases typedPointsto_split _ _ _ $$ Hw with Hw
-    simp only [TypedPointsto.typedPointstoDef]
-    icases Hw with ⟨HV, -⟩
-    imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HV with #HV
-    imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
-    imodintro
-    iapply H $$ %w %Hnn
-    unfold compareUnionAt
-    isplitr
-    · ipureintro; exact hn
-    iright
-    iexists w, vsl
-    iframe HV Hvs
-    ipureintro; rfl
-  | version =>
-    simp only [unionTree]
-    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_Version))
-    simp only [treeWp, treeWpL, isPanic_intoVal]
-    simp [litBody, strctKes, kesσ, envσ]
-    repeat (isplitr; · ipureintro; trivial)
-    wp_auto
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro %w Hw
-    ihave %Hnn := typedPointsto_not_null $$ Hw
-    icases typedPointsto_split _ _ _ $$ Hw with Hw
-    simp only [TypedPointsto.typedPointstoDef]
-    icases Hw with ⟨HV, -⟩
-    imod (typedPointsto_dfractional (GF := GF) _ num).dfractional_persist _ $$ HV with #HV
-    imodintro
-    iapply H $$ %w %Hnn
-    unfold compareUnionAt
-    isplitr
-    · ipureintro; exact hn
-    iright
-    iexists w
-    iframe HV
-    ipureintro; rfl
-  | create =>
-    simp only [unionTree]
-    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_CreateRevision))
-    simp only [treeWp, treeWpL, isPanic_intoVal]
-    simp [litBody, strctKes, kesσ, envσ]
-    repeat (isplitr; · ipureintro; trivial)
-    wp_auto
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro %w Hw
-    ihave %Hnn := typedPointsto_not_null $$ Hw
-    icases typedPointsto_split _ _ _ $$ Hw with Hw
-    simp only [TypedPointsto.typedPointstoDef]
-    icases Hw with ⟨HV, -⟩
-    imod (typedPointsto_dfractional (GF := GF) _ num).dfractional_persist _ $$ HV with #HV
-    imodintro
-    iapply H $$ %w %Hnn
-    unfold compareUnionAt
-    isplitr
-    · ipureintro; exact hn
-    iright
-    iexists w
-    iframe HV
-    ipureintro; rfl
-  | mod =>
-    simp only [unionTree]
-    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_ModRevision))
-    simp only [treeWp, treeWpL, isPanic_intoVal]
-    simp [litBody, strctKes, kesσ, envσ]
-    repeat (isplitr; · ipureintro; trivial)
-    wp_auto
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro %w Hw
-    ihave %Hnn := typedPointsto_not_null $$ Hw
-    icases typedPointsto_split _ _ _ $$ Hw with Hw
-    simp only [TypedPointsto.typedPointstoDef]
-    icases Hw with ⟨HV, -⟩
-    imod (typedPointsto_dfractional (GF := GF) _ num).dfractional_persist _ $$ HV with #HV
-    imodintro
-    iapply H $$ %w %Hnn
-    unfold compareUnionAt
-    isplitr
-    · ipureintro; exact hn
-    iright
-    iexists w
-    iframe HV
-    ipureintro; rfl
-  | lease =>
-    simp only [unionTree]
-    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_Lease))
-    simp only [treeWp, treeWpL, isPanic_intoVal]
-    simp [litBody, strctKes, kesσ, envσ]
-    repeat (isplitr; · ipureintro; trivial)
-    wp_auto
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro %w Hw
-    ihave %Hnn := typedPointsto_not_null $$ Hw
-    icases typedPointsto_split _ _ _ $$ Hw with Hw
-    simp only [TypedPointsto.typedPointstoDef]
-    icases Hw with ⟨HV, -⟩
-    imod (typedPointsto_dfractional (GF := GF) _ num).dfractional_persist _ $$ HV with #HV
-    imodintro
-    iapply H $$ %w %Hnn
-    unfold compareUnionAt
-    isplitr
-    · ipureintro; exact hn
-    iright
-    iexists w
-    iframe HV
-    ipureintro; rfl
-
-/-! ### The stored messages' unknown fields
-
-Each message the store allocates is a fresh zero struct, so its `unknownFields` is a nil slice no
-one else holds: read-only at `[]` once persisted. The content records below are only witnesses for
-`EtcdPb.reqOpUfRo`'s and `EtcdPb.txnReqUfRo`'s existentials, of which only `.uf` is read. -/
-
-def cmpUf0 : EtcdPb.CmpC := ⟨0, 0, [], [], none, []⟩
-def rangeUf0 : EtcdPb.RangeReqC := ⟨[], [], 0, 0, 0, 0, false, false, false, 0, 0, 0, 0, []⟩
-def putUf0 : EtcdPb.PutReqC := ⟨[], [], 0, false, false, false, []⟩
-def delUf0 : EtcdPb.DelRangeReqC := ⟨[], [], false, []⟩
-
-/-- A `RequestOp` wrapping a `RequestOp_RequestRange`: its unknown fields at every level. -/
-theorem reqOpUf_range (p w r : Loc) :
-    ⊢ structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" w ↦□ r -∗
-      EtcdPb.pbUfRo (GF := GF) etcdserverpb.RequestOp p [] -∗ EtcdPb.pbUfRo etcdserverpb.RangeRequest r [] -∗
-      ∃ c : EtcdPb.ReqOpC, EtcdPb.reqOpUfRo p c := by
-  iintro #HR #HW #HPU #HRU
-  iexists ({ req := some (.range rangeUf0), uf := [] } : EtcdPb.ReqOpC)
-  simp only [EtcdPb.reqOpUfRo, EtcdPb.reqOpUUfRo, rangeUf0]
-  iframe HPU
-  iexists _
-  iframe HR
-  iexists w, r
-  iframe HW HRU
-  ipureintro; rfl
-
-/-- A `RequestOp` wrapping a `RequestOp_RequestPut`: its unknown fields at every level. -/
-theorem reqOpUf_put (p w r : Loc) :
-    ⊢ structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r -∗
-      EtcdPb.pbUfRo (GF := GF) etcdserverpb.RequestOp p [] -∗ EtcdPb.pbUfRo etcdserverpb.PutRequest r [] -∗
-      ∃ c : EtcdPb.ReqOpC, EtcdPb.reqOpUfRo p c := by
-  iintro #HR #HW #HPU #HRU
-  iexists ({ req := some (.put putUf0), uf := [] } : EtcdPb.ReqOpC)
-  simp only [EtcdPb.reqOpUfRo, EtcdPb.reqOpUUfRo, putUf0]
-  iframe HPU
-  iexists _
-  iframe HR
-  iexists w, r
-  iframe HW HRU
-  ipureintro; rfl
-
-/-- A `RequestOp` wrapping a `RequestOp_RequestDeleteRange`: its unknown fields at every level. -/
-theorem reqOpUf_delRange (p w r : Loc) :
-    ⊢ structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestDeleteRange go!"RequestDeleteRange" w ↦□ r -∗
-      EtcdPb.pbUfRo (GF := GF) etcdserverpb.RequestOp p [] -∗ EtcdPb.pbUfRo etcdserverpb.DeleteRangeRequest r [] -∗
-      ∃ c : EtcdPb.ReqOpC, EtcdPb.reqOpUfRo p c := by
-  iintro #HR #HW #HPU #HRU
-  iexists ({ req := some (.delRange delUf0), uf := [] } : EtcdPb.ReqOpC)
-  simp only [EtcdPb.reqOpUfRo, EtcdPb.reqOpUUfRo, delUf0]
-  iframe HPU
-  iexists _
-  iframe HR
-  iexists w, r
-  iframe HW HRU
-  ipureintro; rfl
-
-/-- A `RequestOp` wrapping a `RequestOp_RequestTxn`: its unknown fields at every level. -/
-theorem reqOpUf_txn (p w r : Loc) (tc : EtcdPb.TxnReqC) :
-    ⊢ structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestTxn.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestTxn go!"RequestTxn" w ↦□ r -∗
-      EtcdPb.pbUfRo (GF := GF) etcdserverpb.RequestOp p [] -∗ EtcdPb.txnReqUfRo r tc -∗
-      ∃ c : EtcdPb.ReqOpC, EtcdPb.reqOpUfRo p c := by
-  iintro #HR #HW #HPU #HRU
-  iexists ({ req := some (.txn tc), uf := [] } : EtcdPb.ReqOpC)
-  simp only [EtcdPb.reqOpUfRo, EtcdPb.reqOpUUfRo]
-  iframe HPU
-  iexists _
-  iframe HR
-  iexists w, r
-  iframe HW HRU
-  ipureintro; rfl
-
-theorem treeWp_cmp (c : CmpModel) (hk : c.key.length < 2 ^ 32 ∧ c.wireNorm) (Φ : val → IProp GF) :
-    (∀ p : Loc, EtcdPb.pbUfRo etcdserverpb.Compare p [] -∗ txn.compareIs p c -∗ Φ #p) ⊢
-      treeWp (cmpTree c) Φ := by
-  iintro H
-  unfold cmpTree
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare))
-  simp only [treeWp, treeWpL]
-  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
-  iapply treeWp_bytes
-  iintro %ksl %Hk Hks -
-  isplitr
-  · ipureintro; exact isPanic_intoVal ksl
-  iapply (treeWp_union c hk.2)
-  iintro %w %Hw Hu
-  isplitr
-  · ipureintro; exact isPanic_intoVal w
-  iapply treeWp_bytes
-  iintro %esl %He Hes -
-  isplitr
-  · ipureintro; exact isPanic_intoVal esl
-  generalize ht : c.target = t
-  cases t <;>
-  · simp [unionTy, litBody, strctKes, kesσ, envσ]
-    repeat (isplitr; · ipureintro; trivial)
-    wp_auto
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro %p Hp
-    ihave %Hnn := typedPointsto_not_null $$ Hp
-    icases typedPointsto_split _ _ _ $$ Hp with Hp
-    simp only [TypedPointsto.typedPointstoDef]
-    icases Hp with ⟨-, HR, HT, HK, HTU, HRE, HU, -, -⟩
-    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-    ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.Compare p $$ HU
-    imod (typedPointsto_dfractional (GF := GF) _ c.op.code).dfractional_persist _ $$ HR with #HR
-    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HT with #HT
-    imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
-    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HTU with #HTU
-    imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HRE with #HRE
-    imod bytes_freeze ksl c.key Hk.2 $$ Hks with ⟨#Hks, %Hk'⟩
-    imod bytes_freeze esl c.rangeEnd He.2 $$ Hes with ⟨#Hes, %He'⟩
-    imodintro
-    iapply H $$ Hpu
-    unfold txn.compareIs
-    simp only [ht]
-    isplitr
-    · ipureintro; exact Hnn
-    iexists ksl, esl, c.rangeEnd, _
-    iframe HR HT HK Hks HRE Hes HTU Hu
-    isplitr
-    · ipureintro; exact He'.1.symm
-    isplitr
-    · ipureintro
-      intro t w' h
-      rw [interface_mkOk_inj] at h
-      obtain ⟨-, h2⟩ := h
-      cases go.IntoValInj.intoVal_inj (V := Loc) h2
-      exact Hw
-    · ipureintro; exact ⟨len_bound ksl c.key hk.1 Hk'.2.2.1, endOk_of_nil esl c.rangeEnd He.2⟩
-
-/-- **A get's request, stored.** -/
-theorem treeWp_get (o : OpFull) (hg : GetOk o) (hk : o.key.length < 2 ^ 32) (Φ : val → IProp GF) :
-    (∀ r : Loc, EtcdPb.pbUfRo etcdserverpb.RangeRequest r [] -∗ txn.rangeRequestIs r o -∗ Φ #r) ⊢
-      treeWp (.ptr etcdserverpb.RangeRequest.ty (getStrct o)) Φ := by
-  iintro H
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RangeRequest))
-  simp only [getStrct, treeWp, treeWpL]
-  iapply treeWp_bytes
-  iintro %ksl %Hk Hks -
-  isplitr
-  · ipureintro; exact isPanic_intoVal ksl
-  iapply treeWp_bytes
-  iintro %esl %He Hes -
-  isplitr
-  · ipureintro; exact isPanic_intoVal esl
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RangeRequest p $$ HU
-  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HSO with #HSO
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HST with #HST
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HS with #HS
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HKO with #HKO
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HCO with #HCO
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H1 with #H1
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H2 with #H2
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H3 with #H3
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H4 with #H4
-  imod bytes_freeze ksl o.key Hk.2 $$ Hks with ⟨#Hks, %Hk'⟩
-  imod bytes_freeze esl o.base.rangeEnd He.2 $$ Hes with ⟨#Hes, %He'⟩
-  imodintro
-  iapply H $$ Hpu
-  unfold txn.rangeRequestIs
-  isplitr
-  · ipureintro; exact Hnn
-  iexists ksl, esl, o.key, o.base.rangeEnd, o.base.rev, o.base.limit, _, _, o.base.serializable, o.keysOnly, o.base.countOnly, o.base.minModRev,
-    o.base.maxModRev, o.base.minCreateRev, o.base.maxCreateRev
-  iframe HK Hks HE Hes HL HR HSO HST HS HKO HCO H1 H2 H3 H4
-  isplitr
-  · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
-  · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd He.2⟩
-
-/-- **A delete's request, stored**, with its range end as decoded (`nil` or not empty) through any
-points-to of the field. -/
-theorem treeWp_del (o : OpFull) (hd : DelOk o) (hk : o.key.length < 2 ^ 32) (Φ : val → IProp GF) :
-    (∀ d : Loc, EtcdPb.pbUfRo etcdserverpb.DeleteRangeRequest d [] -∗ txn.deleteRangeRequestIs d o -∗
-      □ (∀ esl' : GoSlice, structFieldRef etcdserverpb.DeleteRangeRequest go!"RangeEnd" d ↦□ esl' -∗
-        ⌜esl' = slice.nil ∨ esl'.len ≠ W64 0⌝) -∗ Φ #d) ⊢
-      treeWp (.ptr etcdserverpb.DeleteRangeRequest.ty (delStrct o)) Φ := by
-  iintro H
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.DeleteRangeRequest))
-  simp only [delStrct, treeWp, treeWpL]
-  iapply treeWp_bytes
-  iintro %ksl %Hk Hks -
-  isplitr
-  · ipureintro; exact isPanic_intoVal ksl
-  iapply treeWp_bytes
-  iintro %esl %He Hes -
-  isplitr
-  · ipureintro; exact isPanic_intoVal esl
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HK, HE, HP, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.DeleteRangeRequest p $$ HU
-  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HP with #HP
-  imod bytes_freeze ksl o.key Hk.2 $$ Hks with ⟨#Hks, %Hk'⟩
-  imod bytes_freeze esl o.base.rangeEnd He.2 $$ Hes with ⟨#Hes, %He'⟩
-  imodintro
-  iapply H $$ Hpu
-  · unfold txn.deleteRangeRequestIs
-    isplitr
-    · ipureintro; exact Hnn
-    iexists ksl, esl, o.key, o.base.rangeEnd, _
-    iframe HK Hks HE Hes HP
-    isplitr
-    · ipureintro; rw [He'.1]; refine (delOk_eq hd).trans ?_; simp
-    · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd He.2⟩
-  · imodintro
-    iintro %esl' HE'
-    ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ HE HE'
-    subst Hag
-    ipureintro; exact He'.2.1
-
-/-- A put's stored request is read back by its fields. -/
-theorem putOfOp_eq (op : TxnOp) :
-    putOfOp op = txn.putOpOf (putOfOp op).key (putOfOp op).val (putOfOp op).leaseID
-      (putOfOp op).base.prevKV (putOfOp op).ignoreValue (putOfOp op).ignoreLease := by
-  unfold putOfOp
-  split <;> rfl
-
-/-- **A put's request, stored** (its size cache in an invariant, allocated at mask `⊤`). -/
-theorem treeWp_put (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32) (Φ : val → IProp GF) :
-    (∀ r : Loc, EtcdPb.pbUfRo etcdserverpb.PutRequest r [] -∗ txn.putRequestIs r (putOfOp op) -∗ Φ #r) ⊢
-      treeWp (.ptr etcdserverpb.PutRequest.ty (putReqTree (putOfOp op))) Φ := by
-  iintro H
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.PutRequest))
-  simp only [putReqTree, treeWp, treeWpL]
-  iapply treeWp_bytes
-  iintro %ksl %Hk Hks -
-  isplitr
-  · ipureintro; exact isPanic_intoVal ksl
-  iapply treeWp_bytes
-  iintro %vsl %Hv Hvs -
-  isplitr
-  · ipureintro; exact isPanic_intoVal vsl
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %p Hp
-  ihave %Hkl := ownSlice_len _ _ _ $$ Hks
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.PutRequest p $$ HU
-  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HV with #HV
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HP with #HP
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HIV with #HIV
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HIL with #HIL
-  imod ownSlice_persist _ _ _ $$ Hks with #Hks
-  imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
-  ihave Hinv : |={⊤}=> inv (nroot .@ "txn.putSizeCache")
-      (∃ sc : w32, structFieldRef etcdserverpb.PutRequest go!"sizeCache" p ↦ sc) $$ [HSC]
-  · iapply inv_alloc
-    inext
-    iexists _
-    iexact HSC
-  imod Hinv with #Hinv
-  imodintro
-  iapply H $$ Hpu
-  unfold txn.putRequestIs
-  isplitr
-  · ipureintro; exact Hnn
-  iexists ksl, vsl, (putOfOp op).key, (putOfOp op).val, _, _, _, _
-  iframe HK Hks HV Hvs HL HP HIV HIL Hinv
-  isplitr
-  · ipureintro; refine (putOfOp_eq op).trans ?_; simp
-  · ipureintro; exact len_bound ksl _ hk Hkl.1
-
-/-- **A `RequestOp` wrapping a fresh `RequestRange`** (its request's store `inner`, giving `Q`). -/
-theorem treeWp_wrapRequestRange (inner : VTree) (Q : Loc → IProp GF)
-    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, Q r -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
-    (∀ (p : Loc) (w : Loc) (r : Loc), ⌜p ≠ null⌝ -∗
-      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" w ↦□ r -∗
-      EtcdPb.pbUfRo etcdserverpb.RequestOp p [] -∗ Q r -∗ Φ #p) ⊢
-      treeWp (wrapTree etcdserverpb.RequestOp_RequestRange.ty go!"RequestRange" etcdserverpb.RangeRequest.ty inner) Φ := by
-  iintro H
-  unfold wrapTree
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestRange))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply hin
-  iintro %r Hr
-  isplitr
-  · ipureintro; exact isPanic_intoVal r
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %w Hw
-  icases typedPointsto_split _ _ _ $$ Hw with Hw
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hw with ⟨HW, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ r).dfractional_persist _ $$ HW with #HW
-  imodintro
-  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
-  try simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HR, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
-  imodintro
-  iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
-
-/-- **A `RequestOp` wrapping a fresh `RequestPut`** (its request's store `inner`, giving `Q`). -/
-theorem treeWp_wrapRequestPut (inner : VTree) (Q : Loc → IProp GF)
-    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, Q r -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
-    (∀ (p : Loc) (w : Loc) (r : Loc), ⌜p ≠ null⌝ -∗
-      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r -∗
-      EtcdPb.pbUfRo etcdserverpb.RequestOp p [] -∗ Q r -∗ Φ #p) ⊢
-      treeWp (wrapTree etcdserverpb.RequestOp_RequestPut.ty go!"RequestPut" etcdserverpb.PutRequest.ty inner) Φ := by
-  iintro H
-  unfold wrapTree
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestPut))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply hin
-  iintro %r Hr
-  isplitr
-  · ipureintro; exact isPanic_intoVal r
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %w Hw
-  icases typedPointsto_split _ _ _ $$ Hw with Hw
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hw with ⟨HW, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ r).dfractional_persist _ $$ HW with #HW
-  imodintro
-  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
-  try simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HR, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
-  imodintro
-  iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
-
-/-- **A `RequestOp` wrapping a fresh `RequestDeleteRange`** (its request's store `inner`, giving `Q`). -/
-theorem treeWp_wrapRequestDeleteRange (inner : VTree) (Q : Loc → IProp GF)
-    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, Q r -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
-    (∀ (p : Loc) (w : Loc) (r : Loc), ⌜p ≠ null⌝ -∗
-      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestDeleteRange go!"RequestDeleteRange" w ↦□ r -∗
-      EtcdPb.pbUfRo etcdserverpb.RequestOp p [] -∗ Q r -∗ Φ #p) ⊢
-      treeWp (wrapTree etcdserverpb.RequestOp_RequestDeleteRange.ty go!"RequestDeleteRange" etcdserverpb.DeleteRangeRequest.ty inner) Φ := by
-  iintro H
-  unfold wrapTree
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestDeleteRange))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply hin
-  iintro %r Hr
-  isplitr
-  · ipureintro; exact isPanic_intoVal r
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %w Hw
-  icases typedPointsto_split _ _ _ $$ Hw with Hw
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hw with ⟨HW, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ r).dfractional_persist _ $$ HW with #HW
-  imodintro
-  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
-  try simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HR, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
-  imodintro
-  iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
-
-/-- **A `RequestOp` wrapping a fresh `RequestTxn`** (its request's store `inner`, giving `Q`). -/
-theorem treeWp_wrapRequestTxn (inner : VTree) (Q : Loc → IProp GF)
-    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, Q r -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
-    (∀ (p : Loc) (w : Loc) (r : Loc), ⌜p ≠ null⌝ -∗
-      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
-        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestTxn.ty) #w : GoInterface) -∗
-      structFieldRef etcdserverpb.RequestOp_RequestTxn go!"RequestTxn" w ↦□ r -∗
-      EtcdPb.pbUfRo etcdserverpb.RequestOp p [] -∗ Q r -∗ Φ #p) ⊢
-      treeWp (wrapTree etcdserverpb.RequestOp_RequestTxn.ty go!"RequestTxn" etcdserverpb.TxnRequest.ty inner) Φ := by
-  iintro H
-  unfold wrapTree
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestTxn))
-  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
-  iapply hin
-  iintro %r Hr
-  isplitr
-  · ipureintro; exact isPanic_intoVal r
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %w Hw
-  icases typedPointsto_split _ _ _ $$ Hw with Hw
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hw with ⟨HW, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ r).dfractional_persist _ $$ HW with #HW
-  imodintro
-  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
-  try simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HR, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
-  imodintro
-  iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
-
-/-! ### Repeated fields with a precondition, a transaction's fields -/
-
-/-- `delWireAtT` is persistent (as `Results.lean`'s, which this module does not import). -/
-instance delWireAtT_persistent' (p : Loc) (op : TxnOp) :
-    Persistent (delWireAtT (GF := GF) p op) := by
-  cases op <;> unfold delWireAtT <;> infer_instance
-
-instance delWiresAtT_persistent' (ps : List Loc) (ops : List TxnOp) :
-    Persistent (delWiresAtT (GF := GF) ps ops) := by
-  induction ops generalizing ps with
-  | nil => cases ps <;> unfold delWiresAtT <;> infer_instance
-  | cons op ops ih => cases ps <;> unfold delWiresAtT <;> infer_instance
-
-/-- **What an operation's store gives**: its unknown fields at every level, its request read back,
-and its deletes as decoded. -/
-def opR (op : TxnOp) (x : Loc) : IProp GF :=
-  iprop((∃ c : EtcdPb.ReqOpC, EtcdPb.reqOpUfRo x c) ∗ txn.requestOpIs x op ∗ delWireAtT x op)
-
-instance opR_persistent (op : TxnOp) (x : Loc) : Persistent (opR (GF := GF) op x) := by
-  unfold opR; infer_instance
+/-! ### Repeated fields with a precondition -/
 
 /-- **Trees of typed results, one per element satisfying `P`.** -/
 theorem treeWpL_mapP {A V : Type} (f : A → VTree) (Q : A → V → IProp GF) (P : A → Prop)
@@ -1023,99 +237,632 @@ theorem comparesIs_of_sepL2 (cs : List CmpModel) (ps : List Loc) :
   iintro %i %p %c %Hp %Hc
   iapply (BigSepL2.bigSepL2_lookup Hc Hp) $$ H
 
-/-- **Comparisons' stores, split**: their requests read back, and their unknown fields. -/
-theorem cmpsUf_split : ∀ (cs : List CmpModel) (ps : List Loc),
-    ([∗list] c;p ∈ cs;ps, iprop(EtcdPb.pbUfRo (GF := GF) etcdserverpb.Compare p [] ∗ txn.compareIs p c)) ⊢
-      ([∗list] c;p ∈ cs;ps, txn.compareIs (GF := GF) p c) ∗
-      ([∗list] q;cc ∈ ps;ps.map (fun _ => cmpUf0), EtcdPb.pbUfRo (GF := GF) etcdserverpb.Compare q cc.uf)
-  | [], [] => by
-    iintro -
-    isplitr <;> iempintro
-  | [], _ :: _ => by
-    iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
-  | _ :: _, [] => by
-    iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
-  | c :: cs, p :: ps => by
-    iintro ⟨H12, Hs⟩
-    icases H12 with ⟨#Hu, #Hc⟩
-    icases cmpsUf_split cs ps $$ Hs with ⟨Hcs, Hus⟩
-    simp only [List.map_cons]
-    isplitl [Hcs]
-    · iapply (BigSepL2.bigSepL2_cons (PROP := IProp GF)).2
-      iframe Hc Hcs
-    · iapply (BigSepL2.bigSepL2_cons (PROP := IProp GF)).2
-      simp only [cmpUf0]
-      iframe Hu Hus
+end wps
 
-theorem opsR_split : ∀ (ops : List TxnOp) (ps : List Loc),
-    ([∗list] op;p ∈ ops;ps, opR (GF := GF) op p) ⊢
-      txn.requestOpsIs ps ops ∗ delWiresAtT ps ops ∗ ∃ cs : List EtcdPb.ReqOpC, EtcdPb.reqOpsUfRo ps cs
+section stores
+open Iris.ProofMode EtcdPb
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+/-! ## The contents a store builds -/
+
+theorem cmpTarget_code_inv (t : CmpTarget) : cmpTargetOfCode t.code = t := by cases t <;> decide
+theorem cmpOp_code_inv (o : CmpOp) : cmpOpOfCode o.code = o := by cases o <;> decide
+
+/-- The oneof a comparison's store builds. -/
+def cmpTUOfM (c : CmpModel) : CmpTU :=
+  match c.target with
+  | .value => .value c.val
+  | .version => .version c.num
+  | .create => .createRevision c.num
+  | .mod => .modRevision c.num
+  | .lease => .lease c.num
+
+def cmpOfM (c : CmpModel) : CmpC := ⟨c.op.code, c.target.code, c.key, c.rangeEnd, some (cmpTUOfM c), []⟩
+
+theorem cmpOfM_toM (c : CmpModel) (h : c.wireNorm) : cmpToM (cmpOfM c) = c := by
+  rcases c with ⟨k, e, t, o, n, v⟩
+  cases t <;> simp_all [cmpToM, cmpOfM, cmpTUOfM, cmpTarget_code_inv, cmpOp_code_inv, cmpTUNum, cmpTUVal,
+    CmpModel.wireNorm]
+
+theorem cmpOfM_ok (c : CmpModel) : cmpOkM (cmpOfM c) := by
+  rcases c with ⟨k, e, t, o, n, v⟩
+  cases t <;> simp [cmpOkM, cmpOfM, cmpTUOfM, cmpTarget_code_inv, cmpOp_code_inv, cmpTUFits]
+
+/-- A sent comparison pins its unused operand. -/
+theorem cmpToM_wireNorm (x : CmpC) (h : cmpOkM x) : (cmpToM x).wireNorm := by
+  obtain ⟨-, -, hf⟩ := h
+  unfold CmpModel.wireNorm cmpToM
+  dsimp only
+  generalize cmpTargetOfCode x.target = t at hf ⊢
+  rcases x with ⟨a, b, c, d, u, e⟩
+  dsimp only at hf ⊢
+  rcases u with _ | (u | u | u | u | u) <;> cases t <;> simp_all [cmpTUFits, cmpTUNum, cmpTUVal]
+
+def rangeOfM (o : OpFull) : RangeReqC :=
+  { key := o.key, rangeEnd := o.base.rangeEnd, limit := o.base.limit, revision := o.base.rev,
+    sortOrder := W32 (uint.Z o.sortOrder), sortTarget := W32 (uint.Z o.sortTarget),
+    serializable := o.base.serializable, keysOnly := o.keysOnly, countOnly := o.base.countOnly,
+    minModRevision := o.base.minModRev, maxModRevision := o.base.maxModRev,
+    minCreateRevision := o.base.minCreateRev, maxCreateRevision := o.base.maxCreateRev, uf := [] }
+
+theorem rangeOfM_toM (o : OpFull) (h : GetOk o) : rangeReqToM (rangeOfM o) = o := (getOk_eq h).symm
+
+def delOfM (o : OpFull) : DelRangeReqC := ⟨o.key, o.base.rangeEnd, o.base.prevKV, []⟩
+
+theorem delOfM_toM (o : OpFull) (h : DelOk o) : delRangeReqToM (delOfM o) = o := (delOk_eq h).symm
+
+def putOfM (op : TxnOp) : PutReqC :=
+  { key := (putOfOp op).key, value := (putOfOp op).val, lease := (putOfOp op).leaseID,
+    prevKv := (putOfOp op).base.prevKV, ignoreValue := (putOfOp op).ignoreValue,
+    ignoreLease := (putOfOp op).ignoreLease, uf := [] }
+
+theorem putOfM_toM (op : TxnOp) : putReqToM (putOfM op) = putOfOp op := by
+  unfold putOfM putReqToM putOfOp; split <;> rfl
+
+theorem putOfM_ok (op : TxnOp) : (putOfM op).ignoreValue = true → (putOfM op).value = [] := by
+  cases op with
+  | putIgnVal k l => cases l <;> simp [putOfM, putOfOp, txn.putOpOf]
+  | _ => simp [putOfM, putOfOp, txn.putOpOf]
+
+theorem putTxnOp_opOk (o : OpFull) (h : o.key.length < 2 ^ 32) : OpOk (txn.putTxnOp o) := by
+  unfold txn.putTxnOp
+  split
+  · simpa only [OpOk, putKey] using h
+  · split <;> simpa only [OpOk, putKey] using h
+
+mutual
+/-- **A sent operation is one the store can build**, given the request's bound. -/
+theorem reqOpToM_opOk : ∀ c : ReqOpC, reqOpOkM c → (reqOpToM c).wireLen < 2 ^ 32 → OpOk (reqOpToM c)
+  | ⟨none, _⟩, h, _ => by simp only [reqOpOkM] at h
+  | ⟨some (.range r), _⟩, _, hw => by
+    simp only [reqOpToM, TxnOp.wireLen, opWireLen] at hw
+    simp only [reqOpToM, OpOk]
+    exact ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩, by omega⟩
+  | ⟨some (.put r), _⟩, _, hw => by
+    simp only [reqOpToM] at hw ⊢
+    exact putTxnOp_opOk _ (by have := putTxnOp_key_le (putReqToM r); omega)
+  | ⟨some (.delRange r), _⟩, _, hw => by
+    simp only [reqOpToM, TxnOp.wireLen, opWireLen] at hw
+    simp only [reqOpToM, OpOk]
+    exact ⟨⟨_, _, _, rfl⟩, by omega⟩
+  | ⟨some (.txn (.mk cs ss fs uf)), _⟩, h, hw => by
+    simp only [reqOpOkM, txnReqOkM] at h
+    simp only [reqOpToM, txnReqToM] at hw ⊢
+    rw [TxnOp.wireLen_txn] at hw
+    simp only [OpOk]
+    exact ⟨cmpsToM_ok cs h.1 (by omega), reqOpsToM_opsOk ss h.2.1 (by omega), reqOpsToM_opsOk fs h.2.2 (by omega)⟩
+theorem reqOpsToM_opsOk : ∀ cs : List ReqOpC, reqOpsOkM cs → ((reqOpsToM cs).map TxnOp.wireLen).sum < 2 ^ 32 →
+    OpsOk (reqOpsToM cs)
+  | [], _, _ => by simp only [reqOpsToM, OpsOk]
+  | c :: cs, h, hw => by
+    simp only [reqOpsOkM] at h
+    simp only [reqOpsToM, List.map_cons, List.sum_cons] at hw
+    simp only [reqOpsToM, OpsOk]
+    exact ⟨reqOpToM_opOk c h.1 (by omega), reqOpsToM_opsOk cs h.2 (by omega)⟩
+theorem cmpsToM_ok (cs : List CmpC) (h : ∀ x ∈ cs, cmpOkM x)
+    (hw : ((cs.map cmpToM).map cmpWireLen).sum < 2 ^ 32) :
+    ∀ c ∈ cs.map cmpToM, c.key.length < 2 ^ 32 ∧ c.wireNorm := by
+  intro c hc
+  have h1 := Nat.lt_of_le_of_lt (sum_lt_of_mem (List.mem_map_of_mem (f := cmpWireLen) hc)) hw
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hc
+  refine ⟨?_, cmpToM_wireNorm x (h x hx)⟩
+  simp only [cmpWireLen] at h1; omega
+end
+
+section wpsDec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-! ## The store's WPs: what it builds is what the decoder leaves (`…DecSt`) -/
+
+theorem treeWp_unionDec (c : CmpModel) (Φ : val → IProp GF) :
+    (∀ w : Loc, cmpTUAt (interface.mkOk (unionTy c.target) #w) (DFrac.own 1) (DFrac.own 1) (some (cmpTUOfM c)) -∗ Φ #w) ⊢
+      treeWp (unionTree c) Φ := by
+  iintro H
+  rcases c with ⟨key, re, target, op, num, val⟩
+  cases target with
+  | value =>
+    simp only [unionTree, unionTy, cmpTUOfM]
+    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_Value))
+    simp only [treeWp, treeWpL]
+    iapply treeWp_bytes
+    iintro %vsl %Hv Hvs -
+    isplitr
+    · ipureintro; exact isPanic_intoVal vsl
+    simp [litBody, strctKes, kesσ, envσ]
+    repeat (isplitr; · ipureintro; trivial)
+    wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %w Hw
+    imodintro
+    iapply H $$ %w
+    iapply cmpTUAt_value_intro w vsl val $$ Hw Hvs
+  | version =>
+    simp only [unionTree, unionTy, cmpTUOfM]
+    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_Version))
+    simp only [treeWp, treeWpL, isPanic_intoVal]
+    simp [litBody, strctKes, kesσ, envσ]
+    repeat (isplitr; · ipureintro; trivial)
+    wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %w Hw
+    imodintro
+    iapply H $$ %w
+    iapply cmpTUAt_version_intro w num (DFrac.own 1) $$ Hw
+  | create =>
+    simp only [unionTree, unionTy, cmpTUOfM]
+    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_CreateRevision))
+    simp only [treeWp, treeWpL, isPanic_intoVal]
+    simp [litBody, strctKes, kesσ, envσ]
+    repeat (isplitr; · ipureintro; trivial)
+    wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %w Hw
+    imodintro
+    iapply H $$ %w
+    iapply cmpTUAt_createRevision_intro w num (DFrac.own 1) $$ Hw
+  | mod =>
+    simp only [unionTree, unionTy, cmpTUOfM]
+    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_ModRevision))
+    simp only [treeWp, treeWpL, isPanic_intoVal]
+    simp [litBody, strctKes, kesσ, envσ]
+    repeat (isplitr; · ipureintro; trivial)
+    wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %w Hw
+    imodintro
+    iapply H $$ %w
+    iapply cmpTUAt_modRevision_intro w num (DFrac.own 1) $$ Hw
+  | lease =>
+    simp only [unionTree, unionTy, cmpTUOfM]
+    iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare_Lease))
+    simp only [treeWp, treeWpL, isPanic_intoVal]
+    simp [litBody, strctKes, kesσ, envσ]
+    repeat (isplitr; · ipureintro; trivial)
+    wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %w Hw
+    imodintro
+    iapply H $$ %w
+    iapply cmpTUAt_lease_intro w num (DFrac.own 1) $$ Hw
+
+/-- **A comparison, stored.** -/
+theorem treeWp_cmpDec (c : CmpModel) (Φ : val → IProp GF) :
+    (∀ q : Loc, cmpDecSt q (cmpOfM c) -∗ Φ #q) ⊢ treeWp (cmpTree c) Φ := by
+  iintro H
+  unfold cmpTree
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.Compare))
+  simp only [treeWp, treeWpL]
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  iapply treeWp_bytes
+  iintro %ksl %Hk Hks -
+  isplitr
+  · ipureintro; exact isPanic_intoVal ksl
+  iapply treeWp_unionDec
+  iintro %w Hu
+  isplitr
+  · ipureintro; exact isPanic_intoVal w
+  iapply treeWp_bytes
+  iintro %esl %He Hes -
+  isplitr
+  · ipureintro; exact isPanic_intoVal esl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  have hT : ∀ x : go.GoType, True := fun _ => trivial
+  cases ht : c.target <;> simp only [unionTy, ht] <;>
+  ( wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %q Hq
+    imodintro
+    iapply H $$ %q
+    unfold cmpDecSt bytesNilOwn cmpOfM
+    iexists _
+    iframe Hq Hks Hes Hu
+    ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+    ihave Hc := ownSliceCap_nil (V := w8) (GF := GF)
+    iframe Hn Hc
+    ipureintro
+    exact ⟨Hk.2, He.2, rfl, by simp [ht]⟩ )
+
+/-- **A get's request, stored.** -/
+theorem treeWp_getDec (o : OpFull) (Φ : val → IProp GF) :
+    (∀ r : Loc, rangeReqDecSt r (rangeOfM o) -∗ Φ #r) ⊢
+      treeWp (.ptr etcdserverpb.RangeRequest.ty (getStrct o)) Φ := by
+  iintro H
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RangeRequest))
+  simp only [getStrct, treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %ksl %Hk Hks -
+  isplitr
+  · ipureintro; exact isPanic_intoVal ksl
+  iapply treeWp_bytes
+  iintro %esl %He Hes -
+  isplitr
+  · ipureintro; exact isPanic_intoVal esl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imodintro
+  iapply H
+  unfold rangeReqDecSt bytesNilOwn rangeOfM
+  iexists _
+  iframe Hp Hks Hes
+  ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := ownSliceCap_nil (V := w8) (GF := GF)
+  iframe Hn Hc
+  ipureintro
+  exact ⟨Hk.2, He.2, by simp⟩
+
+/-- **A delete's request, stored.** -/
+theorem treeWp_delDec (o : OpFull) (Φ : val → IProp GF) :
+    (∀ r : Loc, delRangeReqDecSt r (delOfM o) -∗ Φ #r) ⊢
+      treeWp (.ptr etcdserverpb.DeleteRangeRequest.ty (delStrct o)) Φ := by
+  iintro H
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.DeleteRangeRequest))
+  simp only [delStrct, treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %ksl %Hk Hks -
+  isplitr
+  · ipureintro; exact isPanic_intoVal ksl
+  iapply treeWp_bytes
+  iintro %esl %He Hes -
+  isplitr
+  · ipureintro; exact isPanic_intoVal esl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imodintro
+  iapply H
+  unfold delRangeReqDecSt bytesNilOwn delOfM
+  iexists _
+  iframe Hp Hks Hes
+  ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := ownSliceCap_nil (V := w8) (GF := GF)
+  iframe Hn Hc
+  ipureintro
+  exact ⟨Hk.2, He.2, by simp⟩
+
+/-- **A put's request, stored.** -/
+theorem treeWp_putDec (op : TxnOp) (Φ : val → IProp GF) :
+    (∀ r : Loc, putReqDecSt r (putOfM op) -∗ Φ #r) ⊢
+      treeWp (.ptr etcdserverpb.PutRequest.ty (putReqTree (putOfOp op))) Φ := by
+  iintro H
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.PutRequest))
+  simp only [putReqTree, treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %ksl %Hk Hks -
+  isplitr
+  · ipureintro; exact isPanic_intoVal ksl
+  iapply treeWp_bytes
+  iintro %vsl %Hv Hvs -
+  isplitr
+  · ipureintro; exact isPanic_intoVal vsl
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imodintro
+  iapply H
+  unfold putReqDecSt putOfM
+  iexists _
+  iframe Hp Hks Hvs
+  ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Hc := ownSliceCap_nil (V := w8) (GF := GF)
+  iframe Hn Hc
+  ipureintro
+  simp
+
+/-- **A `RequestOp` wrapping a fresh `RequestRange`**, as the decoder leaves it. -/
+theorem treeWpS_wrapRange (inner : VTree) (P : RangeReqC → Prop)
+    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, (∃ c, rangeReqDecSt r c ∗ ⌜P c⌝) -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
+    (∀ p : Loc, (∃ c, reqOpDecSt p ⟨some (.range c), []⟩ ∗ ⌜P c⌝) -∗ Φ #p) ⊢
+      treeWp (wrapTree etcdserverpb.RequestOp_RequestRange.ty go!"RequestRange" etcdserverpb.RangeRequest.ty inner) Φ := by
+  iintro H
+  unfold wrapTree
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestRange))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply hin
+  iintro %r Hr
+  isplitr
+  · ipureintro; exact isPanic_intoVal r
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %w Hw
+  ihave %Hwn := typedPointsto_not_null $$ Hw
+  icases typedPointsto_split _ _ _ $$ Hw with Hw
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hw with ⟨HW, -⟩
+  imodintro
+  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
+  try simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imodintro
+  iapply H $$ %p
+  icases Hr with ⟨%c, Hr, %hc⟩
+  iexists c
+  isplitl
+  · simp only [reqOpDecSt, reqOpUDec]
+    iexists _
+    iframe Hp
+    ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+    ihave Hk := ownSliceCap_nil (V := w8) (GF := GF)
+    iframe Hn Hk
+    iexists w, r
+    iframe HW Hr
+    ipureintro; exact ⟨rfl, Hwn⟩
+  · ipureintro; exact hc
+
+/-- **A `RequestOp` wrapping a fresh `RequestPut`**, as the decoder leaves it. -/
+theorem treeWpS_wrapPut (inner : VTree) (P : PutReqC → Prop)
+    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, (∃ c, putReqDecSt r c ∗ ⌜P c⌝) -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
+    (∀ p : Loc, (∃ c, reqOpDecSt p ⟨some (.put c), []⟩ ∗ ⌜P c⌝) -∗ Φ #p) ⊢
+      treeWp (wrapTree etcdserverpb.RequestOp_RequestPut.ty go!"RequestPut" etcdserverpb.PutRequest.ty inner) Φ := by
+  iintro H
+  unfold wrapTree
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestPut))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply hin
+  iintro %r Hr
+  isplitr
+  · ipureintro; exact isPanic_intoVal r
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %w Hw
+  ihave %Hwn := typedPointsto_not_null $$ Hw
+  icases typedPointsto_split _ _ _ $$ Hw with Hw
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hw with ⟨HW, -⟩
+  imodintro
+  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
+  try simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imodintro
+  iapply H $$ %p
+  icases Hr with ⟨%c, Hr, %hc⟩
+  iexists c
+  isplitl
+  · simp only [reqOpDecSt, reqOpUDec]
+    iexists _
+    iframe Hp
+    ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+    ihave Hk := ownSliceCap_nil (V := w8) (GF := GF)
+    iframe Hn Hk
+    iexists w, r
+    iframe HW Hr
+    ipureintro; exact ⟨rfl, Hwn⟩
+  · ipureintro; exact hc
+
+/-- **A `RequestOp` wrapping a fresh `RequestDeleteRange`**, as the decoder leaves it. -/
+theorem treeWpS_wrapDeleteRange (inner : VTree) (P : DelRangeReqC → Prop)
+    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, (∃ c, delRangeReqDecSt r c ∗ ⌜P c⌝) -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
+    (∀ p : Loc, (∃ c, reqOpDecSt p ⟨some (.delRange c), []⟩ ∗ ⌜P c⌝) -∗ Φ #p) ⊢
+      treeWp (wrapTree etcdserverpb.RequestOp_RequestDeleteRange.ty go!"RequestDeleteRange" etcdserverpb.DeleteRangeRequest.ty inner) Φ := by
+  iintro H
+  unfold wrapTree
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestDeleteRange))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply hin
+  iintro %r Hr
+  isplitr
+  · ipureintro; exact isPanic_intoVal r
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %w Hw
+  ihave %Hwn := typedPointsto_not_null $$ Hw
+  icases typedPointsto_split _ _ _ $$ Hw with Hw
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hw with ⟨HW, -⟩
+  imodintro
+  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
+  try simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imodintro
+  iapply H $$ %p
+  icases Hr with ⟨%c, Hr, %hc⟩
+  iexists c
+  isplitl
+  · simp only [reqOpDecSt, reqOpUDec]
+    iexists _
+    iframe Hp
+    ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+    ihave Hk := ownSliceCap_nil (V := w8) (GF := GF)
+    iframe Hn Hk
+    iexists w, r
+    iframe HW Hr
+    ipureintro; exact ⟨rfl, Hwn⟩
+  · ipureintro; exact hc
+
+/-- **A `RequestOp` wrapping a fresh `RequestTxn`**, as the decoder leaves it. -/
+theorem treeWpS_wrapTxn (inner : VTree) (P : TxnReqC → Prop)
+    (hin : ∀ Ψ : val → IProp GF, (∀ r : Loc, (∃ c, txnReqDecSt r c ∗ ⌜P c⌝) -∗ Ψ #r) ⊢ treeWp inner Ψ) (Φ : val → IProp GF) :
+    (∀ p : Loc, (∃ c, reqOpDecSt p ⟨some (.txn c), []⟩ ∗ ⌜P c⌝) -∗ Φ #p) ⊢
+      treeWp (wrapTree etcdserverpb.RequestOp_RequestTxn.ty go!"RequestTxn" etcdserverpb.TxnRequest.ty inner) Φ := by
+  iintro H
+  unfold wrapTree
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply (treeWp_ptr_fupd (V := etcdserverpb.RequestOp_RequestTxn))
+  simp only [treeWp.eq_4, treeWpL.eq_2, treeWpL.eq_1]
+  iapply hin
+  iintro %r Hr
+  isplitr
+  · ipureintro; exact isPanic_intoVal r
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %w Hw
+  ihave %Hwn := typedPointsto_not_null $$ Hw
+  icases typedPointsto_split _ _ _ $$ Hw with Hw
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hw with ⟨HW, -⟩
+  imodintro
+  repeat (isplitr; · ipureintro; first | trivial | exact isPanic_intoVal w)
+  try simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  imodintro
+  iapply H $$ %p
+  icases Hr with ⟨%c, Hr, %hc⟩
+  iexists c
+  isplitl
+  · simp only [reqOpDecSt, reqOpUDec]
+    iexists _
+    iframe Hp
+    ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+    ihave Hk := ownSliceCap_nil (V := w8) (GF := GF)
+    iframe Hn Hk
+    iexists w, r
+    iframe HW Hr
+    ipureintro; exact ⟨rfl, Hwn⟩
+  · ipureintro; exact hc
+
+
+/-- What an operation's store gives: a decoded operation reading back as `op`, no unknown fields. -/
+def opS (op : TxnOp) (x : Loc) : IProp GF :=
+  iprop(∃ c : ReqOpC, reqOpDecSt x c ∗ ⌜reqOpToM c = op ∧ reqOpOkM c ∧ reqOpUfOk c⌝)
+
+theorem opsS_join : ∀ (ops : List TxnOp) (ps : List Loc),
+    ([∗list] op;p ∈ ops;ps, opS (GF := GF) op p) ⊢
+      ∃ cs : List ReqOpC, reqOpsDecSt ps cs ∗ ⌜reqOpsToM cs = ops ∧ reqOpsOkM cs ∧ ∀ c ∈ cs, reqOpUfOk c⌝
   | [], [] => by
-    iintro -; unfold txn.requestOpsIs delWiresAtT
-    isplitr
-    · itrivial
-    isplitr
-    · itrivial
-    iexists []
-    simp only [EtcdPb.reqOpsUfRo]
-    itrivial
+    iintro -; iexists []
+    simp only [reqOpsDecSt, reqOpsToM, reqOpsOkM]
+    ipureintro; simp
   | [], _ :: _ => by
     iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
   | _ :: _, [] => by
     iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
   | op :: ops, p :: ps => by
     iintro ⟨H12, Hs⟩
-    iunfold opR at H12
-    icases H12 with ⟨⟨%c, #H0⟩, #H1, #H2⟩
-    icases opsR_split ops ps $$ Hs with ⟨#H3, #H4, %cs, #H5⟩
-    simp only [txn.requestOpsIs, delWiresAtT]
-    iframe H1 H2 H3 H4
+    iunfold opS at H12
+    icases H12 with ⟨%c, H0, %h0⟩
+    icases opsS_join ops ps $$ Hs with ⟨%cs, H5, %h5⟩
     iexists (c :: cs)
-    simp only [EtcdPb.reqOpsUfRo]
+    simp only [reqOpsDecSt, reqOpsToM, reqOpsOkM]
     iframe H0 H5
+    ipureintro
+    refine ⟨by rw [h0.1, h5.1], ⟨h0.2.1, h5.2.1⟩, ?_⟩
+    intro d hd
+    rcases List.mem_cons.1 hd with rfl | hd
+    · exact h0.2.2
+    · exact h5.2.2 d hd
 
-/-- **What a stored transaction request's fields give** (`p` its address), its unknown fields at
-every level included. -/
-def txnQ (p : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF :=
-  iprop(⌜p ≠ null⌝ ∗ txn.txnFieldsIs p cs ts es ∗
-    (□ ∀ (ssl fsl : GoSlice) (sps fps : List Loc),
-      structFieldRef etcdserverpb.TxnRequest go!"Success" p ↦□ ssl -∗ ssl ↦*□ sps -∗
-      structFieldRef etcdserverpb.TxnRequest go!"Failure" p ↦□ fsl -∗ fsl ↦*□ fps -∗
-      delWiresAtT sps ts ∗ delWiresAtT fps es) ∗
-    ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqUfRo p c)
+theorem cmpsS_join : ∀ (cs : List CmpModel) (ps : List Loc),
+    ([∗list] c;p ∈ cs;ps, cmpDecSt (GF := GF) p (cmpOfM c)) ⊢ [∗list] p;c ∈ ps;cs.map cmpOfM, cmpDecSt p c
+  | [], [] => by
+    simp only [List.map_nil]
+    iintro -
+    iapply (BigSepL2.bigSepL2_nil (Φ := fun _ p c => cmpDecSt (GF := GF) p c)).2
+    itrivial
+  | [], _ :: _ => by
+    iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by
+    iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | c :: cs, p :: ps => by
+    iintro ⟨H1, Hs⟩
+    simp only [List.map_cons]
+    iapply (BigSepL2.bigSepL2_cons (PROP := IProp GF)).2
+    iframe H1
+    iapply cmpsS_join cs ps $$ Hs
 
-/-- A branch's store: its operations' slice, each operation's `opR`. -/
-def BranchWp (ops : List TxnOp) (bt : VTree) : Prop :=
+/-- What a transaction's store gives. -/
+def txnS (cs : List CmpModel) (ts es : List TxnOp) (x : Loc) : IProp GF :=
+  iprop(∃ t : TxnReqC, txnReqDecSt x t ∗ ⌜txnReqToM t = ⟨cs, ts, es⟩ ∧ txnReqOkM t ∧ txnReqUfOk t⌝)
+
+def BranchWpS (ops : List TxnOp) (bt : VTree) : Prop :=
   ∀ Φ : val → IProp GF,
     (∀ (xs : List Loc) (sl : GoSlice), ⌜xs.length < 2 ^ 63 ∧ (xs = [] → sl = slice.nil)⌝ -∗
-      ([∗list] a;x ∈ ops;xs, opR a x) -∗ sl ↦* xs -∗ ownSliceCap Loc sl (DFrac.own 1) -∗ Φ #sl) ⊢
+      ([∗list] a;x ∈ ops;xs, opS a x) -∗ sl ↦* xs -∗ ownSliceCap Loc sl (DFrac.own 1) -∗ Φ #sl) ⊢
       treeWp bt Φ
 
 /-- **A transaction request's fields, stored.** -/
-theorem treeWp_txnStrct (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VTree)
-    (hcs : ∀ c ∈ cs, c.key.length < 2 ^ 32 ∧ c.wireNorm) (hT : BranchWp (GF := GF) ts tsT)
-    (hE : BranchWp (GF := GF) es esT) (Φ : val → IProp GF) :
-    (∀ x : etcdserverpb.TxnRequest, (∀ p : Loc, p ↦ x ={⊤}=∗ txnQ p cs ts es) -∗ Φ #x) ⊢
+theorem treeWp_txnStrctS (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VTree)
+    (hcs : ∀ c ∈ cs, c.wireNorm) (hT : BranchWpS (GF := GF) ts tsT)
+    (hE : BranchWpS (GF := GF) es esT) (Φ : val → IProp GF) :
+    (∀ x : etcdserverpb.TxnRequest, (∀ p : Loc, p ↦ x -∗ txnS cs ts es p) -∗ Φ #x) ⊢
       treeWp (txnStrct cs tsT esT) Φ := by
   iintro H
   simp only [txnStrct, treeWp, treeWpL]
   iapply (treeWp_sliceL (V := Loc) (cs.map cmpTree) cs
-    (fun c x => iprop(EtcdPb.pbUfRo (GF := GF) etcdserverpb.Compare x [] ∗ txn.compareIs x c))
-    (by simp) (fun Ψ => treeWpL_mapP cmpTree _ _ (fun c hc Φ => by
-      iintro HΦ
-      iapply (treeWp_cmp c hc Φ)
-      iintro %q Hu Hq
-      iapply HΦ
-      iframe Hu Hq) cs hcs [] Ψ))
-  iintro %cxs %csl %Hc Hcs Hcsl -
+    (fun c x => cmpDecSt (GF := GF) x (cmpOfM c))
+    (by simp) (fun Ψ => treeWpL_mapP cmpTree _ (fun _ => True) (fun c _ Φ => treeWp_cmpDec c Φ) cs
+      (fun _ _ => trivial) [] Ψ))
+  iintro %cxs %csl %Hc Hcs Hcsl Hcc
   isplitr
   · ipureintro; exact isPanic_intoVal csl
   iapply (hT _)
-  iintro %sxs %ssl %Hs Hss Hssl -
+  iintro %sxs %ssl %Hs Hss Hssl Hsc
   isplitr
   · ipureintro; exact isPanic_intoVal ssl
   iapply (hE _)
-  iintro %fxs %fsl %Hf Hfs Hfsl -
+  iintro %fxs %fsl %Hf Hfs Hfsl Hfc
   isplitr
   · ipureintro; exact isPanic_intoVal fsl
   simp [litBody, strctKes, kesσ, envσ]
@@ -1123,267 +870,147 @@ theorem treeWp_txnStrct (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VTr
   wp_auto
   iapply H
   iintro %p Hp
-  ihave %Hnn := typedPointsto_not_null $$ Hp
-  icases typedPointsto_split _ _ _ $$ Hp with Hp
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hp with ⟨-, HC, HS, HF, HU, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.TxnRequest p $$ HU
-  imod (typedPointsto_dfractional (GF := GF) _ csl).dfractional_persist _ $$ HC with #HC
-  imod (typedPointsto_dfractional (GF := GF) _ ssl).dfractional_persist _ $$ HS with #HS
-  imod (typedPointsto_dfractional (GF := GF) _ fsl).dfractional_persist _ $$ HF with #HF
-  imod ownSlice_persist _ _ _ $$ Hcsl with #Hcsl
-  imod ownSlice_persist _ _ _ $$ Hssl with #Hssl
-  imod ownSlice_persist _ _ _ $$ Hfsl with #Hfsl
-  icases cmpsUf_split cs cxs $$ Hcs with ⟨Hcs, #Hcu⟩
-  ihave #Hcs := comparesIs_of_sepL2 cs cxs $$ Hcs
-  icases opsR_split ts sxs $$ Hss with ⟨#Hss, #Hsw, %ssc, #Hsu⟩
-  icases opsR_split es fxs $$ Hfs with ⟨#Hfs, #Hfw, %fsc, #Hfu⟩
-  imodintro
-  unfold txnQ txn.txnFieldsIs
-  isplitr
-  · ipureintro; exact Hnn
-  isplitr
-  · iexists csl, ssl, fsl, cxs, sxs, fxs
-    iframe HC Hcsl Hcs HS Hssl Hss HF Hfsl Hfs
-  isplitr
-  · imodintro
-    iintro %ssl' %fsl' %sps' %fps' HS' Hssl' HF' Hfsl'
-    ihave %E1 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS'
-    subst E1
-    ihave %E2 := typedPointsto_agree_wand _ _ _ _ _ $$ HF HF'
-    subst E2
-    ihave %E3 := ownSlice_agree _ _ _ _ _ $$ Hssl Hssl'
-    subst E3
-    ihave %E4 := ownSlice_agree _ _ _ _ _ $$ Hfsl Hfsl'
-    subst E4
-    iframe Hsw Hfw
-  iexists (EtcdPb.TxnReqC.mk (cxs.map fun _ => cmpUf0) ssc fsc [])
-  simp only [EtcdPb.txnReqUfRo]
-  iframe Hpu
-  isplitr
-  · iexists csl, cxs
-    iframe HC Hcsl Hcu
-  isplitr
-  · iexists ssl, sxs
-    iframe HS Hssl Hsu
-  · iexists fsl, fxs
-    iframe HF Hfsl Hfu
+  ihave Hcs := cmpsS_join cs cxs $$ Hcs
+  icases opsS_join ts sxs $$ Hss with ⟨%ss, Hss, %hs⟩
+  icases opsS_join es fxs $$ Hfs with ⟨%fs, Hfs, %hf⟩
+  unfold txnS
+  iexists (TxnReqC.mk (cs.map cmpOfM) ss fs [])
+  isplitl
+  · simp only [txnReqDecSt]
+    iexists _
+    iframe Hp
+    ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+    ihave Hk := ownSliceCap_nil (V := w8) (GF := GF)
+    isplitl [Hcs Hcsl Hcc]
+    · iexists cxs; iframe Hcsl Hcc Hcs
+    isplitl [Hss Hssl Hsc]
+    · iexists sxs; iframe Hssl Hsc Hss
+    isplitl [Hfs Hfsl Hfc]
+    · iexists fxs; iframe Hfsl Hfc Hfs
+    iframe Hn Hk
+  ipureintro
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [txnReqToM, hs.1, hf.1, List.map_map]
+    congr 1
+    refine (List.map_congr_left (g := id) fun c hc => cmpOfM_toM c (hcs c hc)).trans (List.map_id _)
+  · simp only [txnReqOkM]
+    refine ⟨fun x hx => ?_, hs.2.1, hf.2.1⟩
+    obtain ⟨c, -, rfl⟩ := List.mem_map.1 hx
+    exact cmpOfM_ok c
+  · refine (txnReqUfOk_iff _).2 ⟨ufWire_nil _, fun x hx => ?_, hs.2.2, hf.2.2⟩
+    obtain ⟨c, -, rfl⟩ := List.mem_map.1 (show x ∈ cs.map cmpOfM from hx)
+    exact ufWire_nil _
 
-
-/-- **The client's put names the lease `0` under `IgnoreLease`** (`putOfOp`; kvscw P5: what
-`checkPutRequest` checks, so the server's `requestOpIs` holds of what the client sends). -/
-theorem putOfOp_wireOk (op : TxnOp) : txn.putWireOk (putOfOp op) := by
-  unfold txn.putWireOk
-  cases op with
-  | putIgnVal k l => cases l <;> simp [putOfOp, txn.putOpOf]
-  | _ => simp [putOfOp, txn.putOpOf]
-
-/-- **A put operation, stored.** -/
-theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
-    (h1 : ∀ o, op ≠ .get o) (h2 : ∀ o, op ≠ .delete o) (h3 : ∀ cs ts es, op ≠ .txn cs ts es)
+theorem opS_put (op : TxnOp) (h1 : ∀ o, op ≠ .get o) (h2 : ∀ o, op ≠ .delete o) (h3 : ∀ cs ts es, op ≠ .txn cs ts es)
     (Φ : val → IProp GF) :
-    (∀ p : Loc, opR op p -∗ Φ #p) ⊢
+    (∀ p : Loc, opS op p -∗ Φ #p) ⊢
       treeWp (wrapTree etcdserverpb.RequestOp_RequestPut.ty go!"RequestPut"
         etcdserverpb.PutRequest.ty (.ptr etcdserverpb.PutRequest.ty (putReqTree (putOfOp op)))) Φ := by
   iintro H
-  iapply (treeWp_wrapRequestPut _
-    (fun r => iprop(EtcdPb.pbUfRo etcdserverpb.PutRequest r [] ∗ txn.putRequestIs (GF := GF) r (putOfOp op)))
-    (fun Ψ => by
-      iintro HΨ
-      iapply (treeWp_put op hk Ψ)
-      iintro %d Hu Hd
-      iapply HΨ
-      iframe Hu Hd))
-  iintro %p %w %r %Hnn #HR #HW #HPU ⟨#HRU, #Hr⟩
+  iapply (treeWpS_wrapPut _ (fun c => c = putOfM op) (fun Ψ => by
+    iintro HΨ
+    iapply (treeWp_putDec op Ψ)
+    iintro %r Hr
+    iapply HΨ
+    iexists _; iframe Hr; ipureintro; rfl))
+  iintro %p ⟨%c, Hc, %hc⟩
+  subst hc
   iapply H
-  have hop := putTxnOp_putOfOp op h1 h2 h3
-  unfold opR
-  isplitr
-  · ihave Hc := reqOpUf_put p w r $$ HR HW HPU HRU
-    iexact Hc
-  cases op with
-  | get o => exact absurd rfl (h1 o)
-  | delete o => exact absurd rfl (h2 o)
-  | txn cs ts es => exact absurd rfl (h3 cs ts es)
-  | put k v l =>
-    unfold txn.requestOpIs delWireAtT
-    isplitr
-    · imodintro
-      isplitr
-      · ipureintro; exact Hnn
-      iexists _, w, r, putOfOp (.put k v l)
-      iframe HR
-      iright; ileft
-      iframe HW Hr
-      isplitr
-      · ipureintro; exact ⟨rfl, hop.symm⟩
-      · ipureintro; exact putOfOp_wireOk _
-    · ipureintro; trivial
-  | putKeep k v =>
-    unfold txn.requestOpIs delWireAtT
-    isplitr
-    · imodintro
-      isplitr
-      · ipureintro; exact Hnn
-      iexists _, w, r, putOfOp (.putKeep k v)
-      iframe HR
-      iright; ileft
-      iframe HW Hr
-      isplitr
-      · ipureintro; exact ⟨rfl, hop.symm⟩
-      · ipureintro; exact putOfOp_wireOk _
-    · ipureintro; trivial
-  | putIgnVal k l =>
-    unfold txn.requestOpIs delWireAtT
-    isplitr
-    · imodintro
-      isplitr
-      · ipureintro; exact Hnn
-      iexists _, w, r, putOfOp (.putIgnVal k l)
-      iframe HR
-      iright; ileft
-      iframe HW Hr
-      isplitr
-      · ipureintro; exact ⟨rfl, hop.symm⟩
-      · ipureintro; exact putOfOp_wireOk _
-    · ipureintro; trivial
+  unfold opS
+  iexists _
+  iframe Hc
+  ipureintro
+  refine ⟨?_, ?_, (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_put _).2 (ufWire_nil _)⟩⟩
+  · simp only [reqOpToM, putOfM_toM]
+    exact putTxnOp_putOfOp op h1 h2 h3
+  · simp only [reqOpOkM]; exact putOfM_ok op
 
 mutual
 /-- **An operation, stored**, a nested transaction's recursively. -/
-theorem treeWp_reqOp : ∀ (op : TxnOp), OpOk op → ∀ Φ : val → IProp GF,
-    (∀ p : Loc, opR op p -∗ Φ #p) ⊢ treeWp (reqOpTree op) Φ
+theorem treeWp_reqOpS : ∀ (op : TxnOp), OpOk op → ∀ Φ : val → IProp GF,
+    (∀ p : Loc, opS op p -∗ Φ #p) ⊢ treeWp (reqOpTree op) Φ
   | .get o, hok, Φ => by
     simp only [OpOk] at hok
     iintro H
     simp only [reqOpTree]
-    iapply (treeWp_wrapRequestRange _
-      (fun r => iprop(EtcdPb.pbUfRo etcdserverpb.RangeRequest r [] ∗ txn.rangeRequestIs r o))
-      (fun Ψ => by
-        iintro HΨ
-        iapply (treeWp_get o hok.1 hok.2 Ψ)
-        iintro %d Hu Hd
-        iapply HΨ
-        iframe Hu Hd))
-    iintro %p %w %r %Hnn #HR #HW #HPU ⟨#HRU, #Hr⟩
+    iapply (treeWpS_wrapRange _ (fun c => c = rangeOfM o) (fun Ψ => by
+      iintro HΨ
+      iapply (treeWp_getDec o Ψ)
+      iintro %r Hr
+      iapply HΨ
+      iexists _; iframe Hr; ipureintro; rfl))
+    iintro %p ⟨%c, Hc, %hc⟩
+    subst hc
     iapply H
-    unfold opR txn.requestOpIs delWireAtT
-    isplitr
-    · ihave Hc := reqOpUf_range p w r $$ HR HW HPU HRU
-      iexact Hc
-    isplitr
-    · imodintro
-      isplitr
-      · ipureintro; exact Hnn
-      iexists _, w, r, o
-      iframe HR
-      ileft
-      iframe HW Hr
-      ipureintro; exact ⟨rfl, rfl⟩
-    · ipureintro; trivial
+    unfold opS
+    iexists _
+    iframe Hc
+    ipureintro
+    exact ⟨by simp only [reqOpToM, rangeOfM_toM o hok.1], by simp only [reqOpOkM],
+      (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_range _).2 (ufWire_nil _)⟩⟩
   | .delete o, hok, Φ => by
     simp only [OpOk] at hok
     iintro H
     simp only [reqOpTree]
-    iapply (treeWp_wrapRequestDeleteRange _ (fun r => iprop(EtcdPb.pbUfRo etcdserverpb.DeleteRangeRequest r [] ∗ txn.deleteRangeRequestIs r o ∗
-        □ (∀ esl' : GoSlice, structFieldRef etcdserverpb.DeleteRangeRequest go!"RangeEnd" r ↦□ esl' -∗
-          ⌜esl' = slice.nil ∨ esl'.len ≠ W64 0⌝)))
-      (fun Ψ => by
-        iintro HΨ
-        iapply (treeWp_del o hok.1 hok.2 Ψ)
-        iintro %d Hu Hd Hw
-        iapply HΨ
-        iframe Hu Hd Hw))
-    iintro %p %w %r %Hnn #HR #HW #HPU ⟨#HRU, #Hr, #Hwand⟩
+    iapply (treeWpS_wrapDeleteRange _ (fun c => c = delOfM o) (fun Ψ => by
+      iintro HΨ
+      iapply (treeWp_delDec o Ψ)
+      iintro %r Hr
+      iapply HΨ
+      iexists _; iframe Hr; ipureintro; rfl))
+    iintro %p ⟨%c, Hc, %hc⟩
+    subst hc
     iapply H
-    unfold opR txn.requestOpIs delWireAtT
-    isplitr
-    · ihave Hc := reqOpUf_delRange p w r $$ HR HW HPU HRU
-      iexact Hc
-    isplitr
-    · imodintro
-      isplitr
-      · ipureintro; exact Hnn
-      iexists _, w, r, o
-      iframe HR
-      iright; iright
-      iframe HW Hr
-      ipureintro; exact ⟨rfl, rfl⟩
-    · imodintro
-      iintro %w' %d %esl HR' HW' HE'
-      ihave %E1 := typedPointsto_agree_wand _ _ _ _ _ $$ HR HR'
-      cases go.IntoValInj.intoVal_inj (V := Loc) ((interface_mkOk_inj _ _ _ _).1 E1).2
-      ihave %E2 := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
-      subst E2
-      iapply Hwand $$ HE'
+    unfold opS
+    iexists _
+    iframe Hc
+    ipureintro
+    exact ⟨by simp only [reqOpToM, delOfM_toM o hok.1], by simp only [reqOpOkM],
+      (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_delRange _).2 (ufWire_nil _)⟩⟩
   | .txn cs ts es, hok, Φ => by
     simp only [OpOk] at hok
     obtain ⟨hcs, hts, hes⟩ := hok
     iintro H
     simp only [reqOpTree]
-    iapply (treeWp_wrapRequestTxn _ (fun r => txnQ r cs ts es)
+    iapply (treeWpS_wrapTxn _ (fun t => txnReqToM t = ⟨cs, ts, es⟩ ∧ txnReqOkM t ∧ txnReqUfOk t)
       (fun Ψ => by
         iintro HΨ
         iapply (treeWp_ptr_fupd (V := etcdserverpb.TxnRequest))
-        iapply (treeWp_txnStrct cs ts es _ _ hcs
-          (fun Φ' => treeWp_sliceL (reqOpsTree ts) ts opR (reqOpsTree_length ts)
-            (fun Ψ' => treeWpL_reqOps ts hts [] Ψ') Φ')
-          (fun Φ' => treeWp_sliceL (reqOpsTree es) es opR (reqOpsTree_length es)
-            (fun Ψ' => treeWpL_reqOps es hes [] Ψ') Φ'))
+        iapply (treeWp_txnStrctS cs ts es _ _ (fun c hc => (hcs c hc).2)
+          (fun Φ' => treeWp_sliceL (reqOpsTree ts) ts opS (reqOpsTree_length ts)
+            (fun Ψ' => treeWpL_reqOpsS ts hts [] Ψ') Φ')
+          (fun Φ' => treeWp_sliceL (reqOpsTree es) es opS (reqOpsTree_length es)
+            (fun Ψ' => treeWpL_reqOpsS es hes [] Ψ') Φ'))
         iintro %x Hx
         iexists x
         isplitr
         · ipureintro; rfl
         iintro %q Hq
-        imod Hx $$ Hq with HQ
         imodintro
-        iapply HΨ $$ HQ))
-    iintro %p %w %r %Hnn #HR #HW #HPU HQ
-    unfold txnQ txn.txnFieldsIs
-    icases HQ with ⟨%Hrn, ⟨%csl, %ssl, %fsl, %cps, %sps, %fps, #HC, #Hcsl, #Hcs, #HS, #Hssl, #Hss,
-      #HF, #Hfsl, #Hfs⟩, #Hwand, %tc, #Htu⟩
+        iapply HΨ
+        ihave HQ := Hx $$ Hq
+        unfold txnS
+        iexact HQ))
+    iintro %p ⟨%t, Hc, %ht⟩
     iapply H
-    unfold opR txn.requestOpIs delWireAtT
-    isplitr
-    · ihave Hc := reqOpUf_txn p w r tc $$ HR HW HPU Htu
-      iexact Hc
-    isplitr
-    · imodintro
-      isplitr
-      · ipureintro; exact Hnn
-      iexists w, r
-      iframe HR HW
-      isplitr
-      · ipureintro; exact Hrn
-      iexists csl, ssl, fsl, cps, sps, fps
-      iframe HC Hcsl Hcs HS Hssl Hss HF Hfsl Hfs
-    · imodintro
-      iintro %w' %r' %ssl' %fsl' %sps' %fps' HR' HW' HS' Hssl' HF' Hfsl'
-      ihave %E1 := typedPointsto_agree_wand _ _ _ _ _ $$ HR HR'
-      cases go.IntoValInj.intoVal_inj (V := Loc) ((interface_mkOk_inj _ _ _ _).1 E1).2
-      ihave %E2 := typedPointsto_agree_wand _ _ _ _ _ $$ HW HW'
-      subst E2
-      iapply Hwand $$ HS' Hssl' HF' Hfsl'
-  | .put k v l, hok, Φ => by
-    simp only [OpOk, putKey] at hok
+    unfold opS
+    iexists _
+    iframe Hc
+    ipureintro
+    exact ⟨by simp only [reqOpToM, ht.1], by simp only [reqOpOkM]; exact ht.2.1,
+      (reqOpUfOk_iff _).2 ⟨ufWire_nil _, (reqOpUUfOk_txn _).2 ht.2.2⟩⟩
+  | .put k v l, _, Φ => by
     simp only [reqOpTree]
-    exact treeWp_reqOpPut (.put k v l) (by simpa [putOfOp, txn.putOpOf] using hok)
-      (fun _ h => by cases h) (fun _ h => by cases h) (fun _ _ _ h => by cases h) Φ
-  | .putKeep k v, hok, Φ => by
-    simp only [OpOk, putKey] at hok
+    exact opS_put (.put k v l) (fun _ h => by cases h) (fun _ h => by cases h) (fun _ _ _ h => by cases h) Φ
+  | .putKeep k v, _, Φ => by
     simp only [reqOpTree]
-    exact treeWp_reqOpPut (.putKeep k v) (by simpa [putOfOp, txn.putOpOf] using hok)
-      (fun _ h => by cases h) (fun _ h => by cases h) (fun _ _ _ h => by cases h) Φ
-  | .putIgnVal k l, hok, Φ => by
-    simp only [OpOk, putKey] at hok
+    exact opS_put (.putKeep k v) (fun _ h => by cases h) (fun _ h => by cases h) (fun _ _ _ h => by cases h) Φ
+  | .putIgnVal k l, _, Φ => by
     simp only [reqOpTree]
-    exact treeWp_reqOpPut (.putIgnVal k l)
-      (by cases l <;> simpa [putOfOp, txn.putOpOf] using hok)
-      (fun _ h => by cases h) (fun _ h => by cases h) (fun _ _ _ h => by cases h) Φ
-
+    exact opS_put (.putIgnVal k l) (fun _ h => by cases h) (fun _ h => by cases h) (fun _ _ _ h => by cases h) Φ
 /-- **Operations, stored, in order.** -/
-theorem treeWpL_reqOps : ∀ (ops : List TxnOp), OpsOk ops → ∀ (acc : List val) (Ψ : List val → IProp GF),
-    (∀ xs : List Loc, ([∗list] a;x ∈ ops;xs, opR a x) -∗ Ψ (acc ++ xs.map fun x => #x)) ⊢
+theorem treeWpL_reqOpsS : ∀ (ops : List TxnOp), OpsOk ops → ∀ (acc : List val) (Ψ : List val → IProp GF),
+    (∀ xs : List Loc, ([∗list] a;x ∈ ops;xs, opS a x) -∗ Ψ (acc ++ xs.map fun x => #x)) ⊢
       treeWpL (reqOpsTree ops) acc Ψ
   | [], _, acc, Ψ => by
     simp only [reqOpsTree, treeWpL]
@@ -1396,11 +1023,11 @@ theorem treeWpL_reqOps : ∀ (ops : List TxnOp), OpsOk ops → ∀ (acc : List v
     simp only [OpsOk] at hok
     simp only [reqOpsTree, treeWpL]
     iintro HΨ
-    iapply (treeWp_reqOp op hok.1)
+    iapply (treeWp_reqOpS op hok.1)
     iintro %x Hx
     isplitr
     · ipureintro; exact isPanic_intoVal x
-    iapply (treeWpL_reqOps ops hok.2 (acc ++ [(#x)]) Ψ)
+    iapply (treeWpL_reqOpsS ops hok.2 (acc ++ [(#x)]) Ψ)
     iintro %xs Hxs
     ihave H := HΨ $$ %(x :: xs) [Hx Hxs]
     · iframe
@@ -1408,31 +1035,20 @@ theorem treeWpL_reqOps : ∀ (ops : List TxnOp), OpsOk ops → ∀ (acc : List v
     iexact H
 end
 
-end wps
+theorem branchWpS (ops : List TxnOp) (h : OpsOk ops) :
+    BranchWpS (GF := GF) ops
+      (sliceTree (go.GoType.PointerType etcdserverpb.RequestOp.ty) (reqOpsTree ops)) :=
+  fun Φ => treeWp_sliceL (reqOpsTree ops) ops opS (reqOpsTree_length ops)
+    (fun Ψ => treeWpL_reqOpsS ops h [] Ψ) Φ
 
-/-! ## The instance -/
-
-section inst
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-/-- **`pbTxnRequest` with its store**, its `wireLen` set explicitly (`[v6a]` item 5). -/
+/-- **`TxnRequest`'s model** (2026-12-23): `pbTxnRequestU`, the message held by its content through protobuf's instance
+(sent owned, received frozen), a proved codec, with its store. -/
 def pbTxnRequestT : ProtoMsgT GF :=
-  { pbTxnRequest with wireLen := txnWireLen }
+  { pbTxnRequestU with }
 
 /-- **Some transaction's request fits** (`[v6a]` item 5: the `wireLen` premise is satisfiable). -/
 theorem pbTxnRequestT_wireLen_ok : ∃ m, (pbTxnRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨TxnModel.empty, by simp [pbTxnRequestT, txnWireLen, TxnModel.empty, grpcMsgMax]⟩
-
-/-- A branch's store from the sender's operations. -/
-theorem branchWp (ops : List TxnOp) (h : OpsOk ops) :
-    BranchWp (GF := GF) ops
-      (sliceTree (go.GoType.PointerType etcdserverpb.RequestOp.ty) (reqOpsTree ops)) :=
-  fun Φ => treeWp_sliceL (reqOpsTree ops) ops opR (reqOpsTree_length ops)
-    (fun Ψ => treeWpL_reqOps ops h [] Ψ) Φ
+  ⟨TxnModel.empty, by simp [pbTxnRequestT, pbTxnRequestU, pbTxnRequest, txnWireLen, TxnModel.empty, grpcMsgMax]⟩
 
 /-- **`pbTxnRequestT`'s request model is satisfiable.** -/
 theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
@@ -1442,63 +1058,66 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
       (inferInstance : IntoValTyped etcdserverpb.TxnRequest etcdserverpb.TxnRequest.ty), fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbTxnRequestT, pbTxnRequest]
-    iintro ⟨%req, Hp, -⟩
+    show txnReqSendU (GF := GF) null m ⊢ False
+    unfold txnReqSendU
+    iintro ⟨%c, Hc, -⟩
+    ihave Hc := (show (pbTxnReqO (GF := GF)).ownC null c ⊢ txnReqOwnC null c from .rfl) $$ Hc
+    unfold txnReqOwnC txnReqOwnP
+    icases Hc with ⟨%x1, %x2, %x3, %x4, %x5, %x6, %x7, %v, Hp, -⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l (m : TxnModel)
-  simp only [pbTxnRequestT, pbTxnRequest]
-  iintro ⟨⟨%req, Hp, #Hfz, %Hu⟩, %Hw, Hl⟩
-  ihave #Hat := txnReqFrozenAt_txnReqAt req m $$ Hfz
-  simp only [txnWireLen, grpcMsgMax] at Hw
-  ihave Hat' := Hat
-  unfold txnReqAt
-  icases Hat' with ⟨%cps, %sps, %fps, -, #Hc, -, #Hs, -, #Hf⟩
-  ihave %Hn := comparesAt_wireNorm cps m.cmps $$ Hc
-  ihave %H1 := reqOpsAt_ok sps m.thenOps $$ Hs
-  ihave %H2 := reqOpsAt_ok fps m.elseOps $$ Hf
-  have hts : OpsOk m.thenOps := H1 (by omega)
-  have hes : OpsOk m.elseOps := H2 (by omega)
-  have hcs : ∀ c ∈ m.cmps, c.key.length < 2 ^ 32 ∧ c.wireNorm := fun c hc => ⟨by
-    have := sum_lt_of_mem (List.mem_map_of_mem (f := cmpWireLen) hc)
-    simp only [cmpWireLen] at this; omega, Hn c hc⟩
-  have hd1 := delCountT_le m.thenOps
-  have hd2 := delCountT_le m.elseOps
+  simp only [pbTxnRequestT, pbTxnRequestU, pbTxnRequest]
+  iintro ⟨Hs, %Hw, Hl⟩
+  ihave %Hm : ⌜∃ c, txnReqToM c = m ∧ txnReqOkM c ∧ txnReqDepth c ≤ pbRecursionLimit⌝ $$ [Hs]
+  · unfold txnReqSendU
+    icases Hs with ⟨%c, -, %h⟩
+    ipureintro; exact ⟨c, h.1, h.2.2.1, h.2.2.2.2⟩
+  obtain ⟨⟨cs, ss, fs, uf⟩, hm, hok, hd⟩ := Hm
+  have hok' := hok
+  simp only [txnReqOkM] at hok'
+  have Hw' := Hw
+  rw [← hm] at Hw'
+  simp only [txnReqToM, txnWireLen, grpcMsgMax] at Hw'
+  have hcs := cmpsToM_ok cs hok'.1 (by omega)
+  have hts := reqOpsToM_opsOk ss hok'.2.1 (by omega)
+  have hes := reqOpsToM_opsOk fs hok'.2.2 (by omega)
+  have hm' : m = ⟨cs.map cmpToM, reqOpsToM ss, reqOpsToM fs⟩ := by rw [← hm]; rfl
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.TxnRequest) (ty := etcdserverpb.TxnRequest.ty) l
     (zero_val etcdserverpb.TxnRequest))
   simp only [txnReqTree]
-  iapply (treeWp_txnStrct m.cmps m.thenOps m.elseOps _ _ hcs (branchWp m.thenOps hts)
-    (branchWp m.elseOps hes))
+  iapply (treeWp_txnStrctS m.cmps m.thenOps m.elseOps _ _ (by rw [hm']; exact fun c hc => (hcs c hc).2)
+    (branchWpS m.thenOps (by rw [hm']; exact hts)) (branchWpS m.elseOps (by rw [hm']; exact hes)))
   iintro %x Hx
   iexists x
   isplitr
   · ipureintro; rfl
   iframe Hl
   iintro Hl
-  imod Hx $$ Hl with HQ
-  unfold txnQ
-  icases HQ with ⟨%Hnn, #HF, #Hwand, %tc, #Htu⟩
+  ihave HQ := Hx $$ Hl
+  unfold txnS
+  icases HQ with ⟨%t, Ht, %ht⟩
+  imod (txnReqDecSt_dec l t ht.2.2 ⊤) $$ Ht with Ht
+  imod ((show txnReqDecC l t ⊢ |={⊤}=> txnReqRoC l t ∗ txnReqBytesNil l t from txnReqDecC_freeze l t ⊤)) $$ Ht with ⟨Hc, HN⟩
   imodintro
-  isplitl [Hp]
-  · iexists req
-    iframe Hp Hfz
-    ipureintro; exact Hu
-  isplitr
-  · unfold txn.txnRequestIs0U txn.txnRequestIs0 txnWireOk
-    isplitr
-    · isplitr
-      · isplitr
-        · ipureintro; exact Hnn
-        iapply txn.txnFieldsIs_weak $$ HF
-      iexists tc
-      iexact Htu
-    isplitr
-    · ipureintro; constructor <;> omega
-    iexact Hwand
+  iframe Hs
+  isplitl
+  · unfold txnReqRecvU
+    simp only [pbTxnReqC_roC]
+    iexists t
+    isplitl [Hc]
+    · iexact Hc
+    iframe HN
+    ipureintro
+    have ht1 : txnReqToM t = m := ht.1
+    refine ⟨ht1, ht.2.1, Hw, ?_⟩
+    rw [txnReqDepth_eq_model t ht.2.1, ht1, ← hm, ← txnReqDepth_eq_model _ hok]
+    exact hd
   · ipureintro; trivial
 
-end inst
+end wpsDec
+end stores
 
 /-- **`TxnRequest`'s registration** (prototype-only axiom; the Scope's R, `[v5]`'s split
 registries: a method's request). -/

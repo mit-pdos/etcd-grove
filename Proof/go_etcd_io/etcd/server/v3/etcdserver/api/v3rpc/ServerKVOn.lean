@@ -682,7 +682,7 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   iintro ⟨#Hpkg, #Hsrv⟩
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvDeleteOk
-  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
@@ -3310,7 +3310,7 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
   iintro ⟨#Hpkg, #Hsrv⟩
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvPutOk
-  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, HL₁⟩
@@ -3543,7 +3543,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       kvTxnOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok L₁) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
   iunfold kvTxnOk
-  iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
   obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
   simp only [srvKVAnsM] at Hin ⊢
@@ -3554,6 +3554,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #Hct, Hcred, Hlt⟩
   subst Hci
   ihave #HrtU := txnReqIsU_txnRequestIsU r cs ts es ts' es' hts hes (txnCheck_wireOk _ _ _ _ Hck) $$ Hr
+  ihave #HrtF := txnReqHidden_frozen r cs ts es ts' es' hts hes (txnCheck_wireOk _ _ _ _ Hck) $$ [$Hr $HrH]
   ihave #Hrt := txn.txnRequestIsU_base r _ $$ HrtU
   generalize ht : ({ cmps := cs, thenOps := ts', elseOps := es' } : TxnModel) = t at hm ⊢
   have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm Hin
@@ -3934,10 +3935,10 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
   isplitr
   · iunfold kvPutOk
     iunfold kvPutOk at Hput
-    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
     imod hcall ctx $$ Hcall with Hcall
     iapply Hput $$ [Hcall]
-    · iframe Hcall Hr; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
+    · iframe Hcall Hr HrH; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
     inext
     iintro %resp %err Hans
     iapply HΦ
@@ -3945,10 +3946,10 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
   isplitr
   · iunfold kvDeleteOk
     iunfold kvDeleteOk at Hdel
-    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+    iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
     imod hcall ctx $$ Hcall with Hcall
     iapply Hdel $$ [Hcall]
-    · iframe Hcall Hr; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
+    · iframe Hcall Hr HrH; ipureintro; exact ⟨Hok.1, hpre _ Hok.2⟩
     inext
     iintro %resp %err Hans
     iapply HΦ
@@ -3956,10 +3957,10 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
   isplitr
   · iunfold kvTxnOk
     iunfold kvTxnOk at Htxn
-    iintro %ctx %r %cs %ts %es %n !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+    iintro %ctx %r %cs %ts %es %n !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
     imod hcall ctx $$ Hcall with Hcall
     iapply Htxn $$ [Hcall]
-    · iframe Hcall Hr; ipureintro
+    · iframe Hcall Hr HrH; ipureintro
       exact ⟨Hok.1, Hok.2.1, Hok.2.2.1, Hok.2.2.2.1, hpre _ Hok.2.2.2.2⟩
     inext
     iintro %resp %err Hans

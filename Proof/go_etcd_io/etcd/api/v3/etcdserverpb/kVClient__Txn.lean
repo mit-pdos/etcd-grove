@@ -10,6 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.TxnIface
+public import Proof.go_etcd_io.etcd.client.v3.TxnIfaceU
 
 @[expose] public section
 
@@ -47,7 +48,7 @@ theorem kVClient.Txn.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  imod (pbTxnRequest_send_intro (GF := GF) inp req t Hsz.1 Hsz.2.1 Hsz.2.2) $$ [Hin Ht] with Hsend
+  imod (pbTxnRequestU_send_intro (GF := GF) inp req t Hsz.1 Hsz.2.1 Hsz.2.2) $$ [Hin Ht] with Hsend
   · iframe Hin Ht
   ihave Hblank : pbTxnResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
   · simp only [pbTxnResponse]
@@ -61,10 +62,11 @@ theorem kVClient.Txn.wp_proof
   · iframe #
     iframe
     isplitl []
-    · change Iris.ProofMode.Entails' _ (isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addr _ Spec)
+    · change Iris.ProofMode.Entails' _ (isGrpcRpcsMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) addr _ Spec)
       iexact Hrpc
     try (ipureintro; first | exact Hsz.2.1 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
-  icases Hin' with ⟨%req', Hin', -⟩
+  rw [← pbTxnRequestU_send]
+  ihave Hin' := pbTxnRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
     imod pbTxnResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm

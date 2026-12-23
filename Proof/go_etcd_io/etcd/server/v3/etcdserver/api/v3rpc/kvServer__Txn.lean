@@ -59,7 +59,7 @@ theorem v3rpc.kvServer.Txn.wp_proof
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG)) :
     v3rpc.kvServer.Txn.spec (GF := GF) (hG := hG) := by
   intro p s A cid mid n ctx r cs ts es
-  wp_start as ⟨#Hsrv, Hcall, #Hr, #Hwire, %Hpre⟩
+  wp_start as ⟨#Hsrv, Hcall, #Hr, #HrH, #Hwire, %Hpre⟩
   ihave #Hsrv' := Hsrv
   iunfold v3rpc.kvServerIs at Hsrv'
   icases Hsrv' with ⟨%Hpn, #Hhdr, #Hkv, #Hn, %Hmx, -, #HKV⟩

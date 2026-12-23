@@ -1195,6 +1195,22 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelSize.lean PutR
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelSize.lean RangeResponse.PbModelSize.specHdrLent 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseHeader__PbModelSize.lean ResponseHeader.PbModelSize.specLent 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSize.lean TxnResponse.PbModelSize.specHdrLent 1
+# (proto.Size's axiom retired, 2026-12-23, E #91 7987147791) the uncached size of a put request whose hidden cells are
+# in protobuf's invariant (specShared) and of the partly filled reply of a read-only transaction cut off by its context
+# (specPart, specNil), and the sizeOk lemmas over them: each calls PbModelSize(#false), which reads no cache. Its stores
+# keep every flag's claim. specShared's store can set the flag inside the invariant: sound, because it stores the true size
+# of the level's frozen cells, and if the flag was set already, the size it recorded is that one (pbCacheSt_store_set, as
+# PbModelSize.spec's). specPart: a set flag holds the level's frozen content, which neither value has (an element whose
+# range is not answered has a nil *RangeResponse under its wrapper, respOpRangeNil_cells; the reply's header ids are
+# owned, txnRespPart_cells), so its flag is unset and stays so (pbCacheSt_store_unflagged); an answered element is frozen
+# (ResponseOp.PbModelSize.spec, above), the header lent (specLent, above). specNil stores nothing. No post gives a
+# witness that the stored size is current, so no cached read can follow on their say-so.
+spec Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnSizeOk.lean sizeOk_putReq 1
+spec Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnSizeOk.lean sizeOk_txnRespPart 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutRequest__PbModelSize.lean PutRequest.PbModelSize.specShared 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSizePart.lean RangeResponse.PbModelSize.specNil 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSizePart.lean ResponseOp.PbModelSize.specPart 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelSizePart.lean TxnResponse.PbModelSize.specPart 1
 # (pbfrac, 2026-12-12, route O) the owned default marshal `proto.MarshalPbOwned` (its lemma requires
 # `UseCachedSize` unset: the uncached size pass refreshes every owned level, then the cached pass reads them),
 # and walpb.Snapshot's/raftpb.ConfState's owned methods it runs: their cached path takes both caches fresh

@@ -17,6 +17,7 @@ the lessor `γl`'s history (`etcdLeaseGrantSpec`, `etcdLeaseLeasesSpec`, `InvLea
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.ReqHidden
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.LeaseReadServed
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
@@ -140,9 +141,10 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   icases HspecR with ⟨#HKR, HspecR⟩
   iunfold etcdLeaseGrantSpecGR, etcdLeaseGrantSpecGRW at HspecR
   icases HspecR with ⟨%HRm, Hspec⟩
-  rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl]
-  rw [show (pbLeaseGrantRequest (GF := GF)).recvOwn r m = v3rpc.leaseGrantReqIdOwn r m.2 from rfl]
   iapply wp_fupd
+  rw [show (pbLeaseGrantRequestU (GF := GF)).recv r m = leaseGrantReqRecvU r m from rfl]
+  rw [show (pbLeaseGrantRequestU (GF := GF)).recvOwn r m = leaseGrantReqRecvOwnU r m from rfl]
+  ihave Hid := leaseGrantReqRecvOwnU_own r m $$ Hid
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
   -- (auth-lease S3c) the handler's spec at auth off, the off permit
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
@@ -217,9 +219,10 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
-  rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl]
-  rw [show (pbLeaseGrantRequest (GF := GF)).recvOwn r m = v3rpc.leaseGrantReqIdOwn r m.2 from rfl]
   iapply wp_fupd
+  rw [show (pbLeaseGrantRequestU (GF := GF)).recv r m = leaseGrantReqRecvU r m from rfl]
+  rw [show (pbLeaseGrantRequestU (GF := GF)).recvOwn r m = leaseGrantReqRecvOwnU r m from rfl]
+  ihave Hid := leaseGrantReqRecvOwnU_own r m $$ Hid
   iapply (v3rpc.LeaseServer.wp_LeaseGrant lp s A cid mid E.authOn E ρ S (v3rpc.grantLiveG E)
       (fun m => m.2 = W64 0) ci (auth.mdTokenOf md) cd r m Q n) $$ [HS Hid Hperm]
   · iframe HS Hid; iframe #
@@ -292,7 +295,8 @@ theorem etcdLeaseRevokeHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
-  rw [show (pbLeaseRevokeRequest (GF := GF)).recv r m = v3rpc.leaseRevokeReqIs r m from rfl]
+  rw [show (pbLeaseRevokeRequestU (GF := GF)).recv r m = leaseRevokeReqRecvU r m from rfl]
+  ihave #Hrq := leaseRevokeReqRecvU_ro r m $$ Hr
   iapply wp_fupd
   iapply (v3rpc.LeaseServer.wp_LeaseRevoke lp s A cid mid E.authOn E ρ S ci (auth.mdTokenOf md) cd r m Q n) $$ [HS Hperm]
   · iframe HS; iframe #
@@ -601,7 +605,7 @@ theorem etcd_leaseGrantMethodsOkAt (G : w64 × w64 → w64 → IProp GF)
     iexact Hml''
   iapply bigSepL_cons_intro'
   isplitl []
-  · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseGrantRequest)
+  · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseGrantRequestU)
           (Rep := pbLeaseGrantResponse) (@! etcdserverpb._Lease_LeaseGrant_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) [il, im, iu]
@@ -944,7 +948,7 @@ theorem etcd_leaseGrantLiveMethodsOkAt (G : w64 × w64 → w64 → IProp GF)
     iexact Hml
   iapply bigSepL_cons_intro'
   isplitl []
-  · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseGrantRequest)
+  · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseGrantRequestU)
           (Rep := pbLeaseGrantResponse) (@! etcdserverpb._Lease_LeaseGrant_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) [il, im, iu]

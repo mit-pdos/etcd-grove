@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__UnsafeDelete
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvDeleteGen
 
 @[expose] public section
 
@@ -26,15 +27,17 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
-theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
-    (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.UnsafeDelete.specCell (GF := GF) (hG := hG) secured := by
+/-- The ghost update and the pending-delete counter are independent of
+which generations the underlying batch writer exposes. -/
+private theorem backend.batchTxBuffered.UnsafeDelete.wp_proofWith (A : Loc → DBNames → Data → Data → IProp GF) (secured : Bool)
+    (hBT : backend.batchTx.UnsafeDelete.specWith (GF := GF) (hG := hG) A) :
+    backend.batchTxBuffered.UnsafeDelete.specCellWith (GF := GF) (hG := hG) A secured := by
   intro γ P W Pk Pr b t st bk bi key kb dk own q Hhas Hp Hhk Hfk Hsb c k Hkc
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hkey, Hrbp, Hdlp, Hsrd⟩
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩
   · iframe #
-  unfold batchLocked batchLockedAt batchPhys
+  unfold batchLockedWith
   icases Hl with ⟨%t', %db, #Ht', Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb', Hwtx, #Htxdb, Hmu⟩,
     Hg, %Hwf⟩
   icombine Ht Ht' gives %Heq
@@ -64,9 +67,9 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
   iframe Hnc
   wp_apply (hBT γ P W Pk Pr b t st bk bi key kb dk own q) $$ [Htxf Hpend Hwtx $Hkey $Hsrd] as ⟨Hw, Hkey, Hsrd⟩
   · iframe #
-    unfold btW
+    unfold btWWith
     iframe
-  unfold btW
+  unfold btWWith
   icases Hw with ⟨Htxf, Hpend, Hwtx⟩
   iapply HΦ
   iframe Hrbp Hdlp Hsrd
@@ -81,6 +84,16 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
     iframe #
   · ipureintro
     exact sessWf_del Hwf Hp Hhk
+
+theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCellG (secured : Bool)
+    (hBT : backend.batchTx.UnsafeDelete.specG (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.UnsafeDelete.specCellG (GF := GF) (hG := hG) secured :=
+  fun G => backend.batchTxBuffered.UnsafeDelete.wp_proofWith (writerG G) secured (hBT G)
+
+theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
+    (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.UnsafeDelete.specCell (GF := GF) (hG := hG) secured :=
+  backend.batchTxBuffered.UnsafeDelete.wp_proofWith ownWTx secured hBT
 
 theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
     (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :

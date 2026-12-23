@@ -83,15 +83,15 @@ theorem authRaftOk_query (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG
   iintro ⟨#Hpkg, #Hsrv, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HL₀⟩
   iunfold authRaftOk
   iintro %p
-  iintro !> %Φ ⟨⟨Hrd, Hard, Hcred, %F, #HF⟩, #Hirr, Hhdr⟩ HΦ
+  iintro !> %Φ ⟨⟨Hrd, Hard, Hcred, %F, #HF⟩, Hirr⟩ HΦ
   ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
   have hRR := hRR s E ρ
   rw [hau] at hRR
   ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
   · iintro !> -; iexact HtokC
   wp_apply hRR ctx cd tok p rq (fun _ => reqLbRes ρ.raft.raft.log ρ.kv L₀) iprop(True) F hid
-      (irrDepthOk_of_authQuery hq) $$ [Hrd Hard Hcred Hhdr] as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe # Hrd Hard Hcred Hhdr
+      (irrDepthOk_of_authQuery hq) $$ [Hrd Hard Hcred Hirr] as %resp %err ⟨Hrd, Hard, Hres⟩
+  · iframe # Hrd Hard Hcred Hirr
     isplit
     · itrivial
     iapply reqPropOkMC_intro

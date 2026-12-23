@@ -355,7 +355,8 @@ open Iris.ProofMode in
 /-- **A decoded `PutRequest` holds its fields.** -/
 theorem putReqDecSt_elim (l : Loc) (c : PutReqC) (E : CoPset) :
     putReqDecSt (GF := GF) l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗
-      (∃ sc : w32, l.[etcdserverpb.PutRequest, go!"sizeCache"] ↦ sc) ∗ pbUfRo etcdserverpb.PutRequest l c.uf ∗
+      (∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32),
+        l.[etcdserverpb.PutRequest, go!"state"] ↦ st ∗ l.[etcdserverpb.PutRequest, go!"sizeCache"] ↦ sc) ∗ pbUfRo etcdserverpb.PutRequest l c.uf ∗
       ∃ s1 s2 : GoSlice,
         l.[etcdserverpb.PutRequest, go!"Key"] ↦□ s1 ∗ s1 ↦*□ c.key ∗
         l.[etcdserverpb.PutRequest, go!"Value"] ↦□ s2 ∗ s2 ↦*□ c.value ∗
@@ -384,8 +385,8 @@ theorem putReqDecSt_elim (l : Loc) (c : PutReqC) (E : CoPset) :
   imodintro
   isplitr
   · ipureintro; exact Hl0
-  isplitl [sizeCache]
-  · iexists sc; iexact sizeCache
+  isplitl [state sizeCache]
+  · iexists st, sc; iframe state sizeCache
   isplitr
   · unfold pbUfRo; iexists us; iframe unknownFields HUs
   iexists ks, vs

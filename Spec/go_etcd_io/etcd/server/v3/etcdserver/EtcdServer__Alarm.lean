@@ -27,9 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.Alarm(ctx, r)`** for a request `r` holding `am` (`apply.alarmRequestIs`: not `null`, its
-`Action`, `Alarm` and `MemberID` read-only; any action, `NONE` alarm included), its hidden
-`unknownFields` read-only (`apply.ufRoIs`, as the auth entry points': `proto.Marshal` copies them):
+/-- **`s.Alarm(ctx, r)`** for a request `r` holding `am` (any action, `NONE` alarm included):
 `raftRequest` on the request `irrAlarm am` (`&pb.InternalRaftRequest{Alarm: r}`), taken as the contract
 `authRaftOk` for the response type `*pb.AlarmResponse` (`reqPropOk` covers no alarm request yet, #89's
 step 3), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied response (typed)
@@ -37,12 +35,15 @@ with `Q resp nil`, or `nil` and the error with `Q null err`, an error the apply 
 describe (`applyErrIs`). What the request does at apply (activate, deactivate, get; `NONE`) is the
 contract's, the apply layer's (`uberApplier.Alarm`, `applierV3backend.Alarm`): this function adds nothing
 but the wrapping and the type assertion, which does not panic because the contract's success is a
-`*pb.AlarmResponse`. -/
+`*pb.AlarmResponse`.
+The request is the codec's frozen message (`EtcdPb.alarmReqRoC`, 2026-12-23, #91): its hidden cells are in
+protobuf's invariant, which `proto.MarshalIRR` needs, since `Marshal` writes the size cache. -/
 abbrev EtcdServer.Alarm.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (am : apply.AlarmModel) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.alarmRequestIs r am ∗
-      apply.ufRoIs etcdserverpb.AlarmRequest r ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      (∃ c, EtcdPb.alarmReqRoC r c ∗
+        ⌜c.action = am.action ∧ c.alarm = am.alarm ∧ c.memberID = am.memberID⌝) ∗ P ∗
       authRaftOk s ctx (irrAlarm am) etcdserverpb.AlarmResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Alarm"))
       (Val #(GoInterface.ok ctx))) (Val #r))

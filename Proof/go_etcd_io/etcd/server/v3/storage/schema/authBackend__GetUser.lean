@@ -45,7 +45,7 @@ theorem schema.authBackend.GetUser.wp_proof
   icases HΦp $$ %x %D HD with ⟨HD, %HΦD⟩
   (try wp_auto)
   wp_apply (hG_ l rt lg name (Held x D) D (dU D) (hdU D Hwf HΦD)) $$ [$Htxf $Hlgf $HrdD $HD] as %u ⟨HD, Hu⟩
-  imod (schema.userOutDX_persist _ _ _ _) $$ Hu with Hu
+  imod (schema.userOutDX_persist ⊤ _ _ _ _) $$ Hu with Hu
   (try wp_auto)
   wp_bind (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authReadTx.ty @!! go!"RUnlock")) (Val #()))
   -- `iapply`, not `wp_apply`: a Lean spec applied at the deferred call leaves a stray goal

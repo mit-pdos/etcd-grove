@@ -95,7 +95,7 @@ theorem authKVRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid))
     (hT : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
       P ∗ grpcRunOkMd mh srv ics (client.etcdTxnSpecOn (srvTLSId s) E ρ ρ.rd cid mid') ⊢
-        grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid)) :
+        grpcRunOkMd (Req := pbTxnRequestU) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid)) :
     P ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -126,7 +126,7 @@ theorem authKVRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       refine .trans ?_ (client.etcdPutSpecMWl_none true T E ρ cid mid' md o Φ Ψ)
       exact client.etcdPutSpecM_ofWhy T E ρ cid mid' md o Φ Ψ) $$ Hp
   isplitl [HpOn]
-  · iapply (grpcRunOkMd_reply (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _
+  · iapply (grpcRunOkMd_reply (Req := pbPutRequestU) (Rep := pbPutResponse) _ _ _
       (memberWV T (memberView Γ γa) mid') (client.etcdPutSpecOnWhy T E ρ cid mid') (etcdPutSpecVOn Γ) true
       (etcdPutSpecVOn_M hrb T E ρ cid mid' (memberView Γ γa) hM hk hh hr))
     iframe Hw HpOn
@@ -143,7 +143,7 @@ theorem authKVRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       refine .trans ?_ (client.etcdDeleteSpecMWl_none true T E ρ cid mid' md o Φ Ψ)
       exact client.etcdDeleteSpecM_true T E ρ cid mid' md o Φ Ψ) $$ Hd
   isplitl [HdOn]
-  · iapply (grpcRunOkMd_reply (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _
+  · iapply (grpcRunOkMd_reply (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) _ _ _
       (memberWV T (memberView Γ γa) mid') (client.etcdDeleteSpecOn T E ρ cid mid') (etcdDeleteSpecVOn Γ) false
       (etcdDeleteSpecVOn_M hrb T E ρ cid mid' (memberView Γ γa) hM hk hh hr))
     iframe Hw HdOn

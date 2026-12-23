@@ -42,7 +42,7 @@ theorem userOptsIs_intro (o : Loc) (b : Bool) (ou : Option GoString) :
         ⌜ou = some u⌝ ∗
         structFieldRef authpb.UserAddOptions go!"NoPassword" o ↦□ b ∗
         structFieldRef authpb.UserAddOptions go!"unknownFields" o ↦□ uf ∗ uf ↦*□ u ∗
-        inv pbSizeCacheN (∃ sc : w32, structFieldRef authpb.UserAddOptions go!"sizeCache" o ↦ sc))) ⊢ userOptsIs (GF := GF) o b ou := by
+        (∃ γ : GName, pbCacheInv authpb.UserAddOptions o u γ))) ⊢ userOptsIs (GF := GF) o b ou := by
   unfold userOptsIs; iintro H; iexact H
 
 open Iris.ProofMode in
@@ -134,15 +134,51 @@ theorem ownPermW_freeze_uf (E : CoPset) (p : Loc) (w : PermW)
   ipersist Key
   ipersist RangeEnd
   ipersist unknownFields
-  imod permSizeCache_alloc E p sc $$ sizeCache with #Hi
+  imod pbCacheInv_alloc authpb.Permission p ub st sc E $$ state sizeCache with ⟨%γ, #Hi⟩
   imodintro
   isplitr
   · isplitr
     · ipureintro; exact Hp
     iexists k, re, uf, ub
-    iframe PermType Key RangeEnd unknownFields Hub Hi Hk Hre
+    iframe PermType Key RangeEnd unknownFields Hub Hk Hre
+    isplitr
+    · iexists γ; iexact Hi
     ipureintro; exact Hw
   · iexact unknownFields
+
+/-! ### A frozen message holds its predicate (2026-12-23: the hidden cells are in the same invariant) -/
+
+open Iris.ProofMode EtcdPb in
+/-- **A frozen `UserAddOptions` is a request's options** at its `NoPassword`. -/
+theorem userOptsAt_of_roC (o : Loc) (c : UserAddOptsC) :
+    userAddOptsRoC (GF := GF) o c ⊢ userOptsAt o c.noPassword := by
+  unfold userAddOptsRoC userAddOptsCells userAddOptsFields userOptsAt userOptsIs pbMsg
+  iintro ⟨%Hnn, #HN, ⟨⟨%γ, #Hinv⟩, ⟨%us, #Hus, #Hu⟩, -⟩, %Hw⟩
+  iexists (some c.uf)
+  isplitr
+  · ipureintro; exact userOptsUfOk_some _ Hw
+  iright
+  isplitr
+  · ipureintro; exact Hnn
+  iexists us, c.uf
+  isplitr
+  · ipureintro; rfl
+  iframe HN Hus Hu
+  iexists γ; unfold pbCacheInv; iexact Hinv
+
+open Iris.ProofMode EtcdPb in
+/-- **A frozen `Permission` holds its wire permission**, its key below Go's length bound less one. -/
+theorem ownPermW_of_roC (p : Loc) (c : PermC) (hk : c.key.length < 2 ^ 63 - 1) :
+    permRoC (GF := GF) p c ⊢ ownPermW p ⟨c.permType, c.key, c.rangeEnd⟩ := by
+  unfold permRoC permCells permFields ownPermW pbMsg
+  iintro ⟨%Hnn, ⟨%s2, %s3, ⟨#H1, #H2, #H3⟩, #Hk, #Hre⟩, ⟨⟨%γ, #Hinv⟩, ⟨%us, #Hus, #Hu⟩, -⟩, %Hw⟩
+  isplitr
+  · ipureintro; exact ⟨Hnn, hk⟩
+  iexists s2, s3, us, c.uf
+  iframe H1 H2 H3 Hus Hu Hk Hre
+  isplitr
+  · iexists γ; unfold pbCacheInv; iexact Hinv
+  ipureintro; exact Hw
 
 end laws
 

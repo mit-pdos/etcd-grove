@@ -6,7 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Put
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
-public import Spec.google_golang_org.protobuf.proto.Size
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.checkLease
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.checkAndGetPrevKV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.put
@@ -37,7 +37,7 @@ theorem txn.Put.wp_proof
     (hpers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hreach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
     (hEnsure : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
-    (hSize : proto.Size.spec (GF := GF) (hG := hG))
+    (hSize : PutRequest.PbModelSize.specShared (GF := GF) (hG := hG))
     (hLease : txn.checkLease.spec (GF := GF) (hG := hG))
     (hCheck : txn.checkAndGetPrevKV.spec (GF := GF) (hG := hG))
     (hput : txn.put.spec (GF := GF) (hG := hG)) :
@@ -64,7 +64,10 @@ theorem txn.Put.wp_proof
   (try wp_auto)
   wp_apply wp_bytes_to_string $$ [$Hks] as -
   (try wp_auto)
-  wp_apply (hSize.1 p o) $$ [$Hp] as %sz -
+  ihave #Hsz := txn.sizeOk_putReq hSize p o $$ Hp
+  iunfold txn.sizeOk at Hsz
+  wp_apply Hsz $$ [] as %sz -
+  · itrivial
   (try wp_auto)
   wp_apply wp_slice_literal
   isplitr

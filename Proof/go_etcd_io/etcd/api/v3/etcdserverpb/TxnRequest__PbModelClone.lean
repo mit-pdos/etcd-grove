@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelClone.lean`: a new
-`TxnRequest{}` (the empty content), `PbModelMergeFrom` of the receiver into it (`txnReqMergeC_empty`), then frozen (`txnReqDecSt_freeze`).
+`TxnRequest{}` (the empty content), `PbModelMergeFrom` of the receiver into it (`txnReqMergeC_empty`), then frozen (`txnReqDecSt_dec`).
 -/
 module
 
@@ -45,7 +45,7 @@ theorem TxnRequest.PbModelClone.wp_proof
   wp_apply +noauto (wp_MergeFrom «$r0_ptr» txnReqEmpty l c) $$ [Hst] as Hst
   · iframe; iright; iexact Hro
   rw [ite_eq_right_of_eq_false _ _ (eq_false Hif), txnReqMergeC_empty]
-  imod (txnReqDecSt_freeze _ c Huf ⊤) $$ Hst with Hst
+  imod (txnReqDecSt_dec _ c Huf ⊤) $$ Hst with Hst
   wp_auto
   iapply HΦ
   rw [ite_eq_right_of_eq_false _ _ (eq_false Hif)]

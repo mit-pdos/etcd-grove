@@ -26,10 +26,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 being a lease revocation. -/
 abbrev exceedsRequestLimit.spec : Prop :=
   ∀ (ai ci : w64) (p : Loc) (rq : apply.IRRModel) (enable : Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ irrNoHdrIs p rq }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ irrReqOwn p rq }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.exceedsRequestLimit))
       (Val #ai)) (Val #ci)) (Val #p)) (Val #enable))
-  {{ RET #(exceedsLimit ai ci rq.leaseRevoke.isSome enable); True }}
+  {{ RET #(exceedsLimit ai ci rq.leaseRevoke.isSome enable); irrReqOwn p rq }}
 
 end spec
 

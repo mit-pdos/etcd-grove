@@ -14,20 +14,17 @@ instance `authpb/PbUserAddOptions.lean`), with the bridge `CodecAtE`, read throu
   and `recvOwn` the instance's `ownC`, with `HashedPassword` empty and `NoPassword` false. No freeze law is
   used.
 
-**Neither compat lemma holds** for a request with `Options` (the client's: `&authpb.UserAddOptions{NoPassword:
-false}`): the old `send` and `recv` hold the options as `auth.userOptsFalse` (`userOptsIs`), whose size cache is
-in an invariant of its own (`inv pbSizeCacheN`), where the instance's frozen `UserAddOptions`
-(`userAddOptsRoC`) holds it in protobuf's runtime invariant (`pbMsg`); one cannot be turned into the other
-(as `AuthGrantPermCodec.lean`'s permission). The producer's route instead
-(`authUserAddReqSendU_of_lit`) is the instance's intro law on the client's literal, its `Options` an owned
-`UserAddOptions` frozen by that type's freeze law (a hypothesis, `userAddOptsFreezeLaw`, #37's to come); the
-server's consumers of `userOptsFalse` (`UserAdd`'s handler and auth store) must be rebased on the instance's
-`userAddOptsRoC` at the switch.
+**The new `recv` and `recvOwn` give the old ones** (`authUserAddReq_recvU_recv`, after an update, 2026-12-23):
+`auth.userOptsIs` keeps the options' hidden cells in protobuf's runtime invariant, as the instance's frozen
+`UserAddOptions` (`userAddOptsRoC`) does; until then its size cache was in an invariant of its own, which no frozen
+message gives. The producer's route is `authUserAddReqSendU_of_lit`: the instance's intro law on the client's
+literal, its `Options` an owned `UserAddOptions` frozen by that type's freeze law.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.server.v3.auth.RequestsIntro
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserAddRequest
 public import Proof.google_golang_org.protobuf.proto.WireSize
 
@@ -231,6 +228,55 @@ theorem pbAuthUserAddRequestU_codecAt :
       isplitl [H]
       · iexact H
       · ipureintro; exact ⟨rfl, hok'⟩
+
+open Iris.ProofMode in
+/-- **The restated `recv` and `recvOwn` give the old ones** (after an update: the `Name`, `Options` and
+unknown-field cells persisted; since 2026-12-23: `auth.userOptsIs`'s hidden cells are in protobuf's
+invariant). -/
+theorem authUserAddReq_recvU_recv (l : Loc) (m : UserAddW) :
+    authUserAddReqRecvU (GF := GF) l m ∗ authUserAddReqRecvOwnU l m ⊢
+      |={⊤}=> (pbAuthUserAddRequest (GF := GF)).recv l m ∗ (pbAuthUserAddRequest (GF := GF)).recvOwn l m := by
+  simp only [pbAuthUserAddRequest]
+  unfold authUserAddReqRecvU authUserAddReqRecvOwnU
+  simp only [pbAuthUserAddReqO_ownC_eq]
+  unfold authUserAddReqOwnC authUserAddReqOwnP
+  iintro ⟨%Hnn, %c, ⟨%sc, %po, %v, Hl, %Hv, #Ho, ⟨%du, Hus⟩⟩, %Hm⟩
+  obtain ⟨h1, h2, h3, h4, -, -⟩ := Hv
+  obtain ⟨rfl, hh, hn⟩ := Hm
+  rcases v with ⟨st, n, p, o, hp, us, sc'⟩
+  simp only at h1 h2 h3 h4
+  subst h1 h2 h3 h4
+  iStructNamed Hl
+  ipersist Name
+  ipersist Options
+  ipersist unknownFields
+  imod ownSlice_persist _ _ _ $$ Hus with #Hus
+  imodintro
+  simp only [authUserAddReqToM]
+  rw [hh]
+  iframe Name Password HashedPassword
+  isplitr
+  · ipureintro; exact Hnn
+  isplitr
+  · iexists c.uf
+    unfold EtcdPb.pbUfRo
+    iexists us
+    iframe unknownFields Hus
+  iexists o
+  iframe Options
+  unfold userOptsFalse
+  rcases hc : c.options with _ | x
+  · simp only [optUao]
+    icases Ho with %Ho
+    iapply auth.userOptsAt_intro
+    iexists none
+    isplitr
+    · ipureintro; exact auth.userOptsUfOk_none
+    iapply auth.userOptsIs_intro
+    ileft; ipureintro; exact ⟨Ho, rfl, rfl⟩
+  · simp only [optUao]
+    rw [← hn x hc]
+    iapply auth.userOptsAt_of_roC o x $$ Ho
 
 end defs
 

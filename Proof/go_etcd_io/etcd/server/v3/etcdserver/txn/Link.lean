@@ -52,7 +52,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.newTxnResp
 public import Proof.go_uber_org.zap.internal.pool.Pool__Get
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
-public import Proof.google_golang_org.protobuf.proto.Size
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.pruneKVs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.put
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.rangeLimit
@@ -91,6 +90,7 @@ public import Proof.go_uber_org.zap.Logger__check
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplyLentLinked
 
 @[expose] public section
 
@@ -140,10 +140,6 @@ theorem wp_IsDefaultOrdering :
 theorem RequestOp.wp_GetRequestRange :
     EtcdGrove.RequestOp.GetRequestRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.RequestOp.GetRequestRange.wp_proof
-
-theorem proto.wp_Size :
-    EtcdGrove.proto.Size.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.Size.wp_proof
 
 theorem wp_checkLease :
     EtcdGrove.txn.checkLease.spec (GF := GF) (hG := hG) :=
@@ -386,7 +382,7 @@ theorem wp_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt re
 
 theorem wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.Put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.Put.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil.wp_EnsureTrace proto.wp_Size wp_checkLease wp_checkAndGetPrevKV wp_put
+  EtcdGrove.txn.Put.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil.wp_EnsureTrace PutRequest.wp_PbModelSizeShared wp_checkLease wp_checkAndGetPrevKV wp_put
 
 theorem wp_compareInt64 :
     EtcdGrove.txn.compareInt64.spec (GF := GF) (hG := hG) :=
@@ -430,7 +426,7 @@ theorem wp_executeRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
 
 theorem wp_executeTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.executeTxn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.executeTxn.wp_proof mvcc.api.mvccApi_shapes_law traceutil.wp_Get traceutil.Trace.wp_StartSubTrace wp_executeRange traceutil.Trace.wp_StopSubTrace proto.wp_Size wp_getPrevKV wp_put wp_deleteRange fmt.wp_ErrorfWrap
+  EtcdGrove.txn.executeTxn.wp_proof mvcc.api.mvccApi_shapes_law traceutil.wp_Get traceutil.Trace.wp_StartSubTrace wp_executeRange traceutil.Trace.wp_StopSubTrace PutRequest.wp_PbModelSizeShared wp_getPrevKV wp_put wp_deleteRange fmt.wp_ErrorfWrap
 
 theorem wp_txn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.txn.spec (GF := GF) (hG := hG) :=
