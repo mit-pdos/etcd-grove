@@ -36,7 +36,7 @@ def newMemberDir (R : Roots) (root : GoString) (jr : Ino) (qr : Qp) (h : NamesH)
 
 omit [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [HasExt idIssueExt] in
-private theorem createSameRoot (lg : Loc) (R : Roots) (jr : Ino) (d root : GoString) (qr : Qp)
+theorem createSameRoot (lg : Loc) (R : Roots) (jr : Ino) (d root : GoString) (qr : Qp)
     (h : NamesH) (hlen : (child (child root go!"member") go!"snap").length < 2 ^ 60)
     (hfresh : h.cur !! go!"member" = none) (hne : FsNoErr)
     (ht : PathFits (child (child (child root go!"member") go!"snap") go!".touch"))

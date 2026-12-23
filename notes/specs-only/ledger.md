@@ -66861,3 +66861,23 @@ source and output can use the same filesystem call key. After opening
 the source, copyAndVerifyDB uses that permission to create both missing
 directories with one call. The new member directory supplies the two
 fresh WAL names. The outer directory check is a separate obligation.
+
+### 2026-12-23, #102 item 2, the outer etcdutl Restore call
+
+Translated v3Manager.Restore and server verify.VerifyIfEnabled. Proved
+v3Manager.Restore.wp_proof for a one-entry initial cluster, one plain
+IPv4 peer URL, an existing empty output directory, default WAL path,
+hash checking enabled, no revision bump and ETCD_VERIFY empty. The input
+has one member and no removed members. The same filesystem call key
+covers the input and output paths. The path, size and no-error hypotheses
+are explicit in the statement.
+
+The proof parses the cluster string, checks the advertised URL, constructs
+the cluster without options, checks the directory and follows both writes
+and the index update. The zero-option rule shares the existing cluster
+construction loop. The original server rules are unchanged. On a nil
+return restoreDone gives the exact Key history, membership rewrite,
+consistent index and term (1,1) and published WAL. The rule permits an
+error return. It still takes the same checksum implementation contracts
+as saveDB and a complete input image. It does not prove that a client EOF
+identifies a complete stream, or cover restart or crashes during restore.
