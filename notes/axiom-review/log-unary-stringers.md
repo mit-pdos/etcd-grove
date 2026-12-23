@@ -13,7 +13,8 @@ boundary. The old axiom gave the function no ownership of `req`/`resp`, which it
 
 Each has a model witness (`*_witness`: the body returning `""`), so each alone is consistent; what follows is about truth.
 Verdict: the two new axioms survive the attacks below; `txnRequestStringer.String.implOk` is
-KNOWN FALSE for malformed unknown fields, as is `RangeRequest.String.implOk` ("The older hole"): approved for its change here only.
+was known false for malformed unknown fields, as was `RangeRequest.String.implOk` ("The older hole"); both were corrected on lean on
+2026-12-23 (they take `txnReqRoC`/`rangeReqRoC`: `string-unknown-fields.md`), and this branch is on top of that.
 
 ## The two new axioms
 
@@ -180,14 +181,14 @@ Until this section was written, the ledger and the text sent to E named way 1 on
 
 ## The older hole: two axioms known false
 
-**`RangeRequest.String.implOk` and `txnRequestStringer.String.implOk` are KNOWN FALSE for malformed unknown fields.** Coordinator-E approved
+**`RangeRequest.String.implOk` and `txnRequestStringer.String.implOk` were known false for malformed unknown fields until 2026-12-23.** Coordinator-E approved
 them for their change on this branch only (#102, 7968664276), not as true. They say nothing of `unknownFields` (pre `txn.rangeRequestIs`;
 pre `txnRequestIs`, now `txnRequestIs0`): a `RangeRequest`, or a transaction's `Compare` or `RequestOp`, with the unknown bytes `{0x80}` meets
 the premise, and prototext panics on it (tested at both entry points, `TestOpenUnknown`; first seen in
 `nonissues/etcd-internal-raft-stringer-nil-nested/`). The hole is older than this branch. Not an etcd bug: the decoder
 validates unknown fields.
 
-**To be fixed next**, on branch `p2-as-strfix/2026-12-22`: both take the frozen form, `∃ c, rangeReqRoC r c` and `∃ c, txnReqRoC r c` (`ufWire` at every
+**Fixed on lean, 2026-12-23** (e6c7296e67a and f63f25d0f8c). As planned here on 2026-12-22: both take the frozen form, `∃ c, rangeReqRoC r c` and `∃ c, txnReqRoC r c` (`ufWire` at every
 level), which this branch's `recv` of `pbRangeRequest`/`pbTxnRequest` supplies. `logUnaryRequestStats` holds these forms already; the other callers
 (`txn.WarnOfExpensiveReadOnly{Range,Txn}Request`, from `EtcdServer.Range`/`Txn`) do not yet, so the premise goes through the server's specs. The
 review is `notes/axiom-review/string-unknown-fields.md` on that branch.

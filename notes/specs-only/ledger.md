@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-22: the KV requests' `String()` needs well-formed unknown fields (PREPARED ON A BRANCH, AWAITING UPAMANYU'S SIGN-OFF: must not land before it; zeldovich-proving-2, branch `p2-as-strfix/2026-12-22`)
+## 2026-12-22: the KV requests' `String()` needs well-formed unknown fields (landed on lean 2026-12-23: e6c7296e67a, f63f25d0f8c; zeldovich-proving-2)
 
 - **Spec.** `RangeRequest.String.spec`, `txnRequestStringer.String.implOk` (`NewLoggableTxnRequest.spec`), and through them
   `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`, `EtcdServer.Range.spec`, `EtcdServer.Txn.spec`, `v3rpc.kvServer.Range.spec`, `v3rpc.kvServer.Txn.spec`.
@@ -246,7 +246,8 @@ One entry per defect, newest first, in this format:
   request need no sign-off from Upamanyu; the other groups pass on proved suppliers. **Condition:** when the branch lands, the rows of
   `grpc.Server.Serve.wp_proof` and of the four KV request registrations (`pb{Put,Range,DeleteRange,Txn}RequestT_reg`) are already approved at their final
   fingerprints; if they move again they go back to E first. `d4-deccx-fix` changes `Serve`, so they are recounted after it lands.
-- **Landing.** Waits for Upamanyu's answer on the 11 theorems of the `String` fix (branch `p2-as-strfix/2026-12-22`; coordinator-E recommends yes, which is not that answer).
+- **Landing** (2026-12-23). The `String` fix is on lean. What still waits for Upamanyu is the three theorems whose interceptor promises narrow
+  (branch `p2-as-logging/2026-12-23`; every changed statement, and who supplies its premises: `notes/axiom-review/logging-walk.md`). On 2026-12-22:
   Three of the 11 are weaker on this branch already, without that fix: `v3rpc.client_port_mediated`,
   `CorruptionCheck.wp_Server_maintenance` and `CorruptionCheck.wp_ServeAt_maintenance`.
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
