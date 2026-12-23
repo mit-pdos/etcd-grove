@@ -32,8 +32,6 @@ theorem watchGRPCStream.startBufWait.wp_proof
     watchGRPCStream.startBufWait.spec (GF := GF) (hG := hG) := by
   intro wgs ws lg bl dq t
   wp_start as ⟨#Hlg, Hbl, Hok, Ht⟩
-  ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
-  · iPkgInit
   wp_auto
   wp_if_destruct
   · iapply HΦ; iframe
