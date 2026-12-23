@@ -453,10 +453,12 @@ type armsRun struct {
 
 func runArms(t *testing.T, name, peerAddr, clientAddr string) *armsRun {
 	r := &armsRun{acc: newAccounting()}
-	// 250ms per applied revoke: 40 revokes take 10s, more than the lessor's retry interval (7s, the
+	// 220ms per applied revoke: 40 revokes take 8.8s, more than the lessor's retry interval (7s, the
 	// server's ReqTimeout at 10 ticks of 100ms), so leases still in the lessor 7s after their
-	// delivery are delivered again, in a round whose revokes find them gone
-	r.m = startMember(t, name, peerAddr, clientAddr, 250*time.Millisecond)
+	// delivery are delivered again, in a round whose revokes find them gone. Not more: a revoke times
+	// out after ReqTimeout too, and with both rounds' revokes queued (28 seen at 250ms, 7s of applies)
+	// the last one could
+	r.m = startMember(t, name, peerAddr, clientAddr, 220*time.Millisecond)
 	rel := releaseLine(t, serverGo(t))
 	r.expired0, r.revoked0 = counter(t, expiredMetric), counter(t, revokedMetric)
 	stop, done := make(chan struct{}), make(chan struct{})
