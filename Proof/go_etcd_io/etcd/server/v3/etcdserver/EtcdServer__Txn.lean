@@ -503,11 +503,11 @@ theorem EtcdServer.Txn.wp_proof
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
-  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #HrtU, %Hro2, %Hdpt, #HF, Hnp⟩
+  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #HrtF, %Hro2, %Hdpt, #HF, Hnp⟩
+  iunfold txnReqFrozen at HrtF
+  icases HrtF with ⟨#HrtU, %cr, #HrF, %hcr⟩
   ihave #Hrt := txn.txnRequestIsU_base r t $$ HrtU
-  ihave #HtU := HrtU
-  iunfold txn.txnRequestIsU at HtU
-  icases HtU with ⟨-, #HtU⟩
+  obtain ⟨hkF, hTm, hTw⟩ := hcr
   -- (no-mode N3 m5a) the store runs (every built server is `.on γa`)
   ihave %hEon0 := isServerReqM_authOn _ s E ρ $$ Hsrv
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
@@ -711,63 +711,15 @@ theorem EtcdServer.Txn.wp_proof
         · itrivial
         · iexact HΦ'
       (try wp_auto)
-      ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-      iStructNamed Hirr
-      ipersist ID
-      ipersist Range
-      ipersist Put
-      ipersist DeleteRange
-      ipersist Txn
-      ipersist Compaction
-      ipersist LeaseGrant
-      ipersist LeaseRevoke
-      ipersist Alarm
-      ipersist LeaseCheckpoint
-      ipersist LeaseRevokeClaim
-      ipersist LeasePrimary
-      ipersist AuthEnable
-      ipersist AuthDisable
-      ipersist AuthStatus
-      ipersist Authenticate
-      ipersist AuthUserAdd
-      ipersist AuthUserDelete
-      ipersist AuthUserGet
-      ipersist AuthUserChangePassword
-      ipersist AuthUserGrantRole
-      ipersist AuthUserRevokeRole
-      ipersist AuthUserList
-      ipersist AuthRoleList
-      ipersist AuthRoleAdd
-      ipersist AuthRoleDelete
-      ipersist AuthRoleGet
-      ipersist AuthRoleGrantPermission
-      ipersist AuthRoleRevokePermission
-      ipersist ClusterVersionSet
-      ipersist ClusterMemberAttrSet
-      ipersist DowngradeInfoSet
-      ipersist DowngradeVersionTest
-      ihave #⟨%tw, ⟨%Htw, %Htz⟩, #HrtW⟩ := txn.txnRequestIs_Wz _ t $$ Hrt
+      obtain ⟨tw, htq, Htw, Htz⟩ : ∃ tw, apply.txnOfC cr = tw ∧ tw.toModel = t ∧ tw.wireOk := ⟨_, rfl, hTm, hTw⟩
       subst Htw
-      ipersist unknownFields
-      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-      ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrTxn tw) $$ []
-      · iunfold irrNoHdrIs
-        isplitr
-        · simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-          isplitr
-          · ipureintro; exact Hirrn
-          isplitr
-          · have h0 : (W64 0 : w64) = 0 := by decide
-            rw [h0]; iexact ID
-          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-          iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
-        -- every `unknownFields` (F1's fix): the request's own, then each field's
-        iunfold apply.irrUfNoHdrIs
-        simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-        isplitr
-        · iexact Hpu0
-        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-        iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
+      ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with txn := some cr } _ (irrTxn tw)
+        ⟨nofun, nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun⟩ (by rw [← htq]; rfl) $$ [«$a1»]
+      · iframe «$a1»
+        isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+        simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+        repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+        first | (ipureintro; trivial) | (iExactEq HrF; rfl)
       (try wp_auto)
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
       imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
@@ -783,9 +735,10 @@ theorem EtcdServer.Txn.wp_proof
       · iintro !> %h; cases h
       wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvModelSt ρ.kv L))
           iprop(True) F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
-          $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
+          $$ [Hlt Hard Hcred Hirr Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
-        isplitl [Hnp]
+        isplitl [Hirr]
+        · iexact Hirr
         · isplit
           · itrivial
           iapply reqPropOkMC_intro
@@ -799,7 +752,6 @@ theorem EtcdServer.Txn.wp_proof
           iunfold txnPermit
           iframe Hnp
           ipureintro; exact Htp
-        iexists _; iexact Header
       (try wp_auto)
       icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, Hfail⟩)
       · subst Herr
@@ -973,63 +925,15 @@ theorem EtcdServer.Txn.wp_proof
         iframe Hmd3
         iapply HtokC2; ipureintro; first | rfl | exact hon
       (try wp_auto)
-      ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-      iStructNamed Hirr
-      ipersist ID
-      ipersist Range
-      ipersist Put
-      ipersist DeleteRange
-      ipersist Txn
-      ipersist Compaction
-      ipersist LeaseGrant
-      ipersist LeaseRevoke
-      ipersist Alarm
-      ipersist LeaseCheckpoint
-      ipersist LeaseRevokeClaim
-      ipersist LeasePrimary
-      ipersist AuthEnable
-      ipersist AuthDisable
-      ipersist AuthStatus
-      ipersist Authenticate
-      ipersist AuthUserAdd
-      ipersist AuthUserDelete
-      ipersist AuthUserGet
-      ipersist AuthUserChangePassword
-      ipersist AuthUserGrantRole
-      ipersist AuthUserRevokeRole
-      ipersist AuthUserList
-      ipersist AuthRoleList
-      ipersist AuthRoleAdd
-      ipersist AuthRoleDelete
-      ipersist AuthRoleGet
-      ipersist AuthRoleGrantPermission
-      ipersist AuthRoleRevokePermission
-      ipersist ClusterVersionSet
-      ipersist ClusterMemberAttrSet
-      ipersist DowngradeInfoSet
-      ipersist DowngradeVersionTest
-      ihave #⟨%tw, ⟨%Htw, %Htz⟩, #HrtW⟩ := txn.txnRequestIs_Wz _ t $$ Hrt
+      obtain ⟨tw, htq, Htw, Htz⟩ : ∃ tw, apply.txnOfC cr = tw ∧ tw.toModel = t ∧ tw.wireOk := ⟨_, rfl, hTm, hTw⟩
       subst Htw
-      ipersist unknownFields
-      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
-      ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrTxn tw) $$ []
-      · iunfold irrNoHdrIs
-        isplitr
-        · simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-          isplitr
-          · ipureintro; exact Hirrn
-          isplitr
-          · have h0 : (W64 0 : w64) = 0 := by decide
-            rw [h0]; iexact ID
-          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-          iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
-        -- every `unknownFields` (F1's fix): the request's own, then each field's
-        iunfold apply.irrUfNoHdrIs
-        simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
-        isplitr
-        · iexact Hpu0
-        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
-        iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
+      ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with txn := some cr } _ (irrTxn tw)
+        ⟨nofun, nofun, nofun, fun r h => by cases h; exact hkF, nofun, nofun⟩ (by rw [← htq]; rfl) $$ [«$a1»]
+      · iframe «$a1»
+        isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+        simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
+        repeat (isplitr; · first | (ipureintro; trivial) | (iExactEq HrF; rfl))
+        first | (ipureintro; trivial) | (iExactEq HrF; rfl)
       (try wp_auto)
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
       imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
@@ -1042,16 +946,14 @@ theorem EtcdServer.Txn.wp_proof
         (fun _ => BIBase.Entails.rfl) Htz $$ Hau
       wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (txnQhOn ρ.raft.raft.log ρ.kv tw γc Q L₀)
           iprop(True) F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
-          $$ [Hlt Hard Hcred Header Hau] as %resp %err ⟨Hlt, Hard, Hres⟩
+          $$ [Hlt Hard Hcred Hirr Hau] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
-        isplitr
-        · iintro !> -; iapply HtokR; first | itrivial | (ipureintro; trivial)
-        isplitl [Hau]
+        isplitl [Hirr]
+        · iexact Hirr
         · isplit
           · itrivial
           iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
           iframe HGc Hau
-        iexists _; iexact Header
       (try wp_auto)
       icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
       · subst Herr
