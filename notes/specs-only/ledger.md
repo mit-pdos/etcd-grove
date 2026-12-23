@@ -41,8 +41,9 @@ One entry per defect, newest first, in this format:
   an axiom, promised a return there. It also took an `io/fs.FileMode` under any verb.
 - **Evidence.** `notes/axiom-review/translated-bodies.md`, F9. Every caller passes a literal format of `%q`, `%s`, `%v` or `%d`.
 - **Change.** The format must parse (`fmtDirectives format = some ds`) and each argument suit its directive (`fmt.strArgsAt`): `nil`, a basic value, a lent
-  slice, or a `FileMode` under `%v %s %x %X %q` without `#`. A slice is lent as Perennial's `Errorf` specs do (`bytesOwn`), all at one fraction. The post is the
-  same. The spec claims less. The axiom `fmt.ErrorfStrs.wp_proof` becomes a theorem over Perennial's `fmt.wp_Errorf_bytes`.
+  slice, or a `FileMode` under `%v %s %x %X %q` without `#`. A slice is lent as Perennial's `Errorf` specs do (`bytesOwn`), all at one
+  fraction. On formats, on `FileMode`s and on the fractions the spec claims less. In two ways it claims more, which the proof covers: a
+  `[]byte` may be lent too, and a lent slice comes back with the same contents (before: some contents). The axiom `fmt.ErrorfStrs.wp_proof` becomes a theorem over Perennial's `fmt.wp_Errorf_bytes`.
 - **Decision.** kind approved, #91 8004250852; texts and rows not yet.
 
 ## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
