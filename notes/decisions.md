@@ -45898,6 +45898,29 @@ once for the whole request (`authHistAuR`): the server needs one `G` while it st
 `etcdConnOnce`, and the middle case of `adminPre`/`adminReqPre`. `New_user_dist.specO` still has one
 (`New_user_dist.wp_proof` is derived from it), which then takes its proof directly.
 
+## `dec` is good for one call, and a stream error ends the receiver's token (2026-12-22 · coordinator-E, #101 7962768916 · branch `d4-deccx-fix/2026-12-22`)
+
+**Context.** `grpcDecOk` was persistent and the stream contracts gave the receive token back after any error, so a
+handler could receive again after an error and rely on the next success being the peer's next message. grpc-go refuses
+an oversize message after reading only its header, and the next receive parses the body as a message
+(`notes/axiom-review/grpc-dec-reuse.md`).
+
+**Decision.** `grpcDecOk` is a weakest precondition for one call, owned by the handler; after a receive's error other
+than `io.EOF` there is no receive token. `io.EOF` keeps it: the end is sticky.
+
+**Not chosen.** A reusable `dec` with a token given back on success and on errors at a message boundary: the failed
+message is consumed, so the token would be at the wrong position; the contract cannot tell the over-limit error from
+the others; and no code receives again. A premise that no message is over the limit: it would be a guard over a false
+contract, and a peer chooses its messages.
+
+## A server option may not set the keepalive parameters or the buffer sizes (2026-12-22 · coordinator-E, #101 7963569117 · branch `d4-deccx-fix/2026-12-22`)
+
+**Context.** `srvOptsSameBut`'s whitelist held `keepaliveParams`, `writeBufferSize` and `readBufferSize` at any value, and
+`Serve` promises no panic; some values panic on a connection's goroutine (`notes/axiom-review/grpc-server-options.md`).
+
+**Decision.** The three leave the whitelist. **Not chosen yet:** bounds on them in `srvOptFnOk`. Nothing needs the fields
+today; the spec of etcd's `KeepaliveParams` call will, and should add the bound with its use.
+
 ## Proof names: `<F>.wp_proof<Variant>`, checked on the proof terms (2026-12-22, branch `p2-wpnames/2026-12-22`)
 
 **Context.** The scripts that count verified Go (`etc/theorem-loc.py`, the paper's) credit a function when a theorem

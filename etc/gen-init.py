@@ -173,9 +173,6 @@ ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
 # root's program imports them: no package variables, their facts `True` (`Base.lean`)
 ROOTS.append('go_etcd_io.etcd.client.v3.naming.endpoints')
 ROOTS.append('go_etcd_io.etcd.client.v3.naming.resolver')
-# (#102 item 8, 2026-12-22) the prefix syncer (`client/v3/mirror`), until a root's program imports it
-# (etcd_robust's mirror workload): no package variables, its fact `True` (`mirror/Base.lean`)
-ROOTS.append('go_etcd_io.etcd.client.v3.mirror')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
@@ -2093,6 +2090,14 @@ _G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingConte
                  '  iframe HerrNoTransportSecurity HerrTransportCredsAndBundle HerrNoTransportCredsInBundle '
                  'HerrTransportCredentialsMissing',
                  'iexists _; iframe HdefaultServerOptions', 'ipureintro',
+                 # (d4-deccx, 2026-12-22) a check, not part of the fact: `srvOptsIs` names the variable
+                 '-- its buffer sizes are 32 KiB and its keepalive parameters zero (what `srvOptsIs` relies on;',
+                 '-- checked here, not stated by the package fact)',
+                 'refine (fun (so : google_golang_org.grpc.serverOptions)',
+                 f'    (h : {_CB}.grpcDefaultSrvOpts so ∧',
+                 "      so.writeBufferSize' = W64 32768 ∧ so.readBufferSize' = W64 32768 ∧",
+                 "      so.keepaliveParams' = zero_val _) => h.1) _ ?_",
+                 'refine ⟨?_, rfl, rfl, rfl⟩',
                  f'unfold {_CB}.grpcDefaultSrvOpts',
                  'refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl'])
 
@@ -6271,7 +6276,7 @@ _G['finish'][_i:_i] = ['isplitl []', '· iexists _; iframe Hhttp2ErrCodeNames Sh
 # (#81 group C, helper c7, 2026-12-04, fourth; approved by the grpc lead; ledger) and, read-only for good,
 # `errConnClosing`'s `*errorString` (with its message field, which tells it apart from a fresh `errors.New`) and
 # `ErrClientConnClosing`'s `*status.Error` (its `status.Error` post's pure part), which `exitIdleMode` and
-# `onCallBegin` return
+# `onCallBegin` return; (#102 item 12, 2026-12-22) with its `statusErrOk`, for `ClientConn.Close`'s caller
 _G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 group C, 2026-12-04,
 fourth) `errConnClosing` holds its `*errorString` (with its message) and `ErrClientConnClosing` a non-nil
 `*status.Error` with a gRPC status, read-only for good; `resolver`'s registry is frozen''')
@@ -6282,14 +6287,14 @@ _G['before']['errConnClosing'] = [
 _G['before']['ErrClientConnClosing'] = [
     'try wp_auto',
     'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing '
-    '⟨%HneCCC, -, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
+    '⟨%HneCCC, #HsokCCC, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
     '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
 _j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrConnClosing', 'ipersist HErrClientConnClosing']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []', '· iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing',
                        'isplitl []',
-                       '· iexists _; iframe HErrClientConnClosing; ipureintro; '
+                       '· iexists _; iframe HErrClientConnClosing HsokCCC; ipureintro; '
                        'exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩']
 
 _GIC = SPECIAL['google_golang_org.grpc.internal']

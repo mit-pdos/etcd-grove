@@ -153,9 +153,9 @@ theorem grpcMethodNRMd_slot {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfac
     grpcMethodNRMd mh srv ics S Spec ⊢ grpcMethodNRMd mh srv ics S' Spec := by
   iintro #Hh
   unfold grpcMethodNRMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HS', #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HS', #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave ⟨HS, HF⟩ := h1 $$ HS'
-  iapply Hh $$ %m %Φ %Ψe %ci %cd %dec %ui [HS HSpec]
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %dec %ui [HS HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hres⟩
@@ -385,11 +385,11 @@ theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (m
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }} := by
   intro Req Rep Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv
-  wp_start as ⟨#Hblank, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hchain, HSpec⟩
+  wp_start as ⟨#Hblank, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, Hdec, #Hchain, HSpec⟩
   wp_auto
   ihave Hb := Hblank $$ %«$r0_ptr» «$r0»
-  ihave #Hdec' := grpcDecOk_ty dec Req m _ hReq $$ Hdec
-  ihave #Hd2 := Hdec' $$ %«$r0_ptr»
+  ihave Hdec' := grpcDecOk_ty dec Req m _ hReq $$ Hdec
+  ihave Hd2 := Hdec' $$ %«$r0_ptr»
   wp_bind (App (Val #dec) _)
   iapply Hd2 $$ Hb
   inext
@@ -533,10 +533,10 @@ theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }} := by
   intro Req Rep Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv
-  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
+  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΦ
   ihave #Hh' := grpcHandlerNRMd_own _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec $$ Hh
   iapply (wp_unaryHandlerOwnNRMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep
-    Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] HΦ
+    Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec Hdec] HΦ
   iframe; iframe #
 
 end proof
