@@ -45,6 +45,18 @@ One entry per defect, newest first, in this format:
   fraction. On formats, on `FileMode`s and on the fractions the spec claims less. In two ways it claims more, which the proof covers: a
   `[]byte` may be lent too, and a lent slice comes back with the same contents (before: some contents). The axiom `fmt.ErrorfStrs.wp_proof` becomes a theorem over Perennial's `fmt.wp_Errorf_bytes`.
 - **Decision.** kind approved, #91 8004250852; texts and rows not yet.
+## 2026-12-23: a range request's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** `RangeRequest.String.spec` and its axiom `RangeRequest.String.implOk`; `EtcdServer.Range.spec`; `v3rpc.kvServer.Range.spec`; `v3rpc.kvRangeOk`; the
+  received form (`recv`) of the wire model `pbRangeRequest`.
+- **Defect.** As the entry below: false of Go on malformed unknown fields, which a slow `Range` formats for its warning.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests (`TestServer`: `EtcdServer.Range` panics).
+- **Change.** One premise more in each: `∃ rc, EtcdPb.rangeReqRoC r rc`. `pbRangeRequest`'s `recv` gives it too, as the other KV requests' models do
+  since landing B1. Eight exported theorems ask it of a caller of `Range`, by their text or through these definitions (all that reach one: `notes/axiom-review/string-unknown-fields-range.md`): `v3rpc.{range_end_to_endM, range_end_to_endNR,
+  range_handler, clientPortTable_ok, client_port_mediated, raftKV_serverM}`, `CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`.
+- **Decision.** The eight theorems: covered by the B1 ruling (coordinator-E, #102 8003457023; #91 7988607820), if each changes by this premise only and
+  no top-level statement moves; the full list, the helper lemma and the three rows approved in #102 8004514291 (the first row at its number on lean `d02ec01eb7a`: 8005335195).
+
 ## 2026-12-23: the transaction's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
 
 - **Specs.** The axiom `txnRequestStringer.String.implOk`; `NewLoggableTxnRequest.spec`; `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`.
@@ -53,8 +65,7 @@ One entry per defect, newest first, in this format:
 - **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests. gRPC's decoder refuses such a request, so no client reaches this.
 - **Change.** One premise more in each: `∃ rc, EtcdPb.txnReqRoC r rc` (`ufWire` at every level). `EtcdServer.Txn` gives it from
   `txnReqFrozen`, which its spec takes since landing B1 (#91); its spec and everything above it are unchanged.
-- **Not in the change.** `RangeRequest.String.implOk` stays false: `EtcdServer.Range`'s spec has no such premise, and adding it changes eight exported
-  theorems (branch `p2-as-strfix/2026-12-22`, awaiting Upamanyu's answer).
+- **Not in the change.** `RangeRequest.String.implOk`: the entry above.
 - **Decision.** Approved by coordinator-E (#102, 8003388412): `txnRequestStringer.String.implOk` 12866005414093814514 -> 11947497170324450542, the only row that
   moves.
 

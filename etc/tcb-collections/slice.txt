@@ -14,7 +14,7 @@
 roots \bv3rpc\.(etcd_model_of_server|etcdReached_of_hdr|etcdState_of_range|etcdState_of_txnRead|revToken_of_put)$
 roots \bclient\.(client_(put|get|delete|txn)_end_to_end|client_get_after_put|etcd_kv_served)$
 roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
-axiom RangeRequest.String.implOk 13693011680883724654
+axiom RangeRequest.String.implOk 7743149533547299360
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17869572215704190961
@@ -24,7 +24,7 @@ axiom pbDeleteRangeRequestT_reg 3385837090526552138
 axiom pbDeleteRangeResponseT_reg 8619083954558821747
 axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 4252572750464588996
-axiom pbRangeRequestT_reg 12617113888110351836
+axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 6329640469136831618
 axiom pbTxnRequestT_reg 17595002064513674215
 axiom pbTxnResponseT_reg 1762389727721305260

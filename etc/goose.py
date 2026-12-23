@@ -863,8 +863,9 @@ PROJECTS = [
             "go.etcd.io/etcd/client/v3/snapshot",
             "go.etcd.io/etcd/etcdutl/v3/snapshot",
             "go.etcd.io/etcd/server/v3/verify",
-            # #102 item 1. KV request conversions in the gRPC proxy.
+            # #102 item 1. KV request conversions and write forwarding in the gRPC proxy.
             "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy/cache",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
             # priority queue, RWMutex
             "go.etcd.io/etcd/client/v3/experimental/recipes",

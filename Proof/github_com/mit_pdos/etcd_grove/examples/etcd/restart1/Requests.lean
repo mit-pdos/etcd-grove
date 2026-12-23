@@ -5,7 +5,8 @@
 - `putRequestIs_alloc`, `rangeRequestIs_alloc`: a request the program allocates
   (`&pb.PutRequest{...}`, `&pb.RangeRequest{...}`) denotes its operation (`txn.putRequestIsU`, its nil
   `unknownFields` included, and what `proto.Marshal` needs, `putReqMarshalOk`: there are none, and it is small;
-  `txn.rangeRequestIs`): its fields made read-only, and a put's size cache in its invariant. (The
+  `txn.rangeRequestIs`, and the frozen message, `EtcdPb.rangeReqRoC`, which its `String()` needs: it has no unknown
+  fields): its fields made read-only, and the size cache in its invariant. (The
   server's requests otherwise arrive decoded by gRPC's model.)
 - `bgCtx_facts`: the context `context.WithTimeout(context.Background(), _)` returns (a child of
   `Background()`, `ctxValueFrom`) carries the library's keys (`context.libCtxOk`) and no span
@@ -15,6 +16,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.client.v3.ReqFrozen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqFrozen
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.context.LibKeys
@@ -97,12 +99,14 @@ theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoSt
 
 /-- **An allocated `*pb.RangeRequest` denotes its range** (see the file header). -/
 theorem rangeRequestIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (k e : GoString)
-    (hk : sint.Z v.Key'.len < 2 ^ 63 - 1) (he : v.RangeEnd' = slice.nil ∨ e ≠ []) :
+    (hk : sint.Z v.Key'.len < 2 ^ 63 - 1) (he : v.RangeEnd' = slice.nil ∨ e ≠ [])
+    (hu : v.unknownFields' = slice.nil) :
     (r ↦ v : IProp GF) ∗ v.Key' ↦*□ k ∗ v.RangeEnd' ↦*□ e ⊢
       |={⊤}=> txn.rangeRequestIs r
         (txn.rangeOpOf k (txn.rangeEndOf v.RangeEnd' e) v.Revision' v.Limit' v.SortOrder'
           v.SortTarget' v.Serializable' v.KeysOnly' v.CountOnly' v.MinModRevision'
-          v.MaxModRevision' v.MinCreateRevision' v.MaxCreateRevision') := by
+          v.MaxModRevision' v.MinCreateRevision' v.MaxCreateRevision') ∗
+        ∃ rc : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r rc := by
   iintro ⟨Hr, #Hk, #He⟩
   icases typedPointsto_not_null_dup r v _ $$ Hr with ⟨Hr, %Hnn⟩
   iStructNamed Hr
@@ -119,7 +123,17 @@ theorem rangeRequestIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (k e : Go
   ipersist MaxModRevision
   ipersist MinCreateRevision
   ipersist MaxCreateRevision
+  rw [hu]
+  imod pbMsg_alloc_nil etcdserverpb.RangeRequest r _ _ ⊤ $$ [$state $sizeCache $unknownFields] with #Hm
   imodintro
+  ihave #Hq : txn.rangeRequestIs r
+        (txn.rangeOpOf k (txn.rangeEndOf v.RangeEnd' e) v.Revision' v.Limit' v.SortOrder'
+          v.SortTarget' v.Serializable' v.KeysOnly' v.CountOnly' v.MinModRevision'
+          v.MaxModRevision' v.MinCreateRevision' v.MaxCreateRevision') $$ []
+  rotate_left
+  · iframe Hq
+    iapply rangeReqRoC_of_is
+    iframe Hq Hm
   iunfold txn.rangeRequestIs
   isplitr; · ipureintro; exact Hnn
   iexists v.Key', v.RangeEnd', k, e, v.Revision', v.Limit', v.SortOrder', v.SortTarget',
