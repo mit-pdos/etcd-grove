@@ -22,7 +22,7 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 4019913452642297271
+axiom EtcdServer.leaseTimeToLive.implOk 621944775641141123
 axiom RangeRequest.String.implOk 8207773531709814608
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom context.WithValue.wp_core 8582682164233571869
@@ -45,7 +45,7 @@ axiom pbAuthEnableRequestT_reg 1858371192864631156
 axiom pbAuthEnableResponseT_reg 4002275107966264174
 axiom pbAuthRoleAddRequestT_reg 6722443363301218155
 axiom pbAuthRoleAddResponseT_reg 5206969451912089902
-axiom pbAuthRoleGrantPermissionRequestT_reg 1072468119408650469
+axiom pbAuthRoleGrantPermissionRequestT_reg 9560870250031906457
 axiom pbAuthRoleGrantPermissionResponseT_reg 10705283729944551849
 axiom pbAuthUserAddRequestT_reg 4696635999494044801
 axiom pbAuthUserAddResponseT_reg 17165033598435268061
@@ -197,8 +197,6 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque bcrypt.rawHash
 opaque context.madeCancelCtxRaw
 opaque grpcCliPI

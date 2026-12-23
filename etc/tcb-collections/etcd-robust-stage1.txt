@@ -13,9 +13,9 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom AlarmMember.String.implOk 246140150045403955
-axiom EtcdServer.leaseTimeToLive.implOk 4019913452642297271
-axiom EtcdServer.monitorClusterVersions.implOk 17302832843825262553
-axiom EtcdServer.monitorStorageVersion.implOk 13605010476483215343
+axiom EtcdServer.leaseTimeToLive.implOk 621944775641141123
+axiom EtcdServer.monitorClusterVersions.implOk 11713002477772931309
+axiom EtcdServer.monitorStorageVersion.implOk 15061598466602315871
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -41,7 +41,7 @@ axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom RangeRequest.String.implOk 8207773531709814608
-axiom auth.authStore.AuthInfoFromTLS.implOk 10553460667806718641
+axiom auth.authStore.AuthInfoFromTLS.implOk 16835450965523881533
 axiom auth.newTokenProviderJWT.implOk 13834129908052333327
 axiom auth.redactToken.implOk 4393880463630528189
 axiom auth.tokenSimple.genTokenPrefix.implOk 9288236325517590625
@@ -122,7 +122,7 @@ axiom pbAuthRoleDeleteRequestT_reg 8764950357999496684
 axiom pbAuthRoleDeleteResponseT_reg 13066120531687215219
 axiom pbAuthRoleGetRequestT_reg 8590778317855707433
 axiom pbAuthRoleGetResponseT_reg 15181300809451528691
-axiom pbAuthRoleGrantPermissionRequestT_reg 1072468119408650469
+axiom pbAuthRoleGrantPermissionRequestT_reg 9560870250031906457
 axiom pbAuthRoleGrantPermissionResponseT_reg 10705283729944551849
 axiom pbAuthRoleListRequestT_reg 15541618462767585738
 axiom pbAuthRoleListResponseT_reg 11596583302889925552
@@ -183,11 +183,7 @@ axiom prometheus.NewHistogramVec.implOk 831693133099350847
 axiom prometheus.histogram.Observe.implOk 11053790657033001837
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom proto.Marshal.wp_proof 12795628452534587706
-axiom proto.MarshalRole.wp_proof 7970636429014190863
-axiom proto.MarshalUser.wp_proof 14439187906636291974
 axiom proto.Unmarshal.wp_proof 2647376851841538971
-axiom proto.UnmarshalRole.wp_proof 14751171816842666516
-axiom proto.UnmarshalUser.wp_proof 2208847117055368097
 axiom rafthttp.addPeerToProber.implOk 11703526517927697407
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom raftpb.ConfState.String.implOk 15674548523563661114
@@ -204,8 +200,8 @@ axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 8129011444739722674
-axiom txn.WarnOfExpensiveRequest.implOk 16214032695003281374
-axiom txn.WarnOfFailedRequest.implOk 685863746565926796
+axiom txn.WarnOfExpensiveRequest.implOk 12233826142060811013
+axiom txn.WarnOfFailedRequest.implOk 12723754340987764275
 axiom txnRequestStringer.String.implOk 8736017491912396199
 axiom types.NewURLs.implOk 8762101664285236871
 axiom v3rpc.codec_proto 131079199783827209
@@ -347,8 +343,6 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque backend.readerStreams
 opaque bcrypt.rawHash
 opaque context.madeCancelCtxRaw

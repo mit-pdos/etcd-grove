@@ -135,8 +135,6 @@ opaque Perennial.syscall.Faccessat.impl
 opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque http.httpCliP
 opaque http.httpSrvP
 opaque mvcc.kvEncode

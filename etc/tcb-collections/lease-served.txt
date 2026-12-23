@@ -166,8 +166,6 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

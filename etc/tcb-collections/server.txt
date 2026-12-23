@@ -25,12 +25,12 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom AlarmMember.String.implOk 246140150045403955
-axiom EtcdServer.leaseTimeToLive.implOk 4019913452642297271
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 1602631883279349015
-axiom EtcdServer.monitorClusterVersions.implOk 17302832843825262553
-axiom EtcdServer.monitorStorageVersion.implOk 13605010476483215343
+axiom EtcdServer.leaseTimeToLive.implOk 621944775641141123
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 13036174140850539135
+axiom EtcdServer.monitorClusterVersions.implOk 11713002477772931309
+axiom EtcdServer.monitorStorageVersion.implOk 15061598466602315871
 axiom RangeRequest.String.implOk 8207773531709814608
-axiom auth.authStore.AuthInfoFromTLS.implOk 10553460667806718641
+axiom auth.authStore.AuthInfoFromTLS.implOk 16835450965523881533
 axiom auth.newTokenProviderJWT.implOk 13834129908052333327
 axiom auth.redactToken.implOk 4393880463630528189
 axiom auth.tokenSimple.genTokenPrefix.implOk 9288236325517590625
@@ -86,11 +86,7 @@ axiom prometheus.GaugeVec.WithLabelValues.implOk 5465725833408397411
 axiom prometheus.HistogramVec.WithLabelValues.implOk 3837808699195105966
 axiom prometheus.histogram.Observe.implOk 11053790657033001837
 axiom proto.Marshal.wp_proof 12795628452534587706
-axiom proto.MarshalRole.wp_proof 7970636429014190863
-axiom proto.MarshalUser.wp_proof 14439187906636291974
 axiom proto.Unmarshal.wp_proof 2647376851841538971
-axiom proto.UnmarshalRole.wp_proof 14751171816842666516
-axiom proto.UnmarshalUser.wp_proof 2208847117055368097
 axiom rafthttp.addPeerToProber.implOk 11703526517927697407
 axiom rafthttp.netErrNotRemoved_okP 9964040272326881842
 axiom raftpb.ConfState.String.implOk 15674548523563661114
@@ -104,8 +100,8 @@ axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 8129011444739722674
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 16214032695003281374
-axiom txn.WarnOfFailedRequest.implOk 685863746565926796
+axiom txn.WarnOfExpensiveRequest.implOk 12233826142060811013
+axiom txn.WarnOfFailedRequest.implOk 12723754340987764275
 axiom txnRequestStringer.String.implOk 8736017491912396199
 axiom types.NewURLs.implOk 8762101664285236871
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
@@ -228,8 +224,6 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque backend.readerStreams
 opaque bcrypt.rawHash
 opaque context.madeCancelCtxRaw

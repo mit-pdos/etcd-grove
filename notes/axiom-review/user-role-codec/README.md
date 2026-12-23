@@ -1,7 +1,7 @@
 # `authpb.User` and `authpb.Role`: four codec axioms proved, with a bound on stored records (#91, landing B2)
 
 **Status 2026-12-23: approved, landed with `p2-b2/2026-12-23`.** coordinator-E approved the changes in kind (#91 7992659175), the seven
-cached-size lines (7993879213), and the statements and rows (7997187312). It closes the gap `../marshalirr-size/` left: `proto.MarshalUser` and `proto.MarshalRole` promised a return with no
+cached-size lines (7993879213), and the statements and rows (7997187312; the fingerprints on the landing base, 7998329733). It closes the gap `../marshalirr-size/` left: `proto.MarshalUser` and `proto.MarshalRole` promised a return with no
 premise on the size, and Go's `Marshal` panics from 2^48 bytes on (Go test `examples/axiomcx/marshaluserbig`).
 
 ## 1. What is proved
@@ -34,7 +34,7 @@ Its text is the same. It reaches `authBucketsAre` in two places:
 
 Measured on B2 merged with lean `2c9e496a2e3`, and again on d4-resolverbuild-model `7047b6e7216` (81965 jobs each): the same rows, reaching the same
 definitions of B2, and the same walk. Eight fingerprints differ between the two, only through 15 definitions of the grpc model's translation that d4's
-branch regenerated ([rows-rebase.txt](rows-rebase.txt)). Fingerprints and the changed definitions each row reaches: [rows.txt](rows.txt); every changed
+branch regenerated ([rows-rebase.txt](rows-rebase.txt)). The baseline and 20 collections record them. Fingerprints and the changed definitions each row reaches: [rows.txt](rows.txt); every changed
 statement: [statements.md](statements.md). The directions are read from the statements, not proved.
 
 - **Gone: 4 axioms**, now theorems (section 1), **and 2 opaques**, `auth.userEncode` and `auth.roleEncode`, now definitions. **New: none.**
