@@ -115,7 +115,6 @@ axiom corev1.Resource.implOk 2417886620718223606
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
-axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
 axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
@@ -307,7 +306,7 @@ axiom snap.NewMessage.implOk 1670551392025689941
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 7515816131988535067
 axiom snap.Snapshotter.SaveDBFrom.implOk 2843780110358453859
 axiom storage.NewBackendQuota.wp_proof 16905521351038662250
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 9686169435557514082
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 3588932718687572277
 axiom streamKeyFromCtx.implOk 3319114723799509777
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
@@ -349,7 +348,6 @@ opaque Perennial.encoding.gob.init.«1».impl
 opaque Perennial.encoding.gob.init.«2».impl
 opaque Perennial.encoding.gob.wireBytes
 opaque Perennial.encoding.gob.wireFits
-opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl

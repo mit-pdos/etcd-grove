@@ -57,7 +57,6 @@ axiom context.WithCancelValCtx.wp_core 17732724871857256374
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
-axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
@@ -217,7 +216,7 @@ axiom snap.NewMessage.implOk 1670551392025689941
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 7515816131988535067
 axiom snap.Snapshotter.SaveDBFrom.implOk 2843780110358453859
 axiom storage.NewBackendQuota.wp_proof 16905521351038662250
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 9686169435557514082
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 3588932718687572277
 axiom streamKeyFromCtx.implOk 3319114723799509777
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
@@ -243,7 +242,6 @@ axiom wait.Jitter.implOk 12862567208245482866
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
-opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.google.go_cmp.cmp.Diff.impl
