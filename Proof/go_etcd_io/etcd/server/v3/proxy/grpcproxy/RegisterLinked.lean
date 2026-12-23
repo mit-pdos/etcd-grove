@@ -3,11 +3,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvGrpcStart
-public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RegisterKVServer
-public import Proof.google_golang_org.grpc.Server__RegisterService
-public import Proof.google_golang_org.grpc.Server__register
-public import Proof.google_golang_org.grpc.Server__printf
-public import Proof.google_golang_org.grpc.Server__wrapUnaryHandler
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.Link
 
 @[expose] public section
 noncomputable section
@@ -39,10 +35,6 @@ theorem kvProxy_noTestEmbedded :
     go.typeSetContains (go.GoType.PointerType kvProxy.ty) testEmbeddedIface = false := by
   unfold testEmbeddedIface
   go_type_set
-
-private theorem registerKV : etcdserverpb.RegisterKVServer.spec (GF := GF) :=
-  etcdserverpb.RegisterKVServer.wp_proof (grpc.Server.RegisterService.wp_proof
-    (grpc.Server.register.wp_proof grpc.Server.printf.wp_proof grpc.Server.wrapUnaryHandler.wp_proof))
 
 /-- On a server under construction, registration appends exactly the KV
 descriptor's methods and stream. It leaves earlier registrations intact. -/

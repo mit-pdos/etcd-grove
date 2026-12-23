@@ -43,6 +43,12 @@ public import Proof.go_etcd_io.etcd.client.v3.DoTxn
 public import Proof.go_etcd_io.etcd.client.v3.FromCompare
 public import Proof.go_etcd_io.etcd.client.v3.OpTxn
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RegisterKVServer
+public import Proof.google_golang_org.grpc.Server__RegisterService
+public import Proof.google_golang_org.grpc.Server__register
+public import Proof.google_golang_org.grpc.Server__printf
+public import Proof.google_golang_org.grpc.Server__wrapUnaryHandler
+
 @[expose] public section
 namespace Perennial.EtcdGrove.grpcproxy
 open Iris Iris.BI Iris.ProofMode EtcdPb
@@ -57,6 +63,11 @@ theorem wp_DelRequestToOp : DelRequestToOp.spec (GF := GF) (hG := hG) :=
 theorem wp_PutRequestToOp : PutRequestToOp.spec (GF := GF) (hG := hG) :=
   PutRequestToOp.wp_proof WithLease.wp_proof WithIgnoreValue.wp_proof WithIgnoreLease.wp_proof
     WithPrevKV.wp_proof client.v3.wp_OpPut
+
+open go_etcd_io.etcd.api.v3 in
+theorem registerKV : etcdserverpb.RegisterKVServer.spec (GF := GF) :=
+  etcdserverpb.RegisterKVServer.wp_proof (grpc.Server.RegisterService.wp_proof
+    (grpc.Server.register.wp_proof grpc.Server.printf.wp_proof grpc.Server.wrapUnaryHandler.wp_proof))
 
 theorem wp_NewKvProxy : NewKvProxy.spec (GF := GF) (hG := hG) :=
   NewKvProxy.wp_proof
