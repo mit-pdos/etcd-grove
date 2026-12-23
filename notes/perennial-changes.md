@@ -5814,7 +5814,9 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `append_ = true`, and `small`) and `AppendBool` (two `append`s): small. `AppendFloat` is `genericFtoa`
   (Ryu, `%e`/`%f`/`%g` formatting, the decimal fallback): large; a spec "appends some bytes" over a model of
   it, or its translation, reviewed on its own.
-- **Status.** Open.
+- **Status.** Resolved. `Event.Bool` uses Perennial's `AppendBool` spec; since the pin `1d74e75ce` (2026-12-23,
+  Perennial #767), `Event.Int` and `Event.Uint32` use its `AppendInt`/`AppendUint` specs (base 10; the local copies
+  are gone). Perennial has an `AppendFloat` spec too (`Perennial/Spec/strconv/AppendFloat.lean`).
 
 ## `io.isInit` hides `io.Discard`'s value (2026-11-26, dsv-retire-3, #49 step 3)
 
