@@ -42,7 +42,7 @@ theorem conn.Close.wp_proof : conn.Close.spec (GF := GF) (hG := hG) := by
   iStructNamed Ht2
   iStructNamed Hv
   wp_auto
-  wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
+  wp_apply conn.wp_ok _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply wp_fd_Close fd cn s a _ _ _ Q $$ Hfd Hat HAU as %res %e HQ #He
