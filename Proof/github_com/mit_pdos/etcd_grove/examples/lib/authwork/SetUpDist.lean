@@ -176,7 +176,7 @@ theorem SetUp.wp_proof_dist
           ((show ∀ k ∈ setupKeys, k.length ≤ 2 ^ 28 by decide) _ hk) (by decide) (by decide)
       (try wp_auto)
       wp_apply Hcancel
-      icases Hout' with (⟨%Herr, -⟩ | %Herr)
+      icases Hout' with (⟨%Herr, -⟩ | ⟨%Herr, -⟩)
       · subst Herr
         (try wp_auto)
         wp_for_post

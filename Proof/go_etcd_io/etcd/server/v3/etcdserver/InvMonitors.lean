@@ -158,14 +158,6 @@ def srvAttrsRO (s : Loc) : IProp GF :=
 instance srvAttrsRO_persistent (s : Loc) : Persistent (srvAttrsRO (GF := GF) s) := by
   unfold srvAttrsRO; infer_instance
 
-/-- **`publishV3`'s resources** (2026-10-23; prove-ps2-srvgoroutines, 2026-11-24, with its body): the right
-to close `s.readych` (`srvReadyCh`), the server's attributes (`srvAttrsRO`), and the reader slots its
-proposals take (`raftRequest`'s, given back by each: one of `leadTimeMu` with one of the transport,
-`srvLeadTimeReader`, and the auth store's reader resource `E.RD`), which `NewServer` carves from the
-stocks it leaves after the revocation's pool. -/
-def srvPublishRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(srvReadyCh s ∗ srvAttrsRO s ∗ srvLeadTimeReader s ∗ E.RD)
-
 /-- **`leasePrimaryLoop`'s slots** (lease timing S5 stage B, 2026-12-07; ledger "`srvReadyCloser`,
 `srvStarted`: the lease-primary loop's slots"): one of `leadTimeMu`'s with one of the transport's
 (`srvLeadTimeReader`), the auth store's reader resource `E.RD` and one of `lgMu`'s, which the loop holds
@@ -174,7 +166,8 @@ def srvLeaseLoopRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvLeadTimeReader s ∗ E.RD ∗ srvLgReader s)
 
 /-- **What `NewServer` hands `Start` for its goroutines' slots** (2026-10-23; lease timing S5 stage B,
-2026-12-07: with `leasePrimaryLoop`'s): `publishV3`'s (`srvPublishRes`, flattened, the channel first) and
+2026-12-07: with `leasePrimaryLoop`'s): `publishV3`'s (`srvReadyCh`, from which `Start` makes `srvPublishRes`, `srvAttrsRO` and the
+reader slots its proposals take, one of `leadTimeMu` with one of the transport and the auth store's `E.RD`) and
 `leasePrimaryLoop`'s (`srvLeaseLoopRes`). -/
 def srvReadyCloser (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvReadyCh s ∗ srvAttrsRO s ∗ srvLeadTimeReader s ∗ E.RD ∗ srvLeaseLoopRes s E)

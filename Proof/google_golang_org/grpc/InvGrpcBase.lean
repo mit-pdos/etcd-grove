@@ -110,8 +110,11 @@ structure ProtoMsg (GF : BundledGFunctors) where
   /-- The model of the message's wire content. -/
   M : Type
   /-- **The message's stored form** (phase 7 S2's interface, O3, 2026-11-23: moved here from
-  `ProtoMsgT`, unchanged): the tree of values (`Store.lean`) that `storeInto ty l` writes for a `*T`
-  holding `m`. With `ty` and `M` it is the message's wire part (`ProtoMsg.wire`, no heap). -/
+  `ProtoMsgT`, unchanged): a tree of values (`Store.lean`), which `storeInto ty l` writes, with the
+  fields of a `*T` that the model describes, at `m`. A real `*T` holding `m` may carry other fields: the
+  trees of etcd's six auth replies leave out the `Header` the server sends (`etc/pbtree-known.txt` lists
+  the trees that leave fields out, `notes/axiom-review/wire-trees-trace.md`), so a law that decoding
+  writes exactly this tree would be false of them. With `ty` and `M` it is the message's wire part (`ProtoMsg.wire`, no heap). -/
   tree : M → VTree
   /-- **The model is countable** (phase 7, SW1, 2026-11-24, `notes/phase7-endstate.md` §1.2): a
   call's queues are ghost lists of models (`ProtoWire.cnt`). Filled by instance resolution at the

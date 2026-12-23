@@ -212,7 +212,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         memberBuiltLK K s ρ E₀ lg γn id N sv m γl ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl }} := by
+    {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl ∗ srvReadyBoot s ρ }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, #Hwb, Hsb, Hserve,
@@ -239,7 +239,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   subst Hideq
   -- (#85 S3: an update after `Start` returns, to build the run pool)
   iapply wp_fupd
-  wp_apply h' $$ [Hoff Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+  wp_apply h' $$ [Hoff Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, ⟨#Hlb, #Hrboot⟩, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
@@ -260,6 +260,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
       iexact Hright
   imodintro
   iapply HΦ
+  iframe Hrboot
   iunfold memberUpLK
   iexists E, cfg, γw
   isplitr

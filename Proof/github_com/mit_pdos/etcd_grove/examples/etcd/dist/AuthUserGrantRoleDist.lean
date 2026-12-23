@@ -42,7 +42,7 @@ theorem Auth_UserGrantRole_dist.wp_proof (wp_UserGrantRoleO : Auth_UserGrantRole
     as %resp %err ⟨Hlt, Hr⟩
   · iframe Hlt Hac Hom Hctx Hce HL0
     (try (isplitr; ipureintro; exact Hp))
-    ileft
+    iapply histAu1_of_histAu
     iexact Hau
   iapply HΦ
   iframe Hlt
