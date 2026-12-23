@@ -66309,6 +66309,62 @@ without reaching the handler's success path.
   `etc/send-check.py`.
 - **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.
 
+### 2026-12-23, #102 item 1, proxy transaction conversion
+
+The three proxy converters used the server apply predicates. Those ask for
+a put size-cache invariant, a key length bound and a nil or nonempty range
+end. The proxy reads the request fields and uses the length of the range
+end. It neither sizes the put nor examines the slice pointer. Use the
+existing client field views `putReqAt`, `rangeReqAt` and `deleteReqAt` so
+a frozen protobuf request supplies exactly the inputs the converters need.
+These are local proved specs. The client and server specs are unchanged.
+
+The proxy visits both branches recursively and calls `FromCompare` before
+`OpTxn` clones the comparisons again. Use `compareFrozenAt` for this
+first clone and `opTAtC false` for the result. The induction index counts
+available levels of nested transactions. It imposes no fixed depth limit.
+
+The linked result `wp_TxnRequestToOp_frozen` uses the decoder's depth and
+requires a populated oneof and a valid comparison with no unknown fields
+at each occurrence. The field views use the same later credits as the
+client's transaction model. `wp_TxnRequestToOp_do` additionally supplies
+`opFullAt` and `client.opTxnIs` for the current-revision fragment with
+canonical sort orders and supported ignore flags. The caller still owes
+the commit update and the client connection.
+
+### 2026-12-23, #102 item 2, the measured snapshot pipe
+
+A reader can stop at the advertised size before the final Write returns.
+Waiting for a clean EOF to certify the bytes would miss this case. Use
+`io.PipeExact` to prove the reader's prefix guarantee at each copy, before
+the acknowledgement. The writer lends the slice over wrCh and gets it
+back over rdCh. A reader that calls Size deposits its open share before
+reading or closing. The first acknowledgement or observation of done
+lets the writer take that share once. The writer needs it to close the
+snapshot before closing the pipe.
+
+The linked constructor, read, write and close proofs use Go's translated
+pipe bodies. They leave the older general-purpose pipe specification
+unchanged. `backend.SnapshotPipe` connects them to Size, WriteTo and
+ReadFull. The buffer premise is at most 32 KiB, matching the constant
+in maintenance.go. A short transfer or an early close need not deliver
+an image. The guarantee is conditional on the bytes reaching the measured
+size, even if the writer later reports an error.
+
+### 2026-12-23, #102 item 4, constructing Lock and Election services
+
+The new specs for `NewLockServer` and `NewElectionServer` keep the client
+address in the returned interface. The proofs dispatch Lock, Unlock,
+Campaign, Resign, Leader and Proclaim through those interfaces with the
+existing method preconditions. Both services use the same client fields.
+
+Given the lease contract, `electionClientOk_of_new` obtains the context,
+logger and concrete KV and Watcher addresses from the network client's
+constructor result. It leaves the caller to prove the KV, transaction,
+delete and range watch contracts for every prefix on those objects.
+The service constructors alone do not establish these contracts.
+The session and authentication requirements stay unchanged.
+
 ### 2026-12-22, `grpc.ClientConn.NewStream` and `Invoke` cover connections on which grpc panics
 
 - **Spec and defect.** The connection predicate `grpcConnCore` (`Proof/google_golang_org/grpc/InvDial.lean`), a premise of both
@@ -66322,3 +66378,163 @@ without reaching the handler's success path.
   two sizes; that function is translated and its spec proved. Both axioms claim less. No client's spec changes, and no program of
   this repository or etcd at `7231ab3594c` sets either size, outside the counterexamples.
 - **Decision.** Asked for by the lead of the d4 work, 2026-12-22. The two rows wait for coordinator E.
+
+### 2026-12-23, #102 item 4, method contracts for the network client
+
+A caller of one Lock or Election method need only supply the operations
+that method can issue. The proofs in dist/client now instantiate all six
+unary calls through the returned service interfaces on a direct network
+client with authentication off. Lock and Campaign take the lease, KV
+and watch contracts for their own prefix. The acquisition evidence
+allows the key to change during a wait. Leader uses a session and a
+read of the oldest key. Unlock proves the key absent at the returned
+revision, including when the delete did nothing. Proclaim and Resign
+use the named leader's creation revision. With a leader key they require
+a nonempty name, and give the state guarantee for keys under that name.
+
+Unlock and Resign accept a revision the caller has already observed.
+Their successful in-prefix results carry that lower bound through to the
+header. The next linearizable point read can find a new key at the same
+name, but cannot return the old creation if its revision was at or below
+that bound. For the positive check after acquisition, a successful point read
+returns one record with the same creation revision if no deletion of that
+key occurred in between. Puts may freely change its value or lease.
+A stale Resign transaction leaves the state untouched if the key exists
+with a newer creation revision when it runs.
+
+The constructors and original specifications stay available. These
+proofs do not cover a service constructed on the embedded client's
+in-process adapters, or a gRPC registration for the service.
+
+### 2026-12-23, #102 items 1 and 2, decoding and snapshot chunks
+
+A registered transaction request hides information the proxy needs.
+The new proof follows a client encoding through proto.Unmarshal and
+keeps the concrete decoded content, including the comparison unknown
+fields and a put's PrevKv. A handler using the registered gRPC receive
+predicate still needs a connection to those bytes.
+
+ReadStorageVersion takes the read lock, reads the optional version and
+returns the token on deferred unlock. The read precedes Snapshot so it
+does not date the image. The snapshot response header keeps revision
+zero. After fillWithoutRevision the chunk owns the response and shares
+its immutable buffer with the checksum writer. For valid UTF-8 versions
+and messages within the size bound, protobuf encoding and decoding
+preserve the chunk, including its remaining byte count. This covers
+message construction and wire content. Stream delivery and restore
+remain open.
+
+### 2026-12-23, #102 item 3, sharing the recipes' network history
+
+The recipes need events tied to individual revisions. A history that only
+constrains the names of puts still permits a put and delete of the same
+key in one revision. In `recipeLog` each batch changes at most one record
+or consists entirely of deletions. Log well-formedness then rules out
+duplicate keys within a revision. This allows revocation of a lease with
+several attached keys. The recipe transactions, range deletes, lease
+operations and the lock and election transactions all preserve the rule.
+The original lock and election adapters remain available with their
+fencing premise. The new adapters take preservation for the operations
+they actually issue.
+
+The network constructors use a direct client with authentication off.
+Queue operations accept an initial cursor of zero. Enqueue returns a
+revision token. Dequeue records the observed state and the revision of
+the successful claim. A claim at the next revision has minimum
+modification revision in that state. For two enqueues and two successful
+claims, at most four changes under the queue prefix through the second
+claim imply both returned values in order. The analogous bound for the
+first claim is three. These counts include every change within a batch
+and ignore changes outside the prefix.
+
+The Barrier proof rules out the old barrier after Wait. If all puts under
+the prefix through the later read share the original Hold's key and
+revision, that read is empty. A successful RLock leaves a nonempty reader
+prefix through a later read if the reader key was never deleted in that
+interval. A writer taking the lock after that reader sees an empty reader
+prefix on the next read if there were no new reader puts through that read.
+The caller still has to establish these history conditions. The session
+proof covers context and TTL. Session.Close remains open. These are
+library results. They do not run or change a workload.
+
+### 2026-12-23, #102 item 2, snapshot transfer and restore
+
+The data frame that finishes a database and the checksum frame both report
+zero remaining bytes. SnapshotTransferLinked tracks the measured stream
+through each read and send. The checksum follows the loop exit. The complete
+file has 32 extra bytes and truncation leaves exactly the bbolt image.
+The digest is a parameter with 32-byte output.
+
+SnapshotCodecLinked retains both unknown-field lists. It proves the codec
+and uses the existing stream contracts conditionally. The current wire tree
+omits those fields. No registration or tree store is assumed for this method.
+SnapshotDeliveryLinked uses the stream's lower bound and receive token to
+identify the prefix before each response. The client allocates the pipe before
+the first receive, so this link uses a fixed byte bound. A nil save appends
+the blob exactly. A failed save can have transferred the entire blob.
+Closing passes the original error to CloseWithError. The pipe contract does
+not force a racing reader to observe that particular error.
+
+SnapshotRestoreLinked proves truncation of an exact copy and the bbolt
+open precondition given the time receipt and mapping bound. The source
+comparison needs a separate copy without the checksum because fileHoldsM
+requires whole pages. The restore model covers membership and index changes
+without a revision bump. SnapshotHistoryLinked uses Tx.Bucket and
+Bucket.ForEach with a visitor that appends one entry per successful call.
+Both successful reads return the same ordered Key bucket, including
+tombstones. The full server and client loops, checksum computation, file
+copy, membership visitor and restore body still need proofs. In particular
+the current backend UnsafeForEach contract requires unchanged writer state
+from the visitor, while membership trimming deletes visited keys.
+No workload, trusted specification or registration changed.
+
+### 2026-12-23, #102 item 2, restoring the copied bytes
+
+SnapshotCopyLinked proves the file operations in copyAndVerifyDB under
+the existing filesystem contracts. The source fits the modeled ext4 seek
+limit. Seeking back 32 bytes from the end reaches the trailer. One Read
+may return a prefix even with a nil error. The proof records the prefix
+and the untouched zero suffix because etcdutl ignores the count. Rewinding
+uses the existing SeekStart rule at offset zero.
+
+The destination name must be absent. O_RDWR | O_CREATE with mode 0600 then
+gives an empty file at offset zero. A failed open may still create a file.
+The plain and locked source paths through io.Copy share the same File.WriteTo
+proof. Successful copying of the rewound source gives the entire image,
+including the checksum. The following SeekEnd supplies the signed offset
+for SnapshotRestoreLinked's Truncate and selects the checksum branch.
+
+These are library proofs. The directory setup, checksum calculation and
+comparison, membership trim and enclosing restore body remain open.
+No workload, trust base or translation changed.
+
+### 2026-12-23, #102 item 2, sending the measured snapshot
+
+The two schema storage version readers now let their caller retain
+the result of a successful parse across RUnlock. The existing contracts
+are corollaries. SnapshotVersionLinked proves that the empty fallback and
+the rendered version are valid UTF-8 and fit in a snapshot frame. The
+version read can precede a database change.
+
+SnapshotSendLinked proves both srv.Send calls using the gRPC send token.
+The server provides delivery evidence before sending, so a racing client
+may consume the frame right away. Only the separate checksum frame proves
+the restore condition. If Send fails, the actual queue can still include
+the frame. In that case the proof retains its evidence along with the
+error facts needed for togRPCError. The digest function is a parameter.
+
+The enclosing method, concrete hash operations, registration and the
+workload are separate. No trusted declaration changed.
+
+### 2026-12-23, #102 item 2, the snapshot reader
+
+PipeReadLeafLinked gives the reader the concrete pointer and Error
+method for the pipe's default errors. The writer retains its prior
+contract. SnapshotPipeLinked carries the reader facts across Size and
+ReadFull. A short read can replace EOF with ErrUnexpectedEOF, so the
+proof obtains that error's concrete value from the io package.
+
+SnapshotErrorsLinked derives the two pointer comparisons used by
+Maintenance.Snapshot and the input to togRPCError on a read failure.
+The contract still allows short reads. No statement about eventual
+progress of either goroutine, registration or trusted change is needed.

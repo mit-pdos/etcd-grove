@@ -22,7 +22,7 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 6222373016679647046
+axiom EtcdServer.leaseTimeToLive.implOk 15675162891098717355
 axiom RangeRequest.String.implOk 8341465480305683749
 axiom bcrypt.GenerateFromPassword.implOk 10706046996366415799
 axiom context.WithValue.wp_core 8582682164233571869
@@ -63,14 +63,14 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 1979199369621775706
+axiom storage.NewBackendQuota.wp_proof 12519071338898812931
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom txnRequestStringer.String.implOk 2651989279566411066
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 12082865847724202582
+axiom v3rpc.logUnaryRequestStats.implOk 9488060617253642355
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

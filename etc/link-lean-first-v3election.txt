@@ -24,3 +24,4 @@ electionServer__Campaign: electionServer__session NewElection Election__Campaign
 electionServer__Proclaim: electionServer__session ResumeElection Election__Proclaim Election__Header
 electionServer__Resign: electionServer__session ResumeElection Election__Resign Election__Header
 electionServer__Leader: electionServer__session NewElection Election__Leader
+NewElectionServer:

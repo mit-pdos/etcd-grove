@@ -58,8 +58,8 @@ theorem contender_any (γ : KMNames) (pfx : GoString) (lo : w64) (t : TxnModel)
   iexists h, (runTxn r s t).1
   iframe Hh Hok
 
-theorem isContenderTxnKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
-    (P : GoString → Prop) (hW : γ.W = onePutLog P) (hl : γ.kv.lm = .revocable)
+theorem isContenderTxnKV_of_km_preserving [HasExt reflectExt] (api : Loc) (γ : KMNames)
+    (hkeep : ContenderWrites γ) (hl : γ.kv.lm = .revocable)
     (pfx : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
       isKvL api γ.kv none false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗ ctxErrClientAll ⊢
@@ -102,7 +102,7 @@ theorem isContenderTxnKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
     obtain ⟨hu, hsz, ht⟩ := hu
     obtain ⟨hro, hL⟩ := contender_leased _ ht
     iapply (kv_txn_commit_km_mode api tp addr γ ci cd b lo pfx (contender_plain _ ht)
-      hu (contender_gets _ ht) hsz (fun _ => contenderTxn_keep γ P hW _ ht)) $$ [Hlt Hb]
+      hu (contender_gets _ ht) hsz (fun _ => hkeep.txn _ ht)) $$ [Hlt Hb]
     · iframe Pc Hlt Hb Htk Hkv Hinv H1 Hlo
       unfold kmCommitMode
       iright
@@ -120,7 +120,7 @@ theorem isContenderTxnKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
   obtain ⟨hro, hL⟩ := contender_leased _ ht
   iapply (kv_txn_commit_km_mode api tp addr γ ci cd b (W64 0) [] (contender_plain _ ht)
     (contender_under_all _ ht) (contender_gets _ ht) hsz
-    (fun _ => contenderTxn_keep γ P hW _ ht)) $$ [Hlt Hb]
+    (fun _ => hkeep.txn _ ht)) $$ [Hlt Hb]
   · iframe Pc Hlt Hb Htk Hkv Hinv H1
     isplitl []
     · unfold etcdReached
@@ -137,5 +137,13 @@ theorem isContenderTxnKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
   iapply HΨ
   iframe Hlt
   iapply contender_any γ [] (W64 0) b.model resp err $$ Hres
+
+theorem isContenderTxnKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
+    (P : GoString → Prop) (hW : γ.W = onePutLog P) (hl : γ.kv.lm = .revocable)
+    (pfx : GoString) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
+      isKvL api γ.kv none false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗ ctxErrClientAll ⊢
+      isContenderTxnKV (EM := etcdModelOfKV γ) (kvIfaceOf api) pfx :=
+  isContenderTxnKV_of_km_preserving api γ (ContenderWrites.of_fence γ P hW) hl pfx
 
 end Perennial.EtcdGrove.etcd_dist_client

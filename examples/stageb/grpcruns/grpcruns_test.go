@@ -1,7 +1,7 @@
 // Package grpcruns checks, in Go, the claims of stage B's Scope (grpc's handler runs on real
 // forks; /shared/tmp/stageB/scope-r5.md, §7 "Go test plan", and §2.2 "The trusted Serve model and
-// its leaves") about grpc-go v1.84.0 and etcd's v3rpc server (the fork upamanyus/etcd at the
-// examples' pin, a4d2bb1720b9). Each TestT<n> supports the claim of the Scope's row T<n>; its
+// its leaves") about grpc-go v1.84.0 and etcd's v3rpc server (the fork upamanyus/etcd pinned by
+// examples/go.mod). Each TestT<n> supports the claim of the Scope's row T<n>; its
 // comment says which part of the trusted Serve model (Serve's loop, acceptRun, acceptRunConns,
 // respond, finishStream, the pair) it backs, and cites grpc's source
 // (/root/go/pkg/mod/google.golang.org/grpc@v1.84.0/) by file:line.
@@ -25,6 +25,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io"
 	"io/fs"
 	"math"
@@ -762,14 +763,14 @@ func TestT5bOpenConnsServedAfterListenerFailure(t *testing.T) {
 
 // =============================================================================================
 // T6. Scope §7 T6 ("HTTP/2 only"; §2.2: the model is of Serve(lis), grpc's own HTTP/2 transport,
-// not ServeHTTP): the examples serve grpc only through gs.Serve(l). The test scans the Go sources
-// of this module (examples/, nested modules excluded, test files excluded: the verified programs)
-// for every grpc server -- a variable assigned from v3rpc.Server(...) or grpc.NewServer(...) --
-// and every method called on it among Serve/ServeHTTP, and asserts the set.
+// not ServeHTTP): the examples serve grpc only through gs.Serve(l). Scan this module's Go
+// sources (excluding nested modules and tests) for identifiers assigned from v3rpc.Server or
+// grpc.NewServer and check the full list of Serve and ServeHTTP calls on them. Also review
+// every ServeHTTP call and every call taking a server argument, since a grpc server can be
+// passed to net/http as an http.Handler without an explicit call to its ServeHTTP method.
 //
-// NOTE: the Scope cites only examples/lib/etcdstart/common.go:200; examples/lib/cluster3/
-// cluster3.go also serves etcd's grpc server, also by `go gs.Serve(cl)` (same form, so the claim
-// holds; the citation is incomplete).
+// NOTE: the Scope cites only lib/etcdstart/common.go. The module now has other servers,
+// including the ones in lib/cluster3 and etcd/crashreconf, which also call gs.Serve.
 func TestT6ServeOnlyThroughServe(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -779,7 +780,7 @@ func TestT6ServeOnlyThroughServe(t *testing.T) {
 		t.Fatalf("examples root not found at %s", root)
 	}
 	var found []string
-	var http []string
+	var reviewed []string
 	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -798,8 +799,9 @@ func TestT6ServeOnlyThroughServe(t *testing.T) {
 		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return nil
 		}
-		fset, f := parseFile(t, p)
+		_, f := parseFile(t, p)
 		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
 		// grpc servers: identifiers assigned from v3rpc.Server(...) or grpc.NewServer(...)
 		servers := map[string]bool{}
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -827,30 +829,22 @@ func TestT6ServeOnlyThroughServe(t *testing.T) {
 			if !ok {
 				return true
 			}
+			for i, a := range c.Args {
+				if id, ok := a.(*ast.Ident); ok && servers[id.Name] {
+					reviewed = append(reviewed, fmt.Sprintf("%s: %s arg[%d] = %s", rel,
+						types.ExprString(c.Fun), i, id.Name))
+				}
+			}
 			s, ok := c.Fun.(*ast.SelectorExpr)
 			if !ok {
 				return true
 			}
 			if s.Sel.Name == "ServeHTTP" {
-				http = append(http, fmt.Sprintf("%s:%d", rel, fset.Position(c.Pos()).Line))
+				reviewed = append(reviewed, fmt.Sprintf("%s: %s", rel, types.ExprString(c)))
 			}
 			if id, ok := s.X.(*ast.Ident); ok && servers[id.Name] &&
 				(s.Sel.Name == "Serve" || s.Sel.Name == "ServeHTTP") {
 				found = append(found, fmt.Sprintf("%s: %s.%s", rel, id.Name, s.Sel.Name))
-			}
-			return true
-		})
-		// a grpc server used as an http.Handler (passed to http.Serve/ListenAndServe/Handle)
-		ast.Inspect(f, func(n ast.Node) bool {
-			c, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			for _, a := range c.Args {
-				if id, ok := a.(*ast.Ident); ok && servers[id.Name] {
-					http = append(http, fmt.Sprintf("%s:%d (server passed as an argument)", rel,
-						fset.Position(c.Pos()).Line))
-				}
 			}
 			return true
 		})
@@ -861,12 +855,36 @@ func TestT6ServeOnlyThroughServe(t *testing.T) {
 	}
 	sort.Strings(found)
 	t.Logf("grpc servers served: %v", found)
-	want := []string{"lib/cluster3/cluster3.go: gs.Serve", "lib/etcdstart/common.go: gs.Serve"}
-	if !reflect.DeepEqual(found, want) {
-		t.Fatalf("grpc servers served: %v, want %v", found, want)
+	want := []string{
+		"axiomcx/leasehttpclientdo/leasehttpclientdo.go: s.Serve",
+		"axiomcx/norefusal/norefusal.go: gs2.Serve",
+		"axiomcx/norefusal/norefusal.go: gs3.Serve",
+		"axiomcx/norefusal/slash.go: gs.Serve",
+		"axiomcx/renewhttpanyurl/renewhttpanyurl.go: s.Serve",
+		"axiomcx/srvwbuf/srvwbuf.go: gs.Serve",
+		"etcd/crashreconf/crashreconf.go: gs.Serve",
+		"lib/cluster3/cluster3.go: gs.Serve",
+		"lib/etcdstart/common.go: gs.Serve",
+		"lib/grpcdriver/grpcdriver.go: s.Serve",
+		"specreq/v3rpc/serve.go: gs.Serve",
 	}
-	if len(http) != 0 {
-		t.Fatalf("ServeHTTP or a grpc server as an argument: %v", http)
+	if !reflect.DeepEqual(found, want) {
+		t.Errorf("grpc servers served: %v, want %v", found, want)
+	}
+	// Only generated service registrations take grpc servers as arguments.
+	// Both raftSwap.ServeHTTP methods forward to the member's RaftHandler.
+	sort.Strings(reviewed)
+	wantReviewed := []string{
+		"axiomcx/leasehttpclientdo/leasehttpclientdo.go: svc.RegisterDriverServer arg[0] = s",
+		"axiomcx/norefusal/norefusal.go: pb.RegisterKVServer arg[0] = gs2",
+		"axiomcx/norefusal/norefusal.go: pb.RegisterKVServer arg[0] = gs3",
+		"axiomcx/renewhttpanyurl/renewhttpanyurl.go: svc.RegisterDriverServer arg[0] = s",
+		"etcd/restart/restart3.go: h.ServeHTTP(w, r)",
+		"etcd/restartN/restartN.go: h.ServeHTTP(w, r)",
+		"lib/grpcdriver/grpcdriver.go: svc.RegisterDriverServer arg[0] = s",
+	}
+	if !reflect.DeepEqual(reviewed, wantReviewed) {
+		t.Errorf("ServeHTTP calls or grpc server arguments: %v, want %v", reviewed, wantReviewed)
 	}
 }
 

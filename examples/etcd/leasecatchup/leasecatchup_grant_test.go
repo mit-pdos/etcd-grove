@@ -31,7 +31,7 @@ const grantRounds = 10
 
 func TestGrantEveryMember(t *testing.T) {
 	t.Chdir(t.TempDir())
-	cfg := configAt(24600, "lcgrant")
+	cfg := configAt(18600, "lcgrant")
 	walarea.Reset(t, cfg.Name1, cfg.Name2, cfg.Name3) // the members' WAL areas (wal-link P2)
 	// the configuration's ids, and the premise on them
 	var low15 [3]uint64

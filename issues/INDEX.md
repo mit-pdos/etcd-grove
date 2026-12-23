@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (126)
+## Not reported (128)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -31,6 +31,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a Txn with comparisons and no operations returns a stale result from a member that is behind](etcd-txn-empty-serializable.md) | yes | etcd-io/etcd#20418 issue closed |
 | [etcdserver: a Txn of nested keys-only whole-range reads makes the member that answers it allocate the reply's whole encoding and die (out of memory at the defaults; a makeslice panic above 2^48 with --max-request-bytes of about 10 MiB or more)](etcd-txn-keysonly-reply-alloc-panic.md) | yes |  |
 | [etcdserver: a transaction nested about 5000 deep panics every member, permanently (with --max-txn-ops of 5000 or more)](etcd-txn-nested-depth-apply-panic.md) | yes |  |
+| [wal: a request with an unknown enum value crashes the member at a later downgrade](etcd-wal-minversion-unknown-enum-panic.md) | yes | etcd-io/etcd@f85a0b355 |
 | [wal: Sync races with ReleaseLockTo on a follower that receives a snapshot while it takes its own](etcd-wal-sync-releaselockto-race.md) | yes |  |
 | [watch: a progress notification requested before a watch is created can reach that watch before its events](etcd-watch-progress-before-created.md) | yes | etcd-io/etcd#15220 issue closed; etcd-io/etcd#15237 pr merged; etcd-io/etcd#20229 pr merged |
 | [clientv3: after a reconnect, a watch from a future revision can deliver events below its start revision](etcd-watch-resume-below-start-revision.md) | yes | etcd-io/etcd#20221 issue closed; etcd-io/etcd#20229 pr merged; etcd-io/etcd#20263 pr closed; etcd-io/etcd#15248 pr merged |
@@ -81,6 +82,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [server: the alarms gauge counts an alarm activated twice twice, and stays at 1 after it is disarmed](etcd-apply-alarm-gauge-reactivate.md) | no |  |
 | [clientv3: `Maintenance.Status` panics after `SetEndpoints()` with no endpoint, and races `SetEndpoints`](etcd-client-dial-empty-endpoints.md) | no |  |
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |
+| [The gRPC proxy can serve a partial transaction as a serializable range](etcd-grpcproxy-txn-intermediate-range.md) | no | etcd-io/etcd#22397 issue open; etcd-io/etcd#21870 pr closed |
 | [lease: a crash can apply half of a lease checkpoint batch, resetting the other leases' remaining TTL after restart](etcd-lease-checkpoint-entry-half-applied.md) | no |  |
 | [etcdserver: Grant without an ID fails with "lease already exists" when two members' IDs agree in their low 15 bits](etcd-lease-id-mask-member-prefix.md) | no | etcd-io/etcd#20729 pr merged |
 | [lease: a keep-alive sent to a leader whose apply loop lags can go unanswered forever](etcd-lease-promote-demotec-overwrite.md) | no | etcd-io/etcd#6570 pr merged |

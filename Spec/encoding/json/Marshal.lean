@@ -1,17 +1,15 @@
 /-
-`json.Marshal(v)` (`encoding/json`, names only) of the one shape the verified code passes,
+`json.Marshal(v)` (the encoding/json model's) of the one shape the verified k8s code passes,
 `storage.EncodeContinue`'s `&continueToken{APIVersion: "meta.k8s.io/v1", ResourceVersion: rv,
-StartKey: start}`: no error, fresh bytes `tokJson rv start` (`Proof/encoding/json/Token.lean`, opaque),
-the token unchanged.
+StartKey: start}`: no error, fresh bytes `tokJson rv start` (`Proof/encoding/json/Token.lean`), the
+token unchanged. Proved over the token's generated same-package method (`JSONModelMarshalPtr`,
+`etc/goose.py`'s `jsonmodel_roots`). Until 2026-12-23 a trust-boundary axiom, stated over the model
+without that method, whose `Marshal` is then stuck on every token.
 
-Faithful: at the pinned toolchain (go1.27.3) the JSONv2 experiment is on by default
-(`internal/buildcfg/exp.go`, `JSONv2: true`), so `json.Marshal` is `v2_encode.go`'s
-`jsonv2.Marshal(v, DefaultOptionsV1())`, not `encode.go`'s encoder; on that path it marshals a
-struct of two strings and an `int64` without error (invalid UTF-8 is replaced, never an error; no
-`MarshalJSON` methods, no cycles, no unsupported types), and deterministically, into a fresh buffer (`v2/arshal.go`'s `bytes.Clone`), so its output is a function
-of the two varying fields (`TestMarshalToken`, run at go1.27.3). The
-trust boundary (stage 7e-2, `notes/k8s-7e-2-draft.md` §5.4, attacked T14): an axiom,
-`Proof/encoding/json/Marshal.lean`. Lean-first (no Rocq counterpart).
+At the pinned toolchain (go1.27.3) the JSONv2 experiment is on by default (`internal/buildcfg/exp.go`),
+so the real `json.Marshal` is `v2_encode.go`'s; the generated method is tested against it
+(`examples/models/jsonetcd/jsonmodel_forks.py --module examples/k8s/etcd3`; `TestMarshalToken`).
+Lean-first (no Rocq counterpart).
 -/
 module
 

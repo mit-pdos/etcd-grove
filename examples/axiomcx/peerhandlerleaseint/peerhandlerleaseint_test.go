@@ -8,19 +8,25 @@ package peerhandlerleaseint
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
 
 	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
-	"go.etcd.io/etcd/server/v3/lease"
+	"go.etcd.io/etcd/client/pkg/v3/types"
+	"go.etcd.io/etcd/server/v3/config"
+	"go.etcd.io/etcd/server/v3/etcdserver"
+	servererrors "go.etcd.io/etcd/server/v3/etcdserver/errors"
+	"go.etcd.io/etcd/server/v3/features"
 	"go.etcd.io/etcd/server/v3/lease/leasehttp"
 	"go.etcd.io/etcd/server/v3/lease/leasepb"
-	"go.etcd.io/etcd/server/v3/storage/backend"
 )
 
 func closedCh() <-chan struct{} {
@@ -30,23 +36,40 @@ func closedCh() <-chan struct{} {
 }
 
 type fixture struct {
-	le  lease.Lessor
+	s   *etcdserver.EtcdServer
 	srv *httptest.Server
 }
 
 func newFixture(t *testing.T) *fixture {
-	be := backend.NewDefaultBackend(zap.NewNop(), t.TempDir()+"/db")
-	t.Cleanup(func() { be.Close() })
-	le := lease.NewLessor(zap.NewNop(), be, nil, lease.LessorConfig{MinLeaseTTL: 5})
-	t.Cleanup(le.Stop)
-	le.Promote(0)
+	// The server now supplies the TTL response, including its header.
+	// Use its real primary callbacks so this test checks the producer as well as the encoder.
+	lg := zap.NewNop()
+	peer := types.URLs{{Scheme: "http", Host: "127.0.0.1:2380"}}
+	s, err := etcdserver.NewServer(config.ServerConfig{
+		Name: "ttl", DataDir: t.TempDir(), NewCluster: true, InitialClusterToken: "ttl",
+		InitialPeerURLsMap: types.URLsMap{"ttl": peer}, PeerURLs: peer,
+		ClientURLs: types.URLs{{Scheme: "http", Host: "127.0.0.1:2379"}},
+		TickMs:     50, ElectionTicks: 10, MaxTxnOps: 128, MaxRequestBytes: 1536 * 1024,
+		AuthToken: "simple", TokenTTL: 300, Logger: lg,
+		ServerFeatureGate: features.NewDefaultServerFeatureGate("ttl", lg),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Start()
+	t.Cleanup(s.Stop)
+	select {
+	case <-s.ReadyNotify():
+	case <-time.After(10 * time.Second):
+		t.Fatal("member did not become ready")
+	}
 	mux := http.NewServeMux()
-	h := leasehttp.NewHandler(le, closedCh)
+	h := s.LeaseHandler()
 	mux.Handle(leasehttp.LeasePrefix, h)
 	mux.Handle(leasehttp.LeaseInternalPrefix, h)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &fixture{le: le, srv: srv}
+	return &fixture{s: s, srv: srv}
 }
 
 func (f *fixture) post(t *testing.T, path string, body []byte) (int, []byte) {
@@ -87,19 +110,24 @@ func leaseTTLBodyOk(b []byte) bool {
 func TestTTL200Body(t *testing.T) {
 	f := newFixture(t)
 	for id := int64(1); id <= 3; id++ {
-		if _, err := f.le.Grant(lease.LeaseID(id), 60); err != nil {
+		if _, err := f.s.LeaseGrant(t.Context(), &pb.LeaseGrantRequest{ID: id, TTL: 60}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := f.le.Attach(2, []lease.LeaseItem{{Key: "a"}, {Key: "b\x00\xff"}}); err != nil {
-		t.Fatal(err)
+	for _, key := range []string{"a", "b\x00\xff"} {
+		if _, err := f.s.Put(t.Context(), &pb.PutRequest{Key: []byte(key), Value: []byte("v"), Lease: 2}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	var many []lease.LeaseItem
-	for i := 0; i < 5000; i++ {
-		many = append(many, lease.LeaseItem{Key: string(rune('a'+i%26)) + string(make([]byte, i%7))})
-	}
-	if err := f.le.Attach(3, many); err != nil {
-		t.Fatal(err)
+	for batch := 0; batch < 50; batch++ {
+		var req pb.TxnRequest
+		for i := 0; i < 100; i++ {
+			put := &pb.PutRequest{Key: []byte(fmt.Sprintf("key-%d-%d", batch, i)), Value: []byte("v"), Lease: 3}
+			req.Success = append(req.Success, &pb.RequestOp{Request: &pb.RequestOp_RequestPut{RequestPut: put}})
+		}
+		if _, err := f.s.Txn(t.Context(), &req); err != nil {
+			t.Fatal(err)
+		}
 	}
 	n := 0
 	for id := int64(1); id <= 3; id++ {
@@ -116,6 +144,13 @@ func TestTTL200Body(t *testing.T) {
 			if r.LeaseTimeToLiveResponse.ID != id {
 				t.Fatalf("lease %d: answered for %d", id, r.LeaseTimeToLiveResponse.ID)
 			}
+			want := 0
+			if keys {
+				want = []int{0, 2, 5000}[id-1]
+			}
+			if got := len(r.LeaseTimeToLiveResponse.Keys); got != want {
+				t.Fatalf("lease %d keys=%v: got %d keys, want %d", id, keys, got, want)
+			}
 			n++
 		}
 	}
@@ -123,11 +158,11 @@ func TestTTL200Body(t *testing.T) {
 }
 
 // TestTTLNon200: the handler's other answers at `/leases/internal` are not 200s (the clause says
-// nothing of them): a missing lease (404), a demoted lessor (500), a body that is no request (400),
+// nothing of them): a missing lease (404), a primary change error (500), a body that is no request (400),
 // a GET (405).
 func TestTTLNon200(t *testing.T) {
 	f := newFixture(t)
-	if _, err := f.le.Grant(1, 60); err != nil {
+	if _, err := f.s.LeaseGrant(t.Context(), &pb.LeaseGrantRequest{ID: 1, TTL: 60}); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := f.post(t, leasehttp.LeaseInternalPrefix, ttlReq(t, 99, false)); st != http.StatusNotFound {
@@ -144,12 +179,16 @@ func TestTTLNon200(t *testing.T) {
 	if resp.StatusCode != http.StatusMethodNotAllowed {
 		t.Fatalf("GET: status %d", resp.StatusCode)
 	}
-	f.le.Demote()
-	st, b := f.post(t, leasehttp.LeaseInternalPrefix, ttlReq(t, 1, false))
-	if st == http.StatusOK && !leaseTTLBodyOk(b) {
-		t.Fatalf("demoted: a 200 whose body is not leaseTTLBodyOk")
+	// Demotion is private to the server's apply loop. Exercise the HTTP
+	// error mapping with the error returned by leaseTimeToLiveAsPrimary.
+	h := leasehttp.NewHandler(closedCh, f.s.LeaseRenew, func(context.Context, *pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error) {
+		return nil, servererrors.ErrLeaderChanged
+	})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, leasehttp.LeaseInternalPrefix, bytes.NewReader(ttlReq(t, 1, false))))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("primary changed: status %d", w.Code)
 	}
-	t.Logf("demoted lessor: status %d", st)
 }
 
 // TestKeepAlive200NotTTL: the keep-alive path's 200 (at `/leases`, which the clause does not
@@ -157,7 +196,7 @@ func TestTTLNon200(t *testing.T) {
 // why the clause is keyed on the path.
 func TestKeepAlive200NotTTL(t *testing.T) {
 	f := newFixture(t)
-	if _, err := f.le.Grant(1, 60); err != nil {
+	if _, err := f.s.LeaseGrant(t.Context(), &pb.LeaseGrantRequest{ID: 1, TTL: 60}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := proto.Marshal(&pb.LeaseKeepAliveRequest{ID: 1})
@@ -168,5 +207,11 @@ func TestKeepAlive200NotTTL(t *testing.T) {
 	if st != http.StatusOK {
 		t.Fatalf("keep-alive: status %d", st)
 	}
-	t.Logf("keep-alive 200 at /leases: leaseTTLBodyOk=%v", leaseTTLBodyOk(body))
+	var ack pb.LeaseKeepAliveResponse
+	if err := proto.Unmarshal(body, &ack); err != nil {
+		t.Fatal(err)
+	}
+	if ack.ID != 1 || ack.Header != nil || leaseTTLBodyOk(body) {
+		t.Fatalf("unexpected keep-alive reply: %x", body)
+	}
 }
