@@ -211,18 +211,18 @@ theorem EtcdServer.UserAdd.wp_proof
       ihave Hirr := irrReqOwn_lit «$a1_ptr» { EtcdPb.irrEmpty with authUserAdd := some ⟨name, [], co, (encoding.base64.stdEnc hs), cuf⟩ } _ (irrUserAdd ⟨name, [], (encoding.base64.stdEnc hs), false⟩)
         (irrRepr_of_none rfl rfl rfl rfl rfl rfl)
         (by show ({ apply.irrEmpty with authUserAdd := some ⟨_, _, _, (co.map EtcdPb.UserAddOptsC.noPassword).getD false⟩ } : apply.IRRModel) = _; rw [hb]; rfl)
-      (by
-        have h1 := encoding.base64.stdEnc_length_le hs
-        rw [Hlen] at h1
-        have h2 := EtcdPb.varintSize_le_nine (n := (encoding.base64.stdEnc hs).length) (by omega)
-        irr_size (show EtcdPb.authUserAddReqSize ⟨name, [], co, encoding.base64.stdEnc hs, cuf⟩ < 2 ^ 48 - 2 ^ 20 + 2 ^ 10 by
-          have h3 : EtcdPb.lenSize (encoding.base64.stdEnc hs) ≤ 10 + (encoding.base64.stdEnc hs).length := by
-            unfold EtcdPb.lenSize; split <;> omega
-          have h4 : EtcdPb.lenSize [] = 0 := rfl
-          unfold EtcdPb.authUserAddReqSize EtcdPb.reqSizeMax at hsz
-          unfold EtcdPb.authUserAddReqSize
-          dsimp only at hsz ⊢
-          omega)) $$ [«$a1»]
+        (by
+          have h1 := encoding.base64.stdEnc_length_le hs
+          rw [Hlen] at h1
+          have h2 := EtcdPb.varintSize_le_nine (n := (encoding.base64.stdEnc hs).length) (by omega)
+          irr_size (show EtcdPb.authUserAddReqSize ⟨name, [], co, encoding.base64.stdEnc hs, cuf⟩ < 2 ^ 48 - 2 ^ 20 + 2 ^ 10 by
+            have h3 : EtcdPb.lenSize (encoding.base64.stdEnc hs) ≤ 10 + (encoding.base64.stdEnc hs).length := by
+              unfold EtcdPb.lenSize; split <;> omega
+            have h4 : EtcdPb.lenSize [] = 0 := rfl
+            unfold EtcdPb.authUserAddReqSize EtcdPb.reqSizeMax at hsz
+            unfold EtcdPb.authUserAddReqSize
+            dsimp only at hsz ⊢
+            omega)) $$ [«$a1»]
       · iframe «$a1»
         isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
         simp only [EtcdPb.irrOptsRo, EtcdPb.irrEmpty, EtcdPb.optRo]
