@@ -66194,3 +66194,14 @@ assumption that the proxy metrics register successfully.
 - **Change.** Replaced by `SpecPlan/Spec/google_golang_org/grpc/resolver/manual/Resolver__Close.lean`, the main tree's proved
   statement. `New.spec`'s post also gives `resolverCloser r` (the main tree's `etcdResolverCloser`), which holds what it takes.
 - **Decision.** Asked for by the lead of the Perennial move.
+
+## 2026-12-22: a plain endpoint is shorter than 2^63-1 bytes (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`, ported from `p2-semverstrict-proof/2026-12-22`)
+
+- **Spec.** `plainEndpoint` (`Proof/go_etcd_io/etcd/client/v3/InvClientNew.lean`), the premise on an endpoint of `authority.spec` and of
+  the specs above it up to `clientv3.New` and the client programs.
+- **Defect.** Too weak a premise once `strings.SplitN` is translated and proved (perennial#760): `authority` calls
+  `strings.SplitN(ep, "://", 2)`, whose `genSplit` computes `len(s) + 1`, which overflows at `len(s) = 2^63 - 1`. The axiom
+  `strings.SplitN.implOk` had no such premise, and after the move it was about that translated body.
+- **Change.** `plainEndpoint ep` also says `ep.length < 2 ^ 63 - 1`; every endpoint proves it. `strings.SplitN.implOk` is deleted
+  (`authority` uses Perennial's proved spec).
+- **Decision.** Pending coordinator-E.

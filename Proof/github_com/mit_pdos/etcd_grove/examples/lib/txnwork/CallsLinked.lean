@@ -40,25 +40,23 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `cli.Get(ctx, listFrom, WithRange(listTo))` by `New`'s client of the members `ms`, with a read
 update or none (see the file header). -/
-theorem client_List_st [HasExt reflectExt] (cl : Loc)
-    (ms : List (client.SrvAt GF)) (V : client.WEnv GF) (ci : GoInterfaceOk)
+theorem client_List_st [HasExt reflectExt] (api : Loc)
+    (ms : List (client.SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel listFrom [withRangeM listTo])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        isNewClient cl (ms.map client.SrvAt.addr) V ∗
+        kvObjAt api (ms.map client.SrvAt.addr) ∗
         ([∗list] x ∈ ms, client.kvRegsAt x) ∗ ([∗list] x ∈ ms, srvStart x) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [withRangeM listTo] ∗
         □ ([∧list] x ∈ ms, ⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu x.γr.kv Q) }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #listFrom)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
           □ Q σ ∗ ⌜m.kvs = σ.kvs.filter (fun v => inRange listFrom listTo v.key) ∧
             m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev⌝) ∨
           ⌜err ≠ GoInterface.nil⌝) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hregs, #Hst, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hregs, #Hst, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
   ihave #Hopts' := optsAt_res sl [withRangeM listTo] iprop(True) $$ Hopts
   ihave #Hrr := kvRegs_range ms $$ Hregs
   ihave #Hst' := srvStart_both ms $$ Hst
@@ -72,9 +70,6 @@ theorem client_List_st [HasExt reflectExt] (cl : Loc)
       · ileft; ipureintro; exact h
       · iright; iframe h; ipureintro; rfl
   ihave #Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   iapply wp_fupd
   wp_apply (client.client_range_any api ms (W64 0) ci cd listFrom sl [withRangeM listTo]
       iprop(True) Q [] hsz) $$ [Hlt] as %resp %err ⟨Hlt, -, Hout, -⟩

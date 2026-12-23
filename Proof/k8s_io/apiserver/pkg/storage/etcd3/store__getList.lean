@@ -63,6 +63,10 @@ theorem store.getList.wp_proof
   · -- not recursive: `Get` at the revision
     have hc0 : lo.Continue' = [] := hrc rfl
     (try wp_auto)
+    rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
+      (m := go!"Get")]
+    wp_call
+    (try wp_auto)
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hlt, Htt⟩
     wp_apply (hK.get (go_etcd_io.etcd.client.v3.kubernetes.Client.mk c.cl
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty) #c.kc))
@@ -155,6 +159,10 @@ theorem store.getList.wp_proof
           try (iexists d2; iframe #)
           ipureintro; exact ⟨Hge, Hce'⟩)
   · -- recursive: `List`
+    (try wp_auto)
+    rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
+      (m := go!"List")]
+    wp_call
     (try wp_auto)
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hlt, Htt⟩
     wp_apply (hK.list (go_etcd_io.etcd.client.v3.kubernetes.Client.mk c.cl

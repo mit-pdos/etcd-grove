@@ -73,25 +73,23 @@ theorem logAt_ofLog (v : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.L
   ipureintro
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-- **The client's latest `Get` of `key` with no options** (through `kv.Get.spec`, `isKv` at `dup = false`), with
+/-- **The client's latest `Get` of `key` with no options**, on its `KV` field, the `*kv` `api` (through `kv.Get.spec`, `isKv` at `dup = false`), with
 a read update `Q`: the answer is the key's current key-values in the state `Q` read, the reply's revision the
 state's. -/
 theorem wp_cliGetNR [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
-    (cl : Loc) (γk : KVNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString)
+    (api : Loc) (γk : KVNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString)
     (Q : KVState → IProp GF) (hsz : opSizeOk (opGetModel key [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        k8s_dist.clientKvOkNR cl γk ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvReadAu γk Q }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        client.isKv api γk false ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvReadAu γk Q }}
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ □ Q σ ∗
             ⌜m.kvs = σ.kvs.filter (fun v => decide (v.key = key)) ∧
               m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev⌝) ∨
           ⌜err ≠ GoInterface.nil⌝) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hko, #Hctx, #Hce, #Hau⟩ HΦ
-  iunfold k8s_dist.clientKvOkNR at Hko
-  icases Hko with ⟨%api, #Hkvf, #Hkv⟩
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hau⟩ HΦ
   ihave #Hnil : optsAt (GF := GF) slice.nil [] $$ []
   · iunfold optsAt
     iexists ([] : List GoFunc)
@@ -156,6 +154,8 @@ theorem Sample.wp_proof
     Sample.spec (GF := GF) (hG := hG) := by
   intro _ cl γr γk γkS γ c cl' γc hs
   wp_start as ⟨Hlt, #Hko, #Hsh, #Hkvi, #Hc, #H0⟩
+  iunfold k8s_dist.clientKvOkNR at Hko
+  icases Hko with ⟨%api, #HclKV, #HisKv⟩
   rw [show github_com.mit_pdos.etcd_grove.examples.k8s.compactor.compactRevKey = #k8s.compactRevKey
     from rfl]
   ihave #Pe3 : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 $$ []
@@ -249,7 +249,7 @@ theorem Sample.wp_proof
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny EtcdGrove.rpctypesEtcdError_asTarget _) $$ []
       as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
     (try wp_auto)
-    wp_apply (wp_cliGetNR wp_Get cl γk ctx cd k8s.compactRevKey (checkQ γkS (sint.Z r).toNat)
+    wp_apply (wp_cliGetNR wp_Get api γk ctx cd k8s.compactRevKey (checkQ γkS (sint.Z r).toNat)
         (opSizeOk_opGetModel (K := 15) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide)
           (by decide))) $$ [$Hlt] as %resp %err ⟨Hlt, Hout⟩
     · iframe #
@@ -343,7 +343,7 @@ theorem Sample.wp_proof
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny EtcdGrove.rpctypesEtcdError_asTarget _) $$ []
       as %ctx2 %cd2 %cancel2 ⟨#Hcancel2, #Hctx2, #Hce2, -⟩
     (try wp_auto)
-    wp_apply (wp_cliGetNR wp_Get cl γk ctx2 cd2 k8s.compactRevKey (checkQ γkS (sint.Z c).toNat)
+    wp_apply (wp_cliGetNR wp_Get api γk ctx2 cd2 k8s.compactRevKey (checkQ γkS (sint.Z c).toNat)
         (opSizeOk_opGetModel (K := 15) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide)
           (by decide))) $$ [$Hlt] as %resp2 %err2 ⟨Hlt, Hout2⟩
     · iframe #

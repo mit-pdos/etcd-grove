@@ -107,8 +107,7 @@ theorem parseEvent.wp_proof
       (try wp_auto)
       wp_apply (wp_bytes_to_string keySl ev.kv.key DFrac.discard) $$ [$Hks] as -
       (try wp_auto)
-      wp_apply wp_String (structFieldRef mvccpb.Event go!"Type" p) e.typ $$ [] as %s -
-      · iframe #
+      wp_apply wp_String e.typ as %s -
       (try wp_auto)
       wp_apply wp_slice_literal
       isplitr

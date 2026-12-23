@@ -151,7 +151,6 @@ public import Proof.go_etcd_io.etcd.cache.v3.store__Restore
 public import Proof.go_etcd_io.etcd.cache.v3.store__applyEventsLocked
 public import Proof.go_etcd_io.etcd.cache.v3.store__applyProgressNotifyLocked
 public import Proof.go_etcd_io.etcd.cache.v3.store__getSnapshot
-public import Proof.time.Duration__String
 public import Proof.go_etcd_io.etcd.cache.v3.Range
 public import Proof.go_etcd_io.etcd.cache.v3.newNotifier
 public import Proof.go_etcd_io.etcd.cache.v3.notifier__notify
@@ -159,6 +158,7 @@ public import Proof.go_etcd_io.etcd.cache.v3.validateRevisions
 public import Proof.go_etcd_io.etcd.cache.v3.watcher__Compact
 public import Proof.go_etcd_io.etcd.cache.v3.watcher__Stop
 public import Proof.go_etcd_io.etcd.cache.v3.watcher__enqueueResponse
+public import Proof.time.Duration__String
 public import Proof.context.Link
 public import Proof.fmt.Link
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Link
@@ -427,10 +427,6 @@ theorem WatchResponse.wp_Err [HasExt reflectExt] :
 theorem ringBuffer.wp_PeekOldest :
     ringBuffer.PeekOldest.spec (GF := GF) (hG := hG) :=
   ringBuffer.PeekOldest.wp_proof
-
-theorem time.Duration.wp_String :
-    time.Duration.String.spec (GF := GF) (hG := hG) :=
-  time.Duration.String.wp_proof
 
 theorem wp_newRingBuffer :
     newRingBuffer.spec (GF := GF) (hG := hG) :=
@@ -710,7 +706,7 @@ theorem wp_defaultConfig :
 
 theorem Cache.wp_getWatchLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     Cache.getWatchLoop.spec (GF := GF) (hG := hG) :=
-  Cache.getWatchLoop.wp_proof wp_defaultConfig Cache.wp_getWatch fmt.wp_Printf time.Duration.wp_String
+  Cache.getWatchLoop.wp_proof wp_defaultConfig Cache.wp_getWatch fmt.wp_Printf EtcdGrove.time.Duration.String.wp_proof
 
 theorem wp_newNotifier :
     newNotifier.spec (GF := GF) (hG := hG) :=

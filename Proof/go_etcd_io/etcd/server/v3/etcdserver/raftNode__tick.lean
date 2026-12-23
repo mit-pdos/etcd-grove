@@ -41,7 +41,7 @@ theorem raftNode.tick.wp_proof : raftNode.tick.spec (GF := GF) (hG := hG) := by
   · iPkgInit
   wp_auto
   wp_apply sync.RWMutex.wp_Lock_guard mu (rnTickInv r) $$ [$Hsync $Hmug] as ⟨Hl, HP⟩
-  wp_auto
+  (try wp_auto)
   wp_apply HTick $$ []
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
   iunfold rnTickInv at HP
