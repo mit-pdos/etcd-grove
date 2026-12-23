@@ -2,8 +2,11 @@
 **The KV requests the server's write methods take, in the codec's frozen form** (2026-12-23, #91): `Put`,
 `DeleteRange` and `Txn` hand their request to `proto.Marshal` inside an `InternalRaftRequest`, and `Marshal` writes
 the request's size cache, so its hidden cells must be in protobuf's invariant: the codec's `putReqRoC`,
-`delRangeReqRoC`, `txnReqRoC`, at a content whose model is the operation. Until then the premises were
-`txn.putRequestIsU`, ...: the visible fields and the unknown fields, no hidden cell of a delete or a transaction.
+`delRangeReqRoC`, `txnReqRoC`, at a content whose model is the operation. The premises of `Put` and `DeleteRange`
+say it as the old predicate and what it lacks (`txn.putRequestIsU` with `pbUfValid`, `txn.deleteRangeRequestIsU` with
+`pbHiddenOk`: `putReqFrozen_iff`, `delRangeReqFrozen_iff`), `Txn`'s as `txnReqFrozen`. Until then they were the old
+predicates alone: the visible fields and the unknown fields, no hidden cell of a delete or a transaction, and nothing
+on which unknown fields.
 -/
 module
 
