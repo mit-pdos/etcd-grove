@@ -105,6 +105,7 @@ theorem v3Manager.saveDB.wp_proofSaved
   iright
   iframe %hok Hlog Hpath Hsnap Hskip Hsize Htok %hc
   iexists D, T, id, v
+  isimp only [mvcc.membersBI]
   iframe Hfile
   ipureintro
   exact ⟨hdata.1, hdata.2, hmem, hrem, trimHistory D⟩
