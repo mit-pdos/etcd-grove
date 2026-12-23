@@ -133,3 +133,16 @@ of `dsv-rabia`, not in rabia's Go code. **No bug in the verified Go code.**
 
 Not tried: a Lean proof of the counterexample (read-only brief), a driven crash for the logger race
 (section above), broken-pipe `SIGPIPE` on a stdout writer (a kill, not a panic; rabia writes nowhere).
+
+## 2026-12-23 (#102): axioms about translated bodies
+
+zerolog is translated whole, so an axiom about one of its methods is about a body the model runs, and could contradict
+it. `Bool` (p2-axthm), `Int` and `Uint32` (item 12) are now proved. Two are left:
+
+- **`Msg`**: not provable yet. The writer is `ioutil.Discard`, whose `io.discard.Write` Perennial does not translate.
+- **`Float64`**: the axiom is true of the translated body; it cannot get stuck. A proof (2026-12-23, checked in a scratch
+  tree, standard axioms only) covers every bit pattern, NaN, the infinities, zero and the denormals included:
+  `internal/strconv`'s `AppendFloat(dst, x, 'f', -1, 64)` over its translated body (the table indices of `pow10` stay in
+  range and the shift counts in 0..9 for all 2046 exponents, `decide +kernel`), and `Event.Float64` over it. It needs
+  `internal/strconv`'s package fact to hold `optimize`, `float64info` and the length of `pow10Tab` (it is `True` at the
+  pin `bb63cbb4a`), a proof-side change in Perennial. The axiom goes with the pin bump that brings it.
