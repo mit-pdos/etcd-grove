@@ -67242,3 +67242,16 @@ The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
 E approved the rule and amendment in #102 comments 7995416821 and
 7995957369. Frans deferred this review to E in 7998074953. No
 workload or Go model changed.
+
+### 2026-12-23, grpc's three axioms take the extensions their bodies run on
+
+- **Spec and defect.** The axioms `grpc.ClientConn.Invoke.wp_proof`, `grpc.ClientConn.NewStream.wp_proof` and
+  `grpc.Server.Serve.wp_proof` claim that translated bodies run. Those bodies use the reflection and clock extensions,
+  whose operations have no step under a list of extensions without them. The axioms did not ask for the extensions.
+- **Evidence.** Read in the source, not a proof of `False`: no closed theorem's extension list lacks either one.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the three axioms. Their specs
+  stay as they are. Linked and exported theorems over them that did not have the instances gain them (the client's
+  results mostly), so those say less; no closed theorem's statement changes.
+- **Open.** `Serve`'s spec does not ask for `isPkgInit grpc` either, which its body needs too. Not changed: coordinator-E
+  has not ruled on it.
+- **Decision.** kind approved, #91 8004250852; texts and rows not yet.
