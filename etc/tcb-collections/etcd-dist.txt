@@ -72,12 +72,12 @@ axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 15581144367044957870
 axiom grpc.ClientConn.NewStream.wp_proof 1885823215947029721
-axiom grpc.Server.Serve.wp_proof 14451483362802693820
+axiom grpc.Server.Serve.wp_proof 10179666842877005059
 axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
 axiom grpc_prometheus.NewServerMetrics.implOk 3990489214078996658
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 680267406275867068
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 7631722800438118334
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 8567290671312991940
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 1467902179887152039
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13040464571455499733
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 8027713035733814031
 axiom http.ClientGet_implOk 6026549424963413390
 axiom http.CloseIdleConnections_implOk 5959749815923112528
 axiom http.Error_implOk 1535594623767582454
@@ -116,7 +116,7 @@ axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom membership.RaftCluster.String.implOk 17152090482757173361
 axiom netutil.normalizeHost.implOk 6715112207487909248
 axiom os.Getpagesize.implOk 17892778461000771000
-axiom otelgrpc.NewServerHandler.implOk 14725262063020537633
+axiom otelgrpc.NewServerHandler.implOk 10339650947437737942
 axiom pbAuthDisableRequestT_reg 11668424442619174046
 axiom pbAuthDisableResponseT_reg 12821773742141274376
 axiom pbAuthEnableRequestT_reg 1858371192864631156

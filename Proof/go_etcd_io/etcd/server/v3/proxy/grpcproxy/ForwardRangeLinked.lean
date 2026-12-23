@@ -26,8 +26,8 @@ def rangeCacheCalls (c : GoInterfaceOk) (r : RangeReqC) : IProp GF :=
       {{ P ∗ rangeReqDecC q {r with serializable := true} ∗ rangeRespSend l m }}
         (App (App (Val #(methods c.ty go!"Add" c.v)) (Val #q)) (Val #l))
       {{ RET #(); I }}) ∗
-    ({{ I }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
-      {{ (n : w64), RET #n; True }}))
+    ({{ I ∗ levelTok 0 }} (App (Val #(methods c.ty go!"Size" c.v)) (Val #()))
+      {{ (n : w64), RET #n; levelTok 0 }}))
 
 /-- Supply the proxy's Do call using the concrete KV implementation.
 The outgoing Range spec is instantiated at the normalized wire request.
@@ -123,11 +123,13 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     iexists m
     iframe Hsend Hm
   · iintro %resp !> %K ⟨HI, Hs⟩ HK
-    iapply Hsize $$ HI
-    inext
-    iintro %n -
     iunfold success at Hs
-    icases Hs with ⟨Ht, Hm⟩
+    icases Hs with ⟨HS, Hm⟩
+    icases hs $$ HS with ⟨Ht, Hback⟩
+    iapply Hsize $$ [$HI $Ht]
+    inext
+    iintro %n Htok
+    ihave Ht := Hback $$ Htok
     iapply HK
     dsimp only
     iframe Ht
