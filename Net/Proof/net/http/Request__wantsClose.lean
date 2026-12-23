@@ -42,6 +42,7 @@ theorem Request.wantsClose.wp_proof
   cases hC : r.Close'
   · wp_auto
     iStructNamed Hr
+    wp_auto
     wp_apply wp_get r.Header' dqm ms go!"Connection" $$ [Hm] as %v ⟨Hm, -, %Hv⟩
     · iframe; simp only [hdrVals, Hc]; ipureintro; trivial
     rw [Hv Hc]

@@ -44,9 +44,6 @@ theorem txnOrdering.Commit.wp_proof
   iunfold kvViewAt at Hview
   icases Hview with ⟨-, -, -, #HDo, -⟩
   try wp_auto
-  wp_method_call
-  wp_call
-  try wp_auto
   wp_apply wp_getPrevRev kv R $$ [$Hlt] as %prev ⟨Hlt, #HRp⟩
   · iframe #
   try wp_auto

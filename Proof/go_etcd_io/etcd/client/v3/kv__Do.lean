@@ -134,7 +134,7 @@ theorem kv.Do.wp_proofGeneric
   · -- a range
     rw [Ht]
     wp_auto
-    wp_apply wp_IsSortOptionValid opv o $$ [] as -
+    wp_apply wp_IsSortOptionValid opv o $$ []
     · iframe #
     cases hsv : sortValid o
     · -- an invalid sort option: `rpctypes.ErrInvalidSortOption`
