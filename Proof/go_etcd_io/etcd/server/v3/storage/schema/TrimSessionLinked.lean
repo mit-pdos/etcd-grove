@@ -5,7 +5,7 @@ buckets pays for the deletion and returns idle after the deferred unlock.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
-public import Proof.go_etcd_io.bbolt.Read.Ents
+public import Proof.go_etcd_io.bbolt.ForEachSoleLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
@@ -49,18 +49,18 @@ private theorem committed_bound (P : BParams) (st : BSess) (n : GoString) (e : E
   rw [hf.2.2.2.2.2 n hr, kOk] at h
   have key : ∀ x ∈ bktEnts (bktOf st.C n), x.1 = e.1 := by
     intro x hx
-    have hxc := (bbolt.Ents.mem_bktEnts _ x).1 hx
+    have hxc := (bbolt.soleEntry_mem _ x).1 hx
     rw [← dget_eq_bktOf] at hxc
     have hex : ∃ v, dget st.S n x.1 = some v := by
       rw [← h.2, viewOf, ovB, hxc]
       cases (P.BT.lookup n).bind (fun i => lastVal (bkOf st.R.bks i) x.1) <;> exact ⟨_, rfl⟩
     obtain ⟨v, hv⟩ := hex
     rw [dget_eq_bktOf] at hv
-    have hm : (x.1, v) ∈ bktEnts (bktOf st.S n) := (bbolt.Ents.mem_bktEnts _ _).2 hv
+    have hm : (x.1, v) ∈ bktEnts (bktOf st.S n) := (bbolt.soleEntry_mem _ _).2 hv
     rw [hs, List.mem_singleton] at hm
     simpa using congrArg Prod.fst hm
   have hsort : (bktEnts (bktOf st.C n)).Pairwise (fun a b => go.GoStringLt a.1 b.1) :=
-    bbolt.Ents.bktEnts_sorted _
+    bbolt.soleEntry_ordered _
   generalize bktEnts (bktOf st.C n) = es at key hsort ⊢
   match es with
   | [] | [_] => simp
@@ -102,7 +102,7 @@ theorem after_eq (r : Data) (id : w64) (v : GoString)
     | none => rfl
     | some x =>
       have hem : (k, x) ∈ bktEnts (bktOf r mvcc.membersBI.name) :=
-        (bbolt.Ents.mem_bktEnts _ _).2 he
+        (bbolt.soleEntry_mem _ _).2 he
       simp [hmem] at hem
       exact absurd hem.1.symm h
 
