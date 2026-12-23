@@ -40,7 +40,7 @@ come from such strings.
 
 **Proved since etcd-grove#94 pinE (2026-12-16)**: this statement is a theorem (`Proof/google_golang_org/protobuf/
 proto/MarshalIRR.lean`), and since 2026-12-23 (#91) from the translated codec, on no axiom of this repository (`proto.MarshalIRR.core_law_holds`,
-`MarshalIRRCodecLinked.lean`; until then from the axiom `proto.MarshalIRR.coreOk`).
+`MarshalIRRCodecLinked.lean`).
 The Lean `proto.Marshal` is the protobuf model's (`models/protobuf-go`, trusted step D1: agreement with
 protobuf-go on the error's class, not its value), whose error is a fresh `*pbcodec.Error{Msg: "string field
 contains invalid UTF-8"}` (the generated `PbModelAppend` coders, `Code/go_etcd_io/etcd/api/v3/authpb.lean:2314`
