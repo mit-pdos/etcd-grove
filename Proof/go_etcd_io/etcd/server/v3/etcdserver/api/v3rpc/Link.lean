@@ -86,6 +86,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseKeepAlive_Ha
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseLeases_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseRevoke_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseTimeToLive_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Snapshot_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Watch_Watch_Handler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.IsCapabilityEnabled
 public import Proof.go_opentelemetry_io.otel.attribute.Bool
@@ -997,6 +998,10 @@ theorem etcdserverpb.wp__Lease_LeaseRevoke_Handler :
 theorem etcdserverpb.wp__Lease_LeaseTimeToLive_Handler :
     EtcdGrove.etcdserverpb._Lease_LeaseTimeToLive_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Lease_LeaseTimeToLive_Handler.wp_proof
+
+theorem etcdserverpb.wp__Maintenance_Snapshot_Handler :
+    EtcdGrove.etcdserverpb._Maintenance_Snapshot_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Maintenance_Snapshot_Handler.wp_proof grpc.GenericServerStream.wp_Recv grpc.GenericServerStream.wp_Send grpc.GenericServerStream.wp_Context
 
 theorem etcdserverpb.wp__Watch_Watch_Handler :
     EtcdGrove.etcdserverpb._Watch_Watch_Handler.spec (GF := GF) (hG := hG) :=
