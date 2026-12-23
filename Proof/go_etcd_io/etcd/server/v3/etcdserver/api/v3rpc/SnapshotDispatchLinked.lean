@@ -4,10 +4,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotStoreLinked
 public import Proof.go_etcd_io.etcd.client.v3.SnapshotDeliveryLinked
-public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Snapshot_Handler
-public import Proof.google_golang_org.grpc.GenericServerStream__Recv
-public import Proof.google_golang_org.grpc.GenericServerStream__Send
-public import Proof.google_golang_org.grpc.GenericServerStream__Context
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
 
 @[expose] public section
 noncomputable section
@@ -51,7 +48,8 @@ theorem service_method (srv : GoInterfaceOk) (S pay : IProp GF)
 
 /-- A receive failure goes directly to the gRPC caller. On success, only
 the service implementation needs to know the backend and its lifetime. -/
-theorem wp_dispatch [etcdserverpb.Assumptions] [google_golang_org.grpc.Assumptions]
+theorem wp_dispatch [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (srv : GoInterfaceOk) (S pay : IProp GF) (accept : Data → Nat → Prop)
     (digest : List w8 → List w8) (γ : StreamNames)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (md : GrpcMd)
@@ -66,8 +64,7 @@ theorem wp_dispatch [etcdserverpb.Assumptions] [google_golang_org.grpc.Assumptio
     {{ (err : GoInterface), RET #err; srvErrOk err ∗ S }} := by
   iintro %Φ ⟨#Hpb, Hm, HS, Hmd, #Hraw, Hr, Hs, Ha⟩ HΦ
   ihave #Hmethod := service_method srv S pay accept digest $$ Hm
-  iapply (etcdserverpb._Maintenance_Snapshot_Handler.wp_proof grpc.GenericServerStream.Recv.wp_proof
-    grpc.GenericServerStream.Send.wp_proof grpc.GenericServerStream.Context.wp_proof
+  iapply (v3rpc.etcdserverpb.wp__Maintenance_Snapshot_Handler
     pbSnapshotRequestT.toStreamMsg pbSnapshotResponseT.toStreamMsg (fun _ _ => pay)
     (fun _ => snapshotSpec accept digest) srv S γ (delivery γ accept digest) ci cd st rfl rfl hsrv)
     $$ [HS Hmd Hr Hs Ha] HΦ
