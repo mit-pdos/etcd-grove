@@ -144,11 +144,6 @@ theorem deadlineExceededError_comparable (S : GoError → Prop)
     fun a b _ => by cases a; cases b; rfl, ?_, fun v1 v2 => ?_,
     ⟨_, rfl⟩, fun ii hS hty => ⟨_, htyped ii hS hty⟩⟩
   · show ⟦CheckComparable _root_.Perennial.context.deadlineExceededError.ty, #()⟧ ⤳ #()
-    have hf : _root_.Perennial.context.deadlineExceededError.fields = [] := by
-      unfold _root_.Perennial.context.deadlineExceededError.fields; rfl
-    haveI : ⟦CheckComparable (go.StructType _root_.Perennial.context.deadlineExceededError.fields),
-        #()⟧ ⤳[under] #() := by
-      rw [hf]; infer_instance
     infer_instance
   · have hd : decide (v1 = v2) = true := decide_eq_true (by cases v1; cases v2; rfl)
     rw [hd]

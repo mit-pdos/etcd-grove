@@ -50,14 +50,8 @@ theorem etcdError_intoVal_inj : Function.Injective (intoVal (V := EtcdError)) :=
   exact (etcdError_eq_iff x y).2 ⟨go.intoVal_inj fc, go.intoVal_inj fd⟩
 
 /-- `EtcdError`'s `==` is defined: its fields' types are comparable (`codes.Code` through its
-underlying `uint32`; the struct rule asks it of each field type with the tag `under`, a label of the
-instance, `IsGoStepPureDetTagged`, over the same step). -/
+underlying `uint32`), which the struct rule asks of each (`struct_is_comparable`). -/
 theorem etcdError_checkComparable : ⟦CheckComparable EtcdError.ty, #()⟧ ⤳ #() := by
-  haveI : ⟦CheckComparable _root_.Perennial.google_golang_org.grpc.codes.Code.ty, #()⟧ ⤳[under] #() :=
-    ⟨inferInstance⟩
-  haveI : ⟦CheckComparable (go.StructType EtcdError.fields), #()⟧ ⤳[under] #() := by
-    rw [show EtcdError.fields = EtcdError.fieldsUnsealed from by unfold EtcdError.fields; rfl]
-    infer_instance
   infer_instance
 
 /-- `EtcdError`'s `==` evaluates to the equality of the two values (field by field). -/
