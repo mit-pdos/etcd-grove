@@ -38,18 +38,18 @@ theorem Cursor.First.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
     (hfirst : Cursor.first_r.spec (GF := GF) (hG := hG))
     (tx c : Loc) (γ : BoltName) (q : Qp) (T : TxView) (es : List BoltEnt) (pos : Option Nat)
-    (hro : T.rw = false) :
-  {{ boltTx (GF := GF) tx γ q T ∗ boltCur tx γ c T es pos }}
+    (hro : T.rw = false) (plain : Bool := false) :
+  {{ boltTx (GF := GF) tx γ q T ∗ rdCursor plain (bnsOf γ.gs γ.lvl) tx c T es pos }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"First")) (Val #()))
   {{ (k v : GoSlice), RET (PairV #k #v); boltTx tx γ q T ∗
-      boltCur tx γ c T es (some 0) ∗ curAt tx γ es 0 k v }} := by
+      rdCursor plain (bnsOf γ.gs γ.lvl) tx c T es (some 0) ∗ rdAt plain tx γ es 0 k v }} := by
   wp_start as ⟨Ht, Hc⟩
-  unfold boltTx boltCur
-  icases rdCur_open _ _ tx c q T es pos hro $$ [Ht Hc] with
+  unfold boltTx
+  icases rdCur_openWith _ _ tx c q T es pos hro plain $$ [Ht Hc] with
     ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, %qk, %dq, Hk, Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf,
       Hcl⟩
   · iframe
-  obtain ⟨-, hfacts, -⟩ := Hf
+  obtain ⟨⟨-, hplain⟩, hfacts, -⟩ := Hf
   ihave #Hpkg := (rdTxK_pkgInit _ tx .loan qk T v) $$ Hk
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
@@ -67,7 +67,7 @@ theorem Cursor.First.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt
   wp_apply hfirst K tx .loan qk T v b dq bv ibp pp c stk els hfacts.2.1
     $$ [Hk Hb Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els', %vl', Hk, Hb, Hc, Hs, Hcap, Hcur, %Hvl⟩
   · iframe
-  icases rCurKV_pub γ tx r v bv pp els' 0 k vl' fl es hfacts $$ [Hcur] with ⟨#Hca, %hp⟩
+  icases rCurKV_rdAt γ tx r v bv pp els' 0 k vl' fl es hfacts plain hplain $$ [Hcur] with ⟨#Hca, %hp⟩
   · iframe #; iexact Hcur
   have hcp : rCurPos v bv pp els' (some 0) := by
     rcases hp with h | ⟨hl, i, hi⟩
