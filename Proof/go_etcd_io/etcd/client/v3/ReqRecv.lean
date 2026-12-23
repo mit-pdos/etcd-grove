@@ -25,6 +25,9 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb
 
+/-- grpc's message bound as a number, for `omega`. -/
+theorem lt_of_lt_grpcMsgMax {n : Nat} (h : n < grpcMsgMax) : n < 4294967296 := h
+
 theorem reqRecv_keyLen {s : GoSlice} {k : List w8} (h : k.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len)
     (hk : k.length < grpcMsgMax) : sint.Z s.len < 2 ^ 63 - 1 := by
   have := lt_of_lt_grpcMsgMax hk
