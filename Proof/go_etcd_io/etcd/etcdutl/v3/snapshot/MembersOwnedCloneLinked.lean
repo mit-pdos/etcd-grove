@@ -100,4 +100,32 @@ theorem wp_membersOne (c : Loc) (ms : GMap w64 Loc) (mm : apply.MemberM)
   isimp only [List.map_cons, List.map_nil] at Hsl
   iframe
 
+/-- Both calls to MemberIDs see the same single ID, including after
+AddMember has replaced the object in the cluster map by its clone. -/
+theorem wp_memberIDsOne (c : Loc) (ms : GMap w64 Loc) (mm : apply.MemberM) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
+       membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
+       membership.memAt c 1 ms (membership.memOfList [mm]) }}
+      (App (Val (c @!! go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!!
+        go!"MemberIDs")) (Val #()))
+    {{ (sl : GoSlice), RET #sl; membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
+       membership.memAt c 1 ms (membership.memOfList [mm]) ∗
+       sl ↦* [mm.id] }} := by
+  iintro %Φ ⟨#Hpkg, Hmu, Hmem⟩ HΦ
+  icases membership.memAt_dom c 1 ms _ $$ Hmem with ⟨%hdom, Hmem⟩
+  have hsize : GMap.size ms ≤ 2 ^ 62 := by
+    rw [hdom.2]
+    exact Nat.le_trans (membership.memOfList_size [mm]) (by simp)
+  wp_apply (membership.RaftCluster.wp_MemberIDs c 1 ms (membership.memOfList [mm])
+    (membership.memIdsOk_memOfList [mm] (by simp)) hsize)
+    $$ [$Hpkg $Hmu $Hmem] as %sl ⟨Hmu, Hmem, %ids, Hids, %hf⟩
+  have hp : ids.Perm [mm.id] :=
+    (List.perm_ext_iff_of_nodup hf.1.1 (by simp)).2
+      (fun k => (hf.1.2.1 k).trans (membership.memOfList_isSome [mm] (by simp) k))
+  have he := List.perm_singleton.mp hp
+  subst ids
+  iapply HΦ
+  iframe Hmu Hmem Hids
+
 end Perennial.EtcdGrove.restore
