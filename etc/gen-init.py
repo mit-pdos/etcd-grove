@@ -69,6 +69,7 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3lock',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3election', 'go_etcd_io.etcd.server.v3.etcdserver',
          'go_etcd_io.etcd.client.v3', 'go_etcd_io.etcd.server.v3.etcdserver.read',
+         'go_etcd_io.etcd.client.v3.experimental.recipes',
          'github_com.mit_pdos.etcd_grove.examples.etcd.putget',
          # putget_safe (2026-11-23, notes/putget-dist-plan.md): the member and client machines' package
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget',
@@ -1701,6 +1702,22 @@ translated initializers (`errors.New` calls, `mutex.go`, `election.go`; Perennia
     finish=[f'ipersist H{x}' for x, _ in _CC] + FIN_PRE[:6] + ['imodintro', 'unfold concurrencyInit'] +
            [l for x in _CCF[:-1] for l in ['isplitr', f'· iexists _; iexact H{x}']] +
            [f'iexists _; iexact H{_CCF[-1]}'],
+)
+
+_RECIPE_ERRORS = ['ErrKeyExists', 'ErrWaitMismatch', 'ErrTooManyClients', 'ErrNoWatcher', 'ErrWatchClosed']
+SPECIAL['go_etcd_io.etcd.client.v3.experimental.recipes'] = dict(
+    doc='''The five translated `errors.New` calls establish `recipesInit` in `Base.lean`.
+For `ErrKeyExists`, `EtcdGrove.errorString_leaf` also proves the facts used by
+`errors.Is` from the generated method set of `*errors.errorString`.''',
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.errors.NewVar'],
+    alloc_types={x: 'GoInterface' for x in _RECIPE_ERRORS},
+    before={'$end': ['try wp_auto'] + [line for x in _RECIPE_ERRORS for line in [
+        f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨-, -⟩', 'try wp_auto']]},
+    finish=[f'ipersist H{x}' for x in _RECIPE_ERRORS] + FIN_PRE[:6] +
+           ['imodintro', 'unfold recipesInit', 'isplitr', '· iexists _', '  iframe HErrKeyExists',
+            '  ipureintro', '  exact EtcdGrove.errorString_leaf xErrKeyExists'] +
+           [line for x in _RECIPE_ERRORS[1:-1] for line in ['isplitr', f'· iexists _; iexact H{x}']] +
+           [f'iexists _; iexact H{_RECIPE_ERRORS[-1]}'],
 )
 
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3election'] = dict(
