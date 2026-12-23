@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.bbolt.Tx__Size
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__Pgid
 public import Proof.go_etcd_io.bbolt.Inv.Tx
+import Proof.go_etcd_io.bbolt.Read.WriteTo
 import all Spec.go_etcd_io.bbolt.Api
 import all Spec.go_etcd_io.bbolt.Tx__Size
 
@@ -148,7 +149,7 @@ theorem Tx.Size.wp_proofExact (wp_Pgid : internal.common.Meta.Pgid.spec (GF := G
   have h := Hpg rfl
   iapply HΦ
   isplitl [Hcl Hm Hmv Hdb]
-  · unfold Tx.Size.specMeasured
+  · unfold Tx.Size.specExact.measured
     iexists m, mv, dq
     iframe Hm Hmv
     isplitr
@@ -158,6 +159,39 @@ theorem Tx.Size.wp_proofExact (wp_Pgid : internal.common.Meta.Pgid.spec (GF := G
   ipureintro
   simp only [sint.Z] at *
   constructor <;> word
+
+/-- Measure a share without executing any Go code. A caller can reserve shares before
+forking the two goroutines, so that the pipe contract can name the size in advance. -/
+theorem Tx.Size.specExact.reserve [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+    (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
+    boltTx (GF := GF) tx γ q (TxView.ro D) ⊢
+      ∃ size : Nat, ⌜0 < size ∧ size ≤ boltMaxMapSize⌝ ∗ Tx.Size.specExact.measured tx size (boltTx tx γ q (TxView.ro D)) := by
+  unfold boltTx
+  iintro Ht
+  icases (boltTx_rdTx _ _ tx _ _ rfl).1 $$ Ht with ⟨%db, Hr, #Hdb⟩
+  icases rdTx_wt_acc _ _ tx _ _ $$ Hr with
+    ⟨%K, %v, %mv, %k, %m, %l, %fx, -, -, -, Hwf, Hm, Hmv, Hd, #HC, Hk, Hf, Hmap, Hcl⟩
+  iexists (mv.pgid'.toNat * 4096)
+  isplitr
+  · iunfold rdxC at HC
+    icases HC with ⟨%C, -, %HC⟩
+    obtain ⟨hCok, hCtree, -, hChwm, hmvC, -⟩ := HC
+    have hpg : mv.pgid'.toNat = C.hwm := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.2.2.1
+    have h2 : 3 ≤ C.hwm := by
+      obtain ⟨⟨hwf, -⟩, -⟩ := hCtree
+      cases hwf with
+      | page _ _ h2 h3 _ _ _ _ => omega
+    ipureintro; rw [hpg]; exact ⟨by omega, hChwm⟩
+  unfold Tx.Size.specExact.measured
+  iexists m, mv, DFrac.own q
+  iframe Hm Hmv
+  isplitr
+  · ipureintro; rfl
+  iintro Hm Hmv
+  iapply (boltTx_rdTx _ _ tx _ _ rfl).2
+  iexists db
+  iframe Hdb
+  iapply Hcl $$ Hwf Hm Hmv Hd Hk Hf Hmap
 
 end proof
 

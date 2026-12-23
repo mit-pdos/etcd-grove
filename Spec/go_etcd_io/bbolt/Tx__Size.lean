@@ -43,20 +43,22 @@ abbrev Tx.Size.spec : Prop :=
 /-- Keep the metadata share used to measure the transaction until the two readers meet.
 The continuation restores the caller's transaction share. This lets a concurrent `Size` and
 `WriteTo` compare their measurements even when neither call precedes the other. -/
-@[no_expose] def Tx.Size.specMeasured (tx : Loc) (size : Nat) (P : IProp GF) : IProp GF :=
+@[no_expose] def Tx.Size.specExact.measured (tx : Loc) (size : Nat) (P : IProp GF) : IProp GF :=
   iprop(∃ (m : Loc) (mv : internal.common.Meta) (dq : DFrac),
     tx.[Tx, go!"meta"] ↦{dq} m ∗ m ↦{dq} mv ∗ ⌜size = mv.pgid'.toNat * 4096⌝ ∗
       (tx.[Tx, go!"meta"] ↦{dq} m -∗ m ↦{dq} mv -∗ P))
 
-theorem Tx.Size.specMeasured.release (tx : Loc) (size : Nat) (P : IProp GF) :
-    Tx.Size.specMeasured tx size P ⊢ P := by
-  unfold Tx.Size.specMeasured
+theorem Tx.Size.specExact.measured.release (tx : Loc) (size : Nat) (P : IProp GF) :
+    Tx.Size.specExact.measured tx size P ⊢ P := by
+  unfold Tx.Size.specExact.measured
   iintro ⟨%m, %mv, %dq, Hm, Hmv, -, Hcl⟩
   iapply Hcl $$ Hm Hmv
 
-theorem Tx.Size.specMeasured.agree (tx : Loc) (s t : Nat) (P Q : IProp GF) :
-    Tx.Size.specMeasured tx s P ∗ Tx.Size.specMeasured tx t Q ⊢ P ∗ Q ∗ ⌜s = t⌝ := by
-  unfold Tx.Size.specMeasured
+/-- Two reservations on the same transaction agree. Give one to each goroutine. -/
+theorem Tx.Size.specExact.measured.agree_keep (tx : Loc) (s t : Nat) (P Q : IProp GF) :
+    Tx.Size.specExact.measured tx s P ∗ Tx.Size.specExact.measured tx t Q ⊢
+      Tx.Size.specExact.measured tx s P ∗ Tx.Size.specExact.measured tx t Q ∗ ⌜s = t⌝ := by
+  unfold Tx.Size.specExact.measured
   iintro ⟨⟨%m, %mv, %dq, Hm, Hmv, %hs, Hcl⟩, ⟨%m', %mv', %dq', Hm', Hmv', %ht, Hcl'⟩⟩
   icombine Hm Hm' gives %hm
   have he : m = m' := by first | exact hm.2 | exact hm
@@ -65,17 +67,27 @@ theorem Tx.Size.specMeasured.agree (tx : Loc) (s t : Nat) (P Q : IProp GF) :
   have he : mv = mv' := by first | exact hv.2 | exact hv
   subst mv'
   isplitl [Hm Hmv Hcl]
-  · iapply Hcl $$ Hm Hmv
+  · iexists m, mv, dq; iframe Hm Hmv Hcl %hs
   isplitl [Hm' Hmv' Hcl']
-  · iapply Hcl' $$ Hm' Hmv'
+  · iexists m, mv, dq'; iframe Hm' Hmv' Hcl' %ht
   ipureintro; exact hs.trans ht.symm
+
+theorem Tx.Size.specExact.measured.agree (tx : Loc) (s t : Nat) (P Q : IProp GF) :
+    Tx.Size.specExact.measured tx s P ∗ Tx.Size.specExact.measured tx t Q ⊢ P ∗ Q ∗ ⌜s = t⌝ := by
+  iintro H
+  icases Tx.Size.specExact.measured.agree_keep tx s t P Q $$ H with ⟨Hs, Ht, %heq⟩
+  isplitl [Hs]
+  · iapply Tx.Size.specExact.measured.release tx s P $$ Hs
+  isplitl [Ht]
+  · iapply Tx.Size.specExact.measured.release tx t Q $$ Ht
+  ipureintro; exact heq
 
 /-- The exact measurement for a read-only transaction. -/
 abbrev Tx.Size.specExact : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (D : Data),
   {{ boltTx (GF := GF) tx γ q (TxView.ro D) }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Size")) (Val #()))
-  {{ (n : w64), RET #n; Tx.Size.specMeasured tx n.toNat (boltTx tx γ q (TxView.ro D)) ∗
+  {{ (n : w64), RET #n; Tx.Size.specExact.measured tx n.toNat (boltTx tx γ q (TxView.ro D)) ∗
     ⌜0 ≤ sint.Z n ∧ sint.Z n < 2 ^ 62⌝ }}
 
 end spec
