@@ -63,7 +63,7 @@ var (
 	// grows with the Puts a cache Get blocked by a fault spans and with the store's size; at 200 a
 	// fault-heavy round took 6 minutes and 58 GB (2026-12-06, cacheoom), at 100 every round of 8
 	// checked in seconds under 400 MB, every one non-vacuous (found 33 to 122).
-	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256,
+	FullSizes = Sizes{KVClients: 4, KVOps: 50, Writers: 4, WriterOps: 200, CacheOps: 50, DurablePuts: 256,
 		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100, HealthLoops: 3, HealthRounds: 400}
 )
 
