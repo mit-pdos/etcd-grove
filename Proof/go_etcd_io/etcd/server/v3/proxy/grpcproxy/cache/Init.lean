@@ -11,8 +11,13 @@ the error copied into `ErrCompacted`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.Base
+public import Perennial.Proof.errors.Link
+public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
+public import Proof.go_etcd_io.etcd.pkg.v3.adt.Init
+public import Proof.go_etcd_io.raft.v3.Init
+public import Proof.k8s_io.utils.lru.Init
 
 @[expose] public section
 
