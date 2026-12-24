@@ -185,7 +185,7 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
     iright; iright; iright; iright
     iexists σ, mr.succeeded, mr.resps, mr.hdr.revision
     isplitl [HQ]
-    · unfold txnResAt; iexact HQ
+    · iapply (txnResAt_of_commit _ (txW m) Q σ) $$ HQ
     isplit
     · iapply outOwn_mk _ _ rs ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       iframe #
