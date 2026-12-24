@@ -34,7 +34,7 @@ theorem queueWatchClient_of_new [π : NetProtoGS]
   unfold queueWatchClient
   iexists w
   iframe Hwf
-  iapply isQueueWatcher_of_cursor _ pfx hp
+  iapply isQueueWatcher_of_cursor (EM := etcdModelOfKV γ) _ pfx hp
   iexact Hw
 
 end Perennial.EtcdGrove.recipes
