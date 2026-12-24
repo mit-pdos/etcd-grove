@@ -106,7 +106,7 @@ func TestDispatchDecoder(t *testing.T) {
 func TestDispatchDecoderUnsupported(t *testing.T) {
 	type indirect struct{ *Wrap }
 	type byValue struct{ *Rec }
-	for _, v := range []any{nil, new(int), (*Wrap)(nil), &Wrap{}, &indirect{}, byValue{}} {
+	for _, v := range []any{nil, new(int), &Wrap{}, &indirect{}, byValue{}} {
 		for _, s := range []string{"", "!", "{}"} {
 			var err error
 			o, p := stuck.Run(func() { err = json.NewDecoder(strings.NewReader(s)).Decode(v) })
@@ -121,6 +121,33 @@ func TestDispatchDecoderUnsupported(t *testing.T) {
 	}
 }
 
+// Calling the promoted scanner directly on a nil *Wrap panics in its
+// generated forwarding wrapper. Real Decode does not make that call.
+// It reads the input first, even for a typed nil pointer.
+func TestDispatchDecoderPromotedScanner(t *testing.T) {
+	var w *Wrap
+	if modelBuild {
+		m := any(w).(interface {
+			JSONModelScan([]byte, bool) (uint64, uint64)
+		})
+		if o, _ := stuck.Run(func() { m.JSONModelScan(nil, false) }); o != stuck.Panicked {
+			t.Fatalf("unguarded promoted scanner: %v, want panic", o)
+		}
+	}
+	for _, data := range []string{"", "{}", "!"} {
+		r := &decoderReader{s: data, chunk: 64, end: io.EOF}
+		var err error
+		o, p := stuck.Run(func() { err = json.NewDecoder(r).Decode(w) })
+		if modelBuild {
+			if o != stuck.Stuck || len(r.calls) != 0 {
+				t.Errorf("model %q: %v %v reads=%v, want stuck before Read", data, o, p, r.calls)
+			}
+		} else if o != stuck.Returned || err == nil || (err == io.EOF) != (data == "") || len(r.calls) == 0 {
+			t.Errorf("real %q: %v %v err=%v reads=%v", data, o, p, err, r.calls)
+		}
+	}
+}
+
 // The scanner guard must never intercept a panic from the reader.
 type panicReader struct{}
 
@@ -130,5 +157,40 @@ func TestDispatchDecoderReaderPanic(t *testing.T) {
 	o, p := stuck.Run(func() { _ = json.NewDecoder(panicReader{}).Decode(&Rec{}) })
 	if o != stuck.Panicked || p != "reader panic" {
 		t.Fatalf("reader panic: %v %v", o, p)
+	}
+}
+
+// A promoted UnmarshalJSON has a different failure point from the
+// model-only scanner. Go must frame a value before it calls that method.
+// The forwarding wrapper then dereferences a nil embedded pointer.
+type valueDecoder struct{}
+
+func (valueDecoder) UnmarshalJSON([]byte) error { return nil }
+
+func TestDispatchDecoderPromotedUnmarshal(t *testing.T) {
+	type promoted struct {
+		Rec
+		*valueDecoder
+	}
+	for _, data := range []string{"", "!", "{}", "null"} {
+		r := &decoderReader{s: data, chunk: 64, end: io.EOF}
+		var err error
+		o, p := stuck.Run(func() { err = json.NewDecoder(r).Decode(&promoted{}) })
+		if modelBuild {
+			if o != stuck.Stuck || len(r.calls) != 0 {
+				t.Errorf("model %q: %v %v reads=%v, want stuck before Read", data, o, p, r.calls)
+			}
+			continue
+		}
+		want := stuck.Panicked
+		if data == "" || data == "!" {
+			want = stuck.Returned
+			if err == nil || (err == io.EOF) != (data == "") {
+				t.Errorf("real %q: unexpected error %v", data, err)
+			}
+		}
+		if o != want || len(r.calls) == 0 {
+			t.Errorf("real %q: %v %v reads=%v, want %v after Read", data, o, p, r.calls, want)
+		}
 	}
 }
