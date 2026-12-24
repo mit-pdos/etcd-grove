@@ -38,6 +38,7 @@ import (
 	"fmt"
 	"go/token"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -66,6 +67,8 @@ func main() {
 	roots := flag.String("roots", "", "comma-separated functions, as ssa prints them")
 	controls := flag.String("controls", "", "functions that must be reported")
 	tags := flag.String("tags", "", "build tags")
+	except := flag.String("except", "", "functions whose loads do not count for a root (they are printed)")
+	field := flag.String("field", "", "instead of -vars: an interface-typed field, pkg/path.Struct.Field (field.go)")
 	plain := flag.Bool("plain", false, "VTA's edges for calls of func parameters")
 	flag.Parse()
 	cfg := &packages.Config{Mode: packages.LoadAllSyntax, Dir: *dir, BuildFlags: []string{"-tags=" + *tags}}
@@ -78,7 +81,7 @@ func main() {
 		fmt.Println("package errors:", n)
 		os.Exit(2)
 	}
-	os.Exit(run(pkgs, split(*vars), split(*roots), split(*controls), *plain))
+	os.Exit(run(pkgs, split(*vars), split(*roots), split(*controls), *plain, *field, split(*except)))
 }
 
 func split(s string) []string {
@@ -88,7 +91,7 @@ func split(s string) []string {
 	return strings.Split(s, ",")
 }
 
-func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool) int {
+func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, field string, except []string) int {
 	prog, _ := ssautil.AllPackages(pkgs, ssa.InstantiateGenerics)
 	prog.Build()
 	a := &analysis{prog: prog, fns: ssautil.AllFunctions(prog), made: map[*ssa.Function][]*ssa.MakeClosure{}, plain: plain}
@@ -106,6 +109,9 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool) i
 		}
 	}
 	fmt.Printf("program: %d functions; func parameters: %s\n", len(a.fns), map[bool]string{true: "VTA only", false: "by caller"}[plain])
+	if field != "" {
+		return a.runFields(byName, field, roots, controls)
+	}
 	reads, ok := a.readers(vars)
 	if !ok {
 		return 2
@@ -125,7 +131,9 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool) i
 			}
 			var hit []*ssa.Function
 			for g := range parent {
-				if reads[g] != "" {
+				if reads[g] != "" && i == 0 && slices.Contains(except, g.String()) {
+					fmt.Printf("%s: excepted: %s %s\n", n, g, reads[g])
+				} else if reads[g] != "" {
 					hit = append(hit, g)
 				}
 			}

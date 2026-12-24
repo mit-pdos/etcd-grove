@@ -35,17 +35,42 @@ func check(t *testing.T, toy string, reads, cleans int) {
 		t.Fatal(read, clean)
 	}
 	v := []string{toy + ".V"}
-	if got := run(pkgs, v, clean, read, false); got != 0 {
+	if got := run(pkgs, v, clean, read, false, "", nil); got != 0 {
 		t.Error("status", got)
 	}
 	// every Read function is a failure as a root, and a Clean one as a control
 	for _, r := range read {
-		if run(pkgs, v, []string{r}, nil, false) != 1 {
+		if run(pkgs, v, []string{r}, nil, false, "", nil) != 1 {
 			t.Error("missed", r)
 		}
 	}
-	if run(pkgs, v, nil, clean[:1], false) != 1 {
+	if run(pkgs, v, nil, clean[:1], false, "", nil) != 1 {
 		t.Error("a clean control must fail")
+	}
+}
+
+// Bad functions leave or set the field nil, OK functions do not.
+func TestField(t *testing.T) {
+	toy := td + "toyfield"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		want := 0
+		if strings.HasPrefix(f, "Bad") {
+			want = 1
+		} else if !strings.HasPrefix(f, "OK") {
+			continue
+		}
+		n++
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, toy+".S.H", nil); got != want {
+			t.Error(f, got)
+		}
+	}
+	if n != 14 {
+		t.Error("functions", n)
 	}
 }
 
