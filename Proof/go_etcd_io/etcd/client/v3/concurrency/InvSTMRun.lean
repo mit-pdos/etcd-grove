@@ -65,9 +65,9 @@ theorem stmMethods_stm
     (hDel : stm.Del.spec (GF := GF) (hG := hG))
     (hCommit : stm.commit.spec (GF := GF) (hG := hG))
     (hReset : stm.reset.spec (GF := GF) (hG := hG))
-    (lvl : w64) (pfx : GoString) (p : Loc) (hlvl : isoSer lvl = false) :
+    (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) (hlvl : isoSer lvl = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ⊢
-      stmMethods lvl pfx p := by
+      stmMethods V lvl pfx p := by
   have hb : stmBase lvl p = p := by simp [stmBase, hlvl]
   have hi : stmIface lvl p = interface.mk (go.GoType.PointerType stm.ty) #p := by
     simp [stmIface, hlvl]
@@ -79,7 +79,7 @@ theorem stmMethods_stm
     iintro %st %sl %ks
     wp_start_folded as ⟨Hlt, Hpre0⟩
     icases Hpre0 with ⟨⟨#Henv, Hr, Hw, ⟨%gs, Ho, %Hgs⟩, #Hcf, -, %Hsz⟩, #Hks, %Hk, %Hc⟩
-    wp_apply hGet p pfx st gs sl ks $$ [$Hpkg $Hlt $Henv $Hr $Hw $Ho $Hks] as %r ⟨Hlt, Hres⟩
+    wp_apply hGet V p pfx st gs sl ks $$ [$Hpkg $Hlt $Henv $Hr $Hw $Ho $Hks] as %r ⟨Hlt, Hres⟩
     · ipureintro; exact ⟨readOptsOk_of_getOptsOk lvl gs Hgs, Hk, Hc⟩
     iunfold stmRet at Hres
     icases Hres with (⟨%v, %Hv, %reads', Hr, Hw, Ho, %Hpost⟩ | %Hab)
@@ -112,7 +112,7 @@ theorem stmMethods_stm
   · imodintro
     iintro %st %k
     wp_start_folded as ⟨Hlt, ⟨#Henv, Hr, Hw, ⟨%gs, Ho, %Hgs⟩, #Hcf, -, %Hsz⟩, %Hk, %Hc⟩
-    wp_apply hRev p pfx st.reads gs k $$ [$Hpkg $Hlt $Henv $Hr $Ho] as %r' ⟨Hlt, Hres⟩
+    wp_apply hRev V p pfx st.reads gs k $$ [$Hpkg $Hlt $Henv $Hr $Ho] as %r' ⟨Hlt, Hres⟩
     · ipureintro; exact ⟨readOptsOk_of_getOptsOk lvl gs Hgs, Hk, Hc.2.1 k (List.mem_singleton_self _)⟩
     iunfold stmRet at Hres
     icases Hres with (⟨%r, %Hr', %reads', Hr, Ho, %Hpost⟩ | %Hab)
@@ -143,9 +143,9 @@ theorem stmMethods_stm
     ipureintro; exact ⟨trivial, STMSizeOk_del Hsz Hc⟩
   isplitr
   · imodintro
-    iintro %st %lo
-    wp_start_folded as ⟨Hlt, ⟨#Henv, Hr, Hw, Ho, #Hcf, -, %Hsz⟩, #Hlo⟩
-    wp_apply hCommit lvl p pfx st lo $$ [$Hpkg $Hlt $Henv $Hr $Hw $Hcf $Hlo] as %r ⟨Hlt, Hres⟩
+    iintro %st %lo %Pre %Post
+    wp_start_folded as ⟨Hlt, ⟨#Henv, Hr, Hw, Ho, #Hcf, -, %Hsz⟩, #Hlo, HPre, #Hupd⟩
+    wp_apply hCommit V lvl p pfx st lo Pre Post $$ [$Hpkg $Hlt $Henv $Hr $Hw $Hcf $Hlo $HPre $Hupd] as %r ⟨Hlt, Hres⟩
     · ipureintro; exact Hsz
     iunfold stmRet at Hres
     icases Hres with (⟨%resp, %Hresp, Hr, Hw, Hres⟩ | %Hab)
@@ -181,9 +181,9 @@ theorem stmMethods_ser
     (hSGet : stmSerializable.Get.spec (GF := GF) (hG := hG))
     (hSRev : stmSerializable.Rev.spec (GF := GF) (hG := hG))
     (hSCommit : stmSerializable.commit.spec (GF := GF) (hG := hG))
-    (lvl : w64) (pfx : GoString) (p : Loc) (hlvl : isoSer lvl = true) :
+    (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) (hlvl : isoSer lvl = true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ⊢
-      stmMethods lvl pfx p := by
+      stmMethods V lvl pfx p := by
   have hb : stmBase lvl p = structFieldRef stmSerializable go!"stm" p := by simp [stmBase, hlvl]
   have hi : stmIface lvl p = interface.mk (go.GoType.PointerType stmSerializable.ty) #p := by
     simp [stmIface, hlvl]
@@ -194,7 +194,7 @@ theorem stmMethods_ser
   · imodintro
     iintro %st %sl %ks
     wp_start_folded as ⟨Hlt, Hst, #Hks, %Hk, %Hc⟩
-    wp_apply hSGet lvl p pfx st sl ks $$ [$Hpkg $Hlt $Hst $Hks] as %v ⟨Hlt, Hres⟩
+    wp_apply hSGet V lvl p pfx st sl ks $$ [$Hpkg $Hlt $Hst $Hks] as %v ⟨Hlt, Hres⟩
     · ipureintro; exact ⟨⟨hlvl, Hk⟩, Hc⟩
     iapply HΦ; iframe Hlt; iexact Hres
   isplitr
@@ -221,7 +221,7 @@ theorem stmMethods_ser
   · imodintro
     iintro %st %k
     wp_start_folded as ⟨Hlt, Hst, %Hk, %Hc⟩
-    wp_apply hSRev lvl p pfx st k $$ [$Hpkg $Hlt $Hst] as %r ⟨Hlt, Hres⟩
+    wp_apply hSRev V lvl p pfx st k $$ [$Hpkg $Hlt $Hst] as %r ⟨Hlt, Hres⟩
     · ipureintro; exact ⟨⟨hlvl, Hk⟩, Hc⟩
     iapply HΦ; iframe Hlt; iexact Hres
   isplitr
@@ -245,9 +245,9 @@ theorem stmMethods_ser
     · exact ⟨preOk_insert_write st pre k _ Hpok, STMSizeOk_del Hsz Hc⟩
   isplitr
   · imodintro
-    iintro %st %lo
-    wp_start_folded as ⟨Hlt, Hst, #Hlo⟩
-    wp_apply hSCommit lvl p pfx st lo $$ [$Hpkg $Hlt $Hst $Hlo] as %resp ⟨Hlt, Hres⟩
+    iintro %st %lo %Pre %Post
+    wp_start_folded as ⟨Hlt, Hst, #Hlo, HPre, #Hupd⟩
+    wp_apply hSCommit V lvl p pfx st lo Pre Post $$ [$Hpkg $Hlt $Hst $Hlo $HPre $Hupd] as %resp ⟨Hlt, Hres⟩
     · ipureintro; exact hlvl
     iapply HΦ; iframe Hlt; iexact Hres
   · imodintro
@@ -306,9 +306,9 @@ theorem readsAt_empty (pfx : GoString) : ⊢ readsAt (GF := GF) pfx ∅ ∅ := b
 
 /-- **A new `*stmSerializable`** (`mkSTM`'s serializable branches): stale, with no get options and
 an empty prefetch map. -/
-theorem stmStale_ser_init (lvl : w64) (hlvl : isoSer lvl = true) (pfx : GoString) (p c : Loc)
+theorem stmStale_ser_init (V : EtcdView GF) (lvl : w64) (hlvl : isoSer lvl = true) (pfx : GoString) (p c : Loc)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (rs ws pm : Loc) :
-    isEtcdSTMClient c pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
+    isEtcdSTMClient V c pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       structFieldRef stm go!"client" (structFieldRef stmSerializable go!"stm" p) ↦□ c ∗
       structFieldRef stm go!"ctx" (structFieldRef stmSerializable go!"stm" p) ↦□
         GoInterface.ok ctx ∗
@@ -317,7 +317,7 @@ theorem stmStale_ser_init (lvl : w64) (hlvl : isoSer lvl = true) (pfx : GoString
       structFieldRef stm go!"getOpts" (structFieldRef stmSerializable go!"stm" p) ↦ slice.nil ∗
       stmConflictsAt lvl pfx (structFieldRef stmSerializable go!"stm" p) ∗
       structFieldRef stmSerializable go!"prefetch" p ↦ pm ∗ pm ↦$ (∅ : GMap GoString Loc) ⊢
-    stmStale lvl pfx p := by
+    stmStale V lvl pfx p := by
   have hb : stmBase lvl p = structFieldRef stmSerializable go!"stm" p := by simp [stmBase, hlvl]
   unfold stmStale stmEnv stmOptsOwn stmPreOwn
   simp only [hb, hlvl, ↓reduceIte]
@@ -331,16 +331,16 @@ theorem stmStale_ser_init (lvl : w64) (hlvl : isoSer lvl = true) (pfx : GoString
 
 /-- **A new `*stm`** (`mkSTM`'s other branches): stale, with the get options
 `[WithSerializable()]`. -/
-theorem stmStale_stm_init (lvl : w64) (hlvl : isoSer lvl = false) (pfx : GoString) (p c : Loc)
+theorem stmStale_stm_init (V : EtcdView GF) (lvl : w64) (hlvl : isoSer lvl = false) (pfx : GoString) (p c : Loc)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (rs ws : Loc) (sl : GoSlice) :
-    isEtcdSTMClient c pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
+    isEtcdSTMClient V c pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       structFieldRef stm go!"client" p ↦□ c ∗
       structFieldRef stm go!"ctx" p ↦□ GoInterface.ok ctx ∗
       structFieldRef stm go!"rset" p ↦ rs ∗
       structFieldRef stm go!"wset" p ↦ ws ∗
       structFieldRef stm go!"getOpts" p ↦ sl ∗ optsAt sl [withSerializableM] ∗
       stmConflictsAt lvl pfx p ⊢
-    stmStale lvl pfx p := by
+    stmStale V lvl pfx p := by
   have hb : stmBase lvl p = p := by simp [stmBase, hlvl]
   unfold stmStale stmEnv stmOptsOwn
   simp only [hb, hlvl, Bool.false_eq_true, ↓reduceIte]

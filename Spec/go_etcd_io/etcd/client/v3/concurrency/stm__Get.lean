@@ -28,9 +28,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 key's value, or `fetch`'s (`GetPost`), for a call that fits (`STMCallOk`). A client error aborts it
 (`stmRet`). -/
 abbrev stm.Get.spec : Prop :=
-  ∀ (b : Loc) (pfx : GoString) (st : STMSt) (gs : List (OpFull → OpFull)) (ksl : GoSlice)
+  ∀ (V : EtcdView GF) (b : Loc) (pfx : GoString) (st : STMSt) (gs : List (OpFull → OpFull)) (ksl : GoSlice)
     (ks : List GoString),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (stmEnv pfx b ∗ stmRsetOwn pfx b st.reads ∗ stmWsetOwn pfx b st.writes ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (stmEnv V pfx b ∗ stmRsetOwn pfx b st.reads ∗ stmWsetOwn pfx b st.writes ∗
       stmOptsOwn b gs ∗ ⌜ReadOptsOk gs⌝ ∗ ksl ↦*□ ks ∗ ⌜∀ k ∈ ks, pfx <+: k⌝ ∗
       ⌜STMCallOk st ks []⌝) }}
     (App (Val (b @!! go.GoType.PointerType stm.ty @!! go!"Get")) (Val #ksl))

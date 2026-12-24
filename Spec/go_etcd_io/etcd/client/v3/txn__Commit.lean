@@ -33,7 +33,8 @@ state (none if etcd's handler check refuses the transaction, `txnRefusal`: kvscw
 none or a persistent atomic read if read-only; if writing (plain in the KV model; since N1b-4
 any range ends), an atomic update by the transaction (`kvOpStep`); persistent
 if the client's writes may be delivered more than once (`□?dup`): `nil` and the reply's message
-`m` with the state `σ` the update fired at (`Q σ` if writing, `□ Q σ` if a linearizable read), the
+`m` with the state `σ` the update fired at (`Q σ` if writing, `□ Q σ` if a linearizable read; a serializable read's is
+one `γ` has been in, `kvPast`), the
 reply's verdict, responses and revision as the run's at `σ`, `σ` a well-formed small log's state
 (`kvLogOk`, D48), and so the state after a writing transaction's changes, the transaction refused
 neither at `σ` (`txnRefusedAt`) nor by the handler's check (`txnRefusal`), and (2026-12-09, coordinator-E #84
@@ -82,7 +83,7 @@ abbrev txn.Commit.spec : Prop :=
       (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsg resp m ∗
         (if txn.txnReadonly (txnWireOf b.model) then
-          (if txn.txnServedLocally (txnWireOf b.model) then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally (txnWireOf b.model) then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
           opRespsRel false ((txnWireOf b.model).branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else

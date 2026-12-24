@@ -19,18 +19,17 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- A retry can use a fresh write update when it needs no result. In particular,
-no linear revision token has to survive the commit. -/
-theorem kmWriteAu_ignore (γ : KMNames) (op : KVOp)
-    (hkeep : ∀ σ : KVState, KMStateOk σ → γ.W σ.changes → γ.W (kvOpStep op σ).changes) :
-    kmInv (GF := GF) γ ⊢ kvOpAu γ.kv op (fun _ => iprop(True)) := by
-  iintro #Hinv
+/-- **A persistent update from fresh ones**: an update that can be made again at any time, each fired at most once,
+gives a persistent update whose result is dropped. -/
+theorem kvOpAu_of_fresh (γk : KVNames) (op : KVOp) :
+    □ (|={((⊤ : CoPset) \ ↑srvRaftN) \ ↑kvN}=> ∃ Q : KVState → IProp GF, kvOpAu1 γk op Q) ⊢
+      kvOpAu γk op (fun _ => iprop(True)) := by
+  iintro #Hfresh
   unfold kvOpAu kvAu
   imodintro
   iauintro
   unfold atomic_acc
-  imod (monoListLbOwn_nil (GF := GF) (A := List mvcc.Change) γ.ch) with #Hlb
-  ihave Hau := km_write_au_ok γ [] op hkeep $$ [$Hinv $Hlb]
+  imod Hfresh with ⟨%Q, Hau⟩
   iunfold kvOpAu1 at Hau
   iunfold kvAu1 at Hau
   ihave Hacc := aupd_aacc $$ Hau
@@ -54,6 +53,19 @@ theorem kmWriteAu_ignore (γ : KMNames) (op : KVOp)
     dsimp only [Std.Tele.app, ULift.down]
     imodintro
     itrivial
+
+/-- A retry can use a fresh write update when it needs no result. In particular,
+no linear revision token has to survive the commit. -/
+theorem kmWriteAu_ignore (γ : KMNames) (op : KVOp)
+    (hkeep : ∀ σ : KVState, KMStateOk σ → γ.W σ.changes → γ.W (kvOpStep op σ).changes) :
+    kmInv (GF := GF) γ ⊢ kvOpAu γ.kv op (fun _ => iprop(True)) := by
+  iintro #Hinv
+  iapply kvOpAu_of_fresh
+  iintro !>
+  imod (monoListLbOwn_nil (GF := GF) (A := List mvcc.Change) γ.ch) with #Hlb
+  imodintro
+  iexists (kmWriteQ γ [] op)
+  iapply km_write_au_ok γ [] op hkeep $$ [$Hinv $Hlb]
 
 /-- **The right to grant and revoke any lease**, from an adapter whose property survives both. -/
 theorem kvLeaseRight_of_keep (γ : KMNames)

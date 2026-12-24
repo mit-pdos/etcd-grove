@@ -70,7 +70,8 @@ def txnCommitPre (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (
       ⌜txnSizeOk W⌝)
 
 /-- **What a commit of the wire transaction `W` returns** (`txn.Commit.specO`'s result): `nil` and the reply
-`m`, owned, with the state `σ` the update fired at (the caller's `Q σ` as its update gave it), the reply's
+`m`, owned, with the state `σ` the update fired at (the caller's `Q σ` as its update gave it; a serializable read's is
+one `γ` has been in, `kvPast`), the reply's
 verdict, responses and revision the run's at `σ`, the transaction refused neither at `σ` nor by the handler's
 check, a writing one's path naming no dead lease, and a writing one's revision reached (`txnRevLb`); or a client
 error and no reply, with, for a client that sends a write once (`dup = false`), the error's description: at
@@ -80,7 +81,7 @@ def doTxnOut (γ : KVNames) (dup : Bool) (W : TxnModel) (Q : KVState → IProp G
     (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsgK resp m ∗
         (if txn.txnReadonly W then
-          (if txn.txnServedLocally W then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally W then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).1 ∧
           opRespsRel false (W.branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.2 m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly W then σ.rev else
