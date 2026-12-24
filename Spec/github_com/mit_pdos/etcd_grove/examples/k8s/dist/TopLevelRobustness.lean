@@ -5,7 +5,7 @@
 **Two statements**: `k8s_robust.spec` (`k8s_robust`, the members crashing and restarting; DRAFT, stated
 only, not proved: #92, Frans's ask of 2026-12-15) and `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no
 machine crashing), both over etcd-dist's
-fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics,
+fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt, sha256Ext sha256NoFilter]`, each extension's own semantics,
 `etcdNetExtsReal`), for the executions that satisfy etcd's environment assumptions
 (`RobustWithAssumption etcdEnvAssumption`, below; its covered executions exclude a WAL or bbolt file, or any
 file, reaching ext4's 16 TiB limit).

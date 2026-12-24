@@ -296,9 +296,9 @@ theorem putget_safe.premisesSat :
     assumption_sat% putget_safe.spec without [Hbuq, Hrf, Hdbo, Hfips] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
-    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), default, ())),
-    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), default, ())),
-    ⟨((), (), (default : Net.NetGlobal), ((), default, ())), ∅⟩,
+    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), default, (), ())),
+    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), default, (), ())),
+    ⟨((), (), (default : Net.NetGlobal), ((), default, (∅ : Sha256State), ())), ∅⟩,
     ⟨memberRoots_init, memberRoots_walAreas⟩, fsInit_fsOneRoot _ tmp_rootForm,
     by unfold peerA; decide +kernel, by unfold clientA; decide +kernel,
     -- (env80) `HEnv`, `HProxy` and `Hbinlog`: both machines are `freshState`s, whose environment is empty
@@ -313,9 +313,8 @@ theorem putget_safe.premisesSat :
     simp only [system, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     -- (etcd_safe crash line, D4a) `etcdFsSemStall`'s `initLocal` is `FsInit`: given explicitly
     rcases hm with rfl | rfl
-    · exact ⟨trivial, memberRoots_init, by first | trivial | rfl | (simp <;> trivial), (by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
-    · exact ⟨trivial, fsInit_fsOneRoot _ tmp_rootForm, by first | trivial | rfl | (simp <;> trivial),
-        (by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
+    · exact ⟨trivial, memberRoots_init, rfl, trivial, rfl, trivial, trivial⟩
+    · exact ⟨trivial, fsInit_fsOneRoot _ tmp_rootForm, rfl, trivial, rfl, trivial, trivial⟩
 
 end etcd_putget_dist
 end EtcdGrove

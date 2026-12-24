@@ -35,10 +35,8 @@ attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNet
 
 /-- Preserve the machine order, environment and bounds of the crash theorem. -/
 theorem etcd_safe_nocrash_of_crash (h : etcd_robust.spec) : etcd_robust_nocrash.spec := by
-  intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  unfold machines
-  rw [List.append_assoc]
-  exact (h d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux).all_stable
+  intro _ _ _ _ _ _ d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  exact (h d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux).all_stable
 
 end Perennial.EtcdGrove.etcd_dist
 end

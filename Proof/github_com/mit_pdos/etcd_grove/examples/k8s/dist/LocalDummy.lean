@@ -21,7 +21,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- A local ghost state of `etcdDistGF` over `etcdNetExts` (see the file header). -/
 @[instance_reducible] def localDummy [lctx : GoLocalContext] : GooseLocalGS etcd_dist.etcdDistGF where
   gooseExtsLocalGS := by
-    refine (?_, ?_, ?_, ?_, ?_, PUnit.unit)
+    refine (?_, ?_, ?_, ?_, ?_, (), PUnit.unit)
     · exact ⟨etcd_dist.etcdDistGF_allG, default⟩
     · exact ⟨etcd_dist.etcdDistGF_allG, default, default, default, default, default, default, default, default,
         default, default, default, default, default, default, default, default, fun _ => go!"", []⟩
