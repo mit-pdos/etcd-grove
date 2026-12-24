@@ -246,9 +246,11 @@ today, so no adequacy theorem gains a hypothesis. **To agree to**: a program tha
 is one) keeps its text, but the `memberStartRes` in its precondition then says more.
 
 **`grpc.EnableTracing`**: `etcdmain` stores `false` (`etcdmain/etcd.go:44`); `embed` stores `true` only at log level debug, which `Args` does not set. No translated code
-reads it. Its clause in grpc's package fact `grpcInit` becomes `startCell (globalAddr …EnableTracing) false`: a proved fact, made by grpc's proved initializer, with which main's
-store is proved. No axiom gains a premise. The definition changes under the axioms whose statements reach grpc's package fact, among them `ClientConn.Invoke`, `NewStream` and
-`Server.Serve`; each claims slightly more than before, since the fact it assumes is weaker: the variable still always holds `false`, but until the start is over main may store `false` again.
+reads it. Its clause in grpc's package fact `grpcInit` becomes `startFlag (globalAddr …EnableTracing) false`. **Not `startCell`** (found on `p2-su-own`, 2026-12-24): `startCell` lends the holder of the
+package state the whole variable, so a program could store `true`, never end the start and still call `ClientConn.Invoke`, whose axiom holds only while the variable is `false`. `startFlag` lets the holder store
+only the value already there. It is being proved; no axiom gains a premise. The definition changes under the axioms whose statements reach grpc's package fact, among them `ClientConn.Invoke`, `NewStream` and
+`Server.Serve`, and each then assumes less than before: main may still store `false` until the start is over. For the reviewer: a goroutine started before that, inside a grpc call that reads the
+variable during such a store, is a data race in Go, on a write of the same value.
 
 ## 10. Packages left out entirely
 
