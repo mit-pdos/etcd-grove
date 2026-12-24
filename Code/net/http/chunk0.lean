@@ -2036,6 +2036,7 @@ noncomputable def maxBytesReader.Read.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int64))) (Pair (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2052,7 +2053,7 @@ noncomputable def maxBytesReader.Read.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l"))) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef maxBytesReader.ty go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType maxBytesReader.ty)))) (Var "l")))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
