@@ -16,6 +16,198 @@ import Proof.go_uber_org.zap.Error
 import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 import Perennial.Proof.time.Link
 
+noncomputable section
+namespace Perennial.EtcdGrove.probing
+open Iris Iris.BI Iris.ProofMode
+open scoped Perennial.EtcdGrove.http
+
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- Return only the original context, the request and its empty stream. -/
+def literalImpl (make : val) (Q : http.HttpPreds GF) : Prop :=
+  ∀ (host u : GoString), http.urlHostOk host →
+    u = go!"http://" ++ host ++ go!"/raft/probing" →
+    ⊢ {{ http.bodyHas (GF := GF) GoInterface.nil (.fixed []) }}
+      (App (App (App (Val make) (Val #(go!"GET"))) (Val #u)) (Val #GoInterface.nil))
+    {{ (r : Loc), RET (PairV #r #GoInterface.nil);
+        http.reqOwnP Q r (http.getReq host go!"/raft/probing") ∗ http.reqStreamP Q r (.fixed []) ∗
+        http.reqCtxP Q r _root_.Perennial.context.backgroundCtxVal }}
+
+structure Bodies [GooseExts] where
+  empty : val
+  plain : val
+  signal : val
+  gzip : val
+
+def Bodies.forType (b : Bodies) (t : go.GoType) (f : val) : Prop :=
+  (t = net.http.noBody.ty ∧ f = b.empty) ∨
+  (t = go.GoType.PointerType net.http.body.ty ∧ f = b.plain) ∨
+  (t = go.GoType.PointerType net.http.bodyEOFSignal.ty ∧ f = b.signal) ∨
+  (t = go.GoType.PointerType net.http.gzipReader.ty ∧ f = b.gzip)
+
+/-- A zero-byte EOF or unexpected EOF can trigger a second fetch after a
+number. In that case later reads cannot yield bytes. No guarantee of
+progress. A read may return data and an error together and use the
+remainder of the destination as scratch. -/
+def canRead (read : val) (v : val) (S : Bool → IProp GF) : IProp GF :=
+  iprop(□ ∀ (dead : Bool) (p : GoSlice) (xs : List w8) (eof ue : GoInterface),
+    {{ S dead ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof ∗
+        globalAddr _root_.Perennial.io.ErrUnexpectedEOF ↦□ ue }}
+      (App (App (Val read) (Val v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+      ∃ ys c : List w8, ⌜sint.Z n = ys.length ∧ _root_.Perennial.io.scratchOut xs ys c ∧
+        (dead = true → ys = []) ∧ _root_.Perennial.io.ptrTyped err⌝ ∗
+        p ↦* c ∗ http.errStrOk err ∗
+        S (dead || (decide (ys = []) && (decide (err = eof) || decide (err = ue)))) }})
+
+instance (read v : val) (S : Bool → IProp GF) : Persistent (canRead read v S) := by
+  unfold canRead; infer_instance
+
+def atRead (reads : Bodies) (rd : GoInterface) (dead : Bool) : IProp GF :=
+  iprop(∃ (ri : GoInterfaceOk) (read : val) (S : Bool → IProp GF),
+    ⌜rd = .ok ri ∧ reads.forType ri.ty read⌝ ∗ canRead read ri.v S ∗ S dead)
+
+abbrev fresh (reads : Bodies) (rd : GoInterface) : IProp GF := atRead reads rd false
+
+/-- Close is a single-use triple. In particular no read or reusable
+close permission is requested for an upgraded connection. -/
+def rights (Q : http.HttpPreds GF) (reads closes : Bodies) (upgrade : val)
+    (st : w64) (rd : GoInterfaceOk) : IProp GF :=
+  if st = W64 200 then iprop(http.respCloserP Q (.ok rd) ∗ fresh reads (.ok rd))
+  else iprop(∃ (close : val) (P : IProp GF), ⌜closes.forType rd.ty close ∨
+      (st = W64 101 ∧ rd.ty = go.GoType.PointerType net.http.readWriteCloserBody.ty ∧
+        close = upgrade)⌝ ∗
+    P ∗ {{ P }} (App (App (Val close) (Val rd.v)) (Val #()))
+    {{ (e : GoInterface), RET #e; True }})
+
+def tripImpl (trip : val) (Q : http.HttpPreds GF) (reads closes : Bodies) (upgrade : val) : Prop :=
+  ∀ (tr r : Loc) (host : GoString), http.urlHostOk host →
+    http.namesOnlyReq (http.getReq host go!"/raft/probing") →
+    ⊢ {{ http.transportOkP Q tr ∗ http.reqOwnP Q r (http.getReq host go!"/raft/probing") ∗
+        http.reqStreamP Q r (.fixed []) ∗ http.reqCtxP Q r _root_.Perennial.context.backgroundCtxVal }}
+      (App (App (Val trip) (Val #tr)) (Val #r))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+       (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err) ∨
+       ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (msg : GoString) (rd : GoInterfaceOk),
+         http.respF go!"StatusCode" resp ↦□ st ∗ http.respF go!"Status" resp ↦□ msg ∗
+         http.respF go!"Body" resp ↦□ GoInterface.ok rd ∗ rights Q reads closes upgrade st rd }}
+
+def readBodies : Bodies :=
+  ⟨net.http.noBody.Read.impl, net.http.body.Read.impl,
+    net.http.bodyEOFSignal.Read.impl, net.http.gzipReader.Read.impl⟩
+
+def closeBodies : Bodies :=
+  ⟨net.http.noBody.Close.impl, net.http.body.Close.impl,
+    net.http.bodyEOFSignal.Close.impl, net.http.gzipReader.Close.impl⟩
+
+variable [net.http.Assumptions]
+
+theorem getOfImpl (h : literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds GF)) :
+    literalGET (GF := GF) := by
+  unfold literalGET
+  simp only [func_unfold]
+  exact h
+
+theorem closeOfImpl (up : val)
+    [MethodUnfold (go.GoType.PointerType net.http.readWriteCloserBody.ty) go!"Close" up]
+    (st : w64) (rd : GoInterfaceOk) :
+    rights (httpPredsLit : http.HttpPreds GF) readBodies closeBodies up st rd ⊢
+      probeBody (fresh readBodies) st rd := by
+  unfold rights probeBody
+  split
+  · exact .rfl
+  iintro ⟨%f, %P, %hf, HP, #Hclose⟩
+  have hm : MethodUnfold rd.ty go!"Close" f := by
+    rcases hf with (⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩) | ⟨_, ht, rfl⟩ <;>
+      rw [ht] <;> (try simp only [closeBodies]) <;> infer_instance
+  iexists P
+  iframe HP
+  iintro %Φ !> HP HΦ
+  wp_method_call
+  wp_apply Hclose $$ [$HP] as %e Hpost
+  iapply HΦ; iexact Hpost
+
+theorem tripOfImpl (up : val)
+    [MethodUnfold (go.GoType.PointerType net.http.readWriteCloserBody.ty) go!"Close" up]
+    (h : tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
+      readBodies closeBodies up) :
+    namesGET (GF := GF) (fresh readBodies) := by
+  intro t r host hh hn
+  have ht := h t r host hh hn
+  simp only [http.transportOkP_lit, http.reqOwnP_lit, http.reqStreamP_lit, http.reqCtxP_lit] at ht
+  wp_start as H
+  wp_apply ht $$ [$H] as %resp %err Hres
+  iapply HΦ
+  icases Hres with (Herr | ⟨%he, %code, %msg, %rd, Hcode, Hmsg, Hrd, Hr⟩)
+  · ileft; iexact Herr
+  iright
+  isplitr
+  · ipureintro; exact he
+  iexists code, msg, rd
+  iframe Hcode Hmsg Hrd
+  iapply closeOfImpl up $$ Hr
+
+/-- The decoder gets the actual Read method, and a new state for each
+successive fetch. A response from an arbitrary host has no HttpNet
+protocol or authenticated prefix. -/
+theorem readOfImpl (rd : GoInterfaceOk) (dead : Bool) (p : GoSlice)
+    (xs : List w8) (eof ue : GoInterface) :
+    ⊢ {{ atRead (GF := GF) readBodies (.ok rd) dead ∗ p ↦* xs ∗
+          globalAddr _root_.Perennial.io.EOF ↦□ eof ∗
+          globalAddr _root_.Perennial.io.ErrUnexpectedEOF ↦□ ue }}
+      (App (Val #(methods rd.ty go!"Read" rd.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+      ∃ ys c : List w8, ⌜sint.Z n = ys.length ∧ _root_.Perennial.io.scratchOut xs ys c ∧
+        (dead = true → ys = []) ∧ _root_.Perennial.io.ptrTyped err⌝ ∗
+        p ↦* c ∗ http.errStrOk err ∗
+        atRead readBodies (.ok rd)
+          (dead || (decide (ys = []) && (decide (err = eof) || decide (err = ue)))) }} := by
+  iintro %Φ !> ⟨Hr, Hp, #Heof, #Hue⟩ HΦ
+  iunfold atRead at Hr
+  icases Hr with ⟨%ri, %f, %S, %hpair, #Hread, HS⟩
+  obtain ⟨he, hf⟩ := hpair
+  injection he with he
+  subst ri
+  have hm : MethodUnfold rd.ty go!"Read" f := by
+    rcases hf with ⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩ <;>
+      rw [ht] <;> simp only [readBodies] <;> infer_instance
+  wp_method_call
+  iunfold canRead at Hread
+  ihave Ha := Hread $$ %dead %p %xs %eof %ue
+  wp_apply Ha $$ [$HS $Hp $Heof $Hue] as %n %err ⟨%ys, %c, %Hout, Hp, Herr, HS⟩
+  iapply HΦ
+  iexists ys, c
+  iframe Hp Herr
+  isplitr
+  · ipureintro; exact Hout
+  iunfold atRead
+  iexists rd, f, S
+  iframe HS
+  isplitl
+  · ipureintro; exact ⟨rfl, hf⟩
+  iunfold canRead; iexact Hread
+
+#print axioms getOfImpl
+#print axioms tripOfImpl
+#print axioms readOfImpl
+end Perennial.EtcdGrove.probing
+
+namespace Perennial
+open _root_.Perennial.go
+
+/-- The pointer receiver loads the embedded interface before dispatch.
+The generated ptr_Close_unfold checks this exact term. -/
+def EtcdGrove.probing.upgradeClose [GooseExts] [GoGlobalContext] : val :=
+  LamV "$r" (App (Val (GoInstruction (MethodResolve io.ReadWriteCloser.ty go!"Close")))
+    (App (Val (GoInstruction (GoLoad io.ReadWriteCloser.ty)))
+      (App (Val (GoInstruction (StructFieldRef net.http.readWriteCloserBody.ty go!"ReadWriteCloser")))
+        (Var "$r"))))
+
+end Perennial
+
 namespace Perennial.EtcdGrove
 open Iris Iris.BI
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -49,4 +241,22 @@ theorem rafthttp.addPeerToProber.conditional
     zap.String.wp_proof zap.Error.wp_proof backend.zap.Logger.wp_Warn
 
 #print axioms rafthttp.addPeerToProber.conditional
+
+open scoped Perennial.EtcdGrove.http
+
+/-- Both HTTP premises now refer only to the specific bodies and the
+sealed HTTP predicates. Decoding the payload is still a separate proof. -/
+theorem rafthttp.addPeerToProber.ofHTTP
+    (hMake : probing.literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds GF))
+    (hTrip : probing.tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
+      probing.readBodies probing.closeBodies probing.upgradeClose)
+    (hDecode : probing.decodeProbe.spec (hG := hG)
+      (probing.probeDecoder (probing.fresh probing.readBodies))) :
+    rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) := by
+  letI : MethodUnfold (go.GoType.PointerType net.http.readWriteCloserBody.ty) go!"Close"
+      probing.upgradeClose := net.http.readWriteCloserBody.TypeAssumptions.ptr_Close_unfold
+  exact rafthttp.addPeerToProber.conditional _ (probing.getOfImpl hMake)
+    (probing.tripOfImpl probing.upgradeClose hTrip) hDecode
+
+#print axioms rafthttp.addPeerToProber.ofHTTP
 end Perennial.EtcdGrove

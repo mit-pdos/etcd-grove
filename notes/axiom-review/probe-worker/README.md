@@ -4,6 +4,7 @@ Run from this branch with the libraries built.
 
 ```
 lake env lean notes/axiom-review/probe-worker/ProbeCheck.lean
+lake env lean notes/axiom-review/probe-worker/Buffer.lean
 lake env lean notes/axiom-review/probe-worker/RegistryBoot.lean
 GOTOOLCHAIN=go1.27.3 go test -race -count 20 notes/axiom-review/probe-worker/probe_test.go
 ```
@@ -14,10 +15,10 @@ goroutines with registration. Its conclusion is the existing
 and `http.RespCloseAny_implOk`. There are three explicit hypotheses to
 discharge before this proof can replace the axiom in the linked server.
 
-* `literalGET` must allow the literal probe path and return the original
+* `literalImpl` must allow the literal probe path and return the original
   Background context. Existing NewRequest admits only two other literal
   paths, and a request produced by WithContext also satisfies reqOwn.
-* `namesGET` needs a response or a transport error from the peer's concrete
+* `tripImpl` needs a response or a transport error from the peer's concrete
   transport. The URL proof supplies a plain host, a fixed path, no headers,
   an empty body and the names-only request predicate. It supplies no
   registration evidence for the host. The worker uses the status text
@@ -27,8 +28,37 @@ discharge before this proof can replace the axiom in the linked server.
   read. The etcd deployment leaves the registry unset. The constructor
   proof works independently of registration, and the proof for a
   registered codec cannot be applied here. A working scanner also
-  needs bounds on buffer growth, the reader's behavior after EOF and
+  needs a proof of fetch, a scanner and
   a decoder for Health including its time field.
+
+## The two HTTP premises
+
+`ofHTTP` specializes the conditional proof to the concrete method bodies.
+The proposed `literalImpl` and `tripImpl` are hypotheses for review. The
+registered-address contract is unchanged. The decoder premise remains open.
+
+The response exposes only StatusCode, Status and Body. A non-200 response
+provides one copy of an existential precondition and a Close triple that
+consumes it. The [101 test](upgrade.md) checks this case. Goose translates
+the wrapper and both promoted Close methods. The only hand-written change
+in TrustedCode is a type import for the pointer to bufio.Reader. This avoids
+adding bufio to the modeled initialization sequence. The generated pointer
+method loads the embedded interface and dispatches Close. The proposed
+RoundTrip premise pays for that call on the returned connection.
+
+For 200 the transport supplies a closer and a fresh reader whose state is
+private to the decoder. Each read can use all of the destination as scratch
+and can return bytes and an error together. There is no progress guarantee.
+After a read returns no bytes and EOF or unexpected EOF, subsequent reads
+cannot yield bytes. This matters when the decoder fetches again after a
+number. In Go 1.27.3, see net/http/transport.go lines 3250–3271 for
+bodyEOFSignal and 3346–3373 for gzip initialization errors, and
+compress/gzip/gunzip.go lines 245–284 for gzip read errors. The reader
+does not grant a protocol fact, a byte limit, or a prediction of contents.
+
+Buffer.lean derives the first Decode's fetch size bounds from the live
+slice and its capacity. The same argument applies to the error path in
+badStart. It does not bound the number of bytes that the peer can send.
 
 ## Establishing an empty registry
 

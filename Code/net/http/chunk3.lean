@@ -247,15 +247,31 @@ attribute [instance] persistConn.TypeAssumptions.type_repr
 class readWriteCloserBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying readWriteCloserBody.underlying readWriteCloserBody
   underlying : go.UnderlyingDirectedEq readWriteCloserBody.ty readWriteCloserBody.underlying
-  isUnderlying : go.IsUnderlying readWriteCloserBody.underlying readWriteCloserBody.underlying
+  «get__#0» : ∀ (x : readWriteCloserBody), go.IsGoStepPureDetTagged under (StructFieldGet readWriteCloserBody.underlying go!"_#0") #x (Val #(x.«_#0'»))
+  «set__#0» : ∀ (x : readWriteCloserBody) (y : incomparable), go.IsGoStepPureDetTagged under (StructFieldSet readWriteCloserBody.underlying go!"_#0") (PairV #x #y) (Val #(({ x with «_#0'» := y } : readWriteCloserBody)))
+  get_br : ∀ (x : readWriteCloserBody), go.IsGoStepPureDetTagged under (StructFieldGet readWriteCloserBody.underlying go!"br") #x (Val #(x.br'))
+  set_br : ∀ (x : readWriteCloserBody) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet readWriteCloserBody.underlying go!"br") (PairV #x #y) (Val #(({ x with br' := y } : readWriteCloserBody)))
+  get_ReadWriteCloser : ∀ (x : readWriteCloserBody), go.IsGoStepPureDetTagged under (StructFieldGet readWriteCloserBody.underlying go!"ReadWriteCloser") #x (Val #(x.ReadWriteCloser'))
+  set_ReadWriteCloser : ∀ (x : readWriteCloserBody) (y : _root_.Perennial.io.ReadWriteCloser), go.IsGoStepPureDetTagged under (StructFieldSet readWriteCloserBody.underlying go!"ReadWriteCloser") (PairV #x #y) (Val #(({ x with ReadWriteCloser' := y } : readWriteCloserBody)))
   method_set : go.MethodSetIs readWriteCloserBody.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType readWriteCloserBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  Close_unfold : MethodUnfold readWriteCloserBody.ty go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadWriteCloser.ty go!"Close"))) (App (Val (GoInstruction (StructFieldGet readWriteCloserBody.ty go!"ReadWriteCloser"))) (Var "$r"))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType readWriteCloserBody.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadWriteCloser.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadWriteCloser.ty))) (App (Val (GoInstruction (StructFieldRef readWriteCloserBody.ty go!"ReadWriteCloser"))) (Var "$r")))))
 
 attribute [instance] readWriteCloserBody.TypeAssumptions.type_repr
   readWriteCloserBody.TypeAssumptions.underlying
-  readWriteCloserBody.TypeAssumptions.isUnderlying
+  readWriteCloserBody.TypeAssumptions.«get__#0»
+  readWriteCloserBody.TypeAssumptions.«set__#0»
+  readWriteCloserBody.TypeAssumptions.get_br
+  readWriteCloserBody.TypeAssumptions.set_br
+  readWriteCloserBody.TypeAssumptions.get_ReadWriteCloser
+  readWriteCloserBody.TypeAssumptions.set_ReadWriteCloser
   readWriteCloserBody.TypeAssumptions.method_set
   readWriteCloserBody.TypeAssumptions.ptr_method_set
+  readWriteCloserBody.TypeAssumptions.Close_unfold
+  readWriteCloserBody.TypeAssumptions.ptr_Close_unfold
 
 class nothingWrittenError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying nothingWrittenError.underlying nothingWrittenError

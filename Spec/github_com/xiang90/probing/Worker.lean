@@ -31,10 +31,11 @@ abbrev probing.getProbe.spec : Prop :=
         http.reqCtx r _root_.Perennial.context.backgroundCtxVal }}
 
 /-- A 101 response can carry a readWriteCloserBody, outside the registered
-protocol's four HTTP reader types. Only a 200 needs a fresh reader. -/
+protocol’s regular HTTP reader types. Only a 200 needs a fresh reader.
+The non-200 arm gives a Close triple together with one copy of its precondition. -/
 def probing.probeBody (fresh : GoInterface → IProp GF) (code : w64) (rd : GoInterfaceOk) : IProp GF :=
   if code = W64 200 then iprop(http.respCloser (.ok rd) ∗ fresh (.ok rd))
-  else iprop({{ True }} (App (Val #(methods rd.ty go!"Close" rd.v)) (Val #()))
+  else iprop(∃ P : IProp GF, P ∗ {{ P }} (App (Val #(methods rd.ty go!"Close" rd.v)) (Val #()))
     {{ (e : GoInterface), RET #e; True }})
 
 abbrev probing.tripProbe.spec (fresh : GoInterface → IProp GF) : Prop :=

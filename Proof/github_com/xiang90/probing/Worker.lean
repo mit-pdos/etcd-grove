@@ -182,7 +182,8 @@ theorem probing.prober.worker.wp_proof
     · iframe; fmt_args_ok
     iunfold probing.probeBody at Hrights
     simp only [↓reduceIte, *]
-    wp_apply Hrights as %_ -
+    icases Hrights with ⟨%P, HP, Hclose⟩
+    wp_apply Hclose $$ [$HP] as %_ -
     ihave #HErr := http.errorString_errStrOk _ _ $$ HE
     wp_apply (hFailure s _) $$ [$Hobs $HErr]
     advance_probe

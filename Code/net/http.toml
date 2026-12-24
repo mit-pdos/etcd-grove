@@ -18,7 +18,7 @@
 translate = ["!*", "DefaultTransport", "defaultTransportDialContext", "Method*", "Status*",
   "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
   "ErrUseLastResponse", "noBody.Close", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
-  "MaxBytesError.Error"]
+  "MaxBytesError.Error", "readWriteCloserBody", "readWriteCloserBody.Close"]
 # (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
 # imported, so that `Request`'s struct type is translated (its fields `ctx`, `TLS`, `Body`/`GetBody` and
 # `MultipartForm` name them; until then axiomatized, "needs import ...", its points-to a `sorry`): the witnesses of

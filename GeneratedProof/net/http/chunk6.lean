@@ -137,6 +137,80 @@ noncomputable instance connectMethod_access_store_onlyH1 (l : Loc) (v : net.http
 end def_
 end connectMethod
 
+namespace readWriteCloserBody
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance readWriteCloserBody_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.readWriteCloserBody where
+  typedPointstoDef l v dq := iprop(
+    "«_#0»" ∷ typedPointsto (structFieldRef net.http.readWriteCloserBody go!"_#0" l) v.«_#0'» dq ∗
+    "br" ∷ typedPointsto (structFieldRef net.http.readWriteCloserBody go!"br" l) v.br' dq ∗
+    "ReadWriteCloser" ∷ typedPointsto (structFieldRef net.http.readWriteCloserBody go!"ReadWriteCloser" l) v.ReadWriteCloser' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance readWriteCloserBody_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.readWriteCloserBody net.http.readWriteCloserBody.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance «readWriteCloserBody_access_load__#0» (l : Loc) (v : net.http.readWriteCloserBody) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"_#0" l) v.«_#0'» dq)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"_#0" l) v.«_#0'» dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance «readWriteCloserBody_access_store__#0» (l : Loc) (v : net.http.readWriteCloserBody) («_#0'» : net.http.incomparable) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"_#0" l) v.«_#0'» (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"_#0" l) «_#0'» (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with «_#0'» := «_#0'» } : net.http.readWriteCloserBody) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance readWriteCloserBody_access_load_br (l : Loc) (v : net.http.readWriteCloserBody) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"br" l) v.br' dq)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"br" l) v.br' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance readWriteCloserBody_access_store_br (l : Loc) (v : net.http.readWriteCloserBody) (br' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"br" l) v.br' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"br" l) br' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with br' := br' } : net.http.readWriteCloserBody) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance readWriteCloserBody_access_load_ReadWriteCloser (l : Loc) (v : net.http.readWriteCloserBody) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"ReadWriteCloser" l) v.ReadWriteCloser' dq)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"ReadWriteCloser" l) v.ReadWriteCloser' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance readWriteCloserBody_access_store_ReadWriteCloser (l : Loc) (v : net.http.readWriteCloserBody) (ReadWriteCloser' : _root_.Perennial.io.ReadWriteCloser) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"ReadWriteCloser" l) v.ReadWriteCloser' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.readWriteCloserBody go!"ReadWriteCloser" l) ReadWriteCloser' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ReadWriteCloser' := ReadWriteCloser' } : net.http.readWriteCloserBody) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end readWriteCloserBody
+
 namespace responseAndError
 section def_
 

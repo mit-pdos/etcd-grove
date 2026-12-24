@@ -695,25 +695,6 @@ noncomputable instance persistConn_into_val_typed :
 end def_
 end persistConn
 
-namespace readWriteCloserBody
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance readWriteCloserBody_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.readWriteCloserBody :=
-  sorry -- axiomatized type
-
-noncomputable instance readWriteCloserBody_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.readWriteCloserBody net.http.readWriteCloserBody.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end readWriteCloserBody
-
 namespace nothingWrittenError
 section def_
 

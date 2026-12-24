@@ -5,6 +5,8 @@ Trusted code for `net/http`, in namespace `net.http` like the generated package
 module
 
 public import Perennial.Golang.Defn
+-- The upgraded HTTP body contains a pointer to bufio.Reader.
+public import Code.bufio
 
 @[expose] public section
 

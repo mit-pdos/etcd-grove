@@ -64,7 +64,8 @@ abbrev probing.namesGET (fresh : GoInterface → IProp GF) : Prop :=
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
        (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err) ∨
        ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (msg : GoString) (rd : GoInterfaceOk),
-         http.respAt resp st (.ok rd) (fun _ => True) ∗ http.respF go!"Status" resp ↦□ msg ∗
+         http.respF go!"StatusCode" resp ↦□ st ∗ http.respF go!"Status" resp ↦□ msg ∗
+         http.respF go!"Body" resp ↦□ GoInterface.ok rd ∗
          probing.probeBody fresh st rd }}
 
 theorem probing.tripProbe.wp_of_names (fresh : GoInterface → IProp GF)
@@ -80,11 +81,9 @@ theorem probing.tripProbe.wp_of_names (fresh : GoInterface → IProp GF)
   wp_apply (hTrip t r _ hhost hn) $$ [Ht Hreq Hbody Hctx] as %resp %err Hres
   · iframe
   iapply HΦ
-  icases Hres with (Herr | ⟨%he, %code, %msg, %rd, Hresp, Hmsg, Hrights⟩)
+  icases Hres with (Herr | ⟨%he, %code, %msg, %rd, Hcode, Hmsg, Hrd, Hrights⟩)
   · ileft; iexact Herr
   iright
-  iunfold http.respAt at Hresp
-  icases Hresp with ⟨Hcode, -, Hrd, -⟩
   isplitr
   · ipureintro; exact he
   iexists code, msg, rd

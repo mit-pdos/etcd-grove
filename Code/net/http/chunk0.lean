@@ -770,8 +770,6 @@ opaque transportRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque persistConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque readWriteCloserBody.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque gzipReader.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque SameSiteDefaultMode [GooseExts] [GoGlobalContext] : val
@@ -5508,11 +5506,29 @@ instance persistConn.nonempty : Nonempty persistConn := persistConn.nonempty_typ
 opaque persistConn.zero_val : ZeroVal persistConn := ⟨Classical.ofNonempty⟩
 attribute [instance] persistConn.zero_val
 
-opaque readWriteCloserBody.nonempty_type : NonemptyType.{0}
-def readWriteCloserBody : Type := readWriteCloserBody.nonempty_type.type
-instance readWriteCloserBody.nonempty : Nonempty readWriteCloserBody := readWriteCloserBody.nonempty_type.property
-opaque readWriteCloserBody.zero_val : ZeroVal readWriteCloserBody := ⟨Classical.ofNonempty⟩
-attribute [instance] readWriteCloserBody.zero_val
+structure readWriteCloserBody [GooseExts] where
+  mk ::
+  «_#0'» : incomparable
+  br' : Loc
+  ReadWriteCloser' : _root_.Perennial.io.ReadWriteCloser
+
+noncomputable instance readWriteCloserBody.zero_val [GooseExts] : ZeroVal readWriteCloserBody :=
+  ⟨readWriteCloserBody.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def readWriteCloserBody.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"_#0" incomparable.ty),
+(go.field_decl.FieldDecl go!"br" (go.GoType.PointerType _root_.Perennial.bufio.Reader.ty)),
+(go.field_decl.EmbeddedField go!"ReadWriteCloser" _root_.Perennial.io.ReadWriteCloser.ty)]
+
+@[irreducible] noncomputable def readWriteCloserBody.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  readWriteCloserBody.fieldsUnsealed
+
+noncomputable instance equals_unfold_readWriteCloserBody [GooseExts] [GoGlobalContext] :
+    EqualsUnfold readWriteCloserBody.fields readWriteCloserBody.fieldsUnsealed :=
+  ⟨by unfold readWriteCloserBody.fields; rfl⟩
+
+@[reducible] noncomputable def readWriteCloserBody.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType readWriteCloserBody.fields)
 
 structure nothingWrittenError [GooseExts] where
   mk ::
