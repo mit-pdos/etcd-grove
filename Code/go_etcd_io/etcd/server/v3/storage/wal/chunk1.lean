@@ -155,6 +155,7 @@ noncomputable def decoder.decodeRecord.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef decoder.ty go!"lastValidOff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -163,7 +164,7 @@ noncomputable def decoder.decodeRecord.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef decoder.ty go!"lastValidOff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef decoder.ty go!"lastValidOff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d")))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val frameSizeBytes)) (App (Val (GoInstruction (GoLoad go.int64))) (Var "recBytes")))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "padBytes"))))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val frameSizeBytes)) (App (Val (GoInstruction (GoLoad go.int64))) (Var "recBytes")))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "padBytes")))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty) go!"GetType"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty)))) (Var "rec"))) (Val #())) (Val CrcType)))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty go!"Data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty)))) (Var "rec"))))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.hash.Hash32.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.hash.Hash32.ty))) (App (Val (GoInstruction (StructFieldRef decoder.ty go!"crc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d"))))) (Var "$a0")))
@@ -214,8 +215,9 @@ noncomputable def decoder.decodeRecord.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (Let "$f" (Lam BAnon
   (Seq (App (Val exceptionDo)
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef decoder.ty go!"lastValidOff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef decoder.ty go!"lastValidOff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef decoder.ty go!"lastValidOff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d")))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val frameSizeBytes)) (App (Val (GoInstruction (GoLoad go.int64))) (Var "recBytes")))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "padBytes"))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val frameSizeBytes)) (App (Val (GoInstruction (GoLoad go.int64))) (Var "recBytes")))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "padBytes")))))))))))
   (Val #())))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
@@ -1176,6 +1178,7 @@ noncomputable def filePipeline.alloc.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef filePipeline.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType filePipeline.ty)))) (Var "fp")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)))) (Var "f"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
@@ -1188,7 +1191,7 @@ noncomputable def filePipeline.alloc.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef filePipeline.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType filePipeline.ty)))) (Var "fp"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef filePipeline.ty go!"count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType filePipeline.ty)))) (Var "fp")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty go!"File"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)))) (Var "f"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef filePipeline.ty go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType filePipeline.ty)))) (Var "fp"))))
   (Let "$a2" (Val #true)

@@ -10,6 +10,8 @@ the `Value`'s box (`w.ptr`, a pointer-any to a variable holding `sd`), which a p
 the proof needs `reflSliceV` defined over Perennial's model as that box's persistent points-to (a spec-vocabulary
 change of `MakeSlice`, `Append`, `Value.Set`, `Copy` and their k8s callers; `notes/axiom-review/pinP2-refl.md`);
 then the axiom is an instance of Perennial's proved `reflect.Copy.spec` (`reflect.wp_Copy`).
+It takes the reflection extension (2026-12-23): the translated body's `reflectcore` operations have no
+step without it (`notes/axiom-review/reflect-stuck.md`).
 -/
 module
 
@@ -51,11 +53,11 @@ include sem package_sem in
 (etcd-grove#94 pinP, 2026-12-16) Stated of the `opaque` body `reflect.Copy.impl`, to which
 `reflect.Assumptions` pin the table entry; it takes the classes of the old axiom
 `reflect.Copy.wp_proof`. -/
-axiom reflect.Copy.implOk [_root_.Perennial.reflect.Assumptions] :
+axiom reflect.Copy.implOk [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] :
   reflect.Copy.implSpec (GF := GF) (hG := hG) _root_.Perennial.reflect.Copy.impl
 
 /-- `reflect.Copy.spec` from the axiom on the body `reflect.Assumptions` pin the entry to. -/
-theorem reflect.Copy.wp_proof [_root_.Perennial.reflect.Assumptions] : reflect.Copy.spec (GF := GF) (hG := hG) := by
+theorem reflect.Copy.wp_proof [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] : reflect.Copy.spec (GF := GF) (hG := hG) := by
   unfold reflect.Copy.spec
   simp only [func_unfold]
   exact reflect.Copy.implOk

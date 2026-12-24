@@ -1,5 +1,7 @@
 /-
 The trust boundary of `reflect.Value.Set` (see its spec).
+It takes the reflection extension (2026-12-23): the translated body's `reflectcore` operations have no
+step without it (`notes/axiom-review/reflect-stuck.md`).
 -/
 module
 
@@ -23,7 +25,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 
-axiom reflect.Value.Set.wp_proof [_root_.Perennial.reflect.Assumptions] : reflect.Value.Set.spec (GF := GF) (hG := hG)
+axiom reflect.Value.Set.wp_proof [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] : reflect.Value.Set.spec (GF := GF) (hG := hG)
 
 end proof
 

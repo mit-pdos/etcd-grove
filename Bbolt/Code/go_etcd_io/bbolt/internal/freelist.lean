@@ -815,8 +815,9 @@ noncomputable def hashMap.addSpan.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freePagesCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freePagesCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freePagesCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size")))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size"))))))))))
   (App (Val doExecute)
   (App (App (App (Val (map.insert _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty)) (App (App (Val (map.lookup1 go.uint64 pidSet.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 pidSet.ty)))) (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freemaps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f"))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size")))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.bbolt.internal.common.Pgid.ty))) (Var "start"))) (Var "$r0")))))))
   (Let "__p" (App (App (Val (map.lookup2 go.uint64 pidSet.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 pidSet.ty)))) (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freemaps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f"))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size")))
@@ -856,8 +857,9 @@ noncomputable def hashMap.delSpan.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freePagesCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freePagesCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f"))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freePagesCount"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size")))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size"))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (App (Val (map.lookup1 go.uint64 pidSet.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 pidSet.ty)))) (App (Val (GoInstruction (StructFieldRef hashMap.ty go!"freemaps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashMap.ty)))) (Var "f"))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "size")))
   (App (App (Val (GoInstruction (FuncResolve go.len [pidSet.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
   (App (Val doExecute)
