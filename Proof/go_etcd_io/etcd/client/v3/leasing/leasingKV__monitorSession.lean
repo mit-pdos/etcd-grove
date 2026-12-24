@@ -196,7 +196,7 @@ theorem leasingKV.monitorSession.wp_proof
   (try wp_auto)
   imod Hreset $$ %m Hent Hm with Hown
   imod mono_nat_own_update 1 (readyN_le st) $$ Hready with ⟨Hready, #Hlcr⟩
-  imod Hback $$ %s %sc' %(st.reset m) %(Nat.le_refl _) Hso Hsco' Hs Hsc with ⟨HX, Hs, Hsc, -, -⟩
+  imod Hback $$ %s %sc' %(st.reset m) %(Nat.le_refl _) %(keepKeys_reset rfl rfl) Hso Hsco' Hs Hsc with ⟨HX, Hs, Hsc, -, -⟩
   ihave #Hfacts' := lcFacts_reset pfx st m $$ Hfacts
   ihave Hready : monoNatAuthOwn γ.lc.ready 1 (st.reset m).readyN $$ [Hready]
   · rw [reset_readyN st m Hmnn]; iexact Hready
@@ -238,7 +238,7 @@ theorem leasingKV.monitorSession.wp_proof
     iexact Hlcr
   have hn : sessN s' = 1 := by simp [sessN, Hsnn]
   have hle : sessN s ≤ sessN s' := by rw [hn]; unfold sessN; split <;> omega
-  imod Hback $$ %s' %sc' %st2 %hle Hso' Hsco' Hs Hsc with ⟨HX, Hs, Hsc, -, #Hsr⟩
+  imod Hback $$ %s' %sc' %st2 %hle %(keepKeys_refl st2) Hso' Hsco' Hs Hsc with ⟨HX, Hs, Hsc, -, #Hsr⟩
   ihave #HQ : sessionReadyQ γ $$ []
   · unfold sessionReadyQ sessionReady leaseCacheReady
     rw [hn] at *

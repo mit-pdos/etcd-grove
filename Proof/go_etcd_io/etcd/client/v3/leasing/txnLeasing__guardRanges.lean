@@ -86,7 +86,7 @@ theorem txnLeasing.guardRanges.wp_proof
       "Hctxf" ∷ structFieldRef txnLeasing go!"ctx" txn ↦{dq} GoInterface.ok ctx ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝ ∗
       "%Hg" ∷ ⌜ms.length ≤ 2 * sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
-      "%Hc" ∷ ⌜guardsUpTo (fun o => o.base.rangeEnd ≠ []) pfx ms os (sint.nat n)⌝)
+      "%Hc" ∷ ⌜guardsUpTo (fun o => o.base.rangeEnd ≠ []) pfx (fun _ _ => True) ms os (sint.nat n)⌝)
       $$ [i op cmps Hrd Hlkvf Hctxf]
   · iexists W64 0, _, slice.nil, [], []
     simp only [named]
@@ -102,7 +102,7 @@ theorem txnLeasing.guardRanges.wp_proof
     isplitr
     · ipureintro; simp
     ipureintro
-    exact guardsUpTo_zero _ _ _ _
+    exact guardsUpTo_zero _ _ _ _ _
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < vs.length := by word
@@ -324,7 +324,7 @@ theorem txnLeasing.guardRanges.wp_proof
                 by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
           ipureintro
           refine guardsUpTo_step Hc (fun _ h => List.mem_append_left _ h) Hoi
-            (fun he _ => ⟨maxRev + W64 1, ?_⟩) (by word)
+            (fun he _ => ⟨maxRev + W64 1, ?_, fun _ => trivial⟩) (by word)
           rw [leaseGuard_range _ _ _ _ he]; simp
   · (try wp_auto)
     iapply HΦ

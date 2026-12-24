@@ -66,9 +66,8 @@ theorem leasingKV.Do.wp_proof
     (hCommit : txnLeasing.Commit.spec (GF := GF) (hG := hG))
     (hTOR : EtcdGrove.TxnResponse.OpResponse.spec (GF := GF) (hG := hG)) :
     leasingKV.Do.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs opv o lo q
-  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, Hopen, Htok, %Hpre, Htxn⟩
-  obtain ⟨Hput, Hdel, Hshp⟩ := Hpre
+  intro lkv γ pfx ctx cs opv o lo q K F I Q
+  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, Hopen, Htok, %Hshp, Hput, Hdel, Htxn, HT, %HK⟩
   wp_auto
   ipersist lkv
   ipersist op
@@ -79,30 +78,38 @@ theorem leasingKV.Do.wp_proof
   by_cases h1 : o.t = W64 1
   · simp only [decide_eq_true h1]
     wp_auto
-    wp_apply hget lkv γ pfx ctx cs opv o lo q $$ [$Hpkg $Hlkv $Hctx $HctxC $Hop $Hlo $Hopen $Htok]
-      as %ret %err ⟨Hopen, Htok, Hout⟩
-    · ipureintro; exact ⟨h1, Hshp (fun h => absurd (h1.symm.trans h) (by decide))⟩
+    wp_apply hget lkv γ pfx ctx cs opv o lo q K F $$ [$Hpkg $Hlkv $Hctx $HctxC $Hop $Hlo $Hopen $Htok $HT]
+      as %ret %err ⟨Hopen, Htok, %v', HT, Hout⟩
+    · ipureintro; exact ⟨⟨h1, Hshp (fun h => absurd (h1.symm.trans h) (by decide))⟩, HK.1 (Or.inl h1)⟩
     try wp_auto
     wp_apply hGOR $$ [$Hcv]
     try wp_auto
     iapply HΦ
+    iframe Hopen Htok
+    iexists tokSet F o.key v'
+    iframe HT
     rw [ite_eq_left h1]
-    iframe
+    iexists v'
+    isplitr
+    · ipureintro; rfl
+    iexact Hout
   simp only [decide_eq_false h1, Bool.true_eq_false, decide_False_any]
   wp_auto
   wp_apply hIsPut $$ [$Hcv $Hop]
   by_cases h2 : o.t = W64 2
   · simp only [decide_eq_true h2]
-    obtain ⟨top, htop, hadm⟩ := Hput h2
     iapply wp_fupd
     iapply fupd_wp
     imod lkv_borrow lkv γ pfx $$ [Hlkv Htok] with ⟨Hrd, Hloan, Hlt, Hrest⟩
     · iframe #; iframe
     imodintro
     wp_auto
-    wp_apply hput lkv γ pfx ctx cs opv o top lo $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
-      as %pr %err ⟨Hlt, Hrd, Hout⟩
-    · ipureintro; exact ⟨h2, htop, Hshp (fun h => absurd (h2.symm.trans h) (by decide)), hadm⟩
+    ihave Hput := Hput $$ []
+    · ipureintro; exact h2
+    icases Hput with ⟨%top, %htop, #Hsend⟩
+    wp_apply hput lkv γ pfx ctx cs opv o top lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hsend $HT]
+      as %pr %err ⟨Hlt, Hrd, %F', HT, Hout⟩
+    · ipureintro; exact ⟨⟨h2, htop, Hshp (fun h => absurd (h2.symm.trans h) (by decide))⟩, HK.1 (Or.inr h2)⟩
     try wp_auto
     wp_apply hPOR $$ [$Hcv]
     try wp_auto
@@ -110,6 +117,9 @@ theorem leasingKV.Do.wp_proof
     · iframe #; iframe
     imodintro
     iapply HΦ
+    iframe Hopen Htok
+    iexists F'
+    iframe HT
     rw [ite_eq_right h1, ite_eq_left h2]
     iframe
     icases Hout with (%Hne | ⟨%Heq, Hc⟩)
@@ -130,9 +140,11 @@ theorem leasingKV.Do.wp_proof
     · iframe #; iframe
     imodintro
     wp_auto
-    wp_apply hdel lkv γ pfx ctx cs opv o lo $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
-      as %dr %err ⟨Hlt, Hrd, Hout⟩
-    · ipureintro; exact ⟨h3, Hshp (fun h => absurd (h3.symm.trans h) (by decide)), Hdel h3⟩
+    ihave #Hsend := Hdel $$ []
+    · ipureintro; exact h3
+    wp_apply hdel lkv γ pfx ctx cs opv o lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hsend $HT]
+      as %dr %err ⟨Hlt, Hrd, %F', HT, Hout⟩
+    · ipureintro; exact ⟨⟨h3, Hshp (fun h => absurd (h3.symm.trans h) (by decide))⟩, HK.2 h3⟩
     try wp_auto
     wp_apply hDOR $$ [$Hcv]
     try wp_auto
@@ -140,6 +152,9 @@ theorem leasingKV.Do.wp_proof
     · iframe #; iframe
     imodintro
     iapply HΦ
+    iframe Hopen Htok
+    iexists F'
+    iframe HT
     rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
     iframe
   simp only [decide_eq_false h3, Bool.true_eq_false, decide_False_any]
@@ -150,7 +165,7 @@ theorem leasingKV.Do.wp_proof
     ihave Htxn := Htxn $$ []
     · ipureintro; exact h4
     iunfold doTxnPre at Htxn
-    icases Htxn with ⟨%ms, %tos, %eos, %tops, %eops, #Hcmps, #Htos, #Heos, %Hops⟩
+    icases Htxn with ⟨%ms, %tos, %eos, %tops, %eops, #Hcmps, #Htos, #Heos, HR, %Hops⟩
     try wp_auto
     wp_apply hOpTxn $$ [$Hcv]
     try wp_auto
@@ -168,22 +183,27 @@ theorem leasingKV.Do.wp_proof
     ihave Ht := ownTxnLeasing_conv txn lkv γ pfx ctx cs
       (LTxnBuild.mk ([] ++ ms) ([] ++ tos) ([] ++ eos) true true true)
       (LTxnBuild.mk ms tos eos true true true) rfl $$ Ht
-    wp_apply hCommit txn lkv γ pfx ctx cs (LTxnBuild.mk ms tos eos true true true) lo
-      $$ [$Hpkg $Ht $Htok $Hcc $Hlo] as %resp %err ⟨Htok, Hout⟩
-    · ipureintro; exact Hops.2.2
+    wp_apply hCommit txn lkv γ pfx ctx cs (LTxnBuild.mk ms tos eos true true true) lo K F I Q
+      $$ [$Hpkg $Ht $Htok $Hcc $Hlo $HR $HT] as %resp %err ⟨Htok, %F', HT, Hout⟩
+    · ipureintro; exact ⟨⟨Hops.2.2.1, Hops.2.2.2.1, Hops.2.2.2.2.1⟩, Hops.2.2.2.2.2⟩
     try wp_auto
     wp_apply hTOR $$ [$Hcv]
     try wp_auto
     iapply HΦ
+    iframe Hopen Htok
+    iexists F'
+    iframe HT
     rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_left h4]
     iframe
     iframe #
   simp only [decide_eq_false h4, Bool.true_eq_false, decide_False_any]
   wp_auto
   iapply HΦ
+  iframe Hopen Htok
+  iexists F
+  iframe HT
   rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4]
-  iframe
-  ipureintro; exact ⟨rfl, rfl⟩
+  ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 end proof
 

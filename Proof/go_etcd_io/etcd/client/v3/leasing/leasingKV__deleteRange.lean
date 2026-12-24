@@ -40,9 +40,9 @@ theorem leasingKV.deleteRange.wp_proof
     (hRPC : leasingKV.deleteRangeRPC.spec (GF := GF) (hG := hG))
     (hCA : closeAll.spec (GF := GF) (hG := hG)) :
     leasingKV.deleteRange.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs opv o lo
-  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hsh⟩
-  obtain ⟨⟨Hsk, Hse, -⟩, Hne, Hadm⟩ := Hsh
+  intro lkv γ pfx ctx cs opv o lo K F
+  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hsh⟩, #Hsend, Ht, %HK⟩
+  obtain ⟨Hene, Hsk, Hse, -⟩ := Hsh
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, -, -, -, -, -, -, -, -,
@@ -63,8 +63,8 @@ theorem leasingKV.deleteRange.wp_proof
   ihave #Hpeek := leasingX_peek (GF := GF) lkv γ
   ihave #Hwst := leasingX_waitc (GF := GF) lkv γ
   ihave IH : iprop("Hrd" ∷ lkvReader lkv γ pfx ∗ "ctx" ∷ ctx_ptr ↦ GoInterface.ok ctx ∗
-      "lkv" ∷ lkv_ptr ↦ lkv ∗ "key" ∷ key_ptr ↦ o.key ∗ "Hend" ∷ end_ptr ↦ o.base.rangeEnd)
-      $$ [Hrd ctx lkv key «end»]
+      "lkv" ∷ lkv_ptr ↦ lkv ∗ "key" ∷ key_ptr ↦ o.key ∗ "Hend" ∷ end_ptr ↦ o.base.rangeEnd ∗
+      "Ht" ∷ leasingToks γ K F) $$ [Hrd ctx lkv key «end» Ht]
   · simp only [named]; iframe
   wp_for IH
   ihave #HErrU := HErr $$ %Broadcast.Unknown
@@ -81,7 +81,7 @@ theorem leasingKV.deleteRange.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    ileft; ipureintro; exact ⟨Hcerr2, rfl⟩
+    ileft; ipureintro; exact ⟨Hcerr2, rfl, rfl⟩
   | nil =>
   (try wp_auto)
   simp only [goose_wp_simp_extra, ↓reduceIte]
@@ -95,35 +95,40 @@ theorem leasingKV.deleteRange.wp_proof
     wp_for_post
     iapply HΦ
     iframe Hlt
-    isplitl [Hrd]
-    · iexact Hrd
-    ileft; ipureintro; exact ⟨by simp, rfl⟩
+    iframe Hrd
+    iexists F
+    iframe Ht
+    ileft; ipureintro; exact ⟨by simp, rfl, rfl⟩
   (try wp_auto)
   wp_apply (hLR (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) o.key o.base.rangeEnd)
     $$ [$Hlc $Hpeek $Hwst] as %wsl ⟨%st, %ks, %wcs, Hwsl, -, Hwcs, -, -⟩
   (try wp_auto)
-  wp_apply (hRPC lkv γ pfx ctx cs maxRev o.key o.base.rangeEnd lo) $$ [$Hlt $Hlkv $Hctx $HctxC $Hlo]
-    as %dr %err2 ⟨Hlt, Hres⟩
-  · ipureintro; exact ⟨Hsk, Hse, Hne, Hadm⟩
+  ihave #Hs1 := lkvSends_mono lkv (T' := fun t => t = drpcTxn pfx o.key o.base.rangeEnd maxRev)
+    (fun t h => ⟨maxRev, h⟩) $$ Hsend
+  wp_apply (hRPC lkv γ pfx ctx cs maxRev o.key o.base.rangeEnd lo K F) $$ [$Hlt $Hlkv $Hctx $HctxC $Hlo $Hs1 $Ht]
+    as %dr %err2 ⟨Hlt, %F', Ht, Hres⟩
+  · ipureintro; exact ⟨⟨Hene, Hsk, Hse⟩, HK⟩
   (try wp_auto)
   wp_apply hCA $$ [$Hwsl $Hwcs] as -
   (try wp_auto)
-  icases Hres with (%Hdr | ⟨%Heq, Hdc⟩)
+  icases Hres with (⟨%Hdr, %HF⟩ | ⟨%Heq, Hdc⟩)
   · subst Hdr
+    rw [HF]
     rcases err2 with e2 | _
     · (try wp_auto)
       wp_for_post
       iapply HΦ
       iframe Hlt
-      isplitl [Hrd]
-      · iexact Hrd
-      ileft; ipureintro; exact ⟨by simp, rfl⟩
+      iframe Hrd
+      iexists F
+      iframe Ht
+      ileft; ipureintro; exact ⟨by simp, rfl, rfl⟩
     · (try wp_auto)
       wp_for_post
       simp only [named]
       iframe
   · subst Heq
-    ihave Hdc := deleteCommitted_congr lo _ o dr (rangeDeleteOp_key _ _) (rangeDeleteOp_end _ _) $$ Hdc
+    ihave Hdc := deleteCommitted_congr γ pfx K F F' lo _ o dr (rangeDeleteOp_key _ _) (rangeDeleteOp_end _ _) $$ Hdc
     icases deleteCommitted_ne_null $$ Hdc with ⟨%Hdrn, Hdc⟩
     (try wp_auto)
     rw [show decide (dr = null) = false by simpa using Hdrn]
@@ -131,7 +136,9 @@ theorem leasingKV.deleteRange.wp_proof
     wp_for_post
     iapply HΦ
     iframe Hlt
-    iframe
+    iframe Hrd
+    iexists F'
+    iframe Ht
     iright; iframe; ipureintro; rfl
 
 end proof

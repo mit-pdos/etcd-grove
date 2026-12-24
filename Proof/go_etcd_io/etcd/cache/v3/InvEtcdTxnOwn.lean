@@ -573,16 +573,26 @@ def txnRespOwn (resp : Loc) (hm : HdrM) (ok : Bool) (ops : List TxnOp) (rs : Lis
     structFieldRef etcdserverpb.TxnResponse go!"Responses" resp ↦□ sl ∗ sl ↦*□ ps ∗
     txnOpsRespOwn ps ops rs)
 
-/-- **A successful `Commit()`, with an owned response**: as `txnCommitResult`'s success case
-(`runTxn` at a revision `r` reached, at least `lo` if linearizable, on a state `s` under `pfx`,
-`txnStates`), the response owned (`txnRespOwn`, its header's revision `r`). -/
-def txnCommitOk (pfx : GoString) (lo : w64) (t : TxnModel) (resp : Loc) : IProp GF :=
-  iprop(∃ (r : w64) (s : List EtcdKv) (hm : HdrM), ⌜hm.revision = r⌝ ∗
+/-- The transaction `t` ran at the revision `r` on the state `s` (`txnCommitOk`'s body). -/
+abbrev txnCommitAt (pfx : GoString) (lo : w64) (t : TxnModel) (resp : Loc) (r : w64)
+    (s : List EtcdKv) (hm : HdrM) : IProp GF :=
+  iprop(⌜hm.revision = r⌝ ∗
     txnRespOwn resp hm (runTxn r s t).1 (t.branch (runTxn r s t).1) (runTxn r s t).2.2 ∗
     etcdReached r ∗
     ⌜(t.linearizable = true → sint.Z lo ≤ sint.Z r) ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧
       EtcdStateWf pfx s⌝ ∗
     txnStates pfx r s (runTxn r s t).2.1 (txnWrote (runTxn r s t).2.2))
+
+/-- **A successful `Commit()`, with an owned response**: as `txnCommitResult`'s success case
+(`runTxn` at a revision `r` reached, at least `lo` if linearizable, on a state `s` under `pfx`,
+`txnStates`), the response owned (`txnRespOwn`, its header's revision `r`). -/
+def txnCommitOk (pfx : GoString) (lo : w64) (t : TxnModel) (resp : Loc) : IProp GF :=
+  iprop(∃ (r : w64) (s : List EtcdKv) (hm : HdrM), txnCommitAt pfx lo t resp r s hm)
+
+/-- `txnCommitOk`, with `Φ r s` of the revision `r` and the state `s` the transaction ran at. -/
+def txnCommitOkWith (pfx : GoString) (lo : w64) (t : TxnModel) (Φ : w64 → List EtcdKv → IProp GF)
+    (resp : Loc) : IProp GF :=
+  iprop(∃ (r : w64) (s : List EtcdKv) (hm : HdrM), txnCommitAt pfx lo t resp r s hm ∗ Φ r s)
 
 /-- **What `Commit()` returns, owned**: an error (`clientErr`; one grpc's `status` accepts,
 `statusErrOk`, unit P3a: the leasing KV passes it to `status.FromError`), or `txnCommitOk`. -/
@@ -591,14 +601,30 @@ def txnCommitResultO (pfx : GoString) (lo : w64) (t : TxnModel) (resp : Loc) (er
   iprop((⌜err ≠ GoInterface.nil⌝ ∗ ⌜clientErr err⌝ ∗ statusErrOk err) ∨
     (⌜err = GoInterface.nil⌝ ∗ txnCommitOk pfx lo t resp))
 
+/-- `txnCommitResultO` with `Φ r s` on success. An error gives nothing back: the transaction may
+still commit. -/
+def txnCommitResultOWith (pfx : GoString) (lo : w64) (t : TxnModel)
+    (Φ : w64 → List EtcdKv → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop((⌜err ≠ GoInterface.nil⌝ ∗ ⌜clientErr err⌝ ∗ statusErrOk err) ∨
+    (⌜err = GoInterface.nil⌝ ∗ txnCommitOkWith pfx lo t Φ resp))
+
+theorem txnCommitResultOWith_drop (pfx : GoString) (lo : w64) (t : TxnModel)
+    (Φ : w64 → List EtcdKv → IProp GF) (resp : Loc) (err : GoInterface) :
+    txnCommitResultOWith pfx lo t Φ resp err ⊢ txnCommitResultO pfx lo t resp err := by
+  unfold txnCommitResultOWith txnCommitResultO txnCommitOkWith txnCommitOk
+  iintro (H | ⟨%h, %r, %s, %hm, H, -⟩)
+  · ileft; iexact H
+  · iright
+    isplitr
+    · ipureintro; exact h
+    iexists r, s, hm
+    iexact H
+
 /-! ## The builder with nested operations and owned responses -/
 
-/-- **The builder** `t` with abstract state `B`, with nested operations and owned responses (see
-the module docstring; `txnBuilderSpec`'s `If`, its `Then`/`Else` on operation trees, its `Commit`
-with `txnCommitResultO`), committing the transactions `P` admits. The request fits a gRPC message (`Commit`: `txnSizeOk`; 2026-10-30, `notes/decisions.md`, "The
-encoded-size bound at grpc's send side"). -/
-def txnBuilderSpecOn (t : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop)
-    (B : TxnBuild → IProp GF) : IProp GF :=
+/-- **The builder** `t` with abstract state `B`, with nested operations (see the module docstring;
+`txnBuilderSpec`'s `If`, its `Then`/`Else` on operation trees), whose `Commit` meets `C`. -/
+def txnBuilderSpecFor (t : GoInterfaceOk) (B : TxnBuild → IProp GF) (C : IProp GF) : IProp GF :=
   iprop(
     (□ ∀ (b : TxnBuild) (sl : GoSlice) (ms : List CmpModel),
       {{ B b ∗ cmpsAt sl ms ∗ ⌜b.cif = false ∧ b.cthen = false ∧ b.celse = false⌝ }}
@@ -616,16 +642,45 @@ def txnBuilderSpecOn (t : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop
         (App (Val #(methods t.ty go!"Else" t.v)) (Val #sl))
       {{ RET #(GoInterface.ok t);
           B { b with model := { b.model with elseOps := b.model.elseOps ++ ops },
-                     celse := true } }}) ∗
-    (□ ∀ (b : TxnBuild) (lo : w64),
+                     celse := true } }}) ∗ C)
+
+/-- The builder whose `Commit` takes the transactions `P` admits, and owns the response
+(`txnCommitResultO`). The request fits a gRPC message (`txnSizeOk`; 2026-10-30,
+`notes/decisions.md`, "The encoded-size bound at grpc's send side"). -/
+def txnBuilderSpecOn (t : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop)
+    (B : TxnBuild → IProp GF) : IProp GF :=
+  txnBuilderSpecFor t B iprop((□ ∀ (b : TxnBuild) (lo : w64),
       {{ levelTok 0 ∗ B b ∗ etcdReached lo ∗
           ⌜b.model.Under pfx ∧ txnSizeOk b.model ∧ P b.model⌝ }}
         (App (Val #(methods t.ty go!"Commit" t.v)) (Val #()))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (txnCommitResultO pfx lo b.model resp err) }}))
 
+/-- **The right to commit a transaction**, as a KV asks for it: `R t Φ` lets `t` be sent once, and
+gives `Φ r s` if it is answered, at the revision `r` on the state `s`. A resource, so that a KV can
+restrict who sends `t` and how often, which no condition on `t` can (2026-12-24). -/
+abbrev TxnRight (GF : BundledGFunctors) : Type _ :=
+  TxnModel → (w64 → List EtcdKv → IProp GF) → IProp GF
+
+/-- The right that asks only that `P` admit the transaction. -/
+def shapeRight (P : TxnModel → Prop) : TxnRight GF := fun t Φ => iprop(⌜P t⌝ ∗ ∀ r s, Φ r s)
+
+/-- The builder whose `Commit` takes the right `R` to the transaction, and gives on success what
+the right promised (`txnCommitResultOWith`). -/
+def txnBuilderSpecR (t : GoInterfaceOk) (pfx : GoString) (R : TxnRight GF)
+    (B : TxnBuild → IProp GF) : IProp GF :=
+  txnBuilderSpecFor t B iprop(□ ∀ (b : TxnBuild) (lo : w64) (Φ : w64 → List EtcdKv → IProp GF),
+      {{ levelTok 0 ∗ B b ∗ etcdReached lo ∗ R b.model Φ ∗
+          ⌜b.model.Under pfx ∧ txnSizeOk b.model⌝ }}
+        (App (Val #(methods t.ty go!"Commit" t.v)) (Val #()))
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (txnCommitResultOWith pfx lo b.model Φ resp err) }})
+
+instance txnBuilderSpecR_persistent (t : GoInterfaceOk) (pfx : GoString) (R : TxnRight GF)
+    (B : TxnBuild → IProp GF) : Persistent (txnBuilderSpecR t pfx R B) := by
+  unfold txnBuilderSpecR txnBuilderSpecFor; infer_instance
+
 instance txnBuilderSpecOn_persistent (t : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop)
     (B : TxnBuild → IProp GF) : Persistent (txnBuilderSpecOn t pfx P B) := by
-  unfold txnBuilderSpecOn; infer_instance
+  unfold txnBuilderSpecOn txnBuilderSpecFor; infer_instance
 
 /-- **The client's transactions of the shapes `P`, with nested operations and owned responses**
 (`clientv3.KV`'s `Txn`; a definition, the assumption a caller makes of `client.KV`, beside
@@ -661,8 +716,10 @@ theorem isEtcdTxnKVOn_mono (kv : GoInterfaceOk) (pfx : GoString) (P Q : TxnModel
   iexists B
   iframe HB
   iunfold txnBuilderSpecOn at Hs
+  iunfold txnBuilderSpecFor at Hs
   icases Hs with ⟨#Hif, #Hthen, #Helse, #Hcom⟩
   iunfold txnBuilderSpecOn
+  iunfold txnBuilderSpecFor
   iframe Hif Hthen Helse
   iintro !> %b %lo %Ψ !> ⟨Hl, Hb, #Hlo, %Hu⟩ HΨ
   ihave #Hc := Hcom $$ %b %lo
@@ -674,6 +731,97 @@ theorem isEtcdTxnKVOn_mono (kv : GoInterfaceOk) (pfx : GoString) (P Q : TxnModel
 theorem isEtcdTxnKVOn_of_full (kv : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop) :
     isEtcdTxnKVO (GF := GF) kv pfx ⊢ isEtcdTxnKVOn kv pfx P :=
   isEtcdTxnKVOn_mono kv pfx _ P fun _ _ => trivial
+
+/-- **The client's transactions, each sent with the right `R` to it** (a definition, the assumption
+a caller makes of `client.KV`): `isEtcdTxnKVOn` with a resource in place of the pure condition. A KV
+whose invariant depends on who writes needs it: two clients can send the same transaction. -/
+def isEtcdTxnKVR (kv : GoInterfaceOk) (pfx : GoString) (R : TxnRight GF) : IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)),
+    {{ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx }}
+      (App (Val #(methods kv.ty go!"Txn" kv.v)) (Val #(GoInterface.ok ctx)))
+    {{ (t : GoInterfaceOk), RET #(GoInterface.ok t);
+        ∃ B : TxnBuild → IProp GF, B TxnBuild.empty ∗ txnBuilderSpecR t pfx R B }})
+
+instance isEtcdTxnKVR_persistent (kv : GoInterfaceOk) (pfx : GoString) (R : TxnRight GF) :
+    Persistent (isEtcdTxnKVR (GF := GF) kv pfx R) := by
+  unfold isEtcdTxnKVR; infer_instance
+
+/-- A KV that gives anyone the right to the transactions of `P` takes the shapes `P`. -/
+theorem isEtcdTxnKVR_on (kv : GoInterfaceOk) (pfx : GoString) (R : TxnRight GF)
+    (P : TxnModel → Prop) :
+    isEtcdTxnKVR (GF := GF) kv pfx R ∗ □ (∀ t, ⌜P t⌝ -∗ R t (fun _ _ => iprop(True))) ⊢
+      isEtcdTxnKVOn kv pfx P := by
+  unfold isEtcdTxnKVR isEtcdTxnKVOn
+  iintro ⟨#H, #HP⟩ !> %ctx %cs %Φ !> Hpre HΦ
+  ihave #HT := H $$ %ctx %cs
+  iapply HT $$ Hpre [HΦ]
+  inext
+  iintro %t ⟨%B, HB, #Hs⟩
+  iapply HΦ
+  iexists B
+  iframe HB
+  iunfold txnBuilderSpecR at Hs
+  iunfold txnBuilderSpecFor at Hs
+  icases Hs with ⟨#Hif, #Hthen, #Helse, #Hcom⟩
+  iunfold txnBuilderSpecOn
+  iunfold txnBuilderSpecFor
+  iframe Hif Hthen Helse
+  iintro !> %b %lo %Ψ !> ⟨Hl, Hb, #Hlo, %Hu⟩ HΨ
+  ihave #Hc := Hcom $$ %b %lo %(fun _ _ => iprop(True))
+  iapply Hc $$ [Hl Hb] [HΨ]
+  · iframe Hl Hb Hlo
+    isplitl
+    · iapply HP; ipureintro; exact Hu.2.2
+    · ipureintro; exact ⟨Hu.1, Hu.2.1⟩
+  inext
+  iintro %resp %err ⟨Hl, Hr⟩
+  iapply HΨ
+  iframe Hl
+  iapply txnCommitResultOWith_drop $$ Hr
+
+/-- A KV that takes the shapes `P` asks for no more than the shape. -/
+theorem isEtcdTxnKVOn_right (kv : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop) :
+    isEtcdTxnKVOn (GF := GF) kv pfx P ⊢ isEtcdTxnKVR kv pfx (shapeRight P) := by
+  unfold isEtcdTxnKVR isEtcdTxnKVOn
+  iintro #H !> %ctx %cs %Φ !> Hpre HΦ
+  ihave #HT := H $$ %ctx %cs
+  iapply HT $$ Hpre [HΦ]
+  inext
+  iintro %t ⟨%B, HB, #Hs⟩
+  iapply HΦ
+  iexists B
+  iframe HB
+  iunfold txnBuilderSpecOn at Hs
+  iunfold txnBuilderSpecFor at Hs
+  icases Hs with ⟨#Hif, #Hthen, #Helse, #Hcom⟩
+  iunfold txnBuilderSpecR
+  iunfold txnBuilderSpecFor
+  iframe Hif Hthen Helse
+  iintro !> %b %lo %Q %Ψ !> ⟨Hl, Hb, #Hlo, HR, %Hu⟩ HΨ
+  iunfold shapeRight at HR
+  icases HR with ⟨%HP, HQ⟩
+  ihave #Hc := Hcom $$ %b %lo
+  iapply Hc $$ [Hl Hb] [HΨ HQ]
+  · iframe Hl Hb Hlo
+    ipureintro; exact ⟨Hu.1, Hu.2, HP⟩
+  inext
+  iintro %resp %err ⟨Hl, Hr⟩
+  iapply HΨ
+  iframe Hl
+  iunfold txnCommitResultO at Hr
+  unfold txnCommitResultOWith
+  icases Hr with (He | ⟨%h, Hok⟩)
+  · ileft; iexact He
+  iright
+  isplitr
+  · ipureintro; exact h
+  iunfold txnCommitOk at Hok
+  icases Hok with ⟨%r, %s, %hm, Hat⟩
+  unfold txnCommitOkWith
+  iexists r, s, hm
+  isplitl [Hat]
+  · iexact Hat
+  · iapply HQ
 
 /-! ## `Do` -/
 
