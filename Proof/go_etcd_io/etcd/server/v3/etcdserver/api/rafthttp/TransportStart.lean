@@ -209,7 +209,7 @@ theorem rafthttp.Transport.Start_core
     (H : http.HttpNet GF) (t : Loc) (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo)
     (dt : w64) (dq1 dq2 : DFrac) (srt0 prt0 pp0 sp0 : GoInterface) (pm0 rm0 : Loc) (drf0 : w64)
     (Htls : transport.tlsEmpty tls) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver ∗
         t.[rafthttp.Transport, go!"TLSInfo"] ↦{dq1} tls ∗
         t.[rafthttp.Transport, go!"DialTimeout"] ↦{dq2} dt ∗
         t.[rafthttp.Transport, go!"streamRt"] ↦ srt0 ∗
