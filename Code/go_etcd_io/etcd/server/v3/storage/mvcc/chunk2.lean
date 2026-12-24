@@ -223,6 +223,7 @@ noncomputable def metricsTxnWrite.Range.impl [GooseExts] [GoGlobalContext] : val
   (Let "end" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "end"))
   (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "key"))
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"ranges"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "key"))
@@ -242,7 +243,7 @@ noncomputable def metricsTxnWrite.Range.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType RangeResult.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint))) (Pair (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"ranges"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw"))) (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"ranges"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))) (Val #(W64 1))))))))))))))
+  (App (Val (GoInstruction (GoStore go.uint))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (Var "$l0")) (Val #(W64 1)))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RangeResult.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))
 
 /-- go: metrics_txn.go:44:28 -/
@@ -258,6 +259,7 @@ noncomputable def metricsTxnWrite.DeleteRange.impl [GooseExts] [GoGlobalContext]
   (Let "tw" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw"))
   (Let "end" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "end"))
   (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "key"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"deletes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "key"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "end"))
@@ -275,7 +277,7 @@ noncomputable def metricsTxnWrite.DeleteRange.impl [GooseExts] [GoGlobalContext]
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint))) (Pair (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"deletes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw"))) (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"deletes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))) (Val #(W64 1))))))))))))
+  (App (Val (GoInstruction (GoStore go.uint))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (Var "$l0")) (Val #(W64 1)))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res1")))))))))))
 
 /-- go: metrics_txn.go:49:28 -/
@@ -291,12 +293,14 @@ noncomputable def metricsTxnWrite.Put.impl [GooseExts] [GoGlobalContext] : val :
   (Let "lease" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty))) (Var "lease"))
   (Let "value" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "value"))
   (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "key"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"puts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "key"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "value"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))))))
   (Let "size" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"putSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "key"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "value"))
@@ -308,11 +312,11 @@ noncomputable def metricsTxnWrite.Put.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"putSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"putSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "size"))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "size")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "size") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint))) (Pair (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"puts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw"))) (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (App (Val (GoInstruction (StructFieldRef metricsTxnWrite.ty go!"puts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricsTxnWrite.ty)))) (Var "tw")))) (Val #(W64 1)))))))))))))
+  (App (Val (GoInstruction (GoStore go.uint))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (Var "$l0")) (Val #(W64 1))))))))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")))))))))
 
 /-- go: metrics_txn.go:56:28 -/
@@ -2586,14 +2590,16 @@ noncomputable def watchStream.Watch.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad WatchID.ty))) (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws"))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore WatchID.ty))) (Pair (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws"))) (App (Val (GoInstruction (GoOp GoPlus WatchID.ty))) (Pair (App (Val (GoInstruction (GoLoad WatchID.ty))) (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore WatchID.ty))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus WatchID.ty))) (Pair (App (Val (GoInstruction (GoLoad WatchID.ty))) (Var "$l0")) (Val #(W64 1))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore WatchID.ty))) (Pair (Var "id") (Var "$r0"))))))))
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType watcher.ty)))) (Pair (App (App (Val (map.lookup1 WatchID.ty (go.GoType.PointerType watcher.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType WatchID.ty (go.GoType.PointerType watcher.ty))))) (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"watchers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws"))))) (App (Val (GoInstruction (GoLoad WatchID.ty))) (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws"))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType watcher.ty)))) (Val UntypedNil))))))) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore WatchID.ty))) (Pair (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws"))) (App (Val (GoInstruction (GoOp GoPlus WatchID.ty))) (Pair (App (Val (GoInstruction (GoLoad WatchID.ty))) (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore WatchID.ty))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus WatchID.ty))) (Pair (App (Val (GoInstruction (GoLoad WatchID.ty))) (Var "$l0")) (Val #(W64 1))))))))))
   (Lam BAnon
   (Val #()))))
   (Let "__p" (App (App (Val (map.lookup2 WatchID.ty (go.GoType.PointerType watcher.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType WatchID.ty (go.GoType.PointerType watcher.ty))))) (App (Val (GoInstruction (StructFieldRef watchStream.ty go!"watchers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchStream.ty)))) (Var "ws"))))) (App (Val (GoInstruction (GoLoad WatchID.ty))) (Var "id")))
@@ -2913,6 +2919,7 @@ noncomputable def eventBatch.add.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef eventBatch.ty go!"evs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType eventBatch.ty)))) (Var "eb"))) (Var "$r0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "evRev")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "ebRev")))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef eventBatch.ty go!"revs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType eventBatch.ty)))) (Var "eb")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef eventBatch.ty go!"revs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType eventBatch.ty)))) (Var "eb")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr watchBatchMaxRevs))) (Val #()))))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "evRev"))
@@ -2924,7 +2931,7 @@ noncomputable def eventBatch.add.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef eventBatch.ty go!"revs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType eventBatch.ty)))) (Var "eb"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef eventBatch.ty go!"revs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType eventBatch.ty)))) (Var "eb")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
