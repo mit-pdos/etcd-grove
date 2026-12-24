@@ -67790,3 +67790,15 @@ The two production deployment statements are unchanged.
 - **Change**: a get is exact and linearizable (`OpFull.getServed`, a new premise on leasing's gets) and its server answer is
   `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
 - **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".
+
+### 2026-12-24: the contract of a served connection (`connReadOk`), bytes after a failed `Read`
+
+- **Spec**: `connReadOk`, `connMethodsOk`, `netConnOk` (`Proof/net/ListenerOk.lean`); `timeoutConn.Read.spec`, `rwTimeoutListener.Accept.spec`
+  (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/`).
+- **Defect**: the contract let bytes follow a `Read` that timed out, whoever had set the deadline. net/http's header parser drops a `Read`
+  error (`bufio.(*Reader).ReadLine` returns a partial line with a `nil` error) and reads on, so with such a connection a handler gets a request nobody sent, which
+  `http.ServerServe_implOk` said cannot happen.
+- **Evidence**: `examples/stdlib/servelis/failedread_test.go`; in etcd, `issues/etcd-peer-read-timeout-truncated-header.md`. Found by an independent review.
+- **Change**: the reader's state says that a `Read` failed (`RdSt.failed k`); bytes then need that the read deadline was set since, and only the server
+  holds the right to set it (`rdlLaws`). `timeoutConn.Read.spec` and `rwTimeoutListener.Accept.spec` ask that there be no read timeout.
+- **Decision**: made here for the contract; the axioms that name it and the net extension's D27 wait for approval.
