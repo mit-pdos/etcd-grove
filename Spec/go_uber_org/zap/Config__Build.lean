@@ -34,7 +34,7 @@ abbrev zap.Config.Build.specJSON : Prop :=
     cfg.DisableStacktrace' = false → cfg.Level' = zap.AtomicLevel.mk p → m ≤ sint.Z (W8 (sint.Z v)) →
     cfg.Encoding' = go!"json" →
     (cfg.EncoderConfig'.TimeKey' = go!"" ∨ cfg.EncoderConfig'.EncodeTime' ≠ func.nil) →
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zap.encodersOk ∗ zap.sinksOk ∗ threadTok ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zap.encodersOk ∗ threadTok ∗
         sync.atomic.ownInt32 p DFrac.discard v ∗ ⌜p ≠ null⌝ ∗
         cfg.Sampling' ↦□ (zap.SamplingConfig.mk i t func.nil) ∗
         cfg.OutputPaths' ↦*{dq} [go!"stderr"] ∗ cfg.ErrorOutputPaths' ↦*{dq'} [go!"stderr"] }}

@@ -28,6 +28,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **`runtime.Callers.spec` allows 0** whatever the stack and the skip count, so `Logger.check`'s "failed to get caller" branch is reachable
   in the model though it is not in a program whose caller exists. General fix, if any: a law that a skip below the stack's depth gives at
   least one frame, which the model, not knowing the stack, cannot state today.
+- **`strings.LastIndexByte` is not translated** (one call of `bytealg.LastIndexByteString`, whose spec Perennial has). `url.URL.Port` and
+  `Hostname` reach it, so zap's `newFileSinkFromURL`, which `zap.Open("stderr")` runs, is linked only given its spec
+  (`Proof/go_uber_org/zap/ConfigLinked.lean`). General fix: add it to `Code/strings.toml` with that spec.
 
 ### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
 

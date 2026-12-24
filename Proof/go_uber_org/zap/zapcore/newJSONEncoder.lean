@@ -35,7 +35,7 @@ theorem zapcore.newJSONEncoder.wp_proof : zapcore.newJSONEncoder.spec (GF := GF)
   unfold zap.zapcore.DefaultLineEnding
   try wp_auto
   cases h1 : cfg.SkipLineEnding' <;> (try simp only [Bool.false_eq_true, ↓reduceIte]) <;> (try wp_auto) <;>
-    repeat' (wp_if_destruct <;> try wp_auto)
+    repeat' (wp_if_destruct; try wp_auto)
   all_goals (first | (wp_apply Hf as %b -; try wp_auto) | skip)
   all_goals (iapply HΦ; itrivial)
 

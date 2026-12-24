@@ -26,6 +26,8 @@ public import Proof.net.url.Init
 public import Proof.os.Init
 public import Proof.path.filepath.Init
 public import Proof.go_uber_org.zap.internal.pool.New
+public import Proof.go_uber_org.zap.zapcore.newJSONEncoder
+public import Proof.go_uber_org.zap.zapcore.NewJSONEncoder
 public import Proof.strings.ToLower
 public import Proof.runtime.PkgInitExt
 
@@ -142,17 +144,44 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of _sinkRegistry))
   try wp_auto
-  wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ Hd6 as %srl -
+  wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ Hd6 as %srl #Hsrl
   try wp_auto
   -- translated initializer of _globalL))
   ipersist H_minTimeInt64
   ipersist H_maxTimeInt64
+  ipersist H_sinkRegistry
+  ipersist H_encoderNameToConstructor
+  ipersist Henc
+  ihave Hreg : (|={⊤}=> □ (⌜threadBound GF ≤ 2 ^ 30⌝ → EtcdGrove.zap.encodersOk) : IProp GF) $$ [H_encoderMutex]
+  · by_cases hb : threadBound GF ≤ 2 ^ 30
+    · imod sync.init_RWMutex_threadPool (fun _ => iprop(True)) (E := ⊤) EtcdGrove.zap.encPoolN
+        (globalAddr _encoderMutex) hb $$ [] H_encoderMutex with ⟨%γp, -, #Hpool⟩
+      · inext; itrivial
+      imodintro
+      iintro !> -
+      unfold EtcdGrove.zap.encodersOk
+      iexists _, _, _
+      iframe #
+      isplitl []
+      · ipureintro; simp; rfl
+      iintro !> %cfg !> %Ψ - HΨ
+      wp_auto
+      wp_apply (EtcdGrove.zapcore.NewJSONEncoder.wp_proof (GF := GF) (hG := hG)
+        EtcdGrove.zapcore.newJSONEncoder.wp_proof) as %e -
+      try wp_auto
+      iapply HΨ
+      itrivial
+    · imodintro
+      iintro !> %h
+      exact absurd h hb
+  imod Hreg with #Hreg
   iframe Hown
   imodintro
   isplitr
   · ipureintro
     exact isPanic_intoVal _
   is_pkg_init_finish
+  · imodintro; unfold EtcdGrove.zap.sinksOk; iexists _; iframe #
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

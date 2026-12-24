@@ -462,8 +462,10 @@ theorem zap.Config.Build.wp_proofJSON
     (wp_sinks : zap.Config.openSinks.specStderr (GF := GF) (hG := hG)) :
     zap.Config.Build.specJSON (GF := GF) (hG := hG) := by
   intro cfg p v i t m dq dq' hdev hfs hdc hds hlv hm hj ht
-  wp_start as ⟨#Henc, #Hso, Htok, #Hp, %Hpn, #Hsam, Ho, He⟩
+  wp_start as ⟨#Henc, Htok, #Hp, %Hpn, #Hsam, Ho, He⟩
   wp_auto
+  ihave #Hso : zap.sinksOk $$ []
+  · iapply zap.sinksOk_access $$ Hpkg
   wp_apply wp_enc cfg hj ht $$ [Htok] as %enc Htok
   · iframe; iframe #; try iPkgInit
   try wp_auto

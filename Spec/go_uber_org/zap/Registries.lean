@@ -59,15 +59,14 @@ def zap.stderrSink (s : GoInterfaceOk) : Prop :=
 def zap.stderrURL : _root_.Perennial.net.url.URL :=
   ({ scheme := go!"file", path := go!"stderr" } : _root_.Perennial.net.url.URLRec).val null
 
-/-- **The sink registry** at `sr` (persistent): `"file"` names a factory that maps the URL of `"stderr"` to
-`os.Stderr`'s sink; its mutex guards nothing (the map is never written). -/
+/-- **The sink registry** at `sr` (persistent): `"file"` names its own `newFileSinkFromURL`; its mutex guards
+nothing (the map is never written). -/
 def zap.sinkRegistryOk (sr : Loc) : IProp GF :=
-  iprop(∃ (mref : Loc) (m : GMap GoString GoFunc) (f : GoFunc) (γ : _),
+  iprop(∃ (mref : Loc) (m : GMap GoString GoFunc) (γ : _),
     ⌜sr ≠ null⌝ ∗
-    sr.[zap.sinkRegistry, go!"factories"] ↦□ mref ∗ mref ↦$□ m ∗ ⌜m !! go!"file" = some f⌝ ∗
-    sync.isMutex γ (sr.[zap.sinkRegistry, go!"mu"]) iprop(True) ∗
-    □ (∀ u : Loc, {{ u ↦ zap.stderrURL }} (App (Val #f) (Val #u))
-        {{ (s : GoInterfaceOk), RET (PairV #(GoInterface.ok s) #interface.nil); ⌜zap.stderrSink s⌝ }}))
+    sr.[zap.sinkRegistry, go!"factories"] ↦□ mref ∗ mref ↦$□ m ∗
+    ⌜m !! go!"file" = some (methods (go.GoType.PointerType zap.sinkRegistry.ty) go!"newFileSinkFromURL" #sr)⌝ ∗
+    sync.isMutex γ (sr.[zap.sinkRegistry, go!"mu"]) iprop(True))
 
 instance zap.sinkRegistryOk_persistent (sr : Loc) : Persistent (zap.sinkRegistryOk (GF := GF) sr) := by
   unfold zap.sinkRegistryOk; infer_instance

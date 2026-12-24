@@ -5,7 +5,8 @@ Package initialization of `go_uber_org.zap`
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact: `_minTimeInt64` and `_maxTimeInt64` hold fixed times (prove-srvloops2, 2026-11-21: `zap.Time`
-compares with them; until then `True`). Its initializer initializes its imports, allocates its variables and runs
+compares with them; until then `True`), and (p2-su-zap, 2026-12-24) the state of the sink and encoder registries
+(`EtcdGrove.zap.sinksOk`, `encodersOk`). Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (prove-initleft, 2026-11-21; until then the trust-boundary axiom
 `opaqueInitsOk` covered them all): `errNoEncoderNameSpecified` (`errors.New`), the encoder constructors (a
 map literal of two func literals), `_errArrayElemPool` (`pool.New`, proved), `_globalL = NewNop()`
@@ -38,9 +39,11 @@ public import Proof.net.url.Init
 public import Proof.os.Init
 public import Proof.path.filepath.Init
 public import Proof.fmt.SprintfPure
+public import Perennial.Proof.sync.RWMutexThreads
 public import Perennial.Proof.errors.NewVar
 public import Spec.strings.ToLower
 public import Spec.go_uber_org.zap.Defs
+public import Spec.go_uber_org.zap.Registries
 
 @[expose] public section
 
@@ -158,11 +161,13 @@ succeeding and the map holding no factory yet). -/
 theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync }}
       (App (Val (@! _root_.Perennial.go_uber_org.zap.newSinkRegistry)) (Val #()))
-    {{ (sr : Loc), RET #sr; True }} := by
+    {{ (sr : Loc), RET #sr; EtcdGrove.zap.sinkRegistryOk sr }} := by
   wp_start as #Hsync
+  iapply wp_fupd
   wp_auto
   wp_apply wp_map_make1 (K := GoString) (V := GoFunc) as %m Hm
   try wp_auto
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
   iStructNamed «$r0»
   imod sync.init_Mutex iprop(True) ⊤ («$r0_ptr».[_root_.Perennial.go_uber_org.zap.sinkRegistry, go!"mu"])
     $$ mu [] with ⟨%γHmu, #Hmu⟩
@@ -185,8 +190,14 @@ theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.s
   wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked]
   · itrivial
   try wp_auto
+  ipersist factories
+  ipersist Hm
   iapply HΦ
-  itrivial
+  unfold EtcdGrove.zap.sinkRegistryOk
+  iexists _, _, _
+  iframe #
+  ipureintro
+  exact ⟨Hnn, by simp⟩
 
 end zapinit
 end Perennial

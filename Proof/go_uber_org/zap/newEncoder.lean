@@ -24,6 +24,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.Assumptions]
 
+set_option linter.unusedSimpArgs false in
 theorem zap.newEncoder.wp_proofJSON : zap.newEncoder.specJSON (GF := GF) (hG := hG) := by
   intro cfg hcfg
   wp_start as ⟨#Henc, Htok⟩

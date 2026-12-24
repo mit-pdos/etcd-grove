@@ -4,6 +4,7 @@ Proof of `Spec/go_uber_org/zap/sinkRegistry__newSink.lean` over zap's code (p2-s
 module
 
 public import Spec.go_uber_org.zap.sinkRegistry__newSink
+public import Spec.go_uber_org.zap.sinkRegistry__newFileSinkFromURL
 public import Spec.net.url.Parse
 public import Spec.path.filepath.IsAbs
 public import Perennial.Proof.sync.Results
@@ -31,12 +32,13 @@ theorem zap.stderr_parse : _root_.Perennial.net.url.parseURL go!"stderr" = .ok {
 
 theorem zap.sinkRegistry.newSink.wp_proofStderr
     (wp_Parse : _root_.Perennial.net.url.Parse.spec (GF := GF) (hG := hG))
-    (wp_IsAbs : filepath.IsAbs.spec (GF := GF) (hG := hG)) :
+    (wp_IsAbs : filepath.IsAbs.spec (GF := GF) (hG := hG))
+    (wp_URL : zap.sinkRegistry.newFileSinkFromURL.specStderr (GF := GF) (hG := hG)) :
     zap.sinkRegistry.newSink.specStderr (GF := GF) (hG := hG) := by
   intro sr
   wp_start as #Hsr
   unfold zap.sinkRegistryOk
-  icases Hsr with ⟨%mref, %m, %f, %γ, %Hnn, #Hfac, #Hm, %Hf, #Hmu, #Hfs⟩
+  icases Hsr with ⟨%mref, %m, %γ, %Hnn, #Hfac, #Hm, %Hf, #Hmu⟩
   try wp_auto
   wp_apply wp_IsAbs
   try wp_auto
@@ -60,7 +62,7 @@ theorem zap.sinkRegistry.newSink.wp_proofStderr
   wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked]
   · itrivial
   try wp_auto
-  wp_apply Hfs $$ [Hu] as %s %Hs
+  wp_apply wp_URL sr u $$ [Hu] as %s %Hs
   · unfold zap.stderrURL _root_.Perennial.net.url.URLRec.val; iexact Hu
   try wp_auto
   iapply HΦ
