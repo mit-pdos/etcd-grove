@@ -203,7 +203,6 @@ theorem Replica.handlePropose.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
       iframe
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_auto
-    simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index crt _ _ _ (σ.crtInstance i) hb.1 $$ [$Hcrtsl] as Hcrtsl
     · ipureintro; rw [ein]; simp [hi]
     have hb' : 0 ≤ sint.Z (W64 (sint.Z (W32 (i : Int)))) ∧
