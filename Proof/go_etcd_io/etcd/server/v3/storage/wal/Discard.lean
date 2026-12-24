@@ -17,6 +17,7 @@ Lean-first.
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Discard
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.syncDir
 public import Spec.os.RenameS
@@ -130,15 +131,15 @@ theorem osErrKnown_fmtErrorOk (err : GoInterface) (hne : err ≠ interface.nil) 
 
 -- (the proof term's instantiation at the end of the declaration exceeds the default budget)
 set_option maxHeartbeats 1000000 in
-theorem wal.Discard.wp_proof (Mr : WalMarshal)
+theorem wal.Discard.wp_proofErr (E : GoInterface → IProp GF) [hE : OsErr E] (Mr : WalMarshal)
     (wp_Clean : filepath.Clean.spec (GF := GF) (hG := hG))
-    (wp_RmSub : os.RemoveAll.specSubS (GF := GF) (hG := hG))
+    (wp_RmSub : os.RemoveAll.specSubSErr E (GF := GF) (hG := hG))
     (wp_Rename : os.Rename.specDirSnc (GF := GF) (hG := hG))
     (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
     (wp_syncDir : go_etcd_io.etcd.server.v3.storage.wal.syncDir.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    wal.Discard.spec (GF := GF) Mr := by
+    wal.Discard.specErr E (GF := GF) Mr := by
   classical
   intro lg R jr r dir nm qp ic Q₁ Q₂ hin hnmO hdl _hr hnoerr
   wp_start as ⟨#Hzap, #Hok, #Hdd, Hp, Hres, Hperm, Hu, Hau1, Hau2⟩
@@ -187,13 +188,13 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
   ihave Ht : tmpAny jr (tmpName nm) (h0.restrict jr (N0.inter [tmpName nm])) $$ [HT Hts]
   · unfold tmpAny; rw [hTt]; iframe
   -- `RemoveAll(dir.tmp)`
-  wp_apply wp_removeAllTmp wp_RmSub r (tmpName nm) R jr qp _ (tmpName_nameOk hnmO)
+  wp_apply wp_removeAllTmpErr E wp_RmSub r (tmpName nm) R jr qp _ (tmpName_nameOk hnmO)
     $$ [Hp Ht Hperm] as %err ⟨Hp, Hperm, Ht, #Hok⟩
   · iframe; iframe #
   cases err
   case ok ei =>
     -- `RemoveAll` failed: nothing done, `nm.tmp` merged back
-    ihave #Hf := fmtErrorOkOrNil_ne (GoInterface.ok ei) (by intro h; cases h) $$ Hok
+    ihave #Hf := errOrNil_ne E (GoInterface.ok ei) (by intro h; cases h) $$ Hok
     icases Ht with ⟨%hT1, Ht, -⟩
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
@@ -268,7 +269,8 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
       try wp_auto
       ihave #Hsys : syscall.errnoOk (GF := GF) $$ []
       · iapply syscall.errnoOk_of_isPkgInit; iPkgInit
-      ihave #Hf := osErrKnown_fmtErrorOk _ hserr $$ Hsys Hek
+      ihave #Hf0 := osErrKnown_osErrOrNil E _ $$ Hsys Hek
+      ihave #Hf := errOrNil_ne E _ hserr $$ Hf0
       iapply HΦ
       iframe Hp Hperm
       iright
@@ -325,6 +327,17 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     ileft
     iframe
     ipureintro; rfl)
+
+theorem wal.Discard.wp_proof (Mr : WalMarshal)
+    (wp_Clean : filepath.Clean.spec (GF := GF) (hG := hG))
+    (wp_RmSub : os.RemoveAll.specSubS (GF := GF) (hG := hG))
+    (wp_Rename : os.Rename.specDirSnc (GF := GF) (hG := hG))
+    (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
+    (wp_syncDir : go_etcd_io.etcd.server.v3.storage.wal.syncDir.spec (GF := GF) (hG := hG))
+    (wp_String : zap.String.spec (GF := GF) (hG := hG))
+    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
+    wal.Discard.spec (GF := GF) Mr :=
+  wal.Discard.wp_proofErr fmtErrorOk Mr wp_Clean wp_RmSub wp_Rename wp_Dir wp_syncDir wp_String wp_Info
 
 end proof
 

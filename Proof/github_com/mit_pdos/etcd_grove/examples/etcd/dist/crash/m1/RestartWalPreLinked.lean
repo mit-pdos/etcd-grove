@@ -2,6 +2,7 @@
    and the read of the stored Raft configuration. The MVCC opener retains its
    shares throughout these operations. -/
 module
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBootPoolLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.BootRestartWalk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvPrI
@@ -342,16 +343,47 @@ abbrev finalizePreHSpec : Prop :=
       backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDoneR bc.cl' d.be cid mem' Ur) }}
 
-theorem etcdserver.bootstrappedCluster.Finalize.wp_proofPreH
+/-- `finalizePreHSpec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+abbrev finalizePreHSpecErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c s : Loc)
+    (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
+    (bw : bootstrappedWAL) (d : mvcc.KBReal) (W Pk Pkh : backend.BNames → IProp GF) (N : Nat)
+    (D : backend.Data) (dq dqs dqb dqw : DFrac) (id cid : w64) (mem' : GMap w64 apply.MemberM)
+    (Ur : w64 → Option (List GoString)) (tg : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF) (Hk : backend.BNames → backend.Data → IProp GF),
+  bw.haveWAL' = true →
+  (bk.beExist' = true ∧
+    membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P D)) mem' ∧
+    membership.memUrlsOk Ur mem' ∧ Ur id ≠ none ∧ GMap.size mem' ≤ 2 ^ 62 ∧ membership.allVoters mem') →
+  bk.be' = interface.mkOk
+    (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be →
+  d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗ c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗
+      sto.wal' ↦{dqw} bw ∗
+      clusterBuiltR bc.cl' cfg id cid ∗
+      bootRestPreH d.γB d.P W Pk Pkh (bootLeft N) d.be D tg Pr Hk ∗ backend.wbTok d.γB ∗
+      backend.rbUpdS (Pr d.γB) (fun _ => True) (backend.rbData d.P D)
+        (schema.withMemBkts (backend.rbData d.P D)) }}
+    (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize"))
+      (Val #cfg)) (Val #s))
+  {{ (err : GoInterface), RET #err;
+      c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
+      bootRestPostPreH d.γB d.P W Pk Pkh (bootLeft N) d.be (bootGo.withMemBkts D) tg Pr Hk ∗
+      backend.rbNoClaim d.γB d.P membership.memberBkts ∗
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDoneR bc.cl' d.be cid mem' Ur) }}
+
+/-- `etcdserver.bootstrappedCluster.Finalize.wp_proofPreH` for any predicate of the error (p2-su-err). -/
+theorem etcdserver.bootstrappedCluster.Finalize.wp_proofPreHErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
     (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
     (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
-    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.specErr Er (GF := GF) (hG := hG))
     (hIIR : membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG))
     (hRec : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG))
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
-    finalizePreHSpec (GF := GF) (hG := hG) := by
+    finalizePreHSpecErr Er (GF := GF) (hG := hG) := by
   intro cfg c s bc sto bk bw d W Pk Pkh N D dq dqs dqb dqw id cid mem' Ur tg Pr Hk Hhw Hr Hbe Hm Hmr Hcl
   obtain ⟨Hbx, Himg, HUr, HUid, Hloc, Hvot⟩ := Hr
   have hRecO := hRec false
@@ -523,7 +555,7 @@ theorem etcdserver.bootstrappedCluster.Finalize.wp_proofPreH
   wp_apply (membership.RaftCluster.Members.spec_static hMembers bc.cl') $$ [$Hmpkg $Hrc]
     as %sl ⟨%mls, Hmls⟩
   (try wp_auto)
-  wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err -
+  wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err ⟨-, Hev⟩
   (try wp_auto)
   ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
   · iapply typedPointsto_combine _ _ _ Hcnn
@@ -606,7 +638,19 @@ theorem etcdserver.bootstrappedCluster.Finalize.wp_proofPreH
     · iunfold membership.clusterMem; iexists ms'; iexact HmemA
     ipureintro; exact Hclnn0
   · ileft
-    ipureintro; exact herr
+    iapply errOrNil_ne Er _ herr $$ Hev
+
+theorem etcdserver.bootstrappedCluster.Finalize.wp_proofPreH
+    (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
+    (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
+    (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hIIR : membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG))
+    (hRec : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG))
+    (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
+    (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
+    finalizePreHSpec (GF := GF) (hG := hG) :=
+  etcdserver.bootstrappedCluster.Finalize.wp_proofPreHErr errNe hNMB hSB hMembers (membership.ValidateMaxLearnerConfig.specErr_errNe hVMLC) hIIR hRec hV hDFM
 
 theorem finalizePreH_linked [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :

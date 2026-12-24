@@ -5,6 +5,9 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/openWALFiles.lean` (W5 
 -/
 module
 
+public import Spec.fmt.ErrorfWraps
+public import Proof.errors.OsErr
+public import Proof.errors.ErrReadable
 public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.closeAll
@@ -39,16 +42,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
+/-- `spec`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proofRd
     [os.Assumptions] [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
     (wp_TryLock : go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.spec (GF := GF) (hG := hG))
     (wp_NewFileReader : go_etcd_io.etcd.client.pkg.v3.fileutil.NewFileReader.spec (GF := GF) (hG := hG))
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_closeAll : go_etcd_io.etcd.server.v3.storage.wal.closeAll.spec (GF := GF) (hG := hG))
     (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
-    (wp_ErrorfT : fmt.ErrorfErrsTerm.spec (GF := GF) (hG := hG))
+    (wp_ErrorfT : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG) := by
+    go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.specRd (GF := GF) (hG := hG) := by
   intro lg d sl names dqs k write is R j dq qc N dqn h hk0 hkl hlen hdf hnames
   have hd : d.length < 4096 := hdf.1
   wp_start as ⟨#Hlg, #Hinv, #Hsi, Hp, Hperm, Hn, Hsl⟩
@@ -225,13 +229,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         isplitr
         · ipureintro; rfl
         iintro %asl ⟨Hasl, -⟩
-        wp_apply wp_ErrorfT _ _ [interface.mkOk go.string #(child d b), interface.ok e] [e] ?wf ?ww $$ [Hasl] as %e1 ⟨#He1, #He1t⟩
+        wp_apply wp_ErrorfT _ _ [interface.mkOk go.string #(child d b), interface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
         case wf => errargs_wf
-        case ww => wraps_le1
+        case ww => wraps_err
         · iframe
-          iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => iprop(errOk (GF := GF) e ∗
-            errTreeTerm (GoInterface.ok e)))).2
-          iframe Hok Hterm
+          iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+          iexact Hok
         (try wp_auto)
         wp_for_post
         (try wp_auto)
@@ -250,7 +253,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
         · iPkgInit
         isplitl []
-        · iapply (errIsTerm_of_tree (GoInterface.ok e1)) $$ Herrs He1t
+        · iapply (errIsTerm_of_tree (GoInterface.ok e1)) $$ Herrs
+          iapply errTreeTerm_wrapsTo e1 _; iframe HwE Hterm
+        isplitl []
+        · iapply errReadable_wrapsTo e1 _; iframe HwE He1
+          ihave #Hsysp : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+          · iPkgInit
+          ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsysp
+          iapply (errnoPathErr_osErr errReadable _ ee hee) $$ Hsys Hep
         ipureintro
         exact ⟨b, List.mem_of_getElem? hb, hfw⟩
     · (try wp_auto)
@@ -411,6 +421,31 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
     (try wp_auto)
     iapply HΦ'
     ipureintro; trivial
+
+theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
+    [os.Assumptions] [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
+    (wp_TryLock : go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.spec (GF := GF) (hG := hG))
+    (wp_NewFileReader : go_etcd_io.etcd.client.pkg.v3.fileutil.NewFileReader.spec (GF := GF) (hG := hG))
+    (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
+    (wp_closeAll : go_etcd_io.etcd.server.v3.storage.wal.closeAll.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
+    (wp_ErrorfT : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
+    (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG) := by
+  intro lg d sl names dqs k write is R j dq qc N dqn h h1 h2 h3 h4 h5
+  iintro %Φ Hpre HΦ
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proofRd wp_TryLock wp_NewFileReader wp_Join wp_closeAll wp_Errorf wp_ErrorfT wp_Term lg d sl names dqs k write is R j dq qc N dqn h h1 h2 h3 h4 h5) $$ Hpre
+    as %rsl %lsl %cl %err ⟨H1, H2, H3, H4, Hr⟩
+  iapply HΦ
+  iframe H1 H2 H3 H4
+  icases Hr with (H | ⟨%e, %h, H1, (H2 | ⟨H2, -, H3⟩)⟩)
+  · ileft; iexact H
+  · iright; iexists e; iframe H1; isplitr
+    · ipureintro; exact h
+    ileft; iexact H2
+  · iright; iexists e; iframe H1; isplitr
+    · ipureintro; exact h
+    iright; iframe H2 H3
 
 end proof
 

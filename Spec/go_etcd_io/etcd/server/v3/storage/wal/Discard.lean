@@ -96,6 +96,39 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
             AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
               <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>))) }}
 
+/-- `spec` with `E` of the error (p2-su-err): at `fmtErrorOk` it is `spec`. -/
+abbrev wal.Discard.specErr (E : GoInterface → IProp GF) (Mr : WalMarshal) : Prop :=
+  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (ic : Nat)
+    (Q₁ : WalDur → IProp GF) (Q₂ : IProp GF),
+  InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r →
+  FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
+      walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+      osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI dir ic d)
+        (fun d (_ : Unit) => iprop(WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗
+          □ (WalFs.walCleanI dir ic -∗ WalFs.walCleanI dir (ic + 1))))
+        (fun d _ => Q₁ d) walAuMask ∗
+      (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
+          <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>) }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #lg)) (Val #dir))
+  {{ (err : GoInterface), RET #err;
+      osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) 1 ∗
+      ((⌜err ≠ interface.nil⌝ ∗ E err ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗
+          osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI dir ic d)
+            (fun d (_ : Unit) => iprop(WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗
+              □ (WalFs.walCleanI dir ic -∗ WalFs.walCleanI dir (ic + 1))))
+            (fun d _ => Q₁ d) walAuMask ∗
+          (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
+              <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>)) ∨
+        (⌜err = interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗ Q₂) ∨
+        (⌜err ≠ interface.nil⌝ ∗ E err ∗ ∃ d : WalDur, Q₁ d ∗
+          (Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
+              <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>))) }}
+
 end spec
 
 end EtcdGrove

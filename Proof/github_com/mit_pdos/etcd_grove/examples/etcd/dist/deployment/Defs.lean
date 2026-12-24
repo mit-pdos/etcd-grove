@@ -36,12 +36,12 @@ def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
     go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
     go!"authAdmin", go!"locks", go!"moveLeader", go!"naming", go!"mirror", go!"health",
-    go!"", go!"recipes"]
+    go!"", go!"recipes", go!"stm", go!"leasing"]
 
-theorem kindNameList_length : kindNameList.length = 20 := rfl
+theorem kindNameList_length : kindNameList.length = 22 := rfl
 
 /-- A known kind has a nonempty name in the table. -/
-def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 20 ∧
+def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 22 ∧
   kindNameList.getD (sint.nat k) [] ≠ go!""
 
 instance (k : w64) : Decidable (kindKnown k) := by unfold kindKnown; infer_instance
@@ -62,7 +62,7 @@ def kindNeedsSoleWriter (k : w64) : Bool :=
 def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6 ∨ k = W64 12)
 
 /-- `grantsLeases(k)`. -/
-def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 13 ∨ k = W64 19)
+def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 13 ∨ k = W64 19 ∨ k = W64 21)
 
 /-- `NodeCount(w)`. -/
 def Workload.goNodeCount (w : Workload) : w64 :=
@@ -78,7 +78,7 @@ def Workload.goBoundsOk (w : Workload) : Prop :=
   else if w.kind = W64 1 ∨ w.kind = W64 2 then
     0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o ∧ (c = 0 ∨ o ≤ (2 ^ 62 - 1) / c)
   else if w.kind = W64 10 then 0 ≤ c ∧ c ≤ 256
-  else if w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 then 0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o
+  else if w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 20 ∨ w.kind = W64 21 then 0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o
   else True
 
 instance (w : Workload) : Decidable w.goBoundsOk := by unfold Workload.goBoundsOk; infer_instance

@@ -11,6 +11,7 @@ data store.
 Defs tier: definitions only. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeImage
 
@@ -123,6 +124,39 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
+          (bv : bootstrappedRaft) (bkl h ss be : Loc),
+        b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
+        ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss ∧ bootGo.membersOk cfg U⌝ ∗ transport.peerRtOk bs.prt' ∗
+        bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOnU bc.cl' be (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) ∗ (R.FD L).finU γd bkl be Lk Ir cfg ∗
+        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bkl Lk γr k0 Ir cfg true ∗ (R.FD L).snapU γd ss ∗
+        snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
+        (R.FW L).walHandleU γw h ∗
+        walAbsU γw (1 : Qp).half
+          (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
+        snapAvailR γa 0) }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
+abbrev bootstrap.specFreshErr (Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  -- the generation's local state for the triple is `atCtx L` (`L` itself is a local instance: shadowed here)
+  letI : GooseLocalGS GF := atCtx L
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
+  R.cfgOk cfg → (R.FD L).cl = γ.cl → bootFreshOk cfg U γ →
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
+      ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+      srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FD L).openLinkU Lk γr k0 ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗
+      memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+    (App (Val (@! bootstrap)) (Val #cfg))
+  {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
         ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
           (bv : bootstrappedRaft) (bkl h ss be : Loc),
         b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗

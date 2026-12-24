@@ -5,6 +5,7 @@ fields), then the comparison: `ErrTooManyLearners` or nil. Lean-first.
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ValidateMaxLearnerConfig
 
 @[expose] public section
@@ -25,8 +26,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem membership.ValidateMaxLearnerConfig.wp_proof :
-    membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG) := by
+/-- `wp_proof` for any `Er` (`ErrAny`). -/
+theorem membership.ValidateMaxLearnerConfig.wp_proofErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] :
+    membership.ValidateMaxLearnerConfig.specErr Er (GF := GF) (hG := hG) := by
   intro ml sl ms scale
   wp_start as Hms
   iunfold membership.membersAt at Hms
@@ -38,6 +40,12 @@ theorem membership.ValidateMaxLearnerConfig.wp_proof :
     (X := go_etcd_io.etcd.server.v3.etcdserver.api.membership.ErrTooManyLearners)
     (m := go!"membership: too many learner members in cluster")
     (by unfold go_etcd_io.etcd.server.v3.etcdserver.api.membership.membershipErrMsgs; simp) $$ Hev
+  ihave #HErr : □ ∀ v : GoInterface, globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.membership.ErrTooManyLearners ↦□ v -∗ errReadable v $$ []
+  · imodintro; iintro %v #Hv
+    iapply errReadable_errorsNewVar _ _ v
+    isplitl []
+    · iexact NTM
+    · iexact Hv
   iunfold EtcdGrove.errorsNewVar at NTM
   icases NTM with ⟨%xe, #HeTM, -⟩
   ihave %Hlen := ownSlice_len $$ Hsl
@@ -102,6 +110,18 @@ theorem membership.ValidateMaxLearnerConfig.wp_proof :
       iapply HΦ
       iunfold membership.membersAt
       iframe
+      first
+        | iapply errOrNil_nil
+        | (iapply errOrNil_of; iapply hA.readable; iapply HErr; iexact HeTM)
+
+theorem membership.ValidateMaxLearnerConfig.wp_proof :
+    membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG) :=
+  fun ml sl ms scale => by
+    iintro %Φ Hpre HΦ
+    wp_apply (membership.ValidateMaxLearnerConfig.wp_proofErr errNe ml sl ms scale) $$ Hpre as %err ⟨H, -⟩
+    iapply HΦ
+    iexact H
+
 end proof
 
 end EtcdGrove

@@ -46332,3 +46332,20 @@ right `ledgerRight ℓ (leasingTxn ℓ.pfx U)`.
 `txnRespOwn` says a get's records have their leases, which etcd clears (`issues/etcd-range-keys-only-lease.md`). A contract with
 keys-only results would lift it. (2) `leasingUserOk`: users' transactions name no lease, are not nested, and put no key twice.
 (3) Closing a session needs a revocation permit, which this model does not issue (`etcdRevokeOk`).
+
+## The leasing workload (2026-12-24 · #102 item 14, branch `zp3-leasework/2026-12-24`)
+
+`examples/etcd/dist/client/leasing.go` (`Workload.leasing loops rounds`, kind 21): one leasing KV per client, two clients, each round
+on a key of its own (`ld/<loop>/<round>`): writes through the first, reads through its cache, and a check
+(`leasingCheck`) that panics if a cached answer disagrees with etcd while the lease record is there.
+
+- **The start names no invariant.** The machine gets `locksShare` (the members and the update half of the KV's history), as
+  Locks and Recipes do; `RunLeasing`'s own proof allocates `kmInvR γ (leaseR ℓ)`, the ledger `ℓ` over the workload's keys, finite and
+  known then. So the deployment's class, share and start arm say nothing of leasing's protocol.
+- **One owner per key.** A round owns `lwItem`: the key's holder in the ledger, the first client's token for it, and the
+  second's. The keys of different rounds differ (`ldKey_inj`), so the items are dealt out before the loops fork (`lwItems_deal`).
+- **What the check rests on.** `leaseHolder_quiet`: from the holder's revision to the check's, with the lease record there, nobody else
+  changed the key. A failed write loses the exact token and ends the round.
+- **`loops < 2 ^ 31`** in `RunLeasing.spec`: the wait group's counter. The deployment's `WellFormed` gives it (`wlPure`).
+- **The deployed client is a law** (`leasingClientLaw`, proved in `RunLeasingLinked.lean` from `isLeasingEtcdClient_of_new` and
+  `readTxnKV_of_new`), so `RunLeasing`'s proof imports no linked result.

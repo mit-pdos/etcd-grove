@@ -5,6 +5,7 @@
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 
 @[expose] public section
@@ -41,6 +42,22 @@ abbrev bootstrapNewClusterNoWAL.spec : Prop :=
     (App (App (Val (@! bootstrapNewClusterNoWAL)) (Val #cfg)) (Val #prt))
   {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+      ∃ bc : bootstrappedCluster, c ↦ bc ∗
+        ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
+        clusterBuilt bc.cl' U cfg }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`; p2-su-err): at `errNe` it is
+`spec`, at `errReadable` its error is one a program can read. -/
+abbrev bootstrapNewClusterNoWAL.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (H : http.HttpNet GF)
+    (prt : GoInterface),
+  bootCfgFresh cfg U → bootGo.bootURLsPlain U → crypto.fips140.GodebugFips140Off →
+  bootGo.initMapOk U cfg.InitialClusterToken' →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U }}
+    (App (App (Val (@! bootstrapNewClusterNoWAL)) (Val #cfg)) (Val #prt))
+  {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
+      Er err ∨ ⌜err = GoInterface.nil⌝ ∗
       ∃ bc : bootstrappedCluster, c ↦ bc ∗
         ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
         clusterBuilt bc.cl' U cfg }}

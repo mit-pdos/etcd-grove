@@ -3,6 +3,7 @@ one of the two cold halves. The caller retains the other half until the
 initial rest image is complete. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistSelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISavedGH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshInitLinked
@@ -372,8 +373,135 @@ abbrev bootstrapBackend.specFirstFreshWriter (E_swap : CoPset) : Prop :=
             (Ir := Ir) (Q := Q) (Pr := Pr γA) (Hk := Hk d.γB) ∗
             backend.wbTok d.γB ∗ £ 1 ∗ £ 1 }}
 
+/-- `specFirstFreshWriter` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec`, up to the shape of the arm (p2-su-err). -/
+abbrev bootstrapBackend.specFirstFreshWriterErr (Er : GoInterface → IProp GF) (E_swap : CoPset) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (c : DataNU) (γr : ReadNames) (γs : KVSNames) (k0 : Nat) (lw g γl γc γb ρ gic gout γt : GName) (r : Option Nat)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Fx : IProp GF)
+    (D0 : backend.Data)
+    (Qc0 Qo0 Qs0 Qo0Out Qs0Out : ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (xb : Prop),
+  γr.raft = ⟨c.γ, [], W64 0⟩ → kvPin c.γ γr.kv →
+  cfg.DataDir'.length < 2 ^ 60 →
+  bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
+  bootQMono Q →
+  ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+    {{ (b : Bool), RET #b; Fx ∗ ⌜(b = false → D0 = ∅) ∧ (b = true → xb)⌝ }}) →
+  let cl := c.cl
+  let R := monoNatLbOwn (GF := GF) γb 2
+  let G_f := fun (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) =>
+    openingGate (GF := GF) 2 γb (γ.withPh (futPhys π γB))
+  let CP := fun gb => ciSavedFreshAt (GF := GF) gb lw cl
+  let Lk := writerLink (GF := GF) (gatedLink 2 γb (writeLink (revisionLink γr lw))) γr k0 γl
+  let TM := freshClaimRow cl none lw Ir Q
+  let TMh := heldClaimRow (freshRtMeta cl none lw) lw Ir Q
+  let Pr := fun γ : ApplyNames => freshRestPr (GF := GF) γr k0 γ.ph.ls lw g
+  let hook := fun (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (S : Data) =>
+    iprop(openedHk (GF := GF) 2 γb γr k0 γ π (bootP (storage.openLimit cfg)) γB S ∗
+      applyRegd (γ.withPh (futPhys π γB)))
+  let mf := fun (γ : ApplyNames) (π : ApplyPhys) =>
+    freshPendingMd (GF := GF) g c γc γb ρ r γ π (1 : Qp).half.half gic gout γt
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      srvTermPos cl ∗
+      srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft [] ∗ freshRestCold g ∗
+      (⌜bkImage.bkPreImage D0⌝ ∗ Fx ∗
+        (Fx -∗ £ 1 -∗ ∀ (γ0 : ApplyNames) (π0 : ApplyPhys),
+          inv applyN (consInv γ0 TRow.triv Lk) -∗
+          ghostVar γ0.cur (1 : Qp).half γ0.ph -∗
+          dghostVar π0.wr (DFrac.own 1) false -∗
+          ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
+            backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0
+              (Qc0 γ0 π0) (Qo0 γ0 π0) P W Pk (mf γ0 π0)) ∗
+        dghostVar lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate) ∗
+        (∀ γB : backend.BNames, Q γB (W64 0)) ∗
+        (∀ γ0 π0, bootSyncLaw (mf γ0 π0) (Qo0 γ0 π0) (Qs0 γ0 π0)) ∗
+        □ (∀ (γ0 : ApplyNames) (π0 : ApplyPhys) (γB : backend.BNames) (io : Fs.Ino) (gx : GName)
+            (Hk : backend.BNames → backend.Data → IProp GF) (b : Bool),
+          inv applyN (consInv γ0 TRow.triv Lk) -∗
+          storage.openOutMH (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
+            (fun _ => mvcc.api.mvccW gx)
+            (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+              (TM (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+            (incomingHeld (freshRtMeta cl none lw) γ0 π0 (bootP (storage.openLimit cfg)) lw Ir Q)
+            cfg.UnsafeNoFsync' (bootQoS b (Qo0 γ0 π0) (Qs0 γ0 π0)) io (mf γ0 π0)
+            (fun γB => Pr (γ0.withPh (futPhys π0 γB))) Hk -∗
+          ghostVar γ0.st (1 : Qp).half (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState) -∗
+          |NC={⊤ \ ↑ciN, E_swap}=>
+            applyThread γ0 ⟨W64 0, W64 0, W64 0, false⟩ ∗ dghostVar π0.wr (DFrac.own 1) false ∗
+            (ghostVar γ0.cur (1 : Qp).half.half (futPhys π0 γB) ={E_swap, ⊤ \ ↑ciN}=∗
+              storage.openOutMH (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
+                (fun _ => mvcc.api.mvccW gx)
+                (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+                  (TM (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+                (incomingHeld (freshRtMeta cl none lw) γ0 π0 (bootP (storage.openLimit cfg)) lw Ir Q)
+                cfg.UnsafeNoFsync' (bootQoS b (Qo0Out γ0 π0) (Qs0Out γ0 π0)) io (mf γ0 π0)
+                (fun γB => Pr (γ0.withPh (futPhys π0 γB))) Hk))) ∗
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        (Er err ∗ ⌜xb⌝) ∨
+        ⌜err = GoInterface.nil⌝ ∗
+        ∃ (gBoot : GName) (bk : bootstrappedBackend) (γ0 : ApplyNames) (π0 : ApplyPhys) (γA : ApplyNames)
+          (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino)
+          (Hk : backend.BNames → backend.Data → IProp GF),
+          lastWriteHalf π0.q π0.m0.1 ∗
+          bootSeal gBoot (W64 0) ∗
+          bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ γA = γ0.withPh (futPhys π0 d.γB) ∧
+            d.P = bootP (storage.openLimit cfg) ∧ bootBackendData γA d D
+            ∧ (bk.beExist' = false → D0 = ∅) ∧ (bk.beExist' = true → xb)⌝ ∗ ⌜Hk = hook γ0 π0⌝ ∗
+          bootBackendRowsQGTM cfg bk γA (1 : Qp).half.half cil d cl R (CP gBoot) (Lk := Lk) (rd := true)
+            (Hp := storage.openOutMH (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+              (fun γB => batchLockInv γA (TM γA.ph γB d.P (Ir γB) (Q γB)))
+              (fun γB => batchLockInv γA (TMh γA γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
+              (bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0)) i0 (mf γ0 π0)
+              (fun _ => Pr γA) (fun _ => Hk d.γB)) ∗
+          (freshPhaseTicket γr γA.ph {d with cm := true} D γs lw g ρ .installed ∗
+            freshSnapshot γr {d with cm := true}
+              (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (Q d.γB))) (Pr γA)) ∗
+          freshBootBackendNew (G_f γ0 π0) TM (TMh γA) N γA d D ((mf γ0 π0).at i0).tagOf
+            (Ir := Ir) (Q := Q) (Pr := Pr γA) (Hk := Hk d.γB) ∗
+            backend.wbTok d.γB ∗ £ 1 ∗ £ 1 }}
+
+/-- At `errNe`: from the older statement. -/
+theorem bootstrapBackend.specFirstFreshWriterErr_errNe (E_swap : CoPset)
+    (h : bootstrapBackend.specFirstFreshWriter (GF := GF) (hG := hG) E_swap) :
+    bootstrapBackend.specFirstFreshWriterErr errNe (GF := GF) (hG := hG) E_swap := by
+  intro _ _ c γr γs k0 lw g γl γc γb ρ gic gout γt r cfg N Ir Q Fx D0 Qc0 Qo0 Qs0 Qo0Out Qs0Out xb hra hpin hdd hcfg hN hdbo hQm hEx
+  iintro %Φ Hpre HΦ
+  wp_apply (h c γr γs k0 lw g γl γc γb ρ gic gout γt r cfg N Ir Q Fx D0 Qc0 Qo0 Qs0 Qo0Out Qs0Out xb hra hpin hdd hcfg hN hdbo hQm hEx) $$ Hpre as %bkl %err Hr
+  iapply HΦ
+  icases Hr with (%h1 | Hr)
+  · ileft
+    isplitr
+    · ipureintro; exact h1.1
+    · ipureintro; exact h1.2
+  · iright
+    iexact Hr
+
+/-- And back. -/
+theorem bootstrapBackend.specFirstFreshWriter_of_err (E_swap : CoPset)
+    (h : bootstrapBackend.specFirstFreshWriterErr errNe (GF := GF) (hG := hG) E_swap) :
+    bootstrapBackend.specFirstFreshWriter (GF := GF) (hG := hG) E_swap := by
+  intro _ _ c γr γs k0 lw g γl γc γb ρ gic gout γt r cfg N Ir Q Fx D0 Qc0 Qo0 Qs0 Qo0Out Qs0Out xb hra hpin hdd hcfg hN hdbo hQm hEx
+  iintro %Φ Hpre HΦ
+  wp_apply (h c γr γs k0 lw g γl γc γb ρ gic gout γt r cfg N Ir Q Fx D0 Qc0 Qo0 Qs0 Qo0Out Qs0Out xb hra hpin hdd hcfg hN hdbo hQm hEx) $$ Hpre as %bkl %err Hr
+  iapply HΦ
+  icases Hr with (⟨%h1, %h2⟩ | Hr)
+  · ileft
+    ipureintro; exact ⟨h1, h2⟩
+  · iright
+    iexact Hr
+
+
 set_option maxRecDepth 100000 in
-theorem bootstrapBackend.wp_proofFirstFreshWriter [HasExt reflectExt]
+/-- `bootstrapBackend.wp_proofFirstFreshWriter` for any predicate of the error (p2-su-err). -/
+theorem bootstrapBackend.wp_proofFirstFreshWriterErr (Er : GoInterface → IProp GF) [HasExt reflectExt]
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))
@@ -396,12 +524,12 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter [HasExt reflectExt]
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.specErr Er (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specFirstFreshWriter (GF := GF) (hG := hG) E_swap := by
+    bootstrapBackend.specFirstFreshWriterErr Er (GF := GF) (hG := hG) E_swap := by
   intro _ _ c γr γs k0 lw g γl γc γb ρ gic gout γt r cfg N Ir Q Fx D0 Qc0 Qo0 Qs0 Qo0Out Qs0Out xb
     hra hpin hdd hcfg hN hdbo hQm hEx cl R G_f CP Lk TM TMh Pr hook mf
   wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, #Hlog, #Hlb, Hcold,
@@ -782,7 +910,7 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter [HasExt reflectExt]
     wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta (γ0.withPh π').m0)
         iprop(metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b ∗
           applyThreadQ (γ0.withPh π') (1 : Qp).half.half ⟨(γ0.withPh π').m0.1, (γ0.withPh π').m0.1, W64 0, false⟩))
-      $$ [$Hschpkg $Hzlg $Hrtx $Hsl $Hst] as %ev ⟨Hsl, Hst⟩
+      $$ [$Hschpkg $Hzlg $Hrtx $Hsl $Hst] as %ev ⟨⟨Hsl, Hst⟩, Hev⟩
     · iapply pureMeta_viewOpen
     (try wp_auto)
     cases ev with
@@ -815,10 +943,10 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter [HasExt reflectExt]
       (try wp_auto)
       iapply HΦ
       ileft
-      ipureintro
-      refine ⟨?_, ?_⟩
-      · intro h; cases h
-      · first | exact hbeE.2 rfl | exact hbeE.2 Hif | (cases beE <;> simp_all)
+      isplitl [Hev]
+      · iapply errOrNil_ne Er _ (by simp) $$ Hev
+      · ipureintro
+        first | exact hbeE.2 rfl | exact hbeE.2 Hif | (cases beE <;> simp_all)
     | nil =>
       (try wp_auto)
       iunfold metaSlot at Hsl
@@ -892,6 +1020,37 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter [HasExt reflectExt]
         iframe HwbL HoAB
       iunfold backend.wbTok
       iframe Hwb2 Hlc2 Hlc3
+
+theorem bootstrapBackend.wp_proofFirstFreshWriter [HasExt reflectExt]
+    (Hp : mvcc.api.persistent.law (GF := GF))
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
+    (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))
+    (hcommit : mvcc.api.mvccImage_commit.law (GF := GF))
+    (E_swap : CoPset) (hE_swap : (↑applyN : CoPset) ⊆ E_swap)
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
+    (hNBH : storage.NewBackendHooks.specG (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.specInGHWith (GF := GF) (hG := hG))
+    (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.specG (GF := GF) (hG := hG))
+    (hCMB : schema.CreateMetaBucket.specG (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAtG_TM (GF := GF) true)
+    (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSIU : backend.backend.SizeInUse.specG (GF := GF) (hG := hG))
+    (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.specFirstFreshWriter (GF := GF) (hG := hG) E_swap :=
+  bootstrapBackend.specFirstFreshWriter_of_err E_swap (bootstrapBackend.wp_proofFirstFreshWriterErr errNe Hp Hr hfresh hcommit E_swap hE_swap hBP hNCI hNBH hOB hSBNC hBT hCMB hCIg hInfo hU64 hWA hMS hSize hSIU hHB hI64 hStr (schema.Validate.specErr_errNe hVal) hErr hZE hClose hSBD)
 
 end proofFirstExistSel
 

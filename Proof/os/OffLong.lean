@@ -10,6 +10,7 @@ WAL W6 (2026-11-13, `wal-bridge`). Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.errors.OsErr
 public import Perennial.Proof.internal.gomodel.Link
 public import Proof.os.Off
 public import Spec.os.WriteLong
@@ -143,6 +144,25 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
   iapply HΦ
   iframe Hf Ho Hsl Hek Hk
   ipureintro; exact hn.1
+
+/-- `wp_empty` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.File.Write.wp_emptyErr (E : GoInterface → IProp GF) [OsErr E] (f : Loc) (fd : w64) (name : GoString)
+    (dqf : DFrac) (sl : GoSlice) (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
+    {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+        sl ↦*{dqs} ([] : List w8) }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ⌜n = W64 0⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗
+        errOrNil E err }} := by
+  iintro %Φ ⟨#Hsys, Hpre⟩ HΦ
+  iapply os.File.Write.wp_emptyK f fd name dqf sl dqs o hfd $$ Hpre
+  inext
+  iintro %n %err ⟨%hn, Hf, Ho, Hsl, -, #Hek⟩
+  iapply HΦ
+  iframe Hf Ho Hsl
+  isplitr
+  · ipureintro; exact hn
+  iapply (osErrKnown_osErrOrNil E err) $$ Hsys Hek
 
 /-- `f.Write(b)` of an empty `b` on an open fd (`wp_emptyK` without its `osErrKnown`). -/
 theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)

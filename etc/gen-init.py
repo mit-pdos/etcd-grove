@@ -81,7 +81,7 @@ ROOTS = OTEL_ROOTS + ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3lock',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3election', 'go_etcd_io.etcd.server.v3.etcdserver',
          'go_etcd_io.etcd.client.v3', 'go_etcd_io.etcd.server.v3.etcdserver.read',
-         'go_etcd_io.etcd.client.v3.experimental.recipes',
+         'go_etcd_io.etcd.client.v3.experimental.recipes', 'go_etcd_io.etcd.client.v3.leasing',
          'github_com.mit_pdos.etcd_grove.examples.etcd.putget',
          # putget_safe (2026-11-23, notes/putget-dist-plan.md): the member and client machines' package
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget',
@@ -1751,6 +1751,24 @@ For `ErrKeyExists`, `EtcdGrove.errorString_leaf` also proves the facts used by
             '  ipureintro', '  exact EtcdGrove.errorString_leaf xErrKeyExists'] +
            [line for x in _RECIPE_ERRORS[1:-1] for line in ['isplitr', f'· iexists _; iexact H{x}']] +
            [f'iexists _; iexact H{_RECIPE_ERRORS[-1]}'],
+)
+
+SPECIAL['go_etcd_io.etcd.client.v3.leasing'] = dict(
+    doc='''Its fact (`leasingInit`, `Base.lean`): `closedCh` holds a channel anyone may receive on. Its
+initializer allocates `closedCh`, initializes its imports and runs its translated `init()`
+(`kv.go`: `closedCh = make(chan struct{}); close(closedCh)`).''',
+    imports=['Perennial.Golang.Theory.Chan.Idioms.Broadcast'],
+    alloc_types={'closedCh': 'GoChan'},
+    before={'$end': [
+        'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩',
+        'imod alloc_broadcast_chan (E := ⊤) iprop(True) γ ch $$ His_ch Hch with Hbc',
+        'try wp_auto',
+        'wp_apply wp_broadcast_chan_close ch γ iprop(True) $$ [$Hbc] as Hbc',
+        '· imodintro; itrivial',
+        'ihave #Hunk := ownBroadcastChan_Unknown ch γ iprop(True) .Done $$ Hbc',
+        'try wp_auto']},
+    finish=['ipersist HclosedCh'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold leasingInit', 'iexists ch, γ', 'iframe HclosedCh Hunk'],
 )
 
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3election'] = dict(
@@ -6750,19 +6768,7 @@ registry is not frozen yet; #81 grpc registry, 2026-12-03).""",
 
 # (real start-up, 2026-12-24, notes/real-startup-plan.md) Packages of etcdmain's Go import closure whose initializers
 # the model did not run: translated for their initializers only, their facts `True` (`Base.lean`; nothing translated
-# reads their variables) but `leasing`'s.
-SPECIAL['go_etcd_io.etcd.client.v3.leasing'] = dict(
-    doc="""Its fact (`leasingInit`, `Base.lean`): `closedCh` holds a fixed channel, for good. Its initializer allocates
-`closedCh`, initializes its imports and runs its translated `init()` (`cache.go`: `closedCh = make(chan struct{});
-close(closedCh)`).""",
-    alloc_types={'closedCh': 'GoChan'},
-    after={'init.«0»': [
-        'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩',
-        'wp_apply_core chan.wp_close (V := Unit) ch γ $$ His_ch',
-        'iintro -', 'unfold closeAu', 'iapply ncfupd_of_fupd', 'iapply fupd_mask_intro Std.LawfulSet.empty_subset',
-        'iintro Hmask', 'inext', 'iexists .Idle', 'iframe Hch', 'dsimp only', 'iintro Hch',
-        'imod Hmask with -', 'imodintro', 'wp_auto']},
-    finish=['ipersist HclosedCh'] + FIN_PRE[:6] + ['imodintro', 'unfold leasingInit', 'iexists _', 'iexact HclosedCh'])
+# reads their variables).
 _START_DOC = """Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs their
 translated initializers"""
 SPECIAL['github_com.coreos.go_systemd.v22.journal'] = dict(

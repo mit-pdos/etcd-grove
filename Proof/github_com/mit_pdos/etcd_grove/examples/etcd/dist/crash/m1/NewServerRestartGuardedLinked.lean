@@ -235,6 +235,155 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
           □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗ srvRootAuth srv γa ∗
           srvStop.keepL srv cfg E γrn γk K.RD) }}
 
+/-- **`NewServer` at a restart**, with `Er` of the returned error (`Spec/errors/ErrOf.lean`): `specRCoreGuarded` with the error
+arm and the bootstrap contract at `Er`; at `errNe` it is `specRCoreGuarded` (p2-su-err). -/
+abbrev NewServer.specRCoreGuardedErr (Er : GoInterface → IProp GF) [HasExt reflectExt] : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
+    (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF)
+    (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
+    (γl : GName) (γa : auth.AuthNames)
+    (R : IProp GF) (K : RestartSeam GF) (tickets : ApplyNames → GName → RestartSeam GF)
+    (pinned : ApplyNames → GName → GName → GName → RestartSeam GF) (reg : GName)
+    (df : IProp GF) (slot : GName → Loc → GName → GName → GoString → Fs.Ino → IProp GF),
+  (∀ γA ρw p s c0 (b : mvcc.KBReal) I J idx γbe γlv (qd : Qp),
+    ((¬ ∃ id, γ.cl.leaderIds = GMap.listToSet [id]) → qd = (1 : Qp).half.half) →
+    ⊢ ghostVar p (1 : Qp).half ρw ∗ applyRegd γA ∗ (tickets γA ρw).TkS s c0 b.γB I J idx ∗
+      df ∗ dghostVar γbe (.own qd) (bkKey b) ∗
+      srvBeDf b (config.backendPathOf cfg.DataDir') true ∗
+      backend.bPathQ b.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J -∗
+      |NC={⊤}=> ∃ key : GName, (pinned γA ρw p key).TkS s c0 b.γB I J idx ∗
+        srvDfReady s γbe γlv ∗ slot key s γbe γlv cfg.DataDir' J) →
+  (∀ γA ρw s c0 γB I J idx (A : List EntryModel), uint.nat idx = A.length →
+    (tickets γA ρw).TkS s c0 γB I J idx ∗ srvRLogLb ρ.rd.raft A ∗
+      (⌜ρ.rd.kv.lm = .revocable⌝ -∗ ∃ b f, spLive ρ.rd.raft ρ.rd.kv id b reg f) ⊢ |NC={⊤}=>
+    (tickets γA ρw).TkS s c0 γB I J idx ∗ (⌜ρ.rd.kv.lm = .revocable⌝ -∗
+      ∃ b f, spLive ρ.rd.raft ρ.rd.kv id b reg f ∗ ⌜f ≤ uint.nat (kvClaim ρ.rd.kv A)⌝)) →
+  (∀ γA ρw p key, (pinned γA ρw p key).rowOk = spenderRowOk (GF := GF) reg ∧
+    (pinned γA ρw p key).leaseWal = true) →
+  Persistent K.Hn →
+  (∀ γA ρw γB i0 h σ Hs idx A D,
+    (tickets γA ρw).Qb γB i0 h σ Hs idx A D ⊢ (tickets γA ρw).Qb γB i0 h σ Hs idx A D ∗ K.Hn) →
+  id ≠ W64 0 →
+  ρ.rd.raft = ⟨γ, [], W64 0⟩ →
+  restartNames ρo ρ →
+  γ.rule = srvRule (W64 0) γ.boot →
+  ¬ clusterNoSnap γ.cl →
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
+  ρ.rd.kv.log0 = [[], []] →
+  mvcc.batchLimitOk cfg.CompactionBatchLimit' →
+  v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
+  v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
+  E₀.Nx = srvApi.kvNx ρ.rd →
+  threadBound GF ≤ backend.rdPoolN →
+  receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
+  γ.boot.length ≤ 2 ^ 60 →
+  ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) → Φs ρ.ids.pfx = srvFloorFact E₀ →
+  (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
+    (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
+  netDirOk dir →
+  peerURLsDir dir id U.peer →
+  etcdURLsFit U.peer → etcdURLsFit U.client → cfg.Name'.length < 2 ^ 20 →
+  raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
+  cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
+  lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
+  bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
+  N + 7 + bootWB ≤ backend.wbInit →
+  (∀ γA ρw, RestartSeam.bind.law (K.withTickets (tickets γA ρw)) cfg.DataDir') →
+  RestartSeam.cb.law K →
+  RestartSeam.hn.law K →
+  NodeStartSpecRK (GF := GF) (hG := hG) γ id K.Sd K.Pr K.Qo →
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  let γro : ReadNames := { ρo.rd with raft := ⟨γ, [], W64 0⟩ }
+  {{ "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
+      "Hγa" ∷ srvAuthNamesFresh γa ∗
+      "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      "Htok" ∷ threadTok ∗
+      "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
+      "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
+      "#Hboot" ∷ etcd_dist.Skel.bootContractRCQPreHErr Er K R cfg U γ id N dir ρo γ.boot.length
+        (RestartSeam.withBootDf tickets df) ∗
+      "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
+      "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+      "Hfacts" ∷ (∀ γA : ApplyNames, ∀ ρw : GName, restartFactsLaw (K.withTickets (tickets γA ρw)) cfg γ id) ∗
+      "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      "#Hcfgro" ∷ bootCfgRO cfg U ∗
+      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
+      "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
+      "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
+      "#Hidk" ∷ idKeyFactAt ρ.ids.fs ρ.ids.key E₀.γs.slog ∗ "#HNZ0" ∷ idNoZero ρ.ids ∗
+      "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
+      "Hids" ∷ idShare ρ.ids ∗
+      "Hwtok" ∷ idWaitTok ρ.ids ∗
+      "Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ ∃ b f, spLive ρ.rd.raft ρ.rd.kv id b reg f) ∗
+      "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
+      "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
+      "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
+      "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
+      "Hlw" ∷ srvLateFresh ρ ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      "#Hnet" ∷ netHttpOk γn id ∗
+      "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
+      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
+      "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
+      "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
+      "#Hcci" ∷ context.isClosedchanInit }}
+    (App (Val (@! NewServer)) (Val #cfg))
+  {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
+      (⌜srv = null⌝ ∗ Er err ∗ threadTok) ∨
+      ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        ∃ (gBoot : GName) (tag : Option Nat) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+          (E : apply.AEnv GF) (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
+          (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF) (k0 : Nat)
+          (γil ρw p key : GName),
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
+            mvcc.api.mvccLeases E.γ = γl ∧
+            γrn.wal.h = h ∧ γrn.id = id ∧
+            k0 = min (uint.nat γA.m0.1) γ.boot.length ∧
+            γA.rd = true ∧ uint.nat γA.m0.1 = A'.length ∧
+            γrn.a0 = A'⌝ ∗
+          dghostVar γil DFrac.discard true ∗
+          bootSeal gBoot γA.m0.1 ∗
+          (∃ c : w64, committedAtTerm γrn.node.cl srvClusterN γrn.t0 c ∗ ⌜(γrn.a0.length : Int) ≤ uint.Z c⌝) ∗
+          K.Qo γrn ∗ K.Qs i0 h ∗
+          srvServePooled srv E ∗
+          srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+          backend.SnapshotPipe.snapshotReady γ E ∗
+          srvBuiltRCL (some ((K.withTickets (pinned γA ρw p key)).liveAt srv γrn.commit0 (slot key))) (.on γa) srv γA ci TM E ρ ρ.rd k0
+            (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
+              (srvTrStopK γk) true)
+            γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv))
+            (etcd_dist.Skel.crLink ρ.rd ρ.lw γ.boot.length γil)
+            (etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls)
+            (some (1 : Qp).half.half)
+            (TMs := etcd_dist.Skel.rtClaimRow γ.cl tag ρ.lw (fun _ => iprop(True)) (fun _ _ => iprop(True)))
+            (HkS := hookWithNames γA (etcd_dist.Skel.crHookAt srvCITriple (1 : Qp).half.half))
+            (CIP := ciSavedAt gBoot γ.cl)
+            (MS := etcd_dist.Skel.crRestartMSt gBoot ρ.rd ρ.lw γil γ.boot.length
+              (etcd_dist.Skel.restartBootSeed gBoot) γ.cl γA γrn)
+            (Chan := crRestartChan)
+            (be := (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be)
+            (TMh := etcd_dist.Skel.heldClaimRow (etcd_dist.Skel.rtMeta γ.cl tag) ρ.lw
+              (fun _ => iprop(True)) (fun _ _ => iprop(True))) ∗
+          srvServeBuilt srv E cfg ∗
+          srvSVRes srv E ∗
+          srvMonitorCfg srv cfg ∗
+          -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+          srvCorruptRaw srv E dir ∗
+          srvReadyCloser srv E ∗
+          srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
+          srvServeSlots γn τ ∗
+          (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
+            ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
+              ls.length = recs.length⌝ ∗
+            lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+          □ (⌜m = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
+          srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗ srvRootAuth srv γa ∗
+          srvStop.keepL srv cfg E γrn γk K.RD) }}
+
 -- (copied from `NewServer.lean`: private there)
 /-- (R2c-2) The compactor's disjunct, its pure part read without consuming it. -/
 private theorem newServer_cmp_peek {a b : Prop} {Q : IProp GF} :
@@ -350,8 +499,8 @@ set_option linter.unusedVariables false in
 set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
 set_option maxHeartbeats 1000000000 in
-/-- **Guarded `NewServer(cfg)` at restart** (`NewServer.specRCoreGuarded`). -/
-theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
+/-- `NewServer.wp_proofRCoreGuarded` for any predicate of the error (p2-su-err). -/
+theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] [HasExt reflectExt]
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h1 : zap.Error.spec (GF := GF) (hG := hG))
     (h2 : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -382,7 +531,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
-    (hTP : authSrvTPBuiltH (GF := GF) (hG := hG))
+    (hTP : authSrvTPBuiltHErr Er (GF := GF) (hG := hG))
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
     (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
@@ -425,7 +574,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
     -- (prove-ps2-bootstage1, 2026-11-23) the cluster's `Version()`, for `bootOk`'s former `Hclok`/`Hcvm`/`Hisc` rows
     (hRCV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
-    (h38 : rafthttp.Transport.Start.spec (GF := GF) (hG := hG))
+    (h38 : rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG))
     (h39 : rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG))
     (h41 : rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG))
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
@@ -506,8 +655,9 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
     -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
-    NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
+    NewServer.specRCoreGuardedErr Er (GF := GF) (hG := hG) := by
   haveI := Hp.1
+  haveI : ∀ e, Persistent (Er e) := hA.pers
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb Hbind Hcbw Hhnl hNS
@@ -547,7 +697,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   let IrR := fun _ : backend.BNames => (iprop(True) : IProp GF)
   let QR := fun (_ : backend.BNames) (_ : w64) => (iprop(True) : IProp GF)
   ihave #Hboot' := Hboot
-  iunfold etcd_dist.Skel.bootContractRCQPreH at Hboot'
+  iunfold etcd_dist.Skel.bootContractRCQPreHErr at Hboot'
   ispecialize Hboot' $$ %ρ %γil %E₀.γs %IrR []
   · ipureintro; exact ⟨HrN, HρRaft⟩
   iunfold srvLateFresh at Hlw
@@ -580,8 +730,9 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   -- the frame `bootstrap`'s contract borrowed, back: into the continuation, for every return
   icases Hpost with ⟨HR, Htok, Hb⟩
   ihave HΦ := post_frame R _ _ $$ HR HΦ
-  icases Hb with (⟨%Herr, -⟩ | ⟨%Herr, Hb⟩)
+  icases Hb with (⟨#HerrE, -⟩ | ⟨%Herr, Hb⟩)
   · -- `bootstrap` failed
+    ihave %Herr := hA.ne err $$ HerrE
     cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -596,8 +747,8 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     · iexact Hzlg
     iapply HΦ
     ileft
-    iframe Htok
-    ipureintro; exact ⟨rfl, Herr⟩
+    iframe Htok HerrE
+    ipureintro; rfl
   subst Herr
   -- The ticket's writer is the one carried by the live gate. The MVCC
   -- image uses the stopped model, the opened gate already uses ρ.rd.
@@ -1096,7 +1247,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   imod (srvTpInv_allocA (GF := GF) s srv_ptr true γa) $$ [Hγa] with ⟨%γy, %Hγy, Htpp, #Htpinv, Hγa⟩
   · iintro -; iexact Hγa
   wp_func_lits
-  wp_apply (hTP _ _ _ _ γy γa) $$ [Hγa] as %tp %terr ⟨%Htp, Hkit⟩
+  wp_apply (hTP _ _ _ _ γy γa) $$ [Hγa] as %tp %terr ⟨%Htp, #HterrE, Hkit⟩
   · iframe Hzlg Hγa
     isplitr
     · ipureintro
@@ -1120,6 +1271,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   cases terr with
   | ok ei =>
     -- the token provider failed: the error returned, `b` closed by the deferred function
+    ihave #HterrE := errOrNil_ne Er (GoInterface.ok ei) (by simp) $$ HterrE
     wp_auto
     wp_apply h1 as %f -
     wp_apply wp_slice_literal (l := [f])
@@ -1175,8 +1327,8 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
       ipureintro; exact Hbe0
     iapply HΦ
     ileft
-    iframe Htok
-    ipureintro; exact ⟨rfl, by simp⟩
+    iframe Htok HterrE
+    ipureintro; rfl
   | nil => ?_
   have Htpnn := Htp rfl
   -- (the auth plan's E2i) the auth mode and the auth store's construction in it
@@ -1795,8 +1947,9 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     rw [Hid]
     iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI
     ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
-  icases Htres with (%Hterr | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
+  icases Htres with (#HterrE | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
   · -- the transport could not start: the error returned, the store and `b` closed
+    ihave %Hterr := hA.ne terr $$ HterrE
     cases terr with
     | nil => exact absurd rfl Hterr
     | ok ei => ?_
@@ -1860,8 +2013,8 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
       ipureintro; exact Hbe0
     iapply HΦ
     ileft
-    iframe Htok
-    ipureintro; exact ⟨rfl, by simp⟩
+    iframe Htok HterrE
+    ipureintro; rfl
   subst Hterr
   (try wp_auto)
   -- `for _, m := range b.cluster.remotes { if m.ID != b.cluster.nodeID { tr.AddRemote(…) } }`
@@ -3718,6 +3871,181 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     iframe HWA0 HWreg
     iapply HWBp; ipureintro; rfl
   iexact Hwtok
+
+/-- **Guarded `NewServer(cfg)` at restart** (`NewServer.specRCoreGuarded`). -/
+theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
+    (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (h1 : zap.Error.spec (GF := GF) (hG := hG))
+    (h2 : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (h3 : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h4 : v2stats.NewServerStats.spec (GF := GF) (hG := hG))
+    (h5 : membership.RaftCluster.String.spec (GF := GF) (hG := hG))
+    (h6 : v2stats.NewLeaderStats.spec (GF := GF) (hG := hG))
+    (h7 : types.ID.String.spec (GF := GF) (hG := hG))
+    -- (2026-10-27) the node API's node specs, at the cluster's storage model
+    (h9 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Ready.spec (GF := GF) (hG := hG))
+    (h10 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+      node.Advance.spec (GF := GF) (hG := hG))
+    -- (2026-10-30, the repair) `node.Stop` (until then `node.Advance.dynamicSpec`)
+    (h10d : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+      node.Stop.spec (GF := GF) (hG := hG))
+    (h11 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Tick.spec (GF := GF) (hG := hG))
+    (h12 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+      node.ReadIndex.spec (GF := GF) (hG := hG))
+    (h13 : types.URLs.StringSlice.spec (GF := GF) (hG := hG))
+    (h14 : idutil.NewGenerator.spec (GF := GF) (hG := hG))
+    (h15 : notify.NewNotifier.spec (GF := GF) (hG := hG))
+    (h16 : addFeatureGateMetrics.spec (GF := GF) (hG := hG))
+    (h17 : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
+    (h18 : membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG))
+    (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
+    (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
+    (h23 : math.Ceil.spec (GF := GF) (hG := hG))
+    (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
+    (hTP : authSrvTPBuiltH (GF := GF) (hG := hG))
+    -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
+    (hKit : uberKitM (GF := GF) (hG := hG))
+    (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
+    -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
+    -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'
+    -- census of the error paths, `stop_census`; the compactor's revision getter)
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))
+    -- (P-NSR) the backend's open laws at the mode tag (`boot_storageRM`)
+    (hopenM : mvcc.api.etcdStorage_openM.law (GF := GF))
+    (hrestM : mvcc.api.backendRestM_open.law (GF := GF))
+    (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
+    -- (M6b-1 step 4, 2026-12-10) the store's persistent `Rev` right, which a compactor's calls borrow (`srvCompactR`)
+    (hRevOf : mvcc.api.mvccRevTok_of.law (GF := GF))
+    (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := GF))
+    (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
+    (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
+    (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
+    -- (#99 walx, 2026-12-19) `HashStorage()`'s two contracts (the bridge's `answerH`), at the thread bound the
+    -- hash storage's read pool needs, which `NewServer`'s own `threadBound GF ≤ backend.rdPoolN` premise gives
+    (h28 : ThreadBoundLe GF (2 ^ 30) → mvcc.api.watchableStore.HashStorage.answerH (GF := GF) (hG := hG))
+    (h29 : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
+    (h31 : v3compactor.New.spec (GF := GF) (hG := hG))
+    (h32 : EtcdServer.restoreAlarms.specObs (GF := GF) (hG := hG))
+    (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
+    (h34 : ∀ (gBoot : GName) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+        (Lk : TLink GF) (γw : GName),
+      lkMoveK γ Lk iprop(True) →
+      (∀ (st : ApplyState) (i : w64), st.pending = false →
+        lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+          isServerCI s γ ci cl TRow.triv Lk (fun _ _ => ciSaved gBoot cl γ) }}
+        (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))
+      {{ (g : GoFunc), RET #g; ⌜g ≠ func.nil⌝ ∗ savedHookQ (1 : Qp).half.half γ ci cl TM γw #g }})
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
+    (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
+    (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
+    -- (prove-ps2-bootstage1, 2026-11-23) the cluster's `Version()`, for `bootOk`'s former `Hclok`/`Hcvm`/`Hisc` rows
+    (hRCV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
+    (h38 : rafthttp.Transport.Start.spec (GF := GF) (hG := hG))
+    (h39 : rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG))
+    (h41 : rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG))
+    (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
+    (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
+    (h42 : mvcc.api.watchableStore.Close.spec (GF := GF) (hG := hG))
+    (h46 : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (h47 : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (h48 : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (h49 : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
+    (h50 : lease.lessor.Attach.spec (GF := GF) (hG := hG))
+    (h51 : lease.lessor.Detach.spec (GF := GF) (hG := hG))
+    (h52 : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
+    (h53 : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
+    (h54 : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
+    (h55 : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
+    (h56 : lease.Lease.TTL.spec (GF := GF) (hG := hG))
+    (h57 : lease.lessor.Promote.spec (GF := GF) (hG := hG))
+    (h58 : lease.lessor.Demote.spec (GF := GF) (hG := hG))
+    (h59 : lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG))
+    (h60 : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
+    (h61 : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (h62 : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (h63 : backend.backend.ForceCommit.spec (GF := GF) (hG := hG))
+    (h64 : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (h65 : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
+    (h66 : backend.concurrentReadTx.RLock.spec (GF := GF) (hG := hG))
+    (h67 : backend.concurrentReadTx.RUnlock.spec (GF := GF) (hG := hG))
+    (h68 : backend.concurrentReadTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (h69 : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (h70 : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (h71 : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (h72 : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (h73 : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
+    (h74 : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
+    (h75 : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (h76 : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (h77 : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG))
+    (h78 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+      node.Propose.spec (GF := GF) (hG := hG))
+    (h79 : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
+    (h80 : EtcdServer.Leader.spec (GF := GF) (hG := hG))
+    (h81 : EtcdServer.Term.spec (GF := GF) (hG := hG))
+    (h82 : EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG))
+    (h83 : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (h84 : EtcdServer.ClusterVersion.spec (GF := GF) (hG := hG))
+    (h85 : MemoryStorage.Snapshot.spec (GF := GF) (hG := hG))
+    (h86 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+      node.ApplyConfChange.spec (GF := GF) (hG := hG))
+    -- (2026-10-30, the repair) the fresh `MemoryStorage`'s methods `StartNode`'s `bootStorage` runs
+    -- (`srvMem_bootStorage`; until then `node.ApplyConfChange.dynamicSpec`)
+    (h86d : MemoryStorage.InitialState.spec (GF := GF) (hG := hG))
+    (h86e : MemoryStorage.LastIndex.spec (GF := GF) (hG := hG))
+    (h86f : MemoryStorage.FirstIndex.spec (GF := GF) (hG := hG))
+    (h86g : MemoryStorage.Term.spec (GF := GF) (hG := hG))
+    (h86h : MemoryStorage.Entries.spec (GF := GF) (hG := hG))
+    -- (D21 M2) the inbound path: raft's `Step` and reports, the server's `Process` and co.
+    (h87 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Step.spec (GF := GF) (hG := hG))
+    (h88 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+      node.ReportUnreachable.spec (GF := GF) (hG := hG))
+    (h89 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+      node.ReportSnapshot.spec (GF := GF) (hG := hG))
+    (h90 : EtcdServer.Process.spec (GF := GF) (hG := hG))
+    (h91 : EtcdServer.IsIDRemoved.spec (GF := GF) (hG := hG))
+    (h92 : EtcdServer.ReportUnreachable.spec (GF := GF) (hG := hG))
+    (h93 : EtcdServer.ReportSnapshot.spec (GF := GF) (hG := hG))
+    -- (leases T3, 2026-10-25) the backend's delete, for the lessor's in the store's contract
+    (h94 : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    -- (the lease-revoke plan, 2026-10-31) the lessor's `Revoke`, for `isApplyLessor`'s clause
+    (h95 : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
+    -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
+    (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
+    -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
+    -- the error paths' `b.Close()` at the backend's crash tag
+    (hBSCM : bootstrappedServer.Close.specTag (GF := GF) (hG := hG))
+    -- (M6b-1 step 4, 2026-12-10) the compactor's run precondition's `Compact` (`compactableOk_server_mode`)
+    (hCmpS : EtcdServer.Compact.spec (GF := GF) (hG := hG))
+    -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
+    NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  have h := NewServer.wp_proofRCoreGuardedErr errNe h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAtHErr_errNe true hTP) hKit h26 Hp Hr hsh hfresh hopenM hrestM hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSCM hCmpS hClR hMem
+    cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+  rw [etcd_dist.Skel.bootContractRCQPreHErr_errNe] at h
+  iintro %Φ Hpre HΦ
+  iapply h $$ Hpre
+  iintro !> %srv %err ⟨HR, H⟩
+  iapply HΦ
+  iframe HR
+  icases H with (⟨%h1, %h2, Htok⟩ | H)
+  · ileft; iframe Htok; ipureintro; exact ⟨h1, h2⟩
+  · iright; iexact H
 
 end proof
 

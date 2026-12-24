@@ -3,6 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/storage/schema/schemaChangesForVersion.
 -/
 module
 
+public import Spec.fmt.ErrorfErr
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.schemaChangesForVersion
 public import Spec.github_com.Masterminds.semver.v3.New
 public import Spec.github_com.Masterminds.semver.v3.Version__Major
@@ -53,13 +54,14 @@ private theorem wp_sc_lookup (msc : Loc) (m : GMap github_com.Masterminds.semver
     · iapply ownSlice_nil
     · ipureintro; intro c hc; simp at hc
 
-theorem schema.schemaChangesForVersion.wp_proof
+/-- `schema.schemaChangesForVersion.wp_proof` for any predicate of the error (p2-su-err). -/
+theorem schema.schemaChangesForVersion.wp_proofErr (Er : GoInterface → IProp GF)
     (hNew : semver.New.spec (GF := GF) (hG := hG))
     (hMaj : semver.Version.Major.spec (GF := GF) (hG := hG))
     (hMin : semver.Version.Minor.spec (GF := GF) (hG := hG))
     (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
-    schema.schemaChangesForVersion.spec (GF := GF) (hG := hG) := by
+    (hErrorf : fmt.Errorf.specErr Er (GF := GF) (hG := hG)) :
+    schema.schemaChangesForVersion.specErr Er (GF := GF) (hG := hG) := by
   intro v isUpgrade
   wp_start
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -83,7 +85,7 @@ theorem schema.schemaChangesForVersion.wp_proof
     (try wp_auto)
     cases found
     all_goals first
-      | ((try wp_auto); iapply HΦ; iexact Hcs; done)
+      | ((try wp_auto); iapply HΦ; iframe Hcs; iapply errOrNil_nil; done)
       | ((try wp_auto)
          wp_apply hStr
          (try wp_auto)
@@ -91,11 +93,11 @@ theorem schema.schemaChangesForVersion.wp_proof
          isplitr
          · ipureintro; rfl
          iintro %asl ⟨Hasl, -⟩
-         wp_apply hErrorf _ _ _ _ $$ [Hasl] as %e -
+         wp_apply hErrorf _ _ _ _ (by fmt_no_w) $$ [Hasl] as %e ⟨-, He⟩
          · iframe #; iframe Hasl
            fmt_args_ok
          (try wp_auto)
-         iapply HΦ; iexact Hnil)
+         iapply HΦ; iframe Hnil; iapply errOrNil_of; iexact He)
   · -- an upgrade: the next minor's entry
     wp_auto
     wp_apply hMaj
@@ -109,7 +111,7 @@ theorem schema.schemaChangesForVersion.wp_proof
     (try wp_auto)
     cases found
     all_goals first
-      | ((try wp_auto); iapply HΦ; iexact Hcs; done)
+      | ((try wp_auto); iapply HΦ; iframe Hcs; iapply errOrNil_nil; done)
       | ((try wp_auto)
          wp_apply hStr
          (try wp_auto)
@@ -117,11 +119,25 @@ theorem schema.schemaChangesForVersion.wp_proof
          isplitr
          · ipureintro; rfl
          iintro %asl ⟨Hasl, -⟩
-         wp_apply hErrorf _ _ _ _ $$ [Hasl] as %e -
+         wp_apply hErrorf _ _ _ _ (by fmt_no_w) $$ [Hasl] as %e ⟨-, He⟩
          · iframe #; iframe Hasl
            fmt_args_ok
          (try wp_auto)
-         iapply HΦ; iexact Hnil)
+         iapply HΦ; iframe Hnil; iapply errOrNil_of; iexact He)
+
+theorem schema.schemaChangesForVersion.wp_proof
+    (hNew : semver.New.spec (GF := GF) (hG := hG))
+    (hMaj : semver.Version.Major.spec (GF := GF) (hG := hG))
+    (hMin : semver.Version.Minor.spec (GF := GF) (hG := hG))
+    (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
+    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    schema.schemaChangesForVersion.spec (GF := GF) (hG := hG) := by
+  intro v isUpgrade
+  iintro %Φ Hpre HΦ
+  wp_apply (schema.schemaChangesForVersion.wp_proofErr errNe hNew hMaj hMin hStr (fmt.Errorf.specErr_errNe hErrorf) v isUpgrade)
+    $$ Hpre as %cs %err ⟨H, -⟩
+  iapply HΦ
+  iexact H
 
 end proof
 

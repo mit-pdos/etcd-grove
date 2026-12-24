@@ -8,6 +8,7 @@ spine to the new directory made of fractions of the spine to `d` and of the call
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.os.MkdirAll
 public import Proof.os.Mkdir
 public import Proof.os.MkdirAllParts
@@ -91,7 +92,8 @@ local macro "fileStat_isDir" H:ident : tactic => `(tactic| (
   try wp_auto
   iclear Hsz Hmode))
 
-theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
+/-- `wp_proofS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.MkdirAll.wp_proofSErr (E : GoInterface → IProp GF) [OsErr E] : os.MkdirAll.specSErr E (GF := GF) (hG := hG) := by
   intro d b perm R j qd h q r Q hb hn hq hmo
   have hbN : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
@@ -147,7 +149,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
         sint.Z (W64 ((joinPath r0 cs).length : Int)) by simp only [List.length_nil]; word)]
     try wp_auto
     ihave Hs := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).1 $$ Hp
-    wp_apply os.MkdirAll.wp_proofSpineS r0 j0 perm R _ 1 hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
+    wp_apply os.MkdirAll.wp_proofSpineSErr E r0 j0 perm R _ 1 hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
     ihave Hp := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).2 $$ Hs
@@ -163,7 +165,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       try wp_auto
       iapply HΦ
       isplitr
-      · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      · first | iapply errOrNil_nil E | iexact He | iexact Hfe
       iframe
       dsimp only [mkOutN]
       iframe
@@ -171,7 +173,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     | nil =>
     try wp_auto
     try rw [show (go!"os.Mkdir" : GoString) = os.Mkdir from rfl]
-    wp_apply os.Mkdir.wp_proofSnc (joinPath r0 cs) b perm R j (.only [b]) (DFrac.own qd) h q r Q hb hbN hn hq
+    wp_apply os.Mkdir.wp_proofSncErr E (joinPath r0 cs) b perm R j (.only [b]) (DFrac.own qd) h q r Q hb hbN hn hq
       hmo $$ [Hp Hperm Hn Hau] as %e ⟨#Hfe, Hp, Hperm, %o, %ho, HQ, Hout⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
@@ -180,7 +182,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       try wp_auto
       iapply HΦ
       isplitr
-      · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      · first | iapply errOrNil_nil E | iexact He | iexact Hfe
       iframe
       ipureintro; exact ho
     | ok ie3 =>
@@ -200,7 +202,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       try wp_auto
       iapply HΦ
       isplitr
-      · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      · first | iapply errOrNil_nil E | iexact He | iexact Hfe
       iframe
       dsimp only [mkOutN]
       iframe
@@ -238,7 +240,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       all_goals
         iapply HΦ
         isplitr
-        · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+        · first | iapply errOrNil_nil E | iexact He | iexact Hfe
         iframe
         isimp only [mkOutN]
         iframe
@@ -250,11 +252,14 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       subst hh
       iapply HΦ
       isplitr
-      · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      · first | iapply errOrNil_nil E | iexact He | iexact Hfe
       iframe
       isimp only [mkOutN]
       iframe
       ipureintro; intro _; rfl)
+
+theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) :=
+  os.MkdirAll.wp_proofSErr (fmtErrorOk (GF := GF) (hG := hG))
 
 end proof
 

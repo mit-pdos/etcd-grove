@@ -6,6 +6,7 @@ the proof file `OpenFileTruncS.lean` (import tiers, 2026-11-19: the WAL's `PipeL
 -/
 module
 
+public import Proof.errors.OsErr
 public import Proof.os.ErrorOk
 public import Proof.syscall.ErrorOk
 public import Spec.os.OpenFileTruncS
@@ -94,12 +95,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-/-- `os.OpenFile(d/b, flag, perm)`, `flag` with `O_TRUNC` (with or without `O_CREATE`), of a name
-holding the file `i` (a leftover `N.tmp`), with a fraction of a claim on names containing `b` and
-the file whole (`trFile i False`: any size): nothing logged; on success a fresh fd on `i` and the
-file of size 0; on failure the file truncated or not (`trFile i False`). Each `EINTR` retry
-truncates again. A plain triple: no claim changes. -/
-theorem os.OpenFile.wp_proofTruncS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
+/-- `wp_proofTruncS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.OpenFile.wp_proofTruncSErr (E : GoInterface → IProp GF) [OsErr E] (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) (hpc : os.CreatePermOk flag perm) (hb : NameOk b) (hN : N.Mem b)
@@ -112,7 +109,7 @@ theorem os.OpenFile.wp_proofTruncS (d b : GoString) (flag : w64) (perm : w32) (R
         ((∃ fd : w64, ⌜err = interface.nil ∧ 0 ≤ fd.toInt⌝ ∗ os.ownFile f fd (child d b) (DFrac.own 1) ∗
             os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err ∗
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ errOrNil E err ∗
            ⌜¬ (FsNoErrOn (· = child d b) ∧ PathFits (child d b))⌝) }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm, Hf⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -205,7 +202,7 @@ theorem os.OpenFile.wp_proofTruncS (d b : GoString) (flag : w64) (perm : w32) (R
     try wp_auto
     wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+    wp_apply modelPathError_osErr E _ _ e he0 $$ Hsys as %pe #Hok
     try wp_auto
     wp_for_post
     iapply HΦ
@@ -216,8 +213,30 @@ theorem os.OpenFile.wp_proofTruncS (d b : GoString) (flag : w64) (perm : w32) (R
     isplitr
     · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
     isplitl []
-    · iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+    · iapply (errOrNil_of E _) $$ Hok
     ipureintro; exact (hW he0).resolve_left (fun h4 => he4 (by rw [h4]; rfl))
+
+/-- `os.OpenFile(d/b, flag, perm)`, `flag` with `O_TRUNC` (with or without `O_CREATE`), of a name
+holding the file `i` (a leftover `N.tmp`), with a fraction of a claim on names containing `b` and
+the file whole (`trFile i False`: any size): nothing logged; on success a fresh fd on `i` and the
+file of size 0; on failure the file truncated or not (`trFile i False`). Each `EINTR` retry
+truncates again. A plain triple: no claim changes. -/
+theorem os.OpenFile.wp_proofTruncS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
+    (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
+    (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
+    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) (hpc : os.CreatePermOk flag perm) (hb : NameOk b) (hN : N.Mem b)
+    (hi : h.cur !! b = some (.file i)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc ∗
+        trFile i False }}
+      (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
+    {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osNames j N dqn h ∗
+        osCallPerm (callKey R d) qc ∗ trFile i (err = interface.nil) ∗
+        ((∃ fd : w64, ⌜err = interface.nil ∧ 0 ≤ fd.toInt⌝ ∗ os.ownFile f fd (child d b) (DFrac.own 1) ∗
+            os.ownOff f (W64 0) ∗
+            osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err ∗
+           ⌜¬ (FsNoErrOn (· = child d b) ∧ PathFits (child d b))⌝) }} :=
+  os.OpenFile.wp_proofTruncSErr (fmtErrorOk (GF := GF) (hG := hG)) d b flag perm R j i N dq dqn h qc hfl htr hpc hb hN hi
 
 end truncS
 
