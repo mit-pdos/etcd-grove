@@ -1278,6 +1278,7 @@ noncomputable def DB.commit.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "db" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType DB.ty)))) (Var "db"))
   (Let "v" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "v"))
   (Let "m" (App (Val (GoInstruction (GoAlloc Meta.ty))) (Var "m"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (Var "m"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad Pgid.ty))) (App (Val (GoInstruction (StructFieldRef Meta.ty go!"pgid"))) (Var "m")))
   (Let "pg" (App (Val (GoInstruction (GoAlloc Pgid.ty))) (App (Val (GoInstruction (GoZeroVal Pgid.ty))) (Val #())))
@@ -1520,7 +1521,7 @@ noncomputable def DB.commit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Pgid.ty))) (Pair (Var "pg") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (Var "m")) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Meta.ty go!"txid"))) (Var "m"))) (Val #(W64 1))))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
 /-- Close is db.go's Close: all three locks, unmap, funlock, close; it returns the first error.
