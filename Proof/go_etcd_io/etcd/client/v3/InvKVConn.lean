@@ -902,7 +902,7 @@ def kvsIsK (ps : List Loc) (kvs : List EtcdKv) : IProp GF :=
 /-- **The `*mvccpb.KeyValue` `l` holds `v`, every field owned** (`kvIsK` with `CreateRevision`, `ModRevision`,
 `Version`, `Value` and `Lease` at `1` too; the key's and the value's bytes read-only): a transaction's inner get
 reply's (#102 item 14). Leasing makes that reply its cache entry, and its `leaseCache.Update` writes `ModRevision`,
-`Version` and `Value` in place. `kvIsO_kvIsK` gives `kvIsK`. -/
+`Version` and `Value` in place. `kvIsO_kvIsK` gives `kvIsK`. Why it is true of Go: `notes/axiom-review/txn-reply-owned.md`. -/
 def kvIsO (l : Loc) (v : EtcdKv) : IProp GF :=
   iprop(∃ keySl valSl : GoSlice,
     structFieldRef mvccpb.KeyValue go!"Key" l ↦ keySl ∗ keySl ↦*□ v.key ∗
@@ -946,7 +946,8 @@ reply's `Header` pointer, which leasing replaces by the outer one; a range reply
 capacity, `More`, `Count`, the key-values' fields: `kvsIsO`), which leasing keeps as its cache entry and updates in
 place (#102 item 14); a put's and a delete's previous key-values' `Key` fields (`kvIsK`). The decoder
 allocates all of it for this reply alone: `examples/axiomcx/respkvown/txnowned_test.go` writes every owned field and
-cell under the race detector while the wire buffer is read. -/
+cell under the race detector while the wire buffer is read. The argument, with the Go lines:
+`notes/axiom-review/txn-reply-owned.md`. -/
 def opRespMsgK (p : Loc) : OpRespM → IProp GF
   | .range rev kvs more count => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h : Loc) (sl : GoSlice) (ps : List Loc),
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
@@ -1000,7 +1001,8 @@ def opRespsMsgK : List Loc → List OpRespM → IProp GF
 end
 
 /-- **A `*pb.TxnResponse` holding `m`, its `Succeeded` owned** (leasing's `acquire` writes it, #102 item 14) **and
-what `opRespMsgK` gives of its responses**. Evidence: `examples/axiomcx/respkvown/txnowned_test.go`. -/
+what `opRespMsgK` gives of its responses**. Evidence: `examples/axiomcx/respkvown/txnowned_test.go`,
+`notes/axiom-review/txn-reply-owned.md`. -/
 def txnRespMsgK (l : Loc) (m : TxnRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.TxnResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗

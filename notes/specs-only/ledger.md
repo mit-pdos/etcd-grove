@@ -67581,7 +67581,8 @@ The two production deployment statements are unchanged.
   key-values are `client.kvIsO`, and `kvIsO_kvIsK` gives `kvIsK`. `unprefixGetResponse`'s spec asks only for the `Key`
   fields (`kvsKeyOwn`), at any fraction of the slice.
 - **Evidence.** `pbTxnResponseT_repSat` re-proved; `examples/axiomcx/respkvown/txnowned_test.go` under `-race`.
-- **Decision.** Coordinator E approved the direction (#102 8027603887); landing waits for the measured row and the diff.
+- **Decision.** Coordinator E approved the direction (#102 8027603887) and the measured row (8028670683). The argument is
+  in `notes/axiom-review/txn-reply-owned.md`.
 ### 2026-12-24, `NewSTM`, `runSTM`, `stm.commit`, `stmSerializable.commit` (`Spec/`): a commit whose reply is lost
 
 - **Defect.** On an error the specs said nothing, although the attempt may have committed; and `commit`'s `resp = null` case did not

@@ -69,7 +69,7 @@ What the client owns (`client.txnRespMsgK`: `Succeeded`, an inner reply's `Heade
 header's contents and its keys' and values' bytes; #102, 8027603887) is checked by `TestTxnReplyOwnedFields` and
 `TestClientTxnReplyOwnedNoRace` (`examples/axiomcx/respkvown/txnowned_test.go`): grpc's codec and protobuf-go v1.36.12
 allocate every object of the reply apart from the others and from the wire buffer, and writing every owned field and
-cell, spare capacity included, races with nothing. -/
+cell, spare capacity included, races with nothing. The argument, with the Go lines: `notes/axiom-review/txn-reply-owned.md`. -/
 axiom pbTxnResponseT_reg :
     grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
 
