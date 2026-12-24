@@ -2843,6 +2843,9 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_InitialFields : ∀ (x : Config) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"InitialFields") (PairV #x #y) (Val #(({ x with InitialFields' := y } : Config)))
   method_set : go.MethodSetIs Config.ty [(go!"Build", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [(go.GoType.PointerType Logger.ty), go.error]))), (go!"go.uber.org/zap.buildEncoder", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))), (go!"go.uber.org/zap.buildOptions", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty] false [(go.GoType.SliceType Option.ty)]))), (go!"go.uber.org/zap.openSinks", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Config.ty) [(go!"Build", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [(go.GoType.PointerType Logger.ty), go.error]))), (go!"go.uber.org/zap.buildEncoder", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))), (go!"go.uber.org/zap.buildOptions", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty] false [(go.GoType.SliceType Option.ty)]))), (go!"go.uber.org/zap.openSinks", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, go.error])))]
+  Build_unfold : MethodUnfold Config.ty go!"Build" Config.Build.impl
+  ptr_Build_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"Build" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Config.ty go!"Build"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "$r"))))
 
 attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.underlying
@@ -2868,6 +2871,8 @@ attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.set_InitialFields
   Config.TypeAssumptions.method_set
   Config.TypeAssumptions.ptr_method_set
+  Config.TypeAssumptions.Build_unfold
+  Config.TypeAssumptions.ptr_Build_unfold
 
 abbrev errArray [GooseExts] : Type := GoSlice
 
