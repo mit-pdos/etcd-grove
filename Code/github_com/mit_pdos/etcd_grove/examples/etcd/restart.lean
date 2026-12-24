@@ -177,6 +177,7 @@ noncomputable def raftSwap.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.http.Handler.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -193,7 +194,7 @@ noncomputable def raftSwap.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.net.http.Handler.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "h")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.http.Handler.ty))) (Val UntypedNil)))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -221,11 +222,12 @@ noncomputable def raftSwap.leave.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "sw" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"busy"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef raftSwap.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftSwap.ty)))) (Var "sw"))))) (Val #()))))))
   (Val #()))))

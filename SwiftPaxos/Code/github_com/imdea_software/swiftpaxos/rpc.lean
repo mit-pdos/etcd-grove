@@ -86,6 +86,7 @@ noncomputable def Table.Register.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Table.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Table.ty)))) (Var "t"))))
   (Let "id" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Table.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Table.ty)))) (Var "t")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad Serializable.ty))) (Var "obj"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv Serializable.ty)))) (Var "notify"))
@@ -100,7 +101,7 @@ noncomputable def Table.Register.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.uint8)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint8 Pair'.ty)))) (App (Val (GoInstruction (StructFieldRef Table.ty go!"pairs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Table.ty)))) (Var "t"))))) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "id"))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (App (Val (GoInstruction (StructFieldRef Table.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Table.ty)))) (Var "t"))) (App (Val (GoInstruction (GoOp GoPlus go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (App (Val (GoInstruction (StructFieldRef Table.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Table.ty)))) (Var "t")))) (Val #(W8 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "$l0")) (Val #(W8 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "id") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.uint8))) (Var "$res0")))))))

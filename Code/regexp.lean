@@ -258,8 +258,9 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 16 go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr specialBytes))) (Val #())) (App (Val (GoInstruction (Convert go.byte go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "b")) (Val #(W8 16)))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.byte))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 16 go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr specialBytes))) (Val #())) (App (Val (GoInstruction (Convert go.byte go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "b")) (Val #(W8 16))))))) (App (Val (GoInstruction (GoOp GoOr go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 16 go.byte)))) (Pair (App (Val (GoInstruction (GlobalVarAddr specialBytes))) (Val #())) (App (Val (GoInstruction (Convert go.byte go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "b")) (Val #(W8 16)))))))) (App (Val (GoInstruction (GoOp GoShiftl go.byte))) (Pair (Val #(W8 1)) (App (Val (GoInstruction (Convert go.byte go.uint64))) (App (Val (GoInstruction (GoOp GoDiv go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "b")) (Val #(W8 16))))))))))))))
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoOr go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "$l0")) (App (Val (GoInstruction (GoOp GoShiftl go.byte))) (Pair (Val #(W8 1)) (App (Val (GoInstruction (Convert go.byte go.uint64))) (App (Val (GoInstruction (GoOp GoDiv go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "b")) (Val #(W8 16)))))))))))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)

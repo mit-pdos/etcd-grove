@@ -187,7 +187,7 @@ service, the start's, is stated there; `kmInv_eq_G`). -/
 def kmInvG (γ : KMNames) : IProp GF :=
   iprop(∃ γs : GName, kvHalfAt γ.kv γs ∗ inv kmN iprop(∃ (σ : KVState) (m : GMap Nat Unit),
     ghostVar γs (1 : Qp).half σ ∗ monoListAuthOwn γ.ch 1 σ.changes ∗ ghostMapAuth γ.tok 1 m ∗
-    ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ γ.W σ.changes⌝))
+    ⌜((∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ KMStateOk σ) ∧ γ.W σ.changes⌝))
 
 instance kmInvG_persistent (γ : KMNames) : Persistent (kmInvG (Gg := Gg) γ) := by
   unfold kmInvG; infer_instance
