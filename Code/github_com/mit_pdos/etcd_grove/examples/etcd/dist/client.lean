@@ -294,6 +294,33 @@ attribute [instance] namingConn.TypeAssumptions.type_repr
   namingConn.TypeAssumptions.ptr_ReportError_unfold
   namingConn.TypeAssumptions.ptr_UpdateState_unfold
 
+class stmCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying stmCount.underlying stmCount
+  underlying : go.UnderlyingDirectedEq stmCount.ty stmCount.underlying
+  get_mu : ∀ (x : stmCount), go.IsGoStepPureDetTagged under (StructFieldGet stmCount.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : stmCount) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet stmCount.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : stmCount)))
+  get_puts : ∀ (x : stmCount), go.IsGoStepPureDetTagged under (StructFieldGet stmCount.underlying go!"puts") #x (Val #(x.puts'))
+  set_puts : ∀ (x : stmCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet stmCount.underlying go!"puts") (PairV #x #y) (Val #(({ x with puts' := y } : stmCount)))
+  get_runs : ∀ (x : stmCount), go.IsGoStepPureDetTagged under (StructFieldGet stmCount.underlying go!"runs") #x (Val #(x.runs'))
+  set_runs : ∀ (x : stmCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet stmCount.underlying go!"runs") (PairV #x #y) (Val #(({ x with runs' := y } : stmCount)))
+  get_audits : ∀ (x : stmCount), go.IsGoStepPureDetTagged under (StructFieldGet stmCount.underlying go!"audits") #x (Val #(x.audits'))
+  set_audits : ∀ (x : stmCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet stmCount.underlying go!"audits") (PairV #x #y) (Val #(({ x with audits' := y } : stmCount)))
+  method_set : go.MethodSetIs stmCount.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType stmCount.ty) []
+
+attribute [instance] stmCount.TypeAssumptions.type_repr
+  stmCount.TypeAssumptions.underlying
+  stmCount.TypeAssumptions.get_mu
+  stmCount.TypeAssumptions.set_mu
+  stmCount.TypeAssumptions.get_puts
+  stmCount.TypeAssumptions.set_puts
+  stmCount.TypeAssumptions.get_runs
+  stmCount.TypeAssumptions.set_runs
+  stmCount.TypeAssumptions.get_audits
+  stmCount.TypeAssumptions.set_audits
+  stmCount.TypeAssumptions.method_set
+  stmCount.TypeAssumptions.ptr_method_set
+
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   aaState_instance : aaState.TypeAssumptions
   Result_instance : Result.TypeAssumptions
@@ -305,6 +332,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   statusAnswer_instance : statusAnswer.TypeAssumptions
   namingOp_instance : namingOp.TypeAssumptions
   namingConn_instance : namingConn.TypeAssumptions
+  stmCount_instance : stmCount.TypeAssumptions
   newUserClient_unfold : FuncUnfold newUserClient [] newUserClient.impl
   barrier_unfold : FuncUnfold barrier [] barrier.impl
   barriers_unfold : FuncUnfold barriers [] barriers.impl
@@ -410,6 +438,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ConnectRetry_unfold : FuncUnfold ConnectRetry [] ConnectRetry.impl
   NodeMain_unfold : FuncUnfold NodeMain [] NodeMain.impl
   reportAll_unfold : FuncUnfold reportAll [] reportAll.impl
+  RunSTM_unfold : FuncUnfold RunSTM [] RunSTM.impl
+  stmKey_unfold : FuncUnfold stmKey [] stmKey.impl
+  stmBalance_unfold : FuncUnfold stmBalance [] stmBalance.impl
+  stmTransfer_unfold : FuncUnfold stmTransfer [] stmTransfer.impl
+  stmAudit_unfold : FuncUnfold stmAudit [] stmAudit.impl
   RunWatch_unfold : FuncUnfold RunWatch [] RunWatch.impl
   collectPrev_unfold : FuncUnfold collectPrev [] collectPrev.impl
   checkPrev_unfold : FuncUnfold checkPrev [] checkPrev.impl
@@ -457,6 +490,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_grpc_resolver_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
+  import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_concurrency_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.concurrency.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
@@ -475,6 +510,7 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.statusAnswer_instance
   Assumptions.namingOp_instance
   Assumptions.namingConn_instance
+  Assumptions.stmCount_instance
   Assumptions.newUserClient_unfold
   Assumptions.barrier_unfold
   Assumptions.barriers_unfold
@@ -580,6 +616,11 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.ConnectRetry_unfold
   Assumptions.NodeMain_unfold
   Assumptions.reportAll_unfold
+  Assumptions.RunSTM_unfold
+  Assumptions.stmKey_unfold
+  Assumptions.stmBalance_unfold
+  Assumptions.stmTransfer_unfold
+  Assumptions.stmAudit_unfold
   Assumptions.RunWatch_unfold
   Assumptions.collectPrev_unfold
   Assumptions.checkPrev_unfold
@@ -627,6 +668,8 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_grpc_resolver_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
+  Assumptions.import_errors_Assumption
+  Assumptions.import_concurrency_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_cache_Assumption
   Assumptions.import_lintest_Assumption
