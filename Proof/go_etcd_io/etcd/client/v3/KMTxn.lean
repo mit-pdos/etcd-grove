@@ -24,6 +24,7 @@ Premises beyond the get bridge's (`KMGet.lean`):
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.KMRes
 public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxn
 public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
 public import Proof.go_etcd_io.etcd.client.v3.TxnPlain
@@ -323,23 +324,34 @@ def kmCommitMode (api : Loc) (γ : KMNames) (t : TxnModel) : IProp GF :=
       (⌜txn.txnPlainK (txnWireOf t)⌝ ∨
         (⌜γ.kv.lm = .revocable ∧ txnPlainL (txnWireOf t)⌝ ∗ client.isKvL api γ.kv none false))))
 
+/-- **The write update a commit of `t` needs** (nothing if `t` only reads), after any changes seen. -/
+def kmWrites (γ : KMNames) (t : TxnModel) : IProp GF :=
+  iprop(⌜txn.txnReadonly (txnWireOf t) = false⌝ -∗ ∀ l0 : List (List mvcc.Change), monoListLbOwn γ.ch l0 -∗
+    kvOpAu1 γ.kv (.txn (txnWireOf t)) (kmWriteQ γ l0 (.txn (txnWireOf t))))
+
+/-- A read-only transaction needs none. -/
+theorem kmWrites_ro (γ : KMNames) (t : TxnModel) (h : txn.txnReadonly (txnWireOf t) = true) :
+    ⊢ kmWrites (GF := GF) γ t := by
+  unfold kmWrites
+  iintro %h'
+  rw [h] at h'; cases h'
+
 /-- Commit can return exact reads alongside writes. The success postcondition rules
-out header-only replies and establishes lease validity at the transaction step. -/
-theorem kv_txn_commit_km_mode_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
+out header-only replies and establishes lease validity at the transaction step. The adapter comes as what reading needs
+(`kmReads`) and, for a writing transaction, its write update (`kmWrites`). -/
+theorem kv_txn_commit_reads [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
     (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : ∀ o : OpFull,
       TxnOp.get o ∈ b.model.thenOps ++ b.model.elseOps → o.base.rev = W64 0 ∧ o.getExact)
-    (hsz : txnSizeOk b.model)
-    (hkeep : txn.txnReadonly (txnWireOf b.model) = false → ∀ σ : KVState,
-      KMStateOk σ → γ.W σ.changes → γ.W (kvOpStep (.txn (txnWireOf b.model)) σ).changes) :
+    (hsz : txnSizeOk b.model) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
-        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
+        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmReads γ ∗ kmWrites γ b.model ∗ kmReachedAt γ (W64 1) ∗
         etcdReached (EM := etcdModelOfKV γ) lo ∗ kmCommitMode api γ b.model }}
       (App (Val #(methods (txnIfaceOf tp).ty go!"Commit" (txnIfaceOf tp).v)) (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo b.model resp err ∗
         (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil ∧ clientErr err⌝)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkp, #Hkv, #Hinv, #H1, #Hlo, Hmode⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkp, #Hkv, #Hinv, Hwr, #H1, #Hlo, Hmode⟩ HΦ
   -- the floor: changes the client saw, `lo` of them or more, and at least one
   imod km_reached_lb γ lo $$ Hlo with ⟨%l0, #Hl0, %Hll⟩
   iunfold kmReachedAt at H1
@@ -359,7 +371,7 @@ theorem kv_txn_commit_km_mode_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   · -- read-only, linearizable: the read update after the floor
     obtain ⟨hro, hlin⟩ := Hread
     have hs : txn.txnServedLocally (txnWireOf b.model) = false := by rw [hser, hlin]; rfl
-    ihave #Hau := km_read_au γ lf $$ [$Hinv $Hlf]
+    ihave #Hau := kmReads_seen γ lf $$ [$Hinv $Hlf]
     ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
     iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b (kmSeenQ γ lf)) $$ [Hlt Hobj]
     · iframe
@@ -403,7 +415,8 @@ theorem kv_txn_commit_km_mode_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       · unfold txnCommitResultTok; ileft; ipureintro; exact Herr.1
       · iright; ipureintro; exact ⟨Herr.1, Hce⟩
   · -- writing, covered: the write's update after the floor
-    ihave Hau := km_write_au_ok γ lf (.txn (txnWireOf b.model)) (hkeep hro) $$ [$Hinv $Hlf]
+    iunfold kmWrites at Hwr
+    ihave Hau := Hwr $$ %hro %lf Hlf
     ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
     iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b
       (kmWriteQ γ lf (.txn (txnWireOf b.model)))) $$ [Hlt Hobj Hau]
@@ -461,6 +474,29 @@ theorem kv_txn_commit_km_mode_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       isplitl []
       · unfold txnCommitResultTok; ileft; ipureintro; exact Herr.1
       · iright; ipureintro; exact ⟨Herr.1, Hce⟩
+
+/-- `kv_txn_commit_reads` from `kmInv`, for a transaction that keeps the application's property. -/
+theorem kv_txn_commit_km_mode_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
+    (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : ∀ o : OpFull,
+      TxnOp.get o ∈ b.model.thenOps ++ b.model.elseOps → o.base.rev = W64 0 ∧ o.getExact)
+    (hsz : txnSizeOk b.model)
+    (hkeep : txn.txnReadonly (txnWireOf b.model) = false → ∀ σ : KVState,
+      KMStateOk σ → γ.W σ.changes → γ.W (kvOpStep (.txn (txnWireOf b.model)) σ).changes) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
+        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
+        etcdReached (EM := etcdModelOfKV γ) lo ∗ kmCommitMode api γ b.model }}
+      (App (Val #(methods (txnIfaceOf tp).ty go!"Commit" (txnIfaceOf tp).v)) (Val #()))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
+        txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo b.model resp err ∗
+        (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil ∧ clientErr err⌝)) }} := by
+  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkp, #Hkv, #Hinv, #H1, #Hlo, Hmode⟩ HΦ
+  ihave #Hr := kmReads_of_km γ $$ Hinv
+  iapply (kv_txn_commit_reads api tp addr γ ci cd b lo pfx hp hu hx hsz) $$ [Hlt Hobj Hmode] HΦ
+  iframe Pc Hlt Hobj Hkp Hkv Hr H1 Hlo Hmode
+  unfold kmWrites
+  iintro %hro %l0 #Hl0
+  iapply km_write_au_ok γ l0 (.txn (txnWireOf b.model)) (hkeep hro) $$ [$Hinv $Hl0]
 
 /-- `kv_txn_commit_km_mode_ok` for a transaction that keeps the application's property at any state. -/
 theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)

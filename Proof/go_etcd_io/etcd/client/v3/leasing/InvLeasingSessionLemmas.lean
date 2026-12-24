@@ -116,7 +116,8 @@ theorem readyN_le (st : LeaseCacheSt) : st.readyN ≤ 1 := by
 
 /-- **The session monitor under the whole lock**: the KV's part for `st` and the monitor's halves
 (`s`, `sc`) give the two fields whole, and the way back for new values `s'` (a session counter not
-going down), `sc'` and a new state `st'` of the log (a step `st → st'`, which may repeat `st`),
+going down), `sc'` and a new state `st'` of the log (a step `st → st'`, which may repeat `st`, and
+keeps every key's token: `KeepKeys`),
 the monitor keeping its halves, with `sessN s'` as a lower bound of the session counter. -/
 theorem leasingX_monitor_open (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (s : Loc)
     (sc : GoChan) :
@@ -125,7 +126,7 @@ theorem leasingX_monitor_open (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt
       structFieldRef leasingKV go!"sessionc" lkv ↦{DFrac.own (1 : Qp).half} sc ⊢
     structFieldRef leasingKV go!"session" lkv ↦ s ∗
       structFieldRef leasingKV go!"sessionc" lkv ↦ sc ∗
-      (∀ (s' : Loc) (sc' : GoChan) (st' : LeaseCacheSt), ⌜sessN s ≤ sessN s'⌝ -∗
+      (∀ (s' : Loc) (sc' : GoChan) (st' : LeaseCacheSt), ⌜sessN s ≤ sessN s'⌝ -∗ ⌜KeepKeys st st'⌝ -∗
         □ sessionOk γ s' -∗ □ sessioncOk γ sc' -∗
         structFieldRef leasingKV go!"session" lkv ↦ s' -∗
         structFieldRef leasingKV go!"sessionc" lkv ↦ sc' ==∗
@@ -134,14 +135,14 @@ theorem leasingX_monitor_open (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt
           structFieldRef leasingKV go!"sessionc" lkv ↦{DFrac.own (1 : Qp).half} sc' ∗
           leasingStep γ st st' ∗ monoNatLbOwn γ.sess (sessN s')) := by
   unfold leasingX leasingXBody
-  iintro ⟨⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco⟩, Hs2, Hsc2⟩
-  obtain ⟨xs, xsc, xl⟩ := x
-  simp only at Hlast
+  iintro ⟨⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco, Hm, %Hmok⟩, Hs2, Hsc2⟩
+  obtain ⟨xs, xsc, xl, xm⟩ := x
+  simp only at Hlast Hmok
   icases typedPointsto_half_combine _ xs s 1 $$ [$Hs $Hs2] with ⟨%h1, Hs⟩
   icases typedPointsto_half_combine _ xsc sc 1 $$ [$Hsc $Hsc2] with ⟨%h2, Hsc⟩
   subst h1 h2
   iframe Hs Hsc
-  iintro %s' %sc' %st' %Hle #Hso' #Hsco' Hs Hsc
+  iintro %s' %sc' %st' %Hle %Hkeep #Hso' #Hsco' Hs Hsc
   imod monoListAuthOwn_update_app (γ := γ.log) [st'] $$ Hl with ⟨Hl, #Hlb⟩
   imod mono_nat_own_update (sessN s') Hle $$ Hn with ⟨Hn, #Hnlb⟩
   have hne : xl ≠ [] := by intro h; rw [h] at Hlast; simp at Hlast
@@ -158,11 +159,12 @@ theorem leasingX_monitor_open (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt
   icases (typedPointsto_half_split _ sc' 1).1 $$ Hsc with ⟨Hsc, Hsc2⟩
   imodintro
   iframe Hs2 Hsc2 Hnlb
-  isplitl [Hs Hsc Hl Hn]
-  · iexists (s', sc', xl ++ [st'])
+  isplitl [Hs Hsc Hl Hn Hm]
+  · iexists (s', sc', xl ++ [st'], xm)
     iframe
     iframe #
-    ipureintro; simp
+    ipureintro
+    exact ⟨by simp, fun k v h => ⟨(Hmok k v h).1, Hkeep k v (Hmok k v h).2⟩⟩
   · unfold leasingStep
     iexists _
     iframe #

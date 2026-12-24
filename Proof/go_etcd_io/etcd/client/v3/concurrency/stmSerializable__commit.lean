@@ -32,8 +32,8 @@ theorem stmSerializable.commit.wp_proof
     (hPuts : writeSet.puts.spec (GF := GF) (hG := hG))
     (hAdd : readSet.add.spec (GF := GF) (hG := hG)) :
     stmSerializable.commit.spec (GF := GF) (hG := hG) := by
-  intro lvl p pfx st lo
-  wp_start as ⟨Hlt, Hst, #Hlo, %Hser⟩
+  intro V lvl p pfx st lo Pre Post
+  wp_start as ⟨Hlt, Hst, #Hlo, %Hser, HPre, #Hupd⟩
   have hb : stmBase lvl p = structFieldRef stmSerializable go!"stm" p := by simp [stmBase, Hser]
   unfold stmState stmStale
   rw [hb]
@@ -62,10 +62,10 @@ theorem stmSerializable.commit.wp_proof
   · iunfold stmWsetOwn; iexists wm, wsMap; iframe; iframe Hwrites
   iunfold conflictsSpec at Hfs
   wp_apply Hfs $$ %st.reads %st.writes [$Hrs $Hws] as %csl ⟨Hrs, Hws, %ms, #Hms, %Hms⟩
-  iunfold isEtcdTxnKV at HTxn
+  iunfold isEtcdTxnKVU at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hcs] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpec at HBs
-  icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit, -⟩
+  iunfold txnBuilderSpecU at HBs
+  icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %csl %ms [$HB]
   · iframe Hms; ipureintro; simp [TxnBuild.empty]
   inext
@@ -89,14 +89,18 @@ theorem stmSerializable.commit.wp_proof
     intro k hk
     obtain ⟨e, he⟩ := Option.isSome_iff_exists.1 ((Hksl.2 k).1 hk)
     exact Hru k e he
-  wp_apply HCommit $$ %({ model := { cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get }, cif := true, cthen := true, celse := true } : TxnBuild) %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
+  ihave #Hupd' := stmStep_txnStep V pfx lvl lo st ms ops (ks.map keyOp) Hms Hops.2 Pre Post $$ [Hfacts Hupd]
+  · isplitr
+    · iexact Hfacts
+    · iexact Hupd
+  wp_apply HCommit $$ %({ model := { cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get }, cif := true, cthen := true, celse := true } : TxnBuild) %lo %Pre %Post [$Hlt $HB $Hlo $HPre $Hupd'] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
     exact ⟨stmTxn_under pfx lvl Hru Hwu Hms Hops.2 (keyOps_under pfx ks hks),
-      stmCommit_size Hsz Hms Hops.2 (.inr ⟨ks, Hksl, rfl⟩)⟩
-  ihave #Hres := txnCommitResultTok_result _ _ _ _ _ $$ Hres
-  iunfold txnCommitResult at Hres
-  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts⟩)
+      stmCommit_size Hsz Hms Hops.2 (.inr ⟨ks, Hksl, rfl⟩),
+      stmTxn_getsOk Hops.2 ks⟩
+  iunfold txnCommitResultU at Hres
+  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Hpost⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
       cases err with
       | nil => exact absurd rfl Hne
@@ -110,20 +114,17 @@ theorem stmSerializable.commit.wp_proof
   have hm : ({ model := { cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get }, cif := true, cthen := true, celse := true } : TxnBuild).model =
       ({ cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get } : TxnModel) := rfl
   rw [hm]
-  obtain ⟨Hlin, Hr0, Hrmax, Hwf0⟩ := Hrr
+  have Hwf0 := Hrr.2.2.2
   ihave #Hresp' := Hresp
   iunfold txnRespAt at Hresp'
   icases Hresp' with ⟨%hdr, %rsl, %ps, -, -, -, #HSucc, #HRs, #Hps, %Hlens, #Hops⟩
   (try wp_auto)
-  cases hok : (runTxn r s0 { cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get }).1
-  · have hok' : ms.all (cmpHolds s0) = false := hok
-    rw [hok']
-    have hrun : runTxn r s0 { cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get } =
-        (false, s0, (ks.map keyOp).map (fun o => TxnOpResult.range (rangeSel s0 o) (rangeIn s0 o).length)) := by
-      simp only [runTxn, hok', TxnModel.branch, Bool.false_eq_true, ite_false, runOps_gets]
+  cases hok : ms.all (cmpHolds s0)
+  · have hrun := runTxn_fail (r := r) ops (ks.map keyOp) hok
     rw [hrun] at Hlens
     rw [hrun, txnWrote_gets]
     simp only [TxnModel.branch, Bool.false_eq_true, ite_false] at Hlens ⊢
+    ihave HPre := Hpost
     have hlen : ps.length = ks.length := by simp at Hlens; omega
     ihave #Hs := txnStates_read pfx r s0 s0 $$ Hts
     ihave ⟨%es, %Hes, #Hrd⟩ := elseResps_reads pfx r s0 ks ps Hwf0 hks hlen $$ [Hs Hops]
@@ -143,7 +144,7 @@ theorem stmSerializable.commit.wp_proof
     iapply HΦ
     iframe Hlt
     iapply stmRet_ret
-    isplitl
+    isplitr [HPre]
     · iunfold stmWsetOwn at Hws
       icases Hws with ⟨%wm', %wsMap', Hwf', -, -⟩
       iframe Henv Hcf
@@ -163,14 +164,17 @@ theorem stmSerializable.commit.wp_proof
         unfold stmPreOwn
         iexists rm2, rsMap3
         iframe Hpf Hrm Hreads3
-    · ileft; ipureintro; rfl
-  · have hok' : ms.all (cmpHolds s0) = true := hok
-    rw [hok']
+    · ileft
+      iframe HPre
+      ipureintro; rfl
+  · have Hnn := Hlens.2.2
+    have hbr : ({ cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get } : TxnModel).branch true = ops := rfl
+    rw [runTxn_ok (r := r) ops _ hok, hbr]
     (try wp_auto)
     iapply HΦ
     iframe Hlt
     iapply stmRet_ret
-    isplitl
+    isplitr [Hpost]
     · iunfold stmRsetOwn at Hrs
       icases Hrs with ⟨%rm', %rsMap', Hrf', -, -⟩
       iunfold stmWsetOwn at Hws
@@ -183,14 +187,11 @@ theorem stmSerializable.commit.wp_proof
       isplitl [Hopts]
       · iexists gs; iframe; ipureintro; exact Hgs
       · iexists pre; iframe
-    by_cases hnull : resp = null
-    · ileft; ipureintro; exact hnull
     iright
     isplitr
-    · ipureintro; exact hnull
-    iapply stmCommit_outcome pfx lvl lo st resp ms ops _ r s0 hok Hms Hops.2 Hlin Hr0 Hrmax Hwf0
-    rw [hok]
-    iframe Hfacts Hr Hts Hresp
+    · ipureintro; exact Hnn
+    iapply stmCommit_outcome pfx lvl lo st resp ms ops _ r s0 hok Hms Hops.2 Hrr Pre Post
+    iframe Hfacts Hr Hts Hresp Hpost
 
 end proof
 

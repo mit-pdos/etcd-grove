@@ -92,8 +92,9 @@ theorem infoBindV_of_R1Upd (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cl
 
 /-- `txnReplied` gives `txnStOkVOn` (`txnAns_st`'s argument, the revision's lower bound left out). -/
 theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64)
-    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (cid mid : w64) (m : TxnRespM) :
-    txnReplied E γw γr c F t Q cid mid m ⊢ txnStOkVOn t Q m := by
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (cid mid : w64) (m : TxnRespM)
+    (γk : KVNames) (hk : kvSame γr.kv γk) :
+    txnReplied E γw γr c F t Q cid mid m ⊢ txnStOkVOn γk t Q m := by
   unfold txnStOkVOn
   iintro H
   unfold txnReplied
@@ -123,13 +124,8 @@ theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
       rw [hlog]; try exact List.prefix_refl _
   · -- read-only
     simp only [↓reduceIte]
-    icases H with ⟨%log, #Hc, %Hk, %Hp, -, HQ⟩
-    ihave ⟨%lt, HQ⟩ : iprop(∃ lt : LeaseTable,
-        if txn.txnServedLocally t then iprop(True) else □ Q (kvStateOf log lt)) $$ [HQ]
-    · cases hser : txn.txnServedLocally t
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        icases HQ with ⟨%lt, -, #HQ⟩; iexists lt; iexact HQ
-      · iexists []; simp only [↓reduceIte]; itrivial
+    icases H with ⟨%log, #Hc, %Hk, %Hp, HQ⟩
+    ihave ⟨%lt, HQ⟩ := rangeReplyOk_state γr γk hk c (txn.txnServedLocally t) log Q $$ HQ
     ihave %Hl := srvLogCert_logOk _ _ hrb $$ Hc
     obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel⟩ := Hp
     have hr : ((kvStateOf log lt).rev + 1 : Nat) = log.length := kvStateOf_rev_succ _ hlen
@@ -246,7 +242,7 @@ theorem etcdTxnSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M.l
   iexists c, [], 0
   iframe Hc HF0 Hn
   iintro %m Hm Ha
-  ihave Hs := txnReplied_stOn hrb _ _ _ _ _ _ _ _ _ _ $$ Hm
+  ihave Hs := txnReplied_stOn hrb _ _ _ _ _ _ _ _ _ _ Γ.kv (kvSame_of_kvCongr hkr) $$ Hm
   imod (txnAuthVOn_M T E ρ γr Γ mid hM hk c 0 L₀ _ t) $$ [HM HFl Ha] with Ha'
   · iframe HM HFl Ha
   imodintro

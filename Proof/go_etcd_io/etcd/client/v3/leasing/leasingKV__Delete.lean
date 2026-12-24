@@ -31,8 +31,8 @@ theorem leasingKV.Delete.wp_proof
     (hDel : EtcdGrove.OpDelete.spec (GF := GF) (hG := hG))
     (hdel : leasingKV.delete.spec (GF := GF) (hG := hG)) :
     leasingKV.Delete.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs key sl gs lo
-  wp_start as ⟨#Hlkv, Htok, #Hctx, #HctxC, #Hcc, #Hopts, #Hlo, %Hnp⟩
+  intro lkv γ pfx ctx cs key sl gs lo K F
+  wp_start as ⟨#Hlkv, Htok, #Hctx, #HctxC, #Hcc, #Hopts, #Hlo, #Hsend, HT, %HK, %Hnp⟩
   iapply fupd_wp
   imod lkv_borrow lkv γ pfx $$ [Hlkv Htok] with ⟨Hrd, Hloan, Hlt, Hrest⟩
   · iframe #; iframe
@@ -43,9 +43,9 @@ theorem leasingKV.Delete.wp_proof
   wp_auto
   wp_apply hDel key sl gs $$ [$Hcv $Hopts] as %opv #Hop
   · ipureintro; exact Hnp.1
-  wp_apply (hdel lkv γ pfx ctx cs opv (opDeleteModel key gs) lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
+  wp_apply (hdel lkv γ pfx ctx cs opv (opDeleteModel key gs) lo K F) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hsend $HT]
     as %dr %err ⟨Hlt, Hrd, H⟩
-  · ipureintro; exact Hnp.2
+  · ipureintro; exact ⟨Hnp.2, HK⟩
   imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
   · iframe #; iframe
   imodintro

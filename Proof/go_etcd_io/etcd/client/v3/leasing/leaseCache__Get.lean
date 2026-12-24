@@ -34,15 +34,15 @@ theorem leaseCache.Get.wp_proof
     (hnotify : leaseCache.notify.spec (GF := GF) (hG := hG))
     (hget : leaseKey.get.spec (GF := GF) (hG := hG)) :
     leaseCache.Get.spec (GF := GF) (hG := hG) := by
-  intro lc γ pfx X Qr ctx cs opv o
-  wp_start as ⟨#Hlc, Hrd, #Hpeek, #Hctx, #Hat⟩
+  intro lc γ pfx X P Qr ctx cs opv o
+  wp_start as ⟨#Hlc, Hrd, #Hpeek, HPr, #Hctx, #Hat⟩
   wp_auto
   wp_apply hBad $$ [$Hat]
   cases hbad : isBadOpM o
   · wp_auto
     wp_apply hKey $$ [$Hat] as %ksl #Hk
     wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
-    wp_apply (hnotify lc γ pfx X Qr o.key) $$ [$Hrd $Hlc $Hpeek] as %li %wc ⟨Hrd, %st1, -, Hres⟩
+    wp_apply (hnotify lc γ pfx X P Qr o.key) $$ [$Hrd $Hlc $Hpeek $HPr] as %li %wc ⟨Hrd, HPr, %st1, #HQr1, Hres⟩
     icases Hres with (⟨%Hnone, %Hli, %Hwc⟩ | ⟨%e1, %He1, #Hw, #Hinst1, -⟩)
     · subst Hli
       wp_auto
@@ -50,7 +50,7 @@ theorem leaseCache.Get.wp_proof
       iframe
       iright; ileft
       ipureintro; exact ⟨rfl, rfl, rfl⟩
-    · obtain ⟨-, -, Hwc1, Hlinn⟩ := He1
+    · obtain ⟨Hk1, Hli1, Hwc1, Hlinn⟩ := He1
       rw [decide_eq_false Hlinn]
       wp_auto
       unfold context.isContext context.isContextDef
@@ -75,8 +75,8 @@ theorem leaseCache.Get.wp_proof
         unfold leaseCacheReader
         wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hrl, HP⟩
         icases leaseCacheInv_open $$ HP with ⟨%st, Hown, HX, Hinst, #Hfacts, %Hwf, Hclose⟩
-        unfold lcPeek
-        icases Hpeek $$ %st %_ HX with ⟨HX, #HQr⟩
+        unfold lcPeekR
+        icases Hpeek $$ %st %_ HPr HX with ⟨HPr, HX, #HQr⟩
         unfold leaseKeyInstalled
         icases Hinst1 with ⟨%i, #Hidx⟩
         ihave %Hi := mono_list_auth_idx_lookup $$ Hinst Hidx
@@ -112,9 +112,15 @@ theorem leaseCache.Get.wp_proof
           isplitr
           · ipureintro; exact ⟨trivial, rfl⟩
           iexists st, e2
-          iframe #
+          isplitr
+          · imodintro; iexact HQr
           isplitr
           · ipureintro; left; exact hk2
+          isplitr
+          · iexists st1, e1
+            isplitr
+            · imodintro; iexact HQr1
+            ipureintro; exact ⟨Hk1, Hli1.symm⟩
           isplitr [Hret]
           · iapply (BigSepM.bigSepM_lookup hk2) $$ Hf
           iexact Hret
@@ -141,9 +147,17 @@ theorem leaseCache.Get.wp_proof
           isplitr
           · ipureintro; exact ⟨trivial, rfl⟩
           iexists st, e2
-          iframe #
+          isplitr
+          · imodintro; iexact HQr
           isplitr
           · ipureintro; right; exact hfr
+          isplitr
+          · iexists st1, e1
+            isplitr
+            · imodintro; iexact HQr1
+            ipureintro; exact ⟨Hk1, Hli1.symm⟩
+          isplitr
+          · iexact Hfe
           iexact Hret
       iapply BigAndL.bigAndL_cons.2
       isplit

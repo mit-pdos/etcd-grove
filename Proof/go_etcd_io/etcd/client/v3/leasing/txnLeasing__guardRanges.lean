@@ -85,7 +85,8 @@ theorem txnLeasing.guardRanges.wp_proof
       "Hlkvf" ∷ structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       "Hctxf" ∷ structFieldRef txnLeasing go!"ctx" txn ↦{dq} GoInterface.ok ctx ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝ ∗
-      "%Hg" ∷ ⌜ms.length ≤ 2 * sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝)
+      "%Hg" ∷ ⌜ms.length ≤ 2 * sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
+      "%Hc" ∷ ⌜guardsUpTo (fun o => o.base.rangeEnd ≠ []) pfx (fun _ _ => True) ms os (sint.nat n)⌝)
       $$ [i op cmps Hrd Hlkvf Hctxf]
   · iexists W64 0, _, slice.nil, [], []
     simp only [named]
@@ -98,7 +99,10 @@ theorem txnLeasing.guardRanges.wp_proof
     · iapply listRel_nil
     isplitr
     · ipureintro; constructor <;> word
-    ipureintro; simp
+    isplitr
+    · ipureintro; simp
+    ipureintro
+    exact guardsUpTo_zero _ _ _ _ _
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < vs.length := by word
@@ -124,7 +128,10 @@ theorem txnLeasing.guardRanges.wp_proof
       iframe #
       isplitr
       · ipureintro; constructor <;> word
-      ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      isplitr
+      · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      ipureintro
+      exact guardsUpTo_step Hc (fun _ h => h) Hoi (fun _ ht => absurd (by assumption) ht) (by word)
     · wp_apply hRange $$ [$Hbase] as %esl #He
       ihave %Hel := ownSlice_len _ _ _ $$ He
       (try wp_auto)
@@ -138,7 +145,11 @@ theorem txnLeasing.guardRanges.wp_proof
         iframe #
         isplitr
         · ipureintro; constructor <;> word
-        ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        isplitr
+        · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        ipureintro
+        exact guardsUpTo_step Hc (fun _ h => h) Hoi
+          (fun he => absurd (List.length_eq_zero_iff.1 (by rw [Hel.1, Hif]; rfl)) he) (by word)
       · (try wp_auto)
         wp_apply hKey $$ [$Hat] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
@@ -298,18 +309,23 @@ theorem txnLeasing.guardRanges.wp_proof
             iapply listRel_single; iexact Hd2
           isplitr
           · ipureintro; constructor <;> word
+          isplitr
+          · ipureintro
+            refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil]
+                       have := Hg.1; word, ?_⟩
+            intro c hc
+            simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
+            have Ho := List.mem_of_getElem? Hoi
+            rcases hc with hc | rfl | rfl
+            · exact Hg.2 c hc
+            · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
+                by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
+            · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
+                by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
           ipureintro
-          refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil]
-                     have := Hg.1; word, ?_⟩
-          intro c hc
-          simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
-          have Ho := List.mem_of_getElem? Hoi
-          rcases hc with hc | rfl | rfl
-          · exact Hg.2 c hc
-          · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
-              by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
-          · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
-              by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
+          refine guardsUpTo_step Hc (fun _ h => List.mem_append_left _ h) Hoi
+            (fun he _ => ⟨maxRev + W64 1, ?_, fun _ => trivial⟩) (by word)
+          rw [leaseGuard_range _ _ _ _ he]; simp
   · (try wp_auto)
     iapply HΦ
     iframe Hlt
@@ -323,7 +339,7 @@ theorem txnLeasing.guardRanges.wp_proof
       iexists cvs
       iframe #
     ipureintro
-    refine ⟨?_, Hg.2⟩
+    refine ⟨?_, Hg.2, guardsUpTo_all Hc (by rw [← Hlen]; word)⟩
     have := Hg.1
     rw [← Hlen]
     word

@@ -2541,6 +2541,9 @@ through `W`).
 
 ## Leasing: the protocol as a premise on the history
 
+**Superseded 2026-12-24** by "Leasing: the protocol is an invariant" (at the end): no deployment meets the premise `LeasingProtocol`, and
+it is removed. What is said below of the keyspace, `WithIgnoreLease` and the lease-expiry window still holds.
+
 **2026-10-10 · proposed** (units 1 and 2 of `client/v3/leasing`; the premise's form, the holder's
 writes and the cache's lock decided here, for review)
 
@@ -46035,6 +46038,76 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
 
+## Leasing: the KV premise by transaction shape, and a right to send (2026-12-24 · #102 item 14 (C), branch `zp3-leaseC-right/2026-12-24`)
+
+**Problem.** Leasing's specs took a KV that commits any transaction (`isEtcdTxnKVO`). The deployed KV
+keeps an invariant of its history, so it commits only some transactions, some of them only for one
+client.
+
+**The KV.** `isEtcdTxnKVR kv pfx R` takes a resource per transaction: `R t Φ` (`TxnRight`) lets `t` be
+sent once and gives `Φ r s` if it is answered at `r` on the state `s`; an error gives nothing back,
+since the transaction may still commit. `isEtcdTxnKVOn kv pfx P` (the transactions satisfying `P`) is
+the case `shapeRight P`, and `isEtcdTxnKVO` is `P := True`, so its other users are unchanged. A shape
+alone is not enough: the guard `create(pfx k) < g` is legal for anyone at some `g`, so "one writer per
+leased key" is not a property of the transaction.
+
+**Leasing.** The shapes are in `InvLeasingShapes.lean`, a constructor of `leasingTxn` per place the Go
+code commits. `NewKV` takes `R` and asks that anyone have it for what leasing sends of its own
+(`leasingOwn`: `acquire`, `rescind`, `revoke` with a get). Every writing method takes its caller's
+right to what it sends:
+
+* `Put`, `Delete` (and `Do` of them): `lkvSends lkv T`, anyone may send the transactions `T`, with
+  `T` the method's own (`keyWrites`, `deleteWrites`). It is persistent: `put` sends its write twice if
+  the first reply is an error (`tryModifyOp`, then `revoke`; `issues/leasing-put-retried-after-error.md`,
+  branch `zp3-scw14/2026-12-24`), so a right that an error uses up cannot serve it.
+* `Commit` (and `serverTxn`, `Do` of a transaction): `commitRight lkv γ pfx K F b I Q`. `I` gives the
+  right to whatever `serverTxn` sends for `b`; if the guards hold, `Q r s` comes back, and if they do
+  not, or the cache answered, `I` does.
+
+**Token and right meet in the guard's revision** (`tokGuard γ K F k g`): the shapes hold only guards
+that the caller's tokens allow, `guardRev (F k) g`, so `g ≤ 1` on a key whose token says `none`. A
+client that caches nothing of a leased key then needs no right to it: its write commits only if there
+is no lease record. This serves every attempt of the loops, since an attempt leaves the entry or evicts
+it (`tokGuard_set`). The guard loops state this one fact for every operation (`guardsOp`), which gives
+what the guards say of the state (`toksNamed_of`).
+
+`LeasingWrites γ pfx U` (`InvLeasingWrites.lean`; as `ContenderWrites` for the lock and election recipes)
+says that every shape keeps `γ.W`, the user's writes being those `U` admits (`keyWrites.leasing`,
+`deleteWrites.leasing`, `isServerTxnOf.leasing` put a method's transactions in `leasingTxn pfx U`). It
+holds for a KV that accepts everything (`of_writable`), and for "each revision puts at most one key of
+`P`" if the user's transactions put at most one (`of_onePut`). `leasingTxn_commitMode` (`CommitModeLinked.lean`): if they name no
+lease, every shape is in a class the deployed `Commit` serves (`kmCommitMode`).
+
+**Rejected.** The admitted writes `adm` as a ghost name fixed by `NewKV` (the first version): two
+clients of one KV differ in what they may send, and a method's caller knows its own write. A separate
+premise per call site in `isLeasingKV`: the client would prove six triples about one method.
+
+**What is left.** No instance at the deployed KV is proved. Leasing writes into the reply: `acquire`
+sets `TxnResponse.Succeeded`, `get` and `put` the `Header` of a branch's response. `isEtcdTxnKVR`'s
+reply owns those fields; the deployed reply model (`pbTxnResponse.recvOwn`, `client/v3/InvKVConn.lean`)
+owns the key-values' `Key` fields and gives `Succeeded` and those headers read-only. Owning them is true
+of grpc-go (it keeps no reference to a decoded reply) but changes what the axiom
+`grpc.ClientConn.Invoke.wp_proof` promises, so it needs its own approval. The instance also needs
+`kv_txn_commit_km_mode` for nested transactions (`serverTxn`'s; it takes `TxnModel.plain`).
+
+## Leasing: a token per key
+
+2026-12-24, `zp3-leaseAB/2026-12-24` (#102 item 14, steps A and B). The leasing KV's specs said what its cache *may* hold:
+`getCached` allowed any entry ever in the cache, and `commitToCache` said nothing of the cache. Now a caller owns the keys it uses.
+
+* **`leasingToks γ K F`** owns the tracked keys satisfying `K`; `F k` is the value of `k`'s cached entry (`LeaseVal`), or `none`. The
+  tracked keys are the `ks` that the caller gives `NewKV`; a key outside them needs no token and gets no promise, so `ks = []` is the old specs.
+  Every function that may change the entry of a tracked key takes its token and returns it at the new value. The monitors evict without
+  it, so the token says "if the key has an entry, it is this one" (`KeyOk`), and a function may return `none`.
+* **`entryExact`** speaks of the entry's own header revision, and only if the lease record is in etcd there. Rejected: exact "now", or
+  exact while the session lives. Both are false: `issues/leasing-expired-session-stale-get`, `leasing-stale-entry-after-reset`,
+  `leasing-rescind-after-reacquire` leave an entry whose record is gone.
+* **`leaseQuiet pfx k a b`** (no change of `k` in `(a, b]` while its lease record was there) is what the laws ask of the history, in place of
+  `LeasingProtocol`. That premise gives etcd's state at every later revision, and one writer per revision, so no deployment provides
+  it (step D's finding). The ledger gives `leaseQuiet` (`leaseHolder_quiet`).
+* **`Tracked`** excludes the puts whose record `Update` gets wrong (`issues/leasing-update-stale`), and is a premise of the law, not of `Commit`.
+* **Not strengthened**: `eval`. A transaction answered from the cache says what it read of some state of the cache, not of the caller's tokens.
+
 ## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
 
 **The adapter's state** (`client.kmInv`) now also holds `KMStateOk σ`: the state is `kvStateOf` of its log and leases, and
@@ -46052,3 +46125,85 @@ served as `"\x00"`, one from revision `0` starts at a revision the caller does n
 non-empty key and `rev ≥ 1`, and promises what `waitRescind` and `monitorLease` use: each response carries the position
 before and after it, and its events are changes of etcd's state. The old contract implies it (`isCursorWatcher_of_range`),
 the client of `clientv3.New` meets it (`cursorWatcher_of_new`), and the recipes' `isQueueWatcher` follows from it.
+
+## The KV adapter with an application's resource (2026-12-24 · #102 item 14 D, branch `zp3-kmres/2026-12-24`)
+
+**Problem.** The adapter's invariant `client.kmInv γ` keeps a pure predicate `γ.W` of etcd's changes. "Only this client
+changes the key" is not pure: two clients can send the same transaction, and only ghost state tells them apart.
+
+**Decision.** `client.kmInvR γ R` (`KMRes.lean`): the same invariant holding also `R L`, a resource over the log `L`. A
+write takes an update from `R L` to `R` of the log after it (`kmR_write_au`), with the state and its laws (`KMStateOk`, `γ.W`)
+at hand. `R` does not know the KV's state beyond the log, so a revocation is told to it as any other change
+(`kvLeaseRight_of_kmR`). `kmInvR_alloc_half` allocates it from half of the log's ghost variable.
+
+**Reading does not depend on it.** `kmReads γ`, persistent, says that etcd's log can be looked at and its lower bounds taken;
+`kmInv` and `kmInvR` both give it. `Get`, the cursor watch and a `Commit` whose caller brings the update are proved over
+`kmReads` (`kv_get_reads`, `isCursorWatcher_of_reads`, `kv_txn_commit_reads`); the theorems over `kmInv` are corollaries with
+their old statements.
+
+**Rejected.** A separate invariant beside `kmInv` that holds `R`: a write would open both, and the second does not see that the
+log moved. `R` as a parameter of `kmInv` itself: every user of the adapter would change, for `R := True`.
+
+## STM: the commit's update runs when etcd runs it (2026-12-24, branch `zp3-stmspec/2026-12-24`)
+
+**The defect.** `NewSTM.spec` said what the committed attempt did only when `NewSTM` returned `nil`, and nothing on an error.
+But an attempt can commit and its reply be lost: a caller that keeps an invariant of etcd's current key-values could not keep it,
+and a client over such a KV had to be told that a transaction keeps the invariant from *every* state (`hkeep` of
+`kv_txn_commit_km_mode`), which is false of a transaction that relies on what it read.
+
+**The form.** The caller hands `NewSTM` (through `runSTM` and both `commit`s) an atomic update, run at the instant etcd commits:
+
+* `etcdUpdate V Pre step Post` (`concurrency/InvTxnUpdate.lean`): from `Pre`, open what the client lets its callers own of the
+  current state (`V.own x`), and either give it back for `Pre` or step it by `step` for `Post`. The abort side returns `Pre`, not
+  the update: a transaction whose comparisons fail runs and changes nothing, and the next attempt, with another update, needs
+  `Pre`. A caller with an `AU` takes the `AU` as `Pre`.
+* `stmUpdate`: one update per attempt `st` with `Q st`, whose step is `stmStep`: `STMCommitted`, so (all levels but
+  `ReadCommitted`) the state agrees with the attempt's reads. `Pre` is owned, so one attempt runs the update.
+* The result: `Post st` if the committed attempt wrote, `Pre` if it did not; an error gives neither.
+
+**The client's side.** `isEtcdTxnKVU V` is `isEtcdTxnKV` with `Commit()` taking an update of `txnStep`. At that instant the client
+has no reply yet, so it gives no `etcdState` of the state it runs on, only `etcdHist`: positive mod revisions, and agreement with every
+`etcdState` the caller holds on a key and mod revision. For `etcdModelOfKV` this should follow from the log and `kvRoom` (`stateAt_modrev_det`,
+`stateAt_revInv`, revision `0` without changes) without `kvLogOk`, which that client has only from a reply; the instance is not proved here.
+The gets of the transaction are restricted to those the KV answers exactly (`getExact` at the transaction's revision).
+
+**The view `V`** (`EtcdView`) is the client's, not the caller's: the model `EtcdModel` has only the history, and which predicate a
+caller owns depends on the client. `EtcdView.blind` owns nothing, and any `isEtcdTxnKV` is an `isEtcdTxnKVU` at it
+(`isEtcdTxnKVU_of_txnKV`), so the previous `NewSTM` contract is a corollary (`stm_NewSTM_blind`), not a second proof. A view
+that only says `own s` for the state `s` would not have that instance (a caller owning nothing cannot name `s`), hence `shows`.
+
+**`txnRespAt`** says that the response is not nil: `commit` returns nil for a failed attempt, so a nil response of a successful one would
+make `runSTM` commit again; the earlier spec allowed it (`resp = null` said nothing), the new one cannot (`Pre` is gone).
+
+`SpecPlan`'s `NewSTM` (`etcdLent`, `effIn`) has the same shape with `Post = Pre`; it differs in that the update is given of the
+whole state.
+
+
+## Leasing: the protocol is an invariant (2026-12-24 · #102 item 14 D, branch `zp3-leasemodel/2026-12-24`)
+
+**Problem.** Leasing's results took `LeasingProtocol pfx h`. It gives etcd's state at every revision to come, and names one
+writer lease per revision for all keys. No deployed etcd provides either, so the results said nothing of a running system.
+
+**The ledger** (`InvLeaseLedger.lean`). `leaseR ℓ`, a resource over the log kept by the KV (`client.kmInvR`), and per tracked
+key `k` an exclusive `leaseHolder ℓ k n`: the right to change `k` while its lease record `pfx ++ k` is there, and the
+knowledge that no revision after `n` did (`quietLog`). `leaseR_step` is one theorem for every operation: it keeps the ledger,
+given the holders of the tracked keys it isn't free for. `opFree pfx k op` is syntactic: `op` leaves `k` alone, or writes it
+under a guard that holds only if there is no lease record (`g ≤ 1`). The guard with a larger `g` is legal for anyone who
+guesses it, so no condition on the transaction can replace the holder. A holder is of a *key*, not of a session: the
+client that owns it may lose its lease and take the key again.
+
+**The right to commit** (`InvLeaseRight.lean`). `ledgerRight ℓ P` is a `TxnRight`: the holders that `t` needs go in, and come
+back at the revision of the answer with `leaseQuiet` since their own last change (`leaseHeld`). What the cache's laws ask of
+the history (`leaseQuiet`, `InvLeaseExact.lean`) is thus a result, not a premise. A transaction that is free needs nothing
+(`ledgerRight_free`). `leaseHolder_quiet` gives the same for a state read later.
+
+**The results.** `leasing_leased_value_stable` and `leasing_revoked_protects` are restated over the ledger;
+`leasing_protocol_step` is new. `LeasingProtocol` and `leasing_cached_get_stable` are deleted (the latter is
+`leasing_entryExact_stable` with the ledger's `leaseQuiet`).
+
+**Rejected.** The holder as a pure fact in the adapter's `γ.W`: who sent a transaction is not in the log. Keeping the old
+theorems beside the new: their premise is met by nobody.
+
+**What is left.** The proof that the deployed client's `Commit` takes `ledgerRight`: `ledgerRight_write_au` is the write's
+update and `leaseHeld_of` (with `commit_rev_wrote`) what comes back; it needs `Commit` for nested transactions and a reply
+the caller owns ("Leasing: the KV premise by transaction shape, and a right to send").
