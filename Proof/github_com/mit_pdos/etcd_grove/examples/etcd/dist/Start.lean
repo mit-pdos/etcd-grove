@@ -22,6 +22,7 @@ then by the deployment's class (`class_authOff`):
   `cacheT γc` of the KV state at a change list `γc` it allocates at the boot state's changes `[[]]`,
   `bootSt_cache`; with the cache's pending writes `pendH_alloc`); the client machines'
   `∃ γc, kvNodePreT cacheG (cacheT γc)`;
+- Locks or Recipes share the KV half with health. Only the selected writer gets the right to update it.
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
   `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`).
 The workloads' exclusive shares go to the orchestrators by kind (`distribute`: the kinds are distinct,
@@ -818,7 +819,8 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
     · exact hmaint j w hj (Or.inr hk)
     · exact hhealth j w hj hk
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
-      ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩
+      ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩ |
+      ⟨writer, hwriter, -, hlocks, hn0, hlmr⟩
   · -- E: the members only
     have hnl : d.nodeList = [] := nodeList_nil (by rw [hn0]; simp)
     imodintro
@@ -1097,6 +1099,47 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       isplitl []
       · iapply Hreads; iexact Hru
       · iexact HP
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+
+  · -- Locks or Recipes updates the KV half. Health observes its revision from the same invariant.
+    imod (kvHalfAt_alloc c.γk _ ⊤) $$ Hetcd with ⟨%γs, #Hhalf, Hstep⟩
+    ihave #Hru := healthRevUpd_of_half c.γk γs $$ Hhalf
+    have hL1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [writer] →
+        locksShare (Gg := Gg) eps ⊢
+          startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
+      intro k x hx hk
+      obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hx
+      have h := List.mem_singleton.mp hk
+      rcases hwriter with h13 | h19
+      · have h13' := h.trans h13
+        rw [he, wlShareH_ne (by rw [h13']; decide), wlShare_locks h13']
+      · have h19' := h.trans h19
+        rw [he, wlShareH_ne (by rw [h19']; decide), wlShare_recipes h19']
+    have hL2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [writer] →
+        reads ⊢ startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
+      intro k x hx hk
+      rcases hlocks x (List.mem_of_getElem? hx) with h | h
+      · exact absurd (List.mem_singleton.mpr h) hk
+      exact hread (ρ := ρ0) k x hx h
+    imodintro
+    iexists ρ0
+    isplitl []
+    · iapply kvNodeRegs_empty c.γk
+      intro n w i a hx
+      simp [nodeList_nil hn0] at hx
+    rw [nodeList_nil hn0]
+    isplitl [Hstep]
+    · iapply (distribute (·.kind) (fun _ => locksShare (Gg := Gg) eps)
+        reads d.workloads [writer] _ (by simp) hknd hL1 hL2)
+      isplitl []
+      · iapply Hreads; iexact Hru
+      iapply BigSepL.bigSepL_singleton.2
+      unfold locksShare
+      iexists c.view, (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))), γs
+      isplitr
+      · ipureintro; exact ⟨rfl, hlm.trans hlmr, hinj.1, hch⟩
+      iframe Hmem Hstep
+      iExactEq Hhalf; rfl
     · iapply BigSepL.bigSepL_nil.2; iempintro
 
 theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)

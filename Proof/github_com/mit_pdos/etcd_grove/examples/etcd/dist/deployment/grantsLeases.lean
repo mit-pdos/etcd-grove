@@ -47,10 +47,22 @@ theorem grantsLeases.wp_proof :
     wp_start
     wp_auto
     wp_end
-  rw [show kindGrantsLeases k = false by simp only [kindGrantsLeases, ne_eq, h6, h8, h9, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
+  by_cases h13 : k = W64 13
+  · subst h13
+    rw [show kindGrantsLeases (W64 13) = true by decide]
+    wp_start
+    wp_auto
+    wp_end
+  by_cases h19 : k = W64 19
+  · subst h19
+    rw [show kindGrantsLeases (W64 19) = true by decide]
+    wp_start
+    wp_auto
+    wp_end
+  rw [show kindGrantsLeases k = false by simp only [kindGrantsLeases, ne_eq, h6, h8, h9, h13, h19, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
   wp_start
   wp_auto
-  repeat (simp only [h6, h8, h9, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h6, h8, h9, h13, h19, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 
 end proof
