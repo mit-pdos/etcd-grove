@@ -79,3 +79,48 @@ func TestVet(t *testing.T) {
 		t.Fatalf("%s", out)
 	}
 }
+
+// Bad functions call Set or write S.F, OK functions do not.
+func TestNames(t *testing.T) {
+	checkNames(t, td+"toynames", 16)
+	checkNames(t, td+"toyinit", 2)
+}
+
+func checkNames(t *testing.T, toy string, want int) {
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		bad := strings.HasPrefix(f, "Bad")
+		if !bad && !strings.HasPrefix(f, "OK") {
+			continue
+		}
+		n++
+		names := [][]string{{toy + ".Set"}, {toy + ".S.F"}}
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, names...); (got == 1) != bad || got > 1 {
+			t.Error(f, got)
+		}
+		if got := run(pkgs, nil, nil, []string{toy + "." + f}, false, "", nil, names...); (got == 0) != bad {
+			t.Error("control", f, got)
+		}
+	}
+	if n != want {
+		t.Error("functions", n)
+	}
+}
+
+// A function named in -cut is not entered by a root, and is by a control.
+func TestCut(t *testing.T) {
+	toy := td + "toynames"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	r := []string{toy + ".BadCut"}
+	set, f, cut := []string{toy + ".Set"}, []string{toy + ".S.F"}, []string{toy + ".cutHere"}
+	if run(pkgs, nil, r, r, false, "", nil, set, f, cut) != 0 || run(pkgs, nil, r, r, false, "", nil, set, f) != 1 {
+		t.Error("cut")
+	}
+}

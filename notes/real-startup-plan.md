@@ -273,6 +273,8 @@ Recommendation: include `grpc/encoding/gzip`, leave out the other 53.
 (Refused by coordinator-E, #102 8028614146: every initializer Goose can translate is translated. What is left out since, for the whole of
 `etcdmain`'s closure, with a reason per item, is `etc/omitted-inits.txt`; `etc/omitted-inits.py --check` compares it with the code.)
 
+(Checked mechanically since, but for two steps: `notes/axiom-review/compressors/`.)
+
 **`grpc/encoding/gzip`, settled by reading (2026-12-24).** In the deployments the compressor is never called in a member running `etcdmain`:
 
 - grpc-go's server looks a compressor up only by a request's `grpc-encoding` header (`server.go`, `processRPC`), and a client sends that header
@@ -323,7 +325,7 @@ It is a change to trusted semantics, with no axiom. **Without it**, `EtcdMain` c
 ## 12. Temporary omissions
 
 Variables whose initializers run in etcd's `main` and not in the model, and which are to be translated: the lines of class `temporary` in
-`etc/omitted-inits.txt`. An entry goes when its lines go (`etc/omitted-inits.py --check` wants an entry for each such line).
+`etc/omitted-inits.txt`, approved by coordinator-E (#102, 8044798399). An entry goes when its lines go (`etc/omitted-inits.py --check` wants an entry for each such line).
 
 - **T1**: `logDropAttrs` (otel's `sdk/trace`, `span.go:305`) is a function that calls `global.Warn`. Translated code can name a function only
   of a package it imports, and importing `otel/internal/global` runs its initializer. That needs configurations and proofs for: `global` (six
