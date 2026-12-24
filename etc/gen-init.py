@@ -5646,40 +5646,35 @@ SPECIAL[f'{_OT}.semconv.v1_43_0.otelconv'] = _otelconv_cfg()
 
 def _semconv_cfg():
     """`semconv/v1.40.0`: 592 `KeyValue` variables `X = K.String(v)`, run together by `kvAllocs`/`kvInits`
-    (`Proof/go_opentelemetry_io/otel/attribute/KeyVars.lean`) at the list `kvVars`, read off the
-    translation, and `fmtWrapErrorType = reflect.TypeOf(fmt.Errorf("wrapped: %w", errors.New("err")))`."""
+    (`Proof/go_opentelemetry_io/otel/attribute/KeyVars.lean`), and `fmtWrapErrorType = reflect.TypeOf(fmt.Errorf("wrapped: %w", errors.New("err")))`."""
     t = read_translation('Code/go_opentelemetry_io/otel/semconv/v1_40_0.lean')
-    keys = dict(re.findall(r'noncomputable def (\S+Key) \[GooseExts\] \[GoGlobalContext\] : val :=\n  #\((go!"[^"]*")\)', t))
     t = t[t.index("noncomputable def initialize'"):]
-    kv = re.findall(r'\(Let "\$r0" \(Let "\$a0" \(Val #\((go!"[^"]*")\)\)\n\s*\(App \(App \(Val \(GoInstruction \(MethodResolve '
-                    r'\S+Key\.ty go!"String"\)\)\) \(Val (\S+?)\)\)', t)
     xs = re.findall(r'KeyValue\.ty\)\)\) \(Pair \(App \(Val \(GoInstruction \(GlobalVarAddr (\S+?)\)', t)[::-1]
     al = re.findall(r'\(go\.GlobalAlloc (\S+) \S+KeyValue\.ty\)', t)[::-1]
-    assert len(kv) == len(xs) == len(al) and set(xs) == set(al), (len(kv), len(xs), len(al))
-    A = f'EtcdGrove.«attribute»'
-    P = f'{_OT}.semconv.v1_40_0'
-    b = {('alloc', x): 'the allocations of `kvVars`' for x in al}
-    b.update({('store', x): 'the translated initializers of `kvVars`' for x in xs})
+    assert len(xs) == len(al) == 592, (len(xs), len(al))
+    assert al == xs[::-1], 'semconv v1.40.0: allocated in another order than initialized'
+    b = {('alloc', x): 'the allocations of the `KeyValue` variables' for x in al}
+    b.update({('store', x): 'the translated initializers of the `KeyValue` variables' for x in xs})
     return dict(
         doc=_OTDOC + """its 592 `KeyValue`
-variables `X = K.String(v)`, together (`kvVars`, `Proof/go_opentelemetry_io/otel/attribute/KeyVars.lean`), and
+variables `X = K.String(v)`, together (`kvInits`, `Proof/go_opentelemetry_io/otel/attribute/KeyVars.lean`), and
 `fmtWrapErrorType` (`reflect.TypeOf` of a `fmt.Errorf` with one `%w`).""",
         alloc_types={'fmtWrapErrorType': 'GoInterface'},
-        pre=[f'namespace {P}', 'section kvVars', 'variable [GooseExts] [GoGlobalContext]', '',
-             '/-- The variables, in the order of their allocation (goose\'s: the last first). -/',
-             'def kvAllocd : List GoString :=', '  [' + ',\n   '.join(al) + ']', '',
-             '/-- The variables, their keys and values, in the order of their initializers. -/',
-             'def kvVars : List (GoString × GoString × GoString) :=',
-             '  [' + ',\n   '.join(f'({x}, {keys[k]}, {v})' for x, (v, k) in zip(xs, kv)) + ']',
-             '', 'end kvVars', f'end {P}', ''],
         bulk=b,
         bulk_steps={
-            'the allocations of `kvVars`': [
-                'refine .trans ?_ (EtcdGrove.wp_kvAllocs kvAllocd ?restA _ ?heA _)', 'case heA => exact rfl', 'iintro Hkv'],
-            'the translated initializers of `kvVars`': [
-                'refine .trans ?_ (EtcdGrove.wp_kvInits EtcdGrove.«attribute».Key.String.wp_proof kvVars ?restI _ ?heI ?hrI _)',
-                'case heI => exact rfl', 'case hrI => intro w; rfl',
-                'isplitl [Hkv]', '· iexact Hkv']},
+            'the allocations of the `KeyValue` variables': [
+                'generalize he : (App (App (Val exceptionSeq) _) _ : Expr) = e',
+                'have he1 := he.symm.trans (by', '  repeat apply EtcdGrove.kvAllocs_cons',
+                '  exact EtcdGrove.kvAllocs_nil _ : _ = EtcdGrove.kvAllocs _ _)', 'clear he',
+                'iapply (EtcdGrove.wp_kvAllocs _ _ _ he1)', 'clear he1', 'iintro Hkv',
+                '-- the variables\' initializers, named here: the steps of the imports would step into the first',
+                'generalize he : (Let (BNamed "$r0") _ _ : Expr) = eI',
+                'have he2 := he.symm.trans (by', '  repeat apply EtcdGrove.kvInits_cons',
+                '  exact EtcdGrove.kvInits_nil _ : _ = EtcdGrove.kvInits _ _)', 'clear he'],
+            'the translated initializers of the `KeyValue` variables': [
+                'iapply (EtcdGrove.wp_kvInits EtcdGrove.«attribute».Key.String.wp_proof _ _ _ he2 (by intro w; rfl))',
+                'clear he2',
+                'isplitl [Hkv]', '· iapply (EtcdGrove.kvCells_reverse _ _) $$ Hkv; ipureintro; rfl']},
         before={'fmtWrapErrorType': [
             'try wp_auto', 'wp_apply _root_.Perennial.errors.wp_New_errorString as %xe ⟨#_, #Mxe⟩', 'try wp_auto',
             'wp_apply (wp_slice_literal (V := GoInterface) (l := [interface.mkOk '
@@ -5687,7 +5682,7 @@ variables `X = K.String(v)`, together (`kvVars`, `Proof/go_opentelemetry_io/otel
             ' iintro %slE ⟨HslE, -⟩', 'try wp_auto',
             'wp_apply (EtcdGrove.fmt.wp_Errorf_wrapVar _ _ xe _ (by decide) (by rfl)) $$ [HslE] as %pe -',
             '· iframe #; iexact HslE', 'try wp_auto',
-            'wp_apply _root_.Perennial.reflect.wp_TypeOf.1 $$ []', '· iexact {Hd:reflect}', 'try wp_auto']},
+            'wp_apply _root_.Perennial.reflect.wp_TypeOf.1', 'try wp_auto']},
         rec_depth=100000, heavy=True,
         imports=[f'Proof.{_OT}.attribute.KeyVars', f'Proof.{_OT}.attribute.Key__String', 'Proof.fmt.ErrorfWrapVar'])
 SPECIAL[f'{_OT}.semconv.v1_40_0'] = _semconv_cfg()

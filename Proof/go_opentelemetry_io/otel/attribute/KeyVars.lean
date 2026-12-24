@@ -3,8 +3,8 @@
 2026-12-24): goose's translation of `var ( X1 = K1.String("v1"); X2 = K2.String("v2"); ... )` as a
 function of the list of the variables (`kvAllocs`, `kvInits`), and their WPs by induction on the list.
 `semconv/v1.40.0` has 592 of them: stepped through one by one, the proof is quadratic in their number
-(each step's context holds every variable's cell). The list is a package's `kvVars` in `etc/gen-init.py`,
-which reads it off the translation. Lean-first (no Rocq counterpart).
+(each step's context holds every variable's cell). The list is read off
+the translation by unification (`kvAllocs_cons`, `kvInits_cons`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -49,6 +49,39 @@ def kvInits : List (GoString × GoString × GoString) → Expr → Expr
 /-- The cells of the variables `xs`, their values unspecified. -/
 def kvCells (xs : List GoString) : IProp GF :=
   iprop([∗list] x ∈ xs, ∃ kv : go_opentelemetry_io.otel.«attribute».KeyValue, globalAddr x ↦ kv)
+
+/-! The translation read as `kvAllocs`/`kvInits`, one variable at a time (`repeat apply …_cons; exact …_nil _`):
+by `rfl` at once, the unifier takes minutes on 592 variables. -/
+
+theorem kvAllocs_nil (e : Expr) : e = kvAllocs [] e := rfl
+
+theorem kvInits_nil (e : Expr) : e = kvInits [] e := rfl
+
+theorem kvAllocs_cons {x : GoString} {xs : List GoString} {e rest : Expr} (h : e = kvAllocs xs rest) :
+    (App (App (Val exceptionSeq) (Lam BAnon e)) (App (Val doExecute)
+      (App (Val (go.GlobalAlloc x go_opentelemetry_io.otel.«attribute».KeyValue.ty)) (Val #())))) =
+      kvAllocs (x :: xs) rest := by
+  rw [h]; rfl
+
+theorem kvInits_cons {x k v : GoString} {xs : List (GoString × GoString × GoString)} {e rest : Expr}
+    (h : e = kvInits xs rest) :
+    (Let "$r0" (Let "$a0" (Val #v)
+      (App (App (Val (GoInstruction (MethodResolve go_opentelemetry_io.otel.«attribute».Key.ty go!"String")))
+        (Val #k)) (Var "$a0")))
+      (App (App (Val exceptionSeq) (Lam BAnon e)) (App (Val doExecute)
+        (App (Val (GoInstruction (GoStore go_opentelemetry_io.otel.«attribute».KeyValue.ty)))
+          (Pair (App (Val (GoInstruction (GlobalVarAddr x))) (Val #())) (Var "$r0")))))) =
+      kvInits ((x, k, v) :: xs) rest := by
+  rw [h]; rfl
+
+/-- The cells in the other order: goose allocates the variables last first. -/
+theorem kvCells_reverse (xs ys : List GoString) :
+    kvCells (GF := GF) (hG := hG) xs ⊢ ⌜xs = ys.reverse⌝ -∗ kvCells ys := by
+  iintro H %h
+  subst h
+  unfold kvCells
+  iapply (BigSepL.bigSepL_perm (List.reverse_perm ys)).1
+  iexact H
 
 /-- The allocations `kvAllocs xs rest` give the cells. In the `exceptionDo` of the package's initializer. -/
 theorem wp_kvAllocs (xs : List GoString) (rest e : Expr) (he : e = kvAllocs xs rest) (Φ : val → IProp GF) :

@@ -54,10 +54,21 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iintro Hown
   wp_auto
   wp_apply wp_GlobalAlloc (V := GoInterface) fmtWrapErrorType _ as HfmtWrapErrorType
-  -- the allocations of `kvVars`
-  refine .trans ?_ (EtcdGrove.wp_kvAllocs kvAllocd ?restA _ ?heA _)
-  case heA => exact rfl
+  -- the allocations of the `KeyValue` variables
+  generalize he : (App (App (Val exceptionSeq) _) _ : Expr) = e
+  have he1 := he.symm.trans (by
+    repeat apply EtcdGrove.kvAllocs_cons
+    exact EtcdGrove.kvAllocs_nil _ : _ = EtcdGrove.kvAllocs _ _)
+  clear he
+  iapply (EtcdGrove.wp_kvAllocs _ _ _ he1)
+  clear he1
   iintro Hkv
+  -- the variables' initializers, named here: the steps of the imports would step into the first
+  generalize he : (Let (BNamed "$r0") _ _ : Expr) = eI
+  have he2 := he.symm.trans (by
+    repeat apply EtcdGrove.kvInits_cons
+    exact EtcdGrove.kvInits_nil _ : _ = EtcdGrove.kvInits _ _)
+  clear he
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.reflect _root_.Perennial.reflect.initialize'
       EtcdGrove.ExternalInit.reflect _root_.Perennial.reflect.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
@@ -65,12 +76,11 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.errors _root_.Perennial.errors.initialize'
       EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (_root_.Perennial.go_opentelemetry_io.otel.«attribute».wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
-  -- the translated initializers of `kvVars`
-  refine .trans ?_ (EtcdGrove.wp_kvInits EtcdGrove.«attribute».Key.String.wp_proof kvVars ?restI _ ?heI ?hrI _)
-  case heI => exact rfl
-  case hrI => intro w; rfl
+  -- the translated initializers of the `KeyValue` variables
+  iapply (EtcdGrove.wp_kvInits EtcdGrove.«attribute».Key.String.wp_proof _ _ _ he2 (by intro w; rfl))
+  clear he2
   isplitl [Hkv]
-  · iexact Hkv
+  · iapply (EtcdGrove.kvCells_reverse _ _) $$ Hkv; ipureintro; rfl
   -- translated initializer of fmtWrapErrorType))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xe ⟨#_, #Mxe⟩
@@ -80,8 +90,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply (EtcdGrove.fmt.wp_Errorf_wrapVar _ _ xe _ (by decide) (by rfl)) $$ [HslE] as %pe -
   · iframe #; iexact HslE
   try wp_auto
-  wp_apply _root_.Perennial.reflect.wp_TypeOf.1 $$ []
-  · iexact Hd4
+  wp_apply _root_.Perennial.reflect.wp_TypeOf.1
   try wp_auto
   iframe Hown
   is_pkg_init_finish
