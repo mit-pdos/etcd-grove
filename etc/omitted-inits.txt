@@ -3,7 +3,8 @@
 # unobservable. The columns, the classes and how each line is checked: etc/omitted-inits.py (`--check`).
 # `OTHER` marks a line whose reason is neither of the two accepted ones ("Goose cannot translate it", "it pulls in a large
 # untranslated dependency"); `old` a package already left out of the deployment's earlier main (examples/etcd/dist/server).
-# Being on this list is not an approval, of an `OTHER` or an `old` line least of all: nobody has approved those.
+# Frans approved the `new` lines (#102, 8047631011). The lines that are `OTHER` and `old` are not approved: each must be
+# revisited before a top-level theorem runs etcd's main (notes/real-startup-plan.md, section 16).
 # Coordinator-E approved the `temporary` lines and the two of github.com/spf13/cobra (#102, 8044798399).
 # "Can call N lines": the lines of the functions of packages on this list that the initializer reaches by static calls
 # (not through interfaces or stored function values), measured once at the pin, by hand, not checked by the script.
