@@ -269,7 +269,7 @@ def txnOutV (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel) (Q : KVS
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState),
       txnRespMsgK resp (m.unpfx pfx.length) ∗
       (if txn.txnReadonly (txnWireOf (t.pfx pfx)) then
-        (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
+        (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(client.kvPast γ σ) else iprop(□ Q σ))
        else Q σ) ∗
       ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf (t.pfx pfx))).1 ∧
         opRespsRel false ((txnWireOf (t.pfx pfx)).branch m.succeeded)
