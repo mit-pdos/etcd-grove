@@ -10,6 +10,9 @@ import Proof.github_com.xiang90.probing.ProbeDecoder
 import Proof.net.http.Proved
 import Proof.net.http.AxiomsCore
 import Proof.encoding.json.Codec.Decoder__fetch_conn
+import Proof.encoding.json.Codec.Decoder__badStart_reader
+import Proof.encoding.json.Codec.isSpace
+import Proof.encoding.json.Codec.skipSpace
 import Proof.fmt.Link
 import Proof.go_uber_org.zap.Duration
 import Proof.go_uber_org.zap.String
@@ -282,4 +285,35 @@ theorem fetchOfRead (rd : GoInterfaceOk) :
 
 #print axioms fetchOfRead
 #print axioms encoding.json.Decoder.fetch_conn.wp_proof
+
+open Iris.ProofMode encoding.json
+
+/-- An invalid prefix may consume more of the HTTP body. Even a
+transport failure during that search results in a printable JSON error. -/
+theorem badStartOfRead (rd : GoInterfaceOk)
+    (dec : Loc) (d : Decoder) (bs : List w8) (dead : Bool) (xe : Loc) (ue : GoInterface)
+    (hr : d.r' = .ok rd) (hne : ue ≠ .nil) (hoff : Decoder.firstOffsets d) :
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗
+       globalAddr io.ErrUnexpectedEOF ↦□ ue ∗
+       globalAddr io.EOF ↦□ interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe ∗
+       dec ↦ d ∗ d.buf' ↦* bs ∗ ownSliceCap w8 d.buf' (DFrac.own 1) ∗
+       atRead readBodies (.ok rd) dead }}
+      (App (Val (dec @!! go.GoType.PointerType Decoder.ty @!! go!"badStart")) (Val #(W64 0)))
+    {{ (err : GoInterface), RET #err; ∃ d' : Decoder, dec ↦ d' ∗ http.errStrOk err ∗
+       ⌜err ≠ .nil ∧ d'.r' = d.r' ∧ d'.err' = d.err'⌝ }} := by
+  iintro %Φ !> H HΦ
+  iapply wp_fupd
+  wp_apply (Decoder.firstBadStart rd _ _ (fetchOfRead rd)
+    (skipSpace.wp_proof isSpace.wp_proof) dec d bs dead xe ue hr hne hoff)
+    $$ [H] as %x ⟨%d', %e, Hd, Hx, %He⟩
+  · iexact H
+  imod SyntaxError.Error.wp_proof x e $$ Hx with Hmsg
+  imodintro
+  iapply HΦ
+  iexists d'
+  iframe
+  ipureintro
+  exact ⟨(by intro h; cases h), He⟩
+
+#print axioms badStartOfRead
 end Perennial.EtcdGrove.probing

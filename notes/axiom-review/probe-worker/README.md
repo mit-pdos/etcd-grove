@@ -4,7 +4,6 @@ Run from this branch with the libraries built.
 
 ```
 lake env lean notes/axiom-review/probe-worker/ProbeCheck.lean
-lake env lean notes/axiom-review/probe-worker/Buffer.lean
 lake env lean notes/axiom-review/probe-worker/RegistryBoot.lean
 GOTOOLCHAIN=go1.27.3 go test -race -count 20 notes/axiom-review/probe-worker/probe_test.go
 ```
@@ -62,9 +61,13 @@ together. An empty EOF becomes unexpected EOF. Other errors keep their
 pointer typing for Go equality. The existing connection proof and this
 one share the same allocation and copy steps.
 
-Buffer.lean derives the first Decode's fetch size bounds from the live
-slice and its capacity. The same argument applies to the error path in
-badStart. It does not bound the number of bytes that the peer can send.
+`Decoder__badStart_reader.lean` derives the first Decode’s fetch size bounds
+from the live slice and its capacity. It also proves the malformed-prefix
+path. After an initial comma or colon, the temporary cursor skips whitespace
+and may reach the end of several consecutive buffers. The loop restores the
+whole buffer before each fetch. A read error ends the loop with a JSON syntax
+error. `badStartOfRead` checks this path with the HTTP reader and proves the
+caller can use the resulting error for diagnostics.
 
 ## Establishing an empty registry
 
