@@ -177,7 +177,11 @@ touch the most existing files. F as soon as d4's `Serve_implOk` change lands. G,
 1. Leave `--listen-metrics-urls` out for a first version? (section 3)
 2. Return from `EtcdMain` when `NOTIFY_SOCKET` is set? It avoids T5.
 
-`--log-level=error` can stay: with T1 the level no longer matters to the proof.
+3. `--log-level=fatal` in place of `error` for a first version? (2026-12-24; replaces the earlier note here that the level does not matter.) At
+   `error`, every `lg.Error` in the server formats and writes its fields, so each of its callers must show that the fields can be encoded
+   (176 call sites in 70 proof files), and raft's `Errorf` formats its arguments. At `fatal`, only `lg.Fatal` writes, just before the process exits;
+   zap returns from `Error` and `Errorf` before formatting, as with the no-op logger. The cost: the theorems then say nothing of a member
+   that logs errors.
 
 ## 8. Finding 5 sized: `NewServer`'s error (nothing changed; needs a ledger entry and a go-ahead)
 
@@ -335,3 +339,20 @@ Variables whose initializers run in etcd's `main` and not in the model, and whic
 - **T4**: `prefix` (protobuf's `internal/errors`, `errors.go:26`) picks one of two constants by `detrand.Bool()`. It needs `internal/detrand`,
   whose variable `randSeed` hashes the running binary, read through `os`.
 
+## 13. Coming changes of the workload text (coordinator, 2026-12-24)
+
+Two branches of d4's land before this work and touch the start path (#102, comments 8039758331 and 8040956494). The Go text is
+the coordinator's, and is posted for approval again when they are on lean.
+
+- **Quota**: `server.Config` gets a quota (`--quota-backend-bytes`; 0 is etcd's default; at most 8 GiB), so `Args` must pass the flag. In
+  Lean (branch `p2-su-args/2026-12-24`), one more setting is:
+  - `etcdmain/Defs.lean`: a constructor `quota` of `MainArg`, with its name, text and effect, as `catchUp` has; `ArgLaws.lean`: its case.
+    The flag is already registered there (`embed/FlagDefs.lean`, an `Int64Var`); see below for its value's `Set`;
+  - `dist/server/MainArgs.lean`: an element of `mainArgs`, best in the unconditional first part (passed always, 0 included): a condition in the
+    list doubles the cases of `parsedCfg_mainArgs` and `applyArgs_mainArgs`. One more alternative in `mainArgs_ok`;
+  - `embedCfg`: its `QuotaBackendBytes'`.
+  - **To prove**: that `int64Value.Set` reads back `strconv.FormatInt`'s text (today's integer flags of `Args` are `uint64`s and `int`s).
+- **Graceful stop**: `StopAfter`, a field of the deployment. etcd's main stops only on a signal, so on the `EtcdMain` path nothing can honour it without
+  the decision on signals (section 3). Two defined choices until then: the path ignores `StopAfter` (the member keeps running, or crashes), or a member with
+  `StopAfter` set always takes `MainLogger`. The first keeps both paths covered for every deployment, and is preferable if nothing waits for the
+  member to stop; that is to be checked in d4's text once it is on lean.
