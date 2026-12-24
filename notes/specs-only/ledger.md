@@ -19,6 +19,29 @@ One entry per defect, newest first, in this format:
   is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
   is empty stays, and the posts are unchanged.
 - **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
+## 2026-12-24: the errors of the WAL and of the snapshot directory can be read (`p2-su-walerr/2026-12-24`)
+
+- **Specs.** The error arms, from the source up. The conjunct added is `errReadable err` (`errReadableOrNil err` where the error may be nil), in
+  place of `errOk`/`fmtErrorOk` where the spec had one:
+  - `os`: `OpenFile.{specCreateS,specCreateSnc,specCreateTruncS,specCreateTruncSnc,specCreateTruncSncN,specCreateTruncSncNW}`, `File.Truncate.spec`.
+  - `io.writerStream` (and its `P`, `PNE` forms): a failed `Write`'s error. `ioutil.PageWriter.{Write,flush,Flush}`.
+  - `fileutil`: `LockFile`/`TryLockFile` (`lockPost`), `Preallocate`, `preallocExtend`, `preallocExtendTrunc`, `preallocFixed`.
+  - `wal`: `Open`, `openAtIndex`, `openWALFiles`, `selectWALFiles` (and `specAbsent`), `ReadAll`, `dropStart`, `snapshotPrefix`, `prefixFileMiss`,
+    `reopenAtRecord`, `RecordSnapshotDrop`, `Save`, `Sync`, `sync` (`spec`, `specIn`, `specC`, `specPreL`, `specCut`), `saveEntry`, `saveState`,
+    `encodeState`, `saveCrc`, `encoder.{encode,flush}`, `write`, `File.Truncate.specWalTail`, `filePipeline.alloc`; of `Save`, the refusal arm.
+  - `storage.{Save,Sync}` (likewise); the server's contract over them, `isWalStorage` and its laws `walSaveRn_spec`, `walSaveH.law`, `walSync_spec`
+    (the last now says `err = nil`, as the contract it is proved from does); the restart walks' lent forms of the WAL's open, read and drop.
+  - `bootstrapSnapDirClean.specAt` (its `TouchDirAll` triple; `bootstrapSnapDirCleanOpen.spec`, a law nothing proves, is stated through it and
+    asks for the error too), and `backend.syncParentDir`.
+- **Defect.** They said `err ≠ nil`, or that `fmt` can format the error. `openWALFromSnapshot`, `raftNode.start` and `bootstrapSnapshot` pass the
+  error to `lg.Fatal(..., zap.Error(err))`; a logger that writes calls `err.Error()` and looks for `Errors()` and `Format`.
+- **Evidence.** Read, and the prototype `p2-su-zapfatal/2026-12-24`: with a `Fatal` that asks for fields it can encode, 42 calls had no such fact.
+- **Change.** As above, in the existing specs. New: `fmt.ErrorfPlainRd.spec` (`Errorf` without `%w` returns an error that can be read).
+- **Not done.** `cut`'s error, `filePipeline.Open`'s, and with them the I/O arm of `Save` and `storage.Save`, still say `err ≠ nil`. The error the
+  file pipeline sends is in `pipeErrP`, which `storage.walOpen` holds and four axioms promise
+  (`bootstrap.{wp_proofOne,wp_proof_dist,wp_proofRestart,wp_proofUnserved}`): `errReadable e` there changes their meaning. A failed rename's
+  `*LinkError` has no translated `Unwrap`, so it could only be shown to print. The server's calls never see that arm (`walCov`).
+- **Decision.** Asked for by the start-up proof's lead. No axiom changes meaning.
 
 ## 2026-12-24: `NewServer`'s error can be read at a restart (`p2-su-err2/2026-12-24`)
 
@@ -62,6 +85,18 @@ One entry per defect, newest first, in this format:
   (`X04.fresh_callWriter`, `NewServer.wp_proofFreshGuarded`), not of `NewServer.specFreshK`, which an older theorem uses. Restart is not done.
 - **Decision.** approved in this form (variants beside the old specs, that row an explicit hypothesis) by the coordinator, as given in the task from the
   start-up proof's lead.
+## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
+
+- **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).
+- **Defect.** Both took a premise `flags.environIs env`: a triple of `os.Environ`, and that its entries are short enough for
+  `strings.SplitN`. It was there because `os.Environ` had no spec, and it tied `env` to nothing `os.Getenv` reads.
+- **Evidence.** `os.Environ.spec` is proved (`Proof/os/EnvironLinked.lean`): it returns `envList` of the machine's environment, each entry
+  no longer than the address space.
+- **Change.** `os.Environ.spec` is a callee of `verifyEnv`'s proof; the premise, `env` and the definition `environIs` go. `verifyEnv.spec`
+  is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
+  is empty stays, and the posts are unchanged.
+- **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
+
 ## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
 
 - **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'

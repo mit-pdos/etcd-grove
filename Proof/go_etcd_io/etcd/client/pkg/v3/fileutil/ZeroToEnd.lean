@@ -116,7 +116,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proof
     simp only [BitVec.toNat_ofInt]; omega
   wp_apply wp_Preallocate f fd name dqf dq d m1 (W64 m.size) (W64 m.size) true hfd hwr
     (by rw [hm1.2.1, hmaps]) (by omega) (by omega) (by omega) (by omega) (fun _ => by omega)
-    $$ [Hf Ho Hfd Hm] as %err ⟨Hf, Ho, Hfd, Hr⟩
+    $$ [Hf Ho Hfd Hm] as %err ⟨Hf, Ho, Hfd, -, Hr⟩
   · iframe; isplitl [] <;> iassumption
   simp only [preallocPost, ↓reduceIte]
   icases Hr with ⟨%w, %hw, Hg⟩

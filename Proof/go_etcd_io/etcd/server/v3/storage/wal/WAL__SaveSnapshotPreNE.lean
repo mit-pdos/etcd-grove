@@ -147,7 +147,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofNoCut
       · ipureintro; exact Hdn
       · iexact Hd
     · ipureintro; simp
-  icases Hres with (⟨%ys, ⟨%Herr, %Hys⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr, %Hpe, %Hab⟩, Hbad⟩)
+  icases Hres with (⟨%ys, ⟨%Herr, %Hys⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr, %Hpe, %Hab⟩, -, Hbad⟩)
   rotate_left
   · -- the encode failed
     rcases err with ei | _
@@ -244,7 +244,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofNoCut
         | exact ⟨Or.inl rfl, Or.inr rfl⟩
         | exact ⟨Or.inr rfl, Or.inl rfl⟩
         | exact ⟨Or.inr rfl, Or.inr rfl⟩
-    icases Hres2 with (⟨%H0, HS⟩ | ⟨%H0, Hbad⟩)
+    icases Hres2 with (⟨%H0, HS⟩ | ⟨%H0, -, Hbad⟩)
     · ileft
       rw [heq]
       iframe; ipureintro; exact H0

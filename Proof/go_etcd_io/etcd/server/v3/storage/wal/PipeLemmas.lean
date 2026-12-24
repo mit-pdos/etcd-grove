@@ -355,7 +355,7 @@ theorem wp_createTmp
             osFd fd (DFrac.own 1) ⟨i, false, true, lo, lk⟩ ∗ fdLocks fd ⟨i, false, true, lo, lk⟩ ∗
             trFile i True ∗ osNames j (.only [b]) (DFrac.own qTmp) h ∗
             ⌜0 ≤ fd.toInt ∧ h.cur !! b = some (.file i)⌝) ∨
-         (⌜err ≠ interface.nil⌝ ∗ tmpClaim j b ∗ ⌜¬ (FsNoErrOn (· = child dir b) ∧ PathFits (child dir b))⌝)) }} := by
+         (⌜err ≠ interface.nil⌝ ∗ errReadable err ∗ tmpClaim j b ∗ ⌜¬ (FsNoErrOn (· = child dir b) ∧ PathFits (child dir b))⌝)) }} := by
   iintro %Φ ⟨#Hos, #Hpkg, #Hsi, #Hwi, Hkey, Hp, Hperm, Hc⟩ HΦ
   unfold tmpClaim
   icases Hc with ⟨%h, Hn, Hent⟩
@@ -417,7 +417,7 @@ theorem wp_createTmp
     wp_apply wp_create (child dir b) true _ _ A (crIno b h) hT $$ [$Hosp $Hos $Hpkg $Hsi $Hp $Hperm $Hn $Hwi $Hkey]
       as %lf %err Hpost
     unfold fileutil.lockPostW
-    icases Hpost with ⟨%o, (⟨%he, HA, %f, %fd, %i, %k, %hc, Hlf, Hf, Hoff, Hfd, Hlk, #Hkind⟩ | ⟨%he, %ok, HA, %hWk⟩)⟩
+    icases Hpost with ⟨%o, (⟨%he, HA, %f, %fd, %i, %k, %hc, Hlf, Hf, Hoff, Hfd, Hlk, #Hkind⟩ | ⟨%he, #Hrd, %ok, HA, %hWk⟩)⟩
     · simp only [A]
       icases HA with ⟨Hkey, Hp, Hperm, Ho, Htr, -⟩
       iapply HΦ
@@ -447,6 +447,7 @@ theorem wp_createTmp
       iright
       isplitr
       · ipureintro; exact he.1
+      iframe Hrd
       isplitl
       rotate_left
       · ipureintro
@@ -521,7 +522,7 @@ theorem wp_createTmp
       wp_apply wp_create (child dir b) true _ _ A (fun _ i' => i' = i) hT
         $$ [$Hosp $Hos $Hpkg $Hsi $Hp $Hn $Hperm $Hent] as %lf %err Hpost
       unfold fileutil.lockPostW
-      icases Hpost with ⟨%o, (⟨%he, HA, %f, %fd, %i', %k, %hc, Hlf, Hf, Hoff, Hfd, Hlk, #Hkind⟩ | ⟨%he, %ok, HA, %hWk⟩)⟩
+      icases Hpost with ⟨%o, (⟨%he, HA, %f, %fd, %i', %k, %hc, Hlf, Hf, Hoff, Hfd, Hlk, #Hkind⟩ | ⟨%he, #Hrd, %ok, HA, %hWk⟩)⟩
       · simp only [A]
         icases HA with ⟨Hp, Hn, Hperm, Htr, -⟩
         obtain ⟨hfd, rfl⟩ := hc
@@ -543,6 +544,7 @@ theorem wp_createTmp
         iright
         isplitr
         · ipureintro; exact he.1
+        iframe Hrd
         isplitl
         rotate_left
         · ipureintro

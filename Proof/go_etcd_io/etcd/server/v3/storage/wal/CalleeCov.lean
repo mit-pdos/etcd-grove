@@ -59,7 +59,7 @@ theorem walCov_saveEntry (P : WalPbIn GF) (Mr : WalMarshal)
             TailMetaW ∗
           ⌜walCov Sio →
             out'.length + pend'.length ≤ h.out.length + h.pend.length + ((Mr.encEntry e).length + 64)⌝) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
   · iapply (wpNE hc R jr r w dir h l e h1 h2 h3 h4 h5 (hsatM hc)) $$ Hpre
@@ -74,7 +74,7 @@ theorem walCov_saveEntry (P : WalPbIn GF) (Mr : WalMarshal)
     ipureintro; exact fun _ => hl
   · iapply (wp R jr r w dir h l e h1 h2 h3 h4 h5) $$ Hpre
     inext
-    iintro %err (⟨%herr, %out', %pend', %sz', Hh⟩ | %herr)
+    iintro %err (⟨%herr, %out', %pend', %sz', Hh⟩ | ⟨%herr, #Hrd⟩)
     · iapply HΦ
       ileft
       isplitr
@@ -84,6 +84,7 @@ theorem walCov_saveEntry (P : WalPbIn GF) (Mr : WalMarshal)
       ipureintro; exact fun h => absurd h hc
     · iapply HΦ
       iright
+      iframe Hrd
       ipureintro; exact ⟨herr, hc⟩
 
 /-- `saveState` at a call (see the file header). -/
@@ -106,7 +107,7 @@ theorem walCov_saveState (P : WalPbIn GF) (Mr : WalMarshal)
             { h with rest := h.rest - 1, out := out', pend := pend', st := hs, sz := sz' } TailMetaW ∗
           ⌜walCov Sio →
             out'.length + pend'.length ≤ h.out.length + h.pend.length + ((Mr.encState hs).length + 64)⌝) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
   · iapply (wpNE hc R jr r w dir h hp hs h1 (hsatM hc)) $$ Hpre
@@ -123,7 +124,7 @@ theorem walCov_saveState (P : WalPbIn GF) (Mr : WalMarshal)
       ipureintro; exact fun _ => hl
   · iapply (wp R jr r w dir h hp hs h1) $$ Hpre
     inext
-    iintro %err (⟨%herr, Hh⟩ | ⟨%herr, %out', %pend', %sz', Hh⟩ | %herr)
+    iintro %err (⟨%herr, Hh⟩ | ⟨%herr, %out', %pend', %sz', Hh⟩ | ⟨%herr, #Hrd⟩)
     · iapply HΦ; ileft; iframe Hh; ipureintro; exact herr
     · iapply HΦ; iright; ileft
       isplitr
@@ -132,6 +133,7 @@ theorem walCov_saveState (P : WalPbIn GF) (Mr : WalMarshal)
       iframe Hh
       ipureintro; exact fun h => absurd h hc
     · iapply HΦ; iright; iright
+      iframe Hrd
       ipureintro; exact ⟨herr, hc⟩
 
 /-- `encodeState` at a call (see the file header). -/
@@ -152,7 +154,7 @@ theorem walCov_encodeState (P : WalPbIn GF) (Mr : WalMarshal)
             { h with rest := h.rest - 1, out := out', pend := pend', st := hs, sz := sz' } TailMetaW ∗
           ⌜walCov Sio →
             out'.length + pend'.length ≤ h.out.length + h.pend.length + ((Mr.encState hs).length + 64)⌝) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
   · iapply (wpNE hc R jr r w dir h hp hs h1 h2 h3 (hsatM hc)) $$ Hpre
@@ -167,7 +169,7 @@ theorem walCov_encodeState (P : WalPbIn GF) (Mr : WalMarshal)
     ipureintro; exact fun _ => hl
   · iapply (wp R jr r w dir h hp hs h1 h2 h3) $$ Hpre
     inext
-    iintro %err (⟨%herr, %out', %pend', %sz', Hh⟩ | %herr)
+    iintro %err (⟨%herr, %out', %pend', %sz', Hh⟩ | ⟨%herr, #Hrd⟩)
     · iapply HΦ; ileft
       isplitr
       · ipureintro; exact herr
@@ -175,6 +177,7 @@ theorem walCov_encodeState (P : WalPbIn GF) (Mr : WalMarshal)
       iframe Hh
       ipureintro; exact fun h => absurd h hc
     · iapply HΦ; iright
+      iframe Hrd
       ipureintro; exact ⟨herr, hc⟩
 
 /-- `sync` at a call (see the file header). -/
@@ -189,7 +192,7 @@ theorem walCov_sync (P : WalPbIn GF) (Mr : WalMarshal)
       (⌜err = GoInterface.nil⌝ ∗ walHandleIn P Mr w dir
           { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) } ∗
           WalFs.walSyncedLb dir h.inc h.H.length) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
   · iapply (wpNE hc R jr r w dir h h1 (hsatM hc)) $$ Hpre
@@ -201,13 +204,14 @@ theorem walCov_sync (P : WalPbIn GF) (Mr : WalMarshal)
     ipureintro; exact herr
   · iapply (wp R jr r w dir h h1) $$ Hpre
     inext
-    iintro %err (⟨%herr, Hh, #Hs⟩ | %herr)
+    iintro %err (⟨%herr, Hh, #Hs⟩ | ⟨%herr, #Hrd⟩)
     · iapply HΦ
       ileft
       iframe Hh Hs
       ipureintro; exact herr
     · iapply HΦ
       iright
+      iframe Hrd
       ipureintro; exact ⟨herr, hc⟩
 
 /-- `sync` after `Close` closed the pipeline, at a call (see the file header). -/
@@ -224,7 +228,7 @@ theorem walCov_syncC (P : WalPbIn GF) (Mr : WalMarshal)
           { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) }
           TailMetaS nmd nf ∗
           WalFs.walSyncedLb dir h.inc h.H.length) ∨
-      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+      ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
   · iapply (wpNE hc R jr r w dir j h nmd nf h1 (hsatM hc)) $$ Hpre
@@ -236,13 +240,14 @@ theorem walCov_syncC (P : WalPbIn GF) (Mr : WalMarshal)
     ipureintro; exact herr
   · iapply (wp R jr r w dir j h nmd nf h1) $$ Hpre
     inext
-    iintro %err (⟨%herr, Hh, #Hs⟩ | ⟨%herr, -⟩)
+    iintro %err (⟨%herr, Hh, #Hs⟩ | ⟨%herr, #Hrd, -⟩)
     · iapply HΦ
       ileft
       iframe Hh Hs
       ipureintro; exact herr
     · iapply HΦ
       iright
+      iframe Hrd
       ipureintro; exact ⟨herr, hc⟩
 
 /-- The record's encode on the tail at a call (see the file header). -/
@@ -267,7 +272,7 @@ theorem walCov_encodeTail (Mr : WalMarshal)
             out' ++ pend' = out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩) ∧
             o0 + out'.length ≤ sz' ∧ sz' ≤ 0xffffffff000⌝ ∗
             walTailW (W := W) f fd name dir γ i H md cuts o0 sz' out' TailMetaW) ∨
-         ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝) }} := by
+         ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err) }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
   · iapply (wpNE hc R jr r e f fd name dir γ i H md cuts o0 sz out pend c rp t d h1 h2 h3 h4 (hsatM hc)) $$ Hpre
@@ -286,9 +291,9 @@ theorem walCov_encodeTail (Mr : WalMarshal)
     iapply HΦ
     iexists pend'
     iframe He Hrec
-    icases Hres with (Hok | %herr)
+    icases Hres with (Hok | ⟨%herr, #Hrd⟩)
     · ileft; iexact Hok
-    · iright; ipureintro; exact ⟨herr, hc⟩
+    · iright; iframe Hrd; ipureintro; exact ⟨herr, hc⟩
 
 /-! ### The tail's offset test, shared by `Save` and `SaveSnapshot` (both cut once the tail passes
 `SegmentSizeBytes`) -/

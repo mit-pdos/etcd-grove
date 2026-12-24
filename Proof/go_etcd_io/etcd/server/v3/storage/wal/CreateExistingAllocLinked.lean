@@ -83,7 +83,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.alloc.wp_proofOffline
   wp_apply walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Preallocate f fd (child dir (pipeTmp 0))
     (DFrac.own 1) (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd) m (W64 0) (W64 64000000) true
     hfd rfl hmaps (by decide) (by decide) (by decide) (by decide) (fun _ => by rw [hm0]; omega)
-    $$ [$Hos $Hf $Hoff $Hfd Hm] as %e ⟨Hf, Hoff, Hfd, Hpost⟩
+    $$ [$Hos $Hf $Hoff $Hfd Hm] as %e ⟨Hf, Hoff, Hfd, -, Hpost⟩
   · iapply (show osMeta (GF := GF) i (DFrac.own 1) m ⊢
       osMeta (⟨i, false, true, lo, lk⟩ : OsFd).ino (DFrac.own 1) m from .rfl) $$ Hm
   simp only [preallocPost, ite_true]

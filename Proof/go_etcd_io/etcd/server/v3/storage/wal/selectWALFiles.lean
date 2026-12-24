@@ -3,6 +3,9 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/selectWALFiles.lean`.
 -/
 module
 
+public import Proof.errors.ErrReadable
+public import Spec.fmt.ErrorfPlainRd
+public import Spec.fmt.ErrorfWraps
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Spec.fmt.ErrorfErrs
@@ -26,11 +29,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
-    (HNames : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec (GF := GF) (hG := hG))
+    (HNames : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd (GF := GF) (hG := hG))
     (HSearch : go_etcd_io.etcd.server.v3.storage.wal.searchIndex.spec (GF := GF) (hG := hG))
     (HSeq : go_etcd_io.etcd.server.v3.storage.wal.isValidSeq.spec (GF := GF) (hG := hG))
     (HIdx : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
-    (HErrorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
+    (HErrorf : fmt.ErrorfPlainRd.spec (GF := GF) (hG := hG))
+    (HErrorfW : fmt.ErrorfWraps.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.spec (GF := GF) (hG := hG) := by
   intro lg d sp s R j dq qc N dqn h hd
   wp_start as ⟨#Hlg, #Hos, #Hsi, Hp, Hperm, Hn, #Hsp⟩
@@ -42,7 +46,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
     isplitl []
     · iexact Hos
     iexact Hsi
-  icases Hr with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, -⟩)
+  icases Hr with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, -, #Hrd, -⟩)
   · subst herr
     try wp_auto
     wp_apply HIdx sp s $$ []
@@ -63,11 +67,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
       isplitr
       · ipureintro; rfl
       iintro %asl ⟨Hasl, -⟩
-      wp_apply HErrorf _ _ [interface.mkOk go.uint64 #s.1] [] ?wf $$ [Hasl] as %err2 #Herr2
+      wp_apply HErrorf _ _ [interface.mkOk go.uint64 #s.1] [] ?wf (by refine ⟨_, rfl, ?_⟩; decide) $$ [Hasl] as %err2 ⟨#Hrd2, -⟩
       case wf => errargs_wf
       · iframe
         try simp only [BigSepL.bigSepL_nil]
         iempintro
+      ihave #Herr2 := errOk_of_errReadable err2 $$ Hrd2
       try wp_auto
       iapply HΦ
       iframe
@@ -75,7 +80,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
       iexists err2
       isplitr
       · ipureintro; rfl
-      iexact Herr2
+      iframe Herr2 Hrd2
     | some k =>
       simp only [Option.isSome_some]
       have hkl : k < ws.length := by
@@ -109,11 +114,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
         isplitr
         · ipureintro; rfl
         iintro %asl ⟨Hasl, -⟩
-        wp_apply HErrorf _ _ [interface.mkOk go.int #(W64 (k : Int))] [] ?wf $$ [Hasl] as %err2 #Herr2
+        wp_apply HErrorf _ _ [interface.mkOk go.int #(W64 (k : Int))] [] ?wf (by refine ⟨_, rfl, ?_⟩; decide) $$ [Hasl] as %err2 ⟨#Hrd2, -⟩
         case wf => errargs_wf
         · iframe
           try simp only [BigSepL.bigSepL_nil]
           iempintro
+        ihave #Herr2 := errOk_of_errReadable err2 $$ Hrd2
         try wp_auto
         iapply HΦ
         iframe
@@ -121,7 +127,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
         iexists err2
         isplitr
         · ipureintro; rfl
-        iexact Herr2
+        iframe Herr2 Hrd2
       | true =>
         try wp_auto
         iapply HΦ
@@ -139,8 +145,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
-    wp_apply HErrorf _ _ [GoInterface.ok e] [e] ?wf $$ [Hasl] as %err2 #Herr2
+    wp_apply HErrorfW _ _ [GoInterface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %err2 ⟨#Herr2, #Hw2⟩
     case wf => errargs_wf
+    case ww => wraps_err
     · iframe
       iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
       iexact He
@@ -151,7 +158,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
     iexists err2
     isplitr
     · ipureintro; rfl
-    iexact Herr2
+    iframe Herr2
+    iapply errReadable_wrapsTo err2 _; iframe Hw2 Herr2 Hrd
 
 end proof
 

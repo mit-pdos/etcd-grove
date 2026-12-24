@@ -254,7 +254,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proofOffline
   · iframe; iframe #
     iunfold walPreInL; iexists locks; simp only [List.nil_append]
     iframe; iframe #; ipureintro; exact Hen
-  icases Hr with (⟨%herr, HS⟩ | ⟨-, (%hbad | ⟨%hbad, -⟩)⟩)
+  icases Hr with (⟨%herr, HS⟩ | ⟨-, -, (%hbad | ⟨%hbad, -⟩)⟩)
   rotate_left
   · exact absurd hNI hbad
   · exact absurd hNI hbad

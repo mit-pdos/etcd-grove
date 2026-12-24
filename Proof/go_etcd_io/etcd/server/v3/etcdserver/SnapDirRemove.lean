@@ -19,6 +19,7 @@ public import Proof.os.ErrorOk
 public import Proof.os.SharedExt
 public import Proof.os.UnlinkN
 public import Proof.os.IgnoringEINTR
+public import Proof.errors.ErrReadable
 
 @[expose] public section
 
@@ -65,12 +66,15 @@ variable [os.Assumptions]
 theorem os.Remove.wp_proofSnapPin (sd b : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF)
     (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
     (hb : NameOk b) (hbN : Nsd.Mem b) (hnd : ∀ J', h.cur !! b ≠ some (.dir J')) :
-    {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
-        P J h ∗ osLogLb h.next }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R sd dq J ∗
+        osCallPerm (callKey R sd) qc ∗ P J h ∗ osLogLb h.next }}
       (App (Val (@! os.Remove)) (Val #(child sd b)))
-    {{ (err : GoInterface), RET #err; osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
+    {{ (err : GoInterface), RET #err; errReadableOrNil err ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
         ∃ hc, P J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝ }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hpin, #Hlb⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
@@ -198,6 +202,8 @@ theorem os.Remove.wp_proofSnapPin (sd b : GoString) (N : Namespace) (P : Ino →
     simp only [errnoErr, ↓reduceIte]
     try wp_auto
     iapply HΦ
+    isplitr
+    · iapply errReadableOrNil_nil
     iframe
     (first | (iexists hc; isplitl [Hpin]; iexact Hpin; isplitl []; iexact Hlbc; ipureintro; exact hok) | (isplitl []; iexact Hlbc; ipureintro; exact hok))
   simp only [errnoErr, h0, ↓reduceIte]
@@ -263,17 +269,39 @@ theorem os.Remove.wp_proofSnapPin (sd b : GoString) (N : Namespace) (P : Ino →
   by_cases h20 : e1 = W64 20
   · subst h20
     try simp only [decide_true, Bool.not_true]
+    ihave #HeOk := (OsErr.errno (E := errReadable (GF := GF) (hG := hG)) e h0) $$ Hsys
+    isimp only [errnoErr, h0, ↓reduceIte] at HeOk
+    iapply wp_fupd
     try wp_auto
     wp_alloc pe as Hpe
+    iStructNamed Hpe
+    ipersist Op
+    ipersist Path
+    ipersist Err
+    ihave #Hrd := (OsErr.pathErr (E := errReadable (GF := GF) (hG := hG)) pe _ _ _) $$ Op Path Err HeOk
     try wp_auto
+    imodintro
     iapply HΦ
+    isplitr
+    · iapply (errReadableOrNil_of _) $$ Hrd
     iframe
     (first | (iexists hc; isplitl [Hpin]; iexact Hpin; isplitl []; iexact Hlbc; ipureintro; exact hok) | (isplitl []; iexact Hlbc; ipureintro; exact hok))
   · try simp only [decide_eq_false h20, Bool.not_false]
+    ihave #HeOk := (OsErr.errno (E := errReadable (GF := GF) (hG := hG)) e1 he1') $$ Hsys
+    isimp only [errnoErr, he1', ↓reduceIte] at HeOk
+    iapply wp_fupd
     try wp_auto
     wp_alloc pe as Hpe
+    iStructNamed Hpe
+    ipersist Op
+    ipersist Path
+    ipersist Err
+    ihave #Hrd := (OsErr.pathErr (E := errReadable (GF := GF) (hG := hG)) pe _ _ _) $$ Op Path Err HeOk
     try wp_auto
+    imodintro
     iapply HΦ
+    isplitr
+    · iapply (errReadableOrNil_of _) $$ Hrd
     iframe
     (first | (iexists hc; isplitl [Hpin]; iexact Hpin; isplitl []; iexact Hlbc; ipureintro; exact hok) | (isplitl []; iexact Hlbc; ipureintro; exact hok))
 

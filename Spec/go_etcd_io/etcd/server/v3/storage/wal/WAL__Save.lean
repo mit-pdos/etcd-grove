@@ -112,7 +112,8 @@ written to its new length (`walLenLb`), and synced if the save must sync (`walMu
 when `Sio` misses an inode, and then the caller holds the whole share: an I/O failure of a write, the
 flush, the fdatasync, a `Seek` or the cut): the update has committed (`Q d`); the handle is lost (its
 encoder may have written part of a frame; a write after a failed one would break the per-byte crash
-invariant, plan §3), and with it the purge right and the lock token. `walMustSync`/`walSyncedLb` assume
+invariant, plan §3), and with it the purge right and the lock token;
+nothing is said of its error, which may be the file pipeline's (`pipeErrP`). `walMustSync`/`walSyncedLb` assume
 `unsafeNoSync` false (the handle says so). The update is crash-aware (2026-12-12, v6 §2.2, `notes/specs-only/ledger.md`):
 built given the generation's `notCrashed`, which its commit gives back, so that a client whose state rests on a
 crash-aware invariant can open it inside; a plain update gives one (`WAL.Save.au_nc`). -/
@@ -134,7 +135,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.spec (P : WalPbIn GF) (Mr 
           WalFs.walLenLb w dir γ.inc (d.H.length + 1) ∗
           (⌜walMustSync (d.H.map WalOpG.toM) hs es⌝ -∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1))) ∨
       (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) ∨
-      (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < saveBatchBytes Mr es⌝ ∗ walOpenWS Sio P Mr w dir γ q) }}
+      (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < saveBatchBytes Mr es⌝ ∗ errReadable err ∗ walOpenWS Sio P Mr w dir γ q) }}
 
 open Iris.ProofMode in
 /-- **A plain update is `WAL.Save.spec`'s crash-aware one** (`au_frameComm` at `R := notCrashed`, as
