@@ -327,7 +327,7 @@ Variables whose initializers run in etcd's `main` and not in the model, and whic
   `logr.New` and `funcr`'s formatter, `otel/log`, `otel/internal/errorhandler`, `auto/sdk` (five variables, two of them functions called).
 - **T2**: `acceptHeader`, `contentTypeHeader` (grpc-gateway's `runtime`, `marshaler_registry.go:17-18`) are `http.CanonicalHeaderKey` of a
   constant. The function is `return textproto.CanonicalMIMEHeaderKey(s)`, which is translated and proved. Giving it a body adds a field to
-  net/http's `Assumptions`, so the fingerprint of every axiom stated over that class moves (41 in the main trust base, 2026-12-24). The patch and the rows are
+  net/http's `Assumptions`, so the fingerprint of every axiom stated over that class moves (38 of the main trust base, measured 2026-12-24). The patch and the rows are
   prepared, for the next time those axioms are reviewed. A Go model of the two variables would leave the class alone, but goose's `[model]`
   tables do not reach packages in Go's module cache, and an assembled module model would copy the whole `runtime` package.
 - **T3**: `typeFieldDesc` (protojson, `encode.go:179`) sets four fields of a new `filedesc.Field`. It needs protobuf's `internal/filedesc`
