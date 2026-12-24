@@ -2341,7 +2341,7 @@ theorem NewServer.wp_proofRCoreSel
     -- (P-NSR) the lent rows: the stop channels at the inode `i0`, code's share of the path, the install's ticket
     isplitr
     · ipureintro; exact fun h => absurd h Hlmr
-    simp only [srvSnapResL]
+    simp only [srvSnapResL, srvEpochOpen, Option.isSome, Bool.false_eq_true, ↓reduceIte]
     iexists i0, J, ({ d with cm := true } : mvcc.KBReal), alst, cfg.DataDir'
     ihave #HSCE : srvStopChansM (some i0) γ.cl γA ({ d with cm := true } : mvcc.KBReal) $$ []
     · iunfold srvStopChansM

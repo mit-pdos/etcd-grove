@@ -90,10 +90,11 @@ theorem replicate_fractional (P : Qp → IProp GF) [Fractional P] (q : Qp) (n : 
     rw [hm, BigSepL.bigSepL_map] at h
     exact h
 
-/-- Share of the live flag per slot. The other half remains in `srvBeOwn`.
+/-- Share of the live flag per version slot. One half remains in `srvBeOwn`.
+Pooled members reserve a quarter for snapshots and distribute a quarter here.
 A member that stops before serving retains its undivided half for `Cleanup`. -/
 def lvPoolShare : Qp :=
-  Qp.divide_even (1 : Qp).half srvRevokePoolN (by unfold srvRevokePoolN backend.rdPoolN; omega)
+  Qp.divide_even (1 : Qp).half.half srvRevokePoolN (by unfold srvRevokePoolN backend.rdPoolN; omega)
 
 end lemmas
 
@@ -162,16 +163,31 @@ def srvServeBuilt (s : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3
 §4.2): the revocation's built part (`srvRevokeBuilt`, persistent: the inner pool `I` of
 `leadTimeMu` and `E.RD` a gRPC run borrows at level 2, `srvRevokeBuilt_innerBorrow`, and `raftPool`
 at level 1, `srvRevokeBuilt_raftPool`); and `srvRevokePoolN` copies of a store reader token with a
-reader slot of `bemu`, plus a second slot with known backend and live names and half the
-live flag for the version pool. The gRPC and version pools are allocated together (`srvRunPool_init`, at the serve
+reader slot of `bemu`, plus a second slot with known backend and live names and a share of the
+live flag (by default half, so an unpooled stop can recover the whole flag). The gRPC and version pools are allocated together (`srvRunPool_init`, at the serve
 step: r5's D6, so that a member that never serves returns the store's tokens to its stop,
 `srvStopReaders_intro`). (Until stage B3 also `Start`'s two `lgMu` reader slots, now in
 `srvServeBuilt`.) -/
-def srvServeStock (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+def srvServeStock (s : Loc) (E : apply.AEnv GF) (q : Qp := (1 : Qp).half) : IProp GF :=
   iprop(srvRevokeBuilt s E ∗
     ([∗list] _x ∈ List.replicate srvRevokePoolN (),
       iprop((mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s) ∗ srvBemuReaderAt s E.γbe E.γlv)) ∗
-    dghostVar E.γlv (DFrac.own (1 : Qp).half) false)
+    dghostVar E.γlv (DFrac.own q) false)
+
+/-- Serving stock after the member commits to building the pools. The remaining
+quarter of the serving share is available to witness liveness for snapshots. -/
+abbrev srvServePooled (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  srvServeStock s E (1 : Qp).half.half
+
+/-- An ordinary server may give up its unused quarter on the way into the pool. -/
+theorem srvServeStock_weaken (s : Loc) (E : apply.AEnv GF) :
+    srvServeStock (GF := GF) s E ⊢ srvServePooled s E := by
+  unfold srvServePooled srvServeStock
+  iintro ⟨#Hb, Hp, Hv⟩
+  icases (dghostVar_fractional (GF := GF) E.γlv false).fractional
+      (1 : Qp).half.half (1 : Qp).half.half |>.1 $$ [Hv] with ⟨Hv, -⟩
+  · rw [Qp.half_add_half]; iexact Hv
+  iframe Hb Hp Hv
 
 /-- **The read loop's reader slots a started member keeps for its gRPC runs** (per-type stage B2,
 r5 §3.2's row `readMu`): `srvRevokePoolN` of them, the run pool's other raw stock
@@ -235,15 +251,16 @@ theorem srvServeStock_built (s : Loc) (E : apply.AEnv GF) :
 /-- **The gRPC run pool and `/version` live-`bemu` pool, from the raw stocks** (per-type stage B2, r5 §3.3;
 `/version` Stage C): `threadPool.initL` at level 3 over `srvServeStock`'s stocks and `srvRunReadStock`; the bound
 `threadBound GF ≤ srvRevokePoolN + 1` from the built part (`srvRevokeBuilt_bound`). The built part comes back. -/
-theorem srvRunPool_init (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : CoPset) :
-    srvServeStock (GF := GF) s E ∗ srvRunReadStock s γr ⊢
+theorem srvRunPool_init_pooled (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : CoPset) :
+    srvServePooled (GF := GF) s E ∗ srvRunReadStock s γr ⊢
       |={Em}=> srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E := by
   iintro ⟨Hst, Hrd⟩
+  iunfold srvServePooled at Hst
   iunfold srvServeStock at Hst
   icases Hst with ⟨#Hb, Hp, Hv⟩
   icases BigSepL.bigSepL_sep_eqv.1 $$ Hp with ⟨Hp, HbmV⟩
   ihave HlvV := replicate_fractional (fun q => dghostVar (GF := GF) E.γlv (DFrac.own q) false)
-    (1 : Qp).half srvRevokePoolN (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ Hv
+    (1 : Qp).half.half srvRevokePoolN (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ Hv
   ihave Hv := replicate_pair (srvBemuReaderAt (GF := GF) s E.γbe E.γlv)
     (dghostVar E.γlv (DFrac.own lvPoolShare) false) srvRevokePoolN $$ [HbmV HlvV]
   · isplitl [HbmV]
@@ -278,6 +295,17 @@ theorem srvRunPool_init (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : Co
     iexists γv
     iexact Hvpool
   iexact Hb
+
+/-- Ordinary full-stock callers weaken only when actually building the pools. -/
+theorem srvRunPool_init (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : CoPset) :
+    srvServeStock (GF := GF) s E ∗ srvRunReadStock s γr ⊢
+      |={Em}=> srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E := by
+  iintro ⟨Hst, Hrd⟩
+  ihave Hst := srvServeStock_weaken s E $$ Hst
+  iapply srvRunPool_init_pooled s E γr Em
+  isplitl [Hst]
+  · iexact Hst
+  · iexact Hrd
 
 end runPool
 

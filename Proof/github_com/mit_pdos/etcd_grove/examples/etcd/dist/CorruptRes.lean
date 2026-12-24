@@ -163,8 +163,8 @@ theorem srvCorruptRes_of_raw
 
 /-- **One store token out of the serving stock, and the stock back from it** (`srvServeStock`'s `srvRevokePoolN`
 entries, at least one): the initial check's borrow; `R -∗ Q` returns it before anything else reads the stock. -/
-theorem srvServeStock_borrow (s : Loc) (E : apply.AEnv GF) :
-    srvServeStock s E ⊢ mvcc.api.mvccReaders E.γ 1 ∗ (mvcc.api.mvccReaders E.γ 1 -∗ srvServeStock s E) := by
+theorem srvServeStock_borrow (s : Loc) (E : apply.AEnv GF) (q : Qp := (1 : Qp).half) :
+    srvServeStock s E q ⊢ mvcc.api.mvccReaders E.γ 1 ∗ (mvcc.api.mvccReaders E.γ 1 -∗ srvServeStock s E q) := by
   have hpos : 1 ≤ srvRevokePoolN := by unfold srvRevokePoolN backend.rdPoolN; omega
   iintro H
   iunfold srvServeStock at H
@@ -192,14 +192,14 @@ abbrev corruptChecks.law : Prop :=
 (`srvServeStock_borrow`), and `R -∗ Q` puts the token back first, so `Q` sees the stock whole. -/
 theorem srvCorruptRes_initCheck (hL : corruptChecks.law (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
-    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E ⊢
-      srvCorruptRes s E γr ∗ ∀ Q : IProp GF, (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q := by
+    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) (q : Qp := (1 : Qp).half) :
+    srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E q ⊢
+      srvCorruptRes s E γr ∗ ∀ Q : IProp GF, (srvServeStock s E q -∗ Q) -∗ srvInitCheckOk s Q := by
   obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
   iintro ⟨#Hf, Hraw, Hstk⟩
   icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
   · iframe Hraw; iexact Hf
-  icases srvServeStock_borrow s E $$ Hstk with ⟨Htok, Hback⟩
+  icases srvServeStock_borrow s E q $$ Hstk with ⟨Htok, Hback⟩
   iframe Hres
   iintro %Q HQ
   iapply Hic $$ [Hlg Htok] [HQ Hback]
@@ -213,7 +213,7 @@ theorem srvCorruptRes_initCheck (hL : corruptChecks.law (GF := GF) (hG := hG))
 monitor configuration rows (`srvMonitorCfg`'s fields at `cfg`, the downgrade check and the WAL purge off, the
 corruption check's period not negative), the feature gate's `CompactHashCheck` answer, the serving level bound, the
 running monitors' resources and the serving stock: `srvMonitorsRun s E γr true`'s running case. -/
-theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+theorem srvMonitorsRun_of_res_pooled (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fg : GoInterface) (b : Bool)
     (hd : cfg.DowngradeCheckTime' = W64 0) (hw : cfg.MaxWALFiles' = W64 0)
     (ht : 0 ≤ sint.Z cfg.CorruptCheckTime') (hfg : cfg.ServerFeatureGate' = fg) (hL : srvLevels (GF := GF)) :
@@ -222,7 +222,7 @@ theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ cfg.ServerFeatureGate' ∗
       featureIs fg go!"CompactHashCheck" b ∗
       srvCfgFieldAddr s go!"MaxWALFiles" ↦□ cfg.MaxWALFiles' ∗
-      srvCorruptRes s E γr ∗ srvServeStock s E ⊢
+      srvCorruptRes s E γr ∗ srvServePooled s E ⊢
     srvMonitorsRun s E γr true := by
   iintro ⟨#Hc, #Hd, #Hf, #Hfo, #Hm, Hres, Hstk⟩
   iunfold srvMonitorsRun
@@ -245,6 +245,23 @@ theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   iframe Hres
   ipureintro; exact hL
 
+
+/-- A full serving stock also suffices once we commit to running with the pool. -/
+theorem srvMonitorsRun_of_res (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fg : GoInterface) (b : Bool)
+    (hd : cfg.DowngradeCheckTime' = W64 0) (hw : cfg.MaxWALFiles' = W64 0)
+    (ht : 0 ≤ sint.Z cfg.CorruptCheckTime') (hfg : cfg.ServerFeatureGate' = fg) (hL : srvLevels (GF := GF)) :
+    srvCfgFieldAddr s go!"CorruptCheckTime" ↦□ cfg.CorruptCheckTime' ∗
+      srvCfgFieldAddr s go!"DowngradeCheckTime" ↦□ cfg.DowngradeCheckTime' ∗
+      srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ cfg.ServerFeatureGate' ∗
+      featureIs fg go!"CompactHashCheck" b ∗
+      srvCfgFieldAddr s go!"MaxWALFiles" ↦□ cfg.MaxWALFiles' ∗
+      srvCorruptRes s E γr ∗ srvServeStock s E ⊢
+    srvMonitorsRun s E γr true := by
+  iintro ⟨#Hc, #Hd, #Hf, #Hfo, #Hm, Hres, Hstk⟩
+  ihave Hstk := srvServeStock_weaken s E $$ Hstk
+  iapply (srvMonitorsRun_of_res_pooled s E γr cfg fg b hd hw ht hfg hL)
+  iframe Hc Hd Hf Hfo Hm Hres Hstk
 
 /-- **A producer's form with the initial check optional** (#99 walx, 2026-12-19; for a start whose `Exist` answer `rb`
 is not known): `srvCorruptRes`, the serving stock back, and the initial check as a wand over the stock, used only on a

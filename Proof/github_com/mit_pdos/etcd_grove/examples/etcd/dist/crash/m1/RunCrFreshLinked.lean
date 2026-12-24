@@ -40,7 +40,7 @@ theorem EtcdServer.wp_runCrFreshH [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crFreshTMt lw IrB QB cl tag)
       (fun cl => crFreshTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw)
       (hookWithNames δ (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half))) (crFreshTMt lw IrB QB) tag RtC
       (crRestartRow p lw hSnap).be crRestartChan (crFreshTMht lw IrB QB))
@@ -73,7 +73,7 @@ theorem EtcdServer.wp_startCrFreshH [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crFreshTMt lw IrB QB cl tag)
       (fun cl => crFreshTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw)
       (hookWithNames δ (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half))) (crFreshTMt lw IrB QB) tag RtC
       (crRestartRow p lw hSnap).be crRestartChan (crFreshTMht lw IrB QB))
@@ -188,7 +188,7 @@ theorem EtcdServer.wp_startCrFreshH_saved [ExtSemantics clockExt] [ClockSemOk] [
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crFreshTMt lw IrB QB cl tag)
       (fun cl => crFreshTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
-    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L.forInstall) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt gBoot lw)
       (hookWithNames δ (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half))) (crFreshTMt lw IrB QB) tag
       (fun cl j rt => srvRtCert cl j rt) (crRestartRow p lw hSnap).be crRestartChan

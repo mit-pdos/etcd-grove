@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom AlarmMember.String.implOk 3992670365802137517
 axiom DescribeConfChange.wp_proof 3282229995787236858
-axiom EtcdServer.leaseTimeToLive.implOk 15677098039067570186
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 11879308082144380762
+axiom EtcdServer.leaseTimeToLive.implOk 8668327732437536637
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 15392655737843751429
 axiom EtcdServer.monitorClusterVersions.implOk 16266162497121225988
-axiom EtcdServer.monitorStorageVersion.implOk 2559293960108830614
+axiom EtcdServer.monitorStorageVersion.implOk 17705755760515413633
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
 axiom Perennial.encoding.gob.NewDecoder.implOk 8880311021165707057
@@ -74,6 +74,7 @@ axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom RangeRequest.String.implOk 4270639023843165784
+axiom Sha256Stream.streaming 14488669428250968059
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
 axiom apimeta.GetItemsPtr.implOk 14465568220816127279
@@ -88,10 +89,10 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 4855310427475553430
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
-axiom bootstrap.wp_proofOne 13866856233564645569
-axiom bootstrap.wp_proofRestart 8104798208688280485
-axiom bootstrap.wp_proofUnserved 16340510187025826468
-axiom bootstrap.wp_proof_dist 3508792231977060628
+axiom bootstrap.wp_proofOne 582989691389705130
+axiom bootstrap.wp_proofRestart 17260763290732748942
+axiom bootstrap.wp_proofUnserved 8754202411062170187
+axiom bootstrap.wp_proof_dist 17458867161194114715
 axiom bridge.New.wp_proof 1727621464665395987
 axiom bridge.bridge.Blackhole.wp_proof 7213768435195883380
 axiom bridge.bridge.DropConnections.wp_proof 17942230430919358178
@@ -275,6 +276,7 @@ axiom raftpb.ConfState.String.implOk 2227550398544993634
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.Append.wp_proof 16279079780165540512
 axiom reflect.Copy.implOk 3649816183373186968
+axiom reflect.DeepEqual.implOk_bytes32 3374717212950691165
 axiom reflect.DeepEqual.implOk_k8s 16135113115603229125
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom reflect.MakeSlice.wp_proof 4517919606225726813
@@ -509,6 +511,9 @@ opaque Perennial.syscall.Faccessat.impl
 opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
+opaque Sha256Stream.newImpl
+opaque Sha256Stream.sumImpl
+opaque Sha256Stream.writeImpl
 opaque apply.backendUnderQuota
 opaque backend.readerStreams
 opaque bcrypt.rawHash
