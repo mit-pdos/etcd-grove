@@ -109,7 +109,7 @@ Cmp__ensureCompare:
 mustInt64:
 mustInt64orLeaseID: mustInt64
 v3_Compare: Cmp__Clone Cmp__ensureCompare mustInt64 mustInt64orLeaseID
-Version:
+v3_Version:
 ResponseOp__GetResponseRange:
 Client__Endpoints:
 # the trust boundary: strconv's (U2), klog's Errorf (logging); clock.RealClock.After over its body
@@ -133,7 +133,7 @@ kv__Get: @
 txn__If: @
 txn__Then: @
 txn__Else: @
-Compact: Version v3_Compare OpPut OpGet strconv_FormatInt strconv_ParseInt ResponseOp__GetResponseRange v2_V Verbose__Infof =client.client_Compact_kv_law_holds
+Compact: v3_Version v3_Compare OpPut OpGet strconv_FormatInt strconv_ParseInt ResponseOp__GetResponseRange v2_V Verbose__Infof =client.client_Compact_kv_law_holds
 compactor__CompactRevision:
 compactor__UpdateCompactRevision:
 compactor__Stop:

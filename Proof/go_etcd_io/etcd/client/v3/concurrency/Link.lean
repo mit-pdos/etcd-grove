@@ -59,7 +59,6 @@ public import Proof.go_etcd_io.etcd.client.v3.concurrency.Session__Done
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Session__Lease
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Session__Orphan
 public import Proof.go_etcd_io.etcd.client.v3.Value
-public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__Err
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.WithAbortContext
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.WithContext
@@ -109,6 +108,7 @@ public import Proof.go_etcd_io.etcd.client.v3.concurrency.stm__commit
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.stm__fetch
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.stm__reset
 public import Proof.go_etcd_io.etcd.client.v3.Compare
+public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.go_etcd_io.etcd.client.v3.WithLease
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.waitDelete
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.waitDeletes
@@ -303,13 +303,13 @@ theorem v3.wp_Value :
     EtcdGrove.Value.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Value.wp_proof
 
-theorem v3.wp_Version :
-    EtcdGrove.Version.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Version.wp_proof
-
 theorem zap.wp_Int64 :
     EtcdGrove.zap.Int64.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Int64.wp_proof
+
+theorem v3.wp_Version :
+    EtcdGrove.Version.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Version.wp_proof
 
 end links
 
