@@ -38,7 +38,7 @@ abbrev txnLeasing.guardKeys.spec : Prop :=
       ∃ ms : List CmpModel, cmpsAt cmps ms ∗
         ownSliceCap go_etcd_io.etcd.client.v3.Cmp cmps (DFrac.own 1) ∗
         ⌜ms.length ≤ os.length ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
-        ⌜∀ s, ms.all (cmpHolds s) = true → ToksNamed γ pfx K os F s⌝ }}
+        ⌜ToksGuarded γ pfx K os F ms⌝ }}
 
 end spec
 

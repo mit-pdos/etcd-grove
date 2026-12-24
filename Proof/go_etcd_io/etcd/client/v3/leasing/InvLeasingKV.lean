@@ -222,6 +222,23 @@ def ToksNamed (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (os :
     (F : GoString → Option LeaseVal) (s : List EtcdKv) : Prop :=
   ∀ k ∈ γ.keys, K k = true → ∀ o ∈ os, opNames k o → keyGuarded pfx k (F k) s
 
+/-- **The guards `ms` of a transaction with the operations `os`**: for each of the caller's keys that
+`os` names, one compares its lease record's create revision with the revision of the caller's entry
+(`guardRev`: at most `1` with no entry). -/
+def ToksGuarded (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (os : List OpFull)
+    (F : GoString → Option LeaseVal) (ms : List CmpModel) : Prop :=
+  ∀ k ∈ γ.keys, K k = true → ∀ o ∈ os, opNames k o →
+    ∃ g, compareM (cmpKeyM .create (pfx ++ k)) .lt (.num g) ∈ ms ∧ guardRev (F k) g
+
+/-- The guards held: what they say of the state. -/
+theorem ToksGuarded.named {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
+    {os : List OpFull} {F : GoString → Option LeaseVal} {ms : List CmpModel}
+    (h : ToksGuarded γ pfx K os F ms) {s : List EtcdKv} (hs : ms.all (cmpHolds s) = true) :
+    ToksNamed γ pfx K os F s := by
+  intro k hk hK o ho hn
+  obtain ⟨g, hg, hr⟩ := h k hk hK o ho hn
+  exact keyGuarded_of_guard hr (List.all_eq_true.1 hs _ hg)
+
 /-- **What a write that returned an error leaves in the tokens**: each key's entry as it was, or
 gone (evicted: the write may have committed). -/
 def ToksKept (γ : LeasingNames) (K : GoString → Bool) (F F' : GoString → Option LeaseVal) : Prop :=

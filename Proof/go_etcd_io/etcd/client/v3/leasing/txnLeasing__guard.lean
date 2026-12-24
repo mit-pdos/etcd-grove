@@ -70,12 +70,12 @@ theorem txnLeasing.guard.wp_proof
       iapply listRel_app
       iframe #
     ipureintro
-    refine ⟨⟨by simp only [List.length_append]; omega, fun c hc => ?_⟩, fun s hs => ?_⟩
+    refine ⟨⟨by simp only [List.length_append]; omega, fun c hc => ?_⟩, fun k hk hK o ho hn => ?_⟩
     · rcases List.mem_append.1 hc with h | h
       · exact Hg1.2 c h
       · exact Hg2.2 c h
-    · rw [List.all_append, Bool.and_eq_true] at hs
-      exact Hn1 s hs.1
+    · obtain ⟨g, h1, h2⟩ := Hn1 k hk hK o ho hn
+      exact ⟨g, List.mem_append_left _ h1, h2⟩
 
 end proof
 

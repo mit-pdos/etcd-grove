@@ -56,13 +56,13 @@ comparisons `ms`, and those that `done` names are in it. -/
 def GuardedKeys (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
     (F : GoString → Option LeaseVal) (done : List OpFull) (ms : List CmpModel)
     (m : GMap GoString Bool) : Prop :=
-  (∀ s, ms.all (cmpHolds s) = true → ∀ k ∈ γ.keys, K k = true →
-    (m !! k).getD false = true → keyGuarded pfx k (F k) s) ∧
+  (∀ k ∈ γ.keys, K k = true → (m !! k).getD false = true →
+    ∃ g, compareM (cmpKeyM .create (pfx ++ k)) .lt (.num g) ∈ ms ∧ guardRev (F k) g) ∧
   ∀ o ∈ done, ∀ k, opNames k o → (m !! k).getD false = true
 
 theorem guardedKeys_nil (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
     (F : GoString → Option LeaseVal) : GuardedKeys γ pfx K F [] [] ∅ :=
-  ⟨fun _ _ k _ _ h => by simp at h, fun _ h => by cases h⟩
+  ⟨fun k _ _ h => by simp at h, fun _ h => by cases h⟩
 
 theorem guardedKeys_skip {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
     {F : GoString → Option LeaseVal} {done : List OpFull} {ms : List CmpModel}
@@ -79,21 +79,23 @@ theorem guardedKeys_skip {γ : LeasingNames} {pfx : GoString} {K : GoString → 
 
 theorem guardedKeys_add {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
     {F : GoString → Option LeaseVal} {done : List OpFull} {ms : List CmpModel}
-    {m : GMap GoString Bool} {o : OpFull} {c : CmpModel} (h : GuardedKeys γ pfx K F done ms m)
-    (hc : o.key ∈ γ.keys → K o.key = true → ∀ s, cmpHolds s c = true →
-      keyGuarded pfx o.key (F o.key) s) :
-    GuardedKeys γ pfx K F (done ++ [o]) (ms ++ [c]) (m.insert o.key true) := by
+    {m : GMap GoString Bool} {o : OpFull} {g : w64} (h : GuardedKeys γ pfx K F done ms m)
+    (hc : o.key ∈ γ.keys → K o.key = true → guardRev (F o.key) g) :
+    GuardedKeys γ pfx K F (done ++ [o]) 
+      (ms ++ [compareM (cmpKeyM .create (pfx ++ o.key)) .lt (.num g)]) (m.insert o.key true) := by
   have hl : ∀ k, (m.insert o.key true) !! k = if k = o.key then some true else m !! k := by
     intro k
     by_cases hk : k = o.key
     · subst hk; simpa using (GMap.lookup_insert _ _ _ : (m.insert o.key true) !! o.key = _)
     · simpa [hk] using (GMap.lookup_insert_ne _ _ (Ne.symm hk) : (m.insert o.key true) !! k = _)
   constructor
-  · intro s hs k hk hK hm
-    rw [List.all_append, Bool.and_eq_true] at hs
+  · intro k hk hK hm
     by_cases hkk : k = o.key
-    · subst hkk; exact hc hk hK s (by simpa using hs.2)
-    · rw [hl k] at hm; exact h.1 s hs.1 k hk hK (by simpa [hkk] using hm)
+    · subst hkk
+      exact ⟨g, List.mem_append_right _ (List.mem_singleton.2 rfl), hc hk hK⟩
+    · rw [hl k] at hm
+      obtain ⟨g', h1, h2⟩ := h.1 k hk hK (by simpa [hkk] using hm)
+      exact ⟨g', List.mem_append_left _ h1, h2⟩
   · intro o' ho' k hn
     rw [hl k]
     by_cases hkk : k = o.key
@@ -104,9 +106,9 @@ theorem guardedKeys_add {γ : LeasingNames} {pfx : GoString} {K : GoString → B
 
 theorem guardedKeys_named {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
     {F : GoString → Option LeaseVal} {done : List OpFull} {ms : List CmpModel}
-    {m : GMap GoString Bool} (h : GuardedKeys γ pfx K F done ms m) {s : List EtcdKv}
-    (hs : ms.all (cmpHolds s) = true) : ToksNamed γ pfx K done F s :=
-  fun k hk hK o ho hn => h.1 s hs k hk hK (h.2 o ho k hn)
+    {m : GMap GoString Bool} (h : GuardedKeys γ pfx K F done ms m) :
+    ToksGuarded γ pfx K done F ms :=
+  fun k hk hK o ho hn => h.1 k hk hK (h.2 o ho k hn)
 
 /-- The tokens' values, read against the ghost map's authority. -/
 theorem toksL_lookup (g : GName) (q : Qp) (m : GMap GoString (Option LeaseVal))

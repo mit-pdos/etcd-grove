@@ -166,7 +166,7 @@ theorem txnLeasing.guardKeys.wp_proof
           rotate_left
           · ipureintro
             rw [Htk]
-            exact guardedKeys_add Hgm fun hin hK s hs => keyGuarded_of_cmp (Hok _ hin hK) (Hr ▸ hs)
+            exact guardedKeys_add Hgm fun hin hK => by rw [Hr]; exact (Hok _ hin hK).guardRev
           ipureintro
           refine ⟨by simp only [List.length_append, List.length_singleton]; have := Hg.1; word, ?_⟩
           intro c hc
@@ -220,11 +220,11 @@ theorem txnLeasing.guardKeys.wp_proof
       iframe #
     iframe
     ipureintro
-    refine ⟨⟨?_, Hg.2⟩, fun s hs => ?_⟩
+    refine ⟨⟨?_, Hg.2⟩, ?_⟩
     · have := Hg.1
       rw [← Hlen]
       word
-    · have h := guardedKeys_named Hgm hs
+    · have h := guardedKeys_named Hgm
       rwa [List.take_of_length_le (by rw [← Hlen]; word)] at h
 
 end proof

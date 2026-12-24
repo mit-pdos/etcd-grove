@@ -331,7 +331,7 @@ theorem txnLeasing.serverTxn.wp_proof
           isplitr
           · ipureintro; rfl
           rw [userTxn_chosen r s b.cmps b.thenOs b.elseOs tops eops Ht He] at HF'
-          have Hguard := Hnamed s hok
+          have Hguard := Hnamed.named hok
           iexists r, s, hm
           rw [hmodel, hok2]
           rw [hok2] at HF'

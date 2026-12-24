@@ -44,6 +44,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.Link
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingResults
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseExact
 
 @[expose] public section
 

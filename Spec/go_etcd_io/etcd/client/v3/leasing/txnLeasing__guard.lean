@@ -39,7 +39,7 @@ abbrev txnLeasing.guard.spec : Prop :=
       structFieldRef txnLeasing go!"ctx" txn ↦{dq} GoInterface.ok ctx ∗ lkvReader lkv γ pfx ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ ∃ ms : List CmpModel, cmpsAt cmps ms ∗
         ⌜ms.length ≤ 3 * os.length ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
-        ⌜∀ s, ms.all (cmpHolds s) = true → ToksNamed γ pfx K os F s⌝))) }}
+        ⌜ToksGuarded γ pfx K os F ms⌝))) }}
 
 end spec
 
