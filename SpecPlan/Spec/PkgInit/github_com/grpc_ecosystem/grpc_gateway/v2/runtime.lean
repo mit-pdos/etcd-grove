@@ -17,6 +17,7 @@ public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.codes
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.grpclog
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.metadata
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.status
+public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.encoding.protojson
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.types.known.timestamppb
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.types.known.wrapperspb
 public import Perennial.Proof.errors.Base

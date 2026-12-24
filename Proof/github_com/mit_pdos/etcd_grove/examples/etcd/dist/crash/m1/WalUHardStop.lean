@@ -64,7 +64,8 @@ theorem wal_readAll_wp_filesLentH
         RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ Wt o ∗
         ∃ d : WalDur, ⌜P d⌝ ∗
-          ⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err }}) := by
+          ⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err ∗
+          errReadable err }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hao, Hpath, Hcp, Hop, #Hs, #Hds, Hw, #Hlent⟩ HΦ
   ihave Hau := walRowUnl_auNcRead Nk Wt RowsT RowsP a iw P o s hNk hrow hP $$ Hlent Hs Hw
@@ -238,7 +239,7 @@ theorem openWALFromSnapshot_wp_hardStopLent
       (snapPairOf (so.map SnapC.model)) qp o0 hia hnm hca hpf hNk hrow)
     $$ [Hpath Hres Hcp Htok Hw] as %w %err ⟨Hpath, Hres, Hw, %x, %hx, Ho⟩
   · iframe; iframe #
-  icases Ho with (⟨%hne, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
+  icases Ho with (⟨%hne, #Hrd1, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, err = GoInterface.ok ti := by
       cases err with
       | nil => exact absurd rfl hne
@@ -260,7 +261,7 @@ theorem openWALFromSnapshot_wp_hardStopLent
       P go!"wal" w
       (snapPairOf (so.map SnapC.model)) qp (Qp.half 1) o0 hia hca hNk hrow
       hPm)
-    $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, %hne2, Hfail, #Hterm⟩
+    $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, %hne2, Hfail, #Hterm, #Hrd2⟩
   · iframe; iframe #
   obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
     cases err2 with

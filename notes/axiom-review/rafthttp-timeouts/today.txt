@@ -1,0 +1,92 @@
+program: 47828 functions; func parameters: by caller
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).leaseTimeToLive: reaches 16098 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorClusterVersions: reaches 16267 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).monitorStorageVersion: reaches 15682 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root go.etcd.io/etcd/server/v3/etcdserver.bootstrap: reaches 17107 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber: reaches 16034 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.logUnaryRequestStats: reaches 15434 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newStreamRoundTripper: reaches 15444 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/api/rafthttp/util.go:60:61; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/api/rafthttp/util.go:60:78; 
+        go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newStreamRoundTripper
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).Start: reaches 15448 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/api/rafthttp/util.go:60:61; loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnWriteTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/api/rafthttp/util.go:60:78; 
+        (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).Start
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newStreamRoundTripper
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run: reaches 15491 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/api/rafthttp/stream.go:169:26; 
+        (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startStreamWriter: reaches 15492 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/api/rafthttp/stream.go:169:26; 
+        go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startStreamWriter
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).adjustTicks: reaches 15436 functions, 1 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/server.go:510:23; 
+        (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).adjustTicks
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+control (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start: reaches 18088 functions, 2 of them may load a variable
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/server.go:510:23; 
+        (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start$1
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).adjustTicks
+    loads go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.ConnReadTimeout at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdserver/api/rafthttp/stream.go:169:26; 
+        (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Start
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).start
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).run
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).run$6
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).applyAll
+        > (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).applySnapshot
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.Transport).AddPeer
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startPeer
+        > go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startStreamWriter
+        > (*go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.streamWriter).run
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTRFunc
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTTBFunc
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in github.com/google/go-cmp/cmp.detectRaces
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+OK: no root reaches a load; every control does

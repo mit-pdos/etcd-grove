@@ -8,6 +8,7 @@ robust's `walHaveDirW`, `crash/robust/BtFWalOps.lean`); the files stay in the st
 Defs tier: the callee spec (`IsDirWriteable.spec`) is a hypothesis. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshTorn
 
@@ -105,15 +106,14 @@ theorem walStore_dirAU (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Opt
     intro hn; subst hn; simp at ho
 
 
-/-- **`fileutil.IsDirWriteable(cfg.WALDir())` at a torn first `Save`** (G1; `bootstrap.go:107`; `walU.dirWHard.spec`'s
-core): the probe's pin over the store's update (`walStore_dirAU`, `Robust.walDirWritableAU`); `walHardBU` back. -/
-theorem walU_dirWHard
+/-- `walU_dirWHard` for any predicate of the error (p2-su-err). -/
+theorem walU_dirWHardErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)]
     (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specErr E (GF := GF) (hG := hG))
     (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (γw : GName) (bkl : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ walHardBU ℓ γw bkl }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #dir))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ walHardBU ℓ γw bkl }} := by
+    {{ (err : GoInterface), RET #err; errOrNil E err ∗ walHardBU ℓ γw bkl }} := by
   subst hdir
   iintro %Φ ⟨#Hpkg, Hh⟩ HΦ
   iunfold walHardBU at Hh
@@ -125,7 +125,7 @@ theorem walU_dirWHard
   rw [← hd]
   icases Robust.walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, Hakb⟩
   ihave Hau := walStore_dirAU a γw i m x $$ Hsi Hpin Hhd
-  wp_apply (Robust.walDirWritableAU hW a i 1 iprop(ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
+  wp_apply (Robust.walDirWritableAUErr E hW a i 1 iprop(ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV))) $$ [Hau Hfh Hheld]
     as %err ⟨#He, ⟨Hpin, Hhd⟩, Hfh, Hheld⟩
   · iframe Hau Hfh Hheld
@@ -139,6 +139,17 @@ theorem walU_dirWHard
   rw [← hd]
   iframe Hsi Hai Hak Hpin Hhd Hw
   ipureintro; exact hp
+
+/-- **`fileutil.IsDirWriteable(cfg.WALDir())` at a torn first `Save`** (G1; `bootstrap.go:107`; `walU.dirWHard.spec`'s
+core): the probe's pin over the store's update (`walStore_dirAU`, `Robust.walDirWritableAU`); `walHardBU` back. -/
+theorem walU_dirWHard
+    (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+    (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (γw : GName) (bkl : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ walHardBU ℓ γw bkl }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #dir))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ walHardBU ℓ γw bkl }} :=
+  walU_dirWHardErr fmtErrorOk hW ℓ dir hdir γw bkl
 
 end hard
 

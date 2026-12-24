@@ -844,7 +844,7 @@ PROJECTS = [
                     # (grpc-model, 2026-12-02, #81 G0) names only: the standard-library packages
                     # the grpc model's call path names, which Perennial does not translate (and,
                     # until #81's D3, `golang.org/x/net/trace`, which the model no longer imports)
-                    "compress/gzip=",
+                    "compress/gzip=", "compress/flate=",
                     # (env80, 2026-12-02, #80 + binarylog (d)) names only but its initializer:
                     # `regexp`, which binarylog's translated parser names (Code/regexp.toml)
                     "regexp="],
@@ -1267,6 +1267,9 @@ PROJECTS = [
             "github.com/coreos/go-systemd/v22/journal",
             "github.com/google/uuid",
             "github.com/gorilla/websocket",
+            # (real start-up, 2026-12-24) what websocket's `flateReaderPool` and grpc-gateway's `defaultMarshaler` name
+            "compress/flate", "google.golang.org/protobuf/encoding/protojson",
+            "google.golang.org/protobuf/reflect/protoregistry", "google.golang.org/protobuf/internal/errors",
             "github.com/sirupsen/logrus",
             "go.yaml.in/yaml/v2",
             "sigs.k8s.io/yaml",
@@ -1304,7 +1307,7 @@ PROJECTS = [
                "bufio", os.path.join("path", "filepath"), os.path.join("internal", "filepathlite"),
                "flag",
                # (grpc-model, 2026-12-02) names only, what the grpc model's call path names
-               os.path.join("compress", "gzip"),
+               os.path.join("compress", "gzip"), os.path.join("compress", "flate"),
                # (env80, 2026-12-02) names only but its initializer
                "regexp",
                # (#101 item 7) github.com/golang/protobuf's proto, from its model

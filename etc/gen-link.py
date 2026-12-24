@@ -90,6 +90,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --kvsimple > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
        etc/gen-link.py --gateway > Proof/github_com/grpc_ecosystem/grpc_gateway/v2/runtime/Link.lean
+       etc/gen-link.py --pberrors > Proof/google_golang_org/protobuf/internal/errors/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
        etc/gen-link.py --clientpkg > Proof/go_etcd_io/etcd/client/pkg/v3/Link.lean
        etc/gen-link.py --embed > Proof/go_etcd_io/etcd/server/v3/embed/Link.lean
@@ -1156,6 +1157,11 @@ LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosy
                            "github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions",
                            "The grpc gateway's pattern compiler's proofs (`runtime`)", [""])
 NAMESPACED["--gateway"] = "gatewayrt"
+# (real start-up, 2026-12-24) what the initializer of protobuf's `reflect/protoregistry` calls
+LEAN_FIRST["--pberrors"] = ("link-lean-first-pberrors.txt", "google_golang_org.protobuf.internal.errors",
+                            "google_golang_org.protobuf.internal.errors.Assumptions",
+                            "The proofs of protobuf's `internal/errors` (`New` and `format`)", [""])
+NAMESPACED["--pberrors"] = "pberrors_links"
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")

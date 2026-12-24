@@ -81,7 +81,7 @@ ROOTS = OTEL_ROOTS + ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3lock',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3election', 'go_etcd_io.etcd.server.v3.etcdserver',
          'go_etcd_io.etcd.client.v3', 'go_etcd_io.etcd.server.v3.etcdserver.read',
-         'go_etcd_io.etcd.client.v3.experimental.recipes',
+         'go_etcd_io.etcd.client.v3.experimental.recipes', 'go_etcd_io.etcd.client.v3.leasing',
          'github_com.mit_pdos.etcd_grove.examples.etcd.putget',
          # putget_safe (2026-11-23, notes/putget-dist-plan.md): the member and client machines' package
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget',
@@ -1753,6 +1753,24 @@ For `ErrKeyExists`, `EtcdGrove.errorString_leaf` also proves the facts used by
            [f'iexists _; iexact H{_RECIPE_ERRORS[-1]}'],
 )
 
+SPECIAL['go_etcd_io.etcd.client.v3.leasing'] = dict(
+    doc='''Its fact (`leasingInit`, `Base.lean`): `closedCh` holds a channel anyone may receive on. Its
+initializer allocates `closedCh`, initializes its imports and runs its translated `init()`
+(`kv.go`: `closedCh = make(chan struct{}); close(closedCh)`).''',
+    imports=['Perennial.Golang.Theory.Chan.Idioms.Broadcast'],
+    alloc_types={'closedCh': 'GoChan'},
+    before={'$end': [
+        'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩',
+        'imod alloc_broadcast_chan (E := ⊤) iprop(True) γ ch $$ His_ch Hch with Hbc',
+        'try wp_auto',
+        'wp_apply wp_broadcast_chan_close ch γ iprop(True) $$ [$Hbc] as Hbc',
+        '· imodintro; itrivial',
+        'ihave #Hunk := ownBroadcastChan_Unknown ch γ iprop(True) .Done $$ Hbc',
+        'try wp_auto']},
+    finish=['ipersist HclosedCh'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold leasingInit', 'iexists ch, γ', 'iframe HclosedCh Hunk'],
+)
+
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3election'] = dict(
     doc='''Its fact (`v3electionInit`, `etcdserver/api/v3election/Base.lean`; the auth plan's A3c,
 2026-10-24): `ErrMissingLeaderKey` holds a fixed non-nil error. Its initializer allocates it,
@@ -2067,9 +2085,8 @@ initializer was untranslated, the trust-boundary axiom `DefaultFeatureGate_init`
 # goose `[[skip]]` entry (`Code/github_com/spf13/pflag.toml`; #23, 2026-11-22), not `opaqueInitsOk`'s.
 
 # (k8s 7e-1, 2026-11-10, decided by etcd-grove-81) grpc's fact: `EnableTracing` holds `false`
-ENTR_CELL = 'imod (EtcdGrove.startFlag_alloc ⊤ _ _) $$ HEnableTracing with #HEnableTracing'
 SPECIAL['google_golang_org.grpc'] = dict(
-    doc='''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start). Its
+    doc='''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good. Its
 initializer initializes its imports, allocates `EnableTracing` (`var EnableTracing bool`,
 `trace.go:33` at v1.84.0: translated, no initializer, so its cell holds `false`), runs the
 untranslated initializers of its other variables (`X.init`, axioms of the translation), which the
@@ -2077,9 +2094,9 @@ trust-boundary axiom `opaqueInitsOk` says run without panicking, and its untrans
 functions, which the trust-boundary axiom `initFuncsOk` says return. (Until 2026-11-19 the cell
 came from the trust-boundary axiom `DefaultBackoffConfig_init`.) No translated code writes
 `EnableTracing`; a program that writes it (etcd's `embed` at log level debug, grpc-proxy `--debug`)
-gets no proof: the flag's invariant (`finish`) lets a program store only `false`, before its start is over.''',
+gets no proof: it would need the cell, which `finish` makes persistent.''',
     alloc_types={'EnableTracing': 'Bool'},
-    finish=[ENTR_CELL] + FIN_PRE[:6],
+    finish=['ipersist HEnableTracing'] + FIN_PRE[:6],
 )
 # (phase 7 S2 core, 2026-11-23, notes/phase7-plan.md §0a) the variables the client attempt's code
 # reads, translated with their initializers (until then goose `[[skip]]`s): `errors.New` of
@@ -2134,8 +2151,8 @@ _G['imports'].append('Proof.google_golang_org.grpc.internal.FromOutRaw')
 # value (the load above), `globalServerOptions` (nil, no initializer) and `defaultServerOptions` (its
 # literal, translated: until then a goose `[[skip]]`), the last two read by `NewServer`'s proof
 _CB = '_root_.Perennial.go_etcd_io.etcd.cache.v3'
-_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start).''',
-    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start); and (W1,
+_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good.''',
+    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; and (W1,
 2026-11-26) `metadataFromOutgoingContextRaw` holds `metadata.fromOutgoingContextRaw`,
 `globalServerOptions` the nil slice and `defaultServerOptions` its literal (`grpcDefaultSrvOpts`), each
 read-only for good. It runs `defaultServerOptions`' translated initializer, a struct literal of
@@ -2145,7 +2162,7 @@ _G['alloc_types']['defaultServerOptions'] = 'google_golang_org.grpc.serverOption
 _G['before']['defaultServerOptions'] = ['try wp_auto']
 # (#81 group D stage 3, 2026-12-03) and `globalDialOptions`, `globalPerTargetDialOptions` (nil, no
 # initializer; written only by the closures in `internal`'s write-only hooks), read by `NewClient`
-_G['finish'] = ([ENTR_CELL, 'ipersist HmetadataFromOutgoingContextRaw',
+_G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingContextRaw',
                  'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions',
                  'ipersist HglobalDialOptions', 'ipersist HglobalPerTargetDialOptions',
                  'ipersist HerrNoTransportSecurity', 'ipersist HerrTransportCredsAndBundle',
@@ -2175,8 +2192,8 @@ _G['finish'] = ([ENTR_CELL, 'ipersist HmetadataFromOutgoingContextRaw',
 # (#81 grpc registry, 2026-12-03) grpc's initializer freezes `resolver`'s registry, after its imports
 # `internal/resolver/passthrough` and `unix` (called through their `_done` forms: lower bounds of them
 # initialized), and its fact gains the frozen map (`resolverRegistry`, `regFrozen`), which `NewClient` reads
-_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start);''',
-    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start); (#81 grpc
+_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good;''',
+    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; (#81 grpc
 registry, 2026-12-03) `resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
 calls `internal/resolver/passthrough`'s and `unix`'s through their `_done` forms and, at its end, takes the
 map out of `resolver`'s init-time invariant for good (`resolver_freeze`);''')
@@ -5289,7 +5306,7 @@ _i = _G['finish'].index('iframe Hreg')
 _G['finish'][_i + 1:_i + 1] = ['isplitl [Hlogger]',
                                '· obtain ⟨plogger, Hpl⟩ := Hllogger',
                                '  rw [Hpl]; iexists plogger; iexact Hlogger']
-_j = _G['finish'].index(ENTR_CELL)
+_j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist Hlogger']
 _G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 nc, 2026-12-03) `logger` holds a
 `*componentData` (`Component`'s result), read-only for good; `resolver`'s registry is frozen''')
@@ -6474,7 +6491,7 @@ _G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 gro
 `transportFailureCodes` holds its literal's codes (`grpcTransportFailureCodes`) and `errTransportClosing` its
 `connectionError`, read-only for good; `resolver`'s registry is frozen''')
 assert '(#81 group C, 2026-12-04)' in _G['doc']
-_j = _G['finish'].index(ENTR_CELL)
+_j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist HtransportFailureCodes', 'ipersist StransportFailureCodes',
                                'ipersist HerrTransportClosing']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
@@ -6502,7 +6519,7 @@ _G['before']['http2ErrConvTab'] = [
     f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrConvTab)); isplitr; (· ipureintro; rfl); '
     'iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩',
     'try wp_auto']
-_j = _G['finish'].index(ENTR_CELL)
+_j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrStreamDone', 'ipersist HerrHeaderListTooLarge',
                                'ipersist HerrMalformedFrame', 'ipersist Hhttp2ErrConvTab',
                                'ipersist Shttp2ErrConvTab', 'ipersist HgrpcStatusDetailsBinHeader']
@@ -6523,7 +6540,7 @@ _G['before']['errIllegalHeaderWrite'] = [
     'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite '
     '⟨%HneIHW, -, -, %HtyIHW, %HlIHW, -, %HgsIHW⟩',
     '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
-_j = _G['finish'].index(ENTR_CELL)
+_j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrIllegalHeaderWrite']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []',
@@ -6541,7 +6558,7 @@ _G['before']['http2ErrCodeNames'] = [
     f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrCodeNames)); isplitr; (· ipureintro; rfl); '
     'iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩',
     'try wp_auto']
-_j = _G['finish'].index(ENTR_CELL)
+_j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist Hhttp2ErrCodeNames', 'ipersist Shttp2ErrCodeNames']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []', '· iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames']
@@ -6562,7 +6579,7 @@ _G['before']['ErrClientConnClosing'] = [
     'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing '
     '⟨%HneCCC, #HsokCCC, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
     '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
-_j = _G['finish'].index(ENTR_CELL)
+_j = _G['finish'].index('ipersist HEnableTracing')
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrConnClosing', 'ipersist HErrClientConnClosing']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []', '· iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing',
@@ -6750,19 +6767,7 @@ registry is not frozen yet; #81 grpc registry, 2026-12-03).""",
 
 # (real start-up, 2026-12-24, notes/real-startup-plan.md) Packages of etcdmain's Go import closure whose initializers
 # the model did not run: translated for their initializers only, their facts `True` (`Base.lean`; nothing translated
-# reads their variables) but `leasing`'s.
-SPECIAL['go_etcd_io.etcd.client.v3.leasing'] = dict(
-    doc="""Its fact (`leasingInit`, `Base.lean`): `closedCh` holds a fixed channel, for good. Its initializer allocates
-`closedCh`, initializes its imports and runs its translated `init()` (`cache.go`: `closedCh = make(chan struct{});
-close(closedCh)`).""",
-    alloc_types={'closedCh': 'GoChan'},
-    after={'init.«0»': [
-        'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩',
-        'wp_apply_core chan.wp_close (V := Unit) ch γ $$ His_ch',
-        'iintro -', 'unfold closeAu', 'iapply ncfupd_of_fupd', 'iapply fupd_mask_intro Std.LawfulSet.empty_subset',
-        'iintro Hmask', 'inext', 'iexists .Idle', 'iframe Hch', 'dsimp only', 'iintro Hch',
-        'imod Hmask with -', 'imodintro', 'wp_auto']},
-    finish=['ipersist HclosedCh'] + FIN_PRE[:6] + ['imodintro', 'unfold leasingInit', 'iexists _', 'iexact HclosedCh'])
+# reads their variables).
 _START_DOC = """Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs their
 translated initializers"""
 SPECIAL['github_com.coreos.go_systemd.v22.journal'] = dict(
@@ -6834,6 +6839,15 @@ SPECIAL['go_uber_org.zap.zapgrpc'] = dict(
 literal of four levels).""",
     alloc_types=_ALLOC_ANY,
     before={'_grpcToZapLevel': map_lit_steps('Hgz', 'w64', 'w8', 'go.int', '_root_.Perennial.go_uber_org.zap.zapcore.Level.ty', 4)})
+SPECIAL['github_com.spf13.cobra'] = dict(
+    doc=_START_DOC + """: constants, an empty map and a
+mutex. `templateFuncs` and `configEnvVarPrefixSubstRegexp` are goose `[[skip]]`s.""",
+    alloc_types=_ALLOC_ANY,
+    before={'EnablePrefixMatching': ['unfold defaultPrefixMatching defaultCommandSorting defaultCaseInsensitive '
+                                     'defaultTraverseRunHooks', 'try wp_auto'],
+            'flagCompletionFunctions': map_lit_steps('Hfc', 'Loc', 'GoFunc',
+                '(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.Flag.ty)',
+                '_root_.Perennial.github_com.spf13.cobra.CompletionFunc.ty', 0)})
 _EMB_ERRF = {
     'ErrConflictBootstrapFlags': 'multiple discovery or bootstrap flags are set. Choose one of "initial-cluster", '
                                  '"discovery-endpoints" or "discovery-srv"',
@@ -6874,8 +6888,9 @@ SPECIAL['github_com.gorilla.websocket'] = newvars_cfg(dict(
 errors; the pointers `DefaultDialer`, `errWriteTimeout`, `errUnexpectedEOF` (which calls `io.ErrUnexpectedEOF.Error()`)
 and the proxy's two; `validReceivedCloseCodes`' map literal; `keyGUID`; `isTokenOctet`'s array literal;
 `proxy_socks5Errors`), then its translated `init()` (`proxy.go`: `proxy_RegisterDialerType("http", f)`, which makes the
-map of proxy dialers and stores `f`, not called). `flateReaderPool` (`compression.go:23`) is a goose `[[skip]]`.""",
-    before={'DefaultDialer': ['try wp_auto'], 'errWriteTimeout': ['try wp_auto'],
+map of proxy dialers and stores `f`, not called). `flateReaderPool`, a `sync.Pool` whose `New` is a function literal,
+stores the function without calling it.""",
+    before={'flateReaderPool': FLIT_STEPS, 'DefaultDialer': ['try wp_auto'], 'errWriteTimeout': ['try wp_auto'],
             'errUnexpectedEOF': ['ihave #Hio := _root_.Perennial.io.isInit_access $$ {Hd:io}',
                                  'iunfold _root_.Perennial.io.isInit at Hio', 'iNamed Hio',
                                  'iunfold _root_.Perennial.errors.newVar at HErrUnexpectedEOF',
@@ -10174,7 +10189,7 @@ ROOTS += [*_GWS, _OTLPC, 'google_golang_org.genproto.googleapis.api.httpbody',
           'github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule',
           *(f'google_golang_org.protobuf.types.known.{x}' for x in ('emptypb', 'fieldmaskpb', 'wrapperspb'))]
 # (real start-up, 2026-12-24) the smaller packages `embed` and `etcdmain` import
-ROOTS += ['github_com.coreos.go_systemd.v22.daemon', 'github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors',
+ROOTS += ['github_com.spf13.cobra', 'github_com.coreos.go_systemd.v22.daemon', 'github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors',
           'github_com.tmc.grpc_websocket_proxy.wsproxy', 'go_etcd_io.etcd.client.pkg.v3.srv',
           'go_etcd_io.etcd.client.pkg.v3.tlsutil', 'go_etcd_io.etcd.pkg.v3.debugutil', 'go_etcd_io.etcd.pkg.v3.flags',
           'go_etcd_io.etcd.pkg.v3.osutil', 'go_etcd_io.etcd.server.v3.etcdserver.api.v3client',
@@ -10254,18 +10269,52 @@ _GWK = [('go.string', 24), ('go.bool', 1), ('go.float64', 14), ('go.float32', 13
 SPECIAL[_GWR] = newvars_cfg(dict(
     doc="""Its fact is `True`. Its initializer allocates its variables and runs their translated initializers:
 `DefaultContextTimeout`, `malformedHTTPHeaders` (a map literal), `convFromType` (a map from kinds to the
-conversion functions' `reflect.ValueOf`), the two errors and `currentQueryParser`. Goose `[[skip]]`s the
-others (`runtime.toml` says why).""",
+conversion functions' `reflect.ValueOf`), the two errors, `currentQueryParser` and `defaultMarshaler` (a literal of
+literals of constants). Goose `[[skip]]`s the others (`runtime.toml` says why).""",
     alloc_types={'DefaultContextTimeout': 'w64', 'malformedHTTPHeaders': 'Loc', 'convFromType': 'Loc',
-                 'currentQueryParser': 'GoInterface'},
+                 'currentQueryParser': 'GoInterface', 'defaultMarshaler': 'Loc'},
     before={'malformedHTTPHeaders': map_lit_steps('Hmh', 'GoString', 'Unit', 'go.string', '(go.GoType.StructType [])', 1),
             'convFromType': ['try wp_auto']
                 + [f'wp_apply (_root_.Perennial.reflect.wp_ValueOf.1 (t := go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) '
                    f'(u := go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) 19 1 _ rfl ((_root_.Perennial.reflect.directIfaceN_of_kind 0 (rfl : go.kindOf (go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) = some 19) (by decide) (by decide)).trans (by decide)))' for t, _ in _GWK]
                 + map_lit_steps('Hcv', 'w64', '_root_.Perennial.reflect.Value', '_root_.Perennial.reflect.Kind.ty',
                                 '_root_.Perennial.reflect.Value.ty', 9),
-            'currentQueryParser': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)']},
+            'currentQueryParser': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)'],
+            'defaultMarshaler': ['try wp_auto']},
     imports=['Perennial.Proof.reflect.Link']), ['ErrNotMatch', 'ErrInvalidPattern'])
+
+# (real start-up, 2026-12-24) compress/flate, whose `NewReader` websocket's `flateReaderPool` names
+SPECIAL['compress.flate'] = newvars_cfg(dict(
+    doc=_START_DOC + """: `levels` and
+`codegenOrder` (slice literals), the array literals of its code tables, `errWriterClosed`, and three `sync.OnceValue`s
+of functions that are not called.""",
+    before={'levels': slice_lit_steps('lv'), 'codegenOrder': slice_lit_steps('cg'),
+            'huffOffset': FLIT_STEPS + ['wp_apply _root_.Perennial.sync.wp_OnceValue as %ho -', 'try wp_auto'],
+            'fixedLiteralEncoding': ['try wp_auto', 'wp_apply _root_.Perennial.sync.wp_OnceValue as %fl -', 'try wp_auto'],
+            'fixedOffsetEncoding': ['try wp_auto', 'wp_apply _root_.Perennial.sync.wp_OnceValue as %fo -', 'try wp_auto']},
+    rec_depth=100000, heavy=True), ['errWriterClosed'])
+SPECIAL['compress.flate']['alloc_types'] = _ALLOC_ANY
+# (real start-up, 2026-12-24) the packages `runtime`'s `defaultMarshaler` needs: protojson's options' types
+_PB = 'google_golang_org.protobuf'
+SPECIAL[f'{_PB}.internal.errors'] = newvars_cfg(dict(
+    doc=_START_DOC + """: `Error = errors.New("protobuf error")`.
+`prefix` (`errors.go:26`) is a goose `[[skip]]`."""), ['Error'])
+SPECIAL[f'{_PB}.reflect.protoregistry'] = dict(
+    doc=_START_DOC + """: the string `conflictPolicy`, the
+function value `ignoreConflict` (built, not called), the two empty registries `GlobalFiles` and `GlobalTypes`, and
+`NotFound = errors.New("not found")` of protobuf's `internal/errors`, whose real code is proved.""",
+    alloc_types=_ALLOC_ANY,
+    before={'ignoreConflict': ['try wp_auto'],
+            'NotFound': ['try wp_auto',
+                         f'wp_apply (EtcdGrove.pberrors.New.wp_proof EtcdGrove.pberrors.format.wp_proof '
+                         'go!"not found" [.lit go!"not found"] (by fmt_encode) (by fmt_fits) (by fmt_noquote)) as %xnf -',
+                         'try wp_auto']},
+    imports=[f'Proof.{_PB}.internal.errors.New', f'Proof.{_PB}.internal.errors.format'])
+SPECIAL[f'{_PB}.encoding.protojson'] = newvars_cfg(dict(
+    doc=_START_DOC + """: two `fmt.Errorf`s of
+constant texts. `typeFieldDesc` (`encode.go:179`) is a goose `[[skip]]`."""),
+    ['errEmptyObject', 'errMissingType'], errorf={'errEmptyObject': 'empty object',
+                                                  'errMissingType': 'missing "@type" field'})
 
 
 def part_raw(k, base, ext=None):

@@ -254,7 +254,7 @@ theorem wal.Open.wp_filesLent
     {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ∗ Wt o ∗
         ∃ x : Option WalDur, ⌜∃ d : WalDur, x = some d ∧ P d⌝ ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.r) 1) ∨
+        ((⌜err ≠ GoInterface.nil⌝ ∗ errReadable err ∗ WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.r) 1) ∨
          (⌜err = GoInterface.nil⌝ ∗ ⌜x ≠ none⌝ ∗ WalFs.walOpeningF w a.dir s iw ∗
            Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -294,7 +294,8 @@ theorem wal.WAL.ReadAll.wp_filesLent
         RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ Wt o ∗
         ∃ d : WalDur, ⌜P d⌝ ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err) ∨
+        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err ∗
+          errReadable err) ∨
          (⌜err = GoInterface.nil⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
           ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ walSrvP.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
           walEntsIn walSrvP esL σ.ents ∗ mdp ↦*□ d.metadata ∗
@@ -351,7 +352,8 @@ theorem wal.WAL.ReadAll.wp_filesLentT
         RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ Wt o ∗
         ∃ d : WalDur, ⌜P d⌝ ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err) ∨
+        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err ∗
+          errReadable err) ∨
          (⌜err = GoInterface.nil⌝ ∗ ⌜Pt⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
           ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ walSrvP.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
           walEntsIn walSrvP esL σ.ents ∗ mdp ↦*□ d.metadata ∗

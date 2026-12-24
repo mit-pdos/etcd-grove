@@ -16,6 +16,7 @@ public import SpecPlan.Spec.PkgInit.net.http.httptrace
 public import SpecPlan.Spec.PkgInit.net.url
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.time.Base
+public import SpecPlan.Spec.PkgInit.compress.flate
 public import Perennial.Proof.sync.Base
 public import SpecPlan.Spec.PkgInit.bufio
 public import Perennial.Proof.encoding.binary.Base

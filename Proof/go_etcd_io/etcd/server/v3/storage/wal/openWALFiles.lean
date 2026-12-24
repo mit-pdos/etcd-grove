@@ -5,6 +5,9 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/openWALFiles.lean` (W5 
 -/
 module
 
+public import Spec.fmt.ErrorfWraps
+public import Proof.errors.OsErr
+public import Proof.errors.ErrReadable
 public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.closeAll
@@ -39,14 +42,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
+/-- `spec`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
     [os.Assumptions] [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
     (wp_TryLock : go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.spec (GF := GF) (hG := hG))
     (wp_NewFileReader : go_etcd_io.etcd.client.pkg.v3.fileutil.NewFileReader.spec (GF := GF) (hG := hG))
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_closeAll : go_etcd_io.etcd.server.v3.storage.wal.closeAll.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
-    (wp_ErrorfT : fmt.ErrorfErrsTerm.spec (GF := GF) (hG := hG))
+    (wp_ErrorfT : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG) := by
   intro lg d sl names dqs k write is R j dq qc N dqn h hk0 hkl hlen hdf hnames
@@ -225,13 +228,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         isplitr
         · ipureintro; rfl
         iintro %asl ⟨Hasl, -⟩
-        wp_apply wp_ErrorfT _ _ [interface.mkOk go.string #(child d b), interface.ok e] [e] ?wf ?ww $$ [Hasl] as %e1 ⟨#He1, #He1t⟩
+        wp_apply wp_ErrorfT _ _ [interface.mkOk go.string #(child d b), interface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
         case wf => errargs_wf
-        case ww => wraps_le1
+        case ww => wraps_err
         · iframe
-          iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => iprop(errOk (GF := GF) e ∗
-            errTreeTerm (GoInterface.ok e)))).2
-          iframe Hok Hterm
+          iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+          iexact Hok
         (try wp_auto)
         wp_for_post
         (try wp_auto)
@@ -246,11 +248,18 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         · ipureintro; rfl
         isplitl []
         · iexact He1
-        iright
         ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
         · iPkgInit
         isplitl []
-        · iapply (errIsTerm_of_tree (GoInterface.ok e1)) $$ Herrs He1t
+        · iapply errReadable_wrapsTo e1 _; iframe HwE He1
+          ihave #Hsysp : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+          · iPkgInit
+          ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsysp
+          iapply (errnoPathErr_osErr errReadable _ ee hee) $$ Hsys Hep
+        iright
+        isplitl []
+        · iapply (errIsTerm_of_tree (GoInterface.ok e1)) $$ Herrs
+          iapply errTreeTerm_wrapsTo e1 _; iframe HwE Hterm
         ipureintro
         exact ⟨b, List.mem_of_getElem? hb, hfw⟩
     · (try wp_auto)
@@ -266,7 +275,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         isplitl []; · iexact Hsi
         iframe
       iunfold fileutil.lockPost at Hpost
-      icases Hpost with ⟨%x, (⟨%he, ⟨Hp, Hn, Hperm⟩, %f, %fd, %i', %lk0, %hc, #Hlf, Hf, Ho, Hfd, Hlk0, #Hkind⟩ | ⟨%he, %b', ⟨Hp, Hn, Hperm⟩⟩)⟩
+      icases Hpost with ⟨%x, (⟨%he, ⟨Hp, Hn, Hperm⟩, %f, %fd, %i', %lk0, %hc, #Hlf, Hf, Ho, Hfd, Hlk0, #Hkind⟩ | ⟨%he, #Hrd, %b', ⟨Hp, Hn, Hperm⟩⟩)⟩
       · subst he
         obtain ⟨hfd0, hii⟩ := hc
         rw [hii]
@@ -354,8 +363,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         isplitr
         · ipureintro; rfl
         iintro %asl ⟨Hasl, -⟩
-        wp_apply wp_Errorf _ _ [interface.ok e] [e] ?wf $$ [Hasl] as %e1 #He1
+        wp_apply wp_ErrorfT _ _ [interface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
         case wf => errargs_wf
+        case ww => wraps_err
         · iframe
           iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
           iexact Hok
@@ -373,6 +383,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         · ipureintro; rfl
         isplitl []
         · iexact He1
+        isplitl []
+        · iapply errReadable_wrapsTo e1 _; iframe HwE He1 Hrd
         ileft; ipureintro; rfl
   · have hjn : sint.nat jj = ns.length := by
       have : ¬ sint.Z jj < sint.Z (sl.len - k) := by

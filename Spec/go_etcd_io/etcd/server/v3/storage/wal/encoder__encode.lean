@@ -50,7 +50,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec : Prop :=
               ys ++ pend' = pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗
               W (out ++ ys)) ∨
            (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-              a ++ b <+: pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗
+              a ++ b <+: pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗ errReadable err ∗
               B (out ++ a) b)) }}
 
 end spec

@@ -14,6 +14,7 @@ public import Code.net.http.httptrace
 public import Code.net.url
 public import Perennial.Code.strings
 public import Perennial.Code.time
+public import Code.compress.flate
 public import Perennial.Code.sync
 public import Code.bufio
 public import Perennial.Code.encoding.binary
@@ -180,8 +181,6 @@ noncomputable def proxy_socks5.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] proxy_socks5.ty
 
-opaque flateWriteWrapper.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque minCompressionLevel [GooseExts] [GoGlobalContext] : val
 
 opaque maxCompressionLevel [GooseExts] [GoGlobalContext] : val
@@ -298,6 +297,9 @@ noncomputable def nilDialer [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def flateWriterPools [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/gorilla/websocket.flateWriterPools"
+
+noncomputable def flateReaderPool [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/gorilla/websocket.flateReaderPool"
 
 noncomputable def ErrCloseSent [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/gorilla/websocket.ErrCloseSent"
@@ -640,20 +642,8 @@ noncomputable def proxy_RegisterDialerType.impl [GooseExts] [GoGlobalContext] : 
   (Val #())))))))
   (Val #()))))
 
-/-- The package variables goose does not translate (the `skip` entries of the package's
-goose config): no Lean name, allocation or initialization step, so no translated code names
-them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
-panic, and has no effect beyond the variable), for the reason given.
-
-- `flateReaderPool` (`var flateReaderPool = sync.Pool{New: func() interface{} { return flate.NewReader(nil) }}`): `sync.Pool{New: func() interface{} { return flate.NewReader(nil) }}` (compression.go:23): a literal holding a function,
-which is built and not called. It cannot panic and has no effect beyond the variable. Not translated since the
-function names `compress/flate`, which is not translated.
--/
-noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"github.com/gorilla/websocket.flateReaderPool", "`sync.Pool{New: func() interface{} { return flate.NewReader(nil) }}` (compression.go:23): a literal holding a function,\nwhich is built and not called. It cannot panic and has no effect beyond the variable. Not translated since the\nfunction names `compress/flate`, which is not translated.", "var flateReaderPool = sync.Pool{New: func() interface{} { return flate.NewReader(nil) }}"⟩]
-
 noncomputable instance info' : PkgInfo pkg_id.github_com.gorilla.websocket where
-  pkgImportedPkgs := [pkg_id.bytes, pkg_id.context, pkg_id.crypto.tls, pkg_id.errors, pkg_id.fmt, pkg_id.io, pkg_id.io.ioutil, pkg_id.net, pkg_id.net.http, pkg_id.net.http.httptrace, pkg_id.net.url, pkg_id.strings, pkg_id.time, pkg_id.sync, pkg_id.bufio, pkg_id.encoding.binary, pkg_id.math.rand, pkg_id.strconv, pkg_id.unicode.utf8, pkg_id.encoding.json, pkg_id.«unsafe», pkg_id.encoding.base64, pkg_id.crypto.rand, pkg_id.crypto.sha1, pkg_id.os]
+  pkgImportedPkgs := [pkg_id.bytes, pkg_id.context, pkg_id.crypto.tls, pkg_id.errors, pkg_id.fmt, pkg_id.io, pkg_id.io.ioutil, pkg_id.net, pkg_id.net.http, pkg_id.net.http.httptrace, pkg_id.net.url, pkg_id.strings, pkg_id.time, pkg_id.compress.flate, pkg_id.sync, pkg_id.bufio, pkg_id.encoding.binary, pkg_id.math.rand, pkg_id.strconv, pkg_id.unicode.utf8, pkg_id.encoding.json, pkg_id.«unsafe», pkg_id.encoding.base64, pkg_id.crypto.rand, pkg_id.crypto.sha1, pkg_id.os]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -661,6 +651,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.gorilla.websocket)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -721,6 +713,19 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral Dialer.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Proxy")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.http.Request.ty)] false [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty), go.error])) (Var "$v0"))), (KeyedElement (some (KeyField go!"HandshakeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad Dialer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Dialer.ty)))) (App (Val (GoInstruction (GlobalVarAddr DefaultDialer))) (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty (go.GoType.InterfaceType [])))) (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.io.Reader.ty))) (Val UntypedNil))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.compress.flate.NewReader []))) (Val #())) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0")))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.sync.Pool.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"New")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.InterfaceType [])])) (Var "$v0")))])))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"websocket: close sent"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
@@ -911,6 +916,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrCloseSent))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.sync.Pool.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr flateReaderPool))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Dialer.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr nilDialer))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Dialer.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr DefaultDialer))) (Val #())) (Var "$r0"))))))))
@@ -947,6 +954,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.compress.flate.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.bufio.initialize') (Val #()))))))
@@ -982,6 +991,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc nilDialer Dialer.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc flateWriterPools (go.GoType.ArrayType 12 _root_.Perennial.sync.Pool.ty))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc flateReaderPool _root_.Perennial.sync.Pool.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc ErrCloseSent go.error)) (Val #()))))))
   (App (Val doExecute)
@@ -1175,22 +1186,50 @@ attribute [instance] truncWriter.TypeAssumptions.type_repr
   truncWriter.TypeAssumptions.method_set
   truncWriter.TypeAssumptions.ptr_method_set
 
-opaque flateWriteWrapper.nonempty_type : NonemptyType.{0}
-def flateWriteWrapper : Type := flateWriteWrapper.nonempty_type.type
-instance flateWriteWrapper.nonempty : Nonempty flateWriteWrapper := flateWriteWrapper.nonempty_type.property
-opaque flateWriteWrapper.zero_val : ZeroVal flateWriteWrapper := ⟨Classical.ofNonempty⟩
-attribute [instance] flateWriteWrapper.zero_val
+structure flateWriteWrapper [GooseExts] where
+  mk ::
+  fw' : Loc
+  tw' : Loc
+  p' : Loc
+
+noncomputable instance flateWriteWrapper.zero_val [GooseExts] : ZeroVal flateWriteWrapper :=
+  ⟨flateWriteWrapper.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def flateWriteWrapper.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"fw" (go.GoType.PointerType _root_.Perennial.compress.flate.Writer.ty)),
+(go.field_decl.FieldDecl go!"tw" (go.GoType.PointerType truncWriter.ty)),
+(go.field_decl.FieldDecl go!"p" (go.GoType.PointerType _root_.Perennial.sync.Pool.ty))]
+
+@[irreducible] noncomputable def flateWriteWrapper.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  flateWriteWrapper.fieldsUnsealed
+
+noncomputable instance equals_unfold_flateWriteWrapper [GooseExts] [GoGlobalContext] :
+    EqualsUnfold flateWriteWrapper.fields flateWriteWrapper.fieldsUnsealed :=
+  ⟨by unfold flateWriteWrapper.fields; rfl⟩
+
+@[reducible] noncomputable def flateWriteWrapper.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType flateWriteWrapper.fields)
 
 class flateWriteWrapper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying flateWriteWrapper.underlying flateWriteWrapper
   underlying : go.UnderlyingDirectedEq flateWriteWrapper.ty flateWriteWrapper.underlying
-  isUnderlying : go.IsUnderlying flateWriteWrapper.underlying flateWriteWrapper.underlying
+  get_fw : ∀ (x : flateWriteWrapper), go.IsGoStepPureDetTagged under (StructFieldGet flateWriteWrapper.underlying go!"fw") #x (Val #(x.fw'))
+  set_fw : ∀ (x : flateWriteWrapper) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet flateWriteWrapper.underlying go!"fw") (PairV #x #y) (Val #(({ x with fw' := y } : flateWriteWrapper)))
+  get_tw : ∀ (x : flateWriteWrapper), go.IsGoStepPureDetTagged under (StructFieldGet flateWriteWrapper.underlying go!"tw") #x (Val #(x.tw'))
+  set_tw : ∀ (x : flateWriteWrapper) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet flateWriteWrapper.underlying go!"tw") (PairV #x #y) (Val #(({ x with tw' := y } : flateWriteWrapper)))
+  get_p : ∀ (x : flateWriteWrapper), go.IsGoStepPureDetTagged under (StructFieldGet flateWriteWrapper.underlying go!"p") #x (Val #(x.p'))
+  set_p : ∀ (x : flateWriteWrapper) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet flateWriteWrapper.underlying go!"p") (PairV #x #y) (Val #(({ x with p' := y } : flateWriteWrapper)))
   method_set : go.MethodSetIs flateWriteWrapper.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType flateWriteWrapper.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
 
 attribute [instance] flateWriteWrapper.TypeAssumptions.type_repr
   flateWriteWrapper.TypeAssumptions.underlying
-  flateWriteWrapper.TypeAssumptions.isUnderlying
+  flateWriteWrapper.TypeAssumptions.get_fw
+  flateWriteWrapper.TypeAssumptions.set_fw
+  flateWriteWrapper.TypeAssumptions.get_tw
+  flateWriteWrapper.TypeAssumptions.set_tw
+  flateWriteWrapper.TypeAssumptions.get_p
+  flateWriteWrapper.TypeAssumptions.set_p
   flateWriteWrapper.TypeAssumptions.method_set
   flateWriteWrapper.TypeAssumptions.ptr_method_set
 
@@ -2393,6 +2432,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_flate_Assumption : _root_.Perennial.compress.flate.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_bufio_Assumption : _root_.Perennial.bufio.Assumptions
   import_binary_Assumption : _root_.Perennial.encoding.binary.Assumptions
@@ -2448,6 +2488,7 @@ attribute [instance] Assumptions.Dialer_instance
   Assumptions.import_url_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_flate_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_bufio_Assumption
   Assumptions.import_binary_Assumption

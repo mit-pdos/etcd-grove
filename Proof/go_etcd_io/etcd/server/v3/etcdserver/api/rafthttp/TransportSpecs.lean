@@ -32,9 +32,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
 set_option maxRecDepth 8000 in
-theorem rafthttp.Transport.Start_ok
-    (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+/-- `rafthttp.Transport.Start_ok` for any predicate of the error (p2-su-err). -/
+theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
     (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG))
@@ -43,15 +44,15 @@ theorem rafthttp.Transport.Start_ok
     (hSS : rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG))
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
-    rafthttp.Transport.Start.spec (GF := GF) (hG := hG) := by
+    rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG) := by
   intro γn t tv R γd Rm sd uvs L
   wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩
-  wp_apply (rafthttp.Transport.Start_full hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L)
+  wp_apply (rafthttp.Transport.Start_fullErr Er hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L)
     $$ [Ht Hlsf HRL] as %err Hres
   · iframe; iframe #; ipureintro; exact Hpre
   iapply HΦ
-  icases Hres with (%He | ⟨%He, %c, %Hc, Hl, Htoks⟩)
-  · ileft; ipureintro; exact He
+  icases Hres with (He | ⟨%He, %c, %Hc, Hl, Htoks⟩)
+  · ileft; iexact He
   iright
   isplitr
   · ipureintro; exact He
@@ -69,6 +70,20 @@ theorem rafthttp.Transport.Start_ok
   ihave ⟨#Hn, -⟩ := trFrozen_net hSend hPeerStop hRemoteStop hSS hAS hAP γn t c rs $$ [Hpkg Hf]
   · iframe #
   iexact Hn
+
+theorem rafthttp.Transport.Start_ok
+    (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+    (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
+    (hEvery : rate.Every.spec (GF := GF) (hG := hG))
+    (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := hG))
+    (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
+    (hRemoteStop : rafthttp.remote.stop.spec (GF := GF) (hG := hG))
+    (hSS : rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG))
+    (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
+    (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
+    rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.Start_okErr errNe hNSRT hNRT hNewProber hEvery hSend hPeerStop hRemoteStop hSS hAS hAP
 
 theorem rafthttp.Transport.AddPeer_ok
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))

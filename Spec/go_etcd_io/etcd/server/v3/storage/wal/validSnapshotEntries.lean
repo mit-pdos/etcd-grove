@@ -17,6 +17,7 @@ Lean-first; proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/validSnapshot
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VsePin
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VseTorn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
@@ -69,6 +70,24 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinned (Mr
             ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ os : WalHist, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗
               walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))) }}
 
+/-- `specPinned`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinnedRd (Mr : WalMarshal) : Prop :=
+  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir : GoString) (qd : Qp) (d : WalDur) (lay : WalLay)
+    (X : List GoString) (hj : NamesH),
+  VsePinOk walCodec Mr jr d lay X hj → PathFits dir →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R dir (DFrac.own qd) lay.j ∗ osCallPerm (callKey R dir) 1 ∗
+      ([∗list] g ∈ lay.segs, segRes g) ∗ osNames lay.j (.except X) (DFrac.own (1 : Qp).half) hj }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries)) (Val #lg)) (Val #dir))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      osPathS R dir (DFrac.own qd) lay.j ∗ osCallPerm (callKey R dir) 1 ∗
+      ([∗list] g ∈ lay.segs, segRes g) ∗ osNames lay.j (.except X) (DFrac.own (1 : Qp).half) hj ∗
+      ((errReadable err ∗ wal.vseErrIs err) ∨
+       (⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
+          (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+            ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ os : WalHist, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗
+              walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))) }}
+
 /-- See the file header. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsent : Prop :=
   ∀ (lg : Loc) (R : Roots) (r nm : GoString) (j : Ino) (qp : Qp) (N : NameSet) (h : NamesH),
@@ -81,6 +100,19 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsent : P
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
       osPathS R r (DFrac.own qp) j ∗ osCallPerm (callKey R r) 1 ∗ osNames j N (DFrac.own (1 : Qp).half) h ∗
       ⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err }}
+
+/-- `specAbsent`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsentRd : Prop :=
+  ∀ (lg : Loc) (R : Roots) (r nm : GoString) (j : Ino) (qp : Qp) (N : NameSet) (h : NamesH),
+  NameOk nm → N.Mem nm → h.cur !! nm = none →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osPathS R r (DFrac.own qp) j ∗ osCallPerm (callKey R r) 1 ∗
+      osNames j N (DFrac.own (1 : Qp).half) h }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries)) (Val #lg))
+      (Val #(child r nm)))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      osPathS R r (DFrac.own qp) j ∗ osCallPerm (callKey R r) 1 ∗ osNames j N (DFrac.own (1 : Qp).half) h ∗
+      errReadable err ∗ wal.vseErrIs err }}
 
 end spec
 

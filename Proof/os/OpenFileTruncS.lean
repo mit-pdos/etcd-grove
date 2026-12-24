@@ -8,6 +8,7 @@ the file and returned `EINTR`, the retry truncates it (`wp_osOpenTruncS`, with t
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.os.OpenFileTruncLemmas
 public import Spec.os.OpenFileS
 public import Spec.os.OpenFileTruncS
@@ -103,7 +104,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -115,7 +116,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
         isplitl []
-        · iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        · iapply (errReadableOrNil_of _) $$ Hok
         ipureintro; exact (hW he0).resolve_left (fun h4 => he4 (by rw [h4]; rfl))
       · obtain ⟨rfl, hfd0⟩ := he
         try wp_auto
@@ -176,7 +177,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -189,7 +190,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
         isplitl []
-        · iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        · iapply (errReadableOrNil_of _) $$ Hok
         ipureintro; exact (hW he0).resolve_left (fun h4 => he4 (by rw [h4]; rfl))
   · obtain ⟨x, sx, i⟩ := xs
     have hi : (h.log x (crEnt j b i sx) (<[b := .file i]> h.cur)).cur !! b = some (.file i) := by
@@ -271,7 +272,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
       try wp_auto
       wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -283,7 +284,7 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
       isplitr
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
       isplitl []
-      · iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+      · iapply (errReadableOrNil_of _) $$ Hok
       ipureintro; exact (hW he0).resolve_left (fun h4 => he4 (by rw [h4]; rfl))
 
 /-- `specCreateTruncS` from `specCreateTruncSnc`: an `osAU` is an `osAUnc`. -/

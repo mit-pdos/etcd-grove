@@ -177,7 +177,11 @@ touch the most existing files. F as soon as d4's `Serve_implOk` change lands. G,
 1. Leave `--listen-metrics-urls` out for a first version? (section 3)
 2. Return from `EtcdMain` when `NOTIFY_SOCKET` is set? It avoids T5.
 
-`--log-level=error` can stay: with T1 the level no longer matters to the proof.
+3. `--log-level=fatal` in place of `error` for a first version? (2026-12-24; replaces the earlier note here that the level does not matter.) At
+   `error`, every `lg.Error` in the server formats and writes its fields, so each of its callers must show that the fields can be encoded
+   (176 call sites in 70 proof files), and raft's `Errorf` formats its arguments. At `fatal`, only `lg.Fatal` writes, just before the process exits;
+   zap returns from `Error` and `Errorf` before formatting, as with the no-op logger. The cost: the theorems then say nothing of a member
+   that logs errors.
 
 ## 8. Finding 5 sized: `NewServer`'s error (nothing changed; needs a ledger entry and a go-ahead)
 
@@ -261,13 +265,31 @@ half is that nothing outside the package sees its effect. The last two rows are 
 | `otel/sdk/resource`, `go.yaml.in/yaml/v2` | `regexp.MustCompile` of constants, lookup tables | the same |
 | `etcdserverpb/gw`, `v3electionpb/gw`, `v3lockpb/gw`, `proto/otlp/collector/trace/v1`'s gateway part | `runtime.MustPattern(NewPattern(constants))` | the same; the patterns are used only by the gateway, off under `Args` |
 | `emptypb`, `fieldmaskpb`, `wrapperspb`, `httpbody`, `errdetails`, `proto/otlp/{common,resource,trace,collector/trace}/v1` | register their descriptors in protobuf's **global** registry | registration panics on a name registered twice. The names are fixed in the binary, so it is the same at every start. No verified code looks these names up |
-| **`net/http/pprof`** | reads `GODEBUG` (`httpmuxgo121`) and adds five handlers to `http.DefaultServeMux` | depends on the environment, but only in the pattern's text (`GET ` prefix or not). A second registration of a pattern would panic; no other package registers these. `embed` serves its own mux, and adds pprof's handlers to it only with `--enable-pprof` |
+| **`net/http/pprof`** | reads `GODEBUG` (`httpmuxgo121`) and adds five handlers to `http.DefaultServeMux` | depends on the environment, but only in the pattern's text (`GET ` prefix or not). A second registration of a pattern would panic; no other package registers these. `embed` serves its own mux, and adds pprof's handlers to it only with `--enable-pprof`. Nothing in the deployments serves `DefaultServeMux`: `notes/axiom-review/default-mux/` |
 | **`grpc/encoding/gzip`** | registers the `gzip` compressor in grpc's **global** table | cannot panic, but it is visible: the real server then accepts a gzip-compressed request, where the model has no such compressor and would refuse it. The deployment's clients never compress. Safer to include this package (its initializer is five lines) than to argue it away |
 
 Recommendation: include `grpc/encoding/gzip`, leave out the other 53.
 
 (Refused by coordinator-E, #102 8028614146: every initializer Goose can translate is translated. What is left out since, for the whole of
 `etcdmain`'s closure, with a reason per item, is `etc/omitted-inits.txt`; `etc/omitted-inits.py --check` compares it with the code.)
+
+(Checked mechanically since, but for two steps: `notes/axiom-review/compressors/`.)
+
+**`grpc/encoding/gzip`, settled by reading (2026-12-24).** In the deployments the compressor is never called in a member running `etcdmain`:
+
+- grpc-go's server looks a compressor up only by a request's `grpc-encoding` header (`server.go`, `processRPC`), and a client sends that header
+  only for a call with `UseCompressor` or a connection with `WithCompressor`. No program of the deployments has either. The one use in their Go
+  closures is the OTLP exporter's own connection, with compression configured.
+- No other process can send it: the network extension's world is closed (`GooseLang/Ext/Net/Impl.lean`, D13: no process outside the deployment
+  dials a node's listener). `curl` or a foreign client is outside every theorem.
+- The registry's names are also sent, as `grpc-accept-encoding`, with every request of a gRPC **client** in the process. A member is a client
+  only through the gateway (`Args` turns it off, `--enable-grpc-gateway=false`), v3 discovery and the `grpc-proxy` command (`Args` asks for
+  neither), so a member sends no such header.
+
+**The Kubernetes client machines are different, today.** `examples/k8s/dist` and `examples/k8s/all` have `encoding/gzip` in their Go closure
+(`storage/etcd3` → `component-base/tracing` → `otlptracegrpc`). Their real requests carry `grpc-accept-encoding: gzip`; the model's carry no such
+header. etcd's server keeps the value in the request's metadata and never reads it (it reads it only in `SetSendCompressor` and
+`ClientSupportedCompressors`, which etcd does not call), so no answer differs. It is an omission of the present Kubernetes theorems, not of `etcdmain`'s start.
 
 ## 11. Finding 8: the environment. The change proposed (not made)
 
@@ -299,3 +321,48 @@ if os.Getenv("ETCD_NAME") != "" { panic("unreachable") }
 
 It is a change to trusted semantics, with no axiom. **Without it**, `EtcdMain` can test each `ETCD_*` name with `os.Getenv`; `verifyEnv`'s own read of
 `os.Environ` then needs nothing, since its only effects are log lines and `Fatal`, which exits.
+
+## 12. Temporary omissions
+
+Variables whose initializers run in etcd's `main` and not in the model, and which are to be translated: the lines of class `temporary` in
+`etc/omitted-inits.txt`, approved by coordinator-E (#102, 8044798399). An entry goes when its lines go (`etc/omitted-inits.py --check` wants an entry for each such line).
+
+- **T1**: `logDropAttrs` (otel's `sdk/trace`, `span.go:305`) is a function that calls `global.Warn`. Translated code can name a function only
+  of a package it imports, and importing `otel/internal/global` runs its initializer. That needs configurations and proofs for: `global` (six
+  variables; four are `atomic.Value`s filled by functions of the package, and `globalLogger` calls `stdr.New`), `stdr.New` with
+  `logr.New` and `funcr`'s formatter, `otel/log`, `otel/internal/errorhandler`, `auto/sdk` (five variables, two of them functions called).
+- **T2**: `acceptHeader`, `contentTypeHeader` (grpc-gateway's `runtime`, `marshaler_registry.go:17-18`) are `http.CanonicalHeaderKey` of a
+  constant. The function is `return textproto.CanonicalMIMEHeaderKey(s)`, which is translated and proved. Giving it a body adds a field to
+  net/http's `Assumptions`, so the fingerprint of every axiom stated over that class moves (38 of the main trust base, measured 2026-12-24). The patch and the rows are
+  prepared, for the next time those axioms are reviewed. A Go model of the two variables would leave the class alone, but goose's `[model]`
+  tables do not reach packages in Go's module cache, and an assembled module model would copy the whole `runtime` package.
+- **T3**: `typeFieldDesc` (protojson, `encode.go:179`) sets four fields of a new `filedesc.Field`. It needs protobuf's `internal/filedesc`
+  imported, whose initializer has 19 variables and an `init` that decodes the editions' defaults.
+- **T4**: `prefix` (protobuf's `internal/errors`, `errors.go:26`) picks one of two constants by `detrand.Bool()`. It needs `internal/detrand`,
+  whose variable `randSeed` hashes the running binary, read through `os`.
+
+## 13. Coming changes of the workload text (coordinator, 2026-12-24)
+
+Two branches of d4's land before this work and touch the start path (#102, comments 8039758331 and 8040956494). The Go text is
+the coordinator's, and is posted for approval again when they are on lean.
+
+- **Quota**: `server.Config` gets a quota (`--quota-backend-bytes`; 0 is etcd's default; at most 8 GiB), so `Args` must pass the flag. In
+  Lean (branch `p2-su-args/2026-12-24`), one more setting is:
+  - `etcdmain/Defs.lean`: a constructor `quota` of `MainArg`, with its name, text and effect, as `catchUp` has; `ArgLaws.lean`: its case.
+    The flag is already registered there (`embed/FlagDefs.lean`, an `Int64Var`); see below for its value's `Set`;
+  - `dist/server/MainArgs.lean`: an element of `mainArgs`, best in the unconditional first part (passed always, 0 included): a condition in the
+    list doubles the cases of `parsedCfg_mainArgs` and `applyArgs_mainArgs`. One more alternative in `mainArgs_ok`;
+  - `embedCfg`: its `QuotaBackendBytes'`.
+  - **To prove**: that `int64Value.Set` reads back `strconv.FormatInt`'s text (today's integer flags of `Args` are `uint64`s and `int`s).
+- **Graceful stop**: `StopAfter`, a field of the deployment. etcd's main stops only on a signal, so on the `EtcdMain` path nothing can honour it without
+  the decision on signals (section 3). Two defined choices until then: the path ignores `StopAfter` (the member keeps running, or crashes), or a member with
+  `StopAfter` set always takes `MainLogger`. The first keeps both paths covered for every deployment, and is preferable if nothing waits for the
+  member to stop; that is to be checked in d4's text once it is on lean.
+
+## 14. Open obligation: rafthttp's timeouts under the axioms
+
+Coordinator-E, #102 comment 8041764471, a hard condition. Ten axioms (six functions) receive `startCell` of `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`, and are approved
+for today's programs, where a call-graph check finds no load and there is no store. etcd's main keeps the variables' addresses in flag values. **Before any
+top-level theorem runs etcd's main over these axioms**, settle mechanically the load (`durationValue.String` through `fmt`) and the store
+(`durationValue.Set`): show that none of the six functions can format or set main's flag values, or give those values a `startCell` discipline of their own.
+The packet that first proves `etcdmain.Main` over the axioms (piece "etcdmain") carries it. Details: `notes/axiom-review/rafthttp-timeouts/`.

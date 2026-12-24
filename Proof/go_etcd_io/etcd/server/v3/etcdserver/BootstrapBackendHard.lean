@@ -21,6 +21,7 @@ Proof tier: proves `recoverSnapshot.wp_proofHard` (at either `beExist`), `bootst
 `bootstrapBackend.wp_proofHardPre` over their callees' specs. -/
 module
 
+public import Spec.errors.ErrOf
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackendPlain
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTorn
@@ -918,20 +919,61 @@ private theorem hard_wp_ci_get
     · simp only [h0, ↓reduceIte]
       iintro Hown Hrt Hsl; iapply HΦ; iframe Hown Hrt Hsl
 
-set_option maxHeartbeats 1600000 in
-/-- Skip-only proof of `recoverSnapshot` (at either `beExist`; `false` at `m0.1 = 0`) and `ValidSnapshotEntries` returns newest pair `(0, 0)`
-(or errors). -/
-private theorem recoverSnapshot.wp_proofHard
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (WPre WPost : IProp GF)
-    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hVSE : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
-      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
-        (Val #cfg.DedicatedWALDir'))
+/-- **`wal.ValidSnapshotEntries(lg, dir)` at a WAL whose newest valid snapshot is the empty one** (`(0, 0)`): the triple the
+torn first start's proofs take, with `Er` of the error (`Spec/errors/ErrOf.lean`; p2-su-err, 2026-12-24). -/
+abbrev vseZeroErr (Er : GoInterface → IProp GF) (lg : Loc) (dir : GoString) (WPre WPost : IProp GF) : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗ WPre }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        WPost ∗ (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+          ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}
+
+/-- At `errNe`: from the triple of `err ≠ nil`. -/
+theorem vseZeroErr_errNe {lg : Loc} {dir : GoString} {WPre WPost : IProp GF}
+    (h : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗ WPre }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
         WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
           ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
-            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }})
+            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) :
+    vseZeroErr errNe lg dir WPre WPost := by
+  iintro %Φ Hpre HΦ
+  wp_apply h $$ Hpre as %sl %err ⟨H1, Hr⟩
+  iapply HΦ
+  iframe H1
+  cases err with
+  | ok ei => ileft; ipureintro; intro h; cases h
+  | nil =>
+    icases Hr with (%h | H)
+    · exact absurd rfl h
+    · iright; iframe H; ipureintro; rfl
+
+/-- From `errNe`, the triple of `err ≠ nil`. -/
+theorem vseZero_of_err {lg : Loc} {dir : GoString} {WPre WPost : IProp GF}
+    (h : vseZeroErr errNe lg dir WPre WPost) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗ WPre }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
+          ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }} := by
+  iintro %Φ Hpre HΦ
+  wp_apply h $$ Hpre as %sl %err ⟨H1, Hr⟩
+  iapply HΦ
+  iframe H1
+  icases Hr with (H | ⟨-, H⟩)
+  · ileft; iexact H
+  · iright; iexact H
+
+set_option maxHeartbeats 1600000 in
+/-- Skip-only proof of `recoverSnapshot` (at either `beExist`; `false` at `m0.1 = 0`) and `ValidSnapshotEntries` returns newest pair `(0, 0)`
+(or errors). -/
+private theorem recoverSnapshot.wp_proofHard (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre WPost : IProp GF)
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hVSE : vseZeroErr Er cfg.Logger' cfg.DedicatedWALDir' WPre WPost)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
     (hGT : ∀ [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
@@ -961,7 +1003,7 @@ private theorem recoverSnapshot.wp_proofHard
         (Val #hk)) (Val #(ciIface cil)))
     {{ (sn : Loc) (be err : GoInterface), RET (PairV (PairV #sn #be) #err);
         WPost ∗ metaSlot γB P bo ∗
-        (⌜err ≠ GoInterface.nil ∧ be = rsbBe bo⌝ ∨
+        ((Er err ∗ ⌜be = rsbBe bo⌝) ∨
          (⌜err = GoInterface.nil ∧ be = rsbBe bo⌝ ∗
           ∃ co : Option CSC, ownSnapCC sn (DFrac.own 1) ⟨none, some ⟨co, some (W64 0), some (W64 0), []⟩, []⟩)) }} := by
   wp_start as ⟨#Hzlg, HWpre, #Hci, #HciInv, #HhkcInv, #Hmb, Hown, Hrt, Hsl⟩
@@ -991,10 +1033,14 @@ private theorem recoverSnapshot.wp_proofHard
     wp_auto
     iapply HΦ
     iframe HWpost Hsl
-    ileft; ipureintro; exact ⟨nofun, rfl⟩
+    ileft
+    icases Hr with (He | ⟨%h, -⟩)
+    · iframe He; ipureintro; rfl
+    · cases h
   | nil =>
-  icases Hr with (%hne | ⟨%ps, %snaps, #HslS, #Hsn, %hp⟩)
-  · exact absurd rfl hne
+  icases Hr with (He | ⟨-, %ps, %snaps, #HslS, #Hsn, %hp⟩)
+  · ihave %hne := hA.ne _ $$ He
+    exact absurd rfl hne
   obtain ⟨hsne, hsnp⟩ := hp
   ihave %hl : ⌜ps.length = snaps.length⌝ $$ []
   · unfold walSnapsAt; iapply BigSepL2.bigSepL2_length $$ Hsn
@@ -1273,11 +1319,42 @@ abbrev bootstrapBackend.specHard (cfg : go_etcd_io.etcd.server.v3.config.ServerC
             bkl ↦ bk ∗ ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some (W64 0), some (W64 0), []⟩, []⟩) }}
 
 open Classical in
+/-- `specHard` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `specHard` (p2-su-err). -/
+abbrev bootstrapBackend.specHardErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre WPost : IProp GF) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
+    (D0 : Data) (m0 : MetaCI) (Fx : IProp GF)
+    (KB IC : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
+    (Out : Data → IProp GF) (gic gout γt gq : GName)
+    (Qu0 Qc0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
+    cfg.DataDir'.length < 2 ^ 60 → cfg.DedicatedWALDir' ≠ [] →
+    bootCfgOk cfg → storage.dbOpensOk → metaIs D0 m0 →
+    ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+      {{ (b : Bool), RET #b; Fx ∗ ⌜b = true⌝ }}) →
+    let md0 : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt gq rfl (fun _ _ => inferInstance);
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+        WPre ∗ Fx ∗
+        (Fx -∗ £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
+          newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qu0 Qc0 P W Pk md0) ∗
+        □ (∀ (Dl Dn S : Data), ⌜hardEqData (bootP (storage.openLimit cfg)) D0 S m0 ∧
+            hardEqData (bootP (storage.openLimit cfg)) D0 Dn m0⌝ -∗
+            KB Dl Dn -∗ |==> KB (if S = Dn then Dl else Dn) S) }}
+      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        Er err ∨
+        (⌜err = GoInterface.nil⌝ ∗ WPost ∗
+          ∃ (bk : bootstrappedBackend) (co : Option CSC),
+            bkl ↦ bk ∗ ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some (W64 0), some (W64 0), []⟩, []⟩) }}
+
+open Classical in
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 100000 in
-/-- Self-contained proof of `bootstrapBackend(cfg, true)` for a torn/hard-stop first-start WAL with an existing
-backend `D0` at `m0` (`beExist = true`, newest WAL snapshot `(0, 0)`). -/
-theorem bootstrapBackend.wp_proofHard
+/-- `bootstrapBackend.wp_proofHard` for any predicate of the error (p2-su-err). -/
+theorem bootstrapBackend.wp_proofHardErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost : IProp GF)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
@@ -1302,13 +1379,7 @@ theorem bootstrapBackend.wp_proofHard
     (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hRUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hVSE : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
-      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
-        (Val #cfg.DedicatedWALDir'))
-      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-        WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
-          ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
-            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }})
+    (hVSE : vseZeroErr Er cfg.Logger' cfg.DedicatedWALDir' WPre WPost)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
     (hGT : ∀ [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
@@ -1324,11 +1395,11 @@ theorem bootstrapBackend.wp_proofHard
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.specErr Er (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specHard (GF := GF) (hG := hG) cfg WPre WPost := by
+    bootstrapBackend.specHardErr Er (GF := GF) (hG := hG) cfg WPre WPost := by
   intro _ _ _ D0 m0 Fx KB IC _ Out gic gout γt gq Qu0 Qc0 hdd hdne hcfg hdbo hm0 hExH md0
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, HWpre, Hfile, HnewF, #Hcmt⟩
   wp_auto
@@ -1491,13 +1562,14 @@ theorem bootstrapBackend.wp_proofHard
   (try wp_auto)
   ihave #HesPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  wp_apply (recoverSnapshot.wp_proofHard cfg WPre WPost hWALDir hVSE hNSE hGT hGI hClone hMGI hPSize hCSS
+  wp_apply (recoverSnapshot.wp_proofHard Er cfg WPre WPost hWALDir hVSE hNSE hGT hGI hClone hMGI hPSize hCSS
       hU64 hInt hStr hInfo hRSB hSB hCIg b bh cil γci γB P m0 hdd hdne true (fun h => by cases h))
     $$ [$HesPkg $Hzlg $HWpre $HisCI $HciInv $HhkcInv $Hmb $Hown $Hrt $Hsl]
     as %sn %be' %err' ⟨HWpost, Hsl, Hr⟩
   (try wp_auto)
-  icases Hr with (⟨%Herr, %Hbe'⟩ | ⟨⟨%Herr, %Hbe'⟩, %co, Hsn⟩)
+  icases Hr with (⟨He, %Hbe'⟩ | ⟨⟨%Herr, %Hbe'⟩, %co, Hsn⟩)
   · subst Hbe'
+    ihave %Herr := hA.ne _ $$ He
     cases err' with
     | nil => exact absurd rfl Herr
     | ok ei =>
@@ -1517,7 +1589,7 @@ theorem bootstrapBackend.wp_proofHard
     (try wp_auto)
     iapply HΦ
     ileft
-    ipureintro; intro h; cases h
+    iexact He
   · subst Herr Hbe'
     (try wp_auto)
     ihave #HmSz := backend.metricsInv_of_isBackend γB P iprop(True) (hardPk γB P D0 m0) b
@@ -1543,7 +1615,7 @@ theorem bootstrapBackend.wp_proofHard
     cases Hbi
     wp_apply HRTx as %rtv ⟨#Hrtx, -⟩
     wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑bhHkcN) (hardView γB m0) (metaSlot γB P b))
-      $$ [$Hschpkg $Hzlg $Hrtx $Hsl] as %ev Hsl
+      $$ [$Hschpkg $Hzlg $Hrtx $Hsl] as %ev ⟨Hsl, Hev⟩
     · iapply hardView_metaViewOpen γB m0 $$ HhkcInv
     (try wp_auto)
     cases ev with
@@ -1572,7 +1644,7 @@ theorem bootstrapBackend.wp_proofHard
       (try wp_auto)
       iapply HΦ
       ileft
-      ipureintro; intro h; cases h
+      iapply errOrNil_ne Er _ (by simp) $$ Hev
     | nil =>
       (try wp_auto)
       iapply HΦ
@@ -1581,6 +1653,63 @@ theorem bootstrapBackend.wp_proofHard
       iframe HWpost
       iexists _, co
       iframe «$r0» Hsn
+
+open Classical in
+/-- Self-contained proof of `bootstrapBackend(cfg, true)` for a torn/hard-stop first-start WAL with an existing
+backend `D0` at `m0` (`beExist = true`, newest WAL snapshot `(0, 0)`). -/
+theorem bootstrapBackend.wp_proofHard
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre WPost : IProp GF)
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
+    (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hCMB : schema.CreateMetaBucket.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hRUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hVSE : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+        (Val #cfg.DedicatedWALDir'))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
+          ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }})
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hPSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
+    (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
+    (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.specHard (GF := GF) (hG := hG) cfg WPre WPost :=
+  bootstrapBackend.wp_proofHardErr errNe cfg WPre WPost hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hRT hRL hRU hRUR hWALDir (vseZeroErr_errNe hVSE) hNSE hGT hGI hClone hMGI hPSize hCSS hInt hRSB hSize hSIU hHB hI64 hStr (schema.Validate.specErr_errNe hVal) hErr hZE hClose
 
 end proofs
 
@@ -2064,11 +2193,41 @@ abbrev bootstrapBackend.specHardPre (cfg : go_etcd_io.etcd.server.v3.config.Serv
             bkl ↦ bk ∗ ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some (W64 0), some (W64 0), []⟩, []⟩) }}
 
 open Classical in
+/-- `specHardPre` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `specHardPre` (p2-su-err). -/
+abbrev bootstrapBackend.specHardPreErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre WPost : IProp GF) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
+    (D0 : Data) (Fx : IProp GF) (XE : Bool → IProp GF)
+    (KB IC : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
+    (Out : Data → IProp GF) (gic gout γt gq : GName)
+    (Qu0 Qc0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
+    cfg.DataDir'.length < 2 ^ 60 → cfg.DedicatedWALDir' ≠ [] →
+    bootCfgOk cfg → storage.dbOpensOk → bkImage.bkPreImage D0 →
+    ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+      {{ (b : Bool), RET #b; Fx ∗ XE b }}) →
+    let md0 : BModeF HasLC.hasLC GF := .crash KB IC Out gic gout γt gq rfl (fun _ _ => inferInstance);
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+        WPre ∗ Fx ∗
+        (Fx -∗ £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
+          newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qu0 Qc0 P W Pk md0) ∗
+        □ (∀ (Dl Dn S : Data), ⌜bkImage.bkPreImage S ∧ bkImage.bkPreImage Dn⌝ -∗
+            KB Dl Dn -∗ |==> KB (if S = Dn then Dl else Dn) S) }}
+      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        Er err ∨
+        (⌜err = GoInterface.nil⌝ ∗ WPost ∗
+          ∃ (bk : bootstrappedBackend) (co : Option CSC),
+            bkl ↦ bk ∗ ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some (W64 0), some (W64 0), []⟩, []⟩) }}
+
+open Classical in
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 100000 in
-/-- `bootstrapBackend.wp_proofHard`'s walk over the guarded specs at the pre-image gate `bkPreGate` (never released):
-the hook `bkPreHooksOkG`, the commit `bkPreCmtLaw`, the reads `hardMetaBackendG`. -/
-theorem bootstrapBackend.wp_proofHardPre
+/-- `bootstrapBackend.wp_proofHardPre` for any predicate of the error (p2-su-err). -/
+theorem bootstrapBackend.wp_proofHardPreErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost : IProp GF)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
@@ -2091,13 +2250,7 @@ theorem bootstrapBackend.wp_proofHardPre
     (hRU : backend.readTx.RUnlock.specG (GF := GF) (hG := hG))
     (hRUR : backend.readTx.UnsafeRange.specG (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hVSE : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
-      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
-        (Val #cfg.DedicatedWALDir'))
-      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-        WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
-          ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
-            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }})
+    (hVSE : vseZeroErr Er cfg.Logger' cfg.DedicatedWALDir' WPre WPost)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
     (hGT : ∀ [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
@@ -2113,12 +2266,12 @@ theorem bootstrapBackend.wp_proofHardPre
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.specErr Er (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specHardPre (GF := GF) (hG := hG) cfg WPre WPost := by
+    bootstrapBackend.specHardPreErr Er (GF := GF) (hG := hG) cfg WPre WPost := by
   intro _ _ _ D0 Fx XE KB IC _ Out gic gout γt gq Qu0 Qc0 hdd hdne hcfg hdbo hpre hExH md0
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, HWpre, Hfile, HnewF, #Hcmt⟩
   wp_auto
@@ -2256,15 +2409,16 @@ theorem bootstrapBackend.wp_proofHardPre
   wp_apply hInfo
   · iexact Hzlg
   (try wp_auto)
-  wp_apply (recoverSnapshot.wp_proofHard cfg WPre WPost hWALDir hVSE hNSE hGT hGI hClone hMGI hPSize hCSS
+  wp_apply (recoverSnapshot.wp_proofHard Er cfg WPre WPost hWALDir hVSE hNSE hGT hGI hClone hMGI hPSize hCSS
       hU64 hInt hStr hInfo hRSB hSB hCIg b bh cil γci γB P (W64 0, W64 0) hdd hdne beE (fun _ => rfl))
     $$ [$HesPkg $Hzlg $HWpre $HisCI $HciInv $HhkcInv $Hmb $Hown $Hrt $Hsl]
     as %sn %be' %err' ⟨HWpost, Hsl, Hr⟩
   (try wp_auto)
   ihave #Hcr := backend.commitReq_trueG (GF := GF) bkPreGate γB P (bkPrePk γB P) (bkPrePk γB P) iprop(True) b
     (Pr := fun _ => iprop(True)) (Hk := bkPreGate)
-  icases Hr with (⟨%Herr, %Hbe'⟩ | ⟨⟨%Herr, %Hbe'⟩, %co, Hsn⟩)
+  icases Hr with (⟨He, %Hbe'⟩ | ⟨⟨%Herr, %Hbe'⟩, %co, Hsn⟩)
   · subst Hbe'
+    ihave %Herr := hA.ne _ $$ He
     cases err' with
     | nil => exact absurd rfl Herr
     | ok ei =>
@@ -2282,7 +2436,7 @@ theorem bootstrapBackend.wp_proofHardPre
     (try wp_auto)
     iapply HΦ
     ileft
-    ipureintro; intro h; cases h
+    iexact He
   · subst Herr Hbe'
     (try wp_auto)
     cases beE
@@ -2317,7 +2471,7 @@ theorem bootstrapBackend.wp_proofHardPre
     cases Hbi
     wp_apply HRTx as %rtv ⟨#Hrtx, -⟩
     wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑bhHkcN) (hardView γB (W64 0, W64 0)) (metaSlot γB P b))
-      $$ [$Hschpkg $Hzlg $Hrtx $Hsl] as %ev Hsl
+      $$ [$Hschpkg $Hzlg $Hrtx $Hsl] as %ev ⟨Hsl, Hev⟩
     · iapply hardView_metaViewOpen γB (W64 0, W64 0) $$ HhkcInv
     (try wp_auto)
     cases ev with
@@ -2344,7 +2498,7 @@ theorem bootstrapBackend.wp_proofHardPre
       (try wp_auto)
       iapply HΦ
       ileft
-      ipureintro; intro h; cases h
+      iapply errOrNil_ne Er _ (by simp) $$ Hev
     | nil =>
       (try wp_auto)
       iapply HΦ
@@ -2353,6 +2507,62 @@ theorem bootstrapBackend.wp_proofHardPre
       iframe HWpost
       iexists _, co
       iframe «$r0» Hsn
+
+open Classical in
+/-- `bootstrapBackend.wp_proofHard`'s walk over the guarded specs at the pre-image gate `bkPreGate` (never released):
+the hook `bkPreHooksOkG`, the commit `bkPreCmtLaw`, the reads `hardMetaBackendG`. -/
+theorem bootstrapBackend.wp_proofHardPre
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre WPost : IProp GF)
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
+    (hNBH : storage.NewBackendHooks.specG (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.specInG (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.specG (GF := GF) (hG := hG))
+    (hCMB : schema.CreateMetaBucket.specG (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.specG (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hRT : backend.backend.ReadTx.specG (GF := GF) (hG := hG))
+    (hRL : backend.readTx.RLock.specG (GF := GF) (hG := hG))
+    (hRU : backend.readTx.RUnlock.specG (GF := GF) (hG := hG))
+    (hRUR : backend.readTx.UnsafeRange.specG (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hVSE : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+        (Val #cfg.DedicatedWALDir'))
+      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
+          ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }})
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hPSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
+    (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSIU : backend.backend.SizeInUse.specG (GF := GF) (hG := hG))
+    (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.specHardPre (GF := GF) (hG := hG) cfg WPre WPost :=
+  bootstrapBackend.wp_proofHardPreErr errNe cfg WPre WPost hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hID hName hSafe hRT hRL hRU hRUR hWALDir (vseZeroErr_errNe hVSE) hNSE hGT hGI hClone hMGI hPSize hCSS hInt hRSB hSize hSIU hHB hI64 hStr (schema.Validate.specErr_errNe hVal) hErr hZE hClose hSBD
 
 end hardPreProof
 

@@ -13,6 +13,7 @@ in `Proof/os/File__Truncate.lean`. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Proof.os.Base
 public import Spec.fmt.ErrorOk
 
@@ -47,7 +48,7 @@ abbrev os.File.Truncate.spec : Prop :=
       ((⌜err = interface.nil⌝ ∗ os.ftDone d.ino m sz.toNat) ∨
        (⌜err ≠ interface.nil⌝ ∗
          (os.ftDone d.ino m sz.toNat ∨ os.ftUndone d.ino m sz.toNat xs))) ∗
-      fmtErrorOkOrNil err }}
+      errReadableOrNil err }}
 
 end spec
 

@@ -168,7 +168,7 @@ theorem bootstrapSnapshot.wp_proofHeldArm
   -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr Hsd
+  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr ⟨#Hrdt, Hsd⟩
   · iframe Hab Hsd; iframe #
   cases terr with
   | ok ti =>
@@ -374,7 +374,7 @@ theorem bootSnap.restartArm
 theorem bootSnap.lentArm
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.specErr errReadable (GF := GF) (hG := hG))
     (hRemove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
@@ -429,7 +429,7 @@ theorem bootSnap.lentArm
       (.absent jm (path.joinModel [cfg.DataDir', go!"member"]) go!"snap" nl) (DFrac.own qm) 1 (.only [go!"snap"])
       q r hm Ld LdJ Hslen hqr ⟨hsd, bootSnap.nameOk_snap, rfl, hnone, qm, rfl⟩
     simp only [TouchAt.ino, TouchAt.base] at hT1
-    wp_apply hT1 $$ [Hp Hc Hm HLd] as %terr ⟨-, Hp, Hc, %h', Hm, HLd, Hr⟩
+    wp_apply hT1 $$ [Hp Hc Hm HLd] as %terr ⟨#Hrdt, Hp, Hc, %h', Hm, HLd, Hr⟩
     · iframe Hp Hc Hm HLd; iframe #
     icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %hJ, %J, %n, ⟨%hJ1, -, %hn', %hnl', %hJ3, %hJ4⟩, HJ, HLdJ, #Hcm⟩)
     · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
@@ -621,7 +621,7 @@ theorem bootSnap.lentArm
       (1 : Qp).half (1 : Qp).half hs0 (LdJ js0) (fun _ _ => iprop(True)) Hslen (Qp.half_add_half 1)
       (by simp [Fs.NameSet.Mem])
     simp only [TouchAt.ino, TouchAt.base] at hT1
-    wp_apply hT1 $$ [HpJ Hc HJ0 HLdJ0 Htmp] as %terr ⟨-, HpJ, Hc, %h', HJ, HLdJ, -, %hpost, Hcw⟩
+    wp_apply hT1 $$ [HpJ Hc HJ0 HLdJ0 Htmp] as %terr ⟨#Hrdt, HpJ, Hc, %h', HJ, HLdJ, -, %hpost, Hcw⟩
     · iframe HpJ Hc HJ0 HLdJ0 Htmp; iframe #
     obtain ⟨hok, hrest⟩ := hpost
     cases terr with
@@ -809,7 +809,7 @@ theorem bootSnap.lentArm
 theorem bootstrapSnapshot.wp_proof
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.specErr errReadable (GF := GF) (hG := hG))
     (hRemove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
@@ -904,7 +904,7 @@ theorem bootSnap.restartArmPre
   -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr Hsd
+  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr ⟨#Hrdt, Hsd⟩
   · iframe Hab Hsd; iframe #
   cases terr with
   | ok ti =>
@@ -1064,7 +1064,7 @@ theorem bootSnap.restartArmPre
 theorem bootstrapSnapshot.wp_proofPre
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.specErr errReadable (GF := GF) (hG := hG))
     (hRemove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))

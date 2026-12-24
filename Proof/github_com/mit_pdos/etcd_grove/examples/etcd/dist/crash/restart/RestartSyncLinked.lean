@@ -62,7 +62,7 @@ private theorem sync_handle (h : WalH etcdDistGF) (H : WalHist) (m : Nat) (hm : 
     as %err Hpost
   · iframe Hok Hop Hn
     ipureintro; exact Or.inl h.cov
-  icases Hpost with (⟨%he, Hop, #Hsyn⟩ | %he)
+  icases Hpost with (⟨%he, Hop, #Hsyn⟩ | ⟨%he, -⟩)
   · subst err
     iapply HΦ
     isplitl [Hop]

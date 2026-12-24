@@ -6,6 +6,8 @@ The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TryLockFile.lean`:
 -/
 module
 
+public import Proof.errors.ErrReadable
+public import Spec.fmt.ErrorfWraps
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile
 public import Spec.errors.IsErrno
@@ -51,7 +53,7 @@ theorem fileutil.errnoErr_errOk (e : w64) (he : e ≠ 0) :
 theorem fileutil.ofdTryLockFile.wp_proof
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (wp_IsErrno : errors.IsErrno.spec (GF := GF) (hG := hG))
     (path : GoString) (flag : w64) (perm : w32) (P : IProp GF) (X : Type)
     (A : X → Bool → IProp GF) (C : X → Ino → Prop)
@@ -70,6 +72,7 @@ theorem fileutil.ofdTryLockFile.wp_proof
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   ihave #Hdef := fileutil.pkgInit_fact $$ Hpkg
   icases Hdef with ⟨-, ⟨%w, #Hw, %hw⟩, %eL, %xL, %heL, #HeL, #HeLok⟩
+  subst heL
   wp_auto
   unfold fileutil.OpenTriple at hopen
   wp_apply hopen $$ HP as %f %err Hr
@@ -85,13 +88,16 @@ theorem fileutil.ofdTryLockFile.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %sl2 ⟨Hsl2, -⟩
-    wp_apply wp_Errorf _ _ [interface.mkOk go.string #path, GoInterface.ok ie] [ie] ?wf $$ [Hsl2] as %err2 #Herr2
+    unfold errReadableOrNil
+    ihave #Hfe := errReadable_fmtErrorOk _ $$ Herr
+    wp_apply wp_Errorf _ _ [interface.mkOk go.string #path, GoInterface.ok ie] [ie] ie ?wf ?ww (by simp) $$ [Hsl2]
+      as %err2 ⟨#Herr2, #Hw2⟩
     case wf => errargs_wf
+    case ww => wraps_err
     · iframe
       iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
       iapply fileutil.errOk_of_fmtErrorOk
-      unfold fmtErrorOkOrNil
-      iexact Herr
+      iexact Hfe
     iapply HΦ
     isplitl [HA]
     · unfold fileutil.lockPost
@@ -99,6 +105,8 @@ theorem fileutil.ofdTryLockFile.wp_proof
       iright
       isplitr
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+      isplitr
+      · iapply (errReadable_wrapsTo err2 (GoInterface.ok ie)); iframe Hw2 Herr2 Herr
       iexists false
       iexact HA
     iright
@@ -157,6 +165,8 @@ theorem fileutil.ofdTryLockFile.wp_proof
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by rw [hne] at h; cases h), rfl⟩
+        isplitr
+        · iapply (errReadable_errnoErr e he); iexact Hsys
         iexists true
         iexact HA
       iright
@@ -171,10 +181,12 @@ theorem fileutil.ofdTryLockFile.wp_proof
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+        isplitr
+        · iapply (errReadable_errorString_errOk xL); iexact HeLok
         iexists true
         iexact HA
       iright
-      iexists eL
+      iexists _
       iframe HeLok
       ipureintro; rfl
 
@@ -200,6 +212,7 @@ theorem fileutil.flockTryLockFile.wp_proof
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   ihave #Hdef := fileutil.pkgInit_fact $$ Hpkg
   icases Hdef with ⟨-, ⟨%w, #Hw, %hw⟩, %eL, %xL, %heL, #HeL, #HeLok⟩
+  subst heL
   wp_auto
   unfold fileutil.OpenTriple at hopen
   wp_apply hopen $$ HP as %f %err Hr
@@ -218,6 +231,8 @@ theorem fileutil.flockTryLockFile.wp_proof
       iright
       isplitr
       · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+      isplitr
+      · unfold errReadableOrNil; iexact Herr
       iexists false
       iexact HA
     iright
@@ -225,7 +240,8 @@ theorem fileutil.flockTryLockFile.wp_proof
     isplitr
     · ipureintro; rfl
     iapply fileutil.errOk_of_fmtErrorOk
-    unfold fmtErrorOkOrNil
+    unfold errReadableOrNil
+    iapply errReadable_fmtErrorOk
     iexact Herr
   subst he
   wp_auto
@@ -278,6 +294,8 @@ theorem fileutil.flockTryLockFile.wp_proof
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by rw [hne] at h; cases h), rfl⟩
+        isplitr
+        · iapply (errReadable_errnoErr e he); iexact Hsys
         iexists true
         iexact HA
       iright
@@ -292,10 +310,12 @@ theorem fileutil.flockTryLockFile.wp_proof
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+        isplitr
+        · iapply (errReadable_errorString_errOk xL); iexact HeLok
         iexists true
         iexact HA
       iright
-      iexists eL
+      iexists _
       iframe HeLok
       ipureintro; rfl
 
@@ -303,7 +323,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.wp_proof
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_Flock : syscall.Flock.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (wp_IsErrno : errors.IsErrno.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.spec (GF := GF) (hG := hG) := by
   intro path flag perm P X A C hopen hwr

@@ -46092,6 +46092,29 @@ a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in
 **Open.** `HTTP1` is specified only: it needs `bufio.(*Reader).ReadLine` and `http.ParseHTTPVersion` with bodies. `HandleError` and
 `SetReadTimeout` have no spec; `embed` calls neither.
 
+## The kube workload: the counters' sum is a log of numbered requests (2026-12-24 · #102 item 15, branch `d4-kube-proof/2026-12-24`)
+
+`RunKube` (`examples/etcd/dist/client/kube.go`, kind 22) lets four clients increment and delete shared counters with
+client/v3/kubernetes' `OptimisticPut` and `OptimisticDelete`, and checks what `List`, its pages, `Count` and `Get` at a
+revision return against a tally of what the requests did.
+
+* **The invariant is a log of requests, not a relation between the tally and the store.** Each request is numbered when it
+  is made, with the change it would make to the sum. The store logs the numbers of those that take effect; a client records
+  how each of its requests ended (applied, refused, failed). With none in flight, the log has every applied request, no
+  refused one and some of the failed ones, so `up - down - maybeDown <= sum <= up + maybeUp - down` (`Ledger.bounds`,
+  `client/KubeModel.lean`). A failed request that lands later, even during `kubeCheck`, needs no case of its own.
+* **What a read learns is persistent** (`kubeSnap`: lower bounds of the requests and of the log), because a read's callback
+  under the shared KV (`kvPfx_readAuH`) is persistent and cannot open another invariant.
+* **The tally between rounds.** `kubeCheck` reads the tally's fields without its mutex, after `wg.Wait`. Each round has an
+  invariant of its own (`isKubeRound`) with the fields or what was given for them; a step has a quarter of its share, given
+  back through the wait group (`client/KubeJoin.lean`, on `sync.tokJoinLS`), and all four take the fields out. The mutex
+  holds only a token, so no fact of `sync.Mutex`'s implementation is needed.
+* **`kubernetes.Client.Count` has a spec** (`specV`, at an abstract view of the KV, as `Get`'s and `List`'s), proved.
+* **`kvPfx_au1HL`** generalizes `kvPfx_au1H` by a lower bound of the changes that the write's state extends (as
+  `kvPfxP_au1HE`); `kvPfx_au1H` is its case `[]`, the statement unchanged.
+* **The deployment**: `Workload.kube` is of class P (it writes keys, needs no sole writer, grants no lease, has no client
+  machine); its share is mirror's shape at `op/`, with the start's store without key-values. Kind 18 has an empty name
+  in Go (`kindNames`), so `kindKnown` excludes it.
 ## Leasing: the KV premise by transaction shape, and a right to send (2026-12-24 · #102 item 14 (C), branch `zp3-leaseC-right/2026-12-24`)
 
 **Problem.** Leasing's specs took a KV that commits any transaction (`isEtcdTxnKVO`). The deployed KV
@@ -46286,6 +46309,45 @@ cluster meets `isEtcdSTMClient` on a prefix of the shared KV that its caller own
 - **A serializable read** is of a state the KV has been in (`kvPast`), hence of the shared history (`kvPfx_past`, with `kvInv`), at a positive
   revision since the cluster's first log has one (`1 < log0.length`).
 
+## Leasing: a deployed client (2026-12-24 · #102 item 14, branch `zp3-leasedeploy/2026-12-24`)
+
+`etcd_dist_client.isLeasingEtcdClient_of_new` (`examples/etcd/dist/client/LeasingClientLinked.lean`): a client that `New` returned
+for endpoints of an auth-off cluster meets `NewKV`'s premise, over a KV that keeps the ledger (`kmInvR γ (leaseR ℓ)`), with the
+right `ledgerRight ℓ (leasingTxn ℓ.pfx U)`.
+
+* **The client's contract was one no client meets.** `isEtcdKV kv []` returned `kvGetResult`, which has a cell for every key of
+  etcd's state, and took keys-only gets (whose leases etcd clears) and serializable ones. Leasing now asks `isEtcdGetKV` and
+  `isEtcdDoKV`: gets that are exact and linearizable (`OpFull.getServed`), answered with the selected records (`kvGetAnswer`). Its
+  proofs used nothing more. `isEtcdKV` is unchanged for its other users.
+* **Starting a session** needs `Grant` and `KeepAlive`, not a lease client (`sessionStartClient`; `sessionRevokeReady` goes to the
+  session, for `Close`). `NewSession.spec` says so, with no `isCancelCtxCtx`, and `wp_proofStartOps` is now its proof.
+* **`Commit` with a right** (`kmTxnRight γ pfx R`, `isEtcdTxnKVR_of_right`): for each `R t Φ`, the KV's one write update, which gives
+  `Φ` at the state met; or, for a `t` that only reads, a read update. `kmTxnRight_ledger` and `kmTxnRight_reads` are its instances.
+* **Nested transactions** (`TxnServed.lean`): etcd evaluates a nested transaction's comparisons before the whole run, our model at the
+  state it meets. They agree if the nested transaction is the first operation of its list (`opsServed`), which leasing's is.
+
+**What is left.** (1) `hr`: no user's transaction is a single delete of a range. `deleteRangeRPC` sends a keys-only get, and
+`txnRespOwn` says a get's records have their leases, which etcd clears (`issues/etcd-range-keys-only-lease.md`). A contract with
+keys-only results would lift it. (2) `leasingUserOk`: users' transactions name no lease, are not nested, and put no key twice.
+(3) Closing a session needs a revocation permit, which this model does not issue (`etcdRevokeOk`).
+
+## The leasing workload (2026-12-24 · #102 item 14, branch `zp3-leasework/2026-12-24`)
+
+`examples/etcd/dist/client/leasing.go` (`Workload.leasing loops rounds`, kind 21): one leasing KV per client, two clients, each round
+on a key of its own (`ld/<loop>/<round>`): writes through the first, reads through its cache, and a check
+(`leasingCheck`) that panics if a cached answer disagrees with etcd while the lease record is there.
+
+- **The start names no invariant.** The machine gets `locksShare` (the members and the update half of the KV's history), as
+  Locks and Recipes do; `RunLeasing`'s own proof allocates `kmInvR γ (leaseR ℓ)`, the ledger `ℓ` over the workload's keys, finite and
+  known then. So the deployment's class, share and start arm say nothing of leasing's protocol.
+- **One owner per key.** A round owns `lwItem`: the key's holder in the ledger, the first client's token for it, and the
+  second's. The keys of different rounds differ (`ldKey_inj`), so the items are dealt out before the loops fork (`lwItems_deal`).
+- **What the check rests on.** `leaseHolder_quiet`: from the holder's revision to the check's, with the lease record there, nobody else
+  changed the key. A failed write loses the exact token and ends the round.
+- **`loops < 2 ^ 31`** in `RunLeasing.spec`: the wait group's counter. The deployment's `WellFormed` gives it (`wlPure`).
+- **The deployed client is a law** (`leasingClientLaw`, proved in `RunLeasingLinked.lean` from `isLeasingEtcdClient_of_new` and
+  `readTxnKV_of_new`), so `RunLeasing`'s proof imports no linked result.
+
 ## One launch environment: `OsState.environ`, a list; `os.Getenv` and `os.Environ` both read it (2026-12-24 · coordinator-E 8028614146 · branch `p2-su-env/2026-12-24`)
 
 **Supersedes** one choice of "The process environment is the Linux extension's state": `OsState.env : GoString → GoString`,
@@ -46310,25 +46372,3 @@ variable `envs`, whose model (`runtime_envs`) is an arbitrary list: a program th
   a premise on the whole list.
 - **Rejected:** a second, unrelated list for `Environ` with a law tying it to `env` (two states for one fact); `Environ` as one
   operation returning the list (it would put Go's `copyenv` in the trusted step, and allocate).
-
-## Leasing: a deployed client (2026-12-24 · #102 item 14, branch `zp3-leasedeploy/2026-12-24`)
-
-`etcd_dist_client.isLeasingEtcdClient_of_new` (`examples/etcd/dist/client/LeasingClientLinked.lean`): a client that `New` returned
-for endpoints of an auth-off cluster meets `NewKV`'s premise, over a KV that keeps the ledger (`kmInvR γ (leaseR ℓ)`), with the
-right `ledgerRight ℓ (leasingTxn ℓ.pfx U)`.
-
-* **The client's contract was one no client meets.** `isEtcdKV kv []` returned `kvGetResult`, which has a cell for every key of
-  etcd's state, and took keys-only gets (whose leases etcd clears) and serializable ones. Leasing now asks `isEtcdGetKV` and
-  `isEtcdDoKV`: gets that are exact and linearizable (`OpFull.getServed`), answered with the selected records (`kvGetAnswer`). Its
-  proofs used nothing more. `isEtcdKV` is unchanged for its other users.
-* **Starting a session** needs `Grant` and `KeepAlive`, not a lease client (`sessionStartClient`; `sessionRevokeReady` goes to the
-  session, for `Close`). `NewSession.spec` says so, with no `isCancelCtxCtx`, and `wp_proofStartOps` is now its proof.
-* **`Commit` with a right** (`kmTxnRight γ pfx R`, `isEtcdTxnKVR_of_right`): for each `R t Φ`, the KV's one write update, which gives
-  `Φ` at the state met; or, for a `t` that only reads, a read update. `kmTxnRight_ledger` and `kmTxnRight_reads` are its instances.
-* **Nested transactions** (`TxnServed.lean`): etcd evaluates a nested transaction's comparisons before the whole run, our model at the
-  state it meets. They agree if the nested transaction is the first operation of its list (`opsServed`), which leasing's is.
-
-**What is left.** (1) `hr`: no user's transaction is a single delete of a range. `deleteRangeRPC` sends a keys-only get, and
-`txnRespOwn` says a get's records have their leases, which etcd clears (`issues/etcd-range-keys-only-lease.md`). A contract with
-keys-only results would lift it. (2) `leasingUserOk`: users' transactions name no lease, are not nested, and put no key twice.
-(3) Closing a session needs a revocation permit, which this model does not issue (`etcdRevokeOk`).

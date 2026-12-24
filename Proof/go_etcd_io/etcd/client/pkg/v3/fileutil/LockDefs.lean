@@ -18,6 +18,7 @@ Shared definitions of `fileutil`'s lock specs (`LockFile`, and `wal.createNewWAL
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Defs
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import Spec.fmt.ErrorOk
@@ -47,7 +48,7 @@ def fileutil.openPost {X : Type} (A : X → Bool → IProp GF) (C : X → Ino �
     (⌜err = interface.nil⌝ ∗ A x true ∗ ∃ (fd : w64) (i : Ino), ⌜0 ≤ fd.toInt ∧ C x i⌝ ∗
         os.ownFile f fd path (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
         osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-    (⌜err ≠ interface.nil ∧ f = null⌝ ∗ A x false ∗ fmtErrorOkOrNil err))
+    (⌜err ≠ interface.nil ∧ f = null⌝ ∗ A x false ∗ errReadableOrNil err))
 
 /-- See the file header. -/
 def fileutil.OpenTriple {X : Type} (P : IProp GF) (path : GoString) (flag : w64) (perm : w32)
@@ -90,7 +91,7 @@ def fileutil.lockPost {X : Type} (A : X → Bool → IProp GF) (C : X → Ino �
         ⌜0 ≤ fd.toInt ∧ C x i⌝ ∗
         fileutil.lockedFile lf f ∗ os.ownFile f fd path (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
         osFd fd (DFrac.own 1) (fileutil.lkFd k i flag) ∗ osLock k i fd ∗ fileutil.lockKind k) ∨
-    (⌜err ≠ interface.nil ∧ lf = null⌝ ∗ ∃ b : Bool, A x b))
+    (⌜err ≠ interface.nil ∧ lf = null⌝ ∗ errReadable err ∗ ∃ b : Bool, A x b))
 
 /-- `lockPost`, a failed lock witnessed by `W` (wal-fsfix2): on an error after the open succeeded (`b`),
 `W` (`LockFile`'s blocking request: `¬ FsNoErrIno`, the file system can fail on every file). -/
@@ -101,17 +102,18 @@ def fileutil.lockPostW {X : Type} (W : Prop) (A : X → Bool → IProp GF) (C : 
         ⌜0 ≤ fd.toInt ∧ C x i⌝ ∗
         fileutil.lockedFile lf f ∗ os.ownFile f fd path (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
         osFd fd (DFrac.own 1) (fileutil.lkFd k i flag) ∗ osLock k i fd ∗ fileutil.lockKind k) ∨
-    (⌜err ≠ interface.nil ∧ lf = null⌝ ∗ ∃ b : Bool, A x b ∗ ⌜b = true → W⌝))
+    (⌜err ≠ interface.nil ∧ lf = null⌝ ∗ errReadable err ∗ ∃ b : Bool, A x b ∗ ⌜b = true → W⌝))
 
 /-- `lockPostW` without its witness. -/
 theorem fileutil.lockPost_of_W {X : Type} (W : Prop) (A : X → Bool → IProp GF) (C : X → Ino → Prop)
     (path : GoString) (flag : w64) (lf : Loc) (err : GoInterface) :
     fileutil.lockPostW W A C path flag lf err ⊢ fileutil.lockPost A C path flag lf err := by
   unfold fileutil.lockPostW fileutil.lockPost
-  iintro ⟨%x, (⟨%h, HA, Hr⟩ | ⟨%h, %b, HA, -⟩)⟩
+  iintro ⟨%x, (⟨%h, HA, Hr⟩ | ⟨%h, #Hrd, %b, HA, -⟩)⟩
   · iexists x; ileft; iframe; ipureintro; exact h
   · iexists x; iright; isplitr
     · ipureintro; exact h
+    iframe Hrd
     iexists b; iexact HA
 
 /-- What an exclusive lock of an fd just opened leaves: on success, the fd locked (`lkFd`) and the

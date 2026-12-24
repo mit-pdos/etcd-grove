@@ -22,9 +22,9 @@ then by the deployment's class (`class_authOff`):
   `cacheT γc` of the KV state at a change list `γc` it allocates at the boot state's changes `[[]]`,
   `bootSt_cache`; with the cache's pending writes `pendH_alloc`); the client machines'
   `∃ γc, kvNodePreT cacheG (cacheT γc)`;
-- Locks or Recipes share the KV half with health. Only the selected writer gets the right to update it.
+- Locks, Recipes or Leasing share the KV half with health. Only the selected writer gets the right to update it.
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
-  `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`).
+  `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`; the later workloads' prefixes `mi/`, `nm/svc/` and `st/` likewise, `pRes`).
 The workloads' exclusive shares go to the orchestrators by kind (`distribute`: the kinds are distinct,
 `kinds_nodup`); every other workload of a class is a lease workload, whose share is persistent.
 
@@ -536,13 +536,15 @@ theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
 
 /-- **The shared KV's resources at a kind** (class P): putget's `kvPfxShare pg/` (kind 4), durable's
 `kvPfxShare du/` (kind 10), compact's `compactShare` once the cluster's retention is `1` (kind 3), mirror's `mirrorShare`
-(kind 16), naming's `namingShare` (kind 15). -/
+(kind 16), naming's `namingShare` (kind 15), stm's `stmShare` (kind 20), kube's `kubeShare` (kind 22). -/
 def pRes [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) (k : w64) : IProp GF :=
   if k = W64 4 then kvPfxShare (Gg := Gg) putgetPfx eps
   else if k = W64 10 then kvPfxShare (Gg := Gg) durablePfx eps
   else if k = W64 3 then iprop(⌜Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps)
   else if k = W64 16 then mirrorShare (Gg := Gg) eps
+  else if k = W64 22 then kubeShare (Gg := Gg) eps
   else if k = W64 15 then namingShare (Gg := Gg) eps
+  else if k = W64 20 then stmShare (Gg := Gg) eps
   else iprop(True)
 
 theorem pRes_4 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
@@ -561,33 +563,45 @@ theorem pRes_16 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
     pRes (Gg := Gg) eps Γ (W64 16) = mirrorShare (Gg := Gg) eps := by
   unfold pRes; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
 
-theorem pRes_15 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
-    pRes (Gg := Gg) eps Γ (W64 15) = namingShare (Gg := Gg) eps := by
+theorem pRes_22 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
+    pRes (Gg := Gg) eps Γ (W64 22) = kubeShare (Gg := Gg) eps := by
   unfold pRes
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
 
+theorem pRes_15 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
+    pRes (Gg := Gg) eps Γ (W64 15) = namingShare (Gg := Gg) eps := by
+  unfold pRes
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
+
+theorem pRes_20 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
+    pRes (Gg := Gg) eps Γ (W64 20) = stmShare (Gg := Gg) eps := by
+  unfold pRes
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
+
 /-- **The shared KV's start** (class P; §23.4, §26.4): from the KV half at a state with no key-value and no
-change, `kvPfx_allocV` over `pg/`, `du/`, `cw/` (compact's discipline `cwOk`), `mi/` and, with its history, `nm/svc/`
-(naming's `nmChOk`), and the members' facts and the KV invariant for compact and naming: the resources of the kinds
-4, 10, 3, 16, 15 (`pRes`). -/
+change, `kvPfx_allocV` over `pg/`, `du/`, `cw/` (compact's discipline `cwOk`), `mi/`, `st/`, `op/` and, with its history,
+`nm/svc/` (naming's `nmChOk`), and the members' facts and the KV invariant for compact, naming and stm: the resources of
+the kinds 4, 10, 3, 16, 15, 20, 22 (`pRes`). -/
 theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.kvs = []) (hc0 : σ₀.changes = [[]])
-    (hrev : 1 ≤ σ₀.rev) (hnm : nmStart σ₀) (γr : ServerRaftNames) (hauth : Γ.auth = false) (eps : List GoString) :
+    (hrev : 1 ≤ σ₀.rev) (hnm : nmStart σ₀) (hlog0 : 1 < Γ.kv.log0.length) (γr : ServerRaftNames) (hauth : Γ.auth = false) (eps : List GoString) :
     ⊢ membersAt (Gg := Gg) eps Γ -∗ kvInv (GF := GF) γr Γ.kv -∗ etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
       healthRevUpd Γ.kv ∗
-      [∗list] k ∈ [W64 4, W64 10, W64 3, W64 16, W64 15], pRes (Gg := Gg) eps Γ k := by
+      [∗list] k ∈ [W64 4, W64 10, W64 3, W64 16, W64 22, W64 15, W64 20], pRes (Gg := Gg) eps Γ k := by
   iintro #Hm #Hi Hkv
   imod (kvPfx_allocV (GF := GF) Γ.kv σ₀ h0 (fun cs h => by rw [hc0] at h; simpa using h)
-      [go!"pg/", go!"du/", go!"cw/", go!"mi/"] [go!"nm/svc/"] pfxs_apart pfxOk ⊤) $$ Hkv
+      [go!"pg/", go!"du/", go!"cw/", go!"mi/", go!"st/", go!"op/"] [go!"nm/svc/"] pfxs_apart pfxOk ⊤) $$ Hkv
     with ⟨%γh, %γs, %γs', %hl2, #Hlb, H, H'⟩
   obtain ⟨hl, hl'⟩ := hl2
-  rcases γs with _ | ⟨g1, _ | ⟨g2, _ | ⟨g3, _ | ⟨g4, _ | ⟨g5, γs⟩⟩⟩⟩⟩ <;> try (simp at hl; done)
+  rcases γs with _ | ⟨g1, _ | ⟨g2, _ | ⟨g3, _ | ⟨g4, _ | ⟨g7, _ | ⟨g8, _ | ⟨g9, γs⟩⟩⟩⟩⟩⟩⟩ <;> try (simp at hl; done)
   rcases γs' with _ | ⟨g5, _ | ⟨g6, γs'⟩⟩ <;> try (simp at hl'; done)
   simp only [List.zip_cons_cons, List.zip_nil_right]
   icases BigSepL.bigSepL_cons.1 $$ H' with ⟨⟨#H5, G5⟩, -⟩
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H1, G1⟩, H⟩
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H2, G2⟩, H⟩
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H3, G3⟩, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H4, G4⟩, -⟩
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H4, G4⟩, H⟩
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H7, G7⟩, H⟩
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H8, G8⟩, -⟩
   have hok : ∀ p, p ≠ compactPfx → p ≠ nmDir → ∀ c, pfxOk p c := fun p hp hp' c => by
     unfold pfxOk; rw [if_neg hp, if_neg hp']; trivial
   imodintro
@@ -648,6 +662,19 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
       rw [show pfxOk go!"mi/" = fun _ => True from (if_neg (by decide)).trans (if_neg (by decide))]
     · iexact G4
   iapply BigSepL.bigSepL_cons.2
+  isplitl [G8]
+  · rw [pRes_22]
+    iunfold kubeShare
+    iexists Γ, g8, γh, σ₀
+    isplitr
+    · ipureintro; exact ⟨hauth, hrev, h0⟩
+    isplitr
+    · iexact Hm
+    isplitr
+    · iExactEq H8
+      rw [show pfxOk go!"op/" = fun _ => True from (if_neg (by decide)).trans (if_neg (by decide))]
+    · iexact G8
+  iapply BigSepL.bigSepL_cons.2
   isplitl [G5]
   · rw [pRes_15]
     iunfold namingShare
@@ -665,6 +692,21 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
     isplitr
     · iapply (monoListLbOwn_le _ (List.nil_prefix)) $$ Hlb
     · iexact G5
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [G7]
+  · rw [pRes_20]
+    iunfold stmShare
+    iexists Γ, g7, γh, σ₀, γr
+    isplitr
+    · ipureintro; exact ⟨hauth, ⟨hnm.1, hnm.2.1, hrev⟩, hlog0⟩
+    isplitr
+    · iexact Hm
+    isplitr
+    · iexact Hi
+    isplitr
+    · iExactEq H7
+      rw [show pfxOk go!"st/" = fun _ => True from (if_neg (by decide)).trans (if_neg (by decide))]
+    · iexact G7
   iapply BigSepL.bigSepL_nil.2
   iempintro
 
@@ -1062,18 +1104,19 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
           · iexact Hmem
           · iexact Ha
   · -- P: putget, durable and compact share the KV
-    have hps := pfx_start (Gg := Gg) (ρ := ρ0) c.view _ hkvs hch (by omega) hnm ⟨c.γ, [], W64 0⟩ rfl eps
+    have hps := pfx_start (Gg := Gg) (ρ := ρ0) c.view _ hkvs hch (by omega) hnm
+      (by rw [show c.view.kv = c.γk from rfl, hlog]; decide) ⟨c.γ, [], W64 0⟩ rfl eps
     rw [show c.view.kv = c.γk from rfl] at hps
     imod hps $$ Hmem Hkvi Hetcd
       with ⟨#Hru, HP⟩
-    have hP1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 4, W64 10, W64 3, W64 16, W64 15] →
+    have hP1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 4, W64 10, W64 3, W64 16, W64 22, W64 15, W64 20] →
         pRes (Gg := Gg) (ρ := ρ0) eps c.view x.kind ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
       obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hx
       simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hk
-      rw [he, wlShareH_ne (by rcases hk with h | h | h | h | h <;> rw [h] <;> decide)]
-      rcases hk with h | h | h | h | h
+      rw [he, wlShareH_ne (by rcases hk with h | h | h | h | h | h | h <;> rw [h] <;> decide)]
+      rcases hk with h | h | h | h | h | h | h
       · rw [h, pRes_4, wlShare_putget h]
       · rw [h, pRes_10, wlShare_durable h]
       · rw [h, pRes_3, wlShare_compact h]
@@ -1083,21 +1126,25 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         show c.γk.cret = 1
         rw [hcret, cretOf_compact ⟨x, List.mem_of_getElem? hx, h⟩]
       · rw [h, pRes_16, wlShare_mirror h]
+      · rw [h, pRes_22, wlShare_kube h]
       · rw [h, pRes_15, wlShare_naming h]
-    have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3, W64 16, W64 15] →
+      · rw [h, pRes_20, wlShare_stm h]
+    have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3, W64 16, W64 22, W64 15, W64 20] →
         reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hread (ρ := ρ0) k x hx (Or.inl h)
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
+      · exact absurd (by rw [h]; decide) hk
       · exact hmaint (ρ := ρ0) k x hx (Or.inl h)
       · exact hmaint (ρ := ρ0) k x hx (Or.inr h)
       · exact hhealth (ρ := ρ0) k x hx h
+      · exact absurd (by rw [h]; decide) hk
     imodintro
     iexists ρ0
     isplitl []
@@ -1107,14 +1154,14 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
     rw [nodeList_nil hn0]
     isplitl [HP]
     · iapply (distribute (·.kind) (pRes (Gg := Gg) (ρ := ρ0) eps c.view)
-        (reads) d.workloads [W64 4, W64 10, W64 3, W64 16, W64 15] _
+        (reads) d.workloads [W64 4, W64 10, W64 3, W64 16, W64 22, W64 15, W64 20] _
         (by decide) hknd hP1 hP2)
       isplitl []
       · iapply Hreads; iexact Hru
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
 
-  · -- Locks or Recipes updates the KV half. Health observes its revision from the same invariant.
+  · -- Locks, Recipes or Leasing updates the KV half. Health observes its revision from the same invariant.
     imod (kvHalfAt_alloc c.γk _ ⊤) $$ Hetcd with ⟨%γs, #Hhalf, Hstep⟩
     ihave #Hru := healthRevUpd_of_half c.γk γs $$ Hhalf
     have hL1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [writer] →
@@ -1123,11 +1170,13 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       intro k x hx hk
       obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hx
       have h := List.mem_singleton.mp hk
-      rcases hwriter with h13 | h19
+      rcases hwriter with h13 | h19 | h21
       · have h13' := h.trans h13
         rw [he, wlShareH_ne (by rw [h13']; decide), wlShare_locks h13']
       · have h19' := h.trans h19
         rw [he, wlShareH_ne (by rw [h19']; decide), wlShare_recipes h19']
+      · have h21' := h.trans h21
+        rw [he, wlShareH_ne (by rw [h21']; decide), wlShare_leasing h21']
     have hL2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [writer] →
         reads ⊢ startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk

@@ -27,6 +27,83 @@ One entry per defect, newest first, in this format:
   is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
   is empty stays, and the posts are unchanged.
 - **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
+## 2026-12-24: the errors of the WAL and of the snapshot directory can be read (`p2-su-walerr/2026-12-24`)
+
+- **Specs.** The error arms, from the source up. The conjunct added is `errReadable err` (`errReadableOrNil err` where the error may be nil), in
+  place of `errOk`/`fmtErrorOk` where the spec had one:
+  - `os`: `OpenFile.{specCreateS,specCreateSnc,specCreateTruncS,specCreateTruncSnc,specCreateTruncSncN,specCreateTruncSncNW}`, `File.Truncate.spec`.
+  - `io.writerStream` (and its `P`, `PNE` forms): a failed `Write`'s error. `ioutil.PageWriter.{Write,flush,Flush}`.
+  - `fileutil`: `LockFile`/`TryLockFile` (`lockPost`), `Preallocate`, `preallocExtend`, `preallocExtendTrunc`, `preallocFixed`.
+  - `wal`: `Open`, `openAtIndex`, `openWALFiles`, `selectWALFiles` (and `specAbsent`), `ReadAll`, `dropStart`, `snapshotPrefix`, `prefixFileMiss`,
+    `reopenAtRecord`, `RecordSnapshotDrop`, `Save`, `Sync`, `sync` (`spec`, `specIn`, `specC`, `specPreL`, `specCut`), `saveEntry`, `saveState`,
+    `encodeState`, `saveCrc`, `encoder.{encode,flush}`, `write`, `File.Truncate.specWalTail`, `filePipeline.alloc`; of `Save`, the refusal arm.
+  - `storage.{Save,Sync}` (likewise); the server's contract over them, `isWalStorage` and its laws `walSaveRn_spec`, `walSaveH.law`, `walSync_spec`
+    (the last now says `err = nil`, as the contract it is proved from does); the restart walks' lent forms of the WAL's open, read and drop.
+  - `bootstrapSnapDirClean.specAt` (its `TouchDirAll` triple; `bootstrapSnapDirCleanOpen.spec`, a law nothing proves, is stated through it and
+    asks for the error too), and `backend.syncParentDir`.
+- **Defect.** They said `err ≠ nil`, or that `fmt` can format the error. `openWALFromSnapshot`, `raftNode.start` and `bootstrapSnapshot` pass the
+  error to `lg.Fatal(..., zap.Error(err))`; a logger that writes calls `err.Error()` and looks for `Errors()` and `Format`.
+- **Evidence.** Read, and the prototype `p2-su-zapfatal/2026-12-24`: with a `Fatal` that asks for fields it can encode, 42 calls had no such fact.
+- **Change.** As above, in the existing specs. New: `fmt.ErrorfPlainRd.spec` (`Errorf` without `%w` returns an error that can be read).
+- **Not done.** `cut`'s error, `filePipeline.Open`'s, and with them the I/O arm of `Save` and `storage.Save`, still say `err ≠ nil`. The error the
+  file pipeline sends is in `pipeErrP`, which `storage.walOpen` holds and four axioms promise
+  (`bootstrap.{wp_proofOne,wp_proof_dist,wp_proofRestart,wp_proofUnserved}`): `errReadable e` there changes their meaning. A failed rename's
+  `*LinkError` has no translated `Unwrap`, so it could only be shown to print. The server's calls never see that arm (`walCov`).
+- **Decision.** Asked for by the start-up proof's lead. No axiom changes meaning.
+
+## 2026-12-24: `NewServer`'s error can be read at a restart (`p2-su-err2/2026-12-24`)
+
+- **Specs.** Variants beside the guarded restart's specs, the chain the closed deployment theorem uses (`X04.newServer_law_imageGuarded_lx`,
+  `X04.coreGuarded`, `X04.restart_linkedPreH_lx`): `NewServer.specRCoreGuarded`, `bootContractRCQPreH`, `imgRestartPreH.law`, the walk
+  (`bootstrap.wp_proofRestartWalkPreH`, `RestartHypsPreH`), `finalizePreHSpec`, `clusterRun`/`clusterWithRun`/`runProbe`,
+  `dataR.{touchDir,memberWritable}.spec`, `dataR.bootstrapBackend.specRtWired`, `bootstrapBackend.specVseSelTMGH`,
+  `recoverSnapshot.specVseSelTMGH`, `wal.ValidSnapshotEntries.specVse` and the reads under it. No existing statement changes.
+- **Defect.** The first start's (entry below), at a restart: on failure these specs say `err ≠ nil` only, and etcd's `main` reads the error.
+- **Evidence.** Read. The errors of `bootstrap` at a restart: `TouchDirAll` (data and member directories), `NewRoundTripper`, `bootstrapBackend`
+  (`recoverSnapshot`: `ValidSnapshotEntries`, `RecoverSnapshotBackend`; `schema.Validate`), `bootstrapCluster` (`IsDirWriteable`,
+  `ValidateMaxLearnerConfig`) and `Finalize` (`databaseFileMissing`, `ValidateMaxLearnerConfig`). `IsDirWriteable(cfg.WALDir())` returns nil in this
+  walk, and the WAL's open and read return no error (`bootstrapWALFromSnapshot` ends the process with `lg.Fatal`). The chain does not go through
+  `bootstrapBackendRestartAt`, `bootstrapRestartBranch` or `RestartWalOpenLent`, which older theorems use: they get no variant.
+- **Change.** As below: the same specs with `Er err` for `err ≠ nil`, `Er` a parameter; each old statement keeps its text and is derived at `errNe`.
+- **Decision.** The form is the one approved below; restart was named in its scope. The task from the start-up proof's lead asks for it.
+- **Done.** `NewServer.specRCoreGuardedErr`, `bootContractRCQPreHErr`, `imgRestartPreH.lawErr`; at `errReadable`: `X04.newServerRestart_guarded_readable`
+  and `X04.restart_linkedPreH_readable` (`NewServerRestartErrLinked.lean`), from `transport.NewTimeoutTransport.specReadable`. `databaseFileMissing`'s
+  error does not occur on this chain (the backend file was there). No unreadable error was found.
+
+## 2026-12-24: `NewServer`'s error can be read (`p2-su-err/2026-12-24`)
+
+- **Specs.** Variants beside `bootstrap`'s first-start and restart specs and their callees' (`TouchDirAll`, `IsDirWriteable`, `removeBackendDurably`,
+  `wal.Discard`, `bootstrapBackend`, `recoverSnapshot`, `bootstrapCluster`, `bootstrapNewClusterNoWAL`, `bootstrapClusterWithWAL`, `Finalize`,
+  `VerifyBootstrap`, `ValidateMaxLearnerConfig`, `schema.Validate`, `NewRoundTripper`), and beside `NewServer.specFreshK` and the restart's
+  `specRCoreSelRt`/`specRCoreGuarded`. No existing statement changes.
+- **Defect.** On failure these specs say `err ≠ nil` only. etcd's `main` reads the error (`etcdmain/etcd.go:130-155`): `errors.AsType[*DiscoveryError](err)`,
+  `err.Error()`, and `zap.Error(err)` written by `lg.Fatal`. None of the three can be proved to return for an arbitrary non-nil error.
+- **Evidence.** Read. `AsType` (`errors/wrap.go`) walks the error's tree: a type assertion, then the node's `As(any) bool`, `Unwrap() error` or
+  `Unwrap() []error`. zap's `encodeError` (`zapcore/error.go`) calls `Error()`, then `Errors() []error` if the type has it, or formats a `fmt.Formatter`.
+  The table of sources: `notes/real-startup-plan.md` section 8 (branch `p2-startup/2026-12-24`).
+- **Change.** A persistent predicate `errReadable err`: `fmtErrorOk err` (it has `Error() string`, which returns a string, and no `Format`); its type has
+  no `Errors() []error`; and, for every pointer type `*X`, `err` is in a tree at which `errors.AsType[*X]` returns (`errTreeAs`, stated over the
+  methods the walk calls, as `errTreeTerm` is for `errors.Is`). Each variant gives it of a non-nil error, in place of `err ≠ nil` alone. A variant
+  is stated and proved for any predicate `Er` of the error that `errReadable` implies, so that one proof gives both posts: the old statement is the
+  variant with the fact dropped, `Er` being `True`.
+- **Left open.** The error of `rafthttp.NewTimeoutTransport` (through `NewRoundTripper` and `Transport.Start`): its axiom says `err ≠ nil` only and is
+  not touched. The variants that need it take it as one named hypothesis; the old statements do not.
+- **First batch (2026-12-24).** `Er` is a parameter with a class (`ErrAny`, `ErrWraps`, `OsErr`: `Spec/errors/ErrOf.lean`), and the dropped fact is
+  `errNe` (`err ≠ nil`), not `True`. The first start's variants are of the chain the closed deployment theorem uses, the guarded writer's
+  (`X04.fresh_callWriter`, `NewServer.wp_proofFreshGuarded`), not of `NewServer.specFreshK`, which an older theorem uses. Restart is not done.
+- **Decision.** approved in this form (variants beside the old specs, that row an explicit hypothesis) by the coordinator, as given in the task from the
+  start-up proof's lead.
+## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
+
+- **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).
+- **Defect.** Both took a premise `flags.environIs env`: a triple of `os.Environ`, and that its entries are short enough for
+  `strings.SplitN`. It was there because `os.Environ` had no spec, and it tied `env` to nothing `os.Getenv` reads.
+- **Evidence.** `os.Environ.spec` is proved (`Proof/os/EnvironLinked.lean`): it returns `envList` of the machine's environment, each entry
+  no longer than the address space.
+- **Change.** `os.Environ.spec` is a callee of `verifyEnv`'s proof; the premise, `env` and the definition `environIs` go. `verifyEnv.spec`
+  is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
+  is empty stays, and the posts are unchanged.
+- **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
 
 ## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
 
@@ -78,7 +155,7 @@ One entry per defect, newest first, in this format:
 
 - **Specs.** `rafthttp.newStreamRoundTripper.spec`, `rafthttp.startStreamWriter.spec`, `rafthttp.streamWriter.run.spec`; the predicates
   `netHttpOk`, `trFixed`, `rafthttp.isTransporter`, `etcdstart.memberStartRes`, `etcd_dist.noProxyEnv`; the package facts `rafthttpInit`
-  (`ConnReadTimeout`, `ConnWriteTimeout`) and `grpcInit` (`EnableTracing`).
+  (`ConnReadTimeout`, `ConnWriteTimeout`).
 - **Defect.** The package facts say `ConnReadTimeout ↦□ 5s`, `ConnWriteTimeout ↦□ 5s` and `EnableTracing ↦□ false`. etcd's `main` stores in the
   three variables after its imports are initialized and before it starts a goroutine, so with those facts its code has no proof.
 - **Evidence.** Read: `server/etcdmain/etcd.go:44` (`grpc.EnableTracing = false`), `server/embed/config.go:631` (the flag's `DurationVar` stores the default
@@ -89,15 +166,16 @@ One entry per defect, newest first, in this format:
   text. A program has it from `memberStartRes` (one process) or `noProxyEnv` (a member's machine, whose three `Main` specs gain the
   premise; `proxyEnvSet`'s two posts and `bootRTOk` now name net/http's `http.noProxyEnv`, what `noProxyEnv` said before). The adequacy proofs
   supply it where they dropped the package state. No top-level statement changes.
-- **Change, grpc.** Its clause becomes `startFlag (globalAddr EnableTracing) false`: the variable holds `false` at every step, and the holder of the
-  package state may store `false` again (`grpcEnableTracing_store`). `startCell` would not do: it lends the variable whole, so a program could store
-  `true`, never return it, and call `ClientConn.Invoke`, whose axiom is false with tracing on (`InvGrpc.lean`) and takes no `startOver`.
-- **Effect on axioms.** No axiom's text changes. An axiom whose statement holds `isPkgInit` of a package that imports grpc or rafthttp assumes a
-  weaker fact than before, so it claims slightly more. For grpc: the variable always holds `false`, but a store of `false` may be in progress. If
-  another goroutine, started before the start is over, is then inside an axiomatized grpc call that reads the variable, Go has a data race on a
-  write of the same value. Nothing in the predicate rules that out (`isPkgInit` is persistent, so any goroutine may hold it), and the axioms now
-  claim those calls are safe there too. etcd's `main` has no such goroutine.
-- **Decision.** the design, by the start-up proof's lead, 2026-12-24; the changed fact under the axioms and the race above are open, for coordinator-E.
+- **grpc, no change.** `grpcInit` keeps `EnableTracing ↦□ false`. A version that let the holder of the package state store `false` again
+  (`startFlag`, branch `p2-su-own/2026-12-24`) was taken out before review: a goroutine started before `main`'s store could be inside
+  `ClientConn.Invoke`, `ClientConn.NewStream` or `Server.Serve`, whose axioms ask only for `isPkgInit`, while the store runs. Real grpc-go v1.84.0
+  reads the variable there (`stream.go:579`, `server.go:1547`; `NewServer` at `server.go:733`; our Go model leaves the reads out), a data race on a
+  store of the same value. An independent review called those three axioms unjustified under that fact. etcd's `main` cannot be proved until the
+  store has a rule that excludes such a goroutine (a connection and a server's right to serve carrying `startOver`).
+- **Effect on axioms.** No axiom's text changes. An axiom whose statement holds `isPkgInit` of a package that imports rafthttp assumes a weaker fact
+  than before: the two timeouts may still be stored to until the start is over. No axiomatized body reads either (call graph of the Go code and an
+  independent reading, 2026-12-24).
+- **Decision.** the design, by the start-up proof's lead, 2026-12-24; the changed fact under the axioms is open, for coordinator-E.
 
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 

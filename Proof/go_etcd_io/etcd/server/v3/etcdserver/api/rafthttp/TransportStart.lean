@@ -79,12 +79,10 @@ theorem rafthttp.proberOk_of_newProberOk (p rt : GoInterface) :
   · iexact Hret
   · iexact Hrt
 
-/-- **`t.Start()`** on the fields it reads (`TLSInfo`, with no certificate: `transport.tlsEmpty`;
-`DialTimeout`) and writes, for the network `H`, once the program's start is over: an error (the round trippers' fields written), or the two round trippers of `H`, the two maps
-empty, the two probers and a dial-retry rate. -/
-theorem rafthttp.Transport.Start_core
-    (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+/-- `rafthttp.Transport.Start_core` for any predicate of the error (p2-su-err). -/
+theorem rafthttp.Transport.Start_coreErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
     (H : http.HttpNet GF) (t : Loc) (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo)
@@ -104,7 +102,7 @@ theorem rafthttp.Transport.Start_core
     {{ (err : GoInterface), RET #err;
         t.[rafthttp.Transport, go!"TLSInfo"] ↦{dq1} tls ∗
         t.[rafthttp.Transport, go!"DialTimeout"] ↦{dq2} dt ∗
-        (⌜err ≠ GoInterface.nil⌝ ∗ (∃ srt prt : GoInterface,
+        (Er err ∗ (∃ srt prt : GoInterface,
           t.[rafthttp.Transport, go!"streamRt"] ↦ srt ∗
           t.[rafthttp.Transport, go!"pipelineRt"] ↦ prt) ∗
           t.[rafthttp.Transport, go!"peers"] ↦ pm0 ∗
@@ -125,8 +123,9 @@ theorem rafthttp.Transport.Start_core
   wp_auto
   wp_apply hNSRT tls dt Htls $$ [$Hover] as %srt %err1 Hsrtok
   (try wp_auto)
-  icases Hsrtok with (%Hne1 | ⟨%Heq1, #Hsrtok⟩)
-  · cases err1 with
+  icases Hsrtok with (He1 | ⟨%Heq1, #Hsrtok⟩)
+  · ihave %Hne1 := hA.ne _ $$ He1
+    cases err1 with
     | nil => exact absurd rfl Hne1
     | ok ei =>
       wp_auto
@@ -134,7 +133,6 @@ theorem rafthttp.Transport.Start_core
       iframe
       ileft
       iframe
-      ipureintro; simp
   subst Heq1
   ihave #HsrtH : http.roundTripperOk H srt $$ []
   · iunfold transport.peerRtOk at Hsrtok
@@ -145,8 +143,9 @@ theorem rafthttp.Transport.Start_core
   wp_auto
   wp_apply hNRT tls dt Htls as %prt %err2 Hprtok
   (try wp_auto)
-  icases Hprtok with (%Hne2 | ⟨%Heq2, #Hprtok⟩)
-  · cases err2 with
+  icases Hprtok with (He2 | ⟨%Heq2, #Hprtok⟩)
+  · ihave %Hne2 := hA.ne _ $$ He2
+    cases err2 with
     | nil => exact absurd rfl Hne2
     | ok ei =>
       wp_auto
@@ -154,7 +153,6 @@ theorem rafthttp.Transport.Start_core
       iframe
       ileft
       iframe
-      ipureintro; simp
   subst Heq2
   ihave #HprtH : http.roundTripperOk H prt $$ []
   · iunfold transport.peerRtOk at Hprtok
@@ -199,6 +197,49 @@ theorem rafthttp.Transport.Start_core
     iframe
     iframe #
     ipureintro; rfl
+
+/-- **`t.Start()`** on the fields it reads (`TLSInfo`, with no certificate: `transport.tlsEmpty`;
+`DialTimeout`) and writes, for the network `H`: an error (the round trippers' fields written), or the two round trippers of `H`, the two maps
+empty, the two probers and a dial-retry rate. -/
+theorem rafthttp.Transport.Start_core
+    (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+    (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
+    (hEvery : rate.Every.spec (GF := GF) (hG := hG))
+    (H : http.HttpNet GF) (t : Loc) (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo)
+    (dt : w64) (dq1 dq2 : DFrac) (srt0 prt0 pp0 sp0 : GoInterface) (pm0 rm0 : Loc) (drf0 : w64)
+    (Htls : transport.tlsEmpty tls) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver ∗
+        t.[rafthttp.Transport, go!"TLSInfo"] ↦{dq1} tls ∗
+        t.[rafthttp.Transport, go!"DialTimeout"] ↦{dq2} dt ∗
+        t.[rafthttp.Transport, go!"streamRt"] ↦ srt0 ∗
+        t.[rafthttp.Transport, go!"pipelineRt"] ↦ prt0 ∗
+        t.[rafthttp.Transport, go!"peers"] ↦ pm0 ∗
+        t.[rafthttp.Transport, go!"remotes"] ↦ rm0 ∗
+        t.[rafthttp.Transport, go!"pipelineProber"] ↦ pp0 ∗
+        t.[rafthttp.Transport, go!"streamProber"] ↦ sp0 ∗
+        t.[rafthttp.Transport, go!"DialRetryFrequency"] ↦ drf0 }}
+      (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Start")) (Val #()))
+    {{ (err : GoInterface), RET #err;
+        t.[rafthttp.Transport, go!"TLSInfo"] ↦{dq1} tls ∗
+        t.[rafthttp.Transport, go!"DialTimeout"] ↦{dq2} dt ∗
+        (⌜err ≠ GoInterface.nil⌝ ∗ (∃ srt prt : GoInterface,
+          t.[rafthttp.Transport, go!"streamRt"] ↦ srt ∗
+          t.[rafthttp.Transport, go!"pipelineRt"] ↦ prt) ∗
+          t.[rafthttp.Transport, go!"peers"] ↦ pm0 ∗
+          t.[rafthttp.Transport, go!"remotes"] ↦ rm0 ∗
+          t.[rafthttp.Transport, go!"pipelineProber"] ↦ pp0 ∗
+          t.[rafthttp.Transport, go!"streamProber"] ↦ sp0 ∗
+          t.[rafthttp.Transport, go!"DialRetryFrequency"] ↦ drf0 ∨
+         ⌜err = GoInterface.nil⌝ ∗ ∃ (srt prt pp sp : GoInterface) (pm rm : Loc) (drf : w64),
+          t.[rafthttp.Transport, go!"streamRt"] ↦ srt ∗ http.roundTripperOk H srt ∗
+          t.[rafthttp.Transport, go!"pipelineRt"] ↦ prt ∗ http.roundTripperOk H prt ∗
+          t.[rafthttp.Transport, go!"peers"] ↦ pm ∗ pm ↦$ (∅ : GMap w64 GoInterface) ∗
+          t.[rafthttp.Transport, go!"remotes"] ↦ rm ∗ rm ↦$ (∅ : GMap w64 Loc) ∗
+          t.[rafthttp.Transport, go!"pipelineProber"] ↦ pp ∗ probing.proberOk pp ∗
+          t.[rafthttp.Transport, go!"streamProber"] ↦ sp ∗ probing.proberOk sp ∗
+          t.[rafthttp.Transport, go!"DialRetryFrequency"] ↦ drf) }} :=
+  rafthttp.Transport.Start_coreErr errNe hNSRT hNRT hNewProber hEvery H t tls dt dq1 dq2 srt0 prt0 pp0 sp0 pm0 rm0 drf0 Htls
 
 end proof
 

@@ -26,6 +26,27 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : io.fs.Assumptions]
 
+/-- `(*PathError).Error()` returns, if its `Err`'s does. -/
+theorem PathError.Error.wp_proofOk (pe : Loc) (op path : GoString) (ii : GoInterfaceOk) :
+    structFieldRef io.fs.PathError go!"Op" pe ↦□ op -∗
+    structFieldRef io.fs.PathError go!"Path" pe ↦□ path -∗
+    structFieldRef io.fs.PathError go!"Err" pe ↦□ GoInterface.ok ii -∗
+    _root_.Perennial.fmt.stringMethodSpec (GF := GF) ii go!"Error" -∗
+    _root_.Perennial.fmt.stringMethodSpec (GF := GF) ⟨go.GoType.PointerType io.fs.PathError.ty, #pe⟩ go!"Error" := by
+  simp only [_root_.Perennial.fmt.stringMethodSpec]
+  iintro #Hop #Hpath #Herr #Hs
+  imodintro
+  iintro %Φ HΦ
+  simp only [method_unfold]
+  unfold io.fs.PathError.Error.impl
+  wp_auto
+  wp_bind (App (Val #(methods ii.ty go!"Error" ii.v)) (Val #()))
+  iapply Hs
+  inext
+  iintro %s
+  wp_auto
+  iapply HΦ
+
 /-- A `*PathError` at `pe` with persistent fields `op`, `path` and an `Err` that is `fmtErrorOk`
 is `fmtErrorOk`. -/
 theorem pathError_fmtErrorOk (pe : Loc) (op path : GoString) (err : GoInterface) :
@@ -41,7 +62,7 @@ theorem pathError_fmtErrorOk (pe : Loc) (op path : GoString) (err : GoInterface)
     iintro - - - %hf
     exact hf.elim
   | ok ii =>
-  simp only [EtcdGrove.fmtErrorOk, _root_.Perennial.fmt.stringMethodSpec]
+  simp only [EtcdGrove.fmtErrorOk]
   iintro #Hop #Hpath #Herr ⟨%hms, #Hs⟩
   isplitr
   · ipureintro
@@ -51,17 +72,7 @@ theorem pathError_fmtErrorOk (pe : Loc) (op path : GoString) (err : GoInterface)
       (t := go.GoType.PointerType io.fs.PathError.ty) go!"Error")
     simp only [go.methodSetLookup] at h1 h2
     exact ⟨by simpa using h1, by simpa [EtcdGrove.noArgStringSig] using h2⟩
-  imodintro
-  iintro %Φ HΦ
-  simp only [method_unfold]
-  unfold io.fs.PathError.Error.impl
-  wp_auto
-  wp_bind (App (Val #(methods ii.ty go!"Error" ii.v)) (Val #()))
-  iapply Hs
-  inext
-  iintro %s
-  wp_auto
-  iapply HΦ
+  iapply (PathError.Error.wp_proofOk pe op path ii) $$ Hop Hpath Herr Hs
 
 /-- `pathError_fmtErrorOk` with the message bound: `op + " " + path + ": " + err.Error()`. -/
 theorem pathError_fmtErrorOkLe (pe : Loc) (op path : GoString) (err : GoInterface) (B : Nat) :

@@ -88,20 +88,12 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_call
   try wp_auto
   wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩
-  wp_apply_core chan.wp_close (V := Unit) ch γ $$ His_ch
-  iintro -
-  unfold closeAu
-  iapply ncfupd_of_fupd
-  iapply fupd_mask_intro Std.LawfulSet.empty_subset
-  iintro Hmask
-  inext
-  iexists .Idle
-  iframe Hch
-  dsimp only
-  iintro Hch
-  imod Hmask with -
-  imodintro
-  wp_auto
+  imod alloc_broadcast_chan (E := ⊤) iprop(True) γ ch $$ His_ch Hch with Hbc
+  try wp_auto
+  wp_apply wp_broadcast_chan_close ch γ iprop(True) $$ [$Hbc] as Hbc
+  · imodintro; itrivial
+  ihave #Hunk := ownBroadcastChan_Unknown ch γ iprop(True) .Done $$ Hbc
+  try wp_auto
   ipersist HclosedCh
   iframe Hown
   imodintro
@@ -111,8 +103,8 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   is_pkg_init_finish
   imodintro
   unfold leasingInit
-  iexists _
-  iexact HclosedCh
+  iexists ch, γ
+  iframe HclosedCh Hunk
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
