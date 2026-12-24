@@ -81,6 +81,7 @@ public import Proof.errors.NewVar
 public import Proof.bytes.Reader
 public import Proof.errors.ErrStr
 public import Perennial.Proof.io.Reader
+public import Proof.io.DrainReader
 public import GeneratedProof.net.url
 public import Proof.net.url.PkgInit
 public import Perennial.Code.io
@@ -1047,12 +1048,45 @@ theorem cliBodyTy_ok {rd : GoInterface} {ri : GoInterfaceOk} (h : cliBodyTy rd) 
 opaque respReaderOpq [HeapGS HasLC.hasLC GF] [go.Semantics] (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
   (r : List w8) : IProp GF
 
+/-- `respReadAny`'s fact, raw (opaque). -/
+opaque respReadAnyRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) : IProp GF
+
+/-- Only the client response types without WriteTo are read by the discard pool.
+Each implementation is supplied explicitly so the axiom mentions no unpinned method. -/
+def respDrainImpl (b e g c : val) (rd : GoInterface) : IProp GF :=
+  iprop(□ ∀ ri : GoInterfaceOk, ⌜rd = GoInterface.ok ri⌝ -∗
+    ⌜ri.ty = _root_.Perennial.net.http.noBody.ty →
+        ri.v = #_root_.Perennial.net.http.noBody.mk⌝ ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.body.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val b) (Val ri.v))) ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.bodyEOFSignal.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val e) (Val ri.v))) ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val g) (Val ri.v))) ∗
+    (⌜ri.ty = go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty⌝ -∗
+      _root_.Perennial.io.drainRead (App (Val c) (Val ri.v))))
+
+/-- An exclusive reader can irreversibly give up its prefix guarantee. The
+shared view is behind a consuming update because a persistent conjunct
+could otherwise be framed out while retaining the exclusive reader.
+The response producers supply the choice, which the tracked read operations
+return at the new offset. -/
+def respReaderChoice
+    (exclusive : HttpNet GF → GoInterface → HReq → GName → w64 → List w8 → IProp GF)
+    (anyRead : GoInterface → IProp GF) (b e g c : val)
+    (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) : IProp GF :=
+  iprop(exclusive H rd R γk st r ∧
+    (|==> ((□ anyRead rd) ∗ respDrainImpl b e g c rd)))
+
 /-- **A response's body reader** for the request `R` to `a`, of status `st`, having read `r`
 (exclusive): its reads stay a prefix of what the handler wrote. (etcd-grove#94 batch B r3, 2026-12-16) Of a client
 response's body type (`cliBodyTy`): until then opaque, now the opaque fact and the type. -/
 def respReader (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
     (r : List w8) : IProp GF :=
-  iprop(respReaderOpq H rd R γk st r ∗ ⌜cliBodyTy rd⌝)
+  iprop(respReaderChoice respReaderOpq respReadAnyRaw
+    _root_.Perennial.net.http.body.Read.impl _root_.Perennial.net.http.bodyEOFSignal.Read.impl
+    _root_.Perennial.net.http.gzipReader.Read.impl _root_.Perennial.net.http.cancelTimerBody.Read.impl
+    H rd R γk st r ∗ ⌜cliBodyTy rd⌝)
 
 theorem respReader_ty (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8) :
     respReader H rd R γk st r ⊢ ⌜cliBodyTy rd⌝ := by
@@ -1895,9 +1929,6 @@ def ReadAll_resp_spec (H : HttpNet GF) : Prop :=
           ∃ bs : List w8, sl ↦* bs ∗ respReader H rd R γk st bs ∗ errStrOk err ∗
             □ ∃ w, ⌜bs <+: w⌝ ∗ (H.proto R.host).resp R γk st w }}
 
-/-- `respReadAny`'s fact, raw (opaque). -/
-opaque respReadAnyRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (rd : GoInterface) : IProp GF
-
 /-- **A response body read without a guarantee** (persistent; 2026-10-24, rafthttp stage 7d): its
 reads, from any goroutine, return any bytes. Two goroutines reading one body (the snapshot sender's
 `io.ReadAll` and its timer's `GracefulClose`, which drains the body after a timeout) may each take
@@ -1909,11 +1940,24 @@ def respReadAny (rd : GoInterface) : IProp GF := iprop(□ respReadAnyRaw rd)
 instance respReadAny_persistent (rd : GoInterface) : Persistent (respReadAny (GF := GF) rd) := by
   unfold respReadAny; infer_instance
 
+/-- On all client bodies except noBody, io.Copy drains through the
+discard pool. noBody implements WriteTo and returns without reading. -/
+def respDrain (rd : GoInterface) : IProp GF :=
+  iprop(□ ∀ ri : GoInterfaceOk,
+    ⌜rd = GoInterface.ok ri⌝ -∗
+    ⌜ri.ty = _root_.Perennial.net.http.noBody.ty →
+        ri.v = #_root_.Perennial.net.http.noBody.mk⌝ ∗
+    (⌜ri.ty ≠ _root_.Perennial.net.http.noBody.ty⌝ -∗ _root_.Perennial.io.drainReader ri))
+
+instance respDrain_persistent (rd : GoInterface) :
+    Persistent (respDrain (GF := GF) rd) := by
+  unfold respDrain; infer_instance
+
 /-- **A response body's reader gives up its guarantee** (stage 7d): its reads from then on are
-`respReadAny`'s. -/
+untracked, and can also be drained through io.Discard. -/
 def respReadAny_of_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8),
-    respReader H rd R γk st r ⊢ respReadAny rd
+    respReader H rd R γk st r ⊢ |==> (respReadAny rd ∗ respDrain rd)
 
 /-- `io.ReadAll(rd)` of a response body read without a guarantee (stage 7d): some bytes and an
 error whose `Error()` returns. (2026-12-23, #91) `io` is initialized, as in `ReadAll_spec`. -/

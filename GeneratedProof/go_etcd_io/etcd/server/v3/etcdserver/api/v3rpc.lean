@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.crypto.sha256
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus

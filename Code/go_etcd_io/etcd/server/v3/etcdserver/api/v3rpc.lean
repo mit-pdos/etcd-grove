@@ -530,6 +530,7 @@ class maintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Defragment" maintenanceServer.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"HashKV" maintenanceServer.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"MoveLeader" maintenanceServer.MoveLeader.impl
+  ptr_Snapshot_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Snapshot" maintenanceServer.Snapshot.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Status" maintenanceServer.Status.impl
 
 attribute [instance] maintenanceServer.TypeAssumptions.type_repr
@@ -568,6 +569,7 @@ attribute [instance] maintenanceServer.TypeAssumptions.type_repr
   maintenanceServer.TypeAssumptions.ptr_Defragment_unfold
   maintenanceServer.TypeAssumptions.ptr_HashKV_unfold
   maintenanceServer.TypeAssumptions.ptr_MoveLeader_unfold
+  maintenanceServer.TypeAssumptions.ptr_Snapshot_unfold
   maintenanceServer.TypeAssumptions.ptr_Status_unfold
 
 class authMaintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -996,6 +998,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
+  import_sha256_Assumption : _root_.Perennial.crypto.sha256.Assumptions
   import_config_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.config.Assumptions
   import_etcdserver_errors_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.Assumptions
   import_version_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.Assumptions
@@ -1112,6 +1115,7 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.import_errors_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_lease_Assumption
+  Assumptions.import_sha256_Assumption
   Assumptions.import_config_Assumption
   Assumptions.import_etcdserver_errors_Assumption
   Assumptions.import_version_Assumption

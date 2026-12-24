@@ -724,10 +724,13 @@ class noBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType noBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error])))]
   Close_unfold : MethodUnfold noBody.ty go!"Close" noBody.Close.impl
   Read_unfold : MethodUnfold noBody.ty go!"Read" noBody.Read.impl
+  WriteTo_unfold : MethodUnfold noBody.ty go!"WriteTo" noBody.WriteTo.impl
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"Close" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noBody.ty go!"Close"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
   ptr_Read_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"Read" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve noBody.ty go!"Read"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
+  ptr_WriteTo_unfold : MethodUnfold (go.GoType.PointerType noBody.ty) go!"WriteTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve noBody.ty go!"WriteTo"))) (App (Val (GoInstruction (GoLoad noBody.ty))) (Var "$r"))))
 
 attribute [instance] noBody.TypeAssumptions.type_repr
   noBody.TypeAssumptions.underlying
@@ -735,8 +738,10 @@ attribute [instance] noBody.TypeAssumptions.type_repr
   noBody.TypeAssumptions.ptr_method_set
   noBody.TypeAssumptions.Close_unfold
   noBody.TypeAssumptions.Read_unfold
+  noBody.TypeAssumptions.WriteTo_unfold
   noBody.TypeAssumptions.ptr_Close_unfold
   noBody.TypeAssumptions.ptr_Read_unfold
+  noBody.TypeAssumptions.ptr_WriteTo_unfold
 
 class PushOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying PushOptions.underlying PushOptions
@@ -1198,15 +1203,6 @@ attribute [instance] MaxBytesError.TypeAssumptions.type_repr
   MaxBytesError.TypeAssumptions.method_set
   MaxBytesError.TypeAssumptions.ptr_method_set
   MaxBytesError.TypeAssumptions.ptr_Error_unfold
-
-class ResponseWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq ResponseWriter.ty ResponseWriter.underlying
-  method_set : go.MethodSetIs ResponseWriter.ty [(go!"Header", (some (go.signature.Signature [] false [Header.ty]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteHeader", (some (go.signature.Signature [go.int] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ResponseWriter.ty) []
-
-attribute [instance] ResponseWriter.TypeAssumptions.underlying
-  ResponseWriter.TypeAssumptions.method_set
-  ResponseWriter.TypeAssumptions.ptr_method_set
 
 end net.http
 

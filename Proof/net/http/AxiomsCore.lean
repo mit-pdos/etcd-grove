@@ -476,10 +476,6 @@ def respRead_implSpecP (nImpl bImpl eImpl gImpl cImpl : val) (Q : HttpPreds GF) 
     respRead_implSpec1P gImpl (go.GoType.PointerType _root_.Perennial.net.http.gzipReader.ty) Q H ∧
     respRead_implSpec1P cImpl (go.GoType.PointerType _root_.Perennial.net.http.cancelTimerBody.ty) Q H
 
-def respReadAny_of_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
-  ∀ (rd : GoInterface) (R : HReq) (γk : GName) (st : w64) (r : List w8),
-    respReaderP Q H rd R γk st r ⊢ respReadAnyP Q rd
-
 def ReadAll_any_specP (Q : HttpPreds GF) : Prop :=
   ∀ (rd : GoInterface),
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReadAnyP Q rd }}
@@ -734,15 +730,54 @@ axiom respRead_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
       _root_.Perennial.net.http.cancelTimerBody.Read.impl
       (httpPredsLit : HttpPreds GF) H
 
-/-- A response body's reader gives up its guarantee (`respReadAny_of_spec`; stage 7d).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
-the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `respReadAny_of_ok`. -/
-axiom respReadAny_of_okP (H : HttpNet GF) : respReadAny_of_specP (httpPredsLit : HttpPreds GF) H
-
-/-- `respReadAny_of_okP` at its old statement, `respReadAny_of_spec` (`rfl` of the predicates). -/
-theorem respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H :=
-  respReadAny_of_okP H
+/-- Dispatch shared reads only on a pinned client response body. -/
+theorem respReadAny_of_ok [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
+    respReadAny_of_spec H := by
+  intro rd R γk st r
+  iintro Hr
+  ihave %ht := respReader_ty $$ Hr
+  iunfold respReader at Hr
+  icases Hr with ⟨Hr, -⟩
+  iunfold respReaderChoice at Hr
+  imod (and_elim_r (PROP := IProp GF)) $$ Hr with ⟨#Ha, Hd⟩
+  imodintro
+  iunfold respDrainImpl at Hd
+  ihave #Hds := Hd
+  isplitr
+  · unfold respReadAny; imodintro; iexact Ha
+  unfold respDrain
+  imodintro
+  iintro %ri %hr
+  ihave ⟨%h0, Hb, He, Hg, Hc⟩ := Hds $$ %ri %hr
+  isplitr
+  · ipureintro; exact h0
+  iintro %hne
+  have hty := cliBodyTy_ok ht hr
+  unfold _root_.Perennial.io.drainReader _root_.Perennial.io.drainRead
+  imodintro
+  iintro %p %xs
+  rcases hty with hty|hty|hty|hty|hty
+  · exact absurd hty hne
+  · ihave Hread := Hb $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
+  · ihave Hread := He $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
+  · ihave Hread := Hg $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
+  · ihave Hread := Hc $$ %hty
+    rw [hty]
+    wp_start as Hpre
+    wp_apply Hread $$ %p %xs [$Hpre]
+    iexact HΦ
 
 /-- `io.ReadAll` of a response body read without a guarantee (`ReadAll_any_spec`; stage 7d).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and

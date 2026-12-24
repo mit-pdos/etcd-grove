@@ -22,7 +22,7 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem retryMaintenanceClient.Snapshot.wp_proofStream (conn : Loc) (ci : GoInterfaceOk)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (E : GoInterface → IProp GF)
-    (R : IProp GF)
+    (R : IProp GF) (finish : Completion GF)
     (hstub : ∀ (r l : Loc) (sl : GoSlice) (vs : List GoInterface),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
         maintenanceStubAt r conn ∗ levelTok 0 ∗ R ∗
@@ -31,7 +31,7 @@ theorem retryMaintenanceClient.Snapshot.wp_proofStream (conn : Loc) (ci : GoInte
         (App (App (App (Val (r @!! go.GoType.PointerType etcdserverpb.maintenanceClient.ty
           @!! go!"Snapshot")) (Val #(GoInterface.ok ci))) (Val #l)) (Val #sl))
       {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗
-          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E) ∨
+          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E finish) ∨
            (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }}) :
     ∀ (r l : Loc) (sl : GoSlice) (vs : List GoInterface),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
@@ -41,7 +41,7 @@ theorem retryMaintenanceClient.Snapshot.wp_proofStream (conn : Loc) (ci : GoInte
         (App (App (App (Val (r @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty
           @!! go!"Snapshot")) (Val #(GoInterface.ok ci))) (Val #l)) (Val #sl))
       {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗
-          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E) ∨
+          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E finish) ∨
            (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   intro rmc inp opts vs
   wp_start as ⟨#Hrmc, Hlt, HR, Hin, #Hopts, Hocap, #Hok⟩
