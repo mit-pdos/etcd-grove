@@ -17,6 +17,13 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### fmt: `%q` of a `[]string` (2026-12-24, real start-up)
+
+`fmt.Sprintf(… "%q", valids)` with a `[]string` prints it through `printValue`'s slice case, by reflection, which has no spec, and
+Perennial's `Sprintf.spec` covers no such argument. `etcdmain.newConfig` formats two usage texts so. Workaround: `newConfig` is proved
+from `fmt.SprintfStrs.spec` (`Spec/fmt/SprintfStrs.lean`), a hypothesis that says only that the call returns a string. General fix:
+`printValue` on slices of basic values.
+
 ### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
 
 - **`slices.SortFunc` over a comparison right only on the slice's elements.** Perennial's spec asks the comparison to be right on every value
