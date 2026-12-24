@@ -39,10 +39,9 @@ then prove that the value read while holding the lock is nil and give the
 lock its half back. A process that registers a codec needs the writable
 half for `SetCodec` and must keep its existing initialization proof.
 
-This proves the local ownership step. The caller still has to establish
-that the package has yet to initialize, then pass the persistent fact from
-that point to the probe worker. The proposed scanner change in #102 and
-its unregistered branch proof are separate from this initialization step.
+The ownership argument is independent of the scanner change in #102.
+The proof below carries the fact through server initialization. Passing it
+to the worker and verifying the unregistered scanner remain open.
 
 ## Why close alone on a failed probe
 
@@ -71,8 +70,35 @@ For a fresh package table, the distributed etcd server reaches JSON through
 programs take this same path through `restartN` and `cluster3`, respectively.
 The distributed Kubernetes proof runs the etcd server as a separate process.
 
-The check identifies where to apply `boot_direct`. A Lean proof still needs
-to track the uninitialized packages through the preceding imports, preserve
-the Prometheus registration resources, and return `codecDirect` to the
-server. Changing every JSON package fact would also affect processes that
-need the writable half for registration.
+## Checking the distributed server initializer
+
+Run from a built checkout with the distributed server proofs available.
+
+```
+python3 notes/axiom-review/probe-worker/server_boot.py > .lake/JsonBootServer.lean
+lake env lean .lake/JsonBootServer.lean
+```
+
+The script generates a scratch Lean proof from the four existing initializer
+proofs and the server's package table. It leaves the source files alone.
+The last two axiom lists compare `wp_server_direct` with `wp_initialize'`.
+
+The key step is to strengthen the package table only for this server.
+For the five packages on the path from the server to JSON, the entry
+records `codecDirect` alongside the usual package fact. On first use the
+initializer establishes both. A repeated call gets both from the table.
+A fresh server can start with this table via `ownInitializing_of_empty`.
+The program still supplies its usual metric registration rights.
+
+For each import preceding the call on the path, Lean checks the package
+table equations for that import and its dependencies. After the call, the
+caller has persistent evidence that the registry is empty. It can forget
+the extra table facts, run the remaining imports with their ordinary
+proofs, and restore the stronger table with the same evidence. Both
+conversions preserve the list of pending registration rights.
+
+This is a proof experiment for the distributed server. For integration,
+generate the variants in `etc/gen-init.py`, reuse the existing package
+table proof for unaffected imports, and pass the new result through
+member startup to the worker. The single-process paths above have only
+been checked for import order.
