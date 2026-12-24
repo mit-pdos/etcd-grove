@@ -26,6 +26,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
   | 15 `naming` | `namingShare eps` (`client/NamingRunDefs.lean`; #102 item 7) |
   | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
+  | 20 `stm` | `stmShare eps` (`client/StmWorkDefs.lean`; #102 item 13) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -53,6 +54,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Cac
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingRunDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
@@ -136,6 +138,12 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
   | health c o =>
+    obtain ⟨hk, -, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
+  | stm c o =>
     obtain ⟨hk, -, -⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
@@ -255,6 +263,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
   else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
   else if w.kind = W64 15 then namingShare (Gg := Gg) eps
+  else if w.kind = W64 20 then stmShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
@@ -341,9 +350,12 @@ theorem wlShare_mirror (h : w.kind = W64 16) : wlShare (Gg := Gg) w eps ns = mir
 theorem wlShare_naming (h : w.kind = W64 15) : wlShare (Gg := Gg) w eps ns = namingShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_stm (h : w.kind = W64 20) : wlShare (Gg := Gg) w eps ns = stmShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 

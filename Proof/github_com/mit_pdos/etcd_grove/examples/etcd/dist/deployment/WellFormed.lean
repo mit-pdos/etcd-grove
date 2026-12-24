@@ -148,13 +148,15 @@ theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (x : GoString) (hx : kindNameList[sint.nat k]? = some x) (hne : x ≠ ([] : GoString)) :
     kindKnown k := by
   have hlen := kindNameList_length
-  have hlt : sint.nat k < 18 := by word
-  unfold kindKnown
-  refine ⟨by word, by word, fun he => ?_⟩
-  · have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)
+  have hlt : sint.nat k < 21 := by word
+  have hgap : ¬ (sint.nat k = 13 ∨ sint.nat k = 18 ∨ sint.nat k = 19) := fun h => by
+    have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 h
     simp only at hc
     rw [hc] at hx
     exact hne (Option.some.inj hx).symm
+  unfold kindKnown
+  exact ⟨by word, by word, fun he => hgap (Or.inl (by word)), fun he => hgap (Or.inr (Or.inl (by word))),
+    fun he => hgap (Or.inr (Or.inr (by word)))⟩
 
 /-- The `addrs` map holds the addresses `ad` checked so far: valid, short, distinct. -/
 def addrsOk (mp : GMap GoString Bool) (ad : List GoString) : Prop :=
