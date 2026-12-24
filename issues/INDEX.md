@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (128)
+## Not reported (131)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -49,7 +49,10 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [clientv3/leasing: a range delete through the leasing KV ignores `WithPrevKV`](leasing-delete-range-drops-prevkv.md) | yes | etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: a transaction answered from the cache takes the wrong branch when it compares a missing key or a lease](leasing-evalcmp-missing-key.md) | yes | etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: a Get of a key another client has leased ignores the request's options](leasing-get-failed-acquire-options.md) | yes | etcd-io/etcd#20704 issue closed |
+| [clientv3/leasing: a write that times out and commits later leaves the writer serving the old value](leasing-late-write-stale-cache.md) | yes | etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: a Put or Delete of a key the leasing KV has not cached is applied twice](leasing-modify-uncached-once.md) | yes | etcd-io/etcd#20704 issue closed |
+| [clientv3/leasing: a Put or Delete whose response is lost is sent again, and applied more than once](leasing-put-retried-after-error.md) | yes | etcd-io/etcd#20704 issue closed |
+| [clientv3/leasing: a key acquired again while its release is still in flight is served stale for the rest of the session](leasing-rescind-after-reacquire.md) | yes | etcd-io/etcd#20704 issue closed; etcd-io/etcd#19091 issue closed |
 | [clientv3/leasing: a key read just before the leasing session expires keeps serving its old value after other clients write it](leasing-stale-entry-after-reset.md) | yes | etcd-io/etcd#19091 issue closed; etcd-io/etcd#19092 pr closed; etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: a range delete goes through while another client still caches a key in the range](leasing-wait-rescind-no-delete.md) | yes | etcd-io/etcd#20704 issue closed |
 | [raft: calling `Advance` before applying a conf change, as `Node.Advance` allows, lets two nodes commit different entries at one index](raft-advance-before-applyconfchange.md) | yes | etcd-io/etcd#4203 issue closed; etcd-io/raft#80 issue open; etcd-io/raft#234 issue closed; etcd-io/raft#456 issue open; etcd-io/etcd#12136 issue closed; etcd-io/raft#469 pr open |
@@ -137,7 +140,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [raft: `MaxSizePerMsg: 0` panics on the first committed entry](raft-zero-max-size-per-msg.md) | no |  |
 | [concurrency: a retried Serializable STM attempt reads keys from two revisions](stm-serializable-snapshot.md) | no |  |
 
-## Reported by us (13)
+## Reported by us (14)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -149,6 +152,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [raft: with several voters, `VerifyLeader` returns before the leader's FSM has applied the committed entries, so a verify-then-read misses a write another read has returned](hraft-verifyleader-fsm-lag.md) | yes | hashicorp/raft#764 issue open; hashicorp/raft#603 issue closed |
 | [raft: `VerifyLeader` counts the leader's own vote after it removed itself, so its consistent read is stale](hraft-verifyleader-removed-leader-self-vote.md) | yes | hashicorp/raft#763 issue open; hashicorp/raft#725 issue open; hashicorp/raft#740 pr open |
 | [raft: `VerifyLeader` returns before the leader's FSM has applied the committed entries, so verify-then-read (Consul's order) can return a fresh read and then a stale one](hraft-verifyleader-single-voter-fsm-lag.md) | yes | hashicorp/raft#764 issue open; hashicorp/raft#603 issue closed |
+| [clientv3/leasing: a cached Get returns a stale value after the session lease has expired](leasing-expired-session-stale-get.md) | yes | etcd-io/etcd#19091 issue closed; etcd-io/etcd#19092 pr closed; etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: after a put of a cached key, the leasing KV serves a key-value etcd does not have](leasing-update-stale.md) | yes | etcd-io/etcd#20704 issue closed |
 | [concurrency: Mutex.Lock returns while another session holds the lock](mutex-lock-recreated.md) | yes | etcd-io/etcd#22613 issue open; etcd-io/etcd#22617 pr open; etcd-io/etcd#22082 issue open; etcd-io/etcd#22115 pr open; etcd-io/etcd#22387 pr open |
 | [bbolt: a read transaction's snapshot changes after a `Commit` fails once its meta page is written](bbolt-commit-meta-error-frees-reader-pages.md) | no | etcd-io/bbolt#1311 issue open; etcd-io/bbolt#1312 pr open; etcd-io/bbolt#262 issue closed; etcd-io/bbolt#152 issue closed; etcd-io/bbolt#331 issue closed |
