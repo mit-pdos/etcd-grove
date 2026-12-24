@@ -46,10 +46,15 @@ def pinPermit (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   | none => fun _ => iprop(True)
   | some k => runDefragPermitB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf k (seamLbStar c d i L γf)
 
+open Classical in
 def pinSlot (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (γd γf key : GName) : Loc → GName → GName → GoString → Ino → IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  liveSlot (pinTemp L c d bl i) (pinPermit L c d bl i γd γf (some key))
+  if ∃ id, c.γ.cl.leaderIds = GMap.listToSet [id] then
+    fun s γbe γlv dd J => iprop(□ SrvStore.snapDirPin dd J ∗ ∃ γs : GName,
+      srvDfCell s γbe γlv γs (config.backendPathOf dd)
+        (pinTemp L c d bl i) (pinPermit L c d bl i γd γf (some key)) true)
+  else liveSlot (pinTemp L c d bl i) (pinPermit L c d bl i γd γf (some key))
 
 /-- Install an incoming snapshot with the selected member's store. The timer
 and apply thread share the pin across the backend swap. The registry belongs

@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.bbolt.Txn.Txs
 public import Proof.go_etcd_io.bbolt.Txn.RdReg
 public import Proof.go_etcd_io.bbolt.Txn.RdInit
 public import Proof.go_etcd_io.bbolt.Txn.Begin
+public import Proof.go_etcd_io.bbolt.Txn.BeginErrSpec
 public import Perennial.Proof.sync.Results
 public import Perennial.Proof.sync.Link
 
@@ -44,16 +45,16 @@ reader-token pair from the pool; the read update commits at the meta copy, at th
 `treeData C` the reader sees and its version `C.txid`, whose synced mark `metalock`'s resource holds
 (B9: the fork's F1 fix); or an error (`beginErr`), the token and the update back. -/
 abbrev DB.beginTx.spec : Prop :=
-  ∀ (nc : Bool) (K : BC) (Q : Data × Nat → IProp GF),
-  {{ K.full (GF := GF) ∗ levelTok K.B.lvl ∗
+  ∀ (g nc : Bool) (K : BC) (Q : Data × Nat → IProp GF),
+  {{ K.full (GF := GF) ∗ levelTok K.B.lvl ∗ readGuard K.B g ∗
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateVDef K.B q D ν }> @ ⊤ \ ↑K.N, ∅
         <{ boltStateVDef K.B q D ν, COMM Q' (D, ν) }>)) Q }}
     (App (Val (K.db @!! go.GoType.PointerType DB.ty @!! go!"beginTx")) (Val #()))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = interface.nil⌝ ∗ ∃ (b : Loc) (C : CommitSt),
+      (⌜err = interface.nil⌝ ∗ readGuard K.B g ∗ ∃ (b : Loc) (C : CommitSt),
         rdTxK K tx PairSrc.loan 1 (TxView.ro (treeData C)) (View.ofC b C) ∗ Q (treeData C, C.txid) ∗
         syncedB K.B C.txid) ∨
-      (⌜tx = null⌝ ∗ beginErr err ∗ levelTok K.B.lvl ∗
+      (⌜tx = null ∧ g = false⌝ ∗ beginErr err ∗ levelTok K.B.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateVDef K.B q D ν }> @ ⊤ \ ↑K.N, ∅
           <{ boltStateVDef K.B q D ν, COMM Q' (D, ν) }>)) Q) }}
 
@@ -73,6 +74,54 @@ private instance BC_full_persistent_bt (K : BC) : Persistent (K.full (GF := GF))
 private instance BC_core_persistent_bt (K : BC) : Persistent (K.core (GF := GF)) := by
   unfold BC.core; infer_instance
 
+omit package_sem in
+/-- The idle writer owns the other half of the opened field and agrees
+on the mapping with the reader. The closer and the whole writer right
+exclude every other state of the slot. -/
+private theorem readGuard_check (K : BC) (g op : Bool) (q : Qp) (ms : MapSt) :
+    inv (wrN K.N) (wrSlot (GF := GF) K.B K.db K.p K.sp K.t0) ∗ readGuard K.B g ∗
+      K.db.[DB, go!"opened"] ↦{DFrac.own (1 : Qp).half} op ∗ ghostVar K.B.map q ms ⊢
+    |={⊤}=> readGuard K.B g ∗ K.db.[DB, go!"opened"] ↦{DFrac.own (1 : Qp).half} op ∗
+      ghostVar K.B.map q ms ∗ ⌜g = true → op = true ∧ ms ≠ none⌝ := by
+  iintro ⟨#Hinv, HG, Hop, Hm⟩
+  by_cases h : g = true → op = true ∧ ms ≠ none
+  · imodintro; iframe HG Hop Hm; ipureintro; exact h
+  have hg : g = true := by cases g <;> simp_all
+  subst hg
+  isimp only [readGuard, ↓reduceIte] at HG
+  iunfold boltWrDef at HG
+  iunfold boltWrK at HG
+  iunfold boltWmK at HG
+  icases HG with ⟨Hclo, ⟨%k, Hf, -⟩, %l, Hfm, %hl⟩
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, -⟩
+  unfold wrSlot
+  icases Hi with ⟨%n, %L, -, >HaM, Hs⟩
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
+  · unfold wrIdle
+    imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
+    icases Hid with ⟨Hw, -, -, -, >%Hms⟩
+    unfold wdbOwn wdbCore wdbCoreG
+    icases Hw with ⟨⟨-, -, >Hmw, -, -, -, >Hopw, -⟩, -⟩
+    icombine Hop Hopw gives %ho
+    icombine Hm Hmw gives %hm
+    icombine HaM Hfm gives %hv
+    exfalso
+    apply h
+    intro _
+    exact ⟨ho, by rw [hm.2]; exact Hms (by rw [FracAuth.agree hv]; exact hl rfl)⟩
+  · unfold wrPend
+    icases Hpd with ⟨%q', %k', Hf', -⟩
+    iexfalso; iapply wr_frag_excl K.B.wr q' k k' $$ [Hf Hf']; iframe
+  · unfold wrHeld
+    icases Hhd with ⟨%tx, %r, %q', %k', %y, -, Hf', -⟩
+    iexfalso; iapply wr_frag_excl K.B.wr q' k k' $$ [Hf Hf']; iframe
+  · unfold wrClosed
+    icases Hcl with ⟨-, Hc', -⟩
+    iexfalso; iapply wr_clo_excl_q K.B _ $$ [Hc' Hclo]; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, Hc', -⟩
+    iexfalso; iapply wr_clo_excl_q K.B _ $$ [Hc' Hclo]; iframe
+
 theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     (wp_Copy : internal.common.Meta.Copy.spec (GF := GF) (hG := hG))
     (wp_RootBucket : internal.common.Meta.RootBucket.spec (GF := GF) (hG := hG))
@@ -80,8 +129,8 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := hG))
     (wp_AddRO : internal.freelist.Interface.AddReadonlyTXID.spec (GF := GF) (hG := hG)) :
     DB.beginTx.spec (GF := GF) (hG := hG) := by
-  intro nc K Q
-  wp_start as ⟨#Hfull, Htt, Hau⟩
+  intro g nc K Q
+  wp_start as ⟨#Hfull, Htt, HG, Hau⟩
   ihave #Hcore : K.core $$ []
   · unfold BC.full BC.core isBoltP; icases Hfull with ⟨$, -⟩
   ihave #Hpool : threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) $$ []
@@ -120,6 +169,12 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls, Hop', Hfl', Hwa, Hmlk, Hfa, Hro, #Hrcm, #Hsyn, %Hok, %HF⟩
   iunfold Pm at HP
   icases HP with ⟨%ms, Hmap', Hmf, Hmt, Hpf⟩
+  ihave #Hslot : inv (wrN K.N) (wrSlot K.B K.db K.p K.sp K.t0) $$ []
+  · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, -, $⟩
+  iapply fupd_wp
+  imod readGuard_check K g (!cl) _ ms $$ [Hslot HG Hop' Hmap'] with ⟨HG, Hop', Hmap', %hGd⟩
+  · iframe #; iframe
+  imodintro
   cases cl
   rotate_left
   · -- closed: `ErrDatabaseNotOpen`
@@ -140,7 +195,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     iapply HΦ
     iright
     isplitr
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, by cases g; rfl; exact absurd (hGd rfl).1 (by decide)⟩
     iframe
     unfold beginErr
     isplitr
@@ -168,7 +223,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     iapply HΦ
     iright
     isplitr
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, by cases g; rfl; exact absurd rfl (hGd rfl).2⟩
     iframe
     unfold beginErr
     isplitr
@@ -286,7 +341,6 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     · iunfold metaR
       iexists C, _, false, _, wa
       iframe Hrcm Hsyn
-      simp only [Bool.false_eq_true, ↓reduceIte]
       iunfold fltxAuth
       iframe
       try (isplitl [Hspr]; iexact Hspr)
@@ -323,6 +377,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
       ileft
       isplitr
       · ipureintro; rfl
+      iframe HG
       iexists b, C
       iframe Hsyn
       iframe

@@ -51,7 +51,8 @@ theorem clusterStartDC_tie_at (d : Deployment) (Addr : ClusterNames → GoString
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, clockTieInv (Gg := G) c.γk ∗
+      ∃ c : ClusterNames, ⌜c.γ.vs = distPs d ∧ c.γ.cl.leaderIds = GMap.listToSet (distPs d)⌝ ∗
+        clockTieInv (Gg := G) c.γk ∗
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         (if d.cfg.auth then
@@ -70,10 +71,10 @@ theorem clusterStartDC_tie_at (d : Deployment) (Addr : ClusterNames → GoString
   · iintro %_
     iapply (clockTieXc_intro (Gg := G) k)
     iexact Hm
-  imod (clusterStartDCK_at d Addr hset Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, -, H⟩
+  imod (clusterStartDCK_at d Addr hset Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, Hids, %hclk, -, H⟩
   imodintro
   iexists c
-  iframe H
+  iframe Hids H
   unfold clockTieInv
   rw [hclk]
   iexact Hm
@@ -98,7 +99,7 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
     (addrsSet_withHealth d Hd.idsNodup.1 noFloor _ fun c => clientsAt_start (GF := GF) (c.view d.cfg.auth)) Hd boot Hbf
     Hrb lm hap cret Hcmp Hon
   iintro #Hreg Hs
-  imod h $$ Hreg Hs with ⟨%c, H1, H2, Hf, Hkv, Hcs, H⟩
+  imod h $$ Hreg Hs with ⟨%c, -, H1, H2, Hf, Hkv, Hcs, H⟩
   imodintro
   iexists c
   iunfold clientSvcFacts
