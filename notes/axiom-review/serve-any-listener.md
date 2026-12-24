@@ -62,7 +62,8 @@ Why http needs it. `bufio.(*Reader).ReadLine` returns the part of a line it hold
 `Peek(2)`, `skipSpace` and `upcomingHeaderKeys`. The parser then reads on. It cannot end a header without reading a `\n`, so if that next `Read` fails too, the parser
 returns the error; if it succeeds, the rest of the cut line is the next line.
 
-Why it is enough. http calls the two methods between requests, and after an error only
+Why it is enough. http calls the two methods between requests, before it reads a request's header and body, and inside a request in `startBackgroundRead` (`server.go:741`),
+which runs only once the body has ended (an `io.EOF` of the connection is final, so no failed `Read` precedes it). After an error it calls them only
 
 * in `abortPendingRead`, which takes back the background read's own deadline; that read's one byte is kept;
 * before it reads the next request, when what it read before was whole: a body whose read failed ends the connection (`(*body).didEarlyClose`).

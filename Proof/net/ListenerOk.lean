@@ -66,9 +66,11 @@ Connection:
   `Read` succeeded, the rest of the cut line would be the next line (`\r\n`, the end of the header), and the handler would get a request
   nobody sent. As it fails, the parser returns the error: it cannot end a header without reading a `\n`.
   A type that sets a new read deadline of its own before each `Read` does not meet this: etcd's `timeoutConn` with a read timeout.
-  http calls the two methods between requests, after an error only in `abortPendingRead` (the background read's one byte is kept) and before
-  it reads the next request, when what it read before is whole: a body whose read failed ends the connection
-  (`(*body).didEarlyClose`, `cw.writeHeader`).
+  http calls the two methods between requests; before it reads a request's header and body; and inside a request, in
+  `startBackgroundRead` (`server.go:741`, on the goroutine that read the body to its end, or before the handler if there is no body).
+  After an error it calls them only in `abortPendingRead` (the background read's one byte is kept) and before it reads the next
+  request, when what it read before is whole: a body whose read failed ends the connection (`(*body).didEarlyClose`, `cw.writeHeader`).
+  `startBackgroundRead` runs only once the body has ended, and an `io.EOF` of the connection is final, so no failed `Read` precedes it.
   **Limit:** not in full-duplex mode (`(*response).EnableFullDuplex`), where the failed read of a chunked body's trailer leaves
   `didEarlyClose` false and the connection is read on; and a handler that calls `(*response).SetReadDeadline` is not the server.
   Neither method has a spec, and `etc/response-readfrom-check.py` refuses one.

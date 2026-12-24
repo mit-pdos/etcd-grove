@@ -627,6 +627,15 @@ so the client would read a response the handler never made. No proof reaches it 
 spec, and the specs of `io.Copy` exclude such a destination. Any future spec of it, or of `io.Copy` to a response writer, must
 revisit the contract; `etc/response-readfrom-check.py` fails if one appears.
 
+**Limit: it says nothing about a server with a nil `ErrorLog` in a program that gave the standard logger a writer that panics**
+(`log.SetOutput`). The server then logs through `log.Printf`, for one when a handler panics, which `handlerOk` allows, and the writer's
+panic ends the process. The old axiom had the same gap.
+
+**None of these limits is a premise**: `handlerOkP` does not exclude the three methods, nor `httpSrvCfgOk` the logger. What keeps them out is
+that no proof can run the calls. For the methods: they have no table entry, model or spec, and `etc/response-readfrom-check.py` fails if
+one appears, or an axiom about a function that calls them. For the logger: `log.SetOutput` is not translated, and nothing gives a
+proof the standard logger's memory; no check watches this one.
+
 Stated over the literal record of the sealed predicates and the opaque body, so that it names each opaque it speaks of (pin
 gate G-6). The postcondition says nothing of the error; in Go it is not nil. -/
 axiom ServerServe_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :

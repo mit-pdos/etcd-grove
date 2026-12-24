@@ -24,7 +24,7 @@ adds behaviours, each starting from a step that was a panic: `notes/net-tcp.md`,
 later read return bytes, which Linux never does; it only removes behaviours, those in which a `sys`
 read error came with a byte unread: `notes/net-sticky-read.md`), v3.6 (once a read deadline has
 expired, `Read` returns only `timeout` until the deadline is set again, D27: before it a `timeout`
-could be followed by bytes with no call between, which Go excludes; it only removes behaviours,
+could be followed by bytes, EOF or a `sys` error with no call between, which Go excludes; it only removes behaviours,
 `Tests.lean`'s `isNetStep_v35`: `notes/net-sticky-read.md`).
 
 **State: only what a program can observe.** The global state (`NetGlobal`) is the connections.

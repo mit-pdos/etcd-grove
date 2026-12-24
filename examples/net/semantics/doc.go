@@ -436,8 +436,8 @@
 // v3.6 (2026-12-24, D27, notes/net-sticky-read.md): once a Read returned a
 // timeout, every later non-empty Read of that end does, until SetReadDeadline
 // or SetDeadline succeeds (NetConn.exp, ExpiredOk). Before, a Read could time
-// out and the next return bytes with no call between, as if the deadline had
-// moved back; Go never does (TestStickyNotTimeout,
+// out and the next return bytes, EOF or a sys error with no call between, as if
+// the deadline had moved back; Go never does (TestStickyNotTimeout,
 // TestStickyTimeoutFutureDeadline). It only removes behaviors.
 //
 // Not measured here: D12 (ENOMEM, ENOBUFS), unreachable addresses. What a

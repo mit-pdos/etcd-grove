@@ -364,7 +364,7 @@ request's frames by `maxFrameN`. Ledger 2026-11-24.
 ## An expired read deadline (v3.6, D27; 2026-12-24, proposed: a trusted change, not approved)
 
 **The gap.** v3.5 leaves a `timeout` non-sticky: with a read deadline set, a `Read` may time out and the next
-one, with no call between, return bytes, as if the deadline had moved back. Go never does this. A caller that
+one, with no call between, return bytes, EOF or a `sys` error, as if the deadline had moved back. Go never does this. A caller that
 drops the error of a `Read` and reads on is then given bytes after a hole in the model, and an error again in Go.
 
 **The program that needs it.** `net/http`'s `Server` with `ReadTimeout` on a `*net.TCPListener`. `readRequest` sets the
