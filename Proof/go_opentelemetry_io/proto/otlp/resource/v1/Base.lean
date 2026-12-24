@@ -1,0 +1,33 @@
+/-
+`go.opentelemetry.io/proto/otlp/resource/v1` (names only but its initializer, `Code/go_opentelemetry_io/proto/otlp/resource/v1.toml`): its package fact, `True`.
+-/
+module
+
+public import GeneratedProof.go_opentelemetry_io.proto.otlp.resource.v1
+public import Proof.go_opentelemetry_io.proto.otlp.common.v1.Base
+public import Proof.google_golang_org.protobuf.PkgInit
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace go_opentelemetry_io.proto.otlp.resource.v1
+
+open Iris Iris.BI
+
+section init
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_opentelemetry_io.proto.otlp.resource.v1 :=
+  define_is_pkg_init iprop(True)
+instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_opentelemetry_io.proto.otlp.resource.v1 :=
+  build_get_is_pkg_init_wf
+
+end init
+
+end go_opentelemetry_io.proto.otlp.resource.v1
+end Perennial

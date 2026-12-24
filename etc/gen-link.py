@@ -85,6 +85,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --kvraft-udp > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_udp/Link.lean
        etc/gen-link.py --kvsimple > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
+       etc/gen-link.py --gateway > Proof/github_com/grpc_ecosystem/grpc_gateway/v2/runtime/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
        etc/gen-link.py --hraft > Hraft/Proof/github_com/hashicorp/raft/Link.lean
@@ -1085,6 +1086,12 @@ EXTRA_IMPORTS["--otel"] = ["GeneratedProof.go_opentelemetry_io.otel.exporters.ot
 EXTRA_IMPORTS["--k8s-authz"] = ["Perennial.Proof.errors.Link", "Perennial.Proof.context.Link",
                                 "Perennial.Proof.strings.Link", "Perennial.Proof.fmt.Link",
                                 "Perennial.Proof.slices.Link"]
+# (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
+# initializers build
+LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",
+                           "github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions",
+                           "The grpc gateway's pattern compiler's proofs (`runtime`)", [""])
+NAMESPACED["--gateway"] = "gatewayrt"
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")

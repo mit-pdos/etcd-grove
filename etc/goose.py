@@ -1242,6 +1242,18 @@ PROJECTS = [
             "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/retry",
             "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/x",
             "github.com/cenkalti/backoff/v5",
+            # (real start-up, 2026-12-24) names only but their initializers: generated protobuf packages, the grpc
+            # gateway and protobuf's v1 `jsonpb`, in etcdmain's import closure
+            "google.golang.org/protobuf/types/known/emptypb", "google.golang.org/protobuf/types/known/fieldmaskpb",
+            "google.golang.org/genproto/googleapis/api/httpbody", "google.golang.org/genproto/googleapis/rpc/errdetails",
+            "go.opentelemetry.io/proto/otlp/common/v1", "go.opentelemetry.io/proto/otlp/resource/v1",
+            "go.opentelemetry.io/proto/otlp/trace/v1", "go.opentelemetry.io/proto/otlp/collector/trace/v1",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/utilities",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule",
+            "go.etcd.io/etcd/api/v3/etcdserverpb/gw",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb/gw",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb/gw",
+            "github.com/golang/protobuf/jsonpb",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
                # (real start-up, 2026-12-24)

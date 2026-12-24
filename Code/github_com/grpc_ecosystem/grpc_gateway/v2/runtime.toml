@@ -1,2 +1,41 @@
-translate = ["!*"]
-imports = ["!*"]
+# (real start-up, 2026-12-24) the gateway's `runtime`: types and names only, but what the generated `gw` packages'
+# initializers run (`NewPattern`, `MustPattern`) and the package's variables with their initializers.
+translate = ["!*", "op", "Pattern", "NewPattern", "MustPattern", "ErrNotMatch", "ErrInvalidPattern",
+  "DefaultContextTimeout", "malformedHTTPHeaders", "currentQueryParser", "QueryParameterParser", "DefaultQueryParser",
+  "convFromType", "_"]
+imports = ["!*", "errors", "fmt", "io", "net/http", "net/textproto", "reflect", "sort", "strconv", "strings", "sync", "time",
+  "bytes", "context", "encoding/base64", "encoding/json", "math", "net/url", "regexp",
+  "github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule", "github.com/grpc-ecosystem/grpc-gateway/v2/utilities",
+  "google.golang.org/genproto/googleapis/api/httpbody", "google.golang.org/grpc", "google.golang.org/grpc/codes",
+  "google.golang.org/grpc/grpclog", "google.golang.org/grpc/health/grpc_health_v1", "google.golang.org/grpc/metadata",
+  "google.golang.org/grpc/status", "google.golang.org/protobuf/proto", "google.golang.org/protobuf/reflect/protoreflect",
+  "google.golang.org/protobuf/types/known/emptypb", "google.golang.org/protobuf/types/known/fieldmaskpb",
+  "google.golang.org/protobuf/types/known/timestamppb", "google.golang.org/protobuf/types/known/wrapperspb"]
+translate_types = true
+
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`, mit-pdos/etcd-grove#23). goose refuses a
+# reference to one from translated code, so no verified code reads them.
+[[skip]]
+names = ["protoMessageType", "typeProtoEnum", "typeProtoMessage"]
+reason = """
+`reflect.TypeFor[T]()` (marshal_jsonpb.go:70, 335, 337), which Perennial's reflect model does not model. It returns the type
+of its type argument, cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["encodedPathSplitter", "valuesKeyRegexp"]
+reason = """
+`regexp.MustCompile` of a constant (mux.go:47, query.go:26): regexp's compiler is not translated. It panics only on a pattern
+that does not compile, the same at every start, and these two compile. It has no effect beyond its variable."""
+
+[[skip]]
+names = ["acceptHeader", "contentTypeHeader"]
+reason = """
+`http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in this tree's net/http (`Code/net/http.toml`;
+its body would change net/http's `Assumptions`, which trust-boundary axioms are stated over). It returns a string, cannot
+panic and has no effect beyond its variable (and the once-filled table of common headers in net/textproto)."""
+
+[[skip]]
+names = ["defaultMarshaler"]
+reason = """
+A composite literal of constants (marshaler_registry.go:20), whose fields have types of protojson, which is not
+translated. It cannot panic and has no effect beyond its variable."""

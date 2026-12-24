@@ -2,6 +2,39 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.bytes
+public import Perennial.GeneratedProof.context
+public import GeneratedProof.encoding.base64
+public import GeneratedProof.encoding.json
+public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule
+public import GeneratedProof.github_com.grpc_ecosystem.grpc_gateway.v2.utilities
+public import GeneratedProof.google_golang_org.genproto.googleapis.api.httpbody
+public import GeneratedProof.google_golang_org.grpc
+public import GeneratedProof.google_golang_org.grpc.codes
+public import GeneratedProof.google_golang_org.grpc.grpclog
+public import GeneratedProof.google_golang_org.grpc.health.grpc_health_v1
+public import GeneratedProof.google_golang_org.grpc.metadata
+public import GeneratedProof.google_golang_org.grpc.status
+public import GeneratedProof.google_golang_org.protobuf.proto
+public import GeneratedProof.google_golang_org.protobuf.reflect.protoreflect
+public import GeneratedProof.google_golang_org.protobuf.types.known.emptypb
+public import GeneratedProof.google_golang_org.protobuf.types.known.fieldmaskpb
+public import GeneratedProof.google_golang_org.protobuf.types.known.timestamppb
+public import GeneratedProof.google_golang_org.protobuf.types.known.wrapperspb
+public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.math
+public import GeneratedProof.net.http
+public import GeneratedProof.net.textproto
+public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.reflect
+public import GeneratedProof.regexp
+public import Perennial.GeneratedProof.sort
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.grpc_ecosystem.grpc_gateway.v2.runtime
 
@@ -25,12 +58,16 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance rpcMethodKey_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.rpcMethodKey :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.rpcMethodKey where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance rpcMethodKey_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.rpcMethodKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.rpcMethodKey.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.rpcMethodKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.rpcMethodKey.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end rpcMethodKey
@@ -44,12 +81,16 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance httpPathPatternKey_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPathPatternKey :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPathPatternKey where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance httpPathPatternKey_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPathPatternKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPathPatternKey.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPathPatternKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPathPatternKey.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end httpPathPatternKey
@@ -63,34 +104,19 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance httpPatternKey_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPatternKey :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPatternKey where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance httpPatternKey_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPatternKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPatternKey.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPatternKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.httpPatternKey.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end httpPatternKey
-
-namespace AnnotateContextOption
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance AnnotateContextOption_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.AnnotateContextOption :=
-  sorry -- axiomatized type
-
-noncomputable instance AnnotateContextOption_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.AnnotateContextOption github_com.grpc_ecosystem.grpc_gateway.v2.runtime.AnnotateContextOption.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end AnnotateContextOption
 
 namespace ServerMetadata
 section def_
@@ -101,12 +127,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance ServerMetadata_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata where
+  typedPointstoDef l v dq := iprop(
+    "HeaderMD" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"HeaderMD" l) v.HeaderMD' dq ∗
+    "TrailerMD" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"TrailerMD" l) v.TrailerMD' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance ServerMetadata_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ServerMetadata_access_load_HeaderMD (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"HeaderMD" l) v.HeaderMD' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"HeaderMD" l) v.HeaderMD' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerMetadata_access_store_HeaderMD (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata) (HeaderMD' : _root_.Perennial.google_golang_org.grpc.metadata.MD) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"HeaderMD" l) v.HeaderMD' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"HeaderMD" l) HeaderMD' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HeaderMD' := HeaderMD' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerMetadata_access_load_TrailerMD (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"TrailerMD" l) v.TrailerMD' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"TrailerMD" l) v.TrailerMD' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerMetadata_access_store_TrailerMD (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata) (TrailerMD' : _root_.Perennial.google_golang_org.grpc.metadata.MD) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"TrailerMD" l) v.TrailerMD' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata go!"TrailerMD" l) TrailerMD' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TrailerMD' := TrailerMD' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerMetadata) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end ServerMetadata
@@ -120,12 +184,16 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance serverMetadataKey_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.serverMetadataKey :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.serverMetadataKey where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance serverMetadataKey_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.serverMetadataKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.serverMetadataKey.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.serverMetadataKey github_com.grpc_ecosystem.grpc_gateway.v2.runtime.serverMetadataKey.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end serverMetadataKey
@@ -139,72 +207,70 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance ServerTransportStream_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"mu" l) v.mu' dq ∗
+    "header" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"header" l) v.header' dq ∗
+    "trailer" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"trailer" l) v.trailer' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance ServerTransportStream_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ServerTransportStream_access_load_mu (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerTransportStream_access_store_mu (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerTransportStream_access_load_header (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"header" l) v.header' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"header" l) v.header' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerTransportStream_access_store_header (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (header' : _root_.Perennial.google_golang_org.grpc.metadata.MD) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"header" l) v.header' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"header" l) header' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with header' := header' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerTransportStream_access_load_trailer (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"trailer" l) v.trailer' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"trailer" l) v.trailer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerTransportStream_access_store_trailer (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (trailer' : _root_.Perennial.google_golang_org.grpc.metadata.MD) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"trailer" l) v.trailer' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream go!"trailer" l) trailer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with trailer' := trailer' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServerTransportStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end ServerTransportStream
-
-namespace ErrorHandlerFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance ErrorHandlerFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ErrorHandlerFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance ErrorHandlerFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ErrorHandlerFunc github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ErrorHandlerFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ErrorHandlerFunc
-
-namespace StreamErrorHandlerFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance StreamErrorHandlerFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.StreamErrorHandlerFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance StreamErrorHandlerFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.StreamErrorHandlerFunc github_com.grpc_ecosystem.grpc_gateway.v2.runtime.StreamErrorHandlerFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end StreamErrorHandlerFunc
-
-namespace RoutingErrorHandlerFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance RoutingErrorHandlerFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.RoutingErrorHandlerFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance RoutingErrorHandlerFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.RoutingErrorHandlerFunc github_com.grpc_ecosystem.grpc_gateway.v2.runtime.RoutingErrorHandlerFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end RoutingErrorHandlerFunc
 
 namespace HTTPStatusError
 section def_
@@ -215,12 +281,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance HTTPStatusError_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError where
+  typedPointstoDef l v dq := iprop(
+    "HTTPStatus" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"HTTPStatus" l) v.HTTPStatus' dq ∗
+    "Err" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"Err" l) v.Err' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance HTTPStatusError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance HTTPStatusError_access_load_HTTPStatus (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"HTTPStatus" l) v.HTTPStatus' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"HTTPStatus" l) v.HTTPStatus' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTPStatusError_access_store_HTTPStatus (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError) (HTTPStatus' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"HTTPStatus" l) v.HTTPStatus' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"HTTPStatus" l) HTTPStatus' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HTTPStatus' := HTTPStatus' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTPStatusError_access_load_Err (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"Err" l) v.Err' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"Err" l) v.Err' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTPStatusError_access_store_Err (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError) (Err' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"Err" l) v.Err' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError go!"Err" l) Err' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Err' := Err' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPStatusError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end HTTPStatusError
@@ -234,34 +338,70 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance fieldMaskPathItem_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem where
+  typedPointstoDef l v dq := iprop(
+    "path" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"path" l) v.path' dq ∗
+    "node" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"node" l) v.node' dq ∗
+    "msg" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"msg" l) v.msg' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance fieldMaskPathItem_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance fieldMaskPathItem_access_load_path (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"path" l) v.path' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"path" l) v.path' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fieldMaskPathItem_access_store_path (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (path' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"path" l) v.path' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"path" l) path' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with path' := path' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fieldMaskPathItem_access_load_node (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"node" l) v.node' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"node" l) v.node' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fieldMaskPathItem_access_store_node (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (node' : GoInterface) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"node" l) v.node' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"node" l) node' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with node' := node' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fieldMaskPathItem_access_load_msg (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"msg" l) v.msg' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"msg" l) v.msg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance fieldMaskPathItem_access_store_msg (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (msg' : _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Message) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"msg" l) v.msg' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem go!"msg" l) msg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with msg' := msg' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.fieldMaskPathItem) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end fieldMaskPathItem
-
-namespace responseBody
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance responseBody_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.responseBody :=
-  sorry -- axiomatized type
-
-noncomputable instance responseBody_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.responseBody github_com.grpc_ecosystem.grpc_gateway.v2.runtime.responseBody.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end responseBody
 
 namespace HTTPBodyMarshaler
 section def_
@@ -272,12 +412,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance HTTPBodyMarshaler_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler where
+  typedPointstoDef l v dq := iprop(
+    "Marshaler" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler go!"Marshaler" l) v.Marshaler' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance HTTPBodyMarshaler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance HTTPBodyMarshaler_access_load_Marshaler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler go!"Marshaler" l) v.Marshaler' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler go!"Marshaler" l) v.Marshaler' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance HTTPBodyMarshaler_access_store_Marshaler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler) (Marshaler' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Marshaler) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler go!"Marshaler" l) v.Marshaler' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler go!"Marshaler" l) Marshaler' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Marshaler' := Marshaler' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HTTPBodyMarshaler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end HTTPBodyMarshaler
@@ -291,12 +452,16 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance JSONBuiltin_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONBuiltin :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONBuiltin where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance JSONBuiltin_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONBuiltin github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONBuiltin.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONBuiltin github_com.grpc_ecosystem.grpc_gateway.v2.runtime.JSONBuiltin.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end JSONBuiltin
@@ -339,25 +504,6 @@ noncomputable instance DecoderWrapper_into_val_typed :
 end def_
 end DecoderWrapper
 
-namespace protoEnum
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance protoEnum_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.protoEnum :=
-  sorry -- axiomatized type
-
-noncomputable instance protoEnum_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.protoEnum github_com.grpc_ecosystem.grpc_gateway.v2.runtime.protoEnum.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end protoEnum
-
 namespace ProtoMarshaller
 section def_
 
@@ -367,148 +513,19 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance ProtoMarshaller_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ProtoMarshaller :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ProtoMarshaller where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance ProtoMarshaller_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ProtoMarshaller github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ProtoMarshaller.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ProtoMarshaller github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ProtoMarshaller.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end ProtoMarshaller
-
-namespace Marshaler
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance Marshaler_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Marshaler :=
-  sorry -- axiomatized type
-
-noncomputable instance Marshaler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Marshaler github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Marshaler.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Marshaler
-
-namespace Decoder
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance Decoder_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Decoder :=
-  sorry -- axiomatized type
-
-noncomputable instance Decoder_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Decoder github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Decoder.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Decoder
-
-namespace Encoder
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance Encoder_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Encoder :=
-  sorry -- axiomatized type
-
-noncomputable instance Encoder_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Encoder github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Encoder.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Encoder
-
-namespace DecoderFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance DecoderFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance DecoderFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderFunc github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DecoderFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end DecoderFunc
-
-namespace EncoderFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance EncoderFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.EncoderFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance EncoderFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.EncoderFunc github_com.grpc_ecosystem.grpc_gateway.v2.runtime.EncoderFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end EncoderFunc
-
-namespace Delimited
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance Delimited_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Delimited :=
-  sorry -- axiomatized type
-
-noncomputable instance Delimited_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Delimited github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Delimited.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Delimited
-
-namespace StreamContentType
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance StreamContentType_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.StreamContentType :=
-  sorry -- axiomatized type
-
-noncomputable instance StreamContentType_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.StreamContentType github_com.grpc_ecosystem.grpc_gateway.v2.runtime.StreamContentType.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end StreamContentType
 
 namespace marshalerRegistry
 section def_
@@ -519,72 +536,36 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance marshalerRegistry_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry where
+  typedPointstoDef l v dq := iprop(
+    "mimeMap" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry go!"mimeMap" l) v.mimeMap' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance marshalerRegistry_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance marshalerRegistry_access_load_mimeMap (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry go!"mimeMap" l) v.mimeMap' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry go!"mimeMap" l) v.mimeMap' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance marshalerRegistry_access_store_mimeMap (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry) (mimeMap' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry go!"mimeMap" l) v.mimeMap' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry go!"mimeMap" l) mimeMap' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mimeMap' := mimeMap' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end marshalerRegistry
-
-namespace UnescapingMode
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance UnescapingMode_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.UnescapingMode :=
-  sorry -- axiomatized type
-
-noncomputable instance UnescapingMode_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.UnescapingMode github_com.grpc_ecosystem.grpc_gateway.v2.runtime.UnescapingMode.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end UnescapingMode
-
-namespace HandlerFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance HandlerFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HandlerFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance HandlerFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HandlerFunc github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HandlerFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end HandlerFunc
-
-namespace Middleware
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance Middleware_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Middleware :=
-  sorry -- axiomatized type
-
-noncomputable instance Middleware_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Middleware github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Middleware.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Middleware
 
 namespace ServeMux
 section def_
@@ -595,129 +576,308 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance ServeMux_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux where
+  typedPointstoDef l v dq := iprop(
+    "handlers" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"handlers" l) v.handlers' dq ∗
+    "middlewares" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"middlewares" l) v.middlewares' dq ∗
+    "forwardResponseOptions" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseOptions" l) v.forwardResponseOptions' dq ∗
+    "forwardResponseRewriter" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseRewriter" l) v.forwardResponseRewriter' dq ∗
+    "marshalers" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"marshalers" l) v.marshalers' dq ∗
+    "incomingHeaderMatcher" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"incomingHeaderMatcher" l) v.incomingHeaderMatcher' dq ∗
+    "outgoingHeaderMatcher" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingHeaderMatcher" l) v.outgoingHeaderMatcher' dq ∗
+    "outgoingTrailerMatcher" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingTrailerMatcher" l) v.outgoingTrailerMatcher' dq ∗
+    "metadataAnnotators" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"metadataAnnotators" l) v.metadataAnnotators' dq ∗
+    "errorHandler" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"errorHandler" l) v.errorHandler' dq ∗
+    "streamErrorHandler" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"streamErrorHandler" l) v.streamErrorHandler' dq ∗
+    "routingErrorHandler" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"routingErrorHandler" l) v.routingErrorHandler' dq ∗
+    "disablePathLengthFallback" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disablePathLengthFallback" l) v.disablePathLengthFallback' dq ∗
+    "disableHTTPMethodOverride" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableHTTPMethodOverride" l) v.disableHTTPMethodOverride' dq ∗
+    "unescapingMode" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"unescapingMode" l) v.unescapingMode' dq ∗
+    "writeContentLength" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"writeContentLength" l) v.writeContentLength' dq ∗
+    "disableChunkedEncoding" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableChunkedEncoding" l) v.disableChunkedEncoding' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance ServeMux_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ServeMux_access_load_handlers (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"handlers" l) v.handlers' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"handlers" l) v.handlers' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_handlers (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (handlers' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"handlers" l) v.handlers' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"handlers" l) handlers' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with handlers' := handlers' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_middlewares (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"middlewares" l) v.middlewares' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"middlewares" l) v.middlewares' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_middlewares (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (middlewares' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"middlewares" l) v.middlewares' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"middlewares" l) middlewares' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with middlewares' := middlewares' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_forwardResponseOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseOptions" l) v.forwardResponseOptions' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseOptions" l) v.forwardResponseOptions' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_forwardResponseOptions (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (forwardResponseOptions' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseOptions" l) v.forwardResponseOptions' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseOptions" l) forwardResponseOptions' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with forwardResponseOptions' := forwardResponseOptions' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_forwardResponseRewriter (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseRewriter" l) v.forwardResponseRewriter' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseRewriter" l) v.forwardResponseRewriter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_forwardResponseRewriter (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (forwardResponseRewriter' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ForwardResponseRewriter) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseRewriter" l) v.forwardResponseRewriter' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"forwardResponseRewriter" l) forwardResponseRewriter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with forwardResponseRewriter' := forwardResponseRewriter' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_marshalers (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"marshalers" l) v.marshalers' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"marshalers" l) v.marshalers' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_marshalers (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (marshalers' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.marshalerRegistry) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"marshalers" l) v.marshalers' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"marshalers" l) marshalers' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with marshalers' := marshalers' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_incomingHeaderMatcher (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"incomingHeaderMatcher" l) v.incomingHeaderMatcher' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"incomingHeaderMatcher" l) v.incomingHeaderMatcher' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_incomingHeaderMatcher (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (incomingHeaderMatcher' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HeaderMatcherFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"incomingHeaderMatcher" l) v.incomingHeaderMatcher' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"incomingHeaderMatcher" l) incomingHeaderMatcher' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with incomingHeaderMatcher' := incomingHeaderMatcher' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_outgoingHeaderMatcher (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingHeaderMatcher" l) v.outgoingHeaderMatcher' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingHeaderMatcher" l) v.outgoingHeaderMatcher' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_outgoingHeaderMatcher (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (outgoingHeaderMatcher' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HeaderMatcherFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingHeaderMatcher" l) v.outgoingHeaderMatcher' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingHeaderMatcher" l) outgoingHeaderMatcher' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with outgoingHeaderMatcher' := outgoingHeaderMatcher' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_outgoingTrailerMatcher (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingTrailerMatcher" l) v.outgoingTrailerMatcher' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingTrailerMatcher" l) v.outgoingTrailerMatcher' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_outgoingTrailerMatcher (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (outgoingTrailerMatcher' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HeaderMatcherFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingTrailerMatcher" l) v.outgoingTrailerMatcher' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"outgoingTrailerMatcher" l) outgoingTrailerMatcher' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with outgoingTrailerMatcher' := outgoingTrailerMatcher' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_metadataAnnotators (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"metadataAnnotators" l) v.metadataAnnotators' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"metadataAnnotators" l) v.metadataAnnotators' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_metadataAnnotators (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (metadataAnnotators' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"metadataAnnotators" l) v.metadataAnnotators' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"metadataAnnotators" l) metadataAnnotators' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with metadataAnnotators' := metadataAnnotators' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_errorHandler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"errorHandler" l) v.errorHandler' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"errorHandler" l) v.errorHandler' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_errorHandler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (errorHandler' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ErrorHandlerFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"errorHandler" l) v.errorHandler' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"errorHandler" l) errorHandler' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with errorHandler' := errorHandler' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_streamErrorHandler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"streamErrorHandler" l) v.streamErrorHandler' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"streamErrorHandler" l) v.streamErrorHandler' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_streamErrorHandler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (streamErrorHandler' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.StreamErrorHandlerFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"streamErrorHandler" l) v.streamErrorHandler' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"streamErrorHandler" l) streamErrorHandler' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with streamErrorHandler' := streamErrorHandler' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_routingErrorHandler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"routingErrorHandler" l) v.routingErrorHandler' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"routingErrorHandler" l) v.routingErrorHandler' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_routingErrorHandler (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (routingErrorHandler' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.RoutingErrorHandlerFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"routingErrorHandler" l) v.routingErrorHandler' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"routingErrorHandler" l) routingErrorHandler' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with routingErrorHandler' := routingErrorHandler' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_disablePathLengthFallback (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disablePathLengthFallback" l) v.disablePathLengthFallback' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disablePathLengthFallback" l) v.disablePathLengthFallback' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_disablePathLengthFallback (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (disablePathLengthFallback' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disablePathLengthFallback" l) v.disablePathLengthFallback' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disablePathLengthFallback" l) disablePathLengthFallback' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with disablePathLengthFallback' := disablePathLengthFallback' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_disableHTTPMethodOverride (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableHTTPMethodOverride" l) v.disableHTTPMethodOverride' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableHTTPMethodOverride" l) v.disableHTTPMethodOverride' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_disableHTTPMethodOverride (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (disableHTTPMethodOverride' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableHTTPMethodOverride" l) v.disableHTTPMethodOverride' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableHTTPMethodOverride" l) disableHTTPMethodOverride' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with disableHTTPMethodOverride' := disableHTTPMethodOverride' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_unescapingMode (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"unescapingMode" l) v.unescapingMode' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"unescapingMode" l) v.unescapingMode' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_unescapingMode (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (unescapingMode' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.UnescapingMode) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"unescapingMode" l) v.unescapingMode' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"unescapingMode" l) unescapingMode' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with unescapingMode' := unescapingMode' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_writeContentLength (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"writeContentLength" l) v.writeContentLength' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"writeContentLength" l) v.writeContentLength' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_writeContentLength (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (writeContentLength' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"writeContentLength" l) v.writeContentLength' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"writeContentLength" l) writeContentLength' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writeContentLength' := writeContentLength' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_load_disableChunkedEncoding (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableChunkedEncoding" l) v.disableChunkedEncoding' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableChunkedEncoding" l) v.disableChunkedEncoding' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServeMux_access_store_disableChunkedEncoding (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (disableChunkedEncoding' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableChunkedEncoding" l) v.disableChunkedEncoding' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux go!"disableChunkedEncoding" l) disableChunkedEncoding' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with disableChunkedEncoding' := disableChunkedEncoding' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMux) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end ServeMux
-
-namespace ServeMuxOption
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance ServeMuxOption_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMuxOption :=
-  sorry -- axiomatized type
-
-noncomputable instance ServeMuxOption_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMuxOption github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ServeMuxOption.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ServeMuxOption
-
-namespace ForwardResponseRewriter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance ForwardResponseRewriter_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ForwardResponseRewriter :=
-  sorry -- axiomatized type
-
-noncomputable instance ForwardResponseRewriter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ForwardResponseRewriter github_com.grpc_ecosystem.grpc_gateway.v2.runtime.ForwardResponseRewriter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ForwardResponseRewriter
-
-namespace HeaderMatcherFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance HeaderMatcherFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HeaderMatcherFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance HeaderMatcherFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HeaderMatcherFunc github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HeaderMatcherFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end HeaderMatcherFunc
-
-namespace handler
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance handler_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler :=
-  sorry -- axiomatized type
-
-noncomputable instance handler_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end handler
-
-namespace MalformedSequenceError
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance MalformedSequenceError_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.MalformedSequenceError :=
-  sorry -- axiomatized type
-
-noncomputable instance MalformedSequenceError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.MalformedSequenceError github_com.grpc_ecosystem.grpc_gateway.v2.runtime.MalformedSequenceError.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end MalformedSequenceError
-
-namespace op
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
-
-noncomputable instance op_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op :=
-  sorry -- axiomatized type
-
-noncomputable instance op_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end op
 
 namespace Pattern
 section def_
@@ -728,17 +888,123 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance Pattern_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern where
+  typedPointstoDef l v dq := iprop(
+    "ops" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"ops" l) v.ops' dq ∗
+    "pool" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"pool" l) v.pool' dq ∗
+    "vars" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"vars" l) v.vars' dq ∗
+    "stacksize" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"stacksize" l) v.stacksize' dq ∗
+    "tailLen" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"tailLen" l) v.tailLen' dq ∗
+    "verb" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"verb" l) v.verb' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Pattern_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Pattern_access_load_ops (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"ops" l) v.ops' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"ops" l) v.ops' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_store_ops (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (ops' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"ops" l) v.ops' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"ops" l) ops' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ops' := ops' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_load_pool (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"pool" l) v.pool' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"pool" l) v.pool' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_store_pool (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (pool' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"pool" l) v.pool' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"pool" l) pool' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pool' := pool' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_load_vars (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"vars" l) v.vars' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"vars" l) v.vars' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_store_vars (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (vars' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"vars" l) v.vars' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"vars" l) vars' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with vars' := vars' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_load_stacksize (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"stacksize" l) v.stacksize' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"stacksize" l) v.stacksize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_store_stacksize (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (stacksize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"stacksize" l) v.stacksize' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"stacksize" l) stacksize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stacksize' := stacksize' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_load_tailLen (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"tailLen" l) v.tailLen' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"tailLen" l) v.tailLen' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_store_tailLen (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (tailLen' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"tailLen" l) v.tailLen' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"tailLen" l) tailLen' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tailLen' := tailLen' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_load_verb (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"verb" l) v.verb' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"verb" l) v.verb' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Pattern_access_store_verb (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (verb' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"verb" l) v.verb' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern go!"verb" l) verb' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with verb' := verb' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Pattern
 
-namespace QueryParameterParser
+namespace handler
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -746,16 +1012,111 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
-noncomputable instance QueryParameterParser_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.QueryParameterParser :=
-  sorry -- axiomatized type
+noncomputable instance handler_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler where
+  typedPointstoDef l v dq := iprop(
+    "pat" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"pat" l) v.pat' dq ∗
+    "h" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"h" l) v.h' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance QueryParameterParser_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.QueryParameterParser github_com.grpc_ecosystem.grpc_gateway.v2.runtime.QueryParameterParser.underlying :=
-  sorry -- axiomatized type
+noncomputable instance handler_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance handler_access_load_pat (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"pat" l) v.pat' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"pat" l) v.pat' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance handler_access_store_pat (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler) (pat' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Pattern) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"pat" l) v.pat' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"pat" l) pat' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pat' := pat' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance handler_access_load_h (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"h" l) v.h' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"h" l) v.h' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance handler_access_store_h (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler) (h' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.HandlerFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"h" l) v.h' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler go!"h" l) h' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with h' := h' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.handler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
-end QueryParameterParser
+end handler
+
+namespace op
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
+
+noncomputable instance op_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op where
+  typedPointstoDef l v dq := iprop(
+    "code" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"code" l) v.code' dq ∗
+    "operand" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"operand" l) v.operand' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance op_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance op_access_load_code (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"code" l) v.code' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"code" l) v.code' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance op_access_store_code (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op) (code' : _root_.Perennial.github_com.grpc_ecosystem.grpc_gateway.v2.utilities.OpCode) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"code" l) v.code' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"code" l) code' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with code' := code' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance op_access_load_operand (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"operand" l) v.operand' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"operand" l) v.operand' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance op_access_store_operand (l : Loc) (v : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op) (operand' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"operand" l) v.operand' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op go!"operand" l) operand' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with operand' := operand' } : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.op) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end op
 
 namespace DefaultQueryParser
 section def_
@@ -766,12 +1127,16 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions]
 
 noncomputable instance DefaultQueryParser_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DefaultQueryParser :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DefaultQueryParser where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance DefaultQueryParser_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DefaultQueryParser github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DefaultQueryParser.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DefaultQueryParser github_com.grpc_ecosystem.grpc_gateway.v2.runtime.DefaultQueryParser.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end DefaultQueryParser
