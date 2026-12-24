@@ -4,13 +4,14 @@ Package initialization of `go_etcd_io.etcd.client.pkg.v3.transport`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports, allocates its one variable,
-`ErrNotTCP`, and runs its translated initializer (`limit_listen.go`: an `errors.New` call; until
-2026-11-19 untranslated, `opaqueInitsOk`).
+Its fact (`transportInit`, `transport/PkgInit.lean`; real start-up, 2026-12-24, `True` until then): `ErrNotTCP`
+holds its `errors.New` error. Its initializer initializes its imports, allocates its one variable, `ErrNotTCP`, and
+runs its translated initializer (`limit_listen.go`: an `errors.New` call; until 2026-11-19 untranslated,
+`opaqueInitsOk`).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.PkgInit
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link

@@ -131,6 +131,8 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'github_com.mit_pdos.etcd_grove.examples.etcd.auth3',
          # authN (2026-11-15, notes/authN-plan.md): auth3 with any number of members
          'github_com.mit_pdos.etcd_grove.examples.etcd.authN',
+         # (real start-up, 2026-12-24) the multiplexer of `embed`'s ports
+         'github_com.soheilhy.cmux',
          # auth-lease S4 (2026-11-17, notes/auth-lease-s4-draft.md): authN's start with the lease rows
          'github_com.mit_pdos.etcd_grove.examples.etcd.authlease',
          # (2026-11-03) GetAny's logically atomic spec over a prophecy patch
@@ -1907,9 +1909,21 @@ newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTP
 # (prove-errinits, 2026-11-19) packages whose fact is `True`, with their `errors.New` / `fmt.Errorf`
 # variables translated (until then `opaqueInitsOk`)
 SPECIAL['go_etcd_io.etcd.client.pkg.v3.transport'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its one variable,
-`ErrNotTCP`, and runs its translated initializer (`limit_listen.go`: an `errors.New` call; until
-2026-11-19 untranslated, `opaqueInitsOk`).'''), ['ErrNotTCP'])
+    doc='''Its fact (`transportInit`, `transport/PkgInit.lean`; real start-up, 2026-12-24, `True` until then): `ErrNotTCP`
+holds its `errors.New` error. Its initializer initializes its imports, allocates its one variable, `ErrNotTCP`, and
+runs its translated initializer (`limit_listen.go`: an `errors.New` call; until 2026-11-19 untranslated,
+`opaqueInitsOk`).''',
+    finish=['ipersist HErrNotTCP'] + FIN_PRE[:6] + [
+            'imodintro', 'unfold transportInit EtcdGrove.errorsNewVar', 'iexists _', 'iframe HErrNotTCP', 'iexact MErrNotTCP']), ['ErrNotTCP'])
+# (real start-up, 2026-12-24) cmux (`Code/github_com/soheilhy/cmux.toml`): its variables' values
+SPECIAL['github_com.soheilhy.cmux'] = newvars_cfg(dict(
+    doc='''Its fact (`cmuxInit`, `cmux/PkgInit.lean`): `ErrListenerClosed`, `ErrServerClosed` and `noTimeout` hold
+their values. Its initializer initializes its imports, allocates its variables and runs their translated
+initializers.''',
+    alloc_types={'ErrListenerClosed': 'GoString', 'noTimeout': 'w64', 'defaultHTTPMethods': 'GoSlice'},
+    finish=['ipersist HErrListenerClosed', 'ipersist HErrServerClosed', 'ipersist HnoTimeout'] + FIN_PRE[:6] + [
+            'imodintro', 'unfold cmuxInit EtcdGrove.errorsNewVar', 'iframe HErrListenerClosed HnoTimeout',
+            'iexists _', 'iframe HErrServerClosed', 'iexact MErrServerClosed']), ['ErrServerClosed'])
 # (#101 item 8, 2026-12-21) the ordering KV: its one variable translated (`errors.New`), its fact `True`
 SPECIAL['go_etcd_io.etcd.client.v3.ordering'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates its one variable,
