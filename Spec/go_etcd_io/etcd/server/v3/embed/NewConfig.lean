@@ -39,7 +39,7 @@ abbrev embed.NewConfig.spec : Prop :=
       r.advertiseClient ↦* [netutil.peerURLOf go!"http://localhost:2379"] ∗
       r.logOutputs ↦* [go!"default"] ∗ r.flagsSet ↦$ (∅ : GMap GoString Bool) ∗
       r.loggerMu ↦ (zeroValDef : _root_.Perennial.sync.RWMutex) ∗ ⌜r.gate ≠ null⌝ ∗
-      ownFeatureGate r.gate serverGateKnown ∅ }}
+      ownFeatureGate r.gate serverGateKnown ∅ ∗ embed.ownDiscovery r.secure r.auth }}
 
 end spec
 

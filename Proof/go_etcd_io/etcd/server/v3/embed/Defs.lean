@@ -205,6 +205,11 @@ theorem embed.varsInit_host : embed.varsInit (GF := GF) (hG := hG) ⊢ iprop(
 instance embed.varsInit_persistent : Persistent (embed.varsInit (GF := GF)) := by
   unfold embed.varsInit; infer_instance
 
+/-- The two records of the default discovery configuration. -/
+def embed.ownDiscovery (secure auth : Loc) : IProp GF :=
+  iprop(secure ↦ ({ (zeroValDef : _root_.Perennial.go_etcd_io.etcd.client.v3.SecureConfig) with InsecureTransport' := true }) ∗
+    auth ↦ (zeroValDef : _root_.Perennial.go_etcd_io.etcd.client.v3.AuthConfig))
+
 end defs
 
 end EtcdGrove
