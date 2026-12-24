@@ -259,10 +259,10 @@ def txnAuthVOn (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Optio
 
 /-- **A `Txn`'s reply at the view** (`txnStOkV` without the writing case's revision lower bound, which the
 auth-on member does not give). -/
-def txnStOkVOn (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
+def txnStOkVOn (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
-      (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+      (if txn.txnServedLocally t then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
     ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
       opRespsRel false (t.branch m.succeeded)
         (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
@@ -296,7 +296,7 @@ def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
         (⌜txn.txnReadonly t = true ∧ txn.txnServedLocally t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t))⌝ ∗
           kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) t L₀) Q)) ∗
-      ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
+      ∀ m : TxnRespM, txnStOkVOn Γ.kv t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
 
 /-! ### From `AuthOnRange` -/
 
