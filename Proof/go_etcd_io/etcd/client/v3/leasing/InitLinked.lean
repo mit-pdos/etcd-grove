@@ -62,7 +62,8 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply wp_GlobalAlloc (V := TODO) closedCh _ as HclosedCh
+  iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := GoChan) closedCh _ as HclosedCh
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.bytes _root_.Perennial.bytes.initialize'
       EtcdGrove.ExternalInit.bytes _root_.Perennial.bytes.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd13⟩
   wp_apply (_root_.Perennial.go_etcd_io.etcd.client.v3.concurrency.wp_initialize'_lb hbinlog _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd12⟩
@@ -86,8 +87,24 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_func_call
   wp_call
   try wp_auto
+  wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩
+  imod alloc_broadcast_chan (E := ⊤) iprop(True) γ ch $$ His_ch Hch with Hbc
+  try wp_auto
+  wp_apply wp_broadcast_chan_close ch γ iprop(True) $$ [$Hbc] as Hbc
+  · imodintro; itrivial
+  ihave #Hunk := ownBroadcastChan_Unknown ch γ iprop(True) .Done $$ Hbc
+  try wp_auto
+  ipersist HclosedCh
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  imodintro
+  unfold leasingInit
+  iexists ch, γ
+  iframe HclosedCh Hunk
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]

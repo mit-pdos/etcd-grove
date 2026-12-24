@@ -4,8 +4,9 @@ Package initialization of `go_etcd_io.etcd.client.v3.leasing`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact (`leasingInit`, `Base.lean`): `closedCh` holds a channel anyone may receive on. Its
+initializer allocates `closedCh`, initializes its imports and runs its translated `init()`
+(`kv.go`: `closedCh = make(chan struct{}); close(closedCh)`).
 -/
 module
 
@@ -23,6 +24,7 @@ public import Proof.go_etcd_io.etcd.client.v3.Init
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Init
 public import Proof.google_golang_org.grpc.codes.Init
 public import Proof.google_golang_org.grpc.status.Init
+public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 
 @[expose] public section
 

@@ -45,6 +45,7 @@ public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseEval
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingShapes
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvSession
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
+public import Proof.go_etcd_io.etcd.client.v3.CursorWatcher
 public import Perennial.Proof.sync
 public import Perennial.Proof.ThreadPool
 
@@ -221,13 +222,13 @@ def leasingWgRunningOwed (γ : LeasingNames) : IProp GF := ownToks γ.wo 1
 /-! ## The client and the leasing KV -/
 
 /-- **What the monitors (unit 5) use of the client** `cl` (persistent): its `KV` field is `kv`, its
-`Watcher` a range watcher of the whole keyspace, its `Lease` a lease client, and it is a session
+`Watcher` a range watcher of the whole keyspace that tells its position (`client.isCursorWatcher`), its `Lease` a lease client, and it is a session
 client whose session options (`sessionOpts` `osl`) give a cancelable context.
 The session options' context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
 def isLeasingClient (cl : Loc) (kv : GoInterfaceOk) (osl : GoSlice) : IProp GF :=
   iprop(structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok kv ∗
     (∃ w : GoInterfaceOk, structFieldRef go_etcd_io.etcd.client.v3.Client go!"Watcher" cl ↦□
-      GoInterface.ok w ∗ isEtcdRangeWatcher w []) ∗
+      GoInterface.ok w ∗ client.isCursorWatcher w []) ∗
     isEtcdLeaseClient cl ∗
     ∃ (cctx : GoInterface) (gs : List (concurrency.SessionOpts → concurrency.SessionOpts))
       (pctx : GoInterfaceOk) (pcs : context.ContextDesc (IProp GF)),

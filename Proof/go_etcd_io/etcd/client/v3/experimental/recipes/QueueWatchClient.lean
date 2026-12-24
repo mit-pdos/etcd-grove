@@ -36,6 +36,19 @@ instance isQueueWatcher_persistent (w : GoInterfaceOk) (pfx : GoString) :
     Persistent (isQueueWatcher (GF := GF) w pfx) := by
   unfold isQueueWatcher; infer_instance
 
+omit [go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions] in
+/-- The recipes watch under a non-empty prefix, so their keys are non-empty. -/
+theorem isQueueWatcher_of_cursor (w : GoInterfaceOk) (pfx : GoString) (hp : pfx ≠ []) :
+    client.isCursorWatcher (GF := GF) w pfx ⊢ isQueueWatcher w pfx := by
+  unfold client.isCursorWatcher isQueueWatcher
+  iintro #H !> %ctx %cs %key %sl %gs %rev %Φ !> ⟨#Hctx, #Hmd, #Hopts, %Hp⟩ HΦ
+  ihave #HW := H $$ %ctx %cs %key %sl %gs %rev
+  iapply HW $$ [] HΦ
+  iframe Hctx Hmd Hopts
+  ipureintro
+  obtain ⟨h1, h2, h3, h4, h5⟩ := Hp
+  exact ⟨h1, h2, h3, client.keyRangeUnder_key_ne h4 hp, h4, h5⟩
+
 def queueWatchClient (c : Loc) (pfx : GoString) : IProp GF :=
   iprop(∃ w : GoInterfaceOk, clientWatcherAddr c ↦□ GoInterface.ok w ∗ isQueueWatcher w pfx)
 
