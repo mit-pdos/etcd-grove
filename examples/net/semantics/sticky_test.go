@@ -232,8 +232,8 @@ func TestStickyOwnClose(t *testing.T) {
 	}
 }
 
-// TestStickyNotTimeout (D1, D5: a timeout changes nothing; the exception to
-// the proposed sticky rule). A Read blocked under a 20 ms read deadline
+// TestStickyNotTimeout (D1, D5, D27: a timeout consumes nothing; the exception to
+// the sticky rule, until the read deadline is set again). A Read blocked under a 20 ms read deadline
 // returns the timeout; W then writes "abc": while the deadline is expired a
 // Read returns the timeout at once with the bytes unread (3 by SIOCINQ);
 // after SetReadDeadline(time.Time{}) the Read returns "abc", and a later one
@@ -266,5 +266,58 @@ func TestStickyNotTimeout(t *testing.T) {
 	}
 	if got := readSeq(t, w, 1); got != "data:ok" {
 		t.Fatalf("W read %q; want data:ok", got)
+	}
+}
+
+// TestStickyTimeoutFutureDeadline (D27, D5: an expired read deadline stays so
+// until it is set again). A Read blocked under a 20 ms read deadline returns the
+// timeout; W then writes "abc". Five more Reads, 5 ms apart, each return the
+// timeout with 3 bytes unread (SIOCINQ), also after SetWriteDeadline of a future
+// time and of the zero one, which leave the read deadline expired; an empty Read
+// returns (0, nil). After SetReadDeadline of a time a minute ahead the Read
+// returns "abc"; the same again with SetDeadline. Measured: only a call that sets
+// the read deadline ends the timeouts, a future time as well as the zero one
+// (Go's netpolldeadlineimpl sets pd.rd = -1, which only
+// poll_runtime_pollSetDeadline changes: runtime/netpoll.go). net/http's server
+// with ReadTimeout relies on it.
+func TestStickyTimeoutFutureDeadline(t *testing.T) {
+	t.Parallel()
+	w, r := pair(t)
+	future := func() time.Time { return time.Now().Add(time.Minute) }
+	set := []func(time.Time) error{r.SetReadDeadline, r.SetDeadline}
+	for i, reset := range set {
+		if err := reset(time.Now().Add(20 * time.Millisecond)); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := r.Read(make([]byte, 8)); n != 0 || name(err) != "timeout" {
+			t.Fatalf("%d: Read past its deadline = %d, %v; want 0, timeout", i, n, err)
+		}
+		mustWrite(t, w, "abc")
+		waitInq(t, r, 3)
+		for j := 0; j < 5; j++ {
+			if n, err := r.Read(make([]byte, 8)); n != 0 || name(err) != "timeout" || inq(t, r) != 3 {
+				t.Fatalf("%d: Read %d, deadline expired, bytes arrived = %d, %v; want 0, timeout, 3 unread", i, j, n, err)
+			}
+			switch j {
+			case 1:
+				if err := r.SetWriteDeadline(future()); err != nil {
+					t.Fatal(err)
+				}
+			case 2:
+				if err := r.SetWriteDeadline(time.Time{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if n, err := r.Read(nil); n != 0 || err != nil {
+			t.Fatalf("%d: empty Read, deadline expired = %d, %v; want 0, nil", i, n, err)
+		}
+		if err := reset(future()); err != nil {
+			t.Fatal(err)
+		}
+		if got := readSeq(t, r, 1); got != "data:abc" {
+			t.Fatalf("%d: Read after the timeout, a future deadline set = %q; want data:abc", i, got)
+		}
 	}
 }

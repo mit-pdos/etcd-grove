@@ -44,6 +44,23 @@ abbrev conn.Read.specLc : Prop :=
       ∃ (r : ReadRes) (bs' : List w8), Q r ∗ b ↦* bs' ∗ ⌜ReadOutZ bs0 r k bs'⌝ ∗
         ReadErr r eof la ra ed err ∗ £ 1 ∗ £ 1 }}
 
+/-- `Conn.Read.specLcExp`'s triple. -/
+abbrev conn.Read.specLcExp : Prop :=
+  ∀ (t : Loc) (cn : Nat) (s : Bool) (a : GoString) (la ra : GoInterface) (b : GoSlice)
+    (bs0 : List w8) (eof ed : GoInterface) (x : Option Nat) (Q : ReadRes → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ isPkgInit (PROP := IProp GF) pkg_id.internal.poll ∗
+      connAt (GF := GF) t cn s a la ra ∗ b ↦* bs0 ∗ globalAddr io.EOF ↦□ eof ∗
+      globalAddr internal.poll.ErrDeadlineExceeded ↦□ ed ∗
+      (∀ k, ⌜x = some k⌝ -∗ netExpired (extGlobalGS netExt (G := hG.goose_globalGS)) cn s k) ∗
+      (|={⊤,∅}=> ∃ st d, netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st ∗ netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn (!s) d ∗
+        ∀ r d', ⌜ReadOutcome st d b.len.toNat r d' ∧ (∀ k, x = some k → r.got ≠ [] → k < st.rseq)⌝ -∗
+          netEnd (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st -∗ netDir (extGlobalGS netExt (G := hG.goose_globalGS)) cn (!s) d' -∗
+          (⌜r = .err .timeout⌝ → netExpired (extGlobalGS netExt (G := hG.goose_globalGS)) cn s st.rseq) ={∅,⊤}=∗ Q r) }}
+    (App (Val #(methods (go.GoType.PointerType conn.ty) go!"Read" #(structFieldRef TCPConn go!"conn" t))) (Val #b))
+  {{ (k : w64) (err : GoInterface), RET (PairV #k #err);
+      ∃ (r : ReadRes) (bs' : List w8), Q r ∗ b ↦* bs' ∗ ⌜ReadOutZ bs0 r k bs'⌝ ∗
+        ReadErr r eof la ra ed err ∗ £ 1 ∗ £ 1 }}
+
 end spec
 
 end net

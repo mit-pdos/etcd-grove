@@ -5,7 +5,7 @@
 // is a relation there: ReadOutcome, WriteOutcome, CloseOutcome,
 // CloseWriteOutcome, DeadlineOutcome, LisCloseOutcome; the addresses addrOk,
 // listenOk, lisAccepts), and of the
-// trusted net models (Net/TrustedCode/net.lean), numbered D1-D25 as in
+// trusted net models (Net/TrustedCode/net.lean), numbered D1-D27 as in
 // Impl.lean's header:
 //
 //	D1  ReadStep         D8   DialStep              D15 a Write is a loop of steps (WriteOutcome)
@@ -24,6 +24,7 @@
 //	                                             D24 socket options (SetSockoptStep, SockOptOutcome)
 //	                                             D25 the write lock (WriteStep, NetConn.lock)
 //	                                             D26 initial states (NetLocal.init, NetGlobal.init)
+//	                                             D27 an expired read deadline (NetConn.exp, ExpiredOk)
 //
 // Each test is one behavior: its doc comment says the decision it supports or
 // refutes, what Linux and Go do, and why (the kernel or Go code path). Every
@@ -78,8 +79,12 @@
 //	TestStickyKilledPeer         D1,D10,D11 a killed or exited peer with unread input: the bytes,        measured   ReadOutcome (break)
 //	                                  ECONNRESET with 0 unread, then EOF; Write EPIPE
 //	TestStickyOwnClose           D1,D3 own Close with bytes unread: ErrClosed on every Read and Write   measured   NetEnd.closed
-//	TestStickyNotTimeout         D1,D5 the exception: after a read deadline's timeout (blocked, or       measured   ReadAvail (timeout: d' = d)
-//	                                  expired with bytes unread) the bytes follow once it is cleared
+//	TestStickyNotTimeout         D1,D5,D27 the exception: after a read deadline's timeout (blocked, or   measured   ReadAvail (timeout: d' = d),
+//	                                  expired with bytes unread) the bytes follow once it is cleared,               ExpiredOk
+//	                                  and not before
+//	TestStickyTimeoutFutureDeadline D5,D27 after a timeout every Read is a timeout, bytes unread or     measured   ExpiredOk, ReadStep,
+//	                                  not, SetWriteDeadline or not, until SetReadDeadline or                        SetDeadlineStep
+//	                                  SetDeadline, of a future time too; an empty Read (0, nil)
 //	TestStickyTimedOut           D1,D14 (network namespaces) the kernel gives up with bytes received:    measured   ReadAvail (sys: v3.5,
 //	                                  the bytes, then ETIMEDOUT (a partition) or EHOSTUNREACH (an ICMP              d.bytes = [])
 //	                                  host-unreachable: sk_err_soft) with 0 unread, then EOF; Write EPIPE
@@ -427,6 +432,13 @@
 // sys error, its direction is dead (empty, not open), which no step undoes,
 // and every later non-empty Read of that end returns no byte; a read
 // deadline's timeout stays non-sticky (TestStickyNotTimeout).
+//
+// v3.6 (2026-12-24, D27, notes/net-sticky-read.md): once a Read returned a
+// timeout, every later non-empty Read of that end does, until SetReadDeadline
+// or SetDeadline succeeds (NetConn.exp, ExpiredOk). Before, a Read could time
+// out and the next return bytes with no call between, as if the deadline had
+// moved back; Go never does (TestStickyNotTimeout,
+// TestStickyTimeoutFutureDeadline). It only removes behaviors.
 //
 // Not measured here: D12 (ENOMEM, ENOBUFS), unreachable addresses. What a
 // peer sees of a machine that dies silently (nothing, then its kernel's

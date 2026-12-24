@@ -166,6 +166,15 @@ theorem readOutcomeB_iff {st : NetEnd} {d : NetDir} {n : Nat} {r : ReadRes} {d' 
       subst this
       exact Or.inr ⟨hk, h⟩
 
+/-- Decides `ExpiredOk st exp n r` (D27). -/
+def expiredOkB (st : NetEnd) (exp : Bool) (n : Nat) (r : ReadRes) : Bool :=
+  !exp || st.closed || !st.rdl || decide (n = 0) || decide (r = .err .timeout)
+
+theorem expiredOkB_iff {st : NetEnd} {exp : Bool} {n : Nat} {r : ReadRes} :
+    expiredOkB st exp n r = true ↔ ExpiredOk st exp n r := by
+  unfold expiredOkB ExpiredOk
+  cases exp <;> cases st.closed <;> cases st.rdl <;> by_cases hn : n = 0 <;> simp [hn]
+
 /-! ## Writes, closes, deadlines -/
 
 /-- Decides `d' = { d with bytes := d.bytes ++ xs }` in one walk (no append built). -/
@@ -231,7 +240,8 @@ def deadlineOutcomeB (st : NetEnd) (kind : w64) (set : Bool) (res : Option NetEr
   if st.closed then decide (res = some .closed ∧ st' = st)
   else decide (res = none ∧
     st' = { st with rdl := if kind = W64 2 then st.rdl else set,
-                    wdl := if kind = W64 1 then st.wdl else set })
+                    wdl := if kind = W64 1 then st.wdl else set,
+                    rseq := if kind = W64 2 then st.rseq else st.rseq + 1 })
 
 theorem deadlineOutcomeB_iff {st : NetEnd} {kind : w64} {set : Bool} {res : Option NetErr}
     {st' : NetEnd} : deadlineOutcomeB st kind set res st' = true ↔ DeadlineOutcome st kind set res st' := by

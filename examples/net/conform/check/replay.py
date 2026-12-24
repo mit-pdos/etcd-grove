@@ -281,7 +281,7 @@ def _replay(ck, ents, token_of, used, marks):
             d2, keep = _read_after(est, d, n, r, x in marks)
             if not est.closed and n > 0:
                 cut_point[(cnum, not s)] = x
-            cn2 = M.set_out(cn, not s, d2)
+            cn2 = M.set_exp(M.set_out(cn, not s, d2), s, M.exp(cn, s) or r == M.R_ERR(M.TIMEOUT))
             if not M.net_step("Read", (e, n), L, one(cnum, cn), r, L, one(cnum, cn2), keep):
                 fail(x, f"Read {r[0]}")
             conns[cnum] = cn2
@@ -354,7 +354,10 @@ def _replay(ck, ents, token_of, used, marks):
                 cn2 = cn
             else:
                 cn2 = M.set_end(cn, s, est._replace(rdl=est.rdl if kind == 2 else set_,
-                                                     wdl=est.wdl if kind == 1 else set_))
+                                                     wdl=est.wdl if kind == 1 else set_,
+                                                     rseq=est.rseq if kind == 2 else est.rseq + 1))
+                if kind != 2:
+                    cn2 = M.set_exp(cn2, s, False)
             if not M.net_step("SetDeadline", (e, kind, wall, ext), L, one(cnum, cn), M.err_code(res), L,
                               one(cnum, cn2)):
                 fail(x, "SetDeadline")

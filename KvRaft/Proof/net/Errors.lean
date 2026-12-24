@@ -204,27 +204,28 @@ theorem wp_extLisClose (l : w64) (a : GoString) (Q : Option NetErr → IProp GF)
   ipureintro
   unfold LisCloseOutcome at Hc; split at Hc <;> (rw [Hc.1]; simp)
 
-theorem wp_extRead (cn : Nat) (s : Bool) (a : GoString) (n : w64) (Q : ReadRes → IProp GF)
-    (Φ : val → IProp GF) :
-    netConnAt NG cn a -∗
+theorem wp_extRead (cn : Nat) (s : Bool) (a : GoString) (n : w64) (x : Option Nat)
+    (Q : ReadRes → IProp GF) (Φ : val → IProp GF) :
+    netConnAt NG cn a -∗ (∀ k, ⌜x = some k⌝ -∗ netExpired NG cn s k) -∗
     (|={⊤,∅}=> ∃ st d, netEnd NG cn s st ∗ netDir NG cn (!s) d ∗
-      ∀ r d', ⌜ReadOutcome st d n.toNat r d'⌝ -∗ netEnd NG cn s st -∗
-        netDir NG cn (!s) d' ={∅,⊤}=∗ Q r) -∗
+      ∀ r d', ⌜ReadOutcome st d n.toNat r d' ∧ (∀ k, x = some k → r.got ≠ [] → k < st.rseq)⌝ -∗
+        netEnd NG cn s st -∗ netDir NG cn (!s) d' -∗
+        (⌜r = .err .timeout⌝ → netExpired NG cn s st.rseq) ={∅,⊤}=∗ Q r) -∗
     (∀ r, Q r -∗ ⌜∃ st d d', ReadOutcome st d n.toNat r d'⌝ -∗ Φ r.toVal) -∗
     WP (App (App (Val (@! net.extRead)) (Val #(endId cn s))) (Val #n)) {{ Φ }} := by
-  iintro #Hat HAU HΦ
+  iintro #Hat Hx HAU HΦ
   wp_func_call; wp_call
-  iapply wp_net_Read cn s a n $$ Hat
+  iapply wp_net_Read_exp cn s a n x $$ Hat Hx
   imod HAU with ⟨%st, %d, Hend, Hdir, Hk⟩
   imodintro
   iexists st, d
   iframe Hend Hdir
-  iintro %r %d' %Hc Hend Hdir
-  imod Hk $$ %r %d' %Hc Hend Hdir with HQ
+  iintro %r %d' %Hc Hend Hdir He
+  imod Hk $$ %r %d' %Hc Hend Hdir He with HQ
   imodintro
   iapply HΦ $$ HQ
   ipureintro
-  exact ⟨st, d, d', Hc⟩
+  exact ⟨st, d, d', Hc.1⟩
 
 theorem wp_extWrite (cn : Nat) (s : Bool) (a : GoString) (bs : List w8) (first : Bool)
     (Φ : val → IProp GF) :
@@ -797,18 +798,20 @@ instance fdReadErr_persistent (r : ReadRes) (eof ed e : GoInterface) :
 /-- D1. `fd.Read(b)`: the extension's `Read` of `len(b)` bytes, copied into `b`; EOF is `io.EOF`;
 two later credits from the steps after the extension's `Read`. -/
 theorem wp_fd_Read (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : GoInterface)
-    (b : GoSlice) (bs0 : List w8) (eof ed : GoInterface) (Q : ReadRes → IProp GF)
-    (Φ : val → IProp GF) :
+    (b : GoSlice) (bs0 : List w8) (eof ed : GoInterface) (x : Option Nat)
+    (Q : ReadRes → IProp GF) (Φ : val → IProp GF) :
     fdAt (GF := GF) fd (endId cn s) nw la ra -∗ netConnAt NG cn a -∗ b ↦* bs0 -∗
     globalAddr io.EOF ↦□ eof -∗ globalAddr internal.poll.ErrDeadlineExceeded ↦□ ed -∗
+    (∀ k, ⌜x = some k⌝ -∗ netExpired NG cn s k) -∗
     (|={⊤,∅}=> ∃ st d, netEnd NG cn s st ∗ netDir NG cn (!s) d ∗
-      ∀ r d', ⌜ReadOutcome st d b.len.toNat r d'⌝ -∗ netEnd NG cn s st -∗
-        netDir NG cn (!s) d' ={∅,⊤}=∗ Q r) -∗
+      ∀ r d', ⌜ReadOutcome st d b.len.toNat r d' ∧ (∀ k, x = some k → r.got ≠ [] → k < st.rseq)⌝ -∗
+        netEnd NG cn s st -∗ netDir NG cn (!s) d' -∗
+        (⌜r = .err .timeout⌝ → netExpired NG cn s st.rseq) ={∅,⊤}=∗ Q r) -∗
     (∀ (r : ReadRes) (bs' : List w8) (k : w64) (e : GoInterface), Q r -∗ b ↦* bs' -∗
       ⌜ReadOutZ bs0 r k bs'⌝ -∗ fdReadErr (GF := GF) r eof ed e -∗ £ 1 -∗ £ 1 -∗
       Φ (PairV #k #e)) -∗
     WP (App (Val #(methods (go.GoType.PointerType netFD.ty) go!"Read" #fd)) (Val #b)) {{ Φ }} := by
-  iintro #Hfd #Hat Hsl #Heof #Hed HAU HΦ
+  iintro #Hfd #Hat Hsl #Heof #Hed Hx HAU HΦ
   unfold fdAt
   icases Hfd with ⟨%v, %hv, #Hv, -, %hso⟩
   obtain ⟨hid, -, -, -⟩ := hv
@@ -819,7 +822,7 @@ theorem wp_fd_Read (fd : Loc) (cn : Nat) (s : Bool) (a nw : GoString) (la ra : G
   rw [decide_eq_false hso]
   wp_auto
   rw [hid]
-  wp_apply wp_extRead cn s a b.len Q $$ Hat HAU as %r HQ %hr
+  wp_apply wp_extRead cn s a b.len x Q $$ Hat Hx HAU as %r HQ %hr
   cases r with
   | bytes bs =>
     simp only [ReadRes.toVal]

@@ -219,11 +219,16 @@ def eager_results(op):
 
 
 def _sd(c, i, d):
-    return (c[0], c[1], d, c[3]) if i == 0 else (c[0], c[1], c[2], d)
+    return c[:2] + (d,) + c[3:] if i == 0 else c[:3] + (d,) + c[4:]
 
 
 def _se(c, s, e):
-    return (e, c[1], c[2], c[3]) if s == 0 else (c[0], e, c[2], c[3])
+    return (e,) + c[1:] if s == 0 else (c[0], e) + c[2:]
+
+
+def _sx(c, s, b):
+    """Whether the read deadline of the end s has expired (NetConn.setExp, D27) set to b."""
+    return c[:4] + ((b, c[5]) if s == 0 else (c[4], b))
 
 
 def eager_wstep(c, s, rs, k, res):
@@ -271,7 +276,7 @@ def eager_write_moves(c, s, w, p, r):
 
 def eager_step(c, op, r):
     """Every model state the literal relations allow after op with result r from c: c is
-    (dEnd, aEnd, up, down) of model types. A Write here is taken as one call of its loop: its
+    (dEnd, aEnd, up, down, dExp, aExp) of model types. A Write here is taken as one call of its loop: its
     progress in one step, then its failure (realize() only)."""
     kind, s = op[0], op[1]
     out = set()
@@ -284,8 +289,8 @@ def eager_step(c, op, r):
                 for stt in (OPEN, FIN, CUT):
                     cands.add(M.NetDir(b[i:j], stt))
         for d2 in cands:
-            if read_outcome_enum(c[s], d, op[2], r, d2):
-                out.add(_sd(c, 1 - s, d2))
+            if read_outcome_enum(c[s], d, op[2], r, d2) and M.expired_ok(c[s], c[4 + s], op[2], r):
+                out.add(_sx(_sd(c, 1 - s, d2), s, c[4 + s] or r == M.R_ERR(M.TIMEOUT)))
     elif kind == "W":
         n, res = r
         w = op[2]
@@ -311,8 +316,10 @@ def eager_step(c, op, r):
         _, s, dk, set_ = op
         st = c[s]
         for st2 in ENDS:
-            if M.deadline_outcome(st, dk, set_, r, st2):
-                out.add(_se(c, s, st2))
+            for q in (st.rseq, st.rseq + 1):
+                st3 = st2._replace(rseq=q)
+                if M.deadline_outcome(st, dk, set_, r, st3):
+                    out.add(_sx(_se(c, s, st3), s, False if r is None and dk != 2 else c[4 + s]))
     return out
 
 
@@ -450,6 +457,24 @@ def corner_history(rng):
     return ops
 
 
+def deadline_history(rng):
+    """One direction, to the acceptor (side 1), whose Reads run under deadlines (D27)."""
+    n = rng.randint(3, 6)
+    ops = []
+    for _ in range(n):
+        k = rng.random()
+        if k < 0.25:
+            op = ("W", 0, bytes(rng.choice(ALPH) for _ in range(rng.randint(1, 2))))
+        elif k < 0.65:
+            op = ("R", 1, rng.randint(0, 2))
+        elif k < 0.95:
+            op = ("D", 1, rng.randint(0, 2), rng.random() < 0.8)
+        else:
+            op = ("C", 1)
+        ops.append(op)
+    return ops
+
+
 def realize(rng, ops, init):
     """Results for ops from a random execution of the model in a random order (so that many
     histories are admitted), then perturbed (so that many are not), with random intervals."""
@@ -496,14 +521,18 @@ class LazyVsEager(unittest.TestCase):
     def test_random_corner_histories(self):
         self.compare(corner_history, 11, 1500)
 
+    def test_random_deadline_histories(self):
+        self.compare(deadline_history, 13, 1500)
+
     def compare(self, gen, seed, N):
         rng = random.Random(seed)
         agree = adm = 0
         for case in range(N):
             ops = gen(rng)
             abandoned = rng.random() < 0.15
-            init = (M.END_FRESH._replace(closed=True), M.END_FRESH, M.NetDir(b"", FIN), M.DIR_FRESH) \
-                if abandoned else (M.END_FRESH, M.END_FRESH, M.DIR_FRESH, M.DIR_FRESH)
+            init = (M.END_FRESH._replace(closed=True), M.END_FRESH, M.NetDir(b"", FIN), M.DIR_FRESH,
+                    False, False) \
+                if abandoned else (M.END_FRESH, M.END_FRESH, M.DIR_FRESH, M.DIR_FRESH, False, False)
             hist = realize(rng, ops, init)
             e = eager_admits(hist, init)
             lz = lazy_admits(hist, Z.CONN_ABANDONED if abandoned else Z.CONN_FRESH)
@@ -520,7 +549,7 @@ class LazyVsEager(unittest.TestCase):
         W = (("W", 0, b"x"), (0, None))
         hist = [(("W", 0, b"x"), (1, None), 1, 2), (("R", 1, 2), M.R_BYTES(b"x"), 3, 4),
                 (("CW", 0), None, 5, 6), (("W", 0, b"y"), (1, None), 7, 8)]
-        init = (M.END_FRESH, M.END_FRESH, M.DIR_FRESH, M.DIR_FRESH)
+        init = (M.END_FRESH, M.END_FRESH, M.DIR_FRESH, M.DIR_FRESH, False, False)
         self.assertTrue(eager_admits(hist, init))
         self.assertTrue(lazy_admits(hist, Z.CONN_FRESH))
         hist2 = [h for h in hist if h[0][0] != "R"]
@@ -555,6 +584,22 @@ class Base(unittest.TestCase):
 
 
 class Positive(Base):
+    def test_bytes_after_timeout_and_new_deadline(self):
+        # v3.6 (D27, TestStickyNotTimeout, TestStickyTimeoutFutureDeadline): the bytes, once the read
+        # deadline is set again or cleared; an empty Read returns at once meanwhile
+        d, a = setup_conn(self.tr)
+        a.deadline(10, 11, "c1", "read")
+        a.read(12, 13, "c1", 100, err=err_timeout("Read"))
+        d.write(14, 15, "c1", b"abc")
+        a.read(16, 17, "c1", 100, err=err_timeout("Read"))
+        a.read(18, 19, "c1", 0)
+        a.deadline(20, 21, "c1", "read")
+        a.read(22, 23, "c1", 2, b"ab")
+        a.read(24, 25, "c1", 100, err=err_timeout("Read"))
+        a.deadline(26, 27, "c1", "both", set_=False)
+        a.read(28, 29, "c1", 100, b"c")
+        self.admitted()
+
     def test_echo(self):
         d, a = setup_conn(self.tr)
         d.write(10, 11, "c1", b"hello")
@@ -883,6 +928,26 @@ class Negative(Base):
         a.read(12, 13, "c1", 100, b"abc")
         a.read(14, 15, "c1", 100, err=err_sys("Read", 104))
         x = a.read(16, 17, "c1", 100, b"def")
+        self.rejected(a, x)
+
+    def test_bytes_after_timeout(self):
+        # v3.6 (D27, TestStickyNotTimeout): no byte follows a timeout until the read deadline is set
+        # again; the write deadline does not count
+        d, a = setup_conn(self.tr)
+        a.deadline(10, 11, "c1", "read")
+        a.read(12, 13, "c1", 100, err=err_timeout("Read"))
+        d.write(14, 15, "c1", b"abc")
+        a.read(16, 17, "c1", 100, err=err_timeout("Read"))
+        a.deadline(18, 19, "c1", "write")
+        x = a.read(20, 21, "c1", 100, b"abc")
+        self.rejected(a, x)
+
+    def test_eof_after_timeout(self):
+        d, a = setup_conn(self.tr)
+        a.deadline(10, 11, "c1", "both")
+        a.read(12, 13, "c1", 100, err=err_timeout("Read"))
+        d.close(14, 15, "c1")
+        x = a.read(16, 17, "c1", 100, err=EOF)
         self.rejected(a, x)
 
     def test_read_before_write_called(self):

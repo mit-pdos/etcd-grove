@@ -10,7 +10,8 @@ stutter (`isNetStep_total`, `isNetStep_result`; v3.3: but a `Write`'s first step
 had (a blocked `Read`, `Accept`, a `Write` step counting nothing) are stutters. v3.3: socket options
 (D24), the write lock (D25). v3.4: no plan and no hosts: any machine may listen at a valid address
 or wildcard (D6, D21), a wildcard listener takes any address with its port, an invalid address
-panics (D20, D22), and a crash leaves a machine in its initial state.
+panics (D20, D22), and a crash leaves a machine in its initial state. v3.6: an expired read deadline
+(D27), and that every step is a step of v3.5 (`isNetStep_v35`).
 -/
 module
 
@@ -318,8 +319,14 @@ example : CloseWriteOutcome stC ⟨[], .fin⟩ (some .closed) ⟨[], .fin⟩ := 
 
 /-- `TestCloseAfterReset`, `TestReadDeadlineLosesNothing`: `SetDeadline` succeeds on an end not
 closed; `closed` after `Close` (`TestCloseTwice`). -/
-example : DeadlineOutcome st0 (W64 1) true none stR := by unfold DeadlineOutcome; decide
-example : DeadlineOutcome stR (W64 0) false none st0 := by unfold DeadlineOutcome; decide
+example : DeadlineOutcome st0 (W64 1) true none { stR with rseq := 1 } := by
+  unfold DeadlineOutcome; decide
+example : DeadlineOutcome stR (W64 0) false none { st0 with rseq := 1 } := by
+  unfold DeadlineOutcome; decide
+/-- ... a success that sets or clears the read deadline is counted (D27), one of the write deadline
+alone is not. -/
+example : ¬ DeadlineOutcome st0 (W64 1) true none stR ∧ DeadlineOutcome stR (W64 2) false none stR := by
+  unfold DeadlineOutcome; decide
 example : DeadlineOutcome stC (W64 0) true (some .closed) stC := by unfold DeadlineOutcome; decide
 example : timeIsZero 0 0 = true ∧ timeIsZero 1 0 = false := by decide
 
@@ -418,6 +425,18 @@ private theorem readOutcome_total (st : NetEnd) (d : NetDir) (n : Nat) :
     · exact ⟨.eof, ⟨d.bytes.take 0, .cut⟩,
         .inr ⟨0, Nat.zero_le _, .inr (.inl ⟨by simp, by simp, rfl, rfl⟩)⟩⟩
 
+/-- D27: a read has an outcome whether or not the read deadline has expired. -/
+private theorem readOutcome_expired_total (st : NetEnd) (exp : Bool) (d : NetDir) (n : Nat) :
+    ∃ r d', ReadOutcome st d n r d' ∧ ExpiredOk st exp n r := by
+  by_cases h : exp = true ∧ st.closed = false ∧ st.rdl = true ∧ n ≠ 0
+  · obtain ⟨-, hc, hr, hn⟩ := h
+    refine ⟨.err .timeout, d, ?_, fun _ _ _ _ => rfl⟩
+    unfold ReadOutcome
+    rw [ite_eq_right (by simp [hc]), ite_eq_right hn]
+    exact .inl (.inr (.inr (.inr ⟨hr, rfl, rfl⟩)))
+  · obtain ⟨r, d', hr⟩ := readOutcome_total st d n
+    exact ⟨r, d', hr, fun h1 h2 h3 h4 => absurd ⟨h1, h2, h3, h4⟩ h⟩
+
 private theorem writeOutcome_total (st : NetEnd) (d : NetDir) (bs : List w8) :
     ∃ k res d', WriteOutcome st d bs k res d' := by
   unfold WriteOutcome
@@ -468,8 +487,8 @@ theorem isNetStep_total (op : String) (v : val) (L : NetLocal) (g : NetGlobal)
   · apply orInvalid_total
     rintro ⟨e, n, c, s, rfl, hE, hc⟩
     obtain ⟨cn, hcn⟩ := Option.isSome_iff_exists.mp hc
-    obtain ⟨r, d', hr⟩ := readOutcome_total (cn.endSt s) (cn.out (!s)) n.toNat
-    exact ⟨_, _, _, e, n, c, s, rfl, hE, ⟨cn, r, d', hcn, hr, rfl, rfl⟩, rfl⟩
+    obtain ⟨r, d', hr, hx⟩ := readOutcome_expired_total (cn.endSt s) (cn.exp s) (cn.out (!s)) n.toNat
+    exact ⟨_, _, _, e, n, c, s, rfl, hE, ⟨cn, r, d', hcn, hr, hx, rfl, rfl⟩, rfl⟩
   · apply orInvalid_total
     rintro ⟨e, bs, first, c, s, rfl, ⟨hE, hc⟩, hfl⟩
     obtain ⟨cn, hcn⟩ := Option.isSome_iff_exists.mp hc
@@ -551,7 +570,7 @@ theorem isNetStep_result {op : String} {v : val} {L L' : NetLocal} {g g' : NetGl
   · refine orInvalid_result ?_ h
     rintro ⟨a, -, ⟨-, ⟨rfl, -⟩ | ⟨c, -, rfl, -⟩ | ⟨c, -, rfl, -⟩⟩, -⟩ <;> exact ⟨_, rfl⟩
   · refine orInvalid_result ?_ h
-    rintro ⟨e, n, c, s, -, -, ⟨cn, r, d', -, -, rfl, -⟩, -⟩; exact ⟨_, rfl⟩
+    rintro ⟨e, n, c, s, -, -, ⟨cn, r, d', -, -, -, rfl, -⟩, -⟩; exact ⟨_, rfl⟩
   · refine orInvalid_result ?_ h
     rintro ⟨e, bs, first, c, s, -, -, ⟨cn, k, res, d', -, -, -, rfl, -⟩, -⟩; exact ⟨_, rfl⟩
   · refine orInvalid_result ?_ h
@@ -685,6 +704,265 @@ example (cn : NetConn) (hl : cn.lock false = false) (bs : List w8) (e' : Expr) (
   simp only [GMap.lookup_insert, Option.some.injEq] at hcn
   subst hcn
   simp_all
+
+/-! ## An expired read deadline (D27) -/
+
+/-- `TestStickyNotTimeout` (D27): a `Read` that times out leaves the end's read deadline expired, the
+bytes as they were. -/
+example (cn : NetConn) (hd : cn.up = ⟨b3, .open⟩) (he : cn.aEnd = stR) :
+    ReadStep 1 true 8 ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩ (Val (ReadRes.err .timeout).toVal)
+      (NetGlobal.setConn ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩ 1 { cn with aExp := true }) := by
+  refine ⟨cn, .err .timeout, ⟨b3, .open⟩, GMap.lookup_insert _ _ _, ?_, fun _ _ _ _ => rfl, rfl, ?_⟩
+  · simp only [NetConn.endSt, NetConn.out, Bool.not_true, hd, he]
+    unfold ReadOutcome
+    rw [ite_eq_right (by simp [stR, NetEnd.fresh]), ite_eq_right (by decide)]
+    exact .inl (.inr (.inr (.inr ⟨rfl, rfl, rfl⟩)))
+  · cases cn; simp_all [NetConn.setOut, NetConn.setExp]
+
+/-- (excluded, D27) `TestStickyNotTimeout`: while it stays expired, a `Read` of `n > 0` bytes returns
+only `timeout`, whatever is unread, and it stays expired. -/
+example (cn : NetConn) (hx : cn.aExp = true) (he : cn.aEnd = stR) (n : w64) (hn : n.toNat ≠ 0)
+    (e' : Expr) (g' : NetGlobal)
+    (h : ReadStep 1 true n ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩ e' g') :
+    e' = Val (ReadRes.err .timeout).toVal ∧ ∃ cn', g'.conns !! 1 = some cn' ∧ cn'.aExp = true := by
+  obtain ⟨cn', r, d', hcn, -, hr, rfl, rfl⟩ := h
+  simp only [GMap.lookup_insert, Option.some.injEq] at hcn
+  subst hcn
+  obtain rfl := hr hx (by simp [NetConn.endSt, he, stR, NetEnd.fresh])
+    (by simp [NetConn.endSt, he, stR]) hn
+  exact ⟨rfl, _, GMap.lookup_insert _ _ _, by simp [NetConn.setExp]⟩
+
+/-- `TestStickyNotTimeout` (`set = false`), `TestStickyTimeoutFutureDeadline` (`set = true`): setting
+the read deadline (kinds `0` and `1`) again makes it unexpired ... -/
+example (cn : NetConn) (he : cn.aEnd = stR) (kind : w64) (hk : kind ≠ W64 2) (set : Bool) :
+    ∃ cn', SetDeadlineStep 1 true kind set ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩
+        (Val (#(errCode none))) (NetGlobal.setConn ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩ 1 cn') ∧
+      cn'.aExp = false ∧ cn'.up = cn.up ∧ cn'.aEnd.closed = false :=
+  ⟨_, ⟨cn, none, { stR with rdl := set, wdl := if kind = W64 1 then stR.wdl else set, rseq := 1 },
+      GMap.lookup_insert _ _ _, by
+      simp only [NetConn.endSt, he]
+      unfold DeadlineOutcome
+      rw [ite_eq_right (by simp [stR, NetEnd.fresh])]
+      exact ⟨rfl, by simp only [ite_eq_right hk]; rfl⟩, rfl, rfl⟩,
+    show (if (none : Option NetErr) = none ∧ kind ≠ W64 2 then false else cn.exp true) = false from
+      ite_eq_left ⟨rfl, hk⟩, rfl, rfl⟩
+
+/-- ... after which a `Read` may return the bytes. -/
+example (cn : NetConn) (hx : cn.aExp = false) (hd : cn.up = ⟨b3, .open⟩) (he : cn.aEnd = stR) :
+    ReadStep 1 true 8 ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩ (Val (ReadRes.bytes b3).toVal)
+      (NetGlobal.setConn ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩ 1 { cn with up := ⟨[], .open⟩ }) := by
+  refine ⟨cn, .bytes b3, ⟨[], .open⟩, GMap.lookup_insert _ _ _, ?_, fun h => ?_, rfl, ?_⟩
+  · simp only [NetConn.endSt, NetConn.out, Bool.not_true, hd, he]
+    unfold ReadOutcome
+    rw [ite_eq_right (by simp [stR, NetEnd.fresh]), ite_eq_right (by decide)]
+    exact .inl (.inl ⟨3, by decide, by decide, by decide, rfl, rfl⟩)
+  · simp [NetConn.exp, hx] at h
+  · cases cn; simp_all [NetConn.setOut, NetConn.setExp, NetConn.exp]
+
+/-- Setting the write deadline (kind `2`) leaves the read deadline expired. -/
+example (cn : NetConn) (hx : cn.aExp = true) (set : Bool) (e' : Expr) (g' : NetGlobal)
+    (h : SetDeadlineStep 1 true (W64 2) set ⟨(∅ : GMap Nat NetConn).insert 1 cn⟩ e' g') :
+    ∃ cn', g'.conns !! 1 = some cn' ∧ cn'.aExp = true := by
+  obtain ⟨cn', res, st', hcn, -, -, rfl⟩ := h
+  simp only [GMap.lookup_insert, Option.some.injEq] at hcn
+  subst hcn
+  exact ⟨_, GMap.lookup_insert _ _ _, by simp [NetConn.setExp, NetConn.exp, hx]⟩
+
+/-! ### Every step is a step of v3.5, up to the fields D27 adds -/
+
+/-- `st` without the count D27 adds. -/
+def NetEnd.v35 (st : NetEnd) : NetEnd := { st with rseq := 0 }
+
+/-- `cn` without the fields D27 adds. -/
+def NetConn.v35 (cn : NetConn) : NetConn :=
+  { cn with dEnd := cn.dEnd.v35, aEnd := cn.aEnd.v35, dExp := false, aExp := false }
+
+/-- `g` without the fields D27 adds. -/
+def NetGlobal.v35 (g : NetGlobal) : NetGlobal := ⟨g.conns.fmap NetConn.v35⟩
+
+/-- v3.5's `DeadlineOutcome`, word for word. -/
+def DeadlineOutcome35 (st : NetEnd) (kind : w64) (set : Bool) (res : Option NetErr) (st' : NetEnd) :
+    Prop :=
+  if st.closed then res = some .closed ∧ st' = st
+  else res = none ∧
+    st' = { st with rdl := if kind = W64 2 then st.rdl else set,
+                    wdl := if kind = W64 1 then st.wdl else set }
+
+/-- v3.5's `ReadStep`, word for word. -/
+def ReadStep35 (c : Nat) (s : Bool) (n : w64) (g : NetGlobal) (e' : Expr) (g' : NetGlobal) : Prop :=
+  ∃ cn r d', g.conns !! c = some cn ∧ ReadOutcome (cn.endSt s) (cn.out (!s)) n.toNat r d' ∧
+    e' = Val r.toVal ∧ g' = g.setConn c (cn.setOut (!s) d')
+
+/-- v3.5's `SetDeadlineStep`, word for word. -/
+def SetDeadlineStep35 (c : Nat) (s : Bool) (kind : w64) (set : Bool) (g : NetGlobal) (e' : Expr)
+    (g' : NetGlobal) : Prop :=
+  ∃ cn res st', g.conns !! c = some cn ∧ DeadlineOutcome35 (cn.endSt s) kind set res st' ∧
+    e' = Val (#(errCode res)) ∧ g' = g.setConn c (cn.setEnd s st')
+
+/-- v3.5's outcome rules: `Read`'s and `SetDeadline`'s as they were, the others' as they are (v3.6
+does not change them, and none looks at the fields D27 adds). -/
+def IsNetStep35 (op : String) (v : val) (L : NetLocal) (g : NetGlobal) (e' : Expr) (L' : NetLocal)
+    (g' : NetGlobal) : Prop :=
+  match op with
+  | "Read" => OrInvalid
+      (∃ (e n : w64) (c : Nat) (s : Bool), v = PairV (#e) (#n) ∧ EndOf g e c s)
+      (∃ (e n : w64) (c : Nat) (s : Bool), v = PairV (#e) (#n) ∧ IsEnd e c s ∧
+        ReadStep35 c s n g e' g' ∧ L' = L) L g e' L' g'
+  | "SetDeadline" => OrInvalid
+      (∃ (e kind wall ext : w64) (c : Nat) (s : Bool),
+        v = PairV (#e) (PairV (#kind) (PairV (#wall) (#ext))) ∧ EndOf g e c s)
+      (∃ (e kind wall ext : w64) (c : Nat) (s : Bool),
+        v = PairV (#e) (PairV (#kind) (PairV (#wall) (#ext))) ∧ IsEnd e c s ∧
+        SetDeadlineStep35 c s kind (!timeIsZero wall ext) g e' g' ∧ L' = L) L g e' L' g'
+  | _ => IsNetStep op v L g e' L' g'
+
+section v35
+
+private theorem v35_lookup (g : NetGlobal) (c : Nat) :
+    g.v35.conns !! c = (g.conns !! c).map NetConn.v35 := GMap.lookup_fmap _ _ _
+
+private theorem v35_some {g : NetGlobal} {c : Nat} {cn : NetConn} (h : g.conns !! c = some cn) :
+    g.v35.conns !! c = some cn.v35 := by rw [v35_lookup, h]; rfl
+
+private theorem v35_isSome (g : NetGlobal) (c : Nat) :
+    (g.v35.conns !! c).isSome = (g.conns !! c).isSome := by rw [v35_lookup]; simp
+
+private theorem v35_setConn (g : NetGlobal) (c : Nat) (cn : NetConn) :
+    (g.setConn c cn).v35 = g.v35.setConn c cn.v35 := by
+  have : (g.conns.insert c cn).fmap NetConn.v35 = (g.conns.fmap NetConn.v35).insert c cn.v35 := by
+    apply GMap.ext
+    intro k
+    show Option.map _ (if c = k then some cn else _) = if c = k then some cn.v35 else Option.map _ _
+    split <;> rfl
+  exact congrArg NetGlobal.mk this
+
+private theorem v35_out (cn : NetConn) (s : Bool) : cn.v35.out s = cn.out s := by cases s <;> rfl
+private theorem v35_endSt (cn : NetConn) (s : Bool) : cn.v35.endSt s = (cn.endSt s).v35 := by
+  cases s <;> rfl
+private theorem v35_lock (cn : NetConn) (s : Bool) : cn.v35.lock s = cn.lock s := by cases s <;> rfl
+private theorem v35_setOut (cn : NetConn) (s : Bool) (d : NetDir) :
+    (cn.setOut s d).v35 = cn.v35.setOut s d := by cases s <;> rfl
+private theorem v35_setEnd (cn : NetConn) (s : Bool) (st : NetEnd) :
+    (cn.setEnd s st).v35 = cn.v35.setEnd s st.v35 := by cases s <;> rfl
+private theorem v35_setLock (cn : NetConn) (s b : Bool) :
+    (cn.setLock s b).v35 = cn.v35.setLock s b := by cases s <;> rfl
+private theorem v35_setExp (cn : NetConn) (s b : Bool) : (cn.setExp s b).v35 = cn.v35 := by
+  cases s <;> rfl
+
+private theorem v35_endOf {g : NetGlobal} {e : w64} {c : Nat} {s : Bool} :
+    EndOf g.v35 e c s ↔ EndOf g e c s := by
+  unfold EndOf; rw [v35_isSome]
+
+private theorem v35_any (g : NetGlobal) (c : Nat) (s : Bool) :
+    (g.v35.conns !! c).any (·.lock s) = (g.conns !! c).any (·.lock s) := by
+  rw [v35_lookup]; cases g.conns !! c <;> simp [v35_lock]
+
+private theorem v35_closeOutcome {st st' : NetEnd} {d d' : NetDir} {res : Option NetErr}
+    (h : CloseOutcome st d res st' d') : CloseOutcome st.v35 d res st'.v35 d' := by
+  unfold CloseOutcome at h ⊢
+  show if st.closed then _ else _
+  split at h <;> rename_i hc
+  · obtain ⟨rfl, rfl, rfl⟩ := h; rw [ite_eq_left hc]; exact ⟨rfl, rfl, rfl⟩
+  · obtain ⟨rfl, rfl, rfl⟩ := h; rw [ite_eq_right hc]; exact ⟨rfl, rfl, rfl⟩
+
+private theorem v35_deadlineOutcome {st st' : NetEnd} {k : w64} {set : Bool} {res : Option NetErr}
+    (h : DeadlineOutcome st k set res st') : DeadlineOutcome35 st.v35 k set res st'.v35 := by
+  unfold DeadlineOutcome at h
+  unfold DeadlineOutcome35
+  show if st.closed then _ else _
+  split at h <;> rename_i hc
+  · obtain ⟨rfl, rfl⟩ := h; rw [ite_eq_left hc]; exact ⟨rfl, rfl⟩
+  · obtain ⟨rfl, rfl⟩ := h; rw [ite_eq_right hc]; exact ⟨rfl, rfl⟩
+
+private theorem v35_newConn {g : NetGlobal} {c : Nat} (h : NewConn g c) : NewConn g.v35 c :=
+  ⟨h.1, by rw [v35_lookup, h.2.1]; rfl, h.2.2⟩
+
+private theorem orInvalid_v35 {valid valid' step step' : Prop} {L L' : NetLocal}
+    {g g' : NetGlobal} {e' : Expr} (hv : valid' → valid) (hs : step → step')
+    (h : OrInvalid valid step L g e' L' g') : OrInvalid valid' step' L g.v35 e' L' g'.v35 := by
+  rcases h with h | ⟨h1, h2, h3, h4⟩
+  · exact .inl (hs h)
+  · exact .inr ⟨fun h => h1 (hv h), h2, h3, by rw [h4]⟩
+
+end v35
+
+/-- **D27 only removes behaviours**: every outcome rule of v3.6 is, without the fields D27 adds, an
+outcome rule of v3.5 (a stutter too: it changes nothing in either). -/
+theorem isNetStep_v35 {op : String} {v : val} {L L' : NetLocal} {g g' : NetGlobal} {e' : Expr}
+    (h : IsNetStep op v L g e' L' g') : IsNetStep35 op v L g.v35 e' L' g'.v35 := by
+  unfold IsNetStep at h
+  split at h
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨a, h1, h2, h3, rfl⟩; exact ⟨a, h1, h2, h3, rfl⟩
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨l, a, o, h1, h2, h3, h4⟩
+    refine ⟨l, a, o, h1, h2, ?_, h4⟩
+    rcases h3 with ⟨ho, h', rfl⟩ | ⟨ho, h', rfl⟩ | ⟨ho, c, cn, hcn, ha, hac, hc, he, rfl⟩
+    · exact .inl ⟨ho, h', rfl⟩
+    · exact .inr (.inl ⟨ho, h', rfl⟩)
+    · exact .inr (.inr ⟨ho, c, cn.v35, v35_some hcn, ha, hac, hc, he, by rw [v35_setConn]; rfl⟩)
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨l, a, o, res, o', h1, h2, rfl, h3⟩; exact ⟨l, a, o, res, o', h1, h2, rfl, h3⟩
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨a, h1, ⟨ha, h2⟩, h3⟩
+    refine ⟨a, h1, ⟨ha, ?_⟩, h3⟩
+    rcases h2 with ⟨he, rfl⟩ | ⟨c, hn, he, rfl⟩ | ⟨c, hn, he, rfl⟩
+    · exact .inl ⟨he, rfl⟩
+    · exact .inr (.inl ⟨c, v35_newConn hn, he, by rw [v35_setConn]; rfl⟩)
+    · exact .inr (.inr ⟨c, v35_newConn hn, he, by rw [v35_setConn]; rfl⟩)
+  · refine orInvalid_v35 ?_ ?_ h
+    · rintro ⟨e, n, c, s, h1, h2⟩; exact ⟨e, n, c, s, h1, v35_endOf.mp h2⟩
+    rintro ⟨e, n, c, s, h1, h2, ⟨cn, r, d', hcn, hr, -, h3, rfl⟩, h4⟩
+    refine ⟨e, n, c, s, h1, h2, ⟨cn.v35, r, d', v35_some hcn, ?_, h3, ?_⟩, h4⟩
+    · rw [v35_endSt, v35_out]; exact hr
+    · rw [v35_setConn, v35_setExp, v35_setOut]
+  · refine orInvalid_v35 ?_ ?_ h
+    · rintro ⟨e, bs, f, c, s, h1, h2, h3⟩
+      exact ⟨e, bs, f, c, s, h1, v35_endOf.mp h2, by rw [v35_any] at h3; exact h3⟩
+    rintro ⟨e, bs, f, c, s, h1, h2, ⟨cn, k, res, d', hcn, hl, hw, h3, rfl⟩, h4⟩
+    refine ⟨e, bs, f, c, s, h1, h2, ⟨cn.v35, k, res, d', v35_some hcn, ?_, ?_, h3, ?_⟩, h4⟩
+    · rw [v35_lock]; exact hl
+    · rw [v35_endSt, v35_out]; exact hw
+    · rw [v35_setConn, v35_setLock, v35_setOut]
+  · refine orInvalid_v35 ?_ ?_ h
+    · rintro ⟨e, k, x, c, s, h1, h2⟩; exact ⟨e, k, x, c, s, h1, v35_endOf.mp h2⟩
+    rintro ⟨e, k, x, c, s, h1, h2, ⟨cn, res, hcn, hr, h3, rfl⟩, h4⟩
+    refine ⟨e, k, x, c, s, h1, h2, ⟨cn.v35, res, v35_some hcn, ?_, h3, rfl⟩, h4⟩
+    rw [v35_endSt]; exact hr
+  · refine orInvalid_v35 ?_ ?_ h
+    · rintro ⟨e, c, s, h1, h2⟩; exact ⟨e, c, s, h1, v35_endOf.mp h2⟩
+    rintro ⟨e, c, s, h1, h2, ⟨cn, res, st', d', hcn, hr, h3, rfl⟩, h4⟩
+    refine ⟨e, c, s, h1, h2, ⟨cn.v35, res, st'.v35, d', v35_some hcn, ?_, h3, ?_⟩, h4⟩
+    · rw [v35_endSt, v35_out]; exact v35_closeOutcome hr
+    · rw [v35_setConn, v35_setOut, v35_setEnd]
+  · refine orInvalid_v35 ?_ ?_ h
+    · rintro ⟨e, c, s, h1, h2⟩; exact ⟨e, c, s, h1, v35_endOf.mp h2⟩
+    rintro ⟨e, c, s, h1, h2, ⟨cn, res, d', hcn, hr, h3, rfl⟩, h4⟩
+    refine ⟨e, c, s, h1, h2, ⟨cn.v35, res, d', v35_some hcn, ?_, h3, ?_⟩, h4⟩
+    · rw [v35_endSt, v35_out]; exact hr
+    · rw [v35_setConn, v35_setOut]
+  · refine orInvalid_v35 ?_ ?_ h
+    · rintro ⟨e, k, w, x, c, s, h1, h2⟩; exact ⟨e, k, w, x, c, s, h1, v35_endOf.mp h2⟩
+    rintro ⟨e, k, w, x, c, s, h1, h2, ⟨cn, res, st', hcn, hr, h3, rfl⟩, h4⟩
+    refine ⟨e, k, w, x, c, s, h1, h2, ⟨cn.v35, res, st'.v35, v35_some hcn, ?_, h3, ?_⟩, h4⟩
+    · rw [v35_endSt]; exact v35_deadlineOutcome hr
+    · rw [v35_setConn, v35_setExp, v35_setEnd]
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨h1, h2, h3, rfl⟩; exact ⟨h1, h2, h3, rfl⟩
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨h1, h2, h3, rfl⟩; exact ⟨h1, h2, h3, rfl⟩
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨h1, h2, h3, rfl⟩; exact ⟨h1, h2, h3, rfl⟩
+  · refine orInvalid_v35 (fun h => h) ?_ h
+    rintro ⟨h1, h2, h3, rfl⟩; exact ⟨h1, h2, h3, rfl⟩
+  · rename_i h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+    obtain ⟨ha, hb, rfl⟩ := h
+    unfold IsNetStep35
+    split
+    · exact absurd rfl h5
+    · exact absurd rfl h10
+    · unfold IsNetStep
+      split <;> first | exact ⟨ha, hb, rfl⟩ | contradiction
 
 end steps
 

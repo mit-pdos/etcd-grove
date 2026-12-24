@@ -304,7 +304,7 @@ instance connElem_persistent cn γ : Persistent (connElem (Gg := Gg) cn γ) := b
 end's `rdlTok`), and its counter `c`, at least 1 only once the end is closed (which no step
 undoes). -/
 def endSt (cn : Nat) (γ : ConnPNames) (s : Bool) : IProp GF :=
-  iprop(∃ st c, netEnd NG cn s st ∗ ghostVar (γ.d s) (1 : Qp).half st.rdl ∗
+  iprop(∃ st c, netEnd NG cn s st ∗ ghostVar (γ.d s) (1 : Qp).half st.rdlSt ∗
     monoNatAuthOwn (γ.c s) 1 c ∗ ⌜1 ≤ c → st.closed = true⌝)
 
 /-- The direction from the end `s`: its unread bytes, what its writer wrote (a quarter) and its
@@ -350,7 +350,7 @@ read deadline's half (not set). -/
 def pendRes (a : GoString) (γa : GName) (cn : Nat) : IProp GF :=
   iprop(∃ γ, connElem cn γ ∗ ghostMapElem γa cn .discard γ ∗ ⌜γ.addr = a ∧ γ.am = γa⌝ ∗
     wHalf (γ.w true) [] ∗ rHalf (γ.r false) [] ∗ token (γ.f true) ∗
-    ghostVar (γ.d true) (1 : Qp).half false)
+    ghostVar (γ.d true) (1 : Qp).half (false, 0))
 
 instance pendRes_timeless a γa cn : Timeless (pendRes (Gg := Gg) a γa cn) := by
   unfold pendRes; infer_instance
@@ -485,11 +485,11 @@ def connFresh (cn : Nat) (s : Bool) : IProp GF :=
 instance connFresh_timeless cn s : Timeless (connFresh (Gg := Gg) cn s) := by
   unfold connFresh; infer_instance
 
-/-- The end `s` of `cn`'s read deadline is set (`b`) (exclusive: what sets the read deadline,
+/-- The end `s` of `cn`'s read deadline is set (`b`) (exclusive: what sets the read deadline and counts (D27),
 `deadline_au`; given, with `b = false`, by `dial_rdl_au` and the `accept_*rdl_au` laws). With
 `b = false` a read at the end does not time out (`read_dead_au`). -/
 def rdlTok (cn : Nat) (s : Bool) (b : Bool) : IProp GF :=
-  iprop(∃ γ, connElem cn γ ∗ regCtx ∗ ghostVar (γ.d s) (1 : Qp).half b)
+  iprop(∃ γ, ∃ n : Nat, connElem cn γ ∗ regCtx ∗ ghostVar (γ.d s) (1 : Qp).half (b, n))
 
 /-- The end `s` of `cn` reads nothing more (persistent; D1 v3.5): a read at it returned EOF or a
 `sys` error (the direction towards it is dead: nothing unread, its writer done, for good) or
@@ -1070,11 +1070,11 @@ way back. -/
 theorem reg_open_full (cn : Nat) (γ : ConnPNames) (se sd : Bool) :
     ⊢ regCtx (Gg := Gg) -∗ connElem cn γ -∗
       |={⊤, ⊤ \ ↑regN}=> ∃ st d W R x c, netEnd NG cn se st ∗ netDir NG cn sd d ∗ wQ (γ.w sd) W ∗
-        rHalf (γ.r sd) R ∗ ghostVar (γ.d se) (1 : Qp).half st.rdl ∗ monoNatAuthOwn (γ.x sd) 1 x ∗
+        rHalf (γ.r sd) R ∗ ghostVar (γ.d se) (1 : Qp).half st.rdlSt ∗ monoNatAuthOwn (γ.x sd) 1 x ∗
         monoNatAuthOwn (γ.c se) 1 c ∗
         ⌜DirOk d W R ∧ (1 ≤ x → d.dead) ∧ (1 ≤ c → st.closed = true)⌝ ∗
         ∀ st' d' W' R' x' c', netEnd NG cn se st' -∗ netDir NG cn sd d' -∗ wQ (γ.w sd) W' -∗
-          rHalf (γ.r sd) R' -∗ ghostVar (γ.d se) (1 : Qp).half st'.rdl -∗
+          rHalf (γ.r sd) R' -∗ ghostVar (γ.d se) (1 : Qp).half st'.rdlSt -∗
           monoNatAuthOwn (γ.x sd) 1 x' -∗ monoNatAuthOwn (γ.c se) 1 c' -∗
           ⌜DirOk d' W' R' ∧ (1 ≤ x' → d'.dead) ∧ (1 ≤ c' → st'.closed = true)⌝
           ={⊤ \ ↑regN, ⊤}=∗ True := by
@@ -1124,7 +1124,7 @@ theorem reg_open (cn : Nat) (γ : ConnPNames) (se sd : Bool) :
         rHalf (γ.r sd) R ∗ ⌜DirOk d W R⌝ ∗
         ∀ st' d' W' R', netEnd NG cn se st' -∗ netDir NG cn sd d' -∗ wQ (γ.w sd) W' -∗
           rHalf (γ.r sd) R' -∗
-          ⌜DirOk d' W' R' ∧ st'.rdl = st.rdl ∧ (d.dead → d'.dead) ∧
+          ⌜DirOk d' W' R' ∧ st'.rdlSt = st.rdlSt ∧ (d.dead → d'.dead) ∧
             (st.closed = true → st'.closed = true)⌝
           ={⊤ \ ↑regN, ⊤}=∗ True := by
   iintro #Hreg #He
@@ -1296,7 +1296,7 @@ theorem read_dead_au (cn : Nat) (s : Bool) (P : Proto GF) (R : List w8) (n : Nat
           ⌜∃ st d d', st.rdl = b ∧ ReadOutcome st d n r d'⌝ ∗
           (⌜r = .eof ∨ r = .err .sys ∨ r = .err .closed⌝ -∗ readDead cn s) := by
   unfold recvTokL recvCore connH rdlTok
-  iintro ⟨⟨⟨%γ, %Pd, %Pa, ⟨#He, #Hreg, #Hai, #Hm⟩, %hP, Hr, #Hlb⟩, -⟩, ⟨%γ', #He', -, Hb⟩⟩
+  iintro ⟨⟨⟨%γ, %Pd, %Pa, ⟨#He, #Hreg, #Hai, #Hm⟩, %hP, Hr, #Hlb⟩, -⟩, ⟨%γ', %nb, #He', -, Hb⟩⟩
   icases connElem_agree cn γ γ' $$ He He' with %hγ
   subst hγ
   imod reg_open_full cn γ s (!s) $$ Hreg He
@@ -1346,10 +1346,10 @@ theorem read_dead_au (cn : Nat) (s : Bool) (P : Proto GF) (R : List w8) (n : Nat
       ipureintro; exact hP
     · rw [← hP]; iexact Hpp'
   isplitl [Hb]
-  · iexists γ
+  · iexists γ, nb
     iframe He Hreg Hb
   isplitr
-  · ipureintro; exact ⟨st, d, d', hb.symm, Hro⟩
+  · ipureintro; exact ⟨st, d, d', (congrArg Prod.fst hb).symm, Hro⟩
   · iintro %hr
     unfold readDead
     iexists γ
@@ -1462,7 +1462,7 @@ acceptor's fresh), in the registry and in the address's map: its names, its stat
 facts (nothing written), the acceptor's share deposited, and the dialer's share. -/
 theorem conn_register (a : GoString) (γa : GName) (P Q : Proto GF) (cn : Nat)
     (cm cmA : GMap Nat ConnPNames) (S : GSet Nat) (st0 : NetEnd) (d0 : NetDir)
-    (hd0 : DirOk d0 [] []) (hst0 : st0.rdl = false) (hcS : cn ∉ S) :
+    (hd0 : DirOk d0 [] []) (hst0 : st0.rdlSt = (false, 0)) (hcS : cn ∉ S) :
     ⊢ ghostMapAuth NetProtoGS.reg 1 cm -∗ ([∗map] k ↦ γ ∈ cm, connState (Gg := Gg) k γ) -∗
       ghostMapAuth γa 1 cmA -∗ ([∗map] k ↦ γ ∈ cmA, connElem k γ) -∗
       ([∗map] k ↦ _u ∈ setMap S, pendRes a γa k) -∗
@@ -1476,7 +1476,7 @@ theorem conn_register (a : GoString) (γa : GName) (P Q : Proto GF) (cn : Nat)
         ⌜PartialMap.get? cmA cn = none⌝ ∗ protoSt cn γ P Q ∗
         connElem cn γ ∗ ghostMapElem γa cn .discard γ ∗ wHalf (γ.w false) [] ∗
         rHalf (γ.r true) [] ∗ wLb (γ.w true) [] ∗ token (γ.f false) ∗
-        ghostVar (γ.d false) (1 : Qp).half false := by
+        ghostVar (γ.d false) (1 : Qp).half (false, 0) := by
   iintro Ha Hcs HaA Hes Hdeps Hend0 Hdir0 Hfa
   unfold netFresh
   icases Hfa with ⟨Hend1, Hdir1⟩
@@ -1492,10 +1492,10 @@ theorem conn_register (a : GoString) (γa : GName) (P Q : Proto GF) (cn : Nat)
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%x1, Hx1, -⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%c0, Hc0, -⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%c1, Hc1, -⟩
-  imod ghostVar_alloc (GF := GF) false with ⟨%dl0, Hdl0⟩
-  icases (ghostVar_split_half dl0 1 false).mp $$ Hdl0 with ⟨Hdl0, Hdl0a⟩
-  imod ghostVar_alloc (GF := GF) false with ⟨%dl1, Hdl1⟩
-  icases (ghostVar_split_half dl1 1 false).mp $$ Hdl1 with ⟨Hdl1, Hdl1a⟩
+  imod ghostVar_alloc (GF := GF) (false, 0) with ⟨%dl0, Hdl0⟩
+  icases (ghostVar_split_half dl0 1 (false, 0)).mp $$ Hdl0 with ⟨Hdl0, Hdl0a⟩
+  imod ghostVar_alloc (GF := GF) (false, 0) with ⟨%dl1, Hdl1⟩
+  icases (ghostVar_split_half dl1 1 (false, 0)).mp $$ Hdl1 with ⟨Hdl1, Hdl1a⟩
   obtain ⟨γ, hw0, hw1, hr0, hr1, hf0, hf1, hx0, hx1, hdl0, hdl1, hc0, hc1, hga, hgam⟩ :
       ∃ γ : ConnPNames, γ.w false = w0 ∧
       γ.w true = w1 ∧ γ.r false = r0 ∧ γ.r true = r1 ∧ γ.f false = f0 ∧ γ.f true = f1 ∧
@@ -1531,7 +1531,7 @@ theorem conn_register (a : GoString) (γa : GName) (P Q : Proto GF) (cn : Nat)
     · iexists NetEnd.fresh, 0
       iframe Hend1 Hc1
       isplitl [Hdl1]
-      · rw [show NetEnd.fresh.rdl = false from rfl]; iexact Hdl1
+      · rw [show NetEnd.fresh.rdlSt = (false, 0) from rfl]; iexact Hdl1
       · ipureintro; intro h; omega
     isplitl [Hdir0 Hw0a Hr0 Hx0]
     · iexists d0, [], [], 0
@@ -1632,7 +1632,7 @@ theorem dial_rdl_au (a : GoString) (P Q : Proto GF) :
     · isplitl [Hf0]
       · iexists γ
         iframe He Hf0
-      · iexists γ
+      · iexists γ, 0
         iframe He Hreg Hd0
   · iintro Hend0 Hdir0
     imod Hmask
@@ -1707,7 +1707,7 @@ theorem pendRes_take (a : GoString) (γa : GName) (P Q : Proto GF) (cn : Nat) :
   · isplitl [Hf1]
     · iexists γ
       iframe He Hf1
-    · iexists γ
+    · iexists γ, 0
       iframe He Hreg Hd1
 
 /-- The update for a connection dialed to the address `a` (protocols `P`, `Q`) accepted by this
@@ -2080,7 +2080,7 @@ theorem close_au (cn : Nat) (s : Bool) :
   iintro %res %st' %d' %Hc Hend Hdir
   imod Hmask
   imod Hcl $$ Hend Hdir HwQ Hr [] with -
-  · ipureintro; exact ⟨dirOk_close Hok Hc, closeOutcome_rdl Hc, fun hd => closeOutcome_dead hd Hc,
+  · ipureintro; exact ⟨dirOk_close Hok Hc, closeOutcome_rdlSt Hc, fun hd => closeOutcome_dead hd Hc,
       fun _ => closeOutcome_closed Hc⟩
   imodintro
   ipureintro; exact ⟨st, d, Hc⟩
@@ -2125,7 +2125,7 @@ theorem close_closed_au (cn : Nat) (s : Bool) :
   have hp : DirOk d' W R ∧ (1 ≤ x → d'.dead) ∧ (1 ≤ max c 1 → st'.closed = true) :=
     ⟨dirOk_close Hok.1 Hc, fun hx => closeOutcome_dead (Hok.2.1 hx) Hc,
       fun _ => closeOutcome_closed Hc⟩
-  rw [← closeOutcome_rdl Hc]
+  rw [← closeOutcome_rdlSt Hc]
   imod Hcl $$ Hend Hdir HwQ Hr Hrd Hx Hcc %hp with -
   imodintro
   isplitr
@@ -2180,7 +2180,7 @@ theorem deadline_au (cn : Nat) (s : Bool) (k : w64) (set : Bool) (b : Bool) :
         ∀ res st', ⌜DeadlineOutcome st k set res st'⌝ -∗ netEnd NG cn s st' ={∅,⊤}=∗
           ⌜∃ st, DeadlineOutcome st k set res st'⌝ ∗ rdlTok cn s st'.rdl := by
   unfold rdlTok
-  iintro ⟨%γ, #He, #Hreg, Hb⟩
+  iintro ⟨%γ, %n, #He, #Hreg, Hb⟩
   imod reg_open_full cn γ s s $$ Hreg He
     with ⟨%st, %d, %W, %R, %x, %c, Hend, Hdir, HwQ, Hr, Hrd, Hx, Hcc, %Hok, Hcl⟩
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
@@ -2189,15 +2189,17 @@ theorem deadline_au (cn : Nat) (s : Bool) (k : w64) (set : Bool) (b : Bool) :
   iframe Hend
   iintro %res %st' %Hc Hend
   imod Hmask
-  imod ghostVar_update_halves st'.rdl (γ.d s) _ _ $$ Hb Hrd with ⟨Hb, Hrd⟩
+  imod ghostVar_update_halves st'.rdlSt (γ.d s) _ _ $$ Hb Hrd with ⟨Hb, Hrd⟩
   have hp : DirOk d W R ∧ (1 ≤ x → d.dead) ∧ (1 ≤ c → st'.closed = true) :=
     ⟨Hok.1, Hok.2.1, fun h => (deadlineOutcome_closed Hc).trans (Hok.2.2 h)⟩
   imod Hcl $$ Hend Hdir HwQ Hr Hrd Hx Hcc %hp with -
   imodintro
   isplitr
   · ipureintro; exact ⟨st, Hc⟩
-  · iexists γ
-    iframe He Hreg Hb
+  · iexists γ, st'.rseq
+    iframe He Hreg
+    rw [show (st'.rdl, st'.rseq) = st'.rdlSt from rfl]
+    iexact Hb
 
 /-- `deadline_au`, and a setting that fails because the end is closed (`DeadlineOutcome`: the end
 then stays as it was, closed) leaves the end's reading dead (`readDead`: closed, for good). So a
@@ -2209,7 +2211,7 @@ theorem deadline_dead_au (cn : Nat) (s : Bool) (k : w64) (set : Bool) (b : Bool)
           ⌜∃ st, DeadlineOutcome st k set res st'⌝ ∗ rdlTok cn s st'.rdl ∗
           (⌜st'.closed = true⌝ -∗ readDead cn s) := by
   unfold rdlTok
-  iintro ⟨%γ, #He, #Hreg, Hb⟩
+  iintro ⟨%γ, %n, #He, #Hreg, Hb⟩
   imod reg_open_full cn γ s s $$ Hreg He
     with ⟨%st, %d, %W, %R, %x, %c, Hend, Hdir, HwQ, Hr, Hrd, Hx, Hcc, %Hok, Hcl⟩
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
@@ -2218,7 +2220,7 @@ theorem deadline_dead_au (cn : Nat) (s : Bool) (k : w64) (set : Bool) (b : Bool)
   iframe Hend
   iintro %res %st' %Hc Hend
   imod Hmask
-  imod ghostVar_update_halves st'.rdl (γ.d s) _ _ $$ Hb Hrd with ⟨Hb, Hrd⟩
+  imod ghostVar_update_halves st'.rdlSt (γ.d s) _ _ $$ Hb Hrd with ⟨Hb, Hrd⟩
   imod mono_nat_own_update (GF := GF) (max c (if st'.closed = true then 1 else 0))
     (Nat.le_max_left _ _) $$ Hcc with ⟨Hcc, #Hclb⟩
   have hp : DirOk d W R ∧ (1 ≤ x → d.dead) ∧
@@ -2232,8 +2234,10 @@ theorem deadline_dead_au (cn : Nat) (s : Bool) (k : w64) (set : Bool) (b : Bool)
   isplitr
   · ipureintro; exact ⟨st, Hc⟩
   isplitl [Hb]
-  · iexists γ
-    iframe He Hreg Hb
+  · iexists γ, st'.rseq
+    iframe He Hreg
+    rw [show (st'.rdl, st'.rseq) = st'.rdlSt from rfl]
+    iexact Hb
   · iintro %hcl
     unfold readDead
     iexists γ
@@ -2259,7 +2263,7 @@ theorem deadline_w_au (cn : Nat) (s : Bool) (set : Bool) :
   iintro %res %st' %Hc Hend
   imod Hmask
   imod Hcl $$ Hend Hdir HwQ Hr [] with -
-  · ipureintro; exact ⟨Hok, deadlineOutcome_w_rdl Hc, id, fun h => (deadlineOutcome_closed Hc).trans h⟩
+  · ipureintro; exact ⟨Hok, deadlineOutcome_w_rdlSt Hc, id, fun h => (deadlineOutcome_closed Hc).trans h⟩
   imodintro
   ipureintro; exact ⟨st, Hc⟩
 
