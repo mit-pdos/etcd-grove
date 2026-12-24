@@ -124,12 +124,13 @@ theorem syscall.Environ.wp_proof
     ihave Hinv : (∃ (n : Nat) (m : GMap GoString w64), "i" ∷ i_ptr ↦ W64 (n : Int) ∗
         "Hsl" ∷ sl ↦* envBlankAt L n ∗ "Hm" ∷ mref ↦$ m ∗
         "Hsv" ∷ (∃ v : GoString, s_ptr ↦ v) ∗ "Hiv" ∷ (∃ v : w64, ip ↦ v) ∗
-        "%Hn" ∷ ⌜n ≤ L.length⌝ ∗ "%Hseen" ∷ ⌜envSeen m (L.take n)⌝ : IProp GF) $$ [i Hsl Hm Hsv Hiv]
+        "%Hn" ∷ ⌜n ≤ L.length⌝ ∗ "%Hseen" ∷ ⌜envSeen m (L.take n)⌝ ∗
+        "%Hbd" ∷ ⌜∀ x ∈ L.take n, (x.length : Int) ≤ maxAddr⌝ : IProp GF) $$ [i Hsl Hm Hsv Hiv]
     · iexists 0, ∅
       rw [envBlankAt_zero]
       iframe
       ipureintro
-      refine ⟨Nat.zero_le _, fun k => ?_⟩
+      refine ⟨Nat.zero_le _, fun k => ?_, by simp⟩
       simp [GMap.lookup_empty]
     clear Hn Hif
     wp_for Hinv
@@ -154,7 +155,13 @@ theorem syscall.Environ.wp_proof
         iframe j
         ipureintro; exact ⟨Nat.zero_le _, fun k hk => absurd hk (Nat.not_lt_zero _)⟩
       wp_for HI
-      wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hl
+      wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len_maxAddr as %Hm
+      have Hl : e.length < 2 ^ 63 := by unfold maxAddr at Hm; omega
+      have hbd : ∀ x ∈ L.take n ++ [e], (x.length : Int) ≤ maxAddr := by
+        intro x hx
+        rcases List.mem_append.mp hx with hx | hx
+        · exact Hbd x hx
+        · rw [List.mem_singleton.mp hx]; exact Hm
       wp_if_destruct
       · simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif
         have Hjl : j < e.length := by have := Hj.1; clear Hj; revert Hif; word
@@ -193,7 +200,7 @@ theorem syscall.Environ.wp_proof
             · iexists _; iexact s
             isplitl [iv]
             · iexists _; iexact iv
-            ipureintro; exact ⟨hn, envSeen_old Hseen hek hseen⟩
+            ipureintro; exact ⟨hn, envSeen_old Hseen hek hseen, hbd⟩
           · -- a new key: recorded, the entry kept
             simp only [hseen]
             wp_auto
@@ -210,7 +217,7 @@ theorem syscall.Environ.wp_proof
             · iexists _; iexact s
             isplitl [iv]
             · iexists _; iexact iv
-            ipureintro; exact ⟨hn, envSeen_new Hseen hek⟩
+            ipureintro; exact ⟨hn, envSeen_new Hseen hek, hbd⟩
         · wp_for_post
           iframe
           iexists j + 1
@@ -236,10 +243,11 @@ theorem syscall.Environ.wp_proof
         · iexists _; iexact s
         isplitl [iv]
         · iexists _; iexact iv
-        ipureintro; exact ⟨hn, envSeen_none Hseen hek⟩
+        ipureintro; exact ⟨hn, envSeen_none Hseen hek, hbd⟩
     · have hc : ¬ sint.Z (W64 (n : Int)) < sint.Z sl.len := by word
       have hnl : n = L.length := by omega
       subst hnl
+      rw [List.take_length] at Hbd
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       wp_auto
       wp_apply wp_slice_make3 (V := GoString) (W64 0) sl.len (by word) as %a ⟨Ha, Hacap, -⟩
@@ -314,6 +322,7 @@ theorem syscall.Environ.wp_proof
         rw [List.take_length, hall]
         iapply HΦ
         iframe
+        ipureintro; exact fun e he => Hbd e (mem_of_mem_envList he)
 
 end proof
 

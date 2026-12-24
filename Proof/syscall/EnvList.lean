@@ -133,6 +133,21 @@ theorem eq_of_mem_envList {l : List GoString} {k e : GoString} (hk : k ≠ []) (
     (h : e ∈ envList l) : e = k ++ 61#8 :: envOf l k :=
   (eq_of_mem_from hk hek l [] h).2
 
+theorem mem_of_mem_from {e : GoString} (l before : List GoString) (h : e ∈ envListFrom before l) : e ∈ l := by
+  induction l generalizing before with
+  | nil => exact h
+  | cons a l ih =>
+    unfold envListFrom at h
+    split at h
+    · exact List.mem_cons_of_mem _ (ih _ h)
+    · rcases List.mem_cons.1 h with rfl | h
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (ih _ h)
+
+/-- An entry `os.Environ` lists is one of the environment's. -/
+theorem mem_of_mem_envList {l : List GoString} {e : GoString} (h : e ∈ envList l) : e ∈ l :=
+  mem_of_mem_from l [] h
+
 /-! ## The Go model's loops: `copyenv` blanks the entries left out -/
 
 /-- `l`, following `before`, with every entry left out blanked. -/

@@ -28,9 +28,10 @@ theorem os.Environ.wp_proof
   intro _S _ok _hX
   wp_start
   wp_auto
-  wp_apply wp_syscall_Environ as %sl ⟨Hsl, Hcap⟩
+  wp_apply wp_syscall_Environ as %sl ⟨Hsl, Hcap, %Hlen⟩
   iapply HΦ
   iframe
+  ipureintro; exact Hlen
 
 end proof
 

@@ -3,7 +3,8 @@
 Go's body over a copy of the environment read through the primitive `envAt`) returns a fresh slice of the
 entries of the environment the process was launched with (`envList` of `Fs.fsEnviron`: in order, without
 the empty ones and those whose key an earlier entry has). `envOf_mem_envList` and `eq_of_mem_envList` relate
-them to `syscall.Getenv`'s values. Proved in `Proof/syscall/Environ.lean`. Lean-first.
+them to `syscall.Getenv`'s values. Every entry is no longer than the address space (`copyenv` takes the
+`len` of each: `wp_string_len_maxAddr`). Proved in `Proof/syscall/Environ.lean`. Lean-first.
 -/
 module
 
@@ -35,7 +36,8 @@ abbrev syscall.Environ.spec : Prop :=
   {{ (True : IProp GF) }}
     (App (Val (@! syscall.Environ)) (Val #()))
   {{ (sl : GoSlice), RET #sl;
-      sl ↦* envList (Fs.fsEnviron (L := hG.goose_localGS)) ∗ ownSliceCap GoString sl (DFrac.own 1) }}
+      sl ↦* envList (Fs.fsEnviron (L := hG.goose_localGS)) ∗ ownSliceCap GoString sl (DFrac.own 1) ∗
+      ⌜∀ e ∈ envList (Fs.fsEnviron (L := hG.goose_localGS)), (e.length : Int) ≤ maxAddr⌝ }}
 
 end spec
 
