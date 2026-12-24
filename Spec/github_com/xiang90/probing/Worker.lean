@@ -27,12 +27,14 @@ abbrev probing.getProbe.spec : Prop :=
       (App (App (App (Val (@! _root_.Perennial.net.http.NewRequest))
         (Val #(go!"GET"))) (Val #(s ++ go!"/raft/probing"))) (Val #GoInterface.nil))
     {{ (r : Loc), RET (PairV #r #GoInterface.nil);
-        http.reqOwn r (http.getReq (s.drop 7) go!"/raft/probing") ∗ http.reqStream r (.fixed []) }}
+        http.reqOwn r (http.getReq (s.drop 7) go!"/raft/probing") ∗ http.reqStream r (.fixed []) ∗
+        http.reqCtx r _root_.Perennial.context.backgroundCtxVal }}
 
 abbrev probing.tripProbe.spec (fresh : GoInterface → IProp GF) : Prop :=
   ∀ (s : GoString) (tr : GoInterfaceOk) (r : Loc), types.plainPeerURL s →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ probing.rtProbeOk (.ok tr) ∗
-       http.reqOwn r (http.getReq (s.drop 7) go!"/raft/probing") ∗ http.reqStream r (.fixed []) }}
+       http.reqOwn r (http.getReq (s.drop 7) go!"/raft/probing") ∗ http.reqStream r (.fixed []) ∗
+        http.reqCtx r _root_.Perennial.context.backgroundCtxVal }}
       (App (Val #(methods tr.ty go!"RoundTrip" tr.v)) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
        (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err) ∨
