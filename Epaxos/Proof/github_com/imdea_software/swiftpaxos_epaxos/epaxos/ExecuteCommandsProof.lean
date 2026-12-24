@@ -359,7 +359,6 @@ theorem Replica.executeCommands.wp_proof (hEx : state.Command.Execute.spec (GF :
           have hcpv : c = pv := Hif
           simp only [hb2, _root_.and_self, ↓reduceIte]
           wp_auto
-          simp only [hb2, _root_.and_self, ↓reduceIte]
           wp_apply wp_load_slice_index tos _ l2 _ tv hb2.1 $$ [$Htos] as Htos
           · ipureintro; rw [hkt]; exact htv
           wp_apply wp_store_slice_index $$ [$Htos] as Htos
@@ -589,7 +588,6 @@ theorem Replica.executeCommands.wp_proof (hEx : state.Command.Execute.spec (GF :
               have hcpv : c = pv := Hif
               simp only [hb2, _root_.and_self, ↓reduceIte]
               wp_auto
-              simp only [hb2, _root_.and_self, ↓reduceIte]
               wp_apply wp_load_slice_index tos _ l2 _ tv hb2.1 $$ [$Htos] as Htos
               · ipureintro; rw [hkt]; exact htv
               wp_apply wp_store_slice_index $$ [$Htos] as Htos
@@ -755,7 +753,6 @@ theorem Replica.executeCommands.wp_proof (hEx : state.Command.Execute.spec (GF :
                 have hcpv : c = pv := Hif
                 simp only [hb2, _root_.and_self, ↓reduceIte]
                 wp_auto
-                simp only [hb2, _root_.and_self, ↓reduceIte]
                 wp_apply wp_load_slice_index tos _ l2 _ tv hb2.1 $$ [$Htos] as Htos
                 · ipureintro; rw [hkt]; exact htv
                 wp_apply wp_store_slice_index $$ [$Htos] as Htos

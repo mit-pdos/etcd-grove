@@ -6245,6 +6245,7 @@ noncomputable def verifyFuture.vote.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "leader"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef verifyFuture.ty go!"votes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "v")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef verifyFuture.ty go!"votes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "v")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef verifyFuture.ty go!"quorumSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "v")))))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6258,7 +6259,7 @@ noncomputable def verifyFuture.vote.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef verifyFuture.ty go!"votes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "v"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef verifyFuture.ty go!"votes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType verifyFuture.ty)))) (Var "v")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType verifyFuture.ty))))) (Val UntypedNil))
   (App (Val doExecute)
@@ -6573,6 +6574,7 @@ noncomputable def InmemSnapshotSink.Write.impl [GooseExts] [GoGlobalContext] : v
   (Let "written" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"Size"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotSink.ty go!"meta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "written"))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
@@ -6585,7 +6587,7 @@ noncomputable def InmemSnapshotSink.Write.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"Size"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotSink.ty go!"meta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s")))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"Size"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotSink.ty go!"meta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s"))))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "written")))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "written"))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
@@ -6608,6 +6610,23 @@ noncomputable def InmemSnapshotSink.Close.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- ID returns the ID of the SnapshotMeta
+
+    go: inmem_snapshot.go:106:29 -/
+noncomputable def InmemSnapshotSink.ID.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"ID"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotSink.ty go!"meta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 end github_com.hashicorp.raft
 

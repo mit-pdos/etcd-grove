@@ -6317,6 +6317,7 @@ noncomputable def Event.CallerSkipFrame.impl [GooseExts] [GoGlobalContext] : val
   (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Event.ty)))) (Var "e"))
   (Let "skip" (App (Val (GoInstruction (GoAlloc go.int))) (Var "skip"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Event.ty go!"skipFrame"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6325,7 +6326,7 @@ noncomputable def Event.CallerSkipFrame.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Event.ty go!"skipFrame"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Event.ty go!"skipFrame"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "skip"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "skip")))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Event.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Event.ty)))) (Val UntypedNil)))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Event.ty)))) (Var "e"))
   (App (App (Val exceptionSeq) (Lam BAnon

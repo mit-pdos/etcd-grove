@@ -1063,14 +1063,16 @@ noncomputable def API.Status.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef StatusReply.ty go!"Servers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusReply.ty)))) (Var "reply")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.hashicorp.raft.ServerSuffrage.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.ServerSuffrage.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.Server.ty go!"Suffrage"))) (Var "srv"))) (Val #(W64 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef StatusReply.ty go!"Voters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusReply.ty)))) (Var "reply")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef StatusReply.ty go!"Voters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusReply.ty)))) (Var "reply"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef StatusReply.ty go!"Voters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusReply.ty)))) (Var "reply")))) (Val #(W64 1)))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1))))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef StatusReply.ty go!"Servers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusReply.ty)))) (Var "reply"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef StatusReply.ty go!"Servers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusReply.ty)))) (Var "reply")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)

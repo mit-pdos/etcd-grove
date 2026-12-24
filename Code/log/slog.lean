@@ -513,6 +513,7 @@ noncomputable def Level.parse.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -521,7 +522,7 @@ noncomputable def Level.parse.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (App (Val (GoInstruction (GoOp GoPlus Level.ty))) (Pair (App (Val (GoInstruction (GoLoad Level.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "offset"))))))))))
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus Level.ty))) (Pair (App (Val (GoInstruction (GoLoad Level.ty))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "offset")))))))))))
   (Let "$sw" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.ToUpper []))) (Val #())) (Var "$a0")))
   (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"DEBUG"))))

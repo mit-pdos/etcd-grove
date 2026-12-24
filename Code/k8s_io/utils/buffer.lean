@@ -120,6 +120,7 @@ noncomputable def TypedRingFixed.Write.impl [GooseExts] [GoGlobalContext] («T#t
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType «T#tp»)]))) (Val #())) (Var "$a0")))
   (Let "originalLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef (TypedRingFixed.ty «T#tp») go!"written"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingFixed.ty «T#tp»))))) (Var "r")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "p"))
@@ -174,7 +175,7 @@ noncomputable def TypedRingFixed.Write.impl [GooseExts] [GoGlobalContext] («T#t
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef (TypedRingFixed.ty «T#tp») go!"written"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingFixed.ty «T#tp»))))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (TypedRingFixed.ty «T#tp») go!"written"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingFixed.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "originalLen")))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "originalLen"))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "originalLen") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
@@ -374,6 +375,7 @@ noncomputable def TypedRingGrowing.ReadOne.impl [GooseExts] [GoGlobalContext] (�
   (Seq (App (Val exceptionDo)
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"beg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))))))
   (Let "element" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
@@ -396,14 +398,15 @@ noncomputable def TypedRingGrowing.ReadOne.impl [GooseExts] [GoGlobalContext] (�
   (Let "$r0" (Val #(W64 0))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"beg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r"))) (Var "$r0")))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"beg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"beg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"beg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (Val #(W64 1)))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"beg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))))) (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "element") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (Val #(W64 0)))))
   (App (Val doReturn)
   (Val #()))
@@ -423,8 +426,9 @@ noncomputable def TypedRingGrowing.WriteOne.impl [GooseExts] [GoGlobalContext] (
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "data"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"beg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))))))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"readable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (TypedRingGrowing.ty «T#tp») go!"n"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (TypedRingGrowing.ty «T#tp»))))) (Var "r")))))))
