@@ -102,8 +102,8 @@ theorem v3Manager.Restore.wp_fromDownload
      osPathS R root (.own qr) jr ∗ osNames jr (.except []) (.own 1) hr }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"Restore"))
       (Val #(singleConfig (child d b) root name url token peers size)))
-  {{ (err : GoInterface), RET #err;
-     ⌜err ≠ GoInterface.nil⌝ ∨ (∃ (jp : Ino) (old : Option w64),
+  {{ RET #GoInterface.nil;
+     (∃ (jp : Ino) (old : Option w64),
        ⌜sourceMembers D old ∧ Restore.history (restoredData D old (singleMember name url token)) = Restore.history D ∧
          ∃ L rev u, mvcc.api.mvccImageOk D L rev u ∧
            mvcc.api.mvccImageOk (restoredData D old (singleMember name url token)) L rev u⌝ ∗
@@ -121,13 +121,11 @@ theorem v3Manager.Restore.wp_fromDownload
     hb hs.2.1 hs.2.2.1 hne hdb hsnap hparent htouch D T digest hdata.2 hashState hcmp hNew.restore
     size old hsize hmem hrem name url token peers hcomma heq hurl hip hurllen hnz hempty hroot
     henv hfips hk hwd hwt hshort htmp htt hts hpf hctxlen)
-    $$ [Hs Hpeers Htok HT Hd Hc Hdst Hm Hb Hr Hrn] as %err Hres
+    $$ [Hs Hpeers Htok HT Hd Hc Hdst Hm Hb Hr Hrn] as Hres
   · iframe; iframe #
     ipureintro; exact hoff
   iapply HΦ
-  icases Hres with (Herr | ⟨%jp, Hrest⟩)
-  · ileft; iexact Herr
-  iright
+  icases Hres with ⟨%jp, Hrest⟩
   iexists jp, old
   isimp only [singleMember, membership.memberOfURLs] at Hrest
   isimp only [singleMember, membership.memberOfURLs]

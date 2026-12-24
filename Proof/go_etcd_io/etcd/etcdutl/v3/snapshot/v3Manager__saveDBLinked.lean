@@ -61,13 +61,13 @@ theorem v3Manager.saveDB.wp_withDirectory
      P }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+      ⌜err = interface.nil⌝ ∗
         ⌜filepath.CleanAbs (child parent name)⌝ ∗
         s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗
         s.[v3Manager, go!"initialMmapSize"] ↦ size ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
         s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
         threadTok ∗ ∃ jp : Ino, Q jp ∗ ∃ a : Qp, osPathS R parent (.own a) jp ∗ osCallPerm (callKey R parent) 1 ∗
-          loanFile R parent (child (child parent name) go!"db") (trimmedData D old)) }} := by
+          loanFile R parent (child (child parent name) go!"db") (trimmedData D old) }} := by
   wp_start as ⟨Hlog, Hpath, Hsnap, Hskip, Hsize, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, HT, Hd, Hc, Hn, Hm, Hb, HP⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -76,13 +76,7 @@ theorem v3Manager.saveDB.wp_withDirectory
     htouch D T digest him hashState hcmp hNew P Q hcreate)
     $$ [$Hpkg $Hlog $Hpath $Hsnap $Hskip $Hlg $Hi $Hsi $Ha $HT $Hd $Hc $Hn $Hm $Hb $HP]
     as %err Hcopy
-  icases Hcopy with (%herr | ⟨%he, Hlog, Hpath, Hsnap, Hskip, %hc, %jp, HQ, %a, Hp, Hpc, Hdb⟩)
-  · cases err
-    rotate_left
-    · exact absurd rfl herr
-    wp_auto
-    iapply HΦ
-    ileft; ipureintro; exact herr
+  icases Hcopy with ⟨%he, Hlog, Hpath, Hsnap, Hskip, %hc, %jp, HQ, %a, Hp, Hpc, Hdb⟩
   subst err
   wp_auto
   wp_apply v3Manager.outDbPath.wp_proof walfs.filepath.wp_Join s (child parent name) hc hsnap
@@ -125,7 +119,6 @@ theorem v3Manager.saveDB.wp_withDirectory
   wp_apply (wp_trimCloseWith γ be (trimmedData D old) trimP (fun _ => rfl)
     _ _ (loanBPath_join R parent γ.db (child (child parent name) go!"db") (trimmedData D old) hne)) $$ [$Hbackend $HBS $Hstop $Ho $Hrb $Hbp] as Hclosed
   iapply HΦ
-  iright
   iframe Htok Hlog Hsnap Hsize Hskip Hpath
   isplitr
   · ipureintro; rfl
@@ -168,23 +161,21 @@ theorem v3Manager.saveDB.wp_keepParent
      osNames jp (.only [name]) (DFrac.own 1) hp }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+      ⌜err = interface.nil⌝ ∗
         ⌜filepath.CleanAbs (child parent name)⌝ ∗
         s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗
         s.[v3Manager, go!"initialMmapSize"] ↦ size ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
         s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
         threadTok ∗ ∃ a : Qp, osPathS R parent (.own a) jp ∗ osCallPerm (callKey R parent) 1 ∗
-          loanFile R parent (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅)) }} := by
+          loanFile R parent (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅) }} := by
   iintro %Φ H HΦ
   wp_apply (v3Manager.saveDB.wp_withDirectory s lg d b parent name R j i qd qc ht m file
     hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew size (some id) hsize ⟨v, hmem⟩ hrem _ _
     (createPrepared walfs.fileutil.wp_CreateDirAllNE lg d parent name R jp qc qp hp hne hname
       hsnap hfresh hparent hd htouch)) $$ H as %err Hres
   iapply HΦ
-  icases Hres with (Hbad | ⟨%he, %hc, Hlog, Hsnap, Hsize, Hskip, Hsrc, Htok, %k, %hk, Hrest⟩)
-  · ileft; iexact Hbad
+  icases Hres with ⟨%he, %hc, Hlog, Hsnap, Hsize, Hskip, Hsrc, Htok, %k, %hk, Hrest⟩
   subst k
-  iright
   isimp only [trimmedData] at Hrest
   iframe %he %hc Hlog Hsnap Hsize Hskip Hsrc Htok Hrest
 
@@ -220,20 +211,18 @@ theorem v3Manager.saveDB.wp_proof
      osNames jp (.only [name]) (DFrac.own 1) hp }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+      ⌜err = interface.nil⌝ ∗
         ⌜filepath.CleanAbs (child parent name)⌝ ∗
         s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗
         s.[v3Manager, go!"initialMmapSize"] ↦ size ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
         s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
-        fileHolds (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅) ∗ threadTok) }} := by
+        fileHolds (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅) ∗ threadTok }} := by
   iintro %Φ H HΦ
   wp_apply (v3Manager.saveDB.wp_keepParent s lg d b parent name R j i jp qd qc qp ht hp m file
     hb hi hlen hne hdb hname hsnap hfresh hparent hd htouch D T digest him hashState hcmp hNew
     size id v hsize hmem hrem) $$ H as %err Hres
   iapply HΦ
-  icases Hres with (Hbad | ⟨%he, %hc, Hlog, Hsnap, Hsize, Hskip, Hsrc, Htok, %a, -, Hperm, Hfile⟩)
-  · ileft; iexact Hbad
-  iright
+  icases Hres with ⟨%he, %hc, Hlog, Hsnap, Hsize, Hskip, Hsrc, Htok, %a, -, Hperm, Hfile⟩
   iframe Hlog Hsnap Hsize Hskip Hsrc Htok
   iframe %he %hc
   isimp only [mvcc.membersBI]

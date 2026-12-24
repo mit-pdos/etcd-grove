@@ -2,6 +2,7 @@
 caller-owned file resources. Keep the directory permission for Restore. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.historyLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.historyStatLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 
 @[expose] public section
@@ -24,9 +25,11 @@ variable [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 /-- For the private copy preceding Restore, keep the directory path and
-the same fraction of its call permission on success. -/
+the same fraction of its call permission. A fitting path and the
+filesystem premise rule out both Open errors. -/
 theorem historyOpen_named (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp)
-    (h : NamesH) (D : backend.Data) (hb : NameOk b) :
+    (h : NamesH) (D : backend.Data) (hb : NameOk b)
+    (hne : FsNoErr) (hfit : PathFits (child d b)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ osSharedInv R ∗
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j (.only [b]) (.own 1) h ∗ bbolt.nameHolds h b D ⊢
@@ -38,10 +41,11 @@ theorem historyOpen_named (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (q
   isplitl [Hpath Hperm Hnames Hfile]
   · iframe
   iintro %opts !> %Φ ⟨⟨Hpath, Hperm, Hnames, Hfile⟩, Hopts⟩ HΦ
-  have hopen := bbolt.wp_Open (GF := GF) (hG := hG) (.caller false)
+  ihave ⟨Hfile, %hnd⟩ := bbolt.nameHolds_notDir h b D $$ Hfile
+  have hopen := bbolt.wp_Open_private (GF := GF) (hG := hG) (.caller false)
     (backend.dbNs (child d b)) 0 R d b dq j qc h (W32 384) opts (.own 1) bbolt.optsZero D
     hb rfl trivial
-  dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openGot] at hopen
+  dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openGotM] at hopen
   ihave Hbo : bbolt.optsAtNoErrS opts (.own 1) bbolt.optsZero false $$ [Hopts]
   · iunfold bbolt.optsAtNoErrS
     iexists _
@@ -57,33 +61,32 @@ theorem historyOpen_named (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (q
     · ileft; iexact Hfile
     ileft; ipureintro; rfl
   iapply HΦ
-  icases Hres with (⟨%he, %γ, %i, %hn, #Hdb, #Hino, Hst, Hcl, -⟩ | %herr)
-  · iright
-    iframe %he Hpath Hperm
+  icases Hres with (⟨%he, %γ, %i, %hn, #Hdb, #Hino, Hst, Hcl, Hw, -⟩ | %herr)
+  · iframe %he Hpath Hperm
     iapply historyHandle_of_bolt db γ i D hn.2.1
-    iframe Hdb Hino Hcl Hst
-  ileft; ipureintro; exact herr.1
+    iframe Hdb Hino Hcl Hw Hst
+  exact (herr.2 hnd).elim (fun h => (h hne).elim) (fun h => (h hfit).elim)
 
 /-- For the restored image the caller no longer needs directory access. -/
-theorem historyOpen_fileF (path : GoString) (D : backend.Data) :
+theorem historyOpen_fileF [backend.FsNoErrAll] (path : GoString) (D : backend.Data) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ backend.fileHoldsF path D ⊢
     historyOpen path D iprop(True) := by
   iintro ⟨#Hpkg, Hf⟩
   iunfold backend.fileHoldsF at Hf
   icases Hf with ⟨%R, %d, %b, %dq, %j, %qc, %h, %hp, Hf⟩
-  obtain ⟨rfl, hb, -⟩ := hp
-  ihave Ho := historyOpen_named R d b dq j qc h D hb $$ [$Hpkg $Hf]
+  obtain ⟨rfl, hb, hfit⟩ := hp
+  obtain ⟨Sio, hi, hpath, h1, h2⟩ := (inferInstance : backend.FsNoErrAll).ok
+  have hne : FsNoErr := ⟨Sio, hi, h1, h2, hpath⟩
+  ihave Ho := historyOpen_named R d b dq j qc h D hb hne hfit $$ [$Hpkg $Hf]
   iunfold historyOpen at Ho
   icases Ho with ⟨%P, HP, #Hopen⟩
   iunfold historyOpen
   iexists P
   iframe HP
   iintro %opts !> %Φ Hpre HΦ
-  wp_apply Hopen $$ %_ [$Hpre] as %db %err Hres
+  wp_apply Hopen $$ %_ [$Hpre] as %db %err ⟨%he, Hhandle, -⟩
   iapply HΦ
-  icases Hres with (%he | ⟨%he, Hhandle, -⟩)
-  · ileft; ipureintro; exact he
-  iright; iframe %he Hhandle
+  iframe %he Hhandle
 
 /-- A closed backend's file already packages the filesystem instances. -/
 theorem historyOpen_file (path : GoString) (D : backend.Data) :

@@ -34,7 +34,7 @@ variable [HasExt netExt] [π : NetProtoGS]
 
 /-- Save and offline Restore for the one-voter, auth-off service. The caller
 supplies the member address, an empty target and explicit checksum library
-bindings. Success preserves the downloaded MVCC history, log and
+bindings. After Save succeeds, Restore returns nil and preserves the downloaded MVCC history, log and
 compaction state. No freshness relative to the last write is claimed. -/
 theorem wp_save_restore
     (kf : w64 → Option GName) (c : ClusterNames) (dep : Deployment) (hd : dep.WellFormed)
@@ -90,14 +90,14 @@ theorem wp_save_restore
         (published b j cid mid Sha256Stream.digest vs D T -∗
         WP (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"Restore"))
           (Val #(singleConfig (child d b) (child d out) name url token peers size)))
-        {{ v, ∃ re : GoInterface, ⌜v = #re⌝ ∗
-          (⌜re ≠ GoInterface.nil⌝ ∨ (∃ (jp : Ino) (old : Option w64),
+        {{ v, ⌜v = #GoInterface.nil⌝ ∗
+          (∃ (jp : Ino) (old : Option w64),
             ⌜sourceMembers D old ∧ Restore.history (restoredData D old (singleMember name url token)) = Restore.history D ∧
               ∃ L rev u, mvcc.api.mvccImageOk D L rev u ∧
                 mvcc.api.mvccImageOk (restoredData D old (singleMember name url token)) L rev u⌝ ∗
             restoreDone s lg (child (child (child d out) go!"member") go!"snap") (child (child (child d out) go!"member") go!"wal")
               (child (child d out) go!"member") go!"wal" size st.fs.roots jp D old
-              (membership.clusterIdOf [(singleMember name url token).id]) (singleMember name url token))) }})) }} := by
+              (membership.clusterIdOf [(singleMember name url token).id]) (singleMember name url token)) }})) }} := by
   obtain ⟨hashState, hNew⟩ := BackupChecks.accumulator (GF := GF) (hG := hG) hconn hread
   have hcmp := BackupChecks.compare (GF := GF) (hG := hG)
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans (ThreadBoundLe.le (GF := GF) (2 ^ 29)) (by decide)⟩
@@ -126,10 +126,9 @@ theorem wp_save_restore
     hclean hpath hsnap hparent htouch cid mid Sha256Stream.digest vs D T hashState hcmp hNew size hsize
     name url token peers hcomma heq hurl hip hurllen hnz hempty hroot henv hfips hk hwd hwt
     hshort htmp htt hts hpf hctxlen)
-    $$ [Hs Htok Hpeers Hd Hc Hpub Hr Hrn] as %re Hres
+    $$ [Hs Htok Hpeers Hd Hc Hpub Hr Hrn] as Hres
   · iframe; iframe #
     ipureintro; exact ⟨hoff, hboot⟩
-  iexists re
   isplitr; · ipureintro; rfl
   iExactEq Hres; rfl
 

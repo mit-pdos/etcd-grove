@@ -53,7 +53,7 @@ theorem os.wp_modelHandleCFRErr (e copied written : w64) :
         (Val #written))
     {{ (h : Bool) (err : GoInterface), RET (PairV #h #err);
         ⌜(err = interface.nil ∨ err = errnoErr e) ∧ (h = true → err = interface.nil → e = W64 0) ∧
-          (e = W64 0 → copied ≠ W64 0 → h = true ∧ err = interface.nil)⌝ }} := by
+          (e = W64 0 → copied ≠ W64 0 ∨ written ≠ W64 0 → h = true ∧ err = interface.nil)⌝ }} := by
   wp_start as -
   by_cases he0 : e = W64 0
   · subst he0
@@ -67,12 +67,12 @@ theorem os.wp_modelHandleCFRErr (e copied written : w64) :
         try wp_auto
         iapply HΦ
         ipureintro
-        exact ⟨Or.inl rfl, (fun h => by cases h), fun _ h => absurd hc h⟩
+        exact ⟨Or.inl rfl, (fun h => by cases h), fun _ h => h.elim (fun h => (h hc).elim) (fun h => (h hw).elim)⟩
       · rw [decide_eq_false hw]
         try wp_auto
         iapply HΦ
         ipureintro
-        exact ⟨Or.inl rfl, fun _ _ => rfl, fun _ h => absurd hc h⟩
+        exact ⟨Or.inl rfl, fun _ _ => rfl, fun _ _ => ⟨rfl, rfl⟩⟩
     · rw [decide_eq_false hc]
       try wp_auto
       iapply HΦ
@@ -135,10 +135,10 @@ theorem os.wp_modelHandleCFRErr (e copied written : w64) :
     ipureintro
     exact ⟨Or.inr rfl, (fun _ h => by cases h), fun h => absurd h he0⟩
 
-theorem os.wp_pollCFR (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac)
+theorem os.wp_pollCFR (canRead : Prop) (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac)
     (dd ds : OsFd) (m : OsMeta) (qm qb : DFrac) (bs : List ByteG) (o j : Nat)
     (hfdd : 0 ≤ fdd.toInt) (hfds : 0 ≤ fds.toInt) (hwr : dd.writable = true) (hrd : ds.readable = true)
-    (hbs : bs.length = m.size) (hm : m.size < 2 ^ 61) :
+    (hbs : bs.length = m.size) (hm : m.size < 2 ^ 61) (hcan : canRead → o + j < bs.length) :
     {{ osInv (GF := GF) ∗ structFieldRef internal.poll.FD go!"Sysfd" (structFieldRef os.file go!"pfd" ind) ↦{dqd} fdd ∗
         structFieldRef internal.poll.FD go!"Sysfd" (structFieldRef os.file go!"pfd" ins) ↦{dqs} fds ∗
         osFd fdd dqfd dd ∗ osFd fds dqfs ds ∗ osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗
@@ -149,18 +149,21 @@ theorem os.wp_pollCFR (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac
         structFieldRef internal.poll.FD go!"Sysfd" (structFieldRef os.file go!"pfd" ind) ↦{dqd} fdd ∗ structFieldRef internal.poll.FD go!"Sysfd" (structFieldRef os.file go!"pfd" ins) ↦{dqs} fds ∗
         osFd fdd dqfd dd ∗ osFd fds dqfs ds ∗ osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗
         ∃ j' : Nat, io.cpG ind ins dd.ino o bs j' ∗ ⌜(h = true → err = interface.nil → o + j' = bs.length) ∧
+          (FsNoErrIno → canRead → h = true ∧ err = interface.nil) ∧
           ∃ e : w64, err = errnoErr e⌝ }} := by
   wp_start as ⟨#Hinv, Hdfd, Hsfd, Hfdd, Hfds, Hm, Hbs, HG⟩
   try wp_auto
   ihave Hst : (∃ (rem0 wr0 : w64) (hd0 : Bool) (er0 : GoInterface), remain_ptr ↦ rem0 ∗
       written_ptr ↦ wr0 ∗ handled_ptr ↦ hd0 ∗ err_ptr ↦ er0 ∗
-      ⌜2 ^ 63 - 1 ≤ sint.Z rem0 + j⌝ : IProp GF) $$ [remain written handled err]
+      ⌜2 ^ 63 - 1 ≤ sint.Z rem0 + j ∧ wr0.toNat ≤ j ∧
+        (canRead → o + j = bs.length → wr0 ≠ W64 0)⌝ : IProp GF) $$ [remain written handled err]
   · iexists _, _, _, _
     iframe
     ipureintro
     have : sint.Z (W64 9223372036854775807) = 2 ^ 63 - 1 := rfl
-    omega
+    refine ⟨by omega, Nat.zero_le _, fun h he => (Nat.ne_of_lt (hcan h) he).elim⟩
   icases Hst with ⟨%rem0, %wr0, %hd0, %er0, Hrem, Hwr, Hhd, Her, %hrem⟩
+  clear hcan
   wp_for_bind
   iloeb as IH generalizing %rem0 %wr0 %hd0 %er0 %j %hrem Hrem Hwr Hhd Her HG HΦ Hdfd Hsfd Hfdd Hfds Hm Hbs src dst
   wp_for_step
@@ -187,11 +190,11 @@ theorem os.wp_pollCFR (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac
   wp_apply (os.wp_cfrRound ind ins fdd fds (W64 j) (W64 (o + j)) (W64 2147479552) dqd dqs dqfd dqfs dd ds m
     qm qb bs (((bs.map Prod.fst).drop o).take j) hfdd hfds hwr hrd (by rw [hvl])
     (by have := os.cfr_natInt (o + j) (by omega); push_cast at this; omega)
-    (by have := (os.cfr_natZ (o + j) (by omega)).2; push_cast at this; omega) hbs hm (by omega) (by decide) (by decide))
+    (by have := (os.cfr_natZ (o + j) (by omega)).2; push_cast at this; omega) hbs hm (by have := (os.cfr_natZ (o + j) (by omega)).2; push_cast at this; omega) (by decide) (by decide))
     $$ [Hdfd Hdoff Hsfd Hsoff Hfdd Hfds Hm Hbs Hdst]
     as %w %e ⟨Hdfd, Hsfd, Hfdd, Hfds, Hm, Hbs, %k, %hk, Hdoff, Hsoff, Hdst⟩
   · iframe; iexact Hinv
-  obtain ⟨rfl, hkmx, hk1, hk2, hk3⟩ := hk
+  obtain ⟨rfl, hkmx, hk1, hk2, hk3, hno⟩ := hk
   have hoj := (os.cfr_natZ (o + j) (by omega)).2
   push_cast at hoj
   rw [hoj] at hk2 hk3
@@ -231,17 +234,24 @@ theorem os.wp_pollCFR (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac
       intro h; have := congrArg BitVec.toNat h; simp at this; omega
     wp_apply os.modelErrno.wp_proof
     wp_apply os.wp_modelHandleCFRErr as %hd %er %hh
-    obtain ⟨rfl, rfl⟩ := hh.2.2 rfl hkne
+    obtain ⟨rfl, rfl⟩ := hh.2.2 rfl (Or.inl hkne)
     try wp_auto
     try rw [decide_eq_false hkne]
     try wp_auto
     have hremk : sint.Z (rem0 - W64 (k : Int)) = sint.Z rem0 - k := by
       have h1 : sint.Z rem0 < 2 ^ 63 := by simp only [sint.Z]; word
-      simp only [sint.Z] at hkZ hrem h1 ⊢; word
+      have hr := hrem.1
+      simp only [sint.Z] at hkZ hr h1 ⊢; word
     wp_for_post
     inext
     iapply IH $$ %(rem0 - W64 (k : Int)) %(wr0 + W64 (k : Int)) %true %interface.nil %(j + k)
-      %(by rw [hremk]; push_cast; omega) Hrem Hwr Hhd Her HG HΦ Hdfd Hsfd Hfdd Hfds Hm Hbs src dst
+      %(by
+          have hw : (wr0 + W64 (k : Int)).toNat = wr0.toNat + k := by
+            rw [BitVec.toNat_add, (os.cfr_natZ k (by omega)).2, Nat.mod_eq_of_lt (by omega)]
+          refine ⟨by rw [hremk]; push_cast; omega, by omega, fun _ _ hx => ?_⟩
+          rw [hx] at hw
+          change 0 = _ at hw
+          omega) Hrem Hwr Hhd Her HG HΦ Hdfd Hsfd Hfdd Hfds Hm Hbs src dst
   · have hk0 : k = 0 := by omega
     subst hk0
     rw [decide_eq_false (show ¬ sint.Z (W64 0) < sint.Z (W64 ((0 : Nat) : Int)) by decide)]
@@ -255,11 +265,15 @@ theorem os.wp_pollCFR (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac
     iapply HΦ
     iframe
     ipureintro
-    obtain ⟨her, hhe, -⟩ := hh
-    refine ⟨fun h1 h2 => ?_, ?_⟩
+    obtain ⟨her, hhe, hok⟩ := hh
+    refine ⟨fun h1 h2 => ?_, ?_, ?_⟩
     · have he := hhe h1 h2
       have := hk2 rfl he
       omega
+    · intro hne hc
+      have hzero := hno hne
+      have := hk2 rfl hzero
+      exact hok hzero (.inr (hrem.2.2 hc (by omega)))
     · rcases her with rfl | rfl
       · exact ⟨W64 0, by unfold errnoErr; exact (if_pos rfl).symm⟩
       · exact ⟨e, rfl⟩

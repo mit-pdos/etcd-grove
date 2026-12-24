@@ -5,6 +5,7 @@ public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.b
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotHistoryLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.bucket__Name
 public import Proof.go_etcd_io.bbolt.ForEachReaderLinked
+public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
 
@@ -24,8 +25,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [backup.Assumptions] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- One read transaction on a private database. If Begin fails, the callback
-has not run and the caller still owns its captured state P. -/
+/-- One read transaction on a private database. The caller's captured state
+P reaches the callback, which returns its result Q. -/
 def historyView (db : Loc) (γ : bbolt.BoltName) (D : backend.Data)
     (start finish : IProp GF) : IProp GF :=
   iprop(∀ (fn : GoFunc) (P Q : IProp GF),
@@ -33,31 +34,30 @@ def historyView (db : Loc) (γ : bbolt.BoltName) (D : backend.Data)
         WP (App (Val #fn) (Val #tx)) {{ v, ⌜v = #GoInterface.nil⌝ ∗
           bbolt.boltTx tx γ (1 : Qp).half (bbolt.TxView.ro D) ∗ Q }}) }}
       (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"View")) (Val #fn))
-    {{ (err : GoInterface), RET #err; finish ∗ levelTok 0 ∗
-       ((⌜err = GoInterface.nil⌝ ∗ Q) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ P)) }})
+    {{ (err : GoInterface), RET #err; finish ∗ levelTok 0 ∗ ⌜err = GoInterface.nil⌝ ∗ Q }})
 
-/-- A handle needs only one View followed by Close, even if View fails. -/
+/-- A handle needs only one View followed by Close. -/
 def historyHandle (db : Loc) (D : backend.Data) : IProp GF :=
   iprop(∃ (γ : bbolt.BoltName) (start finish : IProp GF),
     start ∗ historyView db γ D start finish ∗
     {{ finish }} (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
       {{ (e : GoInterface), RET #e; True }})
 
-/-- A database with the standard bbolt resources supplies this handle.
-The callback's captured state travels in the read update. If Begin fails,
-we can fire the unused update ourselves to get that state back. -/
+/-- The closer and the intact mapping exclude the two Begin errors.
+The read update transfers the captured state to the callback. -/
 theorem historyHandle_of_bolt [HasExt reflectExt] (db : Loc) (γ : bbolt.BoltName)
     (i : Ino) (D : backend.Data) (hl : γ.lvl = 0) :
     bbolt.isBolt (GF := GF) db γ ∗ bbolt.boltIno γ i ∗ bbolt.boltCloser γ ∗
-      bbolt.boltState γ 1 D ⊢ historyHandle db D := by
-  iintro ⟨#Hdb, #Hi, Hc, Hs⟩
+      bbolt.boltWrM γ 1 false true ∗ bbolt.boltState γ 1 D ⊢ historyHandle db D := by
+  iintro ⟨#Hdb, #Hi, Hc, Hw, Hs⟩
   iunfold historyHandle
-  iexists γ, iprop(bbolt.boltState γ 1 D ∗ bbolt.boltCloser γ), (bbolt.boltCloser γ)
-  isplitl [Hs Hc]
+  iexists γ, iprop(bbolt.boltState γ 1 D ∗ bbolt.boltCloser γ ∗ bbolt.boltWrM γ 1 false true),
+    (bbolt.boltCloser γ)
+  isplitl [Hs Hc Hw]
   · iframe
   isplitr
   · iunfold historyView
-    iintro %fn %P %Q !> %Φ ⟨⟨Hs, Hc⟩, Htok, HP, Hfn⟩ HΦ
+    iintro %fn %P %Q !> %Φ ⟨⟨Hs, Hc, Hw⟩, Htok, HP, Hfn⟩ HΦ
     let A := fun x : backend.Data × Nat => iprop(⌜x.1 = D⌝ ∗ P)
     icases (bbolt.boltState_eq_V γ 1 D).1 $$ Hs with ⟨%ν, Hs⟩
     ihave Hau : bbolt.ncAUd false (fun P' => iprop(AU <{ ∃∃ (q : Qp) (D' : backend.Data) (n : Nat),
@@ -84,9 +84,8 @@ theorem historyHandle_of_bolt [HasExt reflectExt] (db : Loc) (γ : bbolt.BoltNam
         ipureintro; rfl
     ihave Htok : levelTok γ.lvl $$ [Htok]
     · rw [hl]; iexact Htok
-    iapply wp_fupd
-    wp_apply (bbolt.DB.wp_View false db γ fn A (fun e => iprop(⌜e = GoInterface.nil⌝ ∗ Q)))
-      $$ [$Hdb $Htok $Hau Hfn] as %e ⟨Htok, Hres⟩
+    wp_apply (bbolt.DB.wp_View_private false db γ fn A (fun e => iprop(⌜e = GoInterface.nil⌝ ∗ Q)))
+      $$ [$Hdb $Htok $Hc $Hw $Hau Hfn] as %e ⟨Htok, Hc, Hres⟩
     · iintro %tx %D' %n - Htx ⟨%hD, HP⟩ -
       change D' = D at hD
       subst D'
@@ -96,24 +95,8 @@ theorem historyHandle_of_bolt [HasExt reflectExt] (db : Loc) (γ : bbolt.BoltNam
       iframe %hv Htx HQ
       ipureintro; rfl
     isimp only [hl] at Htok
-    icases Hres with (⟨%he, HQ⟩ | ⟨%he, -, Hu⟩)
-    · imodintro
-      iapply HΦ
-      iframe Hc Htok
-      ileft; iframe %he HQ
-    isimp only [bbolt.ncAUd] at Hu
-    ihave Hu := atomic_update_mask_weaken (Eo2 := ⊤) (fun _ _ => CoPset.mem_full) $$ Hu
-    ihave Hacc := aupd_aacc $$ Hu
-    unfold atomic_acc
-    imod Hacc with Hacc
-    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-    icases Hacc with ⟨%q, %D', %n, Hx, ⟨-, Hcommit⟩⟩
-    isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-    imod Hcommit $$ Hx with ⟨-, HP⟩
-    imodintro
     iapply HΦ
-    iframe Hc Htok
-    iright; iframe %he HP
+    iframe Hc Htok Hres
   · iintro !> %Φ Hc HΦ
     wp_apply bbolt.DB.wp_Close .tok db γ i D $$ [$Hdb $Hi Hc] as %e -
     · simp only [bbolt.closeTok, bbolt.closeHold]
@@ -121,14 +104,14 @@ theorem historyHandle_of_bolt [HasExt reflectExt] (db : Loc) (γ : bbolt.BoltNam
     iapply HΦ
     itrivial
 
-/-- Open a private copy with mode 0600 and NoFreelistSync. On success
+/-- Open a private copy with mode 0600 and NoFreelistSync.
 Q returns the caller’s resources needed after reading the history. -/
 def historyOpen (path : GoString) (D : backend.Data) (Q : IProp GF) : IProp GF :=
   iprop(∃ access : IProp GF, access ∗ ∀ opts : Loc,
     {{ access ∗ opts ↦ ({ (zero_val go_etcd_io.bbolt.Options) with NoFreelistSync' := true } : go_etcd_io.bbolt.Options) }}
       (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #(W32 384))) (Val #opts))
-    {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); ⌜err ≠ GoInterface.nil⌝ ∨
-        (⌜err = GoInterface.nil⌝ ∗ historyHandle db D ∗ Q) }})
+    {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
+        ⌜err = GoInterface.nil⌝ ∗ historyHandle db D ∗ Q }})
 
 def historyRow (e : backend.Ent) : backup.record := ⟨e.1, e.2⟩
 
@@ -148,31 +131,23 @@ theorem wp_history (path : GoString) (D : backend.Data) (Q : IProp GF) :
         levelTok 0 ∗ historyOpen path D Q }}
       (App (Val (@! backup.history)) (Val #path))
     {{ (res : backup.bucket) (ok : Bool), RET (PairV #res #ok); levelTok 0 ∗
-      (⌜ok = false⌝ ∨ (⌜ok = true ∧ res.present' = (Restore.history D).isSome⌝ ∗
-        res.rows' ↦* (((Restore.history D).getD []).map historyRow) ∗ Q)) }} := by
+      ⌜ok = true ∧ res.present' = (Restore.history D).isSome⌝ ∗
+        res.rows' ↦* (((Restore.history D).getD []).map historyRow) ∗ Q }} := by
   iintro %Φ ⟨#Hpkg, Hlev, Hopen⟩ HΦ
   wp_func_call
   wp_auto
   wp_apply wp_with_defer as %defer defer
   iunfold historyOpen at Hopen
   icases Hopen with ⟨%access, Haccess, Hopen⟩
-  wp_apply Hopen $$ %_ [$Haccess «$a2»] as %db %err Hres
+  wp_apply Hopen $$ %_ [$Haccess «$a2»] as %db %err ⟨%he, Hhandle, HQ⟩
   · iExactEq «$a2»; rfl
-  icases Hres with (%hne | ⟨%he, Hhandle, HQ⟩)
-  · cases err with
-    | nil => exact absurd rfl hne
-    | ok e => ?_
-    wp_auto
-    iapply HΦ
-    iframe Hlev
-    ileft; ipureintro; rfl
   subst he
   iunfold historyHandle at Hhandle
   icases Hhandle with ⟨%γ, %start, %finish, Hstart, Hview, Hclose⟩
   wp_auto
   iunfold historyView at Hview
   wp_apply Hview $$ %_ %(result_ptr ↦ (zero_val backup.bucket) : IProp GF)
-    %(readResult result_ptr D) [$Hstart result Hlev] as %err' ⟨Hfinish, Hlev, Hr⟩
+    %(readResult result_ptr D) [$Hstart result Hlev] as %err' ⟨Hfinish, Hlev, %he, Hread⟩
   · iframe result Hlev
     iintro %tx Hres Ht
     ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -281,27 +256,15 @@ theorem wp_history (path : GoString) (D : backend.Data) (Q : IProp GF) :
       isimp only [rows, List.take_length] at Hsl
       iExactEq Hsl; rfl
     · exact hf.elim
-  icases Hr with (⟨%he, Hread⟩ | ⟨%hne, Hresult⟩)
-  · subst he
-    iunfold readResult at Hread
-    icases Hread with ⟨%sl, Hresult, Hsl⟩
-    wp_auto
-    wp_apply Hclose $$ [$Hfinish] as %ce -
-    try wp_auto
-    iapply HΦ
-    iframe Hlev
-    iright
-    iframe Hsl HQ
-    ipureintro; exact ⟨rfl, rfl⟩
-  · cases err' with
-    | nil => exact absurd rfl hne
-    | ok e => ?_
-    wp_auto
-    wp_apply Hclose $$ [$Hfinish] as %ce -
-    try wp_auto
-    iapply HΦ
-    iframe Hlev
-    ileft; ipureintro; rfl
+  subst he
+  iunfold readResult at Hread
+  icases Hread with ⟨%sl, Hresult, Hsl⟩
+  wp_auto
+  wp_apply Hclose $$ [$Hfinish] as %ce -
+  try wp_auto
+  iapply HΦ
+  iframe Hlev Hsl HQ
+  ipureintro; exact ⟨rfl, rfl⟩
 
 end Perennial.EtcdGrove.etcd_dist
 end

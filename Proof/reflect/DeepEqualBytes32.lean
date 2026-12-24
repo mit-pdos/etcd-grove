@@ -35,8 +35,9 @@ include sem in
 slice case. Both have length 32, hence neither slice is nil. It returns
 true for identical starts and otherwise calls `bytealg.Equal` on the two
 byte views. Neither path writes either view or needs the spare capacity.
-The postcondition only constrains the result for equal byte lists. See the Go checks
-in `examples/axiomcx/deepequalbytes32`. -/
+The postcondition only constrains the result for equal byte lists. An independent byte loop
+in `examples/axiomcx/deepequalbytes32` checks both argument orders and
+overlapping arrays under -race with normal and purego builds (#102, 8023813352). -/
 axiom reflect.DeepEqual.implOk_bytes32 [_root_.Perennial.reflect.Assumptions] :
   reflect.DeepEqual.implSpec_bytes32 (GF := GF) (hG := hG) _root_.Perennial.reflect.DeepEqual.impl
 

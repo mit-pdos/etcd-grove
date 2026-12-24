@@ -53,7 +53,7 @@ local notation "memberName" => go!"copy"
 
 /-- For a single voter with auth disabled, this checks the ordered history in
 the downloaded file against the offline restore. The checksum implementations
-are explicit parameters. An error may return false. This proof gives no
+are explicit parameters. Only a Save error can return false. This proof gives no
 freshness guarantee relative to the last write. -/
 theorem wp_backupRun
     (kf : w64 → Option GName) (c : ClusterNames) (dep : Deployment) (hd : dep.WellFormed)
@@ -116,7 +116,7 @@ theorem wp_backupRun
   try wp_auto
   iapply fupd_wp
   imod snapshotFilesBefore_start st d srcName outName go!"before" j jr hi hdir hout hem hp habs hbef (by decide) (by decide) $$ Hfs with
-    ⟨%hs, %ht, %hr, %hc, %hf, #Hi, #Hsi, Hd, Hc, Ha, Hb, #Habove, Hr, Hrn, -, Hbefore⟩
+    ⟨%hs, %ht, %hr, %hc, %hf, #Hi, #Hsi, Hd, Hc, Ha, Hb, #Habove, Hr, Hrn, %hfresh, Hbefore⟩
   obtain ⟨hpart, hdb, hempty, hroot, hk⟩ := hf
   imodintro
   let V := Classical.choice (etcd_putget_dist.wenv_nonempty (GF := GF) mvcc.api.mvccApi_names_nonempty_law_holds)
@@ -153,12 +153,17 @@ theorem wp_backupRun
   ihave #Hos : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
   · iPkgInit
   rw [show d ++ go!"/before" = child d go!"before" from rfl]
+  have hbefore : PathFits (child d go!"before") := by
+    apply pathFits_child (pathFits_of_child hfits).2 (by decide)
+    have h := hfits.1
+    simp [child] at h
+    simp
+    omega
   wp_apply (etcd_dist.backup.copyImage.wp_proof d srcName go!"before" st.fs.roots j ino 1 1 ht' hc mt (payload xs)
-    hb hfile.2.1 hfile.2.2.1 hclean hpath (by decide) D T Sha256Stream.digest hattr.2.2)
+    hb hfile.2.1 hfile.2.2.1 hclean hpath (by decide) D T Sha256Stream.digest hattr.2.2 hfresh hbefore)
     $$ [$Hos $Hi $Hsi $HT $Hd $Hc $Hsrc $Hmeta $Hbytes $Hbefore]
     as %copied ⟨Hd, Hc, Hsrc, Hmeta, Hbytes, Hcopy⟩
-  icases Hcopy with (%hn | ⟨%hy, %ib, %hcb, %hnew, Hnew, Himage⟩)
-  · subst copied; wp_auto; iexists false; ipureintro; rfl
+  icases Hcopy with ⟨%hy, %ib, %hcb, %hnew, Hnew, Himage⟩
   subst copied
   wp_auto
   ihave Hpub : published srcName j cid mid Sha256Stream.digest vs D T $$ [Hpart Hsrc Hmeta Hbytes Heof Hend]
@@ -179,15 +184,14 @@ theorem wp_backupRun
   · iunfold bbolt.nameHolds
     ileft; iexists ib; iframe
     ipureintro; exact hnew.1
-  ihave Hopen := historyOpen_named st.fs.roots d go!"before" (.own 1) j 1 hcb D (by decide)
+  ihave Hopen := historyOpen_named st.fs.roots d go!"before" (.own 1) j 1 hcb D (by decide) hclean hbefore
     $$ [$Hbolt $Hi $Hsi $Hd $Hc $Hnew $Hnh]
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlev, Hrest⟩
   rw [show d ++ go!"/before" = child d go!"before" from rfl]
   wp_apply wp_history (child d go!"before") D
     (iprop(osPathS st.fs.roots d (.own 1) j ∗ osCallPerm (callKey st.fs.roots d) 1))
     $$ [$Hschema $Hlev $Hopen] as %a %ok ⟨Hlev, Hread⟩
-  icases Hread with (%hbad | ⟨%ha, Hrows, Hd, Hc⟩)
-  · subst ok; wp_auto; iexists false; ipureintro; rfl
+  icases Hread with ⟨%ha, Hrows, Hd, Hc⟩
   obtain ⟨rfl, ha⟩ := ha
   ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [$Hlev $Hrest]
   wp_auto
@@ -210,39 +214,34 @@ theorem wp_backupRun
     st.fs.roots j jr 1 1 hr hb hclean hpath hsnap hparent htouch cid mid Sha256Stream.digest vs D T
     hashState hcmp hNew (W64 0) (by decide) memberName peerURL memberName (slice.mk peers (W64 1) (W64 1))
     hcomma heq hurl hip hurllen hnz hempty hroot henv hfips hk hwd hwt hshort htmp htt hts hpf hctxlen)
-    $$ [Hs Htok Hpeers Hd Hc Hpub Hr Hrn] as %re Hres
+    $$ [Hs Htok Hpeers Hd Hc Hpub Hr Hrn] as Hres
   · iframe; iframe #
     ipureintro; exact ⟨etcdVerifyOff_of_env henv, hboot⟩
-  icases Hres with (%hne | ⟨%jp, %old, %hpres, Hdone⟩)
-  · cases re with
-    | nil => exact absurd rfl hne
-    | ok _ => wp_auto; iexists false; ipureintro; rfl
-  cases re with
-  | ok _ => wp_auto; iexists false; ipureintro; rfl
-  | nil =>
-    wp_auto
-    iunfold restoreDone at Hdone
-    icases Hdone with ⟨-, -, -, -, Htok, Hout, -, -⟩
-    let restored := restoredData D old (singleMember memberName peerURL memberName)
-    let dest := child (child (child (child d outName) go!"member") go!"snap") go!"db"
-    ihave Hopen := historyOpen_file dest restored $$ [$Hbolt $Hout]
-    icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlev, -⟩
-    have hequal : Restore.history restored = Restore.history D := hpres.2.1
-    rw [show d ++ go!"/out/member/snap/db" = dest by simp [dest, child, slashB, List.append_assoc]]
-    wp_apply wp_history dest restored iprop(True)
-      $$ [$Hschema $Hlev $Hopen] as %z %ok ⟨-, Hread⟩
-    icases Hread with (%hbad | ⟨%hz, Hz, -⟩)
-    · subst ok; wp_auto; iexists false; ipureintro; rfl
-    obtain ⟨rfl, hz⟩ := hz
-    wp_auto
-    isimp only [hequal] at Hz
-    rw [hequal] at hz
-    cases a with | mk present before =>
-      cases z with | mk flag after =>
-        simp only at ha hz
-        subst present flag
-        wp_apply wp_checkHistory _ before after _ _ _ $$ [$Hrows $Hz] as -
-        iexists true
-        ipureintro; rfl
+  icases Hres with ⟨%jp, %old, %hpres, Hdone⟩
+  iunfold restoreDone at Hdone
+  icases Hdone with ⟨-, -, -, -, Htok, Hout, %hmeta, -⟩
+  let restored := restoredData D old (singleMember memberName peerURL memberName)
+  let dest := child (child (child (child d outName) go!"member") go!"snap") go!"db"
+  rw [show d ++ go!"/out/member/snap/db" = dest by simp [dest, child, slashB, List.append_assoc]]
+  wp_apply wp_historyStat dest restored hmeta.2 $$ [$Hout] as %fi %statErr ⟨%he, Hout⟩
+  subst statErr
+  wp_auto
+  ihave Hopen := historyOpen_file dest restored $$ [$Hbolt $Hout]
+  icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlev, -⟩
+  have hequal : Restore.history restored = Restore.history D := hpres.2.1
+  wp_apply wp_history dest restored iprop(True)
+    $$ [$Hschema $Hlev $Hopen] as %z %ok ⟨-, Hread⟩
+  icases Hread with ⟨%hz, Hz, -⟩
+  obtain ⟨rfl, hz⟩ := hz
+  wp_auto
+  isimp only [hequal] at Hz
+  rw [hequal] at hz
+  cases a with | mk present before =>
+    cases z with | mk flag after =>
+      simp only at ha hz
+      subst present flag
+      wp_apply wp_checkHistory _ before after _ _ _ $$ [$Hrows $Hz] as -
+      iexists true
+      ipureintro; rfl
 
 end Perennial.EtcdGrove.restore
