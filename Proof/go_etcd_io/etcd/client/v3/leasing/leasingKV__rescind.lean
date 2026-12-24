@@ -49,7 +49,8 @@ theorem leasingKV.rescind.wp_proof
   ihave #Hstep : □ (∀ (st' : LeaseCacheSt) (tt : time.Time), leasingX lkv γ st' 1 ={⊤}=∗
       leasingX lkv γ (st'.evict key tt) 1 ∗ (fun _ => iprop(True)) st') $$ []
   · iintro !> %st' %tt HX
-    imod leasingX_step (GF := GF) lkv γ st' (st'.evict key tt) $$ HX with ⟨HX, -⟩
+    imod leasingX_step (GF := GF) lkv γ st' (st'.evict key tt)
+      (keepKeys_evict key tt st') $$ HX with ⟨HX, -⟩
     imodintro
     iframe
   (try wp_auto)

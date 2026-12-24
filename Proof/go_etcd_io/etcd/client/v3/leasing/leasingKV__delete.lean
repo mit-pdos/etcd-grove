@@ -89,7 +89,8 @@ theorem leasingKV.delete.wp_proof
       rw [h] at h1
       have h0 : sint.Z (W64 0) = 0 := by decide
       rw [h0] at Hif
-      simp at h1
+      have e1 : ((sint.nat esl.len : Nat) : Int) = sint.Z esl.len := Int.toNat_of_nonneg Helen.2
+      simp only [List.length_nil] at h1
       omega
     (try wp_auto)
     iapply HΦ

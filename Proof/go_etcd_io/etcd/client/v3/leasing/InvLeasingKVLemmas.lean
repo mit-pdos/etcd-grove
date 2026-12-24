@@ -51,6 +51,63 @@ theorem leasingX_peek (lkv : Loc) (γ : LeasingNames) :
     iexists _
     iexact Hidx
 
+/-- **`guardKeys`' loop**, after the operations `done`: the keys in the map `m` are guarded by the
+comparisons `ms`, and those that `done` names are in it. -/
+def GuardedKeys (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal) (done : List OpFull) (ms : List CmpModel)
+    (m : GMap GoString Bool) : Prop :=
+  (∀ s, ms.all (cmpHolds s) = true → ∀ k ∈ γ.keys, K k = true →
+    (m !! k).getD false = true → keyGuarded pfx k (F k) s) ∧
+  ∀ o ∈ done, ∀ k, opNames k o → (m !! k).getD false = true
+
+theorem guardedKeys_nil (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal) : GuardedKeys γ pfx K F [] [] ∅ :=
+  ⟨fun _ _ k _ _ h => by simp at h, fun _ h => by cases h⟩
+
+theorem guardedKeys_skip {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
+    {F : GoString → Option LeaseVal} {done : List OpFull} {ms : List CmpModel}
+    {m : GMap GoString Bool} {o : OpFull} (h : GuardedKeys γ pfx K F done ms m)
+    (ho : (∀ k, ¬ opNames k o) ∨ (m !! o.key).getD false = true) :
+    GuardedKeys γ pfx K F (done ++ [o]) ms m := by
+  refine ⟨h.1, fun o' ho' k hn => ?_⟩
+  rcases List.mem_append.1 ho' with ho' | ho'
+  · exact h.2 o' ho' k hn
+  · rw [List.mem_singleton.1 ho'] at hn
+    rcases ho with ho | ho
+    · exact absurd hn (ho k)
+    · rw [← hn.2.2]; exact ho
+
+theorem guardedKeys_add {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
+    {F : GoString → Option LeaseVal} {done : List OpFull} {ms : List CmpModel}
+    {m : GMap GoString Bool} {o : OpFull} {c : CmpModel} (h : GuardedKeys γ pfx K F done ms m)
+    (hc : o.key ∈ γ.keys → K o.key = true → ∀ s, cmpHolds s c = true →
+      keyGuarded pfx o.key (F o.key) s) :
+    GuardedKeys γ pfx K F (done ++ [o]) (ms ++ [c]) (m.insert o.key true) := by
+  have hl : ∀ k, (m.insert o.key true) !! k = if k = o.key then some true else m !! k := by
+    intro k
+    by_cases hk : k = o.key
+    · subst hk; simpa using (GMap.lookup_insert _ _ _ : (m.insert o.key true) !! o.key = _)
+    · simpa [hk] using (GMap.lookup_insert_ne _ _ (Ne.symm hk) : (m.insert o.key true) !! k = _)
+  constructor
+  · intro s hs k hk hK hm
+    rw [List.all_append, Bool.and_eq_true] at hs
+    by_cases hkk : k = o.key
+    · subst hkk; exact hc hk hK s (by simpa using hs.2)
+    · rw [hl k] at hm; exact h.1 s hs.1 k hk hK (by simpa [hkk] using hm)
+  · intro o' ho' k hn
+    rw [hl k]
+    by_cases hkk : k = o.key
+    · simp [hkk]
+    · rcases List.mem_append.1 ho' with ho' | ho'
+      · simpa [hkk] using h.2 o' ho' k hn
+      · rw [List.mem_singleton.1 ho'] at hn; exact absurd hn.2.2.symm hkk
+
+theorem guardedKeys_named {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
+    {F : GoString → Option LeaseVal} {done : List OpFull} {ms : List CmpModel}
+    {m : GMap GoString Bool} (h : GuardedKeys γ pfx K F done ms m) {s : List EtcdKv}
+    (hs : ms.all (cmpHolds s) = true) : ToksNamed γ pfx K done F s :=
+  fun k hk hK o ho hn => h.1 s hs k hk hK (h.2 o ho k hn)
+
 /-- The tokens' values, read against the ghost map's authority. -/
 theorem toksL_lookup (g : GName) (q : Qp) (m : GMap GoString (Option LeaseVal))
     (K : GoString → Bool) (F : GoString → Option LeaseVal) : ∀ l : List GoString,
@@ -126,6 +183,42 @@ theorem toksL_update (g : GName) (K : GoString → Bool) (F F' : GoString → Op
         simp [hk, this]
       · have : (m.insert k0 (F' k0)) !! k = m !! k := GMap.lookup_insert_ne _ _ (Ne.symm h)
         rw [this]; simp [h]
+
+/-- The tokens of the keys `l`, made with no entry each. -/
+theorem toksL_alloc : ∀ l : List GoString, l.Nodup →
+    ⊢ |==> ∃ (g : GName) (m : GMap GoString (Option LeaseVal)), ghostMapAuth (GF := GF) g 1 m ∗
+      ([∗list] k ∈ l, k ↪[g] (none : Option LeaseVal)) ∗
+      ⌜∀ k v, m !! k = some v → k ∈ l ∧ v = none⌝
+  | [], _ => by
+    imod ghost_map_alloc_empty (GF := GF) (K := GoString) (V := Option LeaseVal) with ⟨%g, Ha⟩
+    imodintro
+    iexists g, ∅
+    iframe Ha
+    isplitl []
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+    ipureintro; intro k v h; simp at h
+  | k0 :: l, hn => by
+    obtain ⟨hn0, hnl⟩ := List.nodup_cons.1 hn
+    imod toksL_alloc l hnl with ⟨%g, %m, Ha, Hl, %hm⟩
+    have h0 : m.lookup k0 = none := by
+      cases h : m.lookup k0 with
+      | none => rfl
+      | some v => exact absurd (hm k0 v h).1 hn0
+    imod ghost_map_insert k0 (none : Option LeaseVal) h0 $$ Ha with ⟨Ha, H0⟩
+    imodintro
+    iexists g, _
+    iframe Ha
+    isplitl [H0 Hl]
+    · iapply BigSepL.bigSepL_cons.2; iframe
+    ipureintro
+    intro k v h
+    by_cases hk : k = k0
+    · subst hk
+      have : (m.insert k none) !! k = some (none : Option LeaseVal) := GMap.lookup_insert _ _ _
+      rw [this] at h; cases h; exact ⟨List.mem_cons_self, rfl⟩
+    · have : (m.insert k0 none) !! k = m !! k := GMap.lookup_insert_ne _ _ (Ne.symm hk)
+      rw [this] at h
+      exact ⟨List.mem_cons_of_mem _ (hm k v h).1, (hm k v h).2⟩
 
 /-- **A reader of the cache with tokens** learns that they hold of the state it reads. -/
 theorem leasingX_toks (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q : Qp)

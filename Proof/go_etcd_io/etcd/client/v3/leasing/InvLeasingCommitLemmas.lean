@@ -63,6 +63,133 @@ theorem del_fields (e : LeaseEntry) (h : Loc) (hm : HdrM) :
       (e.del h hm).acq = e.acq := by
   unfold LeaseEntry.del; split <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
+/-- **The cache's step so far in `commitToCache`**, from `st0` to `st`, as the tokens see it: each key
+of the caller's went through the operations `L k` (or has no entry), the other keys' tokens still
+hold. -/
+def CacheFollow (γ : LeasingNames) (K : GoString → Bool) (F : GoString → Option LeaseVal) (hm : HdrM)
+    (L : GoString → List OpFull) (st0 st : LeaseCacheSt) : Prop :=
+  ∀ k ∈ γ.keys,
+    (K k = true → KeyOk st0 k (F k) → ∃ v', KeyOk st k v' ∧ tokOps hm k (L k) (F k) v') ∧
+    (K k = false → ∀ v, KeyOk st0 k v → KeyOk st k v)
+
+theorem cacheFollow_refl (γ : LeasingNames) (K : GoString → Bool) (F : GoString → Option LeaseVal)
+    (hm : HdrM) (st0 : LeaseCacheSt) : CacheFollow γ K F hm (fun _ => []) st0 st0 :=
+  fun k _ => ⟨fun _ h => ⟨F k, h, tokOps_nil hm k (F k)⟩, fun _ _ h => h⟩
+
+/-- The operation `o` on `k0`'s entry. -/
+theorem cacheFollow_modify {γ : LeasingNames} {K : GoString → Bool}
+    {F : GoString → Option LeaseVal} {hm : HdrM} {L : GoString → List OpFull}
+    {st0 st : LeaseCacheSt} (h : CacheFollow γ K F hm L st0 st) (k0 : GoString) (o : OpFull)
+    (f : LeaseEntry → LeaseEntry) (hK : k0 ∈ γ.keys → K k0 = true)
+    (hf : ∀ e, (f e).val = e.val.op hm k0 o) :
+    CacheFollow γ K F hm (fun k => if k = k0 then L k ++ [o] else L k) st0 (st.modify k0 f) := by
+  intro k hk
+  by_cases hkk : k = k0
+  · subst hkk
+    refine ⟨fun hKk h0 => ?_, fun hKk => by rw [hK hk] at hKk; cases hKk⟩
+    obtain ⟨v1, hv1, ht⟩ := (h k hk).1 hKk h0
+    obtain ⟨v2, hv2, ht2⟩ := keyOk_modify k f (fun w => w.op hm k o) hf
+      (fun w => (w.op_fields hm k o).1) st hv1
+    exact ⟨v2, hv2, by simpa using tokOps_snoc ht ht2⟩
+  · refine ⟨fun hKk h0 => ?_, fun hKk v h0 =>
+      keyOk_modify_ne (Ne.symm hkk) f st ((h k hk).2 hKk v h0)⟩
+    obtain ⟨v1, hv1, ht⟩ := (h k hk).1 hKk h0
+    exact ⟨v1, keyOk_modify_ne (Ne.symm hkk) f st hv1, by simpa [hkk] using ht⟩
+
+/-- An operation that changes no entry: it does not touch the key, or the key has none. -/
+theorem cacheFollow_skip {γ : LeasingNames} {K : GoString → Bool} {F : GoString → Option LeaseVal}
+    {hm : HdrM} {L L' : GoString → List OpFull} {st0 st : LeaseCacheSt}
+    (h : CacheFollow γ K F hm L st0 st)
+    (hs : ∀ k, L' k = L k ∨ ∃ o, L' k = L k ++ [o] ∧ (¬ opTouches k o ∨ st.entries !! k = none)) :
+    CacheFollow γ K F hm L' st0 st := by
+  intro k hk
+  refine ⟨fun hKk h0 => ?_, (h k hk).2⟩
+  obtain ⟨v1, hv1, ht⟩ := (h k hk).1 hKk h0
+  rcases hs k with hs | ⟨o, hs, hn | hn⟩
+  · exact ⟨v1, hv1, by rw [hs]; exact ht⟩
+  · refine ⟨v1, hv1, ?_⟩
+    rw [hs]
+    refine tokOps_snoc ht ?_
+    cases v1 with
+    | none => exact Or.inl rfl
+    | some w => exact Or.inr ⟨w, rfl, by unfold LeaseVal.op; rw [ite_eq_right hn]⟩
+  · exact ⟨none, keyOk_none hn, Or.inl rfl⟩
+
+/-- The operations each key went through while a range delete `o` visits the entries' keys `ks`
+(the first `i` so far), after `done`. -/
+def visitOps (ks : List GoString) (done : List OpFull) (o : OpFull) (i : Nat) (k : GoString) :
+    List OpFull :=
+  if k ∈ ks.take i then done ++ [o] else done
+
+theorem visitOps_succ {ks : List GoString} {i : Nat} {kk : GoString} (hk : ks[i]? = some kk)
+    (hn : ks.Nodup) (done : List OpFull) (o : OpFull) :
+    visitOps ks done o (i + 1) =
+      fun k => if k = kk then visitOps ks done o i k ++ [o] else visitOps ks done o i k := by
+  have hnot : kk ∉ ks.take i := by
+    intro hm
+    obtain ⟨j, hj, he⟩ := List.mem_iff_getElem.1 hm
+    have hj' : j < i := by simp at hj; omega
+    have h1 : ks[j]? = some kk := by
+      rw [← he, List.getElem_take]; exact List.getElem?_eq_getElem _
+    have hi : i < ks.length := by
+      rcases Nat.lt_or_ge i ks.length with h | h
+      · exact h
+      · rw [List.getElem?_eq_none h] at hk; cases hk
+    have := (List.getElem?_inj (by omega) hn).1 (h1.trans hk.symm)
+    omega
+  funext k
+  unfold visitOps
+  rw [List.take_add_one, hk]
+  by_cases h : k = kk
+  · subst h; simp [hnot]
+  · simp [h]
+
+theorem LeaseVal.op_del (hm : HdrM) (k : GoString) (w : LeaseVal) {o : OpFull} (h : o.t = W64 3)
+    (ht : opTouches k o) : w.op hm k o = w.del hm := by
+  unfold LeaseVal.op
+  rw [ite_eq_left ht, ite_eq_right (by rw [h]; decide)]
+
+theorem lis_none {st : LeaseCacheSt} {k : GoString} (h : st.lis !! k = none) :
+    st.entries !! k = none := by
+  unfold LeaseCacheSt.lis at h
+  rw [GMap.lookup_fmap] at h
+  cases he : st.entries !! k with
+  | none => rfl
+  | some e => rw [he] at h; cases h
+
+theorem runOps_length (r : w64) : ∀ (ops : List TxnOp) (s : List EtcdKv),
+    (runOps r s ops).2.length = ops.length
+  | [], s => by simp [runOps]
+  | op :: ops, s => by simp [runOps, runOps_length r ops]
+
+theorem chosenL_leaves : ∀ (os : List OpFull) (rs : List TxnOpResult), rs.length = os.length →
+    OpT.chosenL (os.map OpT.leaf) rs = os
+  | [], _, _ => by simp [OpT.chosenL]
+  | o :: os, [], h => by simp at h
+  | o :: os, r :: rs, h => by
+    simp only [List.map_cons, OpT.chosenL, OpT.chosen]
+    rw [chosenL_leaves os rs (by simpa using h)]; rfl
+
+/-- The operations that ran of the user's transaction, sent nested: its chosen branch. -/
+theorem userTxn_chosen (r : w64) (s : List EtcdKv) (ms : List CmpModel) (tos eos : List OpFull)
+    (tops eops : List TxnOp) (ht : tos.mapM txnOpOf = some tops) (he : eos.mapM txnOpOf = some eops) :
+    OpT.chosenL [OpT.txn OpFull.txnInit ms (tos.map OpT.leaf) (eos.map OpT.leaf)]
+      [TxnOpResult.txn (runTxn r s ⟨ms, tops, eops⟩).1 (runTxn r s ⟨ms, tops, eops⟩).2.2] =
+      if (runTxn r s ⟨ms, tops, eops⟩).1 = true then tos else eos := by
+  have h1 : tops.length = tos.length := by
+    simpa using (congrArg List.length (mapM_txnOpOf tos tops ht)).symm
+  have h2 : eops.length = eos.length := by
+    simpa using (congrArg List.length (mapM_txnOpOf eos eops he)).symm
+  cases hok : (runTxn r s ⟨ms, tops, eops⟩).1
+  · have hl : (runTxn r s ⟨ms, tops, eops⟩).2.2.length = eos.length := by
+      have : ms.all (cmpHolds s) = false := hok
+      simp only [runTxn, this, TxnModel.branch, Bool.false_eq_true, ↓reduceIte, runOps_length, h2]
+    simp [OpT.chosenL, OpT.chosen, chosenL_leaves eos _ hl]
+  · have hl : (runTxn r s ⟨ms, tops, eops⟩).2.2.length = tos.length := by
+      have : ms.all (cmpHolds s) = true := hok
+      simp only [runTxn, this, TxnModel.branch, ↓reduceIte, runOps_length, h1]
+    simp [OpT.chosenL, OpT.chosen, chosenL_leaves tos _ hl]
+
 /-- A nested transaction of a transaction's operations runs as the transaction. -/
 theorem applyTxnOp_txn (r : w64) (s : List EtcdKv) (m : TxnModel) :
     applyTxnOp r s (.txn m.cmps m.thenOps m.elseOps) =

@@ -4,6 +4,7 @@ Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingKVLemmas
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__revokeLeaseKvs
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__leaseID
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__revoke
@@ -100,10 +101,11 @@ theorem leasingKV.revokeLeaseKvs.wp_proof
     wp_apply hGet (strings.trimPrefix v.key pfx) slice.nil [] $$ [$Hnil] as %opv #Hopv
     · ipureintro; simp [opGetPanics, op_simps]
     ihave #H0 := etcdReached_zero (GF := GF)
+    ihave HT0 := leasingToks_nil (GF := GF) γ (fun _ => none)
     wp_apply hRev lkv γ pfx ctx cs (strings.trimPrefix v.key pfx) opv
         (opGetModel (strings.trimPrefix v.key pfx) []) (.get (opGetModel (strings.trimPrefix v.key pfx) []))
-        (W64 0) $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hopv $H0]
-      as %resp %err ⟨Hlt, Hrd, -⟩
+        (W64 0) (fun _ => false) (fun _ => none)
+        $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hopv $H0 $HT0] as %resp %err ⟨Hlt, Hrd, -, -⟩
     · ipureintro
       have Hk : v.key.length ≤ 2 ^ 27 := by
         have := Hkeys v (List.mem_of_getElem? Hvi); unfold etcdKeyMax at this; omega

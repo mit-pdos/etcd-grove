@@ -31,10 +31,10 @@ theorem txnLeasing.guard.wp_proof
     (hGK : txnLeasing.guardKeys.spec (GF := GF) (hG := hG))
     (hGR : txnLeasing.guardRanges.spec (GF := GF) (hG := hG)) :
     txnLeasing.guard.spec (GF := GF) (hG := hG) := by
-  intro txn lkv γ pfx ctx cs dq sl os
-  wp_start as ⟨Hlt, Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hops, %Hos⟩
+  intro txn lkv γ pfx ctx cs dq sl os K F
+  wp_start as ⟨Hlt, ⟨Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hops, %Hos⟩, HT⟩
   wp_auto
-  wp_apply hGK $$ [$Hlkvf $HLKV $Hrd $Hops] as %c1 ⟨Hlkvf, Hrd, %ms1, #Hc1, Hcap1, %Hg1⟩
+  wp_apply hGK $$ [$Hlkvf $HLKV $Hrd $Hops $HT] as %c1 ⟨Hlkvf, Hrd, HT, %ms1, #Hc1, Hcap1, %Hg1, %Hn1⟩
   (try wp_auto)
   wp_apply hGR $$ [$Hlt $Hlkvf $Hctxf $HLKV $Hrd $Hsr $Hctx $HctxC $Hcc $Hops] as %c2 %err
     ⟨Hlt, Hlkvf, Hctxf, Hrd, Hres⟩
@@ -70,11 +70,12 @@ theorem txnLeasing.guard.wp_proof
       iapply listRel_app
       iframe #
     ipureintro
-    refine ⟨by simp only [List.length_append]; omega, ?_⟩
-    intro c hc
-    rcases List.mem_append.1 hc with h | h
-    · exact Hg1.2 c h
-    · exact Hg2.2 c h
+    refine ⟨⟨by simp only [List.length_append]; omega, fun c hc => ?_⟩, fun s hs => ?_⟩
+    · rcases List.mem_append.1 hc with h | h
+      · exact Hg1.2 c h
+      · exact Hg2.2 c h
+    · rw [List.all_append, Bool.and_eq_true] at hs
+      exact Hn1 s hs.1
 
 end proof
 

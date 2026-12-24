@@ -30,8 +30,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 theorem txnLeasing.Commit.wp_proof (heval : txnLeasing.eval.spec (GF := GF) (hG := hG))
     (hsrv : txnLeasing.serverTxn.spec (GF := GF) (hG := hG)) :
     txnLeasing.Commit.spec (GF := GF) (hG := hG) := by
-  intro txn lkv γ pfx ctx cs b lo
-  wp_start as ⟨Htxn, Htok, #Hcc, #Hlo, %Hbnd⟩
+  intro txn lkv γ pfx ctx cs b lo K F
+  wp_start as ⟨Htxn, Htok, #Hcc, #Hlo, %Hbnd, HT, %Hcov⟩
   icases ownTxnLeasing_lkv txn lkv γ pfx ctx cs b $$ Htxn with ⟨Htxn, #Hlkv⟩
   iapply fupd_wp
   imod lkv_borrow lkv γ pfx $$ [Hlkv Htok] with ⟨Hrd, Hloan, Hlt, Hrest⟩
@@ -46,8 +46,9 @@ theorem txnLeasing.Commit.wp_proof (heval : txnLeasing.eval.spec (GF := GF) (hG 
     cases err with
     | nil =>
       wp_auto
-      wp_apply hsrv $$ [$Hlt $Htxn $Hrd $Hcc $Hlo] as %resp %err ⟨Hlt, Hrd, %tops, %eops, %Hops, Hres⟩
-      · ipureintro; exact Hbnd.2
+      wp_apply hsrv $$ [$Hlt $Htxn $Hrd $Hcc $Hlo $HT] as %resp %err
+        ⟨Hlt, Hrd, %F', HT, %tops, %eops, %Hops, Hres⟩
+      · ipureintro; exact ⟨Hbnd.2, Hcov⟩
       imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
       · iframe #; iframe
       imodintro
@@ -72,8 +73,8 @@ theorem txnLeasing.Commit.wp_proof (heval : txnLeasing.eval.spec (GF := GF) (hG 
       iexists tops, eops
       isplitr
       · ipureintro; exact ⟨h1, h2⟩
-      unfold txnCommitResult
-      ileft; ipureintro; simp
+      unfold serverOutcome
+      ileft; ipureintro; exact ⟨by simp, rfl⟩
   · obtain ⟨Hn, rfl⟩ := Hn
     simp only [Hn, decide_false]
     wp_auto
@@ -85,7 +86,7 @@ theorem txnLeasing.Commit.wp_proof (heval : txnLeasing.eval.spec (GF := GF) (hG 
     unfold commitOutcome
     ileft
     iframe
-    ipureintro; exact ⟨rfl, Hn⟩
+    ipureintro; exact ⟨rfl, Hn, rfl⟩
 
 end proof
 

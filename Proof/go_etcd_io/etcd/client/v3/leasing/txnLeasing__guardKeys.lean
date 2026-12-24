@@ -4,6 +4,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingKVLemmas
 public import Spec.go_etcd_io.etcd.client.v3.leasing.txnLeasing__guardKeys
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leaseCache__Rev
 public import Spec.go_etcd_io.etcd.client.v3.Op__IsGet
@@ -39,8 +40,8 @@ theorem txnLeasing.guardKeys.wp_proof
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG)) :
     txnLeasing.guardKeys.spec (GF := GF) (hG := hG) := by
-  intro txn lkv γ pfx dq sl os
-  wp_start as ⟨Hlkvf, #HLKV, Hrd, #Hops⟩
+  intro txn lkv γ pfx dq sl os K F
+  wp_start as ⟨Hlkvf, #HLKV, Hrd, #Hops, HT⟩
   ihave #HLKV' := HLKV
   unfold isLeasingKV
   icases HLKV' with ⟨%cl, %kv, %ctx, %cs, %cancel, %osl, %Hpfx, -, -, #Hpfxf, -, -, -, -, -, -, -, -,
@@ -53,13 +54,7 @@ theorem txnLeasing.guardKeys.wp_proof
   ihave %Hsl := ownSlice_len _ _ _ $$ Hvs
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
-  ihave #Hpeek : lcPeek (GF := GF) (leasingX lkv γ) (fun _ => iprop(True)) $$ []
-  · unfold lcPeek
-    imodintro
-    iintro %st %q HX
-    iframe HX
-    imodintro
-    itrivial
+  ihave #Hpeek := leasingX_peekT (GF := GF) lkv γ K F
   wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := Bool) go.string go.bool) as %mref Hm
   (try wp_auto)
@@ -70,8 +65,9 @@ theorem txnLeasing.guardKeys.wp_proof
       "#Hrelc" ∷ listRel cmpAt cvs ms ∗ "Hm" ∷ mref ↦$ m ∗ "Hrd" ∷ lkvReader lkv γ pfx ∗
       "Hlkvf" ∷ structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝ ∗
-      "%Hg" ∷ ⌜ms.length ≤ sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝)
-      $$ [i op cmps Hm Hrd Hlkvf]
+      "%Hg" ∷ ⌜ms.length ≤ sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
+      "HT" ∷ leasingToks γ K F ∗ "%Hgm" ∷ ⌜GuardedKeys γ pfx K F (os.take (sint.nat n)) ms m⌝)
+      $$ [i op cmps Hm Hrd Hlkvf HT]
   · iexists W64 0, _, slice.nil, [], [], ∅
     simp only [named]
     iframe
@@ -83,13 +79,20 @@ theorem txnLeasing.guardKeys.wp_proof
     · iapply listRel_nil
     isplitr
     · ipureintro; constructor <;> word
-    ipureintro; simp
+    isplitr
+    · ipureintro; simp
+    ipureintro
+    have h0 : sint.nat (W64 0) = 0 := by decide
+    rw [h0, List.take_zero]
+    exact guardedKeys_nil γ pfx K F
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < vs.length := by word
     obtain ⟨v, Hvi⟩ : ∃ v, vs[sint.nat n]? = some v := ⟨_, List.getElem?_eq_getElem Hlt⟩
     obtain ⟨o, Hoi⟩ : ∃ o, os[sint.nat n]? = some o :=
       ⟨_, List.getElem?_eq_getElem (by rw [← Hlen]; exact Hlt)⟩
+    have Htk : os.take (sint.nat (n + W64 1)) = os.take (sint.nat n) ++ [o] := by
+      rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_add_one, Hoi]; rfl
     have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len := ⟨Hn.1, by word⟩
     simp only [Hbnd, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z n) vs DFrac.discard v Hn.1 $$ [Hvs] as -
@@ -112,18 +115,23 @@ theorem txnLeasing.guardKeys.wp_proof
       iframe #
       isplitr
       · ipureintro; constructor <;> word
-      ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      isplitr
+      · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      ipureintro
+      rw [Htk]
+      exact guardedKeys_skip Hgm (Or.inl (fun k hn => hn.1 (by assumption)))
     · wp_apply hRange $$ [$Hbase] as %esl #He
       ihave %Hel := ownSlice_len _ _ _ $$ He
       (try wp_auto)
       wp_if_destruct
       · (try wp_auto)
         wp_apply (wp_map_lookup1 go.string go.bool mref m o.key (DFrac.own 1)) $$ [$Hm] as Hm
-        generalize (m !! o.key).getD (zero_val Bool) = bs
-        cases bs
+        cases Hbs : (m !! o.key).getD (zero_val Bool)
         · (try wp_auto)
-          wp_apply (hRev (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (fun _ => iprop(True)) o.key)
-            $$ [$Hcache $Hrd $Hpeek] as %r ⟨Hrd, -⟩
+          wp_apply (hRev (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingToks γ K F)
+            (leasingSeenT γ K F) o.key) $$ [$Hcache $Hrd $Hpeek $HT] as %r ⟨Hrd, HT, %st, %Hr, -, #Hseen⟩
+          unfold leasingSeenT
+          icases Hseen with ⟨-, %Hok⟩
           (try wp_auto)
           wp_apply hCR $$ [$Hcv] as %c0 #Hc0
           (try wp_auto)
@@ -154,6 +162,11 @@ theorem txnLeasing.guardKeys.wp_proof
             iexact Hc1
           isplitr
           · ipureintro; constructor <;> word
+          isplitr
+          rotate_left
+          · ipureintro
+            rw [Htk]
+            exact guardedKeys_add Hgm fun hin hK s hs => keyGuarded_of_cmp (Hok _ hin hK) (Hr ▸ hs)
           ipureintro
           refine ⟨by simp only [List.length_append, List.length_singleton]; have := Hg.1; word, ?_⟩
           intro c hc
@@ -171,8 +184,19 @@ theorem txnLeasing.guardKeys.wp_proof
           iframe #
           isplitr
           · ipureintro; constructor <;> word
-          ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
-      · (try wp_auto)
+          isplitr
+          · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+          ipureintro
+          rw [Htk]
+          exact guardedKeys_skip Hgm (Or.inr Hbs)
+      · have Hre : o.base.rangeEnd ≠ [] := by
+          intro h
+          have h1 := Hel.1
+          rw [h] at h1
+          simp only [List.length_nil] at h1
+          have e1 : ((sint.nat esl.len : Nat) : Int) = sint.Z esl.len := Int.toNat_of_nonneg Hel.2
+          word
+        (try wp_auto)
         wp_for_post
         iframe
         iexists (n + W64 1), v, csl, cvs, ms, m
@@ -181,7 +205,11 @@ theorem txnLeasing.guardKeys.wp_proof
         iframe #
         isplitr
         · ipureintro; constructor <;> word
-        ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        isplitr
+        · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        ipureintro
+        rw [Htk]
+        exact guardedKeys_skip Hgm (Or.inl (fun k hn => Hre hn.2.1))
   · (try wp_auto)
     iapply HΦ
     iframe
@@ -192,10 +220,12 @@ theorem txnLeasing.guardKeys.wp_proof
       iframe #
     iframe
     ipureintro
-    refine ⟨?_, Hg.2⟩
-    have := Hg.1
-    rw [← Hlen]
-    word
+    refine ⟨⟨?_, Hg.2⟩, fun s hs => ?_⟩
+    · have := Hg.1
+      rw [← Hlen]
+      word
+    · have h := guardedKeys_named Hgm hs
+      rwa [List.take_of_length_le (by rw [← Hlen]; word)] at h
 
 end proof
 

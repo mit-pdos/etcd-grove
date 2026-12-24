@@ -347,7 +347,10 @@ theorem leasingKV.deleteRangeRPC.wp_proof
     refine ⟨⟨Hdr, Hhm, rfl⟩, ⟨Hlor, Hr0, Hrmax, Hwf⟩, ?_⟩
     rw [rangeDeleteOp_key, rangeDeleteOp_end]
     refine toksDeleted_of_deleting Hene HF fun k hin hnd => Hkall k hin fun hmem => hnd ?_
-    rw [List.take_of_length_le (by simp; word)]
+    rw [List.take_of_length_le (by
+      have h := Hklen.1
+      simp only [List.length_map] at h ⊢
+      word)]
     exact hmem
 
 end proof
