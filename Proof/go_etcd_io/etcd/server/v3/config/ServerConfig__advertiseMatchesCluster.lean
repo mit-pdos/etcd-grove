@@ -32,14 +32,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.config.Assumptions]
 
-theorem config.ServerConfig.advertiseMatchesCluster.wp_proof
+theorem config.ServerConfig.advertiseMatchesCluster.wp_proofNil
     (hSS : types.URLs.StringSlice.specP (GF := GF) (hG := hG))
     (hSort : types.URLs.Sort.spec (GF := GF) (hG := hG))
     (hStrings : _root_.Perennial.sort.Strings.spec (GF := GF) (hG := hG))
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hWT : context.WithTimeoutTodo.spec (GF := GF) (hG := hG))
     (hEq : netutil.URLStringsEqual.spec (GF := GF) (hG := hG)) :
-    config.ServerConfig.advertiseMatchesCluster.spec (GF := GF) (hG := hG) := by
+  ∀ (p : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : GMap GoString GoSlice)
+    (urls : GoString → List _root_.Perennial.net.url.URL) (peer : List _root_.Perennial.net.url.URL),
+  (m.lookup cfg.Name').isSome → config.advOk peer (urls cfg.Name') →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Name" p ↦□ cfg.Name' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"InitialPeerURLsMap" p ↦□ cfg.InitialPeerURLsMap' ∗
+      structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"PeerURLs" p ↦□ cfg.PeerURLs' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Logger" p ↦□ cfg.Logger' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"DiscoveryCfg" p ↦□ cfg.DiscoveryCfg' ∗
+      cfg.InitialPeerURLsMap' ↦$□ m ∗ ([∗map] k ↦ sl ∈ m, sl ↦*□ urls k) ∗ cfg.PeerURLs' ↦*□ peer ∗
+      zapLoggerOk cfg.Logger' }}
+    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.config.ServerConfig.ty @!! go!"advertiseMatchesCluster")) (Val #()))
+  {{ RET #GoInterface.nil; True }} := by
   intro p cfg m urls peer Hin Hadv
   obtain ⟨Hpe, Hlen, Hpl⟩ := Hadv
   wp_start as ⟨#Hname, #Hmapf, #Hpeerf, #Hlgf, #Hdisc, #Hm, #Hsls, #Hpeer, #Hlg⟩
@@ -117,6 +125,21 @@ theorem config.ServerConfig.advertiseMatchesCluster.wp_proof
   -- `return nil`, then the deferred `cancel()`
   wp_apply Hcancel
   try wp_auto
+  iapply HΦ
+  itrivial
+
+theorem config.ServerConfig.advertiseMatchesCluster.wp_proof
+    (hSS : types.URLs.StringSlice.specP (GF := GF) (hG := hG))
+    (hSort : types.URLs.Sort.spec (GF := GF) (hG := hG))
+    (hStrings : _root_.Perennial.sort.Strings.spec (GF := GF) (hG := hG))
+    (hTODO : context.TODO.spec (GF := GF) (hG := hG))
+    (hWT : context.WithTimeoutTodo.spec (GF := GF) (hG := hG))
+    (hEq : netutil.URLStringsEqual.spec (GF := GF) (hG := hG)) :
+    config.ServerConfig.advertiseMatchesCluster.spec (GF := GF) (hG := hG) := by
+  intro p cfg m urls peer Hin Hadv
+  iintro %Φ H HΦ
+  wp_apply (config.ServerConfig.advertiseMatchesCluster.wp_proofNil
+    hSS hSort hStrings hTODO hWT hEq p cfg m urls peer Hin Hadv) $$ H
   iapply HΦ
   itrivial
 

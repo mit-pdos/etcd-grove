@@ -295,9 +295,9 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
   icases Hb with ⟨%Heq, Hcw, %gBoot, %bk, %γA, %π0, %cil, %d, %Dn, %i0, %r, %so, %A, %u,
     %Hk, %ρw, %γpre, %γcl, %Rhk, Hbk, %Hbk0, Hsnap, %Hshape, Hrec, %HsoLe, Hwbt, Hlast,
     #Hgate, Hpre, Hcl, #Hrhk, Hlw1, Hlw2, Hlw3, HrowsG, HnewG, %hHkOk, HMR,
-    #Hdb, #Hprov, HSD, %Himg, #HLb, #Hmv, #Hpair, Hconf, HQd⟩
+    #Hdb, #Hprov, HSD, %Himg, #HLb, #Hmv, #Hpair, Hconf, Hobs, HQd⟩
   subst Heq
-  obtain ⟨HbeT, HbD, Hm0eq, hγA⟩ := Hbk0
+  obtain ⟨HbeT, HbD, Hm0eq, hγA, hdP⟩ := Hbk0
   obtain ⟨HiA, HI, HstOk, Hclaim, Hst, Hvot, Hcvl, Hcvi, Hrm⟩ := Himg
   let TMh := heldClaimRow (rtMeta γ.cl r) ρ.lw Ir (fun _ _ => iprop(True)) γA
   let PkR := fun γB : backend.BNames =>
@@ -351,6 +351,23 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
     (PkhR d.γB) iprop(True) d.be PrR Hk $$ HBSG0 HGr
   ihave #HSC := backend.isStopChansMG_release Gr d.γB d.P (mvcc.api.mvccW d.gx) (PkR d.γB)
     d.be (some i0) PrR $$ HSCG0 HGr
+  -- Use the guard release for the actual backend selected by recovery.
+  have hbk : {bootKB d.γB d.be d.gx (storage.openLimit cfg) with cm := true} = bkR := by
+    have hbt : d.BT = bootBT := congrArg backend.BParams.BT hdP
+    have hmax : d.hookMax = 4 := congrArg backend.BParams.hookMax hdP
+    have hlim : d.limit = storage.openLimit cfg := congrArg backend.BParams.limit hdP
+    simp only [bkR, bootKB, hbt, hmax, hlim]
+  ihave Hsnapshot : iprop(⌜∃ voter, γ.vs = [voter]⌝ -∗
+      □ mvcc.api.mvccRegd bkR -∗ backend.SnapshotPipe.observedBackend bkR restore.bootImage) $$ [Hobs]
+  · iintro %hok #Hreg
+    ihave Huse := Hobs $$ %hok
+    iunfold snapshotAtOpen at Huse
+    ihave #Huse := Huse
+    ihave #Hbackend := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be PrR $$ HBS
+    rw [← hbk]
+    iapply Huse $$ %d.be [] []
+    · iintro !>; iExactEq Hreg; rfl
+    iExactEq Hbackend; unfold PkR TMs; rw [hdP]; rfl
   ihave Hnew : bootRestPreH d.γB d.P (fun _ => mvcc.api.mvccW d.gx) PkR PkhR (bootLeft N)
       d.be Dn (some i0) (fun _ => PrR) (fun _ => Hk) $$ [HK Hhook Hrb Hrd Hdl Hsr HclaimTok Hok]
   · iunfold bootRestPreH
@@ -581,8 +598,8 @@ theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
     (memBootUrls_dir ps γ.boot dir Hlog Hdir) rfl Hbcid Hbcrm
     hcs HbD Hm0eq Lk Ir (fun δ => srvPrI ρ.rd γ.boot.length δ.ph.ls) Hk
     (fun δ _ _ => δ = γA) rfl q
-    $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew HpreOpen HgateL]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew HpreOpen HgateL
+    $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew HpreOpen Hsnapshot HgateL]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew HpreOpen Hsnapshot HgateL
     iframe Hss HprtOk Hseal0
     ipureintro; exact Hlen
   imod Hok with ⟨#HsealD, -, Hok⟩

@@ -3,8 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__defragNonBlock
 mode): `safeRangeDeleteMu`'s write lock through its guard (`srdRight`: the whole right's half of the defragmentation
 mark), `verify.Assert` on the logger, `time.Now`, the gauge `isDefragActive` (`backendInit`); `createDefragTmpDB`
 (its `db.Path()` parameter triple outside the batch lock: `dfGen_path`, gap 6); the sizes and the log;
-`ForceCommit` arming the mark (`ForceCommit.specObs`, `dmark_armObs`); `b.mu.RLock()` with the caller's reader token
-(`rdTok`'s `bmSlot`, gap 10) and `odb := b.db` (`defragRes`'s quarter); the bulk copy (`defragdbAndTrackLastKeys`, its
+`ForceCommit` arming the mark (`ForceCommit.specObs`, `dmark_armObs`); `b.mu.RLock()` with a reader borrowed
+from the level-0 pool in `rdTok`'s `bmSlot` and `odb := b.db` (`defragRes`'s quarter); the bulk copy (`defragdbAndTrackLastKeys`, its
 `Begin` triple `dmark_begin`: the mark raised to the bulk read's data, `bulkFits` by `bulkFits_of`/`boltTx_fit`); on its
 error `cleanupTmpDB`. Then the batch lock (`LockOutsideApply`), `b.mu`'s write lock through its guard (`bmGuard`),
 `readTx`'s lock, the deferred recover (no panic: `wp_recoverPanic` at `nil`), the keep-open stop (`unsafeCommit(true)`,
@@ -289,25 +289,30 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   ihave Hobs := dmark_armObsM γ P W Pk Pkh Pr md Hk Pr b qo $$ [$Hcmt $Htag Hsr]
   · iunfold srdRight at Hsr; iexact Hsr
   ihave #Hreq := commitReqD_true γ P Pk Pkh Sv b (Pr := Pr) (Hk := Hk)
-  wp_apply (lc := 1) (hFC γ P W Pk Pkh Sv Pr Hk b qo iprop(True) (fun _ => iprop(True))
+  wp_apply (lc := 2) (hFC γ P W Pk Pkh Sv Pr Hk b qo iprop(True) (fun _ => iprop(True))
       (ghostVar γ.dmark (1 : Qp).half (some ∅ : Option Data))) $$ [$HbS $Hopen $Hwb1 $Hobs $Hreq]
     as ⟨Hopen, Hmk, -⟩
-  -- `b.mu.RLock()` with a reader slot (gap 10), `odb := b.db` (`defragRes`'s quarter), `RUnlock`; (#92 row 6a) the
-  -- slot borrowed from the backend's pool with the level-0 token and given back after, before the bulk copy's `Begin`
-  imod rdTok_borrowL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hrd $Hlvl0] with ⟨Hrdt, Hloan⟩
+  -- Return the readTx slot as soon as we have the persistent b.mu pools.
+  -- The same level-0 token pays for the b.mu reader, then for the bulk Begin.
+  imod rdTok_borrowL0 γ P b ⊤ CoPset.subseteq_top $$ [$Hrd $Hlvl0] with ⟨Hrdt, Hloan⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrdt with Hrdt
   iunfold rdTok at Hrdt
-  icases Hrdt with ⟨%rt2, #Hrt2, Hrmu, Hcrt, Hbms⟩
+  icases Hrdt with ⟨%rt2, #Hrt2, Hrmu, Hcrt, #Hbms⟩
   icombine Hrt Hrt2 gives %Hrte
   subst Hrte
+  ihave Hrdt : rdTok γ P b $$ [Hrmu Hcrt]
+  · iunfold rdTok; iexists rt; iframe Hrt Hrmu Hcrt Hbms
+  imod rdTok_giveBackL0 γ P b ⊤ CoPset.subseteq_top $$ [$Hloan $Hrdt] with Hlvl0
   iunfold bmSlot at Hbms
-  icases Hbms with ⟨%db2, #Hbdb2, Hbmu⟩
+  icases Hbms with ⟨#Hpool, -⟩
+  iunfold bmPool at Hpool
+  icases Hpool with ⟨%γbm, #Hpool⟩
+  imod threadPool.borrowL_lc bmNs 0 γbm _ ⊤ CoPset.subseteq_top $$ [$Hlc2 $Hpool $Hlvl0]
+    with ⟨Hbmu, Hloan⟩
   wp_apply sync.RWMutex.wp_RLock $$ [$Hsync $Hbmu] as ⟨Hrl, Hdbf⟩
   try wp_auto
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hsync $Hrl $Hdbf] as Hbmu
-  ihave Hrdt : rdTok γ P b $$ [Hrmu Hcrt Hbmu]
-  · iunfold rdTok; iexists rt; iframe Hrt Hrmu Hcrt; iunfold bmSlot; iexists db2; iframe Hbdb2 Hbmu
-  imod rdTok_giveBackL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hloan $Hrdt] with Hlvl0
+  imod threadPool.giveBackL bmNs 0 γbm _ ⊤ CoPset.subseteq_top $$ [$Hpool $Hloan $Hbmu] with Hlvl0
   try wp_auto
   wp_apply (hSince _) $$ [$Hmclk] as %dur1 -
   try wp_auto

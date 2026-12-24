@@ -224,6 +224,7 @@ abbrev applyAllPinnedLaw (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_
     (reg : GName) (hrPin : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγPin : γ = δ.withPh γ.ph),
     Mpin.Mem s γr nid γn.commit0 →
+    (∀ id, γr.raft.raft.cl.leaderIds ≠ GMap.listToSet [id]) →
     γn.commit0 < uint.nat sv.Metadata'.Index' →
     rtMax rtm rt ≠ W64 0 →
     E.authMode ≠ .any →
@@ -317,7 +318,7 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
     hClose hCRec hRAP hAP hMID hMembers hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hAE hBk hV hSINC hMsgGT hCM hSMS hGTo hRSn hImg hx hOnPlain hSRT Mpin hLA hHn TMo TMoh
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm reg hrPin hγPin hMem hremote hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
     links prsW qo CIPc HkS IrIn QIn TMt TMht Chan row
   have hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
     exact incomingCIP_srvCIP fresh gBoot ρ.lw
@@ -329,19 +330,27 @@ theorem etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot [HasExt reflec
   obtain ⟨ic, hEq, htake, hic, hdfSlot⟩ := hLA s γr nid γn.commit0 hMem
   let S := memberPinStore cn dep bl i L γdPin γf owner δ ic p key
   obtain ⟨hTk, hRm, hCb, hloc, hImgEq, hIM⟩ := hEq
+  have hmulti : ¬ ∃ id, γr.raft.raft.cl.leaderIds = GMap.listToSet [id] := by
+    rintro ⟨id, he⟩
+    exact hremote id he
+  have hids : ¬ ∃ id, cn.γ.cl.leaderIds = GMap.listToSet [id] := by
+    rw [hrPin] at hmulti
+    exact hmulti
   have hpathEq : ∀ (s : Loc) (γbe γlv : GName) (B : backend.BNames) (dd : GoString) (J : Fs.Ino),
       Mpin.pathAt s γbe γlv B dd J =
         incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γdPin γf key) s γbe γlv dd J key B := by
     intros
     unfold SrvLent.pathAt
     rw [hdfSlot]
-    cases key <;> rfl
+    cases key with
+    | none => rfl
+    | some k => simp only [Option.map, pinSlot, if_neg hids, incomingPath]
   have hoffEq : ∀ γbe, Mpin.offAt γbe = incomingOff (GF := etcdDistGF) γbe key := by
     intro γbe
     unfold SrvLent.offAt
     rw [hdfSlot]
     cases key <;> rfl
-  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, hpathEq, hoffEq]
+  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, srvEpochOpen_multi hmulti, hpathEq, hoffEq]
   cases hM : E.authMode with
   | any => exact absurd hM hany
   | offN γo =>

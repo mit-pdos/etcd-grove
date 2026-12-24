@@ -160,7 +160,7 @@ B4a): the corruption check's period `t` (not negative: `deployment.WellFormed`; 
 one), the feature gate's `CompactHashCheck` answer `b`, both read-only, no downgrade check, no WAL purge, and
 (#99 boot4, 2026-12-19, lead-approved) by `pool`, whether `Start` builds the gRPC run pool: without it both checks
 off (`t = 0`, `b = false`: the examples whose configuration literal leaves them zero and whose member keeps the raw
-stocks for its stop, `srvMonitorsOff`); with it the serving stocks `srvServeStock` (from which `Start` builds
+stocks for its stop, `srvMonitorsOff`); with it the serving stocks `srvServePooled` (from which `Start` builds
 `srvRunPool`, which the running monitors borrow from around each check) and either both checks off or the running
 monitors' resources (`srvCorruptRes`: the dist member, whose checks are as `deployment.ServerCfg` says) with
 the serving level bound `srvLevels` (a monitor borrows from the run pool with its level 3). -/
@@ -172,7 +172,7 @@ def srvMonitorsRun (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool)
       featureIs fg go!"CompactHashCheck" b) ∗
     srvCfgFieldAddr s go!"MaxWALFiles" ↦□ (W64 0) ∗
     (if pool then iprop((⌜t = W64 0 ∧ b = false⌝ ∨ ⌜srvLevels (GF := GF)⌝ ∗ srvCorruptRes s E γr) ∗
-        srvServeStock s E)
+        srvServePooled s E)
      else iprop(⌜t = W64 0 ∧ b = false⌝)))
 
 /-- The checks off are a run configuration without the pool. -/
@@ -201,7 +201,7 @@ theorem srvMonitorsRun_of_offPool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
   simp only [↓reduceIte]
   isplitr
   · ileft; ipureintro; simp
-  iexact Hstk
+  iapply srvServeStock_weaken s E $$ Hstk
 
 /-- **The initial check, as the dist member calls it** (#99 boot2, 2026-12-19; boot3: `R` given back, lead's
 ruling (iii)): the server's `corruptionChecker` field (read-only) holds a checker whose `InitialCheck()` returns
@@ -242,7 +242,7 @@ lock's `actualMaxReaders` slots and the wait group's lock's but two, less (revok
 the revocation's outer pool's `srvRevokePoolN` of each (`start` carves it; the read loop's count
 `srvStartReadN`, review round 1). (#99 boot4, 2026-12-19, lead-approved; until then in `InvStart.lean`,
 all `srvStartReadN` read-loop slots) The read loop's `srvRevokePoolN` slots of the gRPC run pool apart:
-raw (`srvRunReadStock`) without `pool`, and with it built, with `srvServeStock`, into the run pool, the
+raw (`srvRunReadStock`) without `pool`, and with it built, with `srvServePooled`, into the run pool, the
 `/version` pool and the revocation's built part (`srvRunPool_init`, at `Start`: the running hash monitors
 borrow from the run pool). -/
 def srvStartReaders (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool) : IProp GF :=
@@ -285,7 +285,7 @@ raw and the checks off. -/
 theorem srvMonitorsRun_pool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (pool : Bool) (t : w64) (b : Bool)
     (Em : CoPset) :
     (if pool then iprop((⌜t = W64 0 ∧ b = false⌝ ∨ ⌜srvLevels (GF := GF)⌝ ∗ srvCorruptRes s E γr) ∗
-        srvServeStock s E)
+        srvServePooled s E)
      else iprop(⌜t = W64 0 ∧ b = false⌝)) ∗ srvRunReadStock s γr ⊢
     |={Em}=> (if pool then iprop(srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E)
         else srvRunReadStock s γr) ∗
@@ -298,7 +298,7 @@ theorem srvMonitorsRun_pool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (poo
     ileft; ipureintro; exact Hoff
   · simp only [↓reduceIte]
     iintro ⟨⟨Hc, Hstk⟩, Hrun⟩
-    imod srvRunPool_init s E γr Em $$ [Hstk Hrun] with ⟨#Hrp, #Hvp, #Hrb⟩
+    imod srvRunPool_init_pooled s E γr Em $$ [Hstk Hrun] with ⟨#Hrp, #Hvp, #Hrb⟩
     · isplitl [Hstk]
       · iexact Hstk
       · iexact Hrun

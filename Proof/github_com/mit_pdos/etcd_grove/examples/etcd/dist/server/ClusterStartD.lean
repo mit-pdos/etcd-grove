@@ -631,7 +631,8 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
     -- (#90 pg26, S7a) the start's guarded clock mirror at `clk` (`clusterAllocNC`'s)
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗
       regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
+      ∃ c : ClusterNames, ⌜c.γ.vs = distPs d ∧ c.γ.cl.leaderIds = GMap.listToSet (distPs d)⌝ ∗
+        ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
         -- the start (`clusterAllocN`'s auth arm)
@@ -665,7 +666,7 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
   ihave Hp := peers_cms d $$ Hp
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
       lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hids, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (floorRegs_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%fr, Hfr⟩
   imod (tornFlags_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%tf, Htf⟩
@@ -674,6 +675,8 @@ theorem clusterStartDCK_at (d : Deployment) (Addr : ClusterNames → GoString �
     $$ Hreg Hs with #Hcs
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr, fr, tf⟩
+  isplitr
+  · ipureintro; exact ⟨Hγ.1, Hids⟩
   isplitr
   · ipureintro; exact Hclk
   isplitr
@@ -731,7 +734,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     (addrsSet_withHealth d Hd.idsNodup.1 noFloor _ fun c => clientsAt_start (GF := GF) (c.view d.cfg.auth)) Hd boot Hbf
     Hrb lm hap cret Hcmp Hon clk lt Hltd
   iintro Htie #Hreg Hs
-  imod h $$ Htie Hreg Hs with ⟨%c, H1, H2, H3, Hf, Hkv, Hcs, H⟩
+  imod h $$ Htie Hreg Hs with ⟨%c, -, H1, H2, H3, Hf, Hkv, Hcs, H⟩
   imodintro
   iexists c
   iunfold clientSvcFacts
