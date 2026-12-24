@@ -45,7 +45,7 @@ theorem probing.prober.Status.wp_proof : probing.prober.Status.spec (GF := GF) (
   ihave Hf : (github_com.xiang90.probing.proberInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hi
   iunfold github_com.xiang90.probing.proberInit at Hf
-  icases Hf with ⟨%err, %_, #Herr, -, %hne⟩
+  icases Hf with ⟨%err, %_, #Herr, -, %hne, -⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩

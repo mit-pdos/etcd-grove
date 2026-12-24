@@ -109,10 +109,10 @@ end golang_org.x.time.rate
 
 namespace github_com.xiang90.probing
 
-/-- The errors read by Remove and Status on a miss, and AddHTTP on a duplicate id. -/
+/-- Errors returned by the prober and the weight used to update the smoothed latency. -/
 def proberInit : IProp GF :=
   iprop(∃ e e2 : GoInterface, globalAddr ErrNotFound ↦□ e ∗ globalAddr ErrExist ↦□ e2 ∗
-    ⌜e ≠ interface.nil⌝)
+    ⌜e ≠ interface.nil⌝ ∗ ∃ a : w64, globalAddr «α» ↦□ a)
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.xiang90.probing :=
   define_is_pkg_init proberInit

@@ -1,6 +1,7 @@
 # NewProber, removal and status observation by Transport and its peer monitor.
 translate = ["!*", "ErrNotFound", "ErrExist", "α", "NewProber", "prober.Remove", "prober.RemoveAll",
-    "prober.AddHTTP", "prober.Status", "status.Health", "status.SRTT", "status.Err", "status.ClockDiff", "status.StopNotify"]
+    "prober.AddHTTP", "prober.Status", "status.Health", "status.SRTT", "status.Err", "status.ClockDiff", "status.StopNotify",
+    "status.record", "status.recordFailure"]
 imports = ["!*", "time", "errors", "sync", "net/http", "encoding/json", "fmt"]
 translate_types = true
 

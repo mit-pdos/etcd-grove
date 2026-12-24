@@ -573,6 +573,92 @@ noncomputable def status.StopNotify.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0"))))))
 
+/-- go: status.go:77:18 -/
+noncomputable def status.record.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "rtt"
+  (Lam "when"
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType status.ty)))) (Var "s"))
+  (Let "when" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "when"))
+  (Let "rtt" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "rtt"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef status.ty go!"srtt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))))
+  (Let "lastSRTT" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.float64 _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoOp GoPlus go.float64))) (Pair (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.float64))) (Pair (Val #(W64 4607182418800017408)) (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (GlobalVarAddr «α»))) (Val #()))))) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "lastSRTT"))))) (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (GlobalVarAddr «α»))) (Val #()))) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "rtt"))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub _root_.Perennial.time.Duration.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "when"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Sub"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0"))) (App (Val (GoInstruction (GoOp GoDiv _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef status.ty go!"srtt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s")))) (Val #(W64 2))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"clockdiff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"srtt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "lastSRTT")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "rtt"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "lastSRTT") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "lastSRTT") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"health"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"total"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef status.ty go!"total"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s")))) (Val #(W64 1))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef status.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef status.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s")))) (Val #())))))))))
+  (Val #())))))
+
+/-- go: status.go:94:18 -/
+noncomputable def status.recordFailure.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "err"
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType status.ty)))) (Var "s"))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"loss"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef status.ty go!"loss"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s")))) (Val #(W64 1))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"health"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef status.ty go!"total"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef status.ty go!"total"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s")))) (Val #(W64 1))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef status.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef status.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s")))) (Val #()))))))))
+  (Val #()))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.xiang90.probing where
   pkgImportedPkgs := [pkg_id.encoding.json, pkg_id.errors, pkg_id.fmt, pkg_id.net.http, pkg_id.sync, pkg_id.time]
 
@@ -839,6 +925,8 @@ class status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Health_unfold : MethodUnfold (go.GoType.PointerType status.ty) go!"Health" status.Health.impl
   ptr_SRTT_unfold : MethodUnfold (go.GoType.PointerType status.ty) go!"SRTT" status.SRTT.impl
   ptr_StopNotify_unfold : MethodUnfold (go.GoType.PointerType status.ty) go!"StopNotify" status.StopNotify.impl
+  ptr_record_unfold : MethodUnfold (go.GoType.PointerType status.ty) go!"record" status.record.impl
+  ptr_recordFailure_unfold : MethodUnfold (go.GoType.PointerType status.ty) go!"recordFailure" status.recordFailure.impl
 
 attribute [instance] status.TypeAssumptions.type_repr
   status.TypeAssumptions.underlying
@@ -865,6 +953,8 @@ attribute [instance] status.TypeAssumptions.type_repr
   status.TypeAssumptions.ptr_Health_unfold
   status.TypeAssumptions.ptr_SRTT_unfold
   status.TypeAssumptions.ptr_StopNotify_unfold
+  status.TypeAssumptions.ptr_record_unfold
+  status.TypeAssumptions.ptr_recordFailure_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Prober_instance : Prober.TypeAssumptions
