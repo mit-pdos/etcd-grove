@@ -235,7 +235,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
           γk.au = false ∧ γk.clk = clk ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt)⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
-        ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
+        ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗ ⌜γ.cl.leaderIds = GMap.listToSet ps⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
         kvInv ⟨γ, [], W64 0⟩ γk ∗
         etcdKV γk (kvModelSt γk (bootEntries γ.boot)) ∗
@@ -312,7 +312,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   imod (cluster_alloc_bootG (GF := GF) srvClusterN ps ctxs boot false sl (some (2 ^ 30)) ⊤ ns
       (fun _ => hbne) Hrb Hne Hnd Hnz (by omega) HB (fun _ h => by cases h; omega)
       (fun _ h e he => by cases h; have := Hbc.data e he; unfold bootCtxMax at this; omega))
-    with ⟨%cl, ⟨%Hdup, %Hcsl, %Hbl, %Hmd, %Hns⟩, %HtrC, Hops, Hctxs, #Hst, Hdec, #Hca0, Hsm, Hslots,
+    with ⟨%cl, ⟨%Hdup, %Hcsl, %Hbl, %Hmd, %Hns⟩, %HtrC, %Hleaders, Hops, Hctxs, #Hst, Hdec, #Hca0, Hsm, Hslots,
       #Hbl0c, Hboots⟩
   imod confPolicy_alloc cl srvConfN (srvRule (W64 0) (LogEntry.toEntries boot 0)) ⊤ $$ Hdec
     with #Hpol
@@ -420,6 +420,8 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
     exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitr
   · ipureintro; rw [hcl]; exact Hns
+  isplitr
+  · ipureintro; rw [hcl]; exact Hleaders
   isplitl [Hps Hfs Hsd Hboots Hslots]
   · iapply (BigSepL.bigSepL_sep_eqv (PROP := IProp GF)).2
     ihave Hbc : iprop([∗list] id ∈ ps, ((nodeBootG γ.cl srvClusterN ps ctxs id (LogEntry.toEntries boot 0) ∗
@@ -500,7 +502,7 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
         [∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id))) := by
   iintro #Htie
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
-      hgps ns none clk) $$ Htie with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, Hns, Hsrl, Hkv, Hetcd, Hcl, H0, Hpm, Hrc,
+      hgps ns none clk) $$ Htie with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, Hns, -, Hsrl, Hkv, Hetcd, Hcl, H0, Hpm, Hrc,
       Hms, Hwns, Htoks, -⟩
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
@@ -591,7 +593,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
   iintro #Htie #Hmarsh
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
       hgps ns none clk lt hD) $$ Htie
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %Hns, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %Hns, -, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Htoks, Hspr⟩
   imod (idPfxInvs_alloc (GF := GF) gen (fun id : w64 => idPfxOf (W16 (uint.Z id))) ⊤ ps) $$ Htoks
     with Hpis

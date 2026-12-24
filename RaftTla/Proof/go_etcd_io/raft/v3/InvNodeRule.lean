@@ -42,6 +42,7 @@ import RaftTla.Proof.go_etcd_io.raft.v3.InvApiDecAlloc
 import RaftTla.Proof.go_etcd_io.raft.v3.InvApiJoin
 import RaftTla.Proof.go_etcd_io.raft.v3.InvApiBoot
 import all RaftTla.Proof.go_etcd_io.raft.v3.InvNode
+public import RaftTla.Proof.go_etcd_io.raft.v3.InvNode
 import RaftTla.Proof.go_etcd_io.raft.v3.InvNodeChan
 import RaftTla.Proof.go_etcd_io.raft.v3.InvApi
 import RaftTla.Proof.go_etcd_io.raft.v3.InvApiView
@@ -57,6 +58,64 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
+
+section snapshotDomain
+
+/-- Ids with allocated election records. The allocation fixes the domain
+    even when a node restarts with a different term. -/
+@[no_expose] def Cluster.leaderIds (γ : Cluster) : GSet w64 :=
+  domSet γ.raft.reWins ∪ domSet γ.raft.reCamp
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.raft.v3.Assumptions]
+
+theorem snapshotLeader_mem (γ : Cluster) (sender term : w64) :
+    snapshotLeader (GF := GF) γ sender term ⊢ ⌜sender ∈ γ.leaderIds⌝ := by
+  unfold snapshotLeader isLeader isWin isWinCore
+  iintro ⟨%q, %c, ⟨%γw, %F, %k, %M, %h, -, -, -, -⟩, -⟩
+  ipureintro
+  rw [Cluster.leaderIds, GMap.elem_of_union]
+  exact Or.inl ((GMap.elem_of_dom _ _).2 ⟨γw, h.1⟩)
+
+/-- A boot cluster records the receiving node in its campaign map, even
+when the corresponding campaign key has already been closed. -/
+theorem enteredByCluster_mem (γ : Cluster) (id : w64) :
+    enteredByCluster (GF := GF) γ id ⊢ ⌜id ∈ γ.leaderIds⌝ := by
+  unfold enteredByCluster enteredPositive campFrag isCampK isCampNone
+  iintro ⟨%t, %x, -, H⟩
+  icases H with (⟨%γc, %h, -⟩ | ⟨-, %γc, %h, -⟩)
+  · ipureintro
+    rw [Cluster.leaderIds, GMap.elem_of_union]
+    exact Or.inr ((GMap.elem_of_dom _ _).2 ⟨γc, h.1⟩)
+  · ipureintro
+    rw [Cluster.leaderIds, GMap.elem_of_union]
+    exact Or.inr ((GMap.elem_of_dom _ _).2 ⟨γc, h⟩)
+
+/-- Preserve the original Ready for callers which handle multiple nodes. -/
+theorem readySnap_other_leader (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
+    (st : NodeDriverState) (ce : List LogEntry) (es : List EntryM) (l : SnapLoan) :
+    readySnap (GF := GF) γ N id rd st ce es (some l) ⊢
+      ⌜∃ sender ∈ γ.leaderIds, sender ≠ id⌝ ∗ readySnap γ N id rd st ce es (some l) := by
+  refine (persistent_entails_left ?_).trans sep_comm.1
+  unfold readySnap
+  iintro ⟨-, -, -, -, -, -, -, ⟨-, #Hsrc, -⟩, -⟩
+  icases nodeRestoreSource_leader γ id (snapId l.snap) $$ Hsrc with ⟨%sender, %term, %hne, #Hsl⟩
+  ihave %hm := snapshotLeader_mem γ sender term $$ Hsl
+  ipureintro
+  exact ⟨sender, hm, hne⟩
+
+theorem readySnap_singleton_false (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
+    (st : NodeDriverState) (ce : List LogEntry) (es : List EntryM) (l : SnapLoan)
+    (hids : γ.leaderIds = GMap.listToSet [id]) :
+    readySnap (GF := GF) γ N id rd st ce es (some l) ⊢ False := by
+  iintro H
+  icases readySnap_other_leader γ N id rd st ce es l $$ H with ⟨%h, -⟩
+  obtain ⟨sender, hm, hne⟩ := h
+  rw [hids, GMap.elem_of_list_to_set, List.mem_singleton] at hm
+  exact absurd hm hne
+
+end snapshotDomain
 
 section api
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -601,7 +660,7 @@ theorem cluster_alloc_bootG (N : Namespace) (vs : List w64) (ctxs : List (List w
     (∀ b, md = some b → ∀ e ∈ boot, e.data.length ≤ b) →
     ⊢ |={E}=> ∃ γ, ⌜γ.dup = dup ∧ γ.snapLoc = sl ∧ γ.bootLen = boot.length ∧ γ.maxData = md ∧
           (clusterNoSnap γ ↔ ns = true)⌝ ∗
-        ⌜Cluster.trace γ = none⌝ ∗ ownCommittedOps (GF := GF) γ boot ∗
+        ⌜Cluster.trace γ = none⌝ ∗ ⌜γ.leaderIds = GMap.listToSet vs⌝ ∗ ownCommittedOps (GF := GF) γ boot ∗
         ownReadCtxs γ ∅ ∗ isCluster γ N ∗ ownConfDecisions γ ∅ ∗
         confAt γ 0 (Membership.simple (GMap.listToSet vs)) ∗ ownSnapsMade γ [] ∗
         ([∗list] id ∈ vs, raftState γ id RaftState.init ∗ nodeVacant γ id) ∗
@@ -616,7 +675,7 @@ theorem cluster_alloc_bootG (N : Namespace) (vs : List w64) (ctxs : List (List w
   icases (BigSepL.bigSepL_sep_eqv (Φ := fun _ id => ApiImpl.nodeBootUG (GF := GF) γ N vs ctxs id)
     (Ψ := fun _ id => iprop(ApiImpl.raftStateU (GF := GF) γ id RaftState.init ∗
       ApiImpl.nodeVacantU γ id))).1 $$ Hbs with ⟨#Hbs, Hrs⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hd
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hids⟩ := Hd
   imodintro
   iexists γ
   iframe Hops Hctx Hcl Hdec Hca Hsm Hlb Hrs
@@ -624,6 +683,8 @@ theorem cluster_alloc_bootG (N : Namespace) (vs : List w64) (ctxs : List (List w
   · ipureintro; exact ⟨h1, h2, h3, h5, by rw [h6]⟩
   isplitr
   · ipureintro; exact h4
+  isplitr
+  · ipureintro; exact hids
   iapply BigSepL.bigSepL_mono ?_ $$ Hbs
   intro k id _
   iintro #H

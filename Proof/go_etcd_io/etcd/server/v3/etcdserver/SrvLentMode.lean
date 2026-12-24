@@ -154,6 +154,50 @@ instance SrvLent.offAt_persistent (L : SrvLent GF) (γbe : GName) :
   unfold SrvLent.offAt
   cases L.dfSlot <;> infer_instance
 
+open Classical in
+/-- A live single-voter server can put its open share into the serving
+pool. It leaves the permanent live flag in the install resources.
+A remote install needs a second voter and shutdown needs the whole flag. -/
+def srvEpochOpen (live : Bool) (cl : Cluster) (γlv : GName) (B : backend.BNames) (q : Qp) :
+    IProp GF :=
+  if live then
+    if ∃ id, cl.leaderIds = GMap.listToSet [id] then
+      iprop(backend.bOpen B q ∨ dghostVar γlv DFrac.discard false)
+    else backend.bOpen B q
+  else backend.bOpen B q
+
+theorem srvEpochOpen_multi {cl : Cluster}
+    (h : ¬ ∃ id, cl.leaderIds = GMap.listToSet [id]) (live : Bool) (γlv : GName)
+    (B : backend.BNames) (q : Qp) :
+    srvEpochOpen (GF := GF) live cl γlv B q = backend.bOpen B q := by
+  simp [srvEpochOpen, h]
+
+open Iris.ProofMode in
+theorem srvEpochOpen_of_open (live : Bool) (cl : Cluster) (γlv : GName)
+    (B : backend.BNames) (q : Qp) :
+    backend.bOpen (GF := GF) B q ⊢ srvEpochOpen live cl γlv B q := by
+  unfold srvEpochOpen
+  split
+  · split
+    · iintro H; ileft; iexact H
+    · exact .rfl
+  · exact .rfl
+
+open Iris.ProofMode in
+theorem srvEpochOpen_stop (live : Bool) (cl : Cluster) (γlv : GName)
+    (B : backend.BNames) (q : Qp) :
+    dghostVar (GF := GF) γlv (.own 1) false ∗ srvEpochOpen live cl γlv B q ⊢
+      dghostVar γlv (.own 1) false ∗ backend.bOpen B q := by
+  unfold srvEpochOpen
+  split
+  · split
+    · iintro ⟨Hlv, (Ho | Hdone)⟩
+      · iframe Hlv Ho
+      icombine Hlv Hdone gives %hv
+      exact absurd hv.1 (dfrac_own_one_op_invalid _)
+    · exact .rfl
+  · exact .rfl
+
 /-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
 at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
 the path exposed, and the ticket `L.Tk d.γB i J ai` at its names. -/
@@ -169,7 +213,8 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
   | none => srvSnapRes s E γA cl TMs
   | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+      srvStopChansM (some i) cl γA d TMs TMh ∗
+      srvEpochOpen L.dfSlot.isSome cl E.γlv d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ L.pathAt s E.γbe E.γlv d.γB dd J ∗
       L.offAt E.γbe ∗ backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)

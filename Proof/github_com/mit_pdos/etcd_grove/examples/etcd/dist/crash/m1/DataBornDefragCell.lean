@@ -30,15 +30,15 @@ variable (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF) (eqD
 /-- The member invariant retains half the path and the writer key.
 The code half and idle permission enter the server cell. -/
 theorem bornDefrag_cell_alloc (s : Loc) (γbe γlv : GName) (d : mvcc.KBReal)
-    (md : BMode .hasLC GF) (hmd : md.tagOf.isSome) (E : CoPset) :
+    (md : BMode .hasLC GF) (hmd : md.tagOf.isSome) (E : CoPset) (qd : Qp) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    dghostVar γbe (.own (1 : Qp).half.half) (bkKey d) ∗ srvBeDfAt d (config.backendPathOf c.dd) md ∗
+    dghostVar γbe (.own qd) (bkKey d) ∗ srvBeDfAt d (config.backendPathOf c.dd) md ∗
       bPathQ d.γB.db (config.backendPathOf c.dd) (1 : Qp).half J ∗ tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       dataStoreB c img eqD L g γd γf WLb (defrag := some key) ∗
       runWriterB c L γf g.γb r d.γB (some ρ) ∗ runMoveCellB L r.1 r.2.1 d.γB ∗
       runCellFreeB γf key r ρ ⊢ |={E}=>
-      ∃ γs : GName, srvDfCell s γbe γlv γs (config.backendPathOf c.dd)
-        (tmpCell (atCtxD L) (config.snapDirOf c.dd)) (runDefragPermitB c img eqD L γd γf key WLb) true := by
+      ∃ γs : GName, srvDfCellQ s γbe γlv γs (config.backendPathOf c.dd)
+        (tmpCell (atCtxD L) (config.snapDirOf c.dd)) (runDefragPermitB c img eqD L γd γf key WLb) true qd := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨Hg, #Hbe, Hp, HT, #Hs, #Hw, #Hc, Hr⟩
   ihave #Hb := Hbe
@@ -47,7 +47,7 @@ theorem bornDefrag_cell_alloc (s : Loc) (γbe γlv : GName) (d : mvcc.KBReal)
   iunfold bFile at Hfile
   icases Hfile with ⟨-, %hns⟩
   have halloc := srvDfCell_alloc s γbe γlv (config.backendPathOf c.dd)
-    (tmpCell (atCtxD L) (config.snapDirOf c.dd)) (runDefragPermitB c img eqD L γd γf key WLb) d md J E
+    (tmpCell (atCtxD L) (config.snapDirOf c.dd)) (runDefragPermitB c img eqD L γd γf key WLb) d md J E qd
   simp only [hmd, srvDfPathQ, ↓reduceIte] at halloc
   iapply halloc $$ [$Hg $Hbe $Hp $HT Hr]
   iunfold runDefragPermitB

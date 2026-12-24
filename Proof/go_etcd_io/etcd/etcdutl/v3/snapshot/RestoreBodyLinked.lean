@@ -174,12 +174,12 @@ theorem v3Manager.saveDB.wp_thenWalIndex
      membership.rcCidAddr c ↦□ cid ∗ membership.rcLocalIDAddr c ↦□ lid }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+      ⌜err = interface.nil⌝ ∗
         s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
         ∃ jp : Ino, WP (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveWALAndSnap")) (Val #()))
           {{ r, ∃ h : Loc, ⌜r = PairV #h #GoInterface.nil⌝ ∗
             WP (updateFromHardState s h) {{ e, ⌜e = #GoInterface.nil⌝ ∗
-              restoreDone s lg (child parent name) (child parent wn) parent wn size R jp D id cid mm }} }}) }} := by
+              restoreDone s lg (child parent name) (child parent wn) parent wn size R jp D id cid mm }} }} }} := by
   iintro %Φ ⟨#Hpkg, Hlog, Hsrc, Hsnap, Hskip, Hsize, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha,
     HT, Hd, Hc, Hn, Hm, Hb, HP, Hwal, Hname, Hcl, Hbe, Hmu, Hmem, #Hclg, #Hcid, #Hlid⟩ HΦ
   wp_apply (v3Manager.saveDB.wp_withDirectory s lg d b parent name R j i qd qc ht m file
@@ -189,9 +189,7 @@ theorem v3Manager.saveDB.wp_thenWalIndex
   · iframe; iframe #
     ipureintro; exact hoff
   iapply HΦ
-  icases Hres with (Hbad | ⟨%he, %hc, Hlog, Hsnap, Hsize, -, Hsrc, Htok, %jp, HQ, %a, Hp, Hpc, Hfile⟩)
-  · ileft; iexact Hbad
-  iright
+  icases Hres with ⟨%he, %hc, Hlog, Hsnap, Hsize, -, Hsrc, Htok, %jp, HQ, %a, Hp, Hpc, Hfile⟩
   iframe %he Hsrc
   iexists jp
   iunfold walNamesFree at HQ

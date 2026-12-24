@@ -77,7 +77,7 @@ theorem v3Manager.saveDB.wp_proofSaved
      osNames jp (.only [name]) (DFrac.own 1) hp }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+      ⌜err = interface.nil⌝ ∗
        s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
        s.[v3Manager, go!"snapDir"] ↦ (child parent name) ∗ s.[v3Manager, go!"skipHashCheck"] ↦ false ∗
        s.[v3Manager, go!"initialMmapSize"] ↦ size ∗ threadTok ∗ ⌜filepath.CleanAbs (child parent name)⌝ ∗
@@ -86,7 +86,7 @@ theorem v3Manager.saveDB.wp_proofSaved
          bktEnts (bktOf D mvcc.membersBI.name) = [(types.idStr id, v)] ∧
          bktEnts (bktOf D mvcc.membersRemovedBI.name) = [] ∧
          Restore.history (D.insert mvcc.membersBI.name ∅) = Restore.history D⌝ ∗
-       fileHolds (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅)) }} := by
+       fileHolds (child (child parent name) go!"db") (D.insert mvcc.membersBI.name ∅) }} := by
   iintro %Φ ⟨#Hpkg, Hlog, Hpath, Hsnap, Hskip, Hsize, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, Hd, Hc, Hsave, Hdone, Hp, Hpc, Hpn⟩ HΦ
   iunfold completed at Hdone
   icases Hdone with ⟨-, %D, %T, HT, %hdata⟩
@@ -100,9 +100,7 @@ theorem v3Manager.saveDB.wp_proofSaved
   · iframe; iframe #
     ipureintro; exact hoff
   iapply HΦ
-  icases Hres with (Herr | ⟨%hok, %hc, Hlog, Hsnap, Hsize, Hskip, Hpath, Hfile, Htok⟩)
-  · ileft; iexact Herr
-  iright
+  icases Hres with ⟨%hok, %hc, Hlog, Hsnap, Hsize, Hskip, Hpath, Hfile, Htok⟩
   iframe %hok Hlog Hpath Hsnap Hskip Hsize Htok %hc
   iexists D, T, id, v
   isimp only [mvcc.membersBI]

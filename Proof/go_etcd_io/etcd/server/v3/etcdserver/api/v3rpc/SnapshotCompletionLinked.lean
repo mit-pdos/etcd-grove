@@ -44,6 +44,26 @@ def mappedErrorsNonzero : IProp GF :=
     (letI := EtcdGrove.v3rpc.errKeys; (mp ↦$□ M : IProp GF)) -∗ ⌜M !! k = some e⌝ -∗
     ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ statusCodeIs e c)
 
+theorem mappedErrorsNonzero_of_init
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⊢
+      mappedErrorsNonzero := by
+  iintro #Hpkg
+  ihave #Hinit : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hinit with ⟨#Hmap, -⟩
+  iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMap at Hmap
+  icases Hmap with ⟨%mp, %M, %kf, %kc, %ka, #Hmp, #HM, -, -, -, -, -, -, -, #Hnz⟩
+  unfold mappedErrorsNonzero
+  iintro !> %p %m %k %e #Hp #Hm %hk
+  ihave %he := typedPointsto_agree_wand _ _ _ _ _ $$ Hmp Hp
+  subst p
+  letI := EtcdGrove.v3rpc.errKeys
+  ihave %heq := ownMap_agree mp _ _ M m $$ [$HM $Hm]
+  subst m
+  iapply Hnz $$ []
+  ipureintro; exact hk
+
 theorem failed.close (sg : StreamNames) (err : GoInterface) :
     mappedErrorsNonzero (GF := GF) ∗ failed sg err ⊢
       srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] ∨
