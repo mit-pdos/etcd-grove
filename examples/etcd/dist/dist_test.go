@@ -470,6 +470,8 @@ func TestWellFormedSTM(t *testing.T) {
 		{Workload{Kind: deployment.Maint, Clients: 1, Ops: 3}, true},
 		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.Watch, Clients: 1, Ops: 3}, false},
 		{Workload{Kind: deployment.Cache, Clients: 1, Ops: 3}, false}, {Workload{Kind: deployment.LeaseExpiry}, false},
+		{Workload{Kind: deployment.Locks}, false}, {Workload{Kind: deployment.Recipes}, false},
+		{Workload{Kind: deployment.Leasing, Clients: 1, Ops: 3}, false},
 		{Workload{Kind: deployment.Auth}, false}, {m, false},
 	} {
 		ws := []Workload{c.w, m}
@@ -504,6 +506,8 @@ func TestWellFormedLeasing(t *testing.T) {
 		{Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 1}, true}, {Workload{Kind: deployment.Health, Clients: 1, Ops: 1}, true},
 		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.PutGet}, false},
 		{Workload{Kind: deployment.Naming}, false}, {Workload{Kind: deployment.LeaseCatchup}, false},
+		{Workload{Kind: deployment.Locks}, false}, {Workload{Kind: deployment.Recipes}, false},
+		{Workload{Kind: deployment.STM, Clients: 1, Ops: 3}, false},
 		{Workload{Kind: deployment.LeaseExpiry}, false}, {Workload{Kind: deployment.Auth}, false}, {m, false},
 	} {
 		ws := []Workload{c.w, m}
