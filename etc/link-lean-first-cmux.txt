@@ -1,0 +1,30 @@
+# The functions linked in `Proof/github_com/soheilhy/cmux/Link.lean` (all Lean-first: no Rocq
+# counterpart), read by `etc/gen-link.py --cmux`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
+# `cmux_links` (`cmux_links.cmux.cMux.wp_Serve`). `HTTP1` is specified, not proved: it is not linked.
+#
+# `(*bytes.Buffer).Cap` is not translated by Perennial (`notes/perennial-changes.md`): its spec is a
+# hypothesis of every result that reaches `bufferedReader.Read`.
+?(h_Buffer_Cap : _root_.Perennial.bytes.Buffer.Cap.spec (GF := GF) (hG := hG))
+# The sniffing reader and the connection.
+bufferedReader__Read: =_root_.Perennial.bytes.Buffer.wp_Bytes =h_Buffer_Cap =_root_.Perennial.bytes.Buffer.wp_Write
+bufferedReader__reset: =_root_.Perennial.bytes.Buffer.wp_Len
+newMuxConn:
+MuxConn__Read: bufferedReader__Read
+MuxConn__startSniffing: bufferedReader__reset
+MuxConn__doneSniffing: bufferedReader__reset
+# The matchers.
+Any:
+hasHTTP2Preface:
+HTTP2: hasHTTP2Preface
+matchersToMatchWriters:
+# The multiplexer.
+New:
+muxListener__Accept:
+cMux__MatchWithWriters: muxListener__Accept
+cMux__Match: matchersToMatchWriters cMux__MatchWithWriters
+cMux__handleErr:
+cMux__closeDoneChans: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
+cMux__Close: cMux__closeDoneChans
+cMux__serve: newMuxConn MuxConn__Read bufferedReader__Read MuxConn__startSniffing MuxConn__doneSniffing cMux__handleErr =_root_.Perennial.sync.WaitGroup.wp_Done
+cMux__Serve: cMux__serve cMux__closeDoneChans cMux__handleErr =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Wait
