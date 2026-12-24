@@ -68,24 +68,41 @@ theorem featuregate.featureGate.KnownFeatures.wp_proof
     have htake : keys.take (i + 1).toNat = keys.take i.toNat ++ [key] := by
       rw [show (i + 1).toNat = i.toNat + 1 by omega, List.take_add_one, Hkey]; rfl
     by_cases hskip : vl.PreRelease' = go!"" ∨ vl.PreRelease' = go!"DEPRECATED"
-    · have hl : featuregate.knownLine key vl = none := by unfold featuregate.knownLine; rw [if_pos hskip]
-      wp_if_destruct
-      rotate_left
-      · exfalso; simp_all
-      unfold forMapPostcondition
-      ileft
-      isplitr
-      · ipureintro; rfl
-      iexists sl, _, _
-      rw [htake, List.filterMap_append]
-      simp only [List.filterMap_cons, List.filterMap_nil, Hlook, Option.bind_some, hl, List.append_nil]
-      iframe
-      ipureintro; omega
+    · have hl : featuregate.knownLine key vl = none := by unfold featuregate.knownLine; rw [ite_eq_left hskip]
+      rcases hskip with h | h
+      · rw [decide_eq_true h]
+        try wp_auto
+        unfold forMapPostcondition
+        ileft
+        isplitr
+        · ipureintro; rfl
+        iexists sl, _, _
+        rw [htake, List.filterMap_append]
+        simp only [List.filterMap_cons, List.filterMap_nil, Hlook, Option.bind_some, hl, List.append_nil]
+        iframe
+        ipureintro; omega
+      · rw [decide_eq_false (show ¬ vl.PreRelease' = go!"" by rw [h]; simp)]
+        try wp_auto
+        rw [decide_eq_true h]
+        try wp_auto
+        unfold forMapPostcondition
+        ileft
+        isplitr
+        · ipureintro; rfl
+        iexists sl, _, _
+        rw [htake, List.filterMap_append]
+        simp only [List.filterMap_cons, List.filterMap_nil, Hlook, Option.bind_some, hl, List.append_nil]
+        iframe
+        ipureintro; omega
     have hl : featuregate.knownLine key vl = some (key ++ go!"=true|false (" ++ vl.PreRelease' ++
         go!" - default=" ++ featuregate.boolStr vl.Default' ++ go!")") := by
-      unfold featuregate.knownLine; rw [if_neg hskip]
-    wp_if_destruct
-    · exfalso; simp_all
+      unfold featuregate.knownLine; rw [ite_eq_right hskip]
+    have h1 : ¬ vl.PreRelease' = go!"" := fun h => hskip (Or.inl h)
+    have h2 : ¬ vl.PreRelease' = go!"DEPRECATED" := fun h => hskip (Or.inr h)
+    rw [decide_eq_false h1]
+    try wp_auto
+    rw [decide_eq_false h2]
+    try wp_auto
     wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty #key,
       interface.mkOk _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty #vl.PreRelease', interface.mkOk go.bool #vl.Default']
     isplitr
