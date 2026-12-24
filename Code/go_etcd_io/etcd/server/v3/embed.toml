@@ -7,9 +7,5 @@ translate = ["*", "!setupLogRotation", "!logRotationConfig", "!logRotationConfig
   "!Config.ConfigFromFile", "!Config.configFromFile", "!Config.GetDNSClusterNames", "!Config.ClientSelfCert", "!Config.PeerSelfCert",
   "!serveCtx.registerGateway", "!serveCtx.registerPprof", "!serveCtx.registerTrace",
   "!wsProxyZapLogger", "!wsProxyZapLogger.*"]
-imports = ["*", "!encoding/json", "!github.com/coreos/go-systemd/v22/journal",
-  "!go.etcd.io/etcd/api/v3/etcdserverpb/gw", "!go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb/gw",
-  "!go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb/gw", "!go.etcd.io/etcd/client/pkg/v3/systemd",
-  "!google.golang.org/protobuf/encoding/protojson",
-  "!golang.org/x/net/trace", "!sigs.k8s.io/yaml"]
+imports = ["*", "!encoding/json", "!google.golang.org/protobuf/encoding/protojson", "!golang.org/x/net/trace"]
 translate_types = true

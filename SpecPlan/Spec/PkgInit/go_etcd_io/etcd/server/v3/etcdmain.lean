@@ -23,11 +23,15 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.osutil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.errors
 public import SpecPlan.Spec.PkgInit.net.url
 public import SpecPlan.Spec.PkgInit.github_com.spf13.cobra
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.proxy.tcpproxy
 public import Perennial.Proof.io.Base
 public import Perennial.Proof.math.Base
 public import SpecPlan.Spec.PkgInit.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.transport
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.leasing
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.«namespace»
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.ordering
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.proxy.grpcproxy
 public import Perennial.Proof.strconv.Base
 public import SpecPlan.Spec.PkgInit.golang_org.x.crypto.bcrypt

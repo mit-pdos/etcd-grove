@@ -7,6 +7,7 @@ public import Perennial.GeneratedProof.errors
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.client.v3
+public import GeneratedProof.go_etcd_io.etcd.client.v3.naming.endpoints
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
 public import GeneratedProof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache
@@ -94,12 +95,169 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
 noncomputable instance clusterProxy_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy where
+  typedPointstoDef l v dq := iprop(
+    "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"lg" l) v.lg' dq ∗
+    "clus" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"clus" l) v.clus' dq ∗
+    "ctx" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"ctx" l) v.ctx' dq ∗
+    "advaddr" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"advaddr" l) v.advaddr' dq ∗
+    "prefix'" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"prefix" l) v.prefix' dq ∗
+    "em" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"em" l) v.em' dq ∗
+    "umu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umu" l) v.umu' dq ∗
+    "umap" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umap" l) v.umap' dq ∗
+    "UnsafeClusterServer" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"UnsafeClusterServer" l) v.UnsafeClusterServer' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance clusterProxy_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance clusterProxy_access_load_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"lg" l) v.lg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"lg" l) v.lg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (lg' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"lg" l) v.lg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"lg" l) lg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lg' := lg' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_clus (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"clus" l) v.clus' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"clus" l) v.clus' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_clus (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (clus' : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ClusterClient) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"clus" l) v.clus' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"clus" l) clus' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clus' := clus' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_ctx (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"ctx" l) v.ctx' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"ctx" l) v.ctx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_ctx (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (ctx' : _root_.Perennial.context.Context) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"ctx" l) v.ctx' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"ctx" l) ctx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ctx' := ctx' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_advaddr (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"advaddr" l) v.advaddr' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"advaddr" l) v.advaddr' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_advaddr (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (advaddr' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"advaddr" l) v.advaddr' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"advaddr" l) advaddr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with advaddr' := advaddr' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_prefix (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"prefix" l) v.prefix' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"prefix" l) v.prefix' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_prefix (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (prefix' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"prefix" l) v.prefix' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"prefix" l) prefix' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with prefix' := prefix' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_em (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"em" l) v.em' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"em" l) v.em' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_em (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (em' : _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Manager) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"em" l) v.em' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"em" l) em' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with em' := em' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_umu (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umu" l) v.umu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umu" l) v.umu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_umu (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (umu' : _root_.Perennial.sync.RWMutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umu" l) v.umu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umu" l) umu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with umu' := umu' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_umap (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umap" l) v.umap' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umap" l) v.umap' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_umap (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (umap' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umap" l) v.umap' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"umap" l) umap' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with umap' := umap' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_load_UnsafeClusterServer (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"UnsafeClusterServer" l) v.UnsafeClusterServer' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"UnsafeClusterServer" l) v.UnsafeClusterServer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance clusterProxy_access_store_UnsafeClusterServer (l : Loc) (v : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (UnsafeClusterServer' : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeClusterServer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"UnsafeClusterServer" l) v.UnsafeClusterServer' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy go!"UnsafeClusterServer" l) UnsafeClusterServer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UnsafeClusterServer' := UnsafeClusterServer' } : go_etcd_io.etcd.server.v3.proxy.grpcproxy.clusterProxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end clusterProxy

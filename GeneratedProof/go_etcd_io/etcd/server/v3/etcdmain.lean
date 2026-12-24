@@ -14,6 +14,9 @@ public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.logutil
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.transport
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import GeneratedProof.go_etcd_io.etcd.client.v3
+public import GeneratedProof.go_etcd_io.etcd.client.v3.leasing
+public import GeneratedProof.go_etcd_io.etcd.client.v3.«namespace»
+public import GeneratedProof.go_etcd_io.etcd.client.v3.ordering
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.flags
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.osutil
 public import GeneratedProof.go_etcd_io.etcd.server.v3.embed
@@ -21,6 +24,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.errors
 public import GeneratedProof.go_etcd_io.etcd.server.v3.features
 public import GeneratedProof.go_etcd_io.etcd.server.v3.proxy.grpcproxy
+public import GeneratedProof.go_etcd_io.etcd.server.v3.proxy.tcpproxy
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.golang_org.x.crypto.bcrypt
 public import GeneratedProof.google_golang_org.grpc

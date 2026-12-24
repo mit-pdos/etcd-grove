@@ -2,6 +2,9 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.github_com.gorilla.websocket
+public import GeneratedProof.github_com.sirupsen.logrus
+public import GeneratedProof.golang_org.x.net.context
 public import Perennial.Golang.Theory
 public import Code.github_com.tmc.grpc_websocket_proxy.wsproxy
 

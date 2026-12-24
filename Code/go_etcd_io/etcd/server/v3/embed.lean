@@ -1220,6 +1220,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_bcrypt_Assumption : _root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
+  import_yaml_Assumption : _root_.Perennial.sigs_k8s_io.yaml.Assumptions
   import_bbolt_Assumption : _root_.Perennial.go_etcd_io.bbolt.Assumptions
   import_logutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
   import_srv_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.srv.Assumptions
@@ -1242,6 +1243,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_grpclog_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.Assumptions
   import_lumberjack_Assumption : _root_.Perennial.gopkg_in.natefinch.lumberjack_v2.Assumptions
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
+  import_journal_Assumption : _root_.Perennial.github_com.coreos.go_systemd.v22.journal.Assumptions
+  import_systemd_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.systemd.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_otelgrpc_Assumption : _root_.Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Assumptions
   import_otlptracegrpc_Assumption : _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.Assumptions
@@ -1267,12 +1270,15 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_verify_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.verify.Assumptions
   import_v2_runtime_Assumption : _root_.Perennial.github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions
   import_wsproxy_Assumption : _root_.Perennial.github_com.tmc.grpc_websocket_proxy.wsproxy.Assumptions
+  import_etcdserverpb_gw_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.gw.Assumptions
   import_httputil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.httputil.Assumptions
   import_v3client_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3client.Assumptions
   import_v3election_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.Assumptions
   import_v3electionpb_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.Assumptions
+  import_v3electionpb_gw_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.gw.Assumptions
   import_v3lock_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Assumptions
   import_v3lockpb_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.Assumptions
+  import_v3lockpb_gw_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.gw.Assumptions
   import_v3rpc_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
   import_wal_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.Assumptions
   import_x509_Assumption : _root_.Perennial.crypto.x509.Assumptions
@@ -1336,6 +1342,7 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_zap_Assumption
   Assumptions.import_bcrypt_Assumption
   Assumptions.import_grpc_Assumption
+  Assumptions.import_yaml_Assumption
   Assumptions.import_bbolt_Assumption
   Assumptions.import_logutil_Assumption
   Assumptions.import_srv_Assumption
@@ -1358,6 +1365,8 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_grpclog_Assumption
   Assumptions.import_lumberjack_Assumption
   Assumptions.import_bytes_Assumption
+  Assumptions.import_journal_Assumption
+  Assumptions.import_systemd_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_otelgrpc_Assumption
   Assumptions.import_otlptracegrpc_Assumption
@@ -1383,12 +1392,15 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_verify_Assumption
   Assumptions.import_v2_runtime_Assumption
   Assumptions.import_wsproxy_Assumption
+  Assumptions.import_etcdserverpb_gw_Assumption
   Assumptions.import_httputil_Assumption
   Assumptions.import_v3client_Assumption
   Assumptions.import_v3election_Assumption
   Assumptions.import_v3electionpb_Assumption
+  Assumptions.import_v3electionpb_gw_Assumption
   Assumptions.import_v3lock_Assumption
   Assumptions.import_v3lockpb_Assumption
+  Assumptions.import_v3lockpb_gw_Assumption
   Assumptions.import_v3rpc_Assumption
   Assumptions.import_wal_Assumption
   Assumptions.import_x509_Assumption

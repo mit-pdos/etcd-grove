@@ -86,6 +86,8 @@ REVIEWED_INIT = {
     # `ErrUnexpectedEndOfGroupMessage = fmt.Errorf("proto: ...")` (constants without `%`); its
     # `var _ = fmt.Errorf` is a function value, not a call
     'Rabia/Proof/rabia/internal/message/Init.lean': 'formats without %: Go returns errors.New(format); fmt.wp_Errorf',
+    # (real start-up, 2026-12-24) `errMalformed`, `ErrNoData` (`fmt.Errorf` of constants without `%`)
+    'Proof/internal/profile/Init.lean': 'formats without %: Go returns errors.New(format); fmt.wp_Errorf',
 }
 
 

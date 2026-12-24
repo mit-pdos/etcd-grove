@@ -8,13 +8,16 @@ public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.flag
 public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.github_com.coreos.go_systemd.v22.journal
 public import GeneratedProof.github_com.grpc_ecosystem.grpc_gateway.v2.runtime
 public import GeneratedProof.github_com.soheilhy.cmux
 public import GeneratedProof.github_com.tmc.grpc_websocket_proxy.wsproxy
 public import GeneratedProof.go_etcd_io.bbolt
+public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb.gw
 public import GeneratedProof.go_etcd_io.etcd.api.v3.version
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.logutil
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.srv
+public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.systemd
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.tlsutil
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.transport
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
@@ -37,8 +40,10 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compacto
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.gw
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.gw
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 public import GeneratedProof.go_etcd_io.etcd.server.v3.features
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage
@@ -69,6 +74,7 @@ public import GeneratedProof.net.url
 public import GeneratedProof.os
 public import GeneratedProof.path.filepath
 public import Perennial.GeneratedProof.runtime
+public import GeneratedProof.sigs_k8s_io.yaml
 public import Perennial.GeneratedProof.sort
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings

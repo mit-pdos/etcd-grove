@@ -7,6 +7,7 @@ public import Code.go_etcd_io.etcd.client.v3
 public import Perennial.Code.errors
 public import Perennial.Code.sync
 public import Code.go_uber_org.zap
+public import Code.go_etcd_io.etcd.client.v3.naming.endpoints
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
 public import Code.google_golang_org.protobuf.proto
 public import Code.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache
@@ -126,8 +127,6 @@ noncomputable def watcher.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/proxy/grpcproxy.watcher" [])
 
 attribute [irreducible] watcher.ty
-
-opaque clusterProxy.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque leaseProxyStream.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -1128,7 +1127,7 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.errors, pkg_id.sync, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.errors, pkg_id.sync, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.v3.naming.endpoints, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -1136,6 +1135,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1213,6 +1213,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.protobuf.proto.initialize') (Val #()))))))
@@ -1276,22 +1278,86 @@ attribute [instance] AuthProxy.TypeAssumptions.type_repr
   AuthProxy.TypeAssumptions.method_set
   AuthProxy.TypeAssumptions.ptr_method_set
 
-opaque clusterProxy.nonempty_type : NonemptyType.{0}
-def clusterProxy : Type := clusterProxy.nonempty_type.type
-instance clusterProxy.nonempty : Nonempty clusterProxy := clusterProxy.nonempty_type.property
-opaque clusterProxy.zero_val : ZeroVal clusterProxy := ⟨Classical.ofNonempty⟩
-attribute [instance] clusterProxy.zero_val
+structure clusterProxy [GooseExts] where
+  mk ::
+  lg' : Loc
+  clus' : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ClusterClient
+  ctx' : _root_.Perennial.context.Context
+  advaddr' : GoString
+  prefix' : GoString
+  em' : _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Manager
+  umu' : _root_.Perennial.sync.RWMutex
+  umap' : GoMap
+  UnsafeClusterServer' : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeClusterServer
+
+noncomputable instance clusterProxy.zero_val [GooseExts] : ZeroVal clusterProxy :=
+  ⟨clusterProxy.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def clusterProxy.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
+(go.field_decl.FieldDecl go!"clus" _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ClusterClient.ty),
+(go.field_decl.FieldDecl go!"ctx" _root_.Perennial.context.Context.ty),
+(go.field_decl.FieldDecl go!"advaddr" go.string),
+(go.field_decl.FieldDecl go!"prefix" go.string),
+(go.field_decl.FieldDecl go!"em" _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Manager.ty),
+(go.field_decl.FieldDecl go!"umu" _root_.Perennial.sync.RWMutex.ty),
+(go.field_decl.FieldDecl go!"umap" (go.GoType.MapType go.string _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Endpoint.ty)),
+(go.field_decl.EmbeddedField go!"UnsafeClusterServer" _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeClusterServer.ty)]
+
+@[irreducible] noncomputable def clusterProxy.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  clusterProxy.fieldsUnsealed
+
+noncomputable instance equals_unfold_clusterProxy [GooseExts] [GoGlobalContext] :
+    EqualsUnfold clusterProxy.fields clusterProxy.fieldsUnsealed :=
+  ⟨by unfold clusterProxy.fields; rfl⟩
+
+@[reducible] noncomputable def clusterProxy.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType clusterProxy.fields)
 
 class clusterProxy.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying clusterProxy.underlying clusterProxy
   underlying : go.UnderlyingDirectedEq clusterProxy.ty clusterProxy.underlying
-  isUnderlying : go.IsUnderlying clusterProxy.underlying clusterProxy.underlying
+  get_lg : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"lg") #x (Val #(x.lg'))
+  set_lg : ∀ (x : clusterProxy) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : clusterProxy)))
+  get_clus : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"clus") #x (Val #(x.clus'))
+  set_clus : ∀ (x : clusterProxy) (y : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ClusterClient), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"clus") (PairV #x #y) (Val #(({ x with clus' := y } : clusterProxy)))
+  get_ctx : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"ctx") #x (Val #(x.ctx'))
+  set_ctx : ∀ (x : clusterProxy) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"ctx") (PairV #x #y) (Val #(({ x with ctx' := y } : clusterProxy)))
+  get_advaddr : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"advaddr") #x (Val #(x.advaddr'))
+  set_advaddr : ∀ (x : clusterProxy) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"advaddr") (PairV #x #y) (Val #(({ x with advaddr' := y } : clusterProxy)))
+  get_prefix : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"prefix") #x (Val #(x.prefix'))
+  set_prefix : ∀ (x : clusterProxy) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"prefix") (PairV #x #y) (Val #(({ x with prefix' := y } : clusterProxy)))
+  get_em : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"em") #x (Val #(x.em'))
+  set_em : ∀ (x : clusterProxy) (y : _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Manager), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"em") (PairV #x #y) (Val #(({ x with em' := y } : clusterProxy)))
+  get_umu : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"umu") #x (Val #(x.umu'))
+  set_umu : ∀ (x : clusterProxy) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"umu") (PairV #x #y) (Val #(({ x with umu' := y } : clusterProxy)))
+  get_umap : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"umap") #x (Val #(x.umap'))
+  set_umap : ∀ (x : clusterProxy) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"umap") (PairV #x #y) (Val #(({ x with umap' := y } : clusterProxy)))
+  get_UnsafeClusterServer : ∀ (x : clusterProxy), go.IsGoStepPureDetTagged under (StructFieldGet clusterProxy.underlying go!"UnsafeClusterServer") #x (Val #(x.UnsafeClusterServer'))
+  set_UnsafeClusterServer : ∀ (x : clusterProxy) (y : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeClusterServer), go.IsGoStepPureDetTagged under (StructFieldSet clusterProxy.underlying go!"UnsafeClusterServer") (PairV #x #y) (Val #(({ x with UnsafeClusterServer' := y } : clusterProxy)))
   method_set : go.MethodSetIs clusterProxy.ty [(go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedClusterServer", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType clusterProxy.ty) [(go!"MemberAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberAddRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberAddResponse.ty), go.error]))), (go!"MemberList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListResponse.ty), go.error]))), (go!"MemberPromote", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberPromoteRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberPromoteResponse.ty), go.error]))), (go!"MemberRemove", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveResponse.ty), go.error]))), (go!"MemberUpdate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberUpdateRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberUpdateResponse.ty), go.error]))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedClusterServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/proxy/grpcproxy.establishEndpointWatch", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/proxy/grpcproxy.membersFromUpdates", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Member.ty)), go.error]))), (go!"go.etcd.io/etcd/server/v3/proxy/grpcproxy.monitor", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/etcd/client/v3/naming/endpoints.WatchChannel" [])] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType clusterProxy.ty) [(go!"MemberAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberAddRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberAddResponse.ty), go.error]))), (go!"MemberList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListResponse.ty), go.error]))), (go!"MemberPromote", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberPromoteRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberPromoteResponse.ty), go.error]))), (go!"MemberRemove", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveResponse.ty), go.error]))), (go!"MemberUpdate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberUpdateRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MemberUpdateResponse.ty), go.error]))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedClusterServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/proxy/grpcproxy.establishEndpointWatch", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/proxy/grpcproxy.membersFromUpdates", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Member.ty)), go.error]))), (go!"go.etcd.io/etcd/server/v3/proxy/grpcproxy.monitor", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.WatchChannel.ty] false [])))]
 
 attribute [instance] clusterProxy.TypeAssumptions.type_repr
   clusterProxy.TypeAssumptions.underlying
-  clusterProxy.TypeAssumptions.isUnderlying
+  clusterProxy.TypeAssumptions.get_lg
+  clusterProxy.TypeAssumptions.set_lg
+  clusterProxy.TypeAssumptions.get_clus
+  clusterProxy.TypeAssumptions.set_clus
+  clusterProxy.TypeAssumptions.get_ctx
+  clusterProxy.TypeAssumptions.set_ctx
+  clusterProxy.TypeAssumptions.get_advaddr
+  clusterProxy.TypeAssumptions.set_advaddr
+  clusterProxy.TypeAssumptions.get_prefix
+  clusterProxy.TypeAssumptions.set_prefix
+  clusterProxy.TypeAssumptions.get_em
+  clusterProxy.TypeAssumptions.set_em
+  clusterProxy.TypeAssumptions.get_umu
+  clusterProxy.TypeAssumptions.set_umu
+  clusterProxy.TypeAssumptions.get_umap
+  clusterProxy.TypeAssumptions.set_umap
+  clusterProxy.TypeAssumptions.get_UnsafeClusterServer
+  clusterProxy.TypeAssumptions.set_UnsafeClusterServer
   clusterProxy.TypeAssumptions.method_set
   clusterProxy.TypeAssumptions.ptr_method_set
 
@@ -2173,6 +2239,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
+  import_endpoints_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Assumptions
   import_v3electionpb_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.Assumptions
@@ -2212,6 +2279,7 @@ attribute [instance] Assumptions.AuthProxy_instance
   Assumptions.import_errors_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_zap_Assumption
+  Assumptions.import_endpoints_Assumption
   Assumptions.import_v3electionpb_Assumption
   Assumptions.import_proto_Assumption
   Assumptions.import_cache_Assumption

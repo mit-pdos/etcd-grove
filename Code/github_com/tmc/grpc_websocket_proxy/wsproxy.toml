@@ -1,2 +1,3 @@
 translate = ["!*"]
-imports = ["!*"]
+# (real start-up, 2026-12-24) imported for their package initializers (notes/real-startup-plan.md)
+imports = ["!*", "github.com/gorilla/websocket", "github.com/sirupsen/logrus", "golang.org/x/net/context"]

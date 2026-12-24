@@ -20,6 +20,7 @@ public import Perennial.Proof.time.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.golang_org.x.crypto.bcrypt
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc
+public import SpecPlan.Spec.PkgInit.sigs_k8s_io.yaml
 public import SpecPlan.Spec.PkgInit.go_etcd_io.bbolt
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.logutil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.srv
@@ -42,6 +43,8 @@ public import SpecPlan.Spec.PkgInit.go_uber_org.zap.zapgrpc
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.grpclog
 public import SpecPlan.Spec.PkgInit.gopkg_in.natefinch.lumberjack_v2
 public import Perennial.Proof.bytes.Base
+public import SpecPlan.Spec.PkgInit.github_com.coreos.go_systemd.v22.journal
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.systemd
 public import Perennial.Proof.context.Base
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc
@@ -67,12 +70,15 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.verify
 public import SpecPlan.Spec.PkgInit.github_com.grpc_ecosystem.grpc_gateway.v2.runtime
 public import SpecPlan.Spec.PkgInit.github_com.tmc.grpc_websocket_proxy.wsproxy
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb.gw
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.httputil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3client
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3election
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.gw
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.gw
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.wal
 
