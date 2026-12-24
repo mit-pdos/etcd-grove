@@ -216,6 +216,44 @@ theorem treeWp_kvK (v : EtcdKv) (Φ : val → IProp GF) :
   iframe HK Hks Hcap HC HM HV HVa Hvs HL
   try (ipureintro; exact Hnn)
 
+/-- **A key-value, stored, every field owned** (`treeWp_kvK` but `client.kvIsO`: a transaction's inner get reply's). -/
+theorem treeWp_kvO (v : EtcdKv) (Φ : val → IProp GF) :
+    (∀ p : Loc, client.kvIsO p v -∗ Φ #p) ⊢ treeWp (kvTree v) Φ := by
+  iintro H
+  unfold kvTree
+  iapply (treeWp_ptr_fupd (V := mvccpb.KeyValue))
+  simp only [treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %ksl %Hks Hks Hcap
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  iapply treeWp_bytes
+  iintro %vsl %Hvs Hvs -
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  ihave %Hnn := typedPointsto_not_null $$ Hp
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨-, HK, HC, HM, HV, HVa, HL, -, -, -⟩
+  imod ownSlice_persist _ _ _ $$ Hks with #Hks
+  imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
+  imodintro
+  iapply H
+  unfold client.kvIsO
+  iexists ksl, vsl
+  iframe HK Hks Hcap HC HM HV HVa Hvs HL
+  try (ipureintro; exact Hnn)
+
+theorem kvsIsO_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
+    ([∗list] v;p ∈ kvs;ps, client.kvIsO (GF := GF) p v) ⊢ client.kvsIsO ps kvs := by
+  unfold client.kvsIsO
+  exact BigSepL2.bigSepL2_flip.1
+
 theorem kvsIsK_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
     ([∗list] v;p ∈ kvs;ps, client.kvIsK (GF := GF) p v) ⊢ client.kvsIsK ps kvs := by
   unfold client.kvsIsK

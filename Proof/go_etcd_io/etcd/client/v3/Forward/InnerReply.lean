@@ -19,7 +19,7 @@ private theorem frozenHdr_full (p : Loc) (h : HdrM) :
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem treeWp_putRespPChoice (m : PutRespM) (Φ : val → IProp GF) :
-    (∀ r : Loc, (client.putRespMsgK r m ∧ (|={⊤}=> putRespSend r m)) -∗ Φ #r) ⊢
+    (∀ r : Loc, (putRespMsgKH r m ∧ (|={⊤}=> putRespSend r m)) -∗ Φ #r) ⊢
       treeWp (.ptr etcdserverpb.PutResponse.ty (putRespTree m)) Φ := by
   iintro H
   iapply (treeWp_ptr_fupd (V := etcdserverpb.PutResponse))
@@ -43,12 +43,11 @@ theorem treeWp_putRespPChoice (m : PutRespM) (Φ : val → IProp GF) :
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
   icases Hl with ⟨Hst, HH, HP, Hu, Hsc, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
   imod (typedPointsto_dfractional (GF := GF) _ pk).dfractional_persist _ $$ HP with #HP
   imodintro
   iapply H
   isplit
-  · unfold client.putRespMsgK
+  · unfold putRespMsgKH
     isplitr
     · ipureintro; exact Hnn
     iexists h, pk
@@ -58,6 +57,7 @@ theorem treeWp_putRespPChoice (m : PutRespM) (Φ : val → IProp GF) :
     ihave Hold := (and_elim_l (PROP := IProp GF)) $$ Hpk
     iExactEq Hold; cases m.prev <;> rfl
   · imod (and_elim_r (PROP := IProp GF)) $$ Hpk with #Hpk
+    imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
     imod pbMsg_alloc_nil etcdserverpb.PutResponse l _ _ ⊤ $$ [Hst Hsc Hu] with #Hpb
     · iframe Hst Hsc Hu
     imodintro
@@ -90,9 +90,9 @@ theorem treeWp_rangeRespPChoice (m : RangeRespM) (Φ : val → IProp GF) :
   isplitr
   · ipureintro; exact isPanic_intoVal h
   iapply (treeWp_sliceMap (V := Loc) kvTree
-    (fun v p => iprop(client.kvIsK (GF := GF) p v ∧ (|={⊤}=> kvRoC p (wireKv v))))
-    treeWp_wireKv)
-  iintro %ps %sl %Hps Hkvs Hsl -
+    (fun v p => iprop(client.kvIsO (GF := GF) p v ∧ (|={⊤}=> kvRoC p (wireKv v))))
+    treeWp_wireKvO)
+  iintro %ps %sl %Hps Hkvs Hsl Hcap
   isplitr
   · ipureintro; exact isPanic_intoVal sl
   simp only [isPanic_intoVal]
@@ -110,12 +110,7 @@ theorem treeWp_rangeRespPChoice (m : RangeRespM) (Φ : val → IProp GF) :
   icases Hl with ⟨HMS, HH, HK, HM, HC, HU, HSC, -⟩
   imod pbMsg_alloc_nil etcdserverpb.RangeResponse l _ _ ⊤ $$ [HMS HSC HU] with #Hpb
   · iframe HMS HSC HU
-  imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
-  imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ m.more).dfractional_persist _ $$ HM with #HM
-  imod (typedPointsto_dfractional (GF := GF) _ m.count).dfractional_persist _ $$ HC with #HC
-  ihave Hkvs := wireKvs_choice m.kvs ps $$ Hkvs
-  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+  ihave Hkvs := wireKvs_choiceO m.kvs ps $$ Hkvs
   imodintro
   iapply H
   isplit
@@ -123,11 +118,16 @@ theorem treeWp_rangeRespPChoice (m : RangeRespM) (Φ : val → IProp GF) :
     isplitr
     · ipureintro; exact Hnn
     iexists h, sl, ps
-    iframe HH HK Hsl HM HC
+    iframe HH HK Hsl Hcap HM HC
     isplitr
     · iapply frozenHdr_full; iexact Hh
     iapply (and_elim_l (PROP := IProp GF)) $$ Hkvs
   · imod (and_elim_r (PROP := IProp GF)) $$ Hkvs with #Hkvs
+    imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
+    imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HK with #HK
+    imod (typedPointsto_dfractional (GF := GF) _ m.more).dfractional_persist _ $$ HM with #HM
+    imod (typedPointsto_dfractional (GF := GF) _ m.count).dfractional_persist _ $$ HC with #HC
+    imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
     imodintro
     unfold rangeRespSend
     iexists (⟨some (wireHdr m.hdr), m.kvs.map wireKv, m.more, m.count, []⟩ : RangeRespC)

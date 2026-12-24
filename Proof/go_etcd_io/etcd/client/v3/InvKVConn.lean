@@ -899,6 +899,24 @@ def kvIsK (l : Loc) (v : EtcdKv) : IProp GF :=
 def kvsIsK (ps : List Loc) (kvs : List EtcdKv) : IProp GF :=
   iprop([∗list] p;v ∈ ps;kvs, kvIsK p v)
 
+/-- **The `*mvccpb.KeyValue` `l` holds `v`, every field owned** (`kvIsK` with `CreateRevision`, `ModRevision`,
+`Version`, `Value` and `Lease` at `1` too; the key's and the value's bytes read-only): a transaction's inner get
+reply's (#102 item 14). Leasing makes that reply its cache entry, and its `leaseCache.Update` writes `ModRevision`,
+`Version` and `Value` in place. `kvIsO_kvIsK` gives `kvIsK`. -/
+def kvIsO (l : Loc) (v : EtcdKv) : IProp GF :=
+  iprop(∃ keySl valSl : GoSlice,
+    structFieldRef mvccpb.KeyValue go!"Key" l ↦ keySl ∗ keySl ↦*□ v.key ∗
+    ownSliceCap w8 keySl (DFrac.own 1) ∗
+    structFieldRef mvccpb.KeyValue go!"CreateRevision" l ↦ v.createRev ∗
+    structFieldRef mvccpb.KeyValue go!"ModRevision" l ↦ v.modRev ∗
+    structFieldRef mvccpb.KeyValue go!"Version" l ↦ v.version ∗
+    structFieldRef mvccpb.KeyValue go!"Value" l ↦ valSl ∗ valSl ↦*□ v.value ∗
+    structFieldRef mvccpb.KeyValue go!"Lease" l ↦ v.lease ∗ ⌜l ≠ null⌝)
+
+/-- The `*mvccpb.KeyValue`s `ps` hold, in order, `kvs`, every field owned. -/
+def kvsIsO (ps : List Loc) (kvs : List EtcdKv) : IProp GF :=
+  iprop([∗list] p;v ∈ ps;kvs, kvIsO p v)
+
 /-- **A `*pb.RangeResponse` holding `m`, its key-values' `Key` fields owned** (`rangeRespMsg` but
 `kvsIsK`). -/
 def rangeRespMsgK (l : Loc) (m : RangeRespM) : IProp GF :=
@@ -923,26 +941,30 @@ def delRespMsgK (l : Loc) (m : DelRespM) : IProp GF :=
     kvsIsK ps m.prevs)
 
 mutual
-/-- **A `*pb.ResponseOp` holding `m`, with owned key fields and, on a nested
-delete or transaction, the writable header pointer that leasing replaces** (`opRespMsg` but `kvsIsK`/
-`kvIsK`, recursively). -/
+/-- **A `*pb.ResponseOp` holding `m`, with what leasing writes in it owned** (`opRespMsg`, recursively, but): the
+reply's `Header` pointer, which leasing replaces by the outer one; a range reply whole (`Kvs`, its cells and spare
+capacity, `More`, `Count`, the key-values' fields: `kvsIsO`), which leasing keeps as its cache entry and updates in
+place (#102 item 14); a put's and a delete's previous key-values' `Key` fields (`kvIsK`). The decoder
+allocates all of it for this reply alone: `examples/axiomcx/respkvown/txnowned_test.go` writes every owned field and
+cell under the race detector while the wire buffer is read. -/
 def opRespMsgK (p : Loc) : OpRespM → IProp GF
   | .range rev kvs more count => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h : Loc) (sl : GoSlice) (ps : List Loc),
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseRange.ty) #w :
           GoInterface) ∗
       structFieldRef etcdserverpb.ResponseOp_ResponseRange go!"ResponseRange" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦□ sl ∗ sl ↦*□ ps ∗ kvsIsK ps kvs ∗
-      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦□ more ∗
-      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦□ count)
+      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦ sl ∗ sl ↦* ps ∗
+      ownSliceCap Loc sl (DFrac.own 1) ∗ kvsIsO ps kvs ∗
+      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦ more ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦ count)
   | .put rev prev => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h pk : Loc),
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty) #w :
           GoInterface) ∗
       structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
-      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
       structFieldRef etcdserverpb.PutResponse go!"PrevKv" r ↦□ pk ∗
       match prev with
@@ -977,11 +999,12 @@ def opRespsMsgK : List Loc → List OpRespM → IProp GF
   | _, _ => iprop(False)
 end
 
-/-- **A `*pb.TxnResponse` holding `m`, its key-values' `Key` fields owned**. -/
+/-- **A `*pb.TxnResponse` holding `m`, its `Succeeded` owned** (leasing's `acquire` writes it, #102 item 14) **and
+what `opRespMsgK` gives of its responses**. Evidence: `examples/axiomcx/respkvown/txnowned_test.go`. -/
 def txnRespMsgK (l : Loc) (m : TxnRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.TxnResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
-    structFieldRef etcdserverpb.TxnResponse go!"Succeeded" l ↦□ m.succeeded ∗
+    structFieldRef etcdserverpb.TxnResponse go!"Succeeded" l ↦ m.succeeded ∗
     structFieldRef etcdserverpb.TxnResponse go!"Responses" l ↦□ sl ∗ sl ↦*□ ps ∗
     opRespsMsgK ps m.resps)
 
@@ -996,6 +1019,43 @@ theorem kvIsK_persist (l : Loc) (v : EtcdKv) : kvIsK (GF := GF) l v ⊢ |==> txn
   iexists ks, vs
   iframe #
   ipureintro; exact Hn
+
+/-- **An owned key-value is one whose `Key` field is owned**: its other fields made read-only. -/
+theorem kvIsO_kvIsK (l : Loc) (v : EtcdKv) : kvIsO (GF := GF) l v ⊢ |==> kvIsK l v := by
+  unfold kvIsO kvIsK
+  iintro ⟨%ks, %vs, Hk, #Hks, Hcap, Hc, Hm, Hv, Hva, #Hvs, Hl, %Hn⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hc with #Hc
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hm with #Hm
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hv with #Hv
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hva with #Hva
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hl with #Hl
+  imodintro
+  iexists ks, vs
+  iframe Hk Hks Hcap Hc Hm Hv Hva Hvs Hl
+  ipureintro; exact Hn
+
+theorem kvsIsO_kvsIsK : ∀ (ps : List Loc) (kvs : List EtcdKv),
+    kvsIsO (GF := GF) ps kvs ⊢ |==> kvsIsK ps kvs
+  | [], [] => by
+    unfold kvsIsO kvsIsK
+    iintro H
+    imodintro
+    iapply BigSepL2.bigSepL2_nil.2; itrivial
+  | p :: ps, v :: vs => by
+    unfold kvsIsO
+    iintro ⟨H1, H2⟩
+    imod kvIsO_kvIsK p v $$ H1 with H1
+    ihave H2' : iprop(kvsIsO (GF := GF) ps vs) $$ [H2]
+    · unfold kvsIsO; iexact H2
+    imod kvsIsO_kvsIsK ps vs $$ H2' with H2
+    imodintro
+    unfold kvsIsK
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe H1 H2
+  | [], _ :: _ => by
+    unfold kvsIsO; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by
+    unfold kvsIsO; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
 
 theorem kvsIsK_persist : ∀ (ps : List Loc) (kvs : List EtcdKv),
     kvsIsK (GF := GF) ps kvs ⊢ |==> txn.kvsIs ps kvs
@@ -1079,7 +1139,13 @@ theorem opRespMsgK_persist (p : Loc) : ∀ m : OpRespM,
     opRespMsgK (GF := GF) p m ⊢ |==> opRespMsg p m
   | .range rev kvs more count => by
     unfold opRespMsgK opRespMsg txn.rangeResponseIs
-    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, #HH, #Hh, #HV, #HK, #Hsl, Hkvs, #HM, #HC⟩
+    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, HH, #Hh, #HV, HK, Hsl, -, Hkvs, HM, HC⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HH with #HH
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HK with #HK
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HM with #HM
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HC with #HC
+    imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+    imod kvsIsO_kvsIsK ps kvs $$ Hkvs with Hkvs
     imod kvsIsK_persist ps kvs $$ Hkvs with #Hkvs
     imodintro
     iframe #
@@ -1087,13 +1153,15 @@ theorem opRespMsgK_persist (p : Loc) : ∀ m : OpRespM,
     cases prev with
     | none =>
       unfold opRespMsgK opRespMsg txn.putResponseIs
-      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, #HH, #Hh, #HV, #HP, #Hpk⟩
+      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, HH, #Hh, #HV, #HP, #Hpk⟩
+      imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HH with #HH
       imodintro
       iframe #
     | some v =>
       unfold opRespMsgK opRespMsg txn.putResponseIs
       dsimp only
-      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, #HH, #Hh, #HV, #HP, #Hpk, Hv⟩
+      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, HH, #Hh, #HV, #HP, #Hpk, Hv⟩
+      imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HH with #HH
       imod kvIsK_persist pk v $$ Hv with #Hv
       imodintro
       isplitr
@@ -1143,7 +1211,8 @@ end
 theorem txnRespMsgK_persist (l : Loc) (m : TxnRespM) :
     txnRespMsgK (GF := GF) l m ⊢ |==> txnRespMsg l m := by
   unfold txnRespMsgK txnRespMsg
-  iintro ⟨%Hnn, %h, %sl, %ps, #HH, #Hh, #HS, #HR, #Hsl, Hrs⟩
+  iintro ⟨%Hnn, %h, %sl, %ps, #HH, #Hh, HS, #HR, #Hsl, Hrs⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HS with #HS
   imod opRespsMsgK_persist ps m.resps $$ Hrs with #Hrs
   imodintro
   isplitr
