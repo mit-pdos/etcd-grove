@@ -52,7 +52,7 @@ theorem rafthttp.Transport.AddPeer_core
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))
     (hFollower : v2stats.LeaderStats.Follower.spec (GF := GF) (hG := hG))
     (hStartPeer : rafthttp.startPeer.spec (GF := GF) (hG := hG))
-    (hProber : rafthttp.addPeerToProber.spec (GF := GF) (hG := hG))
+    (hProber : rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -82,7 +82,7 @@ theorem rafthttp.Transport.AddPeer_core
   obtain ⟨Hmem, Hturls⟩ := HmemU
   -- (#94 N batch, 2026-12-15) the probers `Start` set, which `addPeerToProber` takes
   iunfold trProbers at Hprb
-  icases Hprb with ⟨%ppr', %spr', #Hppr', #Hppok, #Hspr', #Hspok⟩
+  icases Hprb with ⟨%ppr', %spr', #Hppr', #Hppok, #Hspr', #Hspok, #Hcodec⟩
   ihave %Hppeq := typedPointsto_agree_wand _ _ _ _ _ $$ Hppr Hppr'
   ihave %Hspeq := typedPointsto_agree_wand _ _ _ _ _ $$ Hspr Hspr'
   subst Hppeq Hspeq

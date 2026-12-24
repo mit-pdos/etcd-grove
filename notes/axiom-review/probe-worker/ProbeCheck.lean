@@ -1,3 +1,5 @@
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__AddPeer
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__Start
 import Proof.github_com.xiang90.probing.DirectDecode
 import Code.go_etcd_io.etcd.server.v3.etcdserver
 import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber
@@ -413,6 +415,27 @@ theorem rafthttp.addPeerToProber.direct
     rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) :=
   rafthttp.addPeerToProber.ofHTTP hMake hTrip (probing.decodeProbe.direct htime)
 
+/-- The ordinary AddPeer interface still suffices for snapshot recovery.
+The live transport carries the registry observation for both probers. -/
+theorem rafthttp.Transport.AddPeer.direct
+    (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))
+    (hFollower : v2stats.LeaderStats.Follower.spec (GF := GF) (hG := hG))
+    (hStartPeer : rafthttp.startPeer.spec (GF := GF) (hG := hG))
+    (hMake : probing.literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds GF))
+    (hTrip : probing.tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
+      probing.readBodies probing.closeBodies probing.upgradeClose)
+    (htime : probing.timeSpec (hG := hG))
+    (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hZString : zap.String.spec (GF := GF) (hG := hG))
+    (hZStrings : zap.Strings.spec (GF := GF) (hG := hG)) :
+    rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.AddPeer.wp_proof hNewURLs hFollower hStartPeer
+    (rafthttp.addPeerToProber.direct hMake hTrip htime) hIDString hIDStringPtr hInfo hZString hZStrings
+
+#print axioms rafthttp.Transport.Start.wp_proof
+#print axioms rafthttp.Transport.AddPeer.direct
 #print axioms probing.decodeProbe.direct
 #print axioms rafthttp.addPeerToProber.direct
 end Perennial.EtcdGrove

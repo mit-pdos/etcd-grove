@@ -45,7 +45,7 @@ theorem rafthttp.Transport.Start_ok
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.spec (GF := GF) (hG := hG) := by
   intro γn t tv R γd Rm sd uvs L
-  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩
+  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hcodec, #Hlsi, Hlsf, #HssI, HRL⟩
   wp_apply (rafthttp.Transport.Start_full hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L)
     $$ [Ht Hlsf HRL] as %err Hres
   · iframe; iframe #; ipureintro; exact Hpre
@@ -74,7 +74,7 @@ theorem rafthttp.Transport.AddPeer_ok
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))
     (hFollower : v2stats.LeaderStats.Follower.spec (GF := GF) (hG := hG))
     (hStartPeer : rafthttp.startPeer.spec (GF := GF) (hG := hG))
-    (hProber : rafthttp.addPeerToProber.spec (GF := GF) (hG := hG))
+    (hProber : rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))

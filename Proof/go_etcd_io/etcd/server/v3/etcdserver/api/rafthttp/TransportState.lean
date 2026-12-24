@@ -222,7 +222,7 @@ theorem rafthttp.Transport.Start_full
         trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
         tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
         snap.isSnapshotter tv.Snapshotter' sd ∗
-        snapDirInvH sd γd γn.N.img Rm ∗ netHttpOk γn tv.ID' ∗
+        snapDirInvH sd γd γn.N.img Rm ∗ netHttpOk γn tv.ID' ∗ encoding.json.codecDirect ∗
         v2stats.isLeaderStats tv.LeaderStats' ∗ v2stats.lsFollowers tv.LeaderStats' 1 ∗
         v2stats.isServerStats tv.ServerStats' ∗
         raftPool R }}
@@ -232,7 +232,7 @@ theorem rafthttp.Transport.Start_full
         ⌜err = GoInterface.nil⌝ ∗ ∃ c : TrN GF, ⌜c.lid = tv.ID' ∧ c.γd = γd ∧ c.R = R ∧ c.L = L⌝ ∗
           trLive γn t c [] ∗
           [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), transportTok γn t c }} := by
-  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, #HrPool⟩
+  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hcodec, #Hlsi, Hlsf, #HssI, #HrPool⟩
   iStructNamed Ht
   obtain ⟨Hssnn, Hlsnn, Hmu0, Hmem, HLnd, Hturls, Htls⟩ := Hpre
   iapply wp_fupd

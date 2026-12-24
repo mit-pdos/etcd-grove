@@ -38,7 +38,7 @@ theorem rafthttp.Transport.AddPeer.wp_proof
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))
     (hFollower : v2stats.LeaderStats.Follower.spec (GF := GF) (hG := hG))
     (hStartPeer : rafthttp.startPeer.spec (GF := GF) (hG := hG))
-    (hProber : rafthttp.addPeerToProber.spec (GF := GF) (hG := hG))
+    (hProber : rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))

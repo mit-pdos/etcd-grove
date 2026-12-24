@@ -79,7 +79,7 @@ theorem rafthttp.Transport.Stop_core
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   obtain ⟨Hmem, Hturls⟩ := HmemU
   iunfold trProbers at Hprb
-  icases Hprb with ⟨%pp, %sp, #Hppf, #Hppok, #Hspf, #Hspok⟩
+  icases Hprb with ⟨%pp, %sp, #Hppf, #Hppok, #Hspf, #Hspok, -⟩
   iunfold probing.proberOk at Hppok Hspok
   icases Hppok with ⟨%pti, %Hpti, #Hprm, -⟩
   icases Hspok with ⟨%sti, %Hsti, #Hsrm, -⟩

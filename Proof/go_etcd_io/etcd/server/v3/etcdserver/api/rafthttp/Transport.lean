@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Peer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Handle
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.ReaderRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PeerStatus
+public import Proof.encoding.json.Registry
 public import Spec.github_com.xiang90.probing.NewProber
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.Defs
 
@@ -51,11 +52,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **The transport `t`'s probers** (persistent; what `Stop` reads, `Start`'s). -/
+/-- **The transport `t`'s probers** (persistent). `Start` also saves the process's
+read-only JSON registry fact for any future peer, including after a snapshot.
+Stopping or removing a peer only needs the prober fields and their rights. -/
 def trProbers (t : Loc) : IProp GF :=
   iprop(∃ pp sp : GoInterface,
     t.[rafthttp.Transport, go!"pipelineProber"] ↦□ pp ∗ probing.proberOk pp ∗
-    t.[rafthttp.Transport, go!"streamProber"] ↦□ sp ∗ probing.proberOk sp)
+    t.[rafthttp.Transport, go!"streamProber"] ↦□ sp ∗ probing.proberOk sp ∗
+    encoding.json.codecDirect)
 
 instance trProbers_persistent (t : Loc) : Persistent (trProbers (GF := GF) t) := by
   unfold trProbers; infer_instance
