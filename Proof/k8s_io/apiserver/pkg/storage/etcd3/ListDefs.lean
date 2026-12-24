@@ -218,9 +218,13 @@ def ListSpec.listAt (L : ListSpec GF Obj) (lx : GoInterface) (os : List (Obj × 
 `…` spots filled at Prove, one clause per call): `meta.GetItemsPtr` of a list; `MakeSlice(rt, 0,
 m)`, an empty items slice, never nil (2026-11-19, stage 7g: `reflect.MakeSlice.spec`'s `s ≠ slice.nil`); `MakeSlice(rt, n, m)` for `n` items, whose `Copy(w, v)` then moves the
 items of `v`'s slice into it (`growSlice`); `Append(v, [e])` of an object, one item more
-(`processListItem`). -/
+(`processListItem`). And what `Set` of the items slice needs of the type (2026-12-23): `objTy` is a
+defined type without type arguments (or a pointer to one), as the translated body of
+`reflect.Value.Set` is stuck on a `[]objTy` whose type token does not decide Go's type identity
+(`Spec/reflect/Value__Set.lean`). It is here and not in `ObjSpec` because only the list path sets a
+`reflect.Value`: the store's other methods say the same of every `objTy`. -/
 def listContractOk' (S : ObjSpec GF Obj) (L : ListSpec GF Obj) : IProp GF :=
-  iprop(
+  iprop(⌜go.identByName S.objTy = true⌝ ∗
     (□ ∀ (pl : Loc) (Φ : val → IProp GF), ⌜pl ≠ null⌝ -∗
       ▷ Φ (PairV #(interface.mkOk (go.GoType.PointerType (go.GoType.SliceType S.objTy))
           #(L.itemsRef pl) : GoInterface) #GoInterface.nil) -∗
