@@ -66,11 +66,12 @@ theorem featuregate.flagValue_string (wp_String : featuregate.featureGate.String
   iframe Hmaps Hcl
   iexact Hmu
 
-/-- `Set` of an owned gate, with a value it accepts: nil, and the features set. (`Set`'s spec is conditional, see its
+/-- `Set` of an owned gate, with a value it accepts that sets neither `AllAlpha` nor `AllBeta`: nil, and the features set. (`Set`'s spec is conditional, see its
 file header.) -/
 theorem featuregate.flagValue_set (wp_Set : featuregate.featureGate.Set.spec (GF := GF) (hG := hG))
     (p : Loc) (value : GoString) (c : Bool) (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E M : GMap GoString Bool)
-    (hlen : value.length < 2 ^ 63 - 1) (hM : featuregate.parseGates value = some M) (hok : featuregate.setOk K M) :
+    (hlen : value.length < 2 ^ 63 - 1) (hM : featuregate.parseGates value = some M) (hok : featuregate.setOk K M)
+    (hsp : featuregate.noSpecials M) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗ featuregate.gateEnv p ⊢
       flag.valueSet (featuregate.flagValue p) value (featuregate.ownGateAt p c K E)
         (featuregate.ownGateAt p c K (featuregate.setGates K E M)) := by
@@ -83,7 +84,9 @@ theorem featuregate.flagValue_set (wp_Set : featuregate.featureGate.Set.spec (GF
   iapply (wp_Set p value c K E hlen) $$ [Hg]
   · iframe Hg; isplitr
     · iexact Hpkg
+    isplitr
     · iexact Henv
+    · ileft; ipureintro; intro M' h; rw [hM] at h; cases h; exact hsp
   inext
   iintro %err H
   icases H with (⟨%M', %h, Hg⟩ | ⟨%h, -⟩)

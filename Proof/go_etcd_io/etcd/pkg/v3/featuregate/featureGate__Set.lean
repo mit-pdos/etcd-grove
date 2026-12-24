@@ -87,7 +87,8 @@ theorem featuregate.featureGate.Set.wp_proofCore
     (Hlen : value.length < 2 ^ 63 - 1)
     (wp_SetFromMap : ∀ (mm : Loc) (M : GMap GoString Bool), featuregate.parseGates value = some M →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-          featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗ mm ↦$ M }}
+          featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
+          (⌜featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) ∗ mm ↦$ M }}
         (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty @!! go!"SetFromMap")) (Val #mm))
       {{ (err : GoInterface), RET #err; mm ↦$ M ∗
           ((⌜featuregate.setOk K M ∧ err = interface.nil⌝ ∗
@@ -95,14 +96,15 @@ theorem featuregate.featureGate.Set.wp_proofCore
             (⌜¬ featuregate.setOk K M⌝ ∗ featuregate.ownGateAt p c K E ∗
               ∃ ei : GoInterfaceOk, ⌜err = interface.ok ei⌝ ∗ errOk ei)) }}) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-        featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p }}
+        featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
+        (⌜∀ M, featuregate.parseGates value = some M → featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) }}
       (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty @!! go!"Set")) (Val #value))
     {{ (err : GoInterface), RET #err;
         (∃ M, ⌜featuregate.parseGates value = some M ∧ featuregate.setOk K M ∧ err = interface.nil⌝ ∗
             featuregate.ownGateAt p c K (featuregate.setGates K E M)) ∨
           (⌜∀ M, featuregate.parseGates value = some M → ¬ featuregate.setOk K M⌝ ∗
             featuregate.ownGateAt p c K E ∗ ∃ ei : GoInterfaceOk, ⌜err = interface.ok ei⌝ ∗ errOk ei) }} := by
-  wp_start as ⟨Hg, #Henv⟩
+  wp_start as ⟨Hg, #Henv, #Hspec⟩
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
   ihave #Hsc : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
@@ -277,7 +279,11 @@ theorem featuregate.featureGate.Set.wp_proofCore
     have hM : featuregate.parseGates value = some M := Hinv
     try wp_auto
     wp_apply (wp_SetFromMap mp M hM) $$ [$Hg $Hm] as %err ⟨-, Hpost⟩
-    · iexact Henv
+    · isplitr
+      · iexact Henv
+      icases Hspec with (%h | #h)
+      · ileft; ipureintro; exact h M hM
+      · iright; iexact h
     try wp_auto
     iapply HΦ
     icases Hpost with (⟨%h, Hg⟩ | ⟨%h, Hg, He⟩)

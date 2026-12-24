@@ -26,7 +26,7 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Assu
 theorem featuregate.featureGate.Enabled.wp_proof :
     featuregate.featureGate.Enabled.spec (GF := GF) (hG := hG) := by
   intro p K E f Hf
-  unfold featuregate.isGate featuregate.gateMaps
+  unfold featuregate.isGate
   wp_start
   icases Hpre with ⟨%km, %em, #Hk, #HK, #He, #HE⟩
   wp_auto

@@ -102,6 +102,11 @@ theorem setOk_corruptionGates [GooseExts] (b1 b2 b3 : Bool) :
       simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff], by simp⟩
   simp [h1, h2, h3] at h
 
+/-- It sets neither `AllAlpha` nor `AllBeta`. -/
+theorem noSpecials_corruptionGates (b1 b2 b3 : Bool) :
+    featuregate.noSpecials (corruptionGates b1 b2 b3) := by
+  constructor <;> simp (config := { decide := true }) [corruptionGates, GMap.lookup_insert_eq_iff]
+
 /-- **What `Enabled` answers after the flag is set** on a gate with nothing set: the three features' given
 values, and every other feature's default. -/
 theorem gateValue_corruptionGates [GooseExts] (b1 b2 b3 : Bool) (f : GoString) :

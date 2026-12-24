@@ -1,8 +1,8 @@
 /-
 The package fact of etcd's `featuregate` (`featuregateInit`, `Defs.lean`; featuregate-3, 2026-11-23:
 until then `True`, in `etcdserver/apply/Base.lean`): `defaultFeatures`, which `New` clones, holds a
-read-only map of `AllAlpha` and `AllBeta`, and `specialFeatures`, which `New` stores in the gate, the
-functions of the two (`specialFns`).
+read-only map of `AllAlpha` and `AllBeta`, and `specialFeatures`, which `New` stores in the gate, some
+map.
 -/
 module
 

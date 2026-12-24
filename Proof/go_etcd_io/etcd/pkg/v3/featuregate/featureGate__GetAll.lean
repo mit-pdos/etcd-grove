@@ -29,7 +29,7 @@ theorem featuregate.featureGate.GetAll.wp_proof
     (wp_Copy : maps.Copy.spec (GF := GF) (hG := hG)) :
     featuregate.featureGate.GetAll.spec (GF := GF) (hG := hG) := by
   intro p K E
-  unfold featuregate.isGate featuregate.gateMaps
+  unfold featuregate.isGate
   wp_start
   icases Hpre with ⟨%km, %em, #Hk, #HK, #He, #HE⟩
   wp_auto

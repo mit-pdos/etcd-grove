@@ -58,13 +58,27 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
     (E M : GMap GoString Bool) (dq : DFrac)
     (hlaw : featuregate.setOk K M → featuregate.sprintfEnabled.law (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-        featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗ mm ↦${dq} M }}
+        featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
+        (⌜featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) ∗ mm ↦${dq} M }}
       (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty
         @!! go!"SetFromMap")) (Val #mm))
     {{ (err : GoInterface), RET #err; featuregate.setFromMapPost p mm c K E M dq err }} := by
   unfold featuregate.ownGateAt featuregate.gateMaps featuregate.gateEnv
   wp_start
-  icases Hpre with ⟨⟨#Hmu, ⟨%km, %em, Hkn, #HK, Hen, #HE⟩, Hcl⟩, ⟨%lg, %sm, #Hlg, #Hlgok, #Hsp, #Hsm⟩, Hmm⟩
+  icases Hpre with ⟨⟨#Hmu, ⟨%km, %em, Hkn, #HK, Hen, #HE⟩, Hcl⟩, ⟨%lg, %sm, %S, #Hlg, #Hlgok, #Hsp, #Hsm, %HS⟩, #Hspec, Hmm⟩
+  -- the special map's functions, if `M` has one of its keys
+  ihave %hfns : ⌜featuregate.noSpecials M ∨ S = featuregate.specialFns⌝ $$ []
+  · icases Hspec with (%h | #h)
+    · ipureintro; exact Or.inl h
+    unfold featuregate.gateSpecials
+    icases h with ⟨%sm', #Hsp', #Hsm'⟩
+    ihave %he := typedPointsto_agree_wand _ _ _ _ _ $$ Hsp Hsp'
+    subst he
+    ihave %hS := ownMap_agree sm _ _ S featuregate.specialFns $$ [Hsm Hsm']
+    · isplitl [Hsm]
+      · iexact Hsm
+      · iexact Hsm'
+    ipureintro; exact Or.inr hS
   wp_alloc res as Hres
   wp_apply wp_with_defer as %defer defer
   try wp_auto
@@ -277,7 +291,9 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
           exact Or.inr ⟨h1, h2⟩
         rcases hspecial with (hA | hB) | ⟨hA, hB⟩
         on_goal 1 =>
-          have hsp : featuregate.specialFns !! key = some (functions _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetAlphaGates []) := by
+          have hsp : S !! key = some (functions _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetAlphaGates []) := by
+            rcases hfns with hn | rfl
+            · rw [hA, hn.1] at Hlook; cases Hlook
             rw [hA]; unfold featuregate.specialFns
             rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert]
           rw [hsp]
@@ -289,7 +305,9 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
             by rw [htake, ← hstep, hA, featuregate.setGates_insert_alpha _ _ _ _ (hA ▸ hnone)]]
           try wp_auto
         on_goal 2 =>
-          have hsp : featuregate.specialFns !! key = some (functions _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetBetaGates []) := by
+          have hsp : S !! key = some (functions _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetBetaGates []) := by
+            rcases hfns with hn | rfl
+            · rw [hB, hn.2] at Hlook; cases Hlook
             rw [hB]; unfold featuregate.specialFns
             rw [GMap.lookup_insert]
           rw [hsp]
@@ -301,9 +319,10 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
             by rw [htake, ← hstep, hB, featuregate.setGates_insert_beta _ _ _ _ (hB ▸ hnone)]]
           try wp_auto
         on_goal 3 =>
-          have hsp : featuregate.specialFns !! key = none := by
-            unfold featuregate.specialFns
-            rw [GMap.lookup_insert_ne _ _ (Ne.symm hB), GMap.lookup_insert_ne _ _ (Ne.symm hA)]; rfl
+          have hsp : S !! key = none := by
+            cases h : S !! key with
+            | none => rfl
+            | some f => exact ((HS key f h).elim hA hB).elim
           rw [hsp]
           simp only [Option.isSome_none, Option.getD_none]
           rw [show <[key := vl]> (featuregate.setGates K E (maps.copyPrefix M ∅ (keys.take i.toNat)))

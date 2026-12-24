@@ -34,7 +34,7 @@ theorem featuregate.New.wp_proof
   ihave #Hfact : featuregate.featuregateInit (GF := GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold featuregate.featuregateInit at Hfact
-  icases Hfact with ⟨%dm, %sm, #Hdf, #Hdm, #Hsf, #Hsm⟩
+  icases Hfact with ⟨%dm, %sm, %S, #Hdf, #Hdm, #Hsf, #Hsm, %HS⟩
   wp_alloc res as Hres
   wp_auto
   wp_if_destruct
@@ -94,20 +94,21 @@ theorem featuregate.New.wp_proof
     isplitl
     rotate_left
     · unfold featuregate.gateEnv
-      iexists _, _
+      iexists _, _, _
       isplitl []
       · iexact Hlgf
       isplitl []
       · iexact Hzl
       isplitl []
       · iexact special
-      iexact Hsm
-    unfold featuregate.ownGate featuregate.ownGateAt featuregate.gateMaps
-    isplitl []
-    · iexact Hmu
-    iframe closed
+      isplitl []
+      · iexact Hsm
+      ipureintro; exact HS
+    unfold featuregate.ownGate
     iexists km, em
     iframe
+    isplitl []
+    · iexact Hmu
     isplitl []
     · iexact Hkm
     · iexact Hem
