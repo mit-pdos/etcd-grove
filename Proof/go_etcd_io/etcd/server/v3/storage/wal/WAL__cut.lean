@@ -42,6 +42,7 @@ Also open: `walHandleIn`'s non-tail locks (`walLockH`: an exclusive `LockedFile.
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__cut
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__sync
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__saveState
@@ -137,7 +138,7 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
           walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0
             (max h.sz (h.o0 + (h.out ++ h.pend).length)) (h.out ++ h.pend) TailMetaW ∗
           ⌜h.o0 + (h.out ++ h.pend).length ≤ 0xffffffff000⌝) ∨
-        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
+        ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ errReadable err }} := by
   wp_start_folded as ⟨#Harea, #Henv, Henc, Htw⟩
   icases ownEncoder_pend_le e (wal.fileWi f) (h.crc Mr) h.pend $$ Henc with ⟨%hpl, Henc⟩
   ihave Htw := (show walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out TailMetaW ⊢
@@ -177,7 +178,7 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
         [Henc Htw] as %err ⟨Henc, Hres⟩
     · iexact Hws
     · iframe; iframe #
-    icases Hres with (⟨%Herr, Htw⟩ | ⟨%Herr, -, -⟩)
+    icases Hres with (⟨%Herr, Htw⟩ | ⟨%Herr, #Hrd, -⟩)
     · iunfold walTailWS at Htw
       icases Htw with ⟨Htw, %hbx⟩
       iapply HΦ
@@ -188,6 +189,7 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
       ipureintro; omega
     · iapply HΦ
       iright
+      iframe Hrd
       ipureintro; exact ⟨Herr, hc⟩
 
 -- (the proof term's instantiation at the end of the declaration exceeds the default budget)
@@ -247,7 +249,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   wp_apply (cut_flush (Sio := Sio) Mr wp_flush wp_flushNE R jr r e f fd name dir h0 hrest0 hsplit0 hoff0 hsz0
       hsatM0) $$ [Henc Htw] as %ferr Hfr
   · iframe; iframe #
-  icases Hfr with (⟨%hferr, Henc, Htw, %hbx⟩ | %hferr)
+  icases Hfr with (⟨%hferr, Henc, Htw, %hbx⟩ | ⟨%hferr, #Hrd⟩)
   rotate_left
   · rcases ferr with ei | _
     rotate_left
@@ -327,7 +329,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     iexists m, bs
     iframe Hm Hbs Hv
     ipureintro; exact hmb
-  icases Htr with (⟨%he, Htw⟩ | ⟨%he, %hw⟩)
+  icases Htr with (⟨%he, Htw⟩ | ⟨⟨%he, %hw⟩, #Hrd⟩)
   rotate_left
   · rcases terr with ei | _
     rotate_left
@@ -355,7 +357,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
       Hlocks Hls Hcap Hlks Hltf Hfp Hpipe Henv Hcrc Hwpk Hopen
     ipureintro
     exact ⟨Hen, by simp, hsplit, hfd, Nat.le_refl _, by omega, hidx, hidx1⟩
-  icases Hsy with (⟨%he, Hh, #Hsyn⟩ | %he)
+  icases Hsy with (⟨%he, Hh, #Hsyn⟩ | ⟨%he, #Hrd⟩)
   rotate_left
   · rcases serr with ei | _
     rotate_left
@@ -563,7 +565,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     $$ [HwsP] [He Henc2 HW0'] as %serr1 ⟨%pend1, He, Henc2, Hr1⟩
   · iexact HwsP
   · iframe; iframe #
-  icases Hr1 with (⟨%ys1, ⟨%he1, %hys1⟩, HW1⟩ | ⟨%a1, %b1, ⟨%he1, -, -⟩, -, %hw1⟩)
+  icases Hr1 with (⟨%ys1, ⟨%he1, %hys1⟩, HW1⟩ | ⟨%a1, %b1, ⟨%he1, -, -⟩, #Hrd, -, %hw1⟩)
   rotate_left
   · rcases serr1 with ei | _
     rotate_left
@@ -601,7 +603,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     isplitr
     · iexact Hmds
     · ipureintro; trivial
-  icases Hr2 with (⟨%ys2, ⟨%he2', %hys2⟩, HW2⟩ | ⟨%a2, %b2, ⟨%he2', -, -⟩, -, %hw2⟩)
+  icases Hr2 with (⟨%ys2, ⟨%he2', %hys2⟩, HW2⟩ | ⟨%a2, %b2, ⟨%he2', -, -⟩, #Hrd, -, %hw2⟩)
   rotate_left
   · rcases serr2 with ei | _
     rotate_left
@@ -635,10 +637,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
         ([] ++ ys1 ++ ys2 ++ ys3) ∗
       ⌜ys3 ++ pend3 = pend2 ++ (if hsEmptyP h.st then [] else stateFrame Mr
         (hash.crc32.crc32c (hash.crc32.crc32c c0 []) h.md) h.st)⌝) ∨
-      ⌜serr3 ≠ GoInterface.nil ∧ ¬ FsNoErrIno⌝
+      ⌜serr3 ≠ GoInterface.nil ∧ ¬ FsNoErrIno⌝ ∗ errReadable serr3
     $$ [Hr3]
   · icases Hr3 with (⟨%hE, Hspf, Henc2, HW3⟩ | ⟨%hNE, Hspf, %pend3, Henc2,
-      (⟨%ys3, ⟨%he3, %hys3⟩, HW3⟩ | ⟨%a3, %b3, ⟨%he3, -, -⟩, -, %hw3⟩)⟩)
+      (⟨%ys3, ⟨%he3, %hys3⟩, HW3⟩ | ⟨%a3, %b3, ⟨%he3, -, -⟩, #Hrd, -, %hw3⟩)⟩)
     · ileft
       isplitr
       · ipureintro; exact hE.1
@@ -653,8 +655,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
       rw [crcAfter_cutHdrs, if_neg hNE]
       iframe
       ipureintro; rw [if_neg hNE]; exact hys3
-    · iright; ipureintro; exact ⟨he3, hw3⟩
-  icases Hu with (⟨%he3, %pend3, %ys3, Hspf, Henc2, HW3, %hys3⟩ | ⟨%he3, %hw3⟩)
+    · iright; iframe Hrd; ipureintro; exact ⟨he3, hw3⟩
+  icases Hu with (⟨%he3, %pend3, %ys3, Hspf, Henc2, HW3, %hys3⟩ | ⟨⟨%he3, %hw3⟩, #Hrd⟩)
   rotate_left
   · rcases serr3 with ei | _
     rotate_left
@@ -699,7 +701,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     iframe
     iframe #
     ipureintro; exact he2
-  icases Hr4 with (⟨%he4, HS⟩ | ⟨%he4, (⟨-, %hw4⟩ | ⟨%hw4, -⟩)⟩)
+  icases Hr4 with (⟨%he4, HS⟩ | ⟨%he4, #Hrd, (⟨-, %hw4⟩ | ⟨%hw4, -⟩)⟩)
   rotate_left
   · rcases serr4 with ei | _
     rotate_left
@@ -870,7 +872,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   (try wp_auto)
   wp_apply (wp_FsyncDir df dfd dnm (DFrac.own 1) Rd j ph (x + 1)) $$ [Hdff Hdfd] as %ferr ⟨Hdff, Hdfd, Hfr⟩
   · iframe; iframe #
-  icases Hfr with (⟨%hfe, -⟩ | ⟨%hfe, #Hcm⟩)
+  icases Hfr with (⟨%hfe, -, -⟩ | ⟨%hfe, #Hcm⟩)
   · rcases ferr with ei | _
     rotate_left
     · exact absurd rfl hfe.1
@@ -935,7 +937,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   · iframe; iframe #
   iunfold fileutil.lockPostW at Hlp
   icases Hlp with ⟨%u, (⟨%hle, ⟨Hpd, Hcw, Hperm, -⟩, %f3, %fd3, %i3, %k3, ⟨%hfd3, %hi3⟩, #Hlf3, Hf3, Hoff3, Hfd3, Hlk3, #Hkind3⟩ |
-    ⟨⟨%hle, -⟩, %lb, ⟨-, -, -, %hlo⟩, %hlk⟩)⟩
+    ⟨⟨%hle, -⟩, #Hrd, %lb, ⟨-, -, -, %hlo⟩, %hlk⟩)⟩
   rotate_left
   · rcases lerr with ei | _
     rotate_left

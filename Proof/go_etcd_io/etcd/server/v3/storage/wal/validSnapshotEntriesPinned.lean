@@ -67,7 +67,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
     (wp_names : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd (GF := GF) (hG := hG))
-    (wp_openFiles : go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.specRd (GF := GF) (hG := hG))
+    (wp_openFiles : go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG))
     (wp_NewDecoder : go_etcd_io.etcd.server.v3.storage.wal.NewDecoder.spec (GF := GF) (hG := hG))
     (wp_Decode : go_etcd_io.etcd.server.v3.storage.wal.decoder.Decode.spec (GF := GF) (hG := hG))
     (wp_LastCRC : go_etcd_io.etcd.server.v3.storage.wal.decoder.LastCRC.spec (GF := GF) (hG := hG))
@@ -133,11 +133,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     $$ [Hpd Hperm Hj Hws] as %rsl %lsl %clo %err2 ⟨Hpd, Hperm, Hj, Hws, Hopen⟩
   · iframe; iframe #
   icases Hopen with (⟨%frs, %lfs, ⟨%herr2, %hfl, %hll⟩, Hrsl, Hrc, Hlsl, Hlc, Hfiles, Hcl⟩ |
-    ⟨%e, %herr, #He, Hte⟩)
+    ⟨%e, %herr, #He, #Hrd, Hte⟩)
   rotate_left
   · -- `openWALFiles` failed
     subst herr
-    icases Hte with (%hf | ⟨#Ht, #Hrd, -⟩)
+    icases Hte with (%hf | ⟨#Ht, -⟩)
     · cases hf
     (try wp_auto)
     iapply HΦ
@@ -894,7 +894,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
     (wp_names : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd (GF := GF) (hG := hG))
-    (wp_openFiles : go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.specRd (GF := GF) (hG := hG))
+    (wp_openFiles : go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG))
     (wp_NewDecoder : go_etcd_io.etcd.server.v3.storage.wal.NewDecoder.spec (GF := GF) (hG := hG))
     (wp_Decode : go_etcd_io.etcd.server.v3.storage.wal.decoder.Decode.spec (GF := GF) (hG := hG))
     (wp_LastCRC : go_etcd_io.etcd.server.v3.storage.wal.decoder.LastCRC.spec (GF := GF) (hG := hG))

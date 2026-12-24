@@ -12,6 +12,7 @@ an error the handle is lost (the spec's post).
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TruncSup
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__cutTail
 
@@ -118,7 +119,7 @@ theorem os.File.Truncate.wp_specWalTail (Mr : WalMarshal)
   wp_apply wp_Truncate f fd name (DFrac.own 1) (W64 ((o0 : Int) + (out.length : Int))) (DFrac.own 1)
     ⟨i, rd, true, lo, lk⟩ m (bs.drop (o0 + out.length)) _ (fun m => LoWr m (o0 + out.length)) hfd rfl hI hmaps
     (by rw [List.length_drop, hT]; omega) hlw (fun m' h _ => .inr (by rw [hT] at h; omega))
-    $$ [Hof Hfd Hm Hbd HK] as %err ⟨Hof, Hfd, HK, Hr, -⟩
+    $$ [Hof Hfd Hm Hbd HK] as %err ⟨Hof, Hfd, HK, Hr, -, #Hko⟩
   · iframe; iframe #
   rw [hT]
   iapply HΦ
@@ -147,7 +148,12 @@ theorem os.File.Truncate.wp_specWalTail (Mr : WalMarshal)
           (by simp only [OsMeta.withTc_hi, rsPost, announce_hi]; omega)
       · exact .inr (by simp only [OsMeta.withTc_lo, rsPost, announce_lo]; omega)
     unfold tailVar; iexact Hv
-  · iright; ipureintro; exact he
+  · iright
+    isplitr
+    · ipureintro; exact he
+    icases os.ownFile_errnoOk f fd name _ $$ Hof with ⟨-, #Hsys⟩
+    iapply errReadable_osErrKnown err he.1
+    iframe Hsys Hko
 
 end proof
 

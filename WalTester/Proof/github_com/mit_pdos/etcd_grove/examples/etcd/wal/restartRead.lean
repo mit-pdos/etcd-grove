@@ -429,7 +429,7 @@ theorem restartRead.wp_proof
     iapply au_frameComm
     iapply tInv_dropAu W e γ (tWithOpens o (l ++ [pr.1])) cd (walOpenRaise pr dc) _ hcd hokD
     iframe; iframe #
-  icases HD with (⟨%herrD, Hwf, %dd, ⟨%hdd, Ho, Hwo⟩, HslD⟩ | ⟨%herrD, %dd, ⟨%hdd, Ho, Hwo⟩⟩)
+  icases HD with (⟨%herrD, Hwf, %dd, ⟨%hdd, Ho, Hwo⟩, HslD⟩ | ⟨%herrD, -, %dd, ⟨%hdd, Ho, Hwo⟩⟩)
   rotate_left
   · -- the drop failed: the handle is dropped, the read fails
     cases errD with

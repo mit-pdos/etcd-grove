@@ -241,7 +241,7 @@ theorem openWALFromSnapshot.wp_proof
       (fun o => iprop(⌜o = some d0⌝ ∗ WalFs.walDirIsI a.dir i (fo (some d0)))) i hia hnm hca hpf)
     $$ [Hpath Hres Hcp Htok Hau] as %w %err ⟨Hpath, Hres, %o, ⟨%ho, Hdisk⟩, Ho⟩
   · iframe; iframe #
-  icases Ho with (⟨%hne, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
+  icases Ho with (⟨%hne, #Hrd1, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
   · -- `Open` failed: `Fatal`
     obtain ⟨ti, rfl⟩ : ∃ ti, err = GoInterface.ok ti := by
       cases err with
@@ -295,7 +295,7 @@ theorem openWALFromSnapshot.wp_proof
   · iframe; iframe #
   -- (F12 (D1)) at `hard` only the error arm: `Fatal` below, or `Repair` (at `false`) and the next `ReadAll`'s failure
   ihave Hr := ite_hard_or hr _ _ $$ Hr
-  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%hhf, %heq2, %hpt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, #Hn2, Hsy,
+  icases Hr with (⟨%hne2, Hfail, #Hterm, #Hrd2⟩ | ⟨%hhf, %heq2, %hpt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, #Hn2, Hsy,
     Hlen, Hpurge⟩)
   · -- `ReadAll` failed: `Close`, then `Repair` once
     obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
@@ -428,7 +428,7 @@ theorem openWALFromSnapshot.wp_proof
   wp_apply (hDrop a.R a.jr a.r w a.dir i pd d1.sized
       (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i (fd d1)))) $$ [Hwfd Hau] as %err3 Hdr
   · iframe; iframe #
-  icases Hdr with (⟨%he3, Hwfi, %d3, ⟨%hd3, Hdisk⟩, Hlb⟩ | ⟨%hne3, -⟩)
+  icases Hdr with (⟨%he3, Hwfi, %d3, ⟨%hd3, Hdisk⟩, Hlb⟩ | ⟨%hne3, #Hrd3, -⟩)
   rotate_left
   · -- the drop record failed: `Fatal`
     obtain ⟨ti, rfl⟩ : ∃ ti, err3 = GoInterface.ok ti := by

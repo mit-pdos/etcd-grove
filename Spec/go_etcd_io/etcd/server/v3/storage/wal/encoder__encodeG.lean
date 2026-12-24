@@ -49,7 +49,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specG : Prop :=
               ys ++ pend' = pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗
               W (out ++ ys)) ∨
            (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-              a ++ b <+: pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗
+              a ++ b <+: pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗ errReadable err ∗
               B (out ++ a) b)) }}
 
 /-- `specG` over a writer called only with bytes (`io.writerStreamPNE`, unit `noioerr`). -/
@@ -70,7 +70,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE : Prop :=
               ys ++ pend' = pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗
               W (out ++ ys)) ∨
            (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-              a ++ b <+: pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗
+              a ++ b <+: pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)⌝ ∗ errReadable err ∗
               B (out ++ a) b)) }}
 
 /-- `w.saveCrc(prevCrc)` (S/wal.go:1164-1166), for `cut` and `Create` (whose encoders write files
@@ -93,7 +93,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.spec : Prop :=
               ys ++ pend' = pend ++ frame (walRecEnc ⟨crcType, hash.crc32.crc32c c [], []⟩)⌝ ∗
               W (out ++ ys)) ∨
            (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-              a ++ b <+: pend ++ frame (walRecEnc ⟨crcType, hash.crc32.crc32c c [], []⟩)⌝ ∗
+              a ++ b <+: pend ++ frame (walRecEnc ⟨crcType, hash.crc32.crc32c c [], []⟩)⌝ ∗ errReadable err ∗
               B (out ++ a) b)) }}
 
 /-- `spec` over a writer called only with bytes (`io.writerStreamPNE`, unit `noioerr`). -/
@@ -114,7 +114,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.specNE : Prop :=
               ys ++ pend' = pend ++ frame (walRecEnc ⟨crcType, hash.crc32.crc32c c [], []⟩)⌝ ∗
               W (out ++ ys)) ∨
            (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-              a ++ b <+: pend ++ frame (walRecEnc ⟨crcType, hash.crc32.crc32c c [], []⟩)⌝ ∗
+              a ++ b <+: pend ++ frame (walRecEnc ⟨crcType, hash.crc32.crc32c c [], []⟩)⌝ ∗ errReadable err ∗
               B (out ++ a) b)) }}
 
 end spec

@@ -47,19 +47,19 @@ theorem bootstrapSnapDirClean.touch_holdsP
       (hG := hG))
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
-    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specErr errReadable (GF := GF) (hG := hG))
+    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRootErr errReadable (GF := GF) (hG := hG))
     (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG))
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
-    (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
+    (wp_Close : os.File.Close.specErr errReadable (GF := GF) (hG := hG))
     (lg : Loc) (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
     (Hd : IProp GF) (hHd : Hd ⊣⊢ ∃ J h, P J h ∗ snapTouchOwn h) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         backend.onFs Fs.osAboveInv ∗
         iprop(Hd ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #sd))
-    {{ (err : GoInterface), RET #err;
+    {{ (err : GoInterface), RET #err; errReadableOrNil err ∗
         iprop(Hd ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }} := by
   rw [backend.onFs_eq]
   wp_start_folded as ⟨#Hlg, #Hab, Hpre, %hlen⟩
@@ -67,7 +67,7 @@ theorem bootstrapSnapDirClean.touch_holdsP
   ihave Hto := snapTouchOwn_to h $$ Hto
   wp_apply (fileutil.TouchDirAll.wp_proofGen wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn
       hSync hSyncAbove hStatAbove lg sd J iprop(P J h ∗ touchOwn h)
-      (fun _ => iprop(∃ hc, P J hc ∗ touchOwn hc))
+      (fun err => iprop(errReadableOrNil err ∗ ∃ hc, P J hc ∗ touchOwn hc))
       (fileutil.IsDirWriteable.wp_proofSnapPin wp_Join wp_Abs wp_Close sd N P hP J h hlen))
     $$ [Hpin Hto] as %err Hpost
   · isplitl []
@@ -90,7 +90,17 @@ theorem bootstrapSnapDirClean.touch_holdsP
     isplitl [Hpin]
     · iexact Hpin
     iexact Hto
+  ihave ⟨#Hrd, Hpost⟩ : iprop(errReadableOrNil err ∗ (P J h ∗ touchOwn h ∨ ∃ hc, P J hc ∗ touchOwn hc)) $$ [Hpost]
+  · icases Hpost with (⟨#Hrd, Hpost⟩ | ⟨#Hrd, Hpost⟩)
+    · isplitr
+      · iexact Hrd
+      ileft; iexact Hpost
+    · isplitr
+      · iexact Hrd
+      iright; iexact Hpost
   iapply HΦ
+  isplitr
+  · iexact Hrd
   isplitl
   · icases Hpost with (⟨Hpin, Hto⟩ | ⟨%hc, Hpin, Hto⟩)
     · ihave Hto := snapTouchOwn_of h $$ Hto
@@ -112,18 +122,18 @@ theorem bootstrapSnapDirClean.touch_holds
       (hG := hG))
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
-    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specErr errReadable (GF := GF) (hG := hG))
+    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRootErr errReadable (GF := GF) (hG := hG))
     (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG))
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
-    (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
+    (wp_Close : os.File.Close.specErr errReadable (GF := GF) (hG := hG))
     (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
         backend.onFs Fs.osAboveInv ∗
         iprop(snapDirPre sd γd img Rm C ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #sd))
-    {{ (err : GoInterface), RET #err;
+    {{ (err : GoInterface), RET #err; errReadableOrNil err ∗
         iprop(snapDirPre sd γd img Rm C ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }} :=
   bootstrapSnapDirClean.touch_holdsP wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn hSync
     hSyncAbove hStatAbove wp_Join wp_Abs wp_Close lg sd snapDirN (snapPin sd γd img Rm C) (snapPin_openLaw sd γd img Rm)

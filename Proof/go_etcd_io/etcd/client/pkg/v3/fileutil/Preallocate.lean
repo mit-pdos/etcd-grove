@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/Preallocate.lean`.
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed
@@ -36,6 +37,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proof
     wp_auto
     iapply HΦ
     iframe Hf Ho Hfd
+    isplitl []
+    · iapply errReadableOrNil_nil
     cases ext
     · simp only [preallocPost, Bool.false_eq_true, ↓reduceIte]
       iexact Hm
@@ -53,18 +56,18 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.wp_proof
   wp_auto
   cases ext
   · wp_auto
-    wp_apply wp_fixed f fd name dqf dq d sz hwr hpos $$ [Hf Hfd] as %err ⟨Hf, Hfd⟩
+    wp_apply wp_fixed f fd name dqf dq d sz hwr hpos $$ [Hf Hfd] as %err ⟨Hf, Hfd, #Hrd⟩
     · iframe; isplitl [] <;> iassumption
     iapply HΦ
-    iframe
+    iframe; iframe Hrd
     simp only [preallocPost, Bool.false_eq_true, ↓reduceIte]
     iexact Hm
   · wp_auto
     wp_apply wp_ext f fd name dqf dq d m o sz hfd hwr hmaps ho0 ho1 hpos hsz1 (hle rfl)
-      $$ [Hf Ho Hfd Hm] as %err ⟨Hf, Ho, Hfd, Hr⟩
+      $$ [Hf Ho Hfd Hm] as %err ⟨Hf, Ho, Hfd, #Hrd, Hr⟩
     · iframe; isplitl [] <;> iassumption
     iapply HΦ
-    iframe Hf Ho Hfd
+    iframe Hf Ho Hfd Hrd
     simp only [preallocPost, ↓reduceIte]
     iexact Hr
 

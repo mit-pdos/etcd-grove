@@ -188,8 +188,8 @@ theorem fileutil.RemoveMatchFile.wp_proofSnapPin
       subst hpth
       try wp_auto
       wp_apply os.Remove.wp_proofSnapPin sd v N P hP J hc R (DFrac.own q) qc hvok hvN (Hnd v hvN hvt)
-        $$ [Hp Hperm Hpin] as %rmerr ⟨Hp, Hperm, %hc2, Hpin, #Hlb2, %hrm⟩
-      · iframe; (repeat' isplitl []) <;> iassumption
+        $$ [Hp Hperm Hpin] as %rmerr ⟨-, Hp, Hperm, %hc2, Hpin, #Hlb2, %hrm⟩
+      · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
       ihave Hto := touchOwn_rm hc hc2 v hrm hvt $$ Hto
       have Hnd2 := curNoDir_rm hc hc2 v hrm Hnd
       try wp_auto
@@ -350,12 +350,12 @@ theorem cleanPinSpec_holds
       (hG := hG))
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
-    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specErr errReadable (GF := GF) (hG := hG))
+    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRootErr errReadable (GF := GF) (hG := hG))
     (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG))
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
-    (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
+    (wp_Close : os.File.Close.specErr errReadable (GF := GF) (hG := hG))
     (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
     (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
     (wp_Errorf : fmt.ErrorfStrs.spec (GF := GF) (hG := hG))
@@ -369,10 +369,12 @@ theorem cleanPinSpec_holds
     icases Hd with ⟨%hsd, Hd⟩
     obtain ⟨rfl, hlen⟩ := hsd
     wp_apply (bootstrapSnapDirClean.touch_holdsP wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn hSync hSyncAbove hStatAbove wp_Join wp_Abs wp_Close lg sd N P hP
-        iprop(∃ (J : Ino) (h : NamesH), P J h ∗ snapTouchOwn h) .rfl) $$ [Hd Hab] as %err ⟨Hd, %hl⟩
+        iprop(∃ (J : Ino) (h : NamesH), P J h ∗ snapTouchOwn h) .rfl) $$ [Hd Hab] as %err ⟨#Hrd, Hd, %hl⟩
     · iframe Hab Hd
       (repeat' isplitl []) <;> (first | iassumption | iPkgInit | (ipureintro; exact hlen))
     iapply HΦ
+    isplitr
+    · iexact Hrd
     iunfold pinH
     iframe Hd
     ipureintro; exact ⟨rfl, hl⟩

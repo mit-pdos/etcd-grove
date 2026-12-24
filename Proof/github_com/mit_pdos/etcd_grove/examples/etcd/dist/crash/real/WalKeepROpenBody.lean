@@ -236,7 +236,7 @@ theorem openWALFromSnapshot.wp_proofStoreR
       (snapPairOf (so.map SnapC.model)) qp () hia hnm hca hpf walStoreRN_sub_walAuMask hrow)
     $$ [Hpath Hres Hcp Htok Hw] as %w %err ⟨Hpath, Hres, Hw, %x, %hx, Ho⟩
   · iframe; iframe #
-  icases Ho with (⟨%hne, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
+  icases Ho with (⟨%hne, #Hrd1, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
   · -- `Open` failed: `Fatal`
     obtain ⟨ti, rfl⟩ : ∃ ti, err = GoInterface.ok ti := by
       cases err with
@@ -266,7 +266,7 @@ theorem openWALFromSnapshot.wp_proofStoreR
       (storeFactsR_commitMono md Hs0 false))
     $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, Hr⟩
   · iframe; iframe #
-  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%heq2, %hPt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, -, Hsy,
+  icases Hr with (⟨%hne2, Hfail, #Hterm, #Hrd2⟩ | ⟨%heq2, %hPt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, -, Hsy,
     Hlen, Hpurge⟩)
   · -- `ReadAll` failed: `Close`, then `Repair` once
     obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
@@ -394,7 +394,7 @@ theorem openWALFromSnapshot.wp_proofStoreR
       i Hs0 w pd false true hpd (fun _ => rfl) walStoreRN_sub_walAuMask
       (storeRowsTR_drop a i md Hs0) .rfl) $$ [Hwfd Hw Hbt] as %err3 ⟨⟨Hw, Hpm⟩, Hdr⟩
   · iframe; iframe #
-  icases Hdr with (⟨%he3, Hwfi, %d3, %hd3, Hlb⟩ | %hne3)
+  icases Hdr with (⟨%he3, Hwfi, %d3, %hd3, Hlb⟩ | ⟨%hne3, #Hrd3⟩)
   rotate_left
   · -- the drop record failed: `Fatal`
     obtain ⟨ti, rfl⟩ : ∃ ti, err3 = GoInterface.ok ti := by

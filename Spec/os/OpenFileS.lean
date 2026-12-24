@@ -25,6 +25,7 @@ Rocq counterpart).
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Proof.os.PkgInit
 public import Proof.os.SharedAu
 public import Proof.os.Off
@@ -107,7 +108,7 @@ abbrev os.OpenFile.specCreateS : Prop :=
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
          ⌜err ≠ interface.nil ∧ f = null ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝ ∗
-           fmtErrorOkOrNil err) }}
+           errReadableOrNil err) }}
 
 /-- `specCreateS` with `osAUnc` (`Proof/os/SharedAu.lean`): its opening gets the generation's
 `notCrashed`, so a client can open an invariant with a crash branch (the WAL's `walInv`) at it; it
@@ -128,7 +129,7 @@ abbrev os.OpenFile.specCreateSnc : Prop :=
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
          ⌜err ≠ interface.nil ∧ f = null ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝ ∗
-           fmtErrorOkOrNil err) }}
+           errReadableOrNil err) }}
 
 end spec
 

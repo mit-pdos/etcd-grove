@@ -38,13 +38,13 @@ variable [os.Assumptions]
 theorem fileutil.IsDirWriteable.wp_proofSnapPin
     (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
     (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
-    (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
+    (wp_Close : os.File.Close.specErr errReadable (GF := GF) (hG := hG))
     (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH)
     (hlen : sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
         P J h ∗ touchOwn h }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #sd))
-    {{ (err : GoInterface), RET #err; ∃ hc, P J hc ∗ touchOwn hc }} := by
+    {{ (err : GoInterface), RET #err; errReadableOrNil err ∗ ∃ hc, P J hc ∗ touchOwn hc }} := by
   wp_start as ⟨Hpin, Hto⟩
   wp_auto_lc 1
   iapply (wp_pin_shares _ _ rfl sd N P hP J h) $$ Hlc1 Hpin
@@ -68,12 +68,14 @@ theorem fileutil.IsDirWriteable.wp_proofSnapPin
   (try wp_auto)
   wp_apply os.WriteFile.wp_proofSnapTouch wp_Close sd sl (DFrac.own 1) (W32 384) N P hP J h R (DFrac.own q) qc
       (by decide)
-    $$ [Hp Hperm Hpin Hto Hsl] as %err ⟨-, Hp, Hperm, %hc, Hpin, #Hlbc, Hto, %hok⟩
-  · iframe; (repeat' isplitl []) <;> iassumption
+    $$ [Hp Hperm Hpin Hto Hsl] as %err ⟨#Hrd, Hp, Hperm, %hc, Hpin, #Hlbc, Hto, %hok⟩
+  · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   cases err with
   | ok e =>
     (try wp_auto)
     iapply HΦ
+    isplitr
+    · iexact Hrd
     iexists hc
     iframe
   | nil =>
@@ -81,10 +83,12 @@ theorem fileutil.IsDirWriteable.wp_proofSnapPin
     wp_auto
     wp_apply os.Remove.wp_proofSnapPin sd go!".touch" N P hP J hc R (DFrac.own q) qc touch_nameOk' touch_Nsd
         (fun J' h' => by rw [hi] at h'; cases h') $$ [Hp Hperm Hpin]
-      as %e ⟨Hp, Hperm, %hc2, Hpin, #Hlb2, %hrm⟩
+      as %e ⟨#Hrd2, Hp, Hperm, %hc2, Hpin, #Hlb2, %hrm⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     (try wp_auto)
     iapply HΦ
+    isplitr
+    · iexact Hrd2
     iexists hc2
     isplitl [Hpin]
     · iexact Hpin
