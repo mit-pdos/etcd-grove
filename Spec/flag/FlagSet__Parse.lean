@@ -3,7 +3,7 @@
 (`valueSets`), followed by arguments that are not flags (`rest`, often empty): each value's `Set` ran once, in
 order, no other value was touched, the flags named count as set, `Args` is `rest`, and the error is nil. The
 caller's resources go through a chain `P 0`, `P 1`, ...: a flag may be given twice and two flags may share
-state. (`flag.Parse.each`, `Proof/flag/ParseEach.lean`: the same with one pre and one post per argument.)
+state. (`flag.valueSets_each`, `Proof/flag/ParseEach.lean`: the same with one pre and one post per argument.)
 
 The premise on the arguments is a scope restriction: `-name=value`, `--name value`, `--flag` for a boolean and
 `--` are not covered, nor are the errors.

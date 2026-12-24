@@ -66,6 +66,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --cacher > Proof/k8s_io/apiserver/pkg/storage/cacher/Link.lean
        etc/gen-link.py --k8setcd3 > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/Link.lean
        etc/gen-link.py --flag > Proof/flag/Link.lean
+       etc/gen-link.py --flags > Proof/go_etcd_io/etcd/pkg/v3/flags/Link.lean
        etc/gen-link.py --common > Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Link.lean
        etc/gen-link.py --cluster3 > Proof/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/Link.lean
        etc/gen-link.py --workqueue > Proof/k8s_io/client_go/util/workqueue/Link.lean
@@ -1084,6 +1085,12 @@ LEAN_FIRST["--flag"] = ("link-lean-first-flag.txt", "_root_.Perennial.flag", "_r
 NAMESPACED["--flag"] = "flag"
 EXTRA_IMPORTS["--flag"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.math.bits.Link",
                            "Perennial.Proof.slices.Link", "Proof.time.Duration__String"]
+# etcd's `pkg/v3/flags` (real start-up, 2026-12-24), over `--flag`'s results and zap's logger
+LEAN_FIRST["--flags"] = ("link-lean-first-flags.txt", "go_etcd_io.etcd.pkg.v3.flags", "go_etcd_io.etcd.pkg.v3.flags.Assumptions",
+                         "The proofs of etcd's flag values (`pkg/v3/flags`)", [""])
+NAMESPACED["--flags"] = "flags"
+EXTRA_IMPORTS["--flags"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link", "Proof.flag.Link",
+                            "Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked", "Proof.net.url.Results"]
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")
