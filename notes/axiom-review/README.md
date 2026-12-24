@@ -4,6 +4,11 @@ One report per review by the `axiom` skill (`.claude/skills/axiom/`): the axioms
 verdict, the counterexample (a Go program that panics and a Lean proof that it does not, from the
 axioms) or every attack tried. The verdicts are also in `notes/audit.md`'s table.
 
+To find the axioms a changed definition reaches, and whether each claims or receives it: `etc/polwalk.py DEFINITION...`. It
+lists apart the axioms that reach it inside an invariant or a lock (`±inv`): such an axiom may open the invariant and must
+restore it, so ask that question of it. Signs in reviews before 2026-12-24 come from walks (`PolReach.lean`, `PolVar`) that
+by default gave an invariant's body the invariant's own sign.
+
 | report | axioms | verdict |
 |---|---|---|
 | [txn-reply-owned](txn-reply-owned.md) | `pbTxnResponseT_reg` with what leasing writes in a decoded transaction reply owned (`client.txnRespMsgK`, `client.opRespMsgK`, `client.kvIsO`; #102 item 14) | **holds** (2026-12-24, author's review; Go `examples/axiomcx/respkvown/txnowned_test.go`) while `grpc.EnableTracing` is false, as the fields owned before already need |
