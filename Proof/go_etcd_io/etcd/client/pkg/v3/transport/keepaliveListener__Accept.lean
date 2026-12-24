@@ -84,9 +84,10 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     iframe HO4
     method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
   ipureintro
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · method_set (go.GoType.PointerType transport.keepAliveConn.ty) go!"ConnectionState"
   · method_set (go.GoType.PointerType transport.keepAliveConn.ty) go!"HandshakeContext"
+  · method_set (go.GoType.PointerType transport.keepAliveConn.ty) go!"ReadOnReady"
   · unfold transport.keepAliveConn.ty crypto.tls.Conn.ty
     intro h; cases h
 

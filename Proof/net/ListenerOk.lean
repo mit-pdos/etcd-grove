@@ -28,6 +28,9 @@ Listener:
   close it too.
 * `Addr()` and its `String()` (logs), `Network()`: `lisClosable`, `netAddrOk`.
 * `l.(http2ExternalServerConfig)` (http): fails, since the type has no method `ServeConnFunc` (`lisClosable`).
+* `lis.(syscall.Conn)` (grpc: `channelz.GetSocketOption(lis)`, v1.84.0 `server.go:933`, called whether or not channelz is
+  on; it then calls `Control` on what `SyscallConn` returned): the type has no method `SyscallConn`, or is
+  `*net.TCPListener` (`lisClosable`). A wrapper whose own `SyscallConn` returns `nil, nil` makes the real `Serve` panic.
 * `s.lis[ls] = true`, `delete(s.lis, ls)` (grpc; http's map is keyed by a pointer): the comparison of `l` with
   itself does not panic (`lisClosable`).
 * `Accept`'s error: `err.(net.Error)` and `Temporary()` (http), `err.(interface{ Temporary() bool })` (grpc), `%v`:
@@ -51,6 +54,10 @@ Connection:
   so nothing more can be said of them). cmux's `*MuxConn` and etcd's `timeoutConn` have none of the four;
   etcd's `*keepAliveConn` has all.
 * `connectionStater`, `handshakeContexter`, `*tls.Conn` (http): the assertions fail: not a TLS connection.
+* `ReadOnReady` (grpc's `readyreader.Reader`, v1.84.0 `internal/transport/http_util.go:432`, by default; the interface is
+  internal, but any type can have the method): absent. grpc then reads a `*net.TCPConn` through its `SyscallConn`, any other
+  type by `Read`.
+* `PassServerTransport` (grpc, `server.go:1014`): no type outside grpc has it: its parameter's type is of an internal package.
 -/
 module
 
@@ -189,7 +196,7 @@ def connOptOk (ii : GoInterfaceOk) (cn : Nat) : IProp GF :=
   iprop((⌜methodSet ii.ty !! go!"CloseWrite" = none⌝ ∨ errMethodOk ii go!"CloseWrite" iprop(True)) ∗
     connPromoted ii cn go!"ReadFrom" ∗ connPromoted ii cn go!"WriteTo" ∗ connPromoted ii cn go!"SyscallConn" ∗
     ⌜methodSet ii.ty !! go!"ConnectionState" = none ∧ methodSet ii.ty !! go!"HandshakeContext" = none ∧
-      ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty⌝)
+      methodSet ii.ty !! go!"ReadOnReady" = none ∧ ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty⌝)
 
 instance connOptOk_persistent (ii : GoInterfaceOk) (cn : Nat) : Persistent (connOptOk (GF := GF) ii cn) := by
   unfold connOptOk; infer_instance
@@ -243,7 +250,8 @@ def lisSharedOk (ii : GoInterfaceOk) : IProp GF :=
     (□ ∀ Φ : val → IProp GF, Φ #true -∗
       WP (App (Val (GoInstruction (GoOp GoEquals net.Listener.ty)))
         (Val (PairV #(GoInterface.ok ii) #(GoInterface.ok ii)))) {{ Φ }}) ∗
-    ⌜methodSet ii.ty !! go!"ServeConnFunc" = none⌝)
+    ⌜methodSet ii.ty !! go!"ServeConnFunc" = none ∧
+      (methodSet ii.ty !! go!"SyscallConn" = none ∨ ii.ty = go.GoType.PointerType net.TCPListener.ty)⌝)
 
 instance lisSharedOk_persistent (ii : GoInterfaceOk) : Persistent (lisSharedOk (GF := GF) ii) := by
   unfold lisSharedOk; infer_instance

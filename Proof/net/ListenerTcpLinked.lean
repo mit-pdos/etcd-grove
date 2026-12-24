@@ -470,9 +470,10 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
   isplitr
   · iapply Hprom
   ipureintro
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
   · method_set (go.GoType.PointerType net.TCPConn.ty) go!"ConnectionState"
   · method_set (go.GoType.PointerType net.TCPConn.ty) go!"HandshakeContext"
+  · method_set (go.GoType.PointerType net.TCPConn.ty) go!"ReadOnReady"
   · unfold net.TCPConn.ty crypto.tls.Conn.ty
     intro h; cases h
 
@@ -528,6 +529,7 @@ private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoStri
       wp_auto
       iapply HΦ
     · ipureintro
+      refine ⟨?_, Or.inr rfl⟩
       method_set (go.GoType.PointerType net.TCPListener.ty) go!"ServeConnFunc"
   isplitl
   · unfold lisServe

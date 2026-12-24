@@ -106,7 +106,7 @@ theorem connPromoted_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (m : GoString)
 /-- A connection of a type with none of the optional methods. -/
 theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
     (h : ∀ m ∈ [go!"CloseWrite", go!"ReadFrom", go!"WriteTo", go!"SyscallConn", go!"ConnectionState",
-      go!"HandshakeContext"], methodSet ii.ty !! m = none)
+      go!"HandshakeContext", go!"ReadOnReady"], methodSet ii.ty !! m = none)
     (ht : ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty) :
     ⊢ connOptOk (GF := GF) ii cn := by
   unfold connOptOk connPromoted
@@ -119,7 +119,7 @@ theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
   isplit
   · ileft; ipureintro; exact h _ (by simp)
   ipureintro
-  exact ⟨h _ (by simp), h _ (by simp), ht⟩
+  exact ⟨h _ (by simp), h _ (by simp), h _ (by simp), ht⟩
 
 /-- What the methods a `net.Conn` wrapper always promotes give: all of the contract but `Read`, `Write`, `Close` and the
 optional methods. -/
@@ -143,8 +143,10 @@ theorem connOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' 
   · iapply addrMethodOk_fwd $$ [$F4 $A1]
   · iapply addrMethodOk_fwd $$ [$F5 $A2]
 
-/-- What a listener wrapper that promotes `Close` and `Addr` has, its value comparable. -/
-theorem lisSharedOk_fwd (ii' ii : GoInterfaceOk) (h : methodSet ii'.ty !! go!"ServeConnFunc" = none) :
+/-- What a listener wrapper that promotes `Close` and `Addr` has, its value comparable. (It embeds a `net.Listener`, so it
+does not promote the wrapped value's `SyscallConn`.) -/
+theorem lisSharedOk_fwd (ii' ii : GoInterfaceOk) (h : methodSet ii'.ty !! go!"ServeConnFunc" = none)
+    (h' : methodSet ii'.ty !! go!"SyscallConn" = none) :
     lisSharedOk ii ∗ methodFwd ii' ii go!"Close" ∗ methodFwd ii' ii go!"Addr" ∗
       (□ ∀ Φ : val → IProp GF, Φ #true -∗
         WP (App (Val (GoInstruction (GoOp GoEquals net.Listener.ty)))
@@ -157,7 +159,7 @@ theorem lisSharedOk_fwd (ii' ii : GoInterfaceOk) (h : methodSet ii'.ty !! go!"Se
   · iapply errMethodOk_fwd $$ [$F1 $HC]
   isplit
   · iapply addrMethodOk_fwd $$ [$F2 $HA]
-  · ipureintro; exact h
+  · ipureintro; exact ⟨h, Or.inl h'⟩
 
 /-- `fmt.Errorf("...%w", inner)`'s error (`fmt.ErrorfWraps.spec`'s post) is an error of a listener or a connection: a
 `*fmt.wrapError`, which has neither `Timeout` nor `Temporary` (so http's and grpc's accept loops do not take it for a
