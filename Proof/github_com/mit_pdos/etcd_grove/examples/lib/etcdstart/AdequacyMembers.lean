@@ -56,9 +56,24 @@ theorem progOk_pre [hG : HeapGS .hasLC GF] (R B B' : IProp GF) (init : val) (bod
     (φ : val → Prop) (hB : B ⊢ B') (h : progOk R B' init body φ) : progOk R B init body φ := by
   obtain ⟨getInit, I, Hinit, Hbody⟩ := h
   refine ⟨getInit, I, Hinit, ?_⟩
-  iintro HI Htok HB
+  iintro HI Htok Hover HB
   ihave HB' := hB $$ HB
-  iapply Hbody $$ HI Htok HB'
+  iapply Hbody $$ HI Htok Hover HB'
+
+/-- **`progOk` at a body resource that waits for the start to be over** (`startOver`, which `progOk` gives the body). -/
+theorem progOk_over [hG : HeapGS .hasLC GF] (R B : IProp GF) (init : val) (body : Expr)
+    (φ : val → Prop) (h : progOk R B init body φ) : progOk R iprop(startOver -∗ B) init body φ := by
+  obtain ⟨getInit, I, Hinit, Hbody⟩ := h
+  refine ⟨getInit, I, Hinit, ?_⟩
+  iintro HI Htok #Hover HB
+  ihave HB' := HB $$ Hover
+  iapply Hbody $$ HI Htok Hover HB'
+
+/-- The members' start bundles beside the allocated ghost state, both once the start is over. -/
+theorem sep_wand_left (S P Q : IProp GF) : iprop((S -∗ P) ∗ Q) ⊢ iprop(S -∗ P ∗ Q) := by
+  iintro ⟨HP, HQ⟩ HS
+  iframe HQ
+  iapply HP $$ HS
 
 /-- Reassociation: the start rights and the extensions' start resources. -/
 theorem sep_reassoc5 (P1 P2 P3 P4 P5 : IProp GF) :
@@ -84,11 +99,11 @@ theorem progOk_walAreas [hG : HeapGS .hasLC GF] [go.BasicIntoValInj] (hPre : Abs
     progOk R iprop(B ∗ extsLocalStart (L := hG.goose_localGS) σ.world) init body φ := by
   obtain ⟨getInit, I, Hinit, Hbody⟩ := h
   refine ⟨getInit, I, Hinit, ?_⟩
-  iintro HI Htok ⟨HB, Hl⟩
+  iintro HI Htok Hover ⟨HB, Hl⟩
   imod etcdNetFs_start σ hfs $$ Hl with ⟨#Hinv, -, Ht⟩
   iapply wp_walAreas hPre etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM _ hfs Ds hDs hW hF ⟨hrb⟩ body hbody _ $$ Hinv Ht
   iintro Hw
-  iapply Hbody $$ HI Htok [HB Hw]
+  iapply Hbody $$ HI Htok Hover [HB Hw]
   iframe
 
 /-- (wal-fsfix2) **The members' WAL directories fit** when their names are at most 200 bytes (what
@@ -248,7 +263,8 @@ theorem etcd_adequate_members_below [hPre : GooseGpreS GF] [lctx : GoLocalContex
         (progOk_walAreas (hG := heapWith hG lctx) ⟨hPre.goosePreGAllG⟩ _ _ init body φ hbody σ
           Hinitw.2.1 Ds hDs HWal (by rw [HN]; exact hn) (walDirsFit_of_names ms Ds hD hmsL)
           (progOk_pre (hG := heapWith hG lctx) _ _ _ init body φ
-            (etcdstart.memberStartRes_intro (hG := heapWith hG lctx) ms Bs As Ds hA hD) (Hprog hG HN HT HE)))
+            (etcdstart.memberStartRes_intro (hG := heapWith hG lctx) ms Bs As Ds hA hD)
+            (progOk_over (hG := heapWith hG lctx) _ _ init body φ (Hprog hG HN HT HE))))
 
 /-- **`etcd_adequate_alloc_below`, from the members' start bundles** (hub step 7's L4): as
 `etcd_adequate_members_below`, with ghost state allocated first. -/
@@ -293,8 +309,9 @@ theorem etcd_adequate_alloc_members_below [hPre : GooseGpreS GF] [lctx : GoLocal
           Hinitw.2.1 Ds hDs HWal (by rw [HN]; exact hn) (walDirsFit_of_names ms Ds hD hmsL)
           (progOk_pre (hG := heapWith hG lctx) _ _ _ init body φ
             (sep_swap_right3 _ _ _ |>.trans
-              (sep_mono_left (etcdstart.memberStartRes_intro (hG := heapWith hG lctx) ms Bs As Ds hA hD)))
-            (Hp x)))⟩
+              ((sep_mono_left (etcdstart.memberStartRes_intro (hG := heapWith hG lctx) ms Bs As Ds hA hD)).trans
+                (sep_wand_left _ _ _)))
+            (progOk_over (hG := heapWith hG lctx) _ _ init body φ (Hp x))))⟩
 
 end adequacy
 

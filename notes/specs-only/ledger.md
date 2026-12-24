@@ -96,6 +96,30 @@ One entry per defect, newest first, in this format:
   With auth on, `Txn_CommitOn_dist.spec` still admits a linearizable read-only transaction only, as `Get`'s does.
 - **Left open.** `txnModelIn` (a premise of the same specs): lifted by the entry above.
 - **Decision.** Ours: a strengthened post of proved specs; no axiom's text changes.
+## 2026-12-24: the variables a program sets at its start (`p2-su-own/2026-12-24`)
+
+- **Specs.** `rafthttp.newStreamRoundTripper.spec`, `rafthttp.startStreamWriter.spec`, `rafthttp.streamWriter.run.spec`; the predicates
+  `netHttpOk`, `trFixed`, `rafthttp.isTransporter`, `etcdstart.memberStartRes`, `etcd_dist.noProxyEnv`; the package facts `rafthttpInit`
+  (`ConnReadTimeout`, `ConnWriteTimeout`) and `grpcInit` (`EnableTracing`).
+- **Defect.** The package facts say `ConnReadTimeout ↦□ 5s`, `ConnWriteTimeout ↦□ 5s` and `EnableTracing ↦□ false`. etcd's `main` stores in the
+  three variables after its imports are initialized and before it starts a goroutine, so with those facts its code has no proof.
+- **Evidence.** Read: `server/etcdmain/etcd.go:44` (`grpc.EnableTracing = false`), `server/embed/config.go:631` (the flag's `DurationVar` stores the default
+  5s) and `server/etcdmain/config.go:180` (raises a smaller value to it); `notes/real-startup-plan.md`, section 9 (branch `p2-startup`).
+- **Change, rafthttp.** Its two clauses become `startCell (globalAddr X) 5s` (`Proof/runtime/StartCell.lean`): the holder of the package state may
+  store in the variable, and once the start is over (`startOver`, persistent) it is read-only for good. The three stream specs gain the premise
+  `startOver`. `netHttpOk`, `trFixed` and `isTransporter` carry it, so `Transport.Start`, every `NewServer` variant and `adjustTicks` keep their
+  text. A program has it from `memberStartRes` (one process) or `noProxyEnv` (a member's machine, whose three `Main` specs gain the
+  premise; `proxyEnvSet`'s two posts and `bootRTOk` now name net/http's `http.noProxyEnv`, what `noProxyEnv` said before). The adequacy proofs
+  supply it where they dropped the package state. No top-level statement changes.
+- **Change, grpc.** Its clause becomes `startFlag (globalAddr EnableTracing) false`: the variable holds `false` at every step, and the holder of the
+  package state may store `false` again (`grpcEnableTracing_store`). `startCell` would not do: it lends the variable whole, so a program could store
+  `true`, never return it, and call `ClientConn.Invoke`, whose axiom is false with tracing on (`InvGrpc.lean`) and takes no `startOver`.
+- **Effect on axioms.** No axiom's text changes. An axiom whose statement holds `isPkgInit` of a package that imports grpc or rafthttp assumes a
+  weaker fact than before, so it claims slightly more. For grpc: the variable always holds `false`, but a store of `false` may be in progress. If
+  another goroutine, started before the start is over, is then inside an axiomatized grpc call that reads the variable, Go has a data race on a
+  write of the same value. Nothing in the predicate rules that out (`isPkgInit` is persistent, so any goroutine may hold it), and the axioms now
+  claim those calls are safe there too. etcd's `main` has no such goroutine.
+- **Decision.** the design, by the start-up proof's lead, 2026-12-24; the changed fact under the axioms and the race above are open, for coordinator-E.
 
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 

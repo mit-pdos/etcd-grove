@@ -122,8 +122,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   (try wp_auto)
   -- the ghost state `NewServer` takes, at retention `0`
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
+  icases etcdstart.memberStartRes_over _ _ $$ Hstart with ⟨#Hover, Hstart⟩
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (etcdstart.dir1 peerAddr id)
-      (dirOne_member id _) (by omega) (by omega) (cret := 0)) $$ Hmarsh
+      (dirOne_member id _) (by omega) (by omega) (cret := 0)) $$ Hover Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkr⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by

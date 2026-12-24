@@ -77,7 +77,8 @@ theorem Main.wp_proof
   -- the member's ghost state with auth on, the client's half of the KV state, its view of the
   -- auth history (`ak_alloc`), and the history invariant over the former (`akHist_alloc`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
-  imod (ak_alloc hne id ctxs boot Hbf (by omega) (by omega)) $$ Hmarsh
+  icases etcdstart.memberStartRes_over _ _ $$ Hstart with ⟨#Hover, Hstart⟩
+  imod (ak_alloc hne id ctxs boot Hbf (by omega) (by omega)) $$ Hover Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, %σ₀, %Hal, Hmb, #Hnet, Hetcd, Hview⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hσ₀, hσ₁, hc0, hlog⟩ := Hal
   imod (akHist_alloc ρ.rd.kv σ₀ hσ₀ hσ₁) $$ Hetcd with #Hhist

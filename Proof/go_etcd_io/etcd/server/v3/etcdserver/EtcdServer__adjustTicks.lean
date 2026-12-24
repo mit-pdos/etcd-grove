@@ -69,7 +69,7 @@ theorem EtcdServer.adjustTicks.wp_proof
   icases HtrR with ⟨%tr, %Rd, #Htrf, #Htri, HRd⟩
   ihave #Htri' := Htri
   iunfold rafthttp.isTransporter at Htri'
-  icases Htri' with ⟨%ti, %Hti, -, #HAP⟩
+  icases Htri' with ⟨%ti, %Hti, -, #HAP, #Hover⟩
   subst Hti
   ihave ⟨%sch, #Hsch, #Hstop⟩ := srvGoAttachOk_stopping s γg $$ Hgok
   iunfold srvLoggerOk at HlgOk
@@ -170,6 +170,7 @@ theorem EtcdServer.adjustTicks.wp_proof
       ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Prh
       icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -⟩
+      imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCRT with #HCRTr
       ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
       · iPkgInit
       (try wp_auto)

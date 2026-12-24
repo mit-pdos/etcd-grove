@@ -568,12 +568,14 @@ theorem MainLogger.wp_proofRunB {au wt : Bool}
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
         Addr ∗
-        kvWlIs Γ.kv none ∗ R ∗
+        kvWlIs Γ.kv none ∗
+        -- the program's start is over (2026-12-24)
+        startOver ∗ R ∗
         MainLogger.nsStepB Bt Pl cv lg (d.members.map peerOf) Γ au ReqOK }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by
-  wp_start as ⟨#Hzlg, Htok, #Hcfg, #Hown, Hat, #Hpin, HR, HNS⟩
+  wp_start as ⟨#Hzlg, Htok, #Hcfg, #Hown, Hat, #Hpin, #Hover, HR, HNS⟩
   iunfold configRepr at Hcfg
   icases Hcfg with ⟨%m', %Hm', #Hcl⟩
   obtain ⟨Hm'', Hcv⟩ := Hm'
@@ -596,7 +598,8 @@ theorem MainLogger.wp_proofRunB {au wt : Bool}
   · (try wp_auto)
     iapply HΦ; itrivial
   try simp only [Bool.false_eq_true, ↓reduceIte]
-  icases Hnp with #Hnp
+  icases Hnp with #Hnp0
+  ihave #Hnp := noProxyEnv_intro $$ [$Hnp0 $Hover]
   (try wp_auto)
   -- `!inCluster(c)`: return
   wp_apply (wp_inCluster _ (d.members.map peerOf)) $$ [] as %bc -

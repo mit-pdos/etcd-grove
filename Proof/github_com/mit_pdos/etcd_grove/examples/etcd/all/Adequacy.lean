@@ -180,7 +180,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (2 ^ 60) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
-    iintro #Hinit Htok ⟨Hms, -⟩
+    iintro #Hinit Htok - ⟨Hms, -⟩
     -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts from the interim bootstrap axioms
     -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -232,7 +232,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     haveI : ReceiptBoundLe etcdGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (2 ^ 60) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe etcdGF (n + 1) := ⟨by rw [HN]; omega⟩
-    iintro #Hinit Htok -
+    iintro #Hinit Htok - -
     -- (premises to axioms, 2026-11-27) restartN's and restart1's contracts from the interim bootstrap axioms
     -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []

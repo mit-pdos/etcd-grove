@@ -4,7 +4,7 @@ Package initialization of `google_golang_org.grpc`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; (#81 grpc
+Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start); (#81 grpc
 registry, 2026-12-03) (#81 nc, 2026-12-03) `logger` holds a
 `*componentData` (`Component`'s result), read-only for good; (#81 group C, 2026-12-04)
 `transportFailureCodes` holds its literal's codes (`grpcTransportFailureCodes`) and `errTransportClosing` its
@@ -42,7 +42,7 @@ variables, through `internal`'s invariants (`grpc/internal/Hooks.lean`); it allo
 closures append to (`globalDialOptions`, `globalPerTargetDialOptions`, `globalServerOptions`). (Until 2026-11-19 the cell
 came from the trust-boundary axiom `DefaultBackoffConfig_init`.) No translated code writes
 `EnableTracing`; a program that writes it (etcd's `embed` at log level debug, grpc-proxy `--debug`)
-gets no proof: it would need the cell, which `finish` makes persistent; it runs its translated initializer of `logger`, `grpclog.Component(...)` (phase7-inits batch 2,
+gets no proof: the flag's invariant (`finish`) lets a program store only `false`, before its start is over; it runs its translated initializer of `logger`, `grpclog.Component(...)` (phase7-inits batch 2,
 2026-11-25, until then the trust-boundary axiom `opaqueInitsOk`; `Component`'s proof, through
 `grpclog`'s fact). Since the grpc model's whole package is translated with its
 bodies (grpc-model, 2026-12-02, #81 G0), it also runs the translated initializers of its other

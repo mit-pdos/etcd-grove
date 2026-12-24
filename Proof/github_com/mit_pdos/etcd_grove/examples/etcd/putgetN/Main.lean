@@ -163,6 +163,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
       (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact dirN_host _ ids i h hm)
+      (by have h := congrArg List.length (startOf_peers (members k)); rw [List.length_map, List.length_map] at h; exact h.trans Hmlen)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩

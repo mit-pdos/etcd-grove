@@ -118,6 +118,7 @@ theorem Main.wp_proof
   imod (allocNOn hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore
       (etcd_putgetN.dirN (members k) ids) (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
+      (by have h := congrArg List.length (startOf_peers (members k)); rw [List.length_map, List.length_map] at h; exact h.trans Hmlen)
       (by omega) (by omega))
       $$ Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, #Hnet, Hbs, Hfrs, Hetcd, Hview⟩
