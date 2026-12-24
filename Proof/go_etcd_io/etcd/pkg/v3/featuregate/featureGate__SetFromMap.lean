@@ -65,20 +65,26 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
     {{ (err : GoInterface), RET #err; featuregate.setFromMapPost p mm c K E M dq err }} := by
   unfold featuregate.ownGateAt featuregate.gateMaps featuregate.gateEnv
   wp_start
-  icases Hpre with ⟨⟨#Hmu, ⟨%km, %em, Hkn, #HK, Hen, #HE⟩, Hcl⟩, ⟨%lg, %sm, %S, #Hlg, #Hlgok, #Hsp, #Hsm, %HS⟩, #Hspec, Hmm⟩
-  -- the special map's functions, if `M` has one of its keys
-  ihave %hfns : ⌜featuregate.noSpecials M ∨ S = featuregate.specialFns⌝ $$ []
+  icases Hpre with ⟨⟨#Hmu, ⟨%km, %em, Hkn, #HK, Hen, #HE⟩, Hcl⟩, ⟨%lg, %sm, %S0, #Hlg, #Hlgok, #Hsp, #Hsm0, %HS0⟩, #Hspec, Hmm⟩
+  -- the special map: its functions, if `M` has one of its keys
+  ihave #Hsm1 : iprop(∃ S : GMap GoString GoFunc, sm ↦$□ S ∗
+      ⌜featuregate.specialKeys S ∧ (featuregate.noSpecials M ∨ S = featuregate.specialFns)⌝) $$ []
   · icases Hspec with (%h | #h)
-    · ipureintro; exact Or.inl h
+    · iexists S0
+      isplitl []
+      · iexact Hsm0
+      ipureintro; exact ⟨HS0, Or.inl h⟩
     unfold featuregate.gateSpecials
     icases h with ⟨%sm', #Hsp', #Hsm'⟩
     ihave %he := typedPointsto_agree_wand _ _ _ _ _ $$ Hsp Hsp'
     subst he
-    ihave %hS := ownMap_agree sm _ _ S featuregate.specialFns $$ [Hsm Hsm']
-    · isplitl [Hsm]
-      · iexact Hsm
-      · iexact Hsm'
-    ipureintro; exact Or.inr hS
+    iexists featuregate.specialFns
+    isplitl []
+    · iexact Hsm'
+    ipureintro
+    exact ⟨by unfold featuregate.specialFns; exact featuregate.specialKeys_lit _ _, Or.inr rfl⟩
+  icases Hsm1 with ⟨%S, #Hsm, %HSf⟩
+  obtain ⟨HS, hfns⟩ := HSf
   wp_alloc res as Hres
   wp_apply wp_with_defer as %defer defer
   try wp_auto
