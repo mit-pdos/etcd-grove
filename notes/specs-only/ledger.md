@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: `NewServer`'s error can be read (`p2-su-err/2026-12-24`)
+
+- **Specs.** Variants beside `bootstrap`'s first-start and restart specs and their callees' (`TouchDirAll`, `IsDirWriteable`, `removeBackendDurably`,
+  `wal.Discard`, `bootstrapBackend`, `recoverSnapshot`, `bootstrapCluster`, `bootstrapNewClusterNoWAL`, `bootstrapClusterWithWAL`, `Finalize`,
+  `VerifyBootstrap`, `ValidateMaxLearnerConfig`, `schema.Validate`, `NewRoundTripper`), and beside `NewServer.specFreshK` and the restart's
+  `specRCoreSelRt`/`specRCoreGuarded`. No existing statement changes.
+- **Defect.** On failure these specs say `err ≠ nil` only. etcd's `main` reads the error (`etcdmain/etcd.go:130-155`): `errors.AsType[*DiscoveryError](err)`,
+  `err.Error()`, and `zap.Error(err)` written by `lg.Fatal`. None of the three can be proved to return for an arbitrary non-nil error.
+- **Evidence.** Read. `AsType` (`errors/wrap.go`) walks the error's tree: a type assertion, then the node's `As(any) bool`, `Unwrap() error` or
+  `Unwrap() []error`. zap's `encodeError` (`zapcore/error.go`) calls `Error()`, then `Errors() []error` if the type has it, or formats a `fmt.Formatter`.
+  The table of sources: `notes/real-startup-plan.md` section 8 (branch `p2-startup/2026-12-24`).
+- **Change.** A persistent predicate `errReadable err`: `fmtErrorOk err` (it has `Error() string`, which returns a string, and no `Format`); its type has
+  no `Errors() []error`; and, for every pointer type `*X`, `err` is in a tree at which `errors.AsType[*X]` returns (`errTreeAs`, stated over the
+  methods the walk calls, as `errTreeTerm` is for `errors.Is`). Each variant gives it of a non-nil error, in place of `err ≠ nil` alone. A variant
+  is stated and proved for any predicate `Er` of the error that `errReadable` implies, so that one proof gives both posts: the old statement is the
+  variant with the fact dropped, `Er` being `True`.
+- **Left open.** The error of `rafthttp.NewTimeoutTransport` (through `NewRoundTripper` and `Transport.Start`): its axiom says `err ≠ nil` only and is
+  not touched. The variants that need it take it as one named hypothesis; the old statements do not.
+- **Decision.** approved in this form (variants beside the old specs, that row an explicit hypothesis) by the coordinator, as given in the task from the
+  start-up proof's lead.
+
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 
 - **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
