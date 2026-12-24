@@ -367,3 +367,75 @@ The two builds share the source of the method contracts but their
 imported predicates and package tables can differ. Production still
 needs a single build with the approved HTTP, time and JSON behavior,
 generated initializers and server links, and a fresh trust audit.
+
+## Checking the probe and crash theorem together
+
+Use this check for the complete conditional proof. The earlier split
+checks help isolate failures. From the review checkout on the build VM, run
+
+```bash
+p=notes/axiom-review/probe-worker
+bash "$p/check_joint.sh"
+```
+
+The script builds the member link and initializer, prints a fresh
+`.lake/JointReview.*` directory and checks 251 modules under it. Set
+`JOBS` to control concurrent Lean processes (default 8). To repeat the
+name comparison, pass the earlier `.lake/GuardReview/GuardBase.out` to
+the script as its optional argument. No baseline module is imported.
+
+The production links still call unconditional methods. `joint.py` gives
+each affected module a fresh import name, keeps the definitions and
+helper proofs needed here, and omits unrelated corollaries and superseded
+startup and writer proofs. It imports `ProbeLink` and `ProbeBoot` from
+the review checkout. Both constructors, the running writer, the disk
+laws, and the cluster therefore use the same package table, JSON registry
+and transport predicates. The replay checks these selected paths only.
+It does not build every original caller of a changed method.
+
+In `GuardSafe.lean`, `probeSafe` proves the existing `etcd_robust.spec`
+by applying `guardSafe (guardMethods hAll)`. The premise `hAll` requires
+the literal GET, RoundTrip and time parsing contracts for each process.
+`probeClientList` and `probeMixed` use the same construction. These
+premises are outside the printed axiom lists. The responder still uses
+`probing.NewHandler.implOk`.
+
+### Trust comparison
+
+To compare the proof dependencies, supply the printed directory and a
+built checkout of `244a2f5791a` with the two baseline modules from the
+previous section. The check reads the baseline in a separate Lean process.
+
+```bash
+python3 "$p/joint_audit.py" .lake/JointReview.EXAMPLE /path/to/built-base
+```
+
+The repository's TCB walker counts the scratch modules as project code.
+For each changed deep fingerprint, the script prints the old and new
+values and the common definitions whose own hashes changed and which
+the new axiom depends on.
+
+| Original | Review | Printed axioms | Tracked opaques |
+| --- | --- | ---: | ---: |
+| `etcd_safe` | `probeSafe` | 198 → 197 | 169 → 168 |
+| `etcd_robust_clientList` | `probeClientList` | 160 → 159 | 169 → 168 |
+| `etcd_robust_mixed` | `probeMixed` | 160 → 159 | 169 → 168 |
+
+All three lose only `rafthttp.addPeerToProber.implOk` and the opaque
+`rafthttp.addPeerToProber.impl`. No `sorry` occurs in their proof
+closures. The retained axioms have unchanged shallow fingerprints.
+**34 deep fingerprints change** in each comparison. Grouped by the
+packages of changed definitions reached from the retained axioms, these are
+
+| Changed definitions | Axioms |
+| --- | ---: |
+| HTTP `readWriteCloserBody` and its generated type definitions | 25 |
+| JSON decoder and package assumptions | 3 |
+| Both HTTP and JSON | 1 |
+| HTTP, JSON and probing | 1 |
+| HTTP, JSON, probing and Raft HTTP | 4 |
+
+This is a comparison of the conditional proof against its base. It
+grants no approval for the changed definitions. The production links
+still need the three contracts, reviewed initialization and generated
+code, and a new audit against the landing branch.
