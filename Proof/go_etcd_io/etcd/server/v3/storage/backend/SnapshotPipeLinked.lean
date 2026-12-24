@@ -29,13 +29,13 @@ variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- The reader's share after it has measured the snapshot. -/
 abbrev deposit (sp : Loc) (D : Data) (γ : GName) (T : Nat) : IProp GF :=
-  snapOpenLe sp D γ (1 : Qp).half T
+  snapOpenLe sp D γ (1 : Qp).half T iprop(True)
 
 /-- Resources given to the goroutine calling WriteTo. -/
 def forWriter (sp pw : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Names) : IProp GF :=
   let R := deposit (GF := GF) sp D γ T
   let w : GoInterfaceOk := ⟨go.GoType.PointerType PipeWriter.ty, #pw⟩
-  iprop(measuredShare sp D γ (1 : Qp).half T size ∗
+  iprop(measuredShare sp D γ (1 : Qp).half T size iprop(True) ∗
     io.writerOkLeIf w size (writer π R) (broken π R) http.errStrOk
       (fun bs => bs.length = size → image D T bs) ∗
     writer π R false [] ∗ □ (ready π R -∗ io.rcCloseOk (GoInterface.ok w)))
@@ -44,7 +44,7 @@ def forWriter (sp pw : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Names) 
 def forReader (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Names) : IProp GF :=
   let R := deposit (GF := GF) sp D γ T
   let r : GoInterfaceOk := ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-  iprop(measuredShare sp D γ (1 : Qp).half T size ∗
+  iprop(measuredShare sp D γ (1 : Qp).half T size iprop(True) ∗
     io.readerStream r (reader π R size (image D T)) (fun _ => readLeaf) ∗
     (R ={⊤}=∗ reader π R size (image D T) [] ∗ io.rcCloseOk (GoInterface.ok r)))
 
@@ -63,7 +63,7 @@ theorem reader_aligned (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π 
 /-- Connect the measured shares to the concrete ends of the newly allocated pipe. -/
 theorem wp_measured (sp : Loc) (D : Data) (γ : GName) (T size : Nat) (hs : 0 < size) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗
-        measuredShare sp D γ (1 : Qp).half T size ∗ measuredShare sp D γ (1 : Qp).half T size }}
+        measuredShare sp D γ (1 : Qp).half T size iprop(True) ∗ measuredShare sp D γ (1 : Qp).half T size iprop(True) }}
       (App (Val (@! _root_.Perennial.io.Pipe)) (Val #()))
     {{ (pr pw : Loc), RET (PairV #pr #pw);
       ∃ π, forWriter sp pw D γ T size π ∗ forReader sp pr D γ T size π }} := by
@@ -88,13 +88,13 @@ theorem wp_measured (sp : Loc) (D : Data) (γ : GName) (T size : Nat) (hs : 0 < 
 /-- Prepare both goroutines directly from the open snapshot, keeping the
 transaction bound and its receipt with the caller. -/
 theorem wp_pipe (sp : Loc) (D : Data) (γ : GName) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ snapOpenQ sp D γ 1 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ snapOpenQ sp D γ 1 iprop(True) }}
       (App (Val (@! _root_.Perennial.io.Pipe)) (Val #()))
     {{ (pr pw : Loc), RET (PairV #pr #pw);
       ∃ (T size : Nat) (π : Names), ⧖ T ∗ ⌜0 < size ∧ size ≤ bbolt.boltMaxMapSize⌝ ∗
         forWriter sp pw D γ T size π ∗ forReader sp pr D γ T size π }} := by
   iintro %Φ ⟨#Hio, Hs⟩ HΦ
-  icases snapOpenQ_measure sp D γ 1 $$ Hs with ⟨%T, %size, #HT, %hs, Hw, Hr⟩
+  icases snapOpenQ_measure sp D γ 1 iprop(True) $$ Hs with ⟨%T, %size, #HT, %hs, Hw, Hr⟩
   wp_apply wp_measured sp D γ T size hs.1 $$ [$Hio $Hw $Hr] as %pr %pw ⟨%π, Hw, Hr⟩
   iapply HΦ
   iexists T, size, π
@@ -139,7 +139,7 @@ theorem wp_Size (sp pr : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Names
   iunfold forReader at Hr
   icases Hr with ⟨Hm, #Hstream, Hdep⟩
   iapply wp_fupd
-  wp_apply snapshot.wp_SizeExact sp D γ (1 : Qp).half T size $$ [$Hbe $Hm] as %n ⟨Hs, %hn⟩
+  wp_apply snapshot.Size.wp_proofExact bbolt.Tx.wp_SizeExact iprop(True) sp D γ (1 : Qp).half T size $$ [$Hbe $Hm] as %n ⟨Hs, %hn⟩
   imod Hdep $$ Hs with ⟨Hr0, #Hrc⟩
   imodintro
   iapply HΦ
@@ -153,13 +153,13 @@ theorem wp_WriteTo (sp pw : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Na
       (App (Val (sp @!! go.GoType.PointerType snapshot.ty @!! go!"WriteTo"))
         (Val #(interface.mkOk (go.GoType.PointerType PipeWriter.ty) #pw)))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      snapOpenQ sp D γ 1 ∗ io.rcCloseOk (interface.mkOk (go.GoType.PointerType PipeWriter.ty) #pw) ∗
+      snapOpenQ sp D γ 1 iprop(True) ∗ io.rcCloseOk (interface.mkOk (go.GoType.PointerType PipeWriter.ty) #pw) ∗
       http.errStrOk err }} := by
   iintro %Φ ⟨#Hbe, Hw⟩ HΦ
   iunfold forWriter at Hw
   icases Hw with ⟨Hm, #Hwok, Hw0, #Hwc⟩
   let R := deposit (GF := GF) sp D γ T
-  wp_apply snapshot.wp_WriteToExact sp D γ (1 : Qp).half T size _
+  wp_apply snapshot.WriteTo.wp_proofExact bbolt.Tx.wp_WriteToExact iprop(True) sp D γ (1 : Qp).half T size _
       (writer π R) (broken π R) (io.writerPlain_pipeWriter #pw)
       $$ [$Hbe $Hm $Hwok $Hw0] as %n %err ⟨Hs, Hret⟩
   ihave Hpost : iprop(http.errStrOk err ∗ ((∃ bs, writer π R true bs) ∨
@@ -176,10 +176,10 @@ theorem wp_WriteTo (sp pw : Loc) (D : Data) (γ : GName) (T size : Nat) (π : Na
   icases Hpost with ⟨#He, Hret⟩
   icases returned π R $$ Hret with ⟨Hr, #Hi, -, -⟩
   ihave #Hclose := Hwc $$ Hi
-  ihave Hw := snapOpenLe_snapOpenQ sp D γ _ T $$ Hs
-  ihave Hr := snapOpenLe_snapOpenQ sp D γ _ T $$ Hr
+  ihave Hw := snapOpenLe_snapOpenQ sp D γ _ T iprop(True) $$ Hs
+  ihave Hr := snapOpenLe_snapOpenQ sp D γ _ T iprop(True) $$ Hr
   iapply HΦ
   iframe Hclose He
-  iapply (snapOpenQ_half sp D γ 1).2 $$ [$Hw $Hr]
+  iapply (snapOpenQ_half sp D γ 1 iprop(True)).2 $$ [$Hw $Hr]
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

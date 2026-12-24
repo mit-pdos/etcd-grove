@@ -167,21 +167,25 @@ abbrev snapN : Namespace := bN.@"snap"
 see the file header): its fields, its channels `stopc` (`Close` closes it, the goroutine waits for
 it) and `donec` (the goroutine closes it, `Close` waits for it), broadcasting nothing, and the
 invariant keeping `stopc`'s close right until `Close`, which leaves the whole of `γ` in its place
-(so a second `Close` would find none: it has no whole of `γ`). -/
-def snapAt (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames) : IProp GF :=
+(so a second `Close` would find none: it has no whole of `γ`). The caller chooses the resource `F` to recover with level 0
+when the transaction closes. Existing callers deposit every higher level.
+The gRPC handler keeps those levels outside the transaction. -/
+def snapAt (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames)
+    (F : IProp GF := threadTokFrom 1) : IProp GF :=
   iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames),
     structFieldRef snapshot go!"Tx" sp ↦□ tx ∗ structFieldRef snapshot go!"stopc" sp ↦□ sc ∗
     structFieldRef snapshot go!"donec" sp ↦□ dc ∗
     ownBroadcastChan sc γsc iprop(True) .Unknown ∗ ownBroadcastChan dc γdc iprop(True) .Unknown ∗
-    inv snapN iprop((ownBroadcastChan sc γsc iprop(True) .Pending ∗ rdRest γd) ∨ ghostVar γ 1 (tx, γd)))
+    inv snapN iprop((ownBroadcastChan sc γsc iprop(True) .Pending ∗ (F ∗ ⌜γd.lvl = 0⌝)) ∨ ghostVar γ 1 (tx, γd)))
 
-instance snapAt_persistent (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames) :
-    Persistent (snapAt (GF := GF) sp γ tx γd) := by
+instance snapAt_persistent (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames) (F : IProp GF) :
+    Persistent (snapAt (GF := GF) sp γ tx γd F) := by
   unfold snapAt; infer_instance
 
 /-- **A share `q` of the snapshot `sp` open over `D`** (see the file header). -/
-def snapOpenQ (sp : Loc) (D : Data) (γ : GName) (q : Qp) : IProp GF :=
-  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd ∗ ghostVar γ q (tx, γd) ∗
+def snapOpenQ (sp : Loc) (D : Data) (γ : GName) (q : Qp)
+    (F : IProp GF := threadTokFrom 1) : IProp GF :=
+  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd F ∗ ghostVar γ q (tx, γd) ∗
     txLive tx γd q (bbolt.TxView.ro D))
 
 /-- **The snapshot `sp` is open over bbolt's committed data `D`** (exclusive; see the file
@@ -195,8 +199,9 @@ theorem txLive_split_half (tx : Loc) (γd : DBNames) (q : Qp) (T : bbolt.TxView)
   exact (txLive_fractional tx γd T).fractional _ _
 
 /-- A share of an open snapshot as two halves, both ways. -/
-theorem snapOpenQ_half (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
-    snapOpenQ (GF := GF) sp D γ q ⊣⊢ snapOpenQ sp D γ q.half ∗ snapOpenQ sp D γ q.half := by
+theorem snapOpenQ_half (sp : Loc) (D : Data) (γ : GName) (q : Qp)
+    (F : IProp GF := threadTokFrom 1) :
+    snapOpenQ (GF := GF) sp D γ q F ⊣⊢ snapOpenQ sp D γ q.half F ∗ snapOpenQ sp D γ q.half F := by
   unfold snapOpenQ
   constructor
   · iintro ⟨%tx, %γd, #Ha, Hg, Hl⟩
@@ -227,14 +232,16 @@ instance onFs_boltTxLe_persistent (tx : Loc) (γd : DBNames) (T : Nat) :
 (#88, the fix of `SaveDBFrom`'s receipt): `snapOpenQ` with bbolt's `boltTxLe` of its transaction. What
 `snapshot.WriteTo` takes, to bound the txid of the bytes it writes by `T` (`boltImageLe`), a bound
 named, with its receipt, before the write (`snapOpenQ_le`). -/
-def snapOpenLe (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat) : IProp GF :=
-  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd ∗ ghostVar γ q (tx, γd) ∗
+def snapOpenLe (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat)
+    (F : IProp GF := threadTokFrom 1) : IProp GF :=
+  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd F ∗ ghostVar γ q (tx, γd) ∗
     txLive tx γd q (bbolt.TxView.ro D) ∗ onFs (bbolt.boltTxLe tx γd T))
 
 /-- **An open snapshot names a bound of its transaction's txid, with its receipt** (#88; bbolt's
 `boltTx_le`). -/
-theorem snapOpenQ_le (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
-    snapOpenQ (GF := GF) sp D γ q ⊢ ∃ T : Nat, ⧖ T ∗ snapOpenLe sp D γ q T := by
+theorem snapOpenQ_le (sp : Loc) (D : Data) (γ : GName) (q : Qp)
+    (F : IProp GF := threadTokFrom 1) :
+    snapOpenQ (GF := GF) sp D γ q F ⊢ ∃ T : Nat, ⧖ T ∗ snapOpenLe sp D γ q T F := by
   unfold snapOpenQ snapOpenLe
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [txLive, onFs_none hfs]
@@ -249,8 +256,9 @@ theorem snapOpenQ_le (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
     iframe Ha Hg Hl Hle
 
 /-- `snapOpenLe` is `snapOpenQ` with more. -/
-theorem snapOpenLe_snapOpenQ (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat) :
-    snapOpenLe (GF := GF) sp D γ q T ⊢ snapOpenQ sp D γ q := by
+theorem snapOpenLe_snapOpenQ (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat)
+    (F : IProp GF := threadTokFrom 1) :
+    snapOpenLe (GF := GF) sp D γ q T F ⊢ snapOpenQ sp D γ q F := by
   unfold snapOpenQ snapOpenLe
   iintro ⟨%tx, %γd, #Ha, Hg, Hl, -⟩
   iexists tx, γd

@@ -39,6 +39,13 @@ instance fkRd_timeless_glue (γ : BNames) (P : BParams) (rv : RView) :
     Timeless (fkRd (GF := GF) γ P rv) := by
   unfold fkRd fkRdF fkVR; infer_instance
 
+private theorem splitReaderFrame (F : IProp GF) (nm : DBNames) (hl : nm.lvl = 0) :
+    levelTok 0 ∗ F ⊢ levelTok nm.lvl ∗ (F ∗ ⌜nm.lvl = 0⌝) := by
+  rw [hl]
+  iintro ⟨Htok, HF⟩
+  iframe Htok HF
+  try (ipureintro; rfl)
+
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `DB.Begin(false)` outside the batch lock, in the backend's vocabulary, at `theFs`: the
 read update is fired from the commit invariant's half of the committed data `D` (the backend open, so
@@ -47,17 +54,17 @@ and the invariant's reader lower bound of the compaction keys' flag at `D` read.
 reader holds a share of the current generation (`genCurAt`, its share of `b.mu`'s guard), at the database
 `db` it read from `b.db`: its share agrees with the commit invariant's, so bbolt's update is at the current
 generation's names `nm`, which the transaction is at. -/
-theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+theorem bbolt.beginGlue_DBBeginWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ genCurAt γ.db qg db ∗ threadTok ∗ (cmtInv γ P W Pk ∗ inoInvP γ.db) ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ genCurAt γ.db qg db ∗ (levelTok 0 ∗ F) ∗ (cmtInv γ P W Pk ∗ inoInvP γ.db) ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
-        txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
+        txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
   intro db γ P W Pk path qo qg i n R Q hns hl0
@@ -155,7 +162,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
     have h' := h false db gd.names false (fun p => iprop(genCur γ.db qg (some gd) ∗ bOpen γ qo ∗ R ∗
       fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false false false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
-    icases rdRest_split gd.names hlg $$ Htok with ⟨Htok, Hrr⟩
+    icases splitReaderFrame F gd.names hlg $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
     icases Hr with (⟨%He, #Htxdb, %D, Htx, %ν, ⟨Hgc, Hq⟩, -⟩ | ⟨%He, -, -⟩)
     · iapply HΦ
@@ -176,20 +183,20 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1, 2026-11-28) **`snapGlue_DBBegin` in crash mode**: the record lends its half at its version, of which a
 quarter is given to bbolt's read update (unversioned) and a quarter kept, whose agreement recovers the version when
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
-theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+theorem bbolt.beginGlue_DBBeginKWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ genCurAt γ.db qg db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗
+  {{ genCurAt γ.db qg db ∗ (levelTok 0 ∗ F) ∗ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗
       regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
-        txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
+        txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
   intro db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0
@@ -324,7 +331,7 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
     have h' := h true db gd.names false (fun p => iprop(genCur γ.db qg (some gd) ∗ bOpen γ qo ∗ R ∗
       fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q p.1⌝ ∗ B p.1)) 1 false false false
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
-    icases rdRest_split gd.names hlg $$ Htok with ⟨Htok, Hrr⟩
+    icases splitReaderFrame F gd.names hlg $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok Hau] as %tx %err Hr
     · iintro Hnc
       iapply bbolt.readAU_of_unversioned gd.names (fun D => iprop(notCrashed ∗ genCur γ.db qg (some gd) ∗
@@ -348,6 +355,73 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1) **`snapGlue_DBBegin` in the backend's mode**. -/
+theorem bbolt.beginGlue_DBBeginMWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
+  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (path : GoString) (qo qg : Qp) (i n : Nat)
+    (R : IProp GF) (Q : ObsQ),
+  γ.db.ns = dbNs path → γ.db.lvl = 0 →
+  {{ genCurAt γ.db qg db ∗ (levelTok 0 ∗ F) ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+      cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
+    (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
+  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
+        txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
+        bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
+      ⌜err ≠ GoInterface.nil⌝ }} := by
+  cases md with
+  | plain => simp only [cmtInvMH]; exact fun db γ P W Pk _ _ => bbolt.beginGlue_DBBeginWith F h B db γ P W Pk
+  | crash i0 KB IC Out gic gout γt gq _ _ => simp only [cmtInvMH]; exact bbolt.beginGlue_DBBeginKWith F h B KB IC Out gic gout γt Hk
+
+/- Specializing the frame to the remaining levels recovers the whole-thread APIs. -/
+open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
+theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) :
+  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo qg : Qp) (i n : Nat)
+    (R : IProp GF) (Q : ObsQ),
+  γ.db.ns = dbNs path → γ.db.lvl = 0 →
+  {{ genCurAt γ.db qg db ∗ threadTok ∗ (cmtInv γ P W Pk ∗ inoInvP γ.db) ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+      cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
+    (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
+  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
+        txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
+        bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
+      ⌜err ≠ GoInterface.nil⌝ }} := by
+  intro db γ P W Pk path qo qg i n R Q hns hl0
+  unfold rdRest
+  iintro %Φ ⟨Hg, Htok, Hrest⟩ HΦ
+  iapply (bbolt.beginGlue_DBBeginWith (threadTokFrom 1) h B
+    db γ P W Pk path qo qg i n R Q hns hl0) $$ [Hg Htok Hrest] HΦ
+  iframe Hg Hrest
+  iapply threadTok_level0.1 $$ Htok
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
+theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (Hk : Data → IProp GF) :
+  ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (path : GoString) (qo qg : Qp) (i n : Nat)
+    (R : IProp GF) (Q : ObsQ),
+  γ.db.ns = dbNs path → γ.db.lvl = 0 →
+  {{ genCurAt γ.db qg db ∗ threadTok ∗ cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗
+      regTok γ P i n R Q ∗
+      cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 ∗ □ (∀ D : backend.Data, |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> B D) }}
+    (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
+  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
+        txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
+        bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
+      ⌜err ≠ GoInterface.nil⌝ }} := by
+  intro db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0
+  unfold rdRest
+  iintro %Φ ⟨Hg, Htok, Hrest⟩ HΦ
+  iapply (bbolt.beginGlue_DBBeginKWith (threadTokFrom 1) h B KB IC Out gic gout γt Hk
+    db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0) $$ [Hg Htok Hrest] HΦ
+  iframe Hg Hrest
+  iapply threadTok_level0.1 $$ Htok
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 theorem bbolt.beginGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
@@ -362,9 +436,13 @@ theorem bbolt.beginGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
-  cases md with
-  | plain => simp only [cmtInvMH]; exact fun db γ P W Pk _ _ => bbolt.beginGlue_DBBegin h B db γ P W Pk
-  | crash i0 KB IC Out gic gout γt gq _ _ => simp only [cmtInvMH]; exact bbolt.beginGlue_DBBeginK h B KB IC Out gic gout γt Hk
+  intro db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0
+  unfold rdRest
+  iintro %Φ ⟨Hg, Htok, Hrest⟩ HΦ
+  iapply (bbolt.beginGlue_DBBeginMWith (threadTokFrom 1) h B md Hk
+    db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0) $$ [Hg Htok Hrest] HΦ
+  iframe Hg Hrest
+  iapply threadTok_level0.1 $$ Htok
 
 end proof
 

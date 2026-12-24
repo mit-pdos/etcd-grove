@@ -212,7 +212,8 @@ theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream [HasExt reflectExt]
        srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] }}
       (App (App (Val (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"Snapshot"))
         (Val #r)) (Val #st))
-    {{ (err : GoInterface), RET #err; srvErrOk err ∗ S ∗ (⌜err ≠ GoInterface.nil⌝ ∨ Final sg) }} := by
+    {{ (err : GoInterface), RET #err; srvErrOk err ∗ S ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
+      (⌜err = GoInterface.nil⌝ ∗ Final sg)) }} := by
   wp_start as ⟨#Hams, #Haa, #Hlb, Hservice, #Hborrow, HS, Hpay, #Hmd, #Hstream, Htok⟩
   ihave #Hams' := Hams
   iunfold v3rpc.amsIs at Hams'
@@ -246,7 +247,9 @@ theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream [HasExt reflectExt]
     try wp_auto
     iapply HΦ
     iframe He HS
-    ileft; ipureintro; exact hne
+    ileft; iframe %hne
+    unfold failed
+    ileft; iexact Htok
   | nil =>
     try wp_auto
     iunfold service at Hservice

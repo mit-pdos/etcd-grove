@@ -128,6 +128,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      registrationAt maintenanceAt s E ρ wl c ∗
       grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) c.ics c.sics c.regs c.sregs) := by
   iintro ⟨#Pv3, #Psrv, #Hpin, #Hreq, #Hread, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc,
     Hup, #Hv, #Hdef, #Hfl⟩
@@ -138,14 +139,18 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hreg, #Hold, #Hrange⟩
   · iframe Hrr Hpc Hup; iframe #
   iunfold registrationAt at Hreg
+  ihave #Hall := Hreg
+  ihave Hreg := Hall
   icases Hreg with ⟨%C, %q, %pw, %ql, %pc, %pa, %pm, %il, %im, %iu,
-    ⟨%hA, %hE, %hregs, %hics⟩, #Hil, #Him, #Hiu, #Hm⟩
+    ⟨%hA, %hE, %hregs, %hics⟩, #Hil, #Him, #Hiu, -, #Hm⟩
   imodintro
   iexists c, svcs
   iframe Hnew Hlis
   isplitr
   · ipureintro; exact Hnd
   ihave #Hrange := Hrange $$ %fl Hfl
+  isplitr
+  · iunfold registrationAt; iexact Hall
   iapply serves_maint_of_both Γ wl mid (hashAnswerOk γ Γ.kv) fl hauth c $$ [$Hold $Hrange]
   rw [hics]
   iapply maintenance_served_at γ Γ.kv ρ hm hc s pm C E wl hprop happly hA hE il im iu
