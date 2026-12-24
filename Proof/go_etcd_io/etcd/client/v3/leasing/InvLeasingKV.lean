@@ -25,6 +25,11 @@ channel whose close announces both. *Not* in it: "every entry's lease is the cur
 false of the code (`get` adds the entry of an acquisition after a session reset may have replaced
 the session, see `notes/STATUS.md`); the entries' facts (`entryFacts`) are the cache's.
 
+**A token per key** (`leasingToks γ K F`): the exclusive right to add to, or change, the cache's
+entries of the keys in `K`, and what they say: `k`'s entry, if there is one, says `F k`. The monitors
+evict without it (hence "if there is one"). Only the keys `γ.keys`, chosen at `NewKV`, have one: a
+caller that shares a key among threads leaves it out, and is promised nothing about it.
+
 **The wait group** (`leasingWgInv`, an invariant): as the cache's (`InvCache.lean`, `cacheWgInv`):
 the counter is the running goroutines, `k` of them with a loan receipt of the reader-slot pool
 deposited (`leasingWgRunning`: `get`'s lease monitors, each holding a slot borrowed for its life,
@@ -41,6 +46,7 @@ transaction can run, `txnOpOf`).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseEval
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseVal
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvSession
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Perennial.Proof.sync
@@ -60,7 +66,8 @@ open Iris Iris.BI go_etcd_io.etcd.client.v3.leasing go_etcd_io.etcd.api.v3
 /-! ## Ghost names -/
 
 /-- The ghost names of a leasing KV: its cache's, the session's readiness, the log of the cache's
-states, and the wait group's. -/
+states, the wait group's, and the keys' tokens (`leasingToks`): `keys`, the keys that have one, is
+chosen by `NewKV`'s caller. -/
 structure LeasingNames where
   lc : LeaseCacheNames
   sess : GName
@@ -72,6 +79,10 @@ structure LeasingNames where
   op : GName
   /-- The pool of the cache's reader slots (`threadPool`; `isLeasingKV`). -/
   rp : GName
+  /-- The tokens' ghost map. -/
+  km : GName
+  /-- The keys that have a token. -/
+  keys : List GoString
 
 /-- The number of goroutines `NewKV` starts on the wait group keeping their own thread token (the
 session monitor and `clearOldRevokes`). -/
@@ -138,22 +149,27 @@ instance sessioncOk_persistent (γ : LeasingNames) (sc : GoChan) :
     Persistent (sessioncOk (GF := GF) γ sc) := by
   unfold sessioncOk; infer_instance
 
+/-- What the key's tokens hold agrees with the cache's state (`KeyOk`), for the keys that have one. -/
+def TokMapOk (γ : LeasingNames) (st : LeaseCacheSt) (m : GMap GoString (Option LeaseVal)) : Prop :=
+  ∀ k v, m !! k = some v → k ∈ γ.keys ∧ KeyOk st k v
+
 /-- The body of `leasingX` for the fields' values: **half** of the `session` and `sessionc` fields
 (`q.half`), the other half being the session monitor's (`sessionMonitor`), which reads `session`
 without the lock (it is the only writer of both fields). -/
 def leasingXBody (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt)
-    (x : Loc × GoChan × List LeaseCacheSt) (q : Qp) : IProp GF :=
+    (x : Loc × GoChan × List LeaseCacheSt × GMap GoString (Option LeaseVal)) (q : Qp) : IProp GF :=
   iprop(structFieldRef leasingKV go!"session" lkv ↦{DFrac.own q.half} x.1 ∗
     structFieldRef leasingKV go!"sessionc" lkv ↦{DFrac.own q.half} x.2.1 ∗
-    monoListAuthOwn γ.log q x.2.2 ∗ ⌜x.2.2.getLast? = some st⌝ ∗
-    monoNatAuthOwn γ.sess q (sessN x.1) ∗ □ sessionOk γ x.1 ∗ □ sessioncOk γ x.2.1)
+    monoListAuthOwn γ.log q x.2.2.1 ∗ ⌜x.2.2.1.getLast? = some st⌝ ∗
+    monoNatAuthOwn γ.sess q (sessN x.1) ∗ □ sessionOk γ x.1 ∗ □ sessioncOk γ x.2.1 ∗
+    ghostMapAuth γ.km q x.2.2.2 ∗ ⌜TokMapOk γ st x.2.2.2⌝)
 
 /-- **The KV's part of the cache's lock invariant** (fraction `q`; see the module docstring). -/
 def leasingX (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q : Qp) : IProp GF :=
-  iprop(∃ x : Loc × GoChan × List LeaseCacheSt, leasingXBody lkv γ st x q)
+  iprop(∃ x : Loc × GoChan × List LeaseCacheSt × GMap GoString (Option LeaseVal), leasingXBody lkv γ st x q)
 
 theorem leasingXBody_fractional (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt)
-    (x : Loc × GoChan × List LeaseCacheSt) :
+    (x : Loc × GoChan × List LeaseCacheSt × GMap GoString (Option LeaseVal)) :
     Fractional (leasingXBody (GF := GF) lkv γ st x) := by
   unfold leasingXBody
   haveI := typedPointsto_half_fractional (GF := GF) (structFieldRef leasingKV go!"session" lkv) x.1
@@ -165,16 +181,36 @@ instance leasingX_fractional (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt)
   unfold leasingX
   exact fractional_exists_agree (leasingXBody lkv γ st) (leasingXBody_fractional lkv γ st)
     (fun x y q1 q2 => by
-      obtain ⟨a, b, c⟩ := x
-      obtain ⟨a', b', c'⟩ := y
+      obtain ⟨a, b, c, d⟩ := x
+      obtain ⟨a', b', c', d'⟩ := y
       unfold leasingXBody
       simp only
-      iintro ⟨⟨H1, H2, H3, -⟩, ⟨H1', H2', H3', -⟩⟩
+      iintro ⟨⟨H1, H2, H3, -, -, -, -, H4, -⟩, ⟨H1', H2', H3', -, -, -, -, H4', -⟩⟩
       icombine H1 H1' gives % ⟨-, h1⟩
       icombine H2 H2' gives % ⟨-, h2⟩
       ihave %h3 := monoListAuthOwn_agree γ.log q1 q2 c c' $$ H3 H3'
+      ihave %h4 := ghostMapAuth_agree γ.km q1 q2 d d' $$ H4 H4'
       ipureintro
-      rw [h3.2])
+      rw [h3.2, h4])
+
+/-- **The tokens of the keys in `K`** (exclusive; see the module docstring): the cache's entry of
+such a key `k`, if there is one, says `F k`, and nobody else adds or changes one. Nothing about a
+key that has no token (not in `γ.keys`). -/
+def leasingToks (γ : LeasingNames) (K : GoString → Bool) (F : GoString → Option LeaseVal) :
+    IProp GF :=
+  iprop([∗list] k ∈ γ.keys, if K k = true then k ↪[γ.km] F k else True)
+
+/-- The caller has the tokens of the keys that the operations `os` write. -/
+def ToksCover (γ : LeasingNames) (K : GoString → Bool) (os : List OpFull) : Prop :=
+  ∀ k ∈ γ.keys, ∀ o ∈ os, opTouches k o → K k = true
+
+/-- **What a commit of the operations `os`, at the header `hm` on the state `s`, leaves in the
+tokens**: each key's entry is gone, or went through the operations; and the guard on each key that
+an operation names held on `s`. -/
+def ToksWrote (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (os : List OpFull)
+    (hm : HdrM) (s : List EtcdKv) (F F' : GoString → Option LeaseVal) : Prop :=
+  ∀ k ∈ γ.keys, K k = true → tokOps hm k os (F k) (F' k) ∧
+    (∀ o ∈ os, opNames k o → keyGuarded pfx k (F k) s)
 
 /-- What a reader of the cache learns of the state it read: it is in the log. -/
 def leasingSeen (γ : LeasingNames) (st : LeaseCacheSt) : IProp GF :=

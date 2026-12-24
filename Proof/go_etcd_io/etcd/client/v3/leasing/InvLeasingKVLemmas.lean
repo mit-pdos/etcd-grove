@@ -36,54 +36,238 @@ theorem leasingX_peek (lkv : Loc) (γ : LeasingNames) :
   iintro !>
   iintro %st %q HX
   unfold leasingX leasingXBody
-  icases HX with ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco⟩
-  ihave #Hlb := monoListLbOwn_get γ.log q x.2.2 $$ Hl
-  have hi : x.2.2[x.2.2.length - 1]? = some st := by
+  icases HX with ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco, Hm, %Hmok⟩
+  ihave #Hlb := monoListLbOwn_get γ.log q x.2.2.1 $$ Hl
+  have hi : x.2.2.1[x.2.2.1.length - 1]? = some st := by
     rw [← List.getLast?_eq_getElem?]; exact Hlast
-  ihave #Hidx := monoListIdxOwn_get (x.2.2.length - 1) st hi $$ Hlb
+  ihave #Hidx := monoListIdxOwn_get (x.2.2.1.length - 1) st hi $$ Hlb
   isplitl
   · iexists x
     iframe
     iframe #
-    ipureintro; exact Hlast
+    ipureintro; exact ⟨Hlast, Hmok⟩
   · imodintro
     unfold leasingSeen
     iexists _
     iexact Hidx
 
-/-- **A step of the cache**: the whole of the KV's part for `st` becomes the part for `st'`, the
-log gaining `st'` after `st`. -/
-theorem leasingX_step (lkv : Loc) (γ : LeasingNames) (st st' : LeaseCacheSt) :
-    leasingX (GF := GF) lkv γ st 1 ==∗ leasingX lkv γ st' 1 ∗ leasingStep γ st st' := by
-  unfold leasingX leasingXBody
-  iintro ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco⟩
+/-- The tokens' values, read against the ghost map's authority. -/
+theorem toksL_lookup (g : GName) (q : Qp) (m : GMap GoString (Option LeaseVal))
+    (K : GoString → Bool) (F : GoString → Option LeaseVal) : ∀ l : List GoString,
+    ghostMapAuth (GF := GF) g q m ∗ ([∗list] k ∈ l, if K k = true then k ↪[g] F k else True) ⊢
+      ⌜∀ k ∈ l, K k = true → m !! k = some (F k)⌝
+  | [] => by iintro -; ipureintro; intro k hk; cases hk
+  | k0 :: l => by
+    iintro ⟨Ha, Hl⟩
+    icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨H0, Hl⟩
+    ihave %h0 : ⌜K k0 = true → m !! k0 = some (F k0)⌝ $$ [Ha H0]
+    · cases hk : K k0
+      · ipureintro; intro h; cases h
+      · simp only [↓reduceIte]
+        ihave %h := ghost_map_lookup $$ Ha H0
+        ipureintro; intro _; exact h
+    ihave %hl := toksL_lookup g q m K F l $$ [$Ha $Hl]
+    ipureintro
+    intro k hk hK
+    rcases List.mem_cons.1 hk with rfl | hk
+    · exact h0 hK
+    · exact hl k hk hK
+
+/-- The tokens updated, all at once. -/
+theorem toksL_update (g : GName) (K : GoString → Bool) (F F' : GoString → Option LeaseVal) :
+    ∀ (l : List GoString) (m : GMap GoString (Option LeaseVal)),
+    ghostMapAuth (GF := GF) g 1 m ∗ ([∗list] k ∈ l, if K k = true then k ↪[g] F k else True) ⊢
+      |==> ∃ m', ghostMapAuth g 1 m' ∗ ([∗list] k ∈ l, if K k = true then k ↪[g] F' k else True) ∗
+        ⌜∀ k, m' !! k = if k ∈ l ∧ K k = true then some (F' k) else m !! k⌝
+  | [], m => by
+    iintro ⟨Ha, Hl⟩
+    imodintro
+    iexists m
+    iframe Ha
+    isplitl [Hl]
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+    ipureintro; intro k; simp
+  | k0 :: l, m => by
+    iintro ⟨Ha, Hl⟩
+    icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨H0, Hl⟩
+    cases hk : K k0
+    · imod toksL_update g K F F' l m $$ [$Ha $Hl] with ⟨%m', Ha, Hl, %Hm⟩
+      imodintro
+      iexists m'
+      iframe Ha
+      isplitl [Hl]
+      · iapply BigSepL.bigSepL_cons.2
+        rw [hk]
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        iframe
+      ipureintro
+      intro k
+      rw [Hm k]
+      by_cases h : k = k0
+      · subst h; simp [hk]
+      · simp [h]
+    · simp only [↓reduceIte]
+      imod ghost_map_update (F' k0) $$ Ha H0 with ⟨Ha, H0⟩
+      imod toksL_update g K F F' l _ $$ [$Ha $Hl] with ⟨%m', Ha, Hl, %Hm⟩
+      imodintro
+      iexists m'
+      iframe Ha
+      isplitl [H0 Hl]
+      · iapply BigSepL.bigSepL_cons.2
+        rw [hk]
+        simp only [↓reduceIte]
+        iframe
+      ipureintro
+      intro k
+      rw [Hm k]
+      by_cases h : k = k0
+      · subst h
+        have : (m.insert k (F' k)) !! k = some (F' k) := GMap.lookup_insert _ _ _
+        simp [hk, this]
+      · have : (m.insert k0 (F' k0)) !! k = m !! k := GMap.lookup_insert_ne _ _ (Ne.symm h)
+        rw [this]; simp [h]
+
+/-- **A reader of the cache with tokens** learns that they hold of the state it reads. -/
+theorem leasingX_toks (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q : Qp)
+    (K : GoString → Bool) (F : GoString → Option LeaseVal) :
+    leasingX (GF := GF) lkv γ st q ∗ leasingToks γ K F ⊢
+      ⌜∀ k ∈ γ.keys, K k = true → KeyOk st k (F k)⌝ := by
+  unfold leasingX leasingXBody leasingToks
+  iintro ⟨⟨%x, -, -, -, -, -, -, -, Hm, %Hmok⟩, Ht⟩
+  ihave %h := toksL_lookup γ.km q x.2.2.2 K F γ.keys $$ [$Hm $Ht]
+  ipureintro
+  intro k hk hK
+  exact (Hmok k _ (h k hk hK)).2
+
+/-- **A step of the cache under tokens**, from `st` to `st'` (the log gains `st'` after `st`): each
+key of the caller's gets a value that holds of `st'`, chosen from the one it had (`R`); the other
+keys' values must survive the step. -/
+theorem leasingX_toks_step (lkv : Loc) (γ : LeasingNames) (st st' : LeaseCacheSt)
+    (K : GoString → Bool) (F : GoString → Option LeaseVal)
+    (R : GoString → Option LeaseVal → Option LeaseVal → Prop)
+    (h1 : ∀ k ∈ γ.keys, K k = true → KeyOk st k (F k) → ∃ v', KeyOk st' k v' ∧ R k (F k) v')
+    (h2 : ∀ k ∈ γ.keys, K k = false → ∀ v, KeyOk st k v → KeyOk st' k v) :
+    leasingX (GF := GF) lkv γ st 1 ∗ leasingToks γ K F ⊢ |==> ∃ F' : GoString → Option LeaseVal,
+      leasingX lkv γ st' 1 ∗ leasingToks γ K F' ∗ leasingStep γ st st' ∗
+      ⌜∀ k ∈ γ.keys, K k = true → KeyOk st k (F k) ∧ KeyOk st' k (F' k) ∧ R k (F k) (F' k)⌝ := by
+  iintro ⟨HX, Ht⟩
+  ihave %Hok := leasingX_toks lkv γ st 1 K F $$ [$HX $Ht]
+  have hch : ∀ k, ∃ v', k ∈ γ.keys → K k = true → KeyOk st' k v' ∧ R k (F k) v' := by
+    intro k
+    by_cases hk : k ∈ γ.keys ∧ K k = true
+    · obtain ⟨v', hv'⟩ := h1 k hk.1 hk.2 (Hok k hk.1 hk.2)
+      exact ⟨v', fun _ _ => hv'⟩
+    · exact ⟨none, fun a b => absurd ⟨a, b⟩ hk⟩
+  obtain ⟨F', hF'⟩ := Classical.axiomOfChoice hch
+  unfold leasingX leasingXBody leasingToks
+  icases HX with ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco, Hm, %Hmok⟩
+  imod toksL_update γ.km K F F' γ.keys x.2.2.2 $$ [$Hm $Ht] with ⟨%m', Hm, Ht, %Hm'⟩
+  have hmok' : TokMapOk γ st' m' := by
+    intro k v hkv
+    rw [Hm' k] at hkv
+    split at hkv
+    · rename_i h; cases hkv; exact ⟨h.1, (hF' k h.1 h.2).1⟩
+    · rename_i h
+      obtain ⟨hk, hko⟩ := Hmok k v hkv
+      refine ⟨hk, h2 k hk ?_ v hko⟩
+      cases hK : K k
+      · rfl
+      · exact absurd ⟨hk, hK⟩ h
   imod monoListAuthOwn_update_app (γ := γ.log) [st'] $$ Hl with ⟨Hl, #Hlb⟩
-  have hne : x.2.2 ≠ [] := by intro h; rw [h] at Hlast; simp at Hlast
-  have hi : x.2.2[x.2.2.length - 1]? = some st := by
+  have hne : x.2.2.1 ≠ [] := by intro h; rw [h] at Hlast; simp at Hlast
+  have hi : x.2.2.1[x.2.2.1.length - 1]? = some st := by
     rw [← List.getLast?_eq_getElem?]; exact Hlast
-  have hi2 : (x.2.2 ++ [st'])[x.2.2.length - 1 + 1]? = some st' := by
+  have hi2 : (x.2.2.1 ++ [st'])[x.2.2.1.length - 1 + 1]? = some st' := by
     have := List.length_pos_iff.mpr hne
-    rw [show x.2.2.length - 1 + 1 = x.2.2.length by omega]; simp
-  have hi1' : (x.2.2 ++ [st'])[x.2.2.length - 1]? = some st := by
+    rw [show x.2.2.1.length - 1 + 1 = x.2.2.1.length by omega]; simp
+  have hi1' : (x.2.2.1 ++ [st'])[x.2.2.1.length - 1]? = some st := by
     rw [List.getElem?_append_left (by have := List.length_pos_iff.mpr hne; omega)]; exact hi
-  ihave #H1 := monoListIdxOwn_get (x.2.2.length - 1) st hi1' $$ Hlb
-  ihave #H2 := monoListIdxOwn_get (x.2.2.length - 1 + 1) st' hi2 $$ Hlb
+  ihave #H1 := monoListIdxOwn_get (x.2.2.1.length - 1) st hi1' $$ Hlb
+  ihave #H2 := monoListIdxOwn_get (x.2.2.1.length - 1 + 1) st' hi2 $$ Hlb
   imodintro
-  isplitl
-  · iexists (x.1, x.2.1, x.2.2 ++ [st'])
+  iexists F'
+  isplitl [Hs Hsc Hl Hn Hm]
+  · iexists (x.1, x.2.1, x.2.2.1 ++ [st'], m')
     iframe
     iframe #
-    ipureintro; simp
+    ipureintro; exact ⟨by simp, hmok'⟩
+  iframe Ht
+  isplitr
   · unfold leasingStep
     iexists _
     iframe #
+  · ipureintro
+    intro k hk hK
+    exact ⟨Hok k hk hK, (hF' k hk hK).1, (hF' k hk hK).2⟩
+
+/-- No key's token: nothing. -/
+theorem leasingToks_nil (γ : LeasingNames) (F : GoString → Option LeaseVal) :
+    ⊢ leasingToks (GF := GF) γ (fun _ => false) F := by
+  unfold leasingToks
+  generalize γ.keys = l
+  induction l with
+  | nil => iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons k l ih =>
+    iapply BigSepL.bigSepL_cons.2
+    isplitl []
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    · iapply ih
+
+/-- With no keys chosen at `NewKV`, any tokens are free: the specs promise what they would without. -/
+theorem leasingToks_untracked (γ : LeasingNames) (h : γ.keys = []) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal) : ⊢ leasingToks (GF := GF) γ K F := by
+  unfold leasingToks
+  rw [h]
+  iapply BigSepL.bigSepL_nil.2; iempintro
+
+/-- The values matter only on the caller's keys. -/
+theorem leasingToks_congr (γ : LeasingNames) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (h : ∀ k ∈ γ.keys, K k = true → F k = F' k) :
+    leasingToks (GF := GF) γ K F ⊢ leasingToks γ K F' := by
+  unfold leasingToks
+  refine BigSepL.bigSepL_mono fun {i k} hk => ?_
+  cases hK : K k
+  · simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+  · simp only [↓reduceIte]; rw [h k (List.mem_of_getElem? hk) hK]
+
+/-- **Tokens split** between callers, by any test `P` on the keys (and join back). -/
+theorem leasingToks_split (γ : LeasingNames) (K P : GoString → Bool)
+    (F : GoString → Option LeaseVal) :
+    leasingToks (GF := GF) γ K F ⊣⊢
+      leasingToks γ (fun k => K k && P k) F ∗ leasingToks γ (fun k => K k && !P k) F := by
+  have hk : ∀ k, (if K k = true then (k ↪[γ.km] F k : IProp GF) else iprop(True)) ⊣⊢
+      (if (K k && P k) = true then k ↪[γ.km] F k else iprop(True)) ∗
+        (if (K k && !P k) = true then k ↪[γ.km] F k else iprop(True)) := by
+    intro k
+    cases K k <;> cases P k <;>
+      simp only [Bool.and_true, Bool.and_false, Bool.not_true, Bool.not_false, Bool.and_self,
+        Bool.false_and, Bool.true_and, Bool.false_eq_true, ↓reduceIte] <;> constructor
+    all_goals first
+      | (iintro ⟨H1, H2⟩; first | iexact H1 | iexact H2)
+      | (iintro H; isplitl [H] <;> (first | iexact H | itrivial); done)
+      | (iintro H; isplitl [] <;> (first | iexact H | itrivial); done)
+  unfold leasingToks
+  constructor
+  · refine .trans (BigSepL.bigSepL_mono_of_forall fun {_ k} => (hk k).1) BigSepL.bigSepL_sep_eqv.1
+  · refine .trans BigSepL.bigSepL_sep_eqv.2 (BigSepL.bigSepL_mono_of_forall fun {_ k} => (hk k).2)
+
+/-- **A step of the cache that needs no token** (the monitors' evictions; `KeepKeys`). -/
+theorem leasingX_step (lkv : Loc) (γ : LeasingNames) (st st' : LeaseCacheSt) (h : KeepKeys st st') :
+    leasingX (GF := GF) lkv γ st 1 ==∗ leasingX lkv γ st' 1 ∗ leasingStep γ st st' := by
+  iintro HX
+  ihave Ht := leasingToks_nil (GF := GF) γ (fun _ => none)
+  imod leasingX_toks_step lkv γ st st' (fun _ => false) (fun _ => none) (fun _ _ _ => True)
+    (fun _ _ hK => by cases hK) (fun k _ _ v hv => h k v hv) $$ [$HX $Ht] with ⟨%_, HX, -, Hs, -⟩
+  imodintro
+  iframe
 
 /-- The step premise of the cache's writers (`Evict`, `Add`, `Delete`, ...), for the transition `f`. -/
-theorem leasingX_stepF (lkv : Loc) (γ : LeasingNames) (f : LeaseCacheSt → LeaseCacheSt) :
+theorem leasingX_stepF (lkv : Loc) (γ : LeasingNames) (f : LeaseCacheSt → LeaseCacheSt)
+    (h : ∀ st, KeepKeys st (f st)) :
     ⊢ ∀ st : LeaseCacheSt, leasingX (GF := GF) lkv γ st 1 ={⊤}=∗
       leasingX lkv γ (f st) 1 ∗ leasingStep γ st (f st) := by
   iintro %st HX
-  imod leasingX_step lkv γ st (f st) $$ HX with ⟨HX, Hs⟩
+  imod leasingX_step lkv γ st (f st) (h st) $$ HX with ⟨HX, Hs⟩
   imodintro
   iframe
 
@@ -92,8 +276,8 @@ theorem leasingX_waitc (lkv : Loc) (γ : LeasingNames) :
     ⊢ lcWaitcStep (GF := GF) (leasingX lkv γ) := by
   unfold lcWaitcStep
   iintro !>
-  iintro %st %st' %_ HX
-  imod leasingX_step lkv γ st st' $$ HX with ⟨HX, -⟩
+  iintro %st %st' %h HX
+  imod leasingX_step lkv γ st st' (keepKeys_waitc h) $$ HX with ⟨HX, -⟩
   imodintro
   iexact HX
 
@@ -105,7 +289,7 @@ theorem leasingX_session (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q 
       □ (if s = null then iprop(True) else sessionReady γ) ∗
       (structFieldRef leasingKV go!"session" lkv ↦{DFrac.own q.half} s -∗ leasingX lkv γ st q) := by
   unfold leasingX leasingXBody
-  iintro ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco⟩
+  iintro ⟨%x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco, Hm, %Hmok⟩
   ihave #Hlb := monoNatLbOwn_get γ.sess q (sessN x.1) $$ Hn
   iexists x.1
   iframe Hs
@@ -121,7 +305,7 @@ theorem leasingX_session (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q 
   iexists x
   iframe
   iframe #
-  ipureintro; exact Hlast
+  ipureintro; exact ⟨Hlast, Hmok⟩
 
 /-- **The `session` field once a session was set**: it is not nil. -/
 theorem leasingX_session_ready (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q : Qp) :
@@ -130,7 +314,7 @@ theorem leasingX_session_ready (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheS
       □ sessionOk γ s ∗
       (structFieldRef leasingKV go!"session" lkv ↦{DFrac.own q.half} s -∗ leasingX lkv γ st q) := by
   unfold leasingX leasingXBody
-  iintro ⟨#Hr, %x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco⟩
+  iintro ⟨#Hr, %x, Hs, Hsc, Hl, %Hlast, Hn, #Hso, #Hsco, Hm, %Hmok⟩
   unfold sessionReady
   ihave %Hv := monoNatLbOwn_valid γ.sess q (sessN x.1) 1 $$ Hn Hr
   have hne : x.1 ≠ null := by
@@ -144,7 +328,7 @@ theorem leasingX_session_ready (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheS
   iexists x
   iframe
   iframe #
-  ipureintro; exact Hlast
+  ipureintro; exact ⟨Hlast, Hmok⟩
 
 /-! ## The wait group -/
 
