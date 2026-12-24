@@ -19,7 +19,8 @@ private def opChoice (p : Loc) (m : OpRespM) : IProp GF :=
     ⌜respOpToM c = m ∧ respOpOkM c⌝))
 
 -- Nested headers stay writable while a client processes a transaction.
--- The outer header is read-only even for a client that modifies its keys.
+-- The outer header is read-only even for a client that modifies its keys;
+-- the outer Succeeded is the client's, a nested one read-only.
 private def txnChoice (top : Bool) (l : Loc) (m : TxnRespM) : IProp GF :=
   iprop((if top then client.txnRespMsgK l m else txnRespMsgKH l m) ∧ (|={⊤}=> ∃ t : TxnRespC, txnRespRoC l t ∗
     ⌜txnRespToM t = m ∧ txnRespOkM t⌝))
@@ -92,7 +93,6 @@ private theorem treeWp_txnChoice (top : Bool) (hdr : HdrM) (ok : Bool) (rs : Lis
   icases Hp with ⟨Hms, HH, HS, HR, Hu, Hsc, -⟩
   imod pbMsg_alloc_nil etcdserverpb.TxnResponse p _ _ ⊤ $$ [Hms Hsc Hu] with #Hpb
   · iframe Hms Hsc Hu
-  imod (typedPointsto_dfractional (GF := GF) _ ok).dfractional_persist _ $$ HS with #HS
   imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HR with #HR
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
   ihave Hrs := listChoice rs xs $$ Hrs
@@ -103,6 +103,13 @@ private theorem treeWp_txnChoice (top : Bool) (hdr : HdrM) (ok : Bool) (rs : Lis
       iintro H
       imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ H with #H
       imodintro; iexact H) $$ HH with HH
+  imod (show (structFieldRef etcdserverpb.TxnResponse go!"Succeeded" p ↦ ok : IProp GF) ⊢
+      |={⊤}=> structFieldRef etcdserverpb.TxnResponse go!"Succeeded" p ↦{if top then DFrac.own 1 else DFrac.discard} ok from by
+      cases top <;> simp only [Bool.false_eq_true, ↓reduceIte]
+      · iintro H
+        imod (typedPointsto_dfractional (GF := GF) _ ok).dfractional_persist _ $$ H with #H
+        imodintro; iexact H
+      iintro H; imodintro; iexact H) $$ HS with HS
   imodintro
   unfold txnChoice
   isplit
@@ -117,6 +124,7 @@ private theorem treeWp_txnChoice (top : Bool) (hdr : HdrM) (ok : Bool) (rs : Lis
     · iexists h, sl, xs; iframe HH HS HR Hsl Hrs; iExactEq Hhf; rfl
   imod (and_elim_r (PROP := IProp GF)) $$ Hrs with ⟨%cs, Hcs, %hc⟩
   imod (typedPointsto_dfractional (GF := GF) _ h).dfractional_persist _ $$ HH with #HH
+  imod (typedPointsto_dfractional (GF := GF) _ ok).dfractional_persist _ $$ HS with #HS
   imodintro
   iexists (TxnRespC.mk (some (wireHdr hdr)) ok cs [])
   isplitl [Hcs]
@@ -149,11 +157,11 @@ private theorem treeWp_opChoice : ∀ (m : OpRespM) (Φ : val → IProp GF),
     · ihave Hr := (and_elim_l (PROP := IProp GF)) $$ Hr
       simp only [client.opRespMsgK]
       icases rangeRespMsgKF_rev r rev kvs more count $$ Hr with
-        ⟨%Hrn, %h, %sl, %ps, #HH, %Hhn, #Hrev, #HK, #Hsl, Hkvs, #HM, #HC⟩
+        ⟨%Hrn, %h, %sl, %ps, HH, %Hhn, #Hrev, HK, Hsl, Hcap, Hkvs, HM, HC⟩
       isplitr
       · ipureintro; exact Hnn
       iexists w, r, h, sl, ps
-      iframe HR HW HH Hrev HK Hsl Hkvs HM HC
+      iframe HR HW HH Hrev HK Hsl Hcap Hkvs HM HC
       isplitr
       · ipureintro; exact Hrn
       ipureintro; exact Hhn
@@ -181,7 +189,7 @@ private theorem treeWp_opChoice : ∀ (m : OpRespM) (Φ : val → IProp GF),
   | .put rev prev, Φ => by
     iintro H
     simp only [respOpTree]
-    iapply (treeWp_wrapResponsePutFrozen _ (fun r => iprop(client.putRespMsgK r ⟨revHdr rev, prev⟩ ∧ (|={⊤}=> putRespSend r ⟨revHdr rev, prev⟩)))
+    iapply (treeWp_wrapResponsePutFrozen _ (fun r => iprop(putRespMsgKH r ⟨revHdr rev, prev⟩ ∧ (|={⊤}=> putRespSend r ⟨revHdr rev, prev⟩)))
       (fun Ψ => treeWp_putRespPChoice _ Ψ))
     iintro %p %w %r %Hnn %Hwn #Hpb #HR #HW Hr
     iapply H
@@ -189,7 +197,7 @@ private theorem treeWp_opChoice : ∀ (m : OpRespM) (Φ : val → IProp GF),
     isplit
     · ihave Hr := (and_elim_l (PROP := IProp GF)) $$ Hr
       simp only [client.opRespMsgK]
-      icases putRespMsgK_rev r rev prev $$ Hr with ⟨%Hrn, %h, %pk, #HH, %Hhn, #Hrev, #HP, Hpk⟩
+      icases putRespMsgK_rev r rev prev $$ Hr with ⟨%Hrn, %h, %pk, HH, %Hhn, #Hrev, #HP, Hpk⟩
       isplitr
       · ipureintro; exact Hnn
       iexists w, r, h, pk

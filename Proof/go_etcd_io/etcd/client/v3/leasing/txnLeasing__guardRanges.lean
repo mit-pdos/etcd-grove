@@ -38,6 +38,9 @@ theorem lastRevOp_facts (key e : GoString) :
   by_cases hk : key = [] <;>
   simp [opGetPanics, op_simps, lastRevGs, OpFull.isPrefixGet, hk]
 
+theorem lastRevOp_served (key e : GoString) : (opGetModel key (lastRevGs e)).getServed := by
+  by_cases hk : key = [] <;> simp [OpFull.getServed, OpFull.getExact, op_simps, lastRevGs, hk] <;> word
+
 theorem lastRevOp_size (key e : GoString) (hk : key.length ≤ 2 ^ 27) (he : e.length ≤ 2 ^ 27) :
     opSizeOk (opGetModel key (lastRevGs e)) := by
   by_cases hk' : key = [] <;> simp [opSizeOk, op_simps, lastRevGs, hk'] <;> omega
@@ -63,7 +66,7 @@ theorem txnLeasing.guardRanges.wp_proof
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG)) :
     txnLeasing.guardRanges.spec (GF := GF) (hG := hG) := by
   intro txn lkv γ pfx ctx cs dq sl os
-  wp_start as ⟨Hlt, Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hops, %Hos⟩
+  wp_start as ⟨Hlt, Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hops, %Hos⟩
   ihave #HLKV' := HLKV
   iunfold isLeasingKV at HLKV'
   icases HLKV' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, -, #Hkvf, #Hpfxf, -, -, -,
@@ -85,7 +88,8 @@ theorem txnLeasing.guardRanges.wp_proof
       "Hlkvf" ∷ structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       "Hctxf" ∷ structFieldRef txnLeasing go!"ctx" txn ↦{dq} GoInterface.ok ctx ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝ ∗
-      "%Hg" ∷ ⌜ms.length ≤ 2 * sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝)
+      "%Hg" ∷ ⌜ms.length ≤ 2 * sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
+      "%Hc" ∷ ⌜guardsUpTo (fun o => o.base.rangeEnd ≠ []) pfx (fun _ _ => True) ms os (sint.nat n)⌝)
       $$ [i op cmps Hrd Hlkvf Hctxf]
   · iexists W64 0, _, slice.nil, [], []
     simp only [named]
@@ -98,7 +102,10 @@ theorem txnLeasing.guardRanges.wp_proof
     · iapply listRel_nil
     isplitr
     · ipureintro; constructor <;> word
-    ipureintro; simp
+    isplitr
+    · ipureintro; simp
+    ipureintro
+    exact guardsUpTo_zero _ _ _ _ _
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < vs.length := by word
@@ -124,7 +131,10 @@ theorem txnLeasing.guardRanges.wp_proof
       iframe #
       isplitr
       · ipureintro; constructor <;> word
-      ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      isplitr
+      · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      ipureintro
+      exact guardsUpTo_step Hc (fun _ h => h) Hoi (fun _ ht => absurd (by assumption) ht) (by word)
     · wp_apply hRange $$ [$Hbase] as %esl #He
       ihave %Hel := ownSlice_len _ _ _ $$ He
       (try wp_auto)
@@ -138,7 +148,11 @@ theorem txnLeasing.guardRanges.wp_proof
         iframe #
         isplitr
         · ipureintro; constructor <;> word
-        ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        isplitr
+        · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        ipureintro
+        exact guardsUpTo_step Hc (fun _ h => h) Hoi
+          (fun he => absurd (List.length_eq_zero_iff.1 (by rw [Hel.1, Hif]; rfl)) he) (by word)
       · (try wp_auto)
         wp_apply hKey $$ [$Hat] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
@@ -146,7 +160,7 @@ theorem txnLeasing.guardRanges.wp_proof
         wp_apply wp_bytes_to_string esl2 o.base.rangeEnd DFrac.discard $$ [$He2] as -
         (try wp_auto)
         have Hob := Hos o (List.mem_of_getElem? Hoi)
-        wp_apply (hRR lkv γ pfx ctx cs o.key o.base.rangeEnd) $$ [$Hlt $HLKV $Hrd $Hsr $Hctx $HctxC $Hcc]
+        wp_apply (hRR lkv γ pfx ctx cs o.key o.base.rangeEnd) $$ [$Hlt $HLKV $Hrd $Hsr $Hctx $HctxC]
           as %maxRev %err ⟨Hlt, Hrd⟩
         · (try iframe Hlt)
           ipureintro; exact Hob
@@ -197,16 +211,16 @@ theorem txnLeasing.guardRanges.wp_proof
                 cases Hf'
           (try wp_auto)
           ihave #HKV' := HKV
-          iunfold isEtcdKV at HKV'
+          iunfold isEtcdGetKV at HKV'
           ihave #HG := HKV' $$ %ctx %cs %o.key %gsl %(lastRevGs o.base.rangeEnd) %(W64 0)
           ihave #H0 := etcdReached_zero (GF := GF)
           obtain ⟨Hnp, Ht1, HnP, Hrev0⟩ := lastRevOp_facts o.key o.base.rangeEnd
           wp_apply HG $$ [Hlt] as %gresp %gerr ⟨Hlt, #Hgres⟩
           · (try iframe Hlt)
             iframe Hctx HctxC Hopts H0
-            ipureintro; exact ⟨Hnp, Ht1, lastRevOp_size _ _ Hob.1 Hob.2⟩
-          iunfold kvGetResult at Hgres
-          icases Hgres with (%Hgne | ⟨%Hgnil, %R, %gm, -, -, -, -, -, Hgr⟩)
+            ipureintro; exact ⟨Hnp, Ht1, lastRevOp_served _ _, lastRevOp_size _ _ Hob.1 Hob.2⟩
+          iunfold kvGetAnswer at Hgres
+          icases Hgres with (%Hgne | ⟨%Hgnil, %R, -, -, -, -, Hgr⟩)
           · obtain ⟨ge, rfl⟩ : ∃ ge, gerr = GoInterface.ok ge := by
               cases gerr with
               | nil => exact absurd rfl Hgne
@@ -218,8 +232,6 @@ theorem txnLeasing.guardRanges.wp_proof
             iframe
             ileft; ipureintro; exact ⟨by simp, rfl⟩
           subst Hgnil
-          rw [ite_eq_right (c := (opGetModel o.key (lastRevGs o.base.rangeEnd)).isPrefixGet [] = true)
-            (by rw [HnP]; simp)]
           unfold getRespRange
           rw [ite_eq_left (show (opGetModel o.key (lastRevGs o.base.rangeEnd)).base.rev = W64 0 ∧
             KeyRangeUnder [] (opGetModel o.key (lastRevGs o.base.rangeEnd)).key
@@ -298,18 +310,23 @@ theorem txnLeasing.guardRanges.wp_proof
             iapply listRel_single; iexact Hd2
           isplitr
           · ipureintro; constructor <;> word
+          isplitr
+          · ipureintro
+            refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil]
+                       have := Hg.1; word, ?_⟩
+            intro c hc
+            simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
+            have Ho := List.mem_of_getElem? Hoi
+            rcases hc with hc | rfl | rfl
+            · exact Hg.2 c hc
+            · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
+                by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
+            · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
+                by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
           ipureintro
-          refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil]
-                     have := Hg.1; word, ?_⟩
-          intro c hc
-          simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
-          have Ho := List.mem_of_getElem? Hoi
-          rcases hc with hc | rfl | rfl
-          · exact Hg.2 c hc
-          · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
-              by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
-          · exact ⟨o, Ho, by simp [compareM, cmpWithRangeM, cmpKeyM],
-              by simp [compareM, cmpWithRangeM, cmpKeyM], by simp [compareM, cmpWithRangeM, cmpKeyM]⟩
+          refine guardsUpTo_step Hc (fun _ h => List.mem_append_left _ h) Hoi
+            (fun he _ => ⟨maxRev + W64 1, ?_, fun _ => trivial⟩) (by word)
+          rw [leaseGuard_range _ _ _ _ he]; simp
   · (try wp_auto)
     iapply HΦ
     iframe Hlt
@@ -323,7 +340,7 @@ theorem txnLeasing.guardRanges.wp_proof
       iexists cvs
       iframe #
     ipureintro
-    refine ⟨?_, Hg.2⟩
+    refine ⟨?_, Hg.2, guardsUpTo_all Hc (by rw [← Hlen]; word)⟩
     have := Hg.1
     rw [← Hlen]
     word

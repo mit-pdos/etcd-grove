@@ -25,7 +25,7 @@ persistent `isLeaseCache` (the `RWMutex` guard); a reader, a reader token
 keyspace at `e.rev` is a state `s` in which `k` has the record `e.acq` (what the entry cached
 when it was added) and the lease key `pfx ++ k` has the holder's lease `e.lease` and a create
 revision at most `e.rev` (the acquiring transaction made it, or found it). Unit 4 ties them to
-the protocol (`leased_value_stable`).
+the protocol (`leaseHolder_stable`, `InvLeaseRight.lean`).
 
 **Readiness**: `Add` writes the entries map, which must not be nil; `leaseCacheReady γ` (a
 persistent witness, a monotone counter at `1`) says that it was made (the session reset of the
@@ -496,6 +496,25 @@ def lcPeek (X : LeaseCacheSt → Qp → IProp GF) (Qr : LeaseCacheSt → IProp G
 instance lcPeek_persistent (X : LeaseCacheSt → Qp → IProp GF) (Qr : LeaseCacheSt → IProp GF) :
     Persistent (lcPeek X Qr) := by
   unfold lcPeek; infer_instance
+
+/-- `lcPeek` for a client that knows more of the state through resources of its own, `P` (kept): the
+leasing KV's per-key tokens. -/
+def lcPeekR (X : LeaseCacheSt → Qp → IProp GF) (P : IProp GF) (Qr : LeaseCacheSt → IProp GF) :
+    IProp GF :=
+  iprop(□ ∀ (st : LeaseCacheSt) (q : Qp), P -∗ X st q -∗ P ∗ X st q ∗ □ Qr st)
+
+instance lcPeekR_persistent (X : LeaseCacheSt → Qp → IProp GF) (P : IProp GF)
+    (Qr : LeaseCacheSt → IProp GF) : Persistent (lcPeekR X P Qr) := by
+  unfold lcPeekR; infer_instance
+
+/-- A peek that needs nothing keeps anything. -/
+theorem lcPeek_R (X : LeaseCacheSt → Qp → IProp GF) (P : IProp GF) (Qr : LeaseCacheSt → IProp GF) :
+    lcPeek X Qr ⊢ lcPeekR X P Qr := by
+  unfold lcPeek lcPeekR
+  iintro #H !>
+  iintro %st %q HP HX
+  iframe HP
+  iapply H $$ %st %q HX
 
 /-- The client's part of the invariant does not depend on the waiter channels (what `Lock`,
 `LockRange` and `LockWriteOps` change). -/
