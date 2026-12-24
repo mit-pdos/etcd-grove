@@ -4,6 +4,17 @@ Coordinator-E's condition on making `ConnReadTimeout` and `ConnWriteTimeout` `st
 rafthttp's package fact, which now lets `main` store the two variables until its start is over, so none of their Go bodies
 may load either while it runs. The ten are about six functions: `leaseTimeToLive` has two axioms and `bootstrap` four.
 
+
+**Decision (coordinator-E, #102 comment 8041764471): the ten axioms are approved for today's programs only.**
+
+**OPEN OBLIGATION, before any top-level theorem runs etcd's own main over these axioms.** The packet that first proves etcd's main over them must
+settle, mechanically and not by reading, both ways main's flag values reach the two variables:
+- the **load**: `(*flag.durationValue).String`, called by `fmt` on a flag value;
+- the **store**: `(*flag.durationValue).Set`.
+
+Either show that none of the six functions can format or set one of main's flag values, or give those values their own `startCell` discipline. Until
+then no top-level theorem may run etcd's main over these axioms.
+
 - **Tool:** `etc/global-readers` (what it does and does not see: the header of `main.go`; self-test: `go test`).
 - **Run:** `etc/global-readers/run-rafthttp-timeouts.sh [k8s|etcdmain] [-plain]`, at the pins of `examples/go.mod`, go1.27.3 (2026-12-24).
 

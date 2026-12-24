@@ -356,3 +356,11 @@ the coordinator's, and is posted for approval again when they are on lean.
   the decision on signals (section 3). Two defined choices until then: the path ignores `StopAfter` (the member keeps running, or crashes), or a member with
   `StopAfter` set always takes `MainLogger`. The first keeps both paths covered for every deployment, and is preferable if nothing waits for the
   member to stop; that is to be checked in d4's text once it is on lean.
+
+## 14. Open obligation: rafthttp's timeouts under the axioms
+
+Coordinator-E, #102 comment 8041764471, a hard condition. Ten axioms (six functions) receive `startCell` of `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`, and are approved
+for today's programs, where a call-graph check finds no load and there is no store. etcd's main keeps the variables' addresses in flag values. **Before any
+top-level theorem runs etcd's main over these axioms**, settle mechanically the load (`durationValue.String` through `fmt`) and the store
+(`durationValue.Set`): show that none of the six functions can format or set main's flag values, or give those values a `startCell` discipline of their own.
+The packet that first proves `etcdmain.Main` over the axioms (piece "etcdmain") carries it. Details: `notes/axiom-review/rafthttp-timeouts/`.
