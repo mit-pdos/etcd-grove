@@ -94,6 +94,19 @@ theorem lwWrite_op {k : GoString} {o : OpFull} {top : TxnOp} (h : lwWrite k o to
       by simp [writesKey, opTarget, op_simps], fun k' h => ?_⟩
     simp [opSkips, op_simps, Perennial.EtcdGrove.inRange, h]
 
+/-- The workload's writes fit any bounds that hold their key and value. -/
+theorem lwShape {k : GoString} {o : OpFull} {top : TxnOp} {K E V : Nat} (h : lwWrite k o top) (hk : k.length ≤ K)
+    (hv : o.val.length ≤ V) : OpShape K E V o := by
+  have hw := lwWrite_op h
+  exact ⟨by rw [hw.2.1]; exact hk, by rw [hw.2.2.1]; exact Nat.zero_le _, hv⟩
+
+theorem lwBuild_sizeOk {k : GoString} {o : OpFull} {top : TxnOp} (h : lwWrite k o top) (hk : k.length ≤ 2 ^ 20)
+    (hv : o.val.length ≤ 2 ^ 20) : (lwBuild o).sizeOk lwPfx := by
+  refine ⟨2 ^ 20, by simp [lwBuild], ?_, by simp [lwBuild, lwPfx]⟩
+  intro o' ho'
+  simp only [lwBuild, List.append_nil, List.mem_singleton] at ho'
+  subst ho'; exact lwShape h hk hv
+
 theorem lwBuild_run (r : w64) (s : List EtcdKv) (o : OpFull) (top : TxnOp) :
     runTxn r s ((lwBuild o).model [top] []) = (true, (runOps r s [top]).1, (runOps r s [top]).2) := by
   simp [runTxn, lwBuild, LTxnBuild.model, TxnModel.branch]
