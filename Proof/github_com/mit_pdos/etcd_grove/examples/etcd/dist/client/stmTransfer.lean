@@ -118,7 +118,7 @@ theorem stmPut_ok (k v : GoString) : PutOptsOk k v [] ∧ (opPutModel k v []).le
 
 set_option maxHeartbeats 3200000 in
 set_option maxRecDepth 8192 in
-theorem stmTransfer.wp_proof (hlaw : StmXferLaw)
+theorem stmTransfer.wp_proof
     (wp_stmKey : stmKey.spec (GF := GF) (hG := hG))
     (wp_stmBalance : stmBalance.spec (GF := GF) (hG := hG))
     (wp_pickInt : pickInt.spec (GF := GF) (hG := hG))
@@ -132,7 +132,7 @@ theorem stmTransfer.wp_proof (hlaw : StmXferLaw)
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     stmTransfer.spec (GF := GF) (hG := hG) := by
-  intro EM cl cnt f t γ γm γt hrb hAs hf ht
+  intro EM cl cnt f t lm γ γm γt hrb hAs hf ht
   wp_start as ⟨Hlt, #Hcl, #Hcnt⟩
   iunfold isStmClient at Hcl
   icases Hcl with ⟨#Hstm, #Hlo, #Hinv⟩
@@ -193,13 +193,13 @@ theorem stmTransfer.wp_proof (hlaw : StmXferLaw)
     · left; word
     · right; left; word
     · right; right; left; word
-  ihave #Hupd := stmXferUpdate hlaw γ γm γt (sint.nat f) (sint.nat t) lvl (W64 0) hrb hlv $$ Hinv
+  ihave #Hupd := stmXferUpdate γ γm γt lm (sint.nat f) (sint.nat t) lvl (W64 0) hrb hlv $$ Hinv
   have hf4 : sint.nat f < 4 := by word
   have ht4 : sint.nat t < 4 := by word
   have hlen : ∀ i : Nat, (stmKeyOf i).length ≤ stmKeyMax := fun i =>
     Nat.le_trans (stmKeyOf_length i) (by decide)
   ihave #Hon := optsAt_nil (GF := GF)
-  wp_apply (wp_NewSTM (stmView γ) cl stmPfx 0 _ (StmXfer (sint.nat f) (sint.nat t)) optsSl [id, withIsoM lvl] (W64 0)
+  wp_apply (wp_NewSTM (kvPfxView γ lm) cl stmPfx 0 _ (StmXfer (sint.nat f) (sint.nat t)) optsSl [id, withIsoM lvl] (W64 0)
     iprop(⧗ 2) (fun _ _ _ _ => iprop(∃ ks, stmToks (Gg := hG.goose_globalGS) γt ks ∗
       ⌜ks.length = stmXferPuts (sint.nat f) (sint.nat t)⌝))) $$ [Hr1 Hr2] as %resp %err Hres
   · iframe #
@@ -223,7 +223,7 @@ theorem stmTransfer.wp_proof (hlaw : StmXferLaw)
     wp_start_folded as ⟨Hlt, Hst, %Hn0⟩
     icases stmState_sizeOk _ _ _ _ _ $$ Hst with ⟨Hst, %Hsz⟩
     have hn0 : st.n = 0 := by omega
-    have hw0 := stmSt_empty Hsz hn0
+    have hw0 := stmSt_empty Hsz.1 hn0
     iunfold stmMethods at Hm
     icases Hm with ⟨#HGet, #HPut, -⟩
     simp only [stmIface]
@@ -304,7 +304,7 @@ theorem stmTransfer.wp_proof (hlaw : StmXferLaw)
     wp_apply HPut1 $$ [$Hst] as Hst
     · iframe Hon
       ipureintro
-      refine ⟨⟨stmKeyOf_pfx _, (stmPut_ok _ _).1⟩, ?_, fun k hk => ?_, fun v hv => ?_⟩
+      refine ⟨⟨stmKeyOf_pfx _, (stmPut_ok _ _).1⟩, ⟨?_, fun k hk => ?_, fun v hv => ?_⟩, Or.inl (stmPut_ok _ _).2⟩
       · simp [hn1, stmCallMax]
       · rw [List.mem_singleton.1 hk]; exact hlen _
       · rw [List.mem_singleton.1 hv]; exact hfl _
@@ -366,7 +366,7 @@ theorem stmTransfer.wp_proof (hlaw : StmXferLaw)
     wp_apply HPut2 $$ [$Hst] as Hst
     · iframe Hon
       ipureintro
-      refine ⟨⟨stmKeyOf_pfx _, (stmPut_ok _ _).1⟩, ?_, fun k hk => ?_, fun v hv => ?_⟩
+      refine ⟨⟨stmKeyOf_pfx _, (stmPut_ok _ _).1⟩, ⟨?_, fun k hk => ?_, fun v hv => ?_⟩, Or.inl (stmPut_ok _ _).2⟩
       · simp [hn3, stmCallMax]
       · rw [List.mem_singleton.1 hk]; exact hlen _
       · rw [List.mem_singleton.1 hv]; exact hfl _

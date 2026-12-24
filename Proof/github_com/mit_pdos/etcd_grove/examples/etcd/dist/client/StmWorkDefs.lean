@@ -18,7 +18,8 @@ every state read later. A transfer that returned an error may have been committe
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxHist
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmModel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmXferLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxTxn
 public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.client.v3.InvOp
@@ -199,12 +200,6 @@ def stmInv (γ γm γt : GName) : IProp GF :=
 instance stmInv_persistent (γ γm γt : GName) : Persistent (stmInv (GF := GF) γ γm γt) := by
   unfold stmInv; infer_instance
 
-theorem stmN_mask : (↑(client.kvClientN .@ "st") : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kvShareN := by
-  intro p hp
-  rw [Std.LawfulSet.mem_diff]
-  exact ⟨client.kvClientN_mask p (nclose_subseteq client.kvClientN "st" p hp),
-    fun h => ndot_ne_disjoint client.kvClientN (by decide : ("st" : String) ≠ "share") p ⟨hp, h⟩⟩
-
 /-- **What the audit reads**: the accounts, which have taken at least the `a` puts recorded before. -/
 def StmSeen (a : Nat) (σ : KVState) : Prop :=
   StmOk (pfxView stmPfx σ) ∧ a ≤ stmPuts (pfxView stmPfx σ) ∧ stmPuts (pfxView stmPfx σ) < 2 ^ 56
@@ -252,18 +247,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **The STM's view of the workload's prefix**: its owner's half, at the current key-values. -/
-def stmView (γ : GName) : EtcdView GF where
-  X := List EtcdKv
-  own v := ghostVar γ (1 : Qp).half v
-  shows v s := v = s
-  mask := ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kvShareN
-
 /-- **A transfer's update** (`NewSTM`'s): it takes two receipts and gives a token for each put. -/
-theorem stmXferUpdate [EM : EtcdModel GF] (hlaw : StmXferLaw) (γ γm γt : GName) (i j : Nat) (lvl lo : w64)
+theorem stmXferUpdate [EM : EtcdModel GF] (γ γm γt : GName) (lm : lease.Mode) (i j : Nat) (lvl lo : w64)
     (hrb : receiptBound GF ≤ 2 ^ 56) (hl : lvl ≠ isoRC) :
     stmInv (Gg := hG.goose_globalGS) γ γm γt ⊢
-      stmUpdate (stmView γ) stmPfx lvl lo (StmXfer i j) (⧗ 2)
+      stmUpdate (kvPfxView γ lm) stmPfx lvl lo (StmXfer i j) (⧗ 2)
         (fun _ _ _ _ => iprop(∃ ks, stmToks (Gg := hG.goose_globalGS) γt ks ∗ ⌜ks.length = stmXferPuts i j⌝)) := by
   iintro #Hinv
   iunfold stmInv at Hinv
@@ -271,8 +259,8 @@ theorem stmXferUpdate [EM : EtcdModel GF] (hlaw : StmXferLaw) (γ γm γt : GNam
   iintro !> %st %Hx
   iunfold etcdUpdate
   iintro !> Hr
-  simp only [stmView]
-  have Hm := stmN_mask
+  have Hm := kvPfxView_mask (GF := GF) γ lm "st" (by decide)
+  simp only [kvPfxView] at Hm ⊢
   iinv Hinv with >Hw Hclose
   icases Hw with ⟨%v, Hhalf, HW⟩
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
@@ -296,7 +284,7 @@ theorem stmXferUpdate [EM : EtcdModel GF] (hlaw : StmXferLaw) (γ γm γt : GNam
     ihave Hn := (receipt_add (GF := GF) n 2).2 $$ [Hn Hr]
     · iframe Hn Hr
     ihave %Hlt := receipt_lt (GF := GF) (n + 2) $$ Hn
-    obtain ⟨Hok', hp⟩ := hlaw i j lvl lo R st v v' ops hl Hx Hc Hok (by omega)
+    obtain ⟨Hok', hp⟩ := stmXferLaw i j lvl lo R st v v' ops hl Hx Hc Hok (by omega)
     imod stmLedger_puts γm γt (stmPuts v) (stmXferPuts i j) $$ HL with ⟨HL, Hks⟩
     imod Hclose $$ [Hhalf Hn HL] with -
     · inext; iexists v'; iframe Hhalf
@@ -423,15 +411,15 @@ theorem isStmCount_alloc (γm γt : GName) (cnt : Loc) (E : CoPset) :
   iunfold stmToks
   iempintro
 
-/-- **The workload on an STM client**: a client for the prefix `st/` whose callers see it through `stmView`, and the
+/-- **The workload on an STM client**: a client for the prefix `st/` whose callers see it through `kvPfxView`, and the
 workload's invariant (persistent). -/
-def isStmClient [EtcdModel GF] [go_etcd_io.etcd.client.v3.concurrency.Assumptions] (cl : Loc) (γ γm γt : GName) :
-    IProp GF :=
-  iprop(isEtcdSTMClient (stmView γ) cl stmPfx ∗ etcdReached (W64 0) ∗
+def isStmClient [EtcdModel GF] [go_etcd_io.etcd.client.v3.concurrency.Assumptions] (cl : Loc) (lm : lease.Mode)
+    (γ γm γt : GName) : IProp GF :=
+  iprop(isEtcdSTMClient (kvPfxView γ lm) cl stmPfx ∗ etcdReached (W64 0) ∗
     stmInv (Gg := hG.goose_globalGS) γ γm γt)
 
 instance isStmClient_persistent [EtcdModel GF] [go_etcd_io.etcd.client.v3.concurrency.Assumptions] (cl : Loc)
-    (γ γm γt : GName) : Persistent (isStmClient (GF := GF) cl γ γm γt) := by
+    (lm : lease.Mode) (γ γm γt : GName) : Persistent (isStmClient (GF := GF) cl lm γ γm γt) := by
   unfold isStmClient; infer_instance
 
 end counts
@@ -445,10 +433,10 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 
 /-- **The stm workload's orchestrator share at the endpoints `eps`** (`RunSTM.spec`'s): the members' addresses, and the
 prefix `st/` with its owner's half, empty at the start `σ₀`. The KV's invariant and `1 < log0.length` are for reads that
-answer from the past (`stmClient_of_new`). -/
+answer from the past (`stmClient_of_new.law`). -/
 def stmShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (γ γh : GName) (σ₀ : KVState) (γr : ServerRaftNames),
-    ⌜Γ.auth = false ∧ σ₀.compacted = 0 ∧ σ₀.base.kvs = [] ∧ 1 ≤ σ₀.rev ∧ 1 < Γ.kv.log0.length⌝ ∗ membersAt eps Γ ∗
+    ⌜Γ.auth = false ∧ KVFresh σ₀ ∧ 1 < Γ.kv.log0.length⌝ ∗ membersAt eps Γ ∗
     kvInv γr Γ.kv ∗ kvPfxH Γ.kv stmPfx γ (fun _ => True) γh σ₀ ∗
     ghostVar γ (1 : Qp).half ([] : List EtcdKv))
 

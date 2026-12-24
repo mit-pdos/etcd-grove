@@ -31,11 +31,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 
 /-- See the file header. -/
 abbrev stmTransfer.spec : Prop :=
-  ∀ [EtcdModel GF] (cl cnt : Loc) (f t : w64) (γ γm γt : GName),
+  ∀ [EtcdModel GF] (cl cnt : Loc) (f t : w64) (lm : lease.Mode) (γ γm γt : GName),
   receiptBound GF ≤ 2 ^ 56 → errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   0 ≤ sint.Z f ∧ sint.Z f < 4 → 0 ≤ sint.Z t ∧ sint.Z t < 4 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ isStmClient cl γ γm γt ∗ isStmCount γm γt cnt }}
+      levelTok 0 ∗ isStmClient cl lm γ γm γt ∗ isStmCount γm γt cnt }}
     (App (App (App (App (Val (@! client.stmTransfer)) (Val #cl)) (Val #f)) (Val #t)) (Val #cnt))
   {{ RET #(); levelTok 0 }}
 
