@@ -52,6 +52,9 @@ see `notes/decisions.md`, "STM").
   (`applySpec`), `nil` means a committed attempt `st` with `Q st` and `stmOutcome`: a revision `R`,
   the state `s` the commit ran on (etcd's at `R - 1` if it wrote, at `R` otherwise), the state `s'`
   it left (etcd's at `R`), and `STMCommitted`.
+  The caller's atomic update of etcd's current state (`stmUpdate`) runs when etcd commits the
+  attempt, also if the reply is lost and `NewSTM` returns an error. `stm_NewSTM_blind`: without one,
+  for any client with `isEtcdTxnKV`.
 * **Atomicity, serializable levels** (`stm_atomicity`, pure): every read of the committed attempt
   is `s`'s key-value of its key, and `s'` is `s` with the attempt's writes applied, key by key;
   `SerializableSnapshot` also: no written key was modified after `first()`.
@@ -173,6 +176,33 @@ theorem election_exclusion (pfx k1 k2 : GoString) (c1 c2 R1 R2 a : w64) (s : Lis
 /-- `NewSTM(c, apply, opts...)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/NewSTM.lean`). -/
 theorem stm_NewSTM : NewSTM.spec (GF := GF) (hG := hG) := wp_NewSTM
 
+/-- **`NewSTM` for a client whose callers own nothing of etcd's current state** (any client with
+`isEtcdTxnKV`: `isEtcdSTMClient_of_txnKV`): no update, and a result that is only knowledge
+(persistent). `NewSTM.spec`'s special case. -/
+theorem stm_NewSTM_blind (c : Loc) (pfx : GoString) (P : Nat) (apply : GoFunc) (Q : STMSt → Prop)
+    (sl : GoSlice) (os : List (STMOpts → STMOpts)) (lo : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗
+        isEtcdSTMClient EtcdView.blind c pfx ∗ applySpec EtcdView.blind pfx P apply Q ∗
+        stmOptsAt sl os ∗ etcdReached lo ∗
+        ⌜isoValid (stmOptsFold os STMOpts.init).iso ∧
+          ∀ k ∈ (stmOptsFold os STMOpts.init).prefetch, pfx <+: k⌝ ∗
+        ⌜(stmOptsFold os STMOpts.init).prefetch.length ≤ P ∧ P ≤ stmCallMax ∧
+          ∀ k ∈ (stmOptsFold os STMOpts.init).prefetch, k.length ≤ stmKeyMax⌝ }}
+      (App (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.NewSTM)) (Val #c))
+        (Val #apply)) (Val #sl))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+        □ stmResult pfx (stmOptsFold os STMOpts.init).iso lo Q iprop(True)
+          (fun _ _ _ _ => iprop(True)) resp err }} := by
+  iintro %Φ ⟨#Hpkg, #Hcl, #Hap, #Hopts, #Hlo, %Hpre, %Hsz⟩ HΦ
+  ihave #Hupd := stmUpdate_blind (GF := GF) pfx (stmOptsFold os STMOpts.init).iso lo Q
+  iapply stm_NewSTM EtcdView.blind c pfx P apply Q sl os lo iprop(True) (fun _ _ _ _ => iprop(True))
+    $$ [$Hpkg $Hcl $Hap $Hopts $Hlo $Hupd]
+  · ipureintro; exact ⟨Hpre, Hsz⟩
+  inext
+  iintro %resp %err #Hres
+  iapply HΦ
+  iexact Hres
+
 /-- `NewSTMRepeatable(ctx, c, apply)`. -/
 theorem stm_NewSTMRepeatable : NewSTMRepeatable.spec (GF := GF) (hG := hG) := wp_NewSTMRepeatable
 
@@ -260,6 +290,7 @@ end Perennial
 #print axioms Perennial.EtcdGrove.concurrency.fenceTxn_exclusion_of_tokens
 #print axioms Perennial.EtcdGrove.concurrency.proclaim_only_leader
 #print axioms Perennial.EtcdGrove.concurrency.stm_NewSTM
+#print axioms Perennial.EtcdGrove.concurrency.stm_NewSTM_blind
 #print axioms Perennial.EtcdGrove.concurrency.stm_atomicity
 #print axioms Perennial.EtcdGrove.concurrency.stm_repeatable_reads
 #print axioms Perennial.EtcdGrove.concurrency.stm_read_committed

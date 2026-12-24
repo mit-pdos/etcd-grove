@@ -36,7 +36,7 @@ theorem stmSerializable.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := 
     (hWR : EtcdGrove.WithRev.spec (GF := GF) (hG := hG))
     (hWS : EtcdGrove.WithSerializable.spec (GF := GF) (hG := hG)) :
     stmSerializable.Get.spec (GF := GF) (hG := hG) := by
-  intro lvl p pfx st ksl ks
+  intro V lvl p pfx st ksl ks
   wp_start as ⟨Hlt, Hst, #Hks, %Hsp, %Hc⟩
   obtain ⟨Hser, Hpk⟩ := Hsp
   ihave %Hlen := ownSlice_len $$ Hks
@@ -193,7 +193,7 @@ theorem stmSerializable.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := 
     · unfold stmRsetOwn
       iexists rm, rsMap'
       iframe Hrf Hrm Hrat
-    wp_apply hF (structFieldRef stmSerializable go!"stm" p) pfx reads' gs ksl ks $$ [$Hpkg $Hlt $Henv $Hrs $Hopts $Hks] as %r ⟨Hlt, Hr⟩
+    wp_apply hF V (structFieldRef stmSerializable go!"stm" p) pfx reads' gs ksl ks $$ [$Hpkg $Hlt $Henv $Hrs $Hopts $Hks] as %r ⟨Hlt, Hr⟩
     · ipureintro; exact ⟨Hgs', Hpk, by have := Hc.1; omega, Hc.2.1⟩
     iunfold stmRet at Hr
     icases Hr with (⟨%rp, %Hrp', %reads'', Hrs, Hopts, %Hgrow, Hrp⟩ | %Hab)

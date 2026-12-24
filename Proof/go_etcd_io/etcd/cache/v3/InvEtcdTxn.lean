@@ -643,7 +643,7 @@ instance txnOpRespAt_persistent (p : Loc) (op : TxnOp) (res : TxnOpResult) :
   cases op <;> cases res <;> infer_instance
 
 omit EM in
-/-- The `*clientv3.TxnResponse` `resp` (read-only): its header has revision `r`, `Succeeded` is
+/-- The `*clientv3.TxnResponse` `resp` (not nil, read-only): its header has revision `r`, `Succeeded` is
 `ok`, and its `Responses` are, in order, the responses of the operations `ops` with results
 `rs`. -/
 def txnRespAt (resp : Loc) (r : w64) (ok : Bool) (ops : List TxnOp) (rs : List TxnOpResult) :
@@ -653,7 +653,7 @@ def txnRespAt (resp : Loc) (r : w64) (ok : Bool) (ops : List TxnOp) (rs : List T
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" hdr ↦□ r ∗
     structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦□ ok ∗
     structFieldRef etcdserverpb.TxnResponse go!"Responses" resp ↦□ sl ∗ sl ↦*□ ps ∗
-    ⌜ps.length = ops.length ∧ rs.length = ops.length⌝ ∗
+    ⌜ps.length = ops.length ∧ rs.length = ops.length ∧ resp ≠ null⌝ ∗
     □ ∀ (i : Nat) (p : Loc) (op : TxnOp) (res : TxnOpResult), ⌜ps[i]? = some p⌝ -∗
       ⌜ops[i]? = some op⌝ -∗ ⌜rs[i]? = some res⌝ -∗ txnOpRespAt p op res)
 

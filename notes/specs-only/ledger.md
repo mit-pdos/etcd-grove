@@ -67533,3 +67533,16 @@ The scope remains a single auth-off voter with a fresh private workspace,
 a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
+
+### 2026-12-24, `NewSTM`, `runSTM`, `stm.commit`, `stmSerializable.commit` (`Spec/`): a commit whose reply is lost
+
+- **Defect.** On an error the specs said nothing, although the attempt may have committed; and `commit`'s `resp = null` case did not
+  say that nothing was committed. A caller with an invariant of the current state could not keep it across `NewSTM`.
+- **Evidence.** `stm.go`: `commit` panics with the client's error, which `runSTM` returns; such an error does not say
+  whether etcd ran the transaction. `kv_txn_commit_km_mode`'s `hkeep` asks for the invariant from every state.
+- **Change.** The caller's atomic update of the current state, run when etcd commits the attempt (`stmUpdate`, `etcdUpdate`),
+  as `SpecPlan`'s `NewSTM` has it; `Pre` comes back when nothing was written. The previous contract is the corollary
+  `stm_NewSTM_blind`. `txnRespAt` says the response is not nil. `SpecPlan/` is unchanged. `notes/decisions.md`, "STM: the
+  commit's update runs when etcd runs it".
+- **Decision.** Not reviewed yet. No axiom's statement names these definitions.
+
