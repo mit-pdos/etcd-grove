@@ -14,6 +14,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
 public import Proof.go_etcd_io.etcd.client.v3.KMLease
+public import Proof.go_etcd_io.etcd.client.v3.WatchApiLemmas
 
 @[expose] public section
 noncomputable section
@@ -84,6 +85,25 @@ def kmReads (γ : KMNames) : IProp GF :=
 
 instance kmReads_persistent (γ : KMNames) : Persistent (kmReads (GF := GF) γ) := by
   unfold kmReads; infer_instance
+
+/-- A read update that tells more is one that tells less. -/
+theorem kvReadAu_mono (γk : KVNames) (Q Q' : KVState → IProp GF) (h : ∀ σ, Q σ ⊢ Q' σ) :
+    kvReadAu γk Q ⊢ kvReadAu γk Q' := by
+  unfold kvReadAu kvAu
+  refine intuitionistically_mono (aupd_comm_mono fun x y => ?_)
+  obtain ⟨σ, u⟩ := x
+  cases y
+  dsimp only [Std.Tele.app, ULift.down]
+  exact intuitionistically_mono (h σ)
+
+/-- The read update after changes seen (`km_read_au`'s). -/
+theorem kmReads_seen (γ : KMNames) (l0 : List (List Change)) :
+    kmReads (GF := GF) γ ∗ monoListLbOwn γ.ch l0 ⊢ kvReadAu γ.kv (kmSeenQ γ l0) := by
+  iintro ⟨#H, #Hl⟩
+  iunfold kmReads at H
+  iapply (kvReadAu_mono γ.kv (fun σ => iprop(kmSeenQ γ l0 σ ∗ ⌜γ.W σ.changes⌝)) _ (fun σ => by
+    iintro ⟨H, -⟩; iexact H))
+  iapply H $$ Hl
 
 /-- The adapter with a resource can be read. -/
 theorem kmReads_of_kmR (γ : KMNames) (R : List (List Change) → IProp GF) [∀ c, Timeless (R c)] :

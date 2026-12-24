@@ -18,7 +18,6 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingShapes
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseRecords
-public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxn
 public import Proof.go_etcd_io.etcd.client.v3.KMRes
 public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvSTMCommit
@@ -94,13 +93,41 @@ alone, and so does its `Then`, unless it runs only if the record does not exist.
 def txnFree (pfx k : GoString) (t : TxnModel) : Prop :=
   opsSkip k t.elseOps ∧ (opsSkip k t.thenOps ∨ ∃ g : w64, sint.Z g ≤ 1 ∧ leaseGuard pfx k [] g ∈ t.cmps)
 
-/-- `txnFree` of any operation of the KV, a transaction as the client sends it. A grant and a revocation change no data
+mutual
+/-- An operation leaves a key alone if it does on the wire. -/
+theorem opSkips_wire (k : GoString) : ∀ op, opSkips k op → opSkips k (opWire op)
+  | .get _, _ => by simp [opWire, opSkips]
+  | .put _ _ _, h => by simpa [opWire] using h
+  | .putKeep _ _, h => by simpa [opWire] using h
+  | .putIgnVal _ _, h => by simpa [opWire] using h
+  | .delete o, h => by
+    simp only [opWire, opSkips] at h ⊢
+    rw [show (deleteWireOf o).key = o.key by simp [deleteWireOf, txn.deleteOpOf, op_simps],
+      show (deleteWireOf o).base.rangeEnd = o.base.rangeEnd by simp [deleteWireOf, txn.deleteOpOf, op_simps]]
+    exact h
+  | .txn cs ts es, h => by
+    rw [opWire_txn]
+    simp only [opSkips] at h ⊢
+    exact ⟨opsSkip_wire k ts h.1, opsSkip_wire k es h.2⟩
+
+theorem opsSkip_wire (k : GoString) : ∀ ops, opsSkip k ops → opsSkip k (ops.map opWire)
+  | [], _ => trivial
+  | op :: ops, h => by
+    simp only [opsSkip, List.map_cons] at h ⊢
+    exact ⟨opSkips_wire k op h.1, opsSkip_wire k ops h.2⟩
+end
+
+/-- A free transaction is free on the wire. -/
+theorem txnFree_wire {pfx k : GoString} {t : TxnModel} (h : txnFree pfx k t) : txnFree pfx k (txnWireOf t) :=
+  ⟨opsSkip_wire k _ h.1, h.2.imp_left (opsSkip_wire k _)⟩
+
+/-- `txnFree` of any operation of the KV, a transaction's as the server gets it (`txnFree_wire`). A grant and a revocation change no data
 key (`revoke_other`). -/
 def opFree (pfx k : GoString) : KVOp → Prop
   | .put o => o.key ≠ k
   | .range _ => True
   | .deleteRange o => Perennial.EtcdGrove.inRange o.key o.base.rangeEnd k = false
-  | .txn t => ∃ t', t = txnWireOf t' ∧ txnFree pfx k t'
+  | .txn t => txnFree pfx k t
   | .leaseGrant _ _ => True
   | .leaseRevoke _ => True
 
@@ -188,11 +215,10 @@ theorem opFree_step {pfx k : GoString} {op : KVOp} (hf : opFree pfx k op) {σ : 
       rw [List.mem_singleton.1 hc]
       exact hf
   | txn t =>
-    obtain ⟨t, rfl, hfe, hft⟩ := hf
+    obtain ⟨hfe, hft⟩ := hf
     simp only [kvOpStep] at hne
     split at hne
-    · rw [srvRunTxn_wire] at hne
-      simp only [srvRunTxn] at hne
+    · simp only [srvRunTxn] at hne
       cases hok : txnOk σ.kvs t with
       | false =>
         rw [hok] at hne
