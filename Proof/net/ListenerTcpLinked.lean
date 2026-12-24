@@ -109,6 +109,134 @@ theorem deadline_shared_au (cn : Nat) (k : w64) (set : Bool) :
   imodintro
   itrivial
 
+/-- **The reader's state of an accepted `*net.TCPConn`** (`connReadOk`'s `Rd`): `recvTokL`; once it ended, the end reads
+nothing more (`readDead`). -/
+def tcpRd (cn : Nat) (P : Proto GF) (e : Bool) (R : List w8) : IProp GF :=
+  iprop(recvTokL (Gg := hG.goose_globalGS) cn true P R ∗ (⌜e = true⌝ → readDead (Gg := hG.goose_globalGS) cn true))
+
+theorem tcpRd_new (cn : Nat) (P : Proto GF) (R : List w8) :
+    recvTokL (Gg := hG.goose_globalGS) cn true P R ⊢ tcpRd (hG := hG) cn P false R := by
+  unfold tcpRd
+  iintro H
+  iframe H
+  iintro %h
+  exact absurd h Bool.false_ne_true
+
+/-- `read_dead_au`'s last fact without the read deadline's token: a read that returns EOF leaves the end's reading dead. -/
+theorem read_eof_au (cn : Nat) (P : Proto GF) (R : List w8) (n : Nat) :
+    recvTokL (Gg := hG.goose_globalGS) cn true P R ⊢
+      |={⊤,∅}=> ∃ st d, netEnd (NG (Gg := hG.goose_globalGS)) cn true st ∗ netDir (NG (Gg := hG.goose_globalGS)) cn (!true) d ∗
+        ∀ r d', ⌜ReadOutcome st d n r d'⌝ -∗ netEnd (NG (Gg := hG.goose_globalGS)) cn true st -∗
+          netDir (NG (Gg := hG.goose_globalGS)) cn (!true) d' ={∅,⊤}=∗
+          recvTokL (Gg := hG.goose_globalGS) cn true P (R ++ r.got) ∗
+          (⌜r = .eof⌝ → readDead (Gg := hG.goose_globalGS) cn true) := by
+  generalize true = s
+  unfold recvTokL recvCore connH
+  iintro ⟨⟨%γ, %Pd, %Pa, ⟨#He, #Hreg, #Hai, #Hm⟩, %hP, Hr, #Hlb⟩, -⟩
+  imod reg_open_full cn γ s (!s) $$ Hreg He
+    with ⟨%st, %d, %W, %R0, %x, %c, Hend, Hdir, HwQ, Hr0, Hrd, Hx, Hcc, %Hok, Hcl⟩
+  imod addr_open (⊤ \ ↑regN) γ.addr γ.am Pd Pa cn γ (!s) (addrN_regN γ.addr) $$ Hai Hm
+    with ⟨%W2, HwQ2, Hpp, Hcl2⟩
+  icases w_agree_qq (γ.w (!s)) _ _ $$ HwQ HwQ2 with %h1
+  icases r_agree (γ.r (!s)) _ _ $$ Hr Hr0 with %h2
+  subst h1 h2
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists st, d
+  iframe Hend Hdir
+  iintro %r %d' %Hro Hend Hdir
+  imod Hmask
+  have Hok' := dirOk_read Hok.1 Hro
+  imod r_update (γ.r (!s)) _ _ (R ++ r.got) $$ Hr Hr0 with ⟨Hr, Hr0⟩
+  ihave #Hlb' := wQ_lb (γ.w (!s)) W $$ HwQ
+  ihave #Hlb' := wLb_le (γ.w (!s)) (R ++ r.got) (dirOk_prefix Hok') $$ Hlb'
+  ihave #Hpp' : ▷ protoPrefix (sel (!s) Pd Pa) cn (R ++ r.got) $$ [Hpp]
+  · iapply later_mono (protoPrefix_le (dirOk_prefix Hok'))
+    iexact Hpp
+  imod Hcl2 $$ HwQ2 Hpp with -
+  imod mono_nat_own_update (GF := GF) (max x (if r = .eof ∨ r = .err .sys then 1 else 0))
+    (Nat.le_max_left _ _) $$ Hx with ⟨Hx, #Hxlb⟩
+  imod mono_nat_own_update (GF := GF) (max c (if r = .err .closed then 1 else 0))
+    (Nat.le_max_left _ _) $$ Hcc with ⟨Hcc, #Hclb⟩
+  have hp : DirOk d' W (R ++ r.got) ∧
+      (1 ≤ max x (if r = .eof ∨ r = .err .sys then 1 else 0) → d'.dead) ∧
+      (1 ≤ max c (if r = .err .closed then 1 else 0) → st.closed = true) := by
+    refine ⟨Hok', fun hx => ?_, fun hc => ?_⟩
+    · by_cases hr : r = .eof ∨ r = .err .sys
+      · exact readOutcome_dead_of Hro hr
+      · simp only [hr, ↓reduceIte, Nat.max_zero] at hx
+        exact (readOutcome_dead (Hok.2.1 hx) Hro).1
+    · by_cases hr : r = .err .closed
+      · subst hr; exact readOutcome_closed_of Hro
+      · simp only [hr, ↓reduceIte, Nat.max_zero] at hc
+        exact Hok.2.2 hc
+  imod Hcl $$ Hend Hdir HwQ Hr0 Hrd Hx Hcc %hp with -
+  imodintro
+  isplitl [Hr]
+  · isplitl [Hr]
+    · iexists γ, Pd, Pa
+      iframe He Hreg Hai Hm Hr Hlb'
+      ipureintro; exact hP
+    · rw [← hP]; iexact Hpp'
+  · iintro %hr0
+    have hr : r = .eof ∨ r = .err .sys ∨ r = .err .closed := .inl hr0
+    unfold readDead
+    iexists γ
+    iframe He
+    by_cases hc : r = .err .closed
+    · iright
+      iapply monoNatLbOwn_le 1 ?_ $$ Hclb
+      rw [if_pos hc]; exact Nat.le_max_right _ _
+    · ileft
+      iapply monoNatLbOwn_le 1 ?_ $$ Hxlb
+      have hr' : r = .eof ∨ r = .err .sys := by
+        rcases hr with h | h | h
+        · exact .inl h
+        · exact .inr h
+        · exact absurd h hc
+      rw [if_pos hr']; exact Nat.le_max_right _ _
+
+/-- `Read`'s update from `tcpRd`. -/
+theorem tcpRd_au (cn : Nat) (P : Proto GF) (e : Bool) (R : List w8) (n : Nat) :
+    tcpRd (hG := hG) cn P e R ⊢
+      |={⊤,∅}=> ∃ st d, netEnd (NG (Gg := hG.goose_globalGS)) cn true st ∗ netDir (NG (Gg := hG.goose_globalGS)) cn (!true) d ∗
+        ∀ r d', ⌜ReadOutcome st d n r d'⌝ -∗ netEnd (NG (Gg := hG.goose_globalGS)) cn true st -∗
+          netDir (NG (Gg := hG.goose_globalGS)) cn (!true) d' ={∅,⊤}=∗
+          tcpRd (hG := hG) cn P (e || decide (r = .eof)) (R ++ r.got) ∗
+          ⌜r.got.length ≤ n ∧ (r = .bytes [] → n = 0) ∧ (e = true → r.got = [])⌝ := by
+  unfold tcpRd
+  iintro ⟨HR, #Hd⟩
+  cases e
+  · imod read_eof_au cn P R n $$ HR with ⟨%st, %d, HE, HD, Hcl⟩
+    imodintro
+    iexists st, d
+    iframe HE HD
+    iintro %r %d' %Hrd HE HD
+    imod Hcl $$ %r %d' %Hrd HE HD with ⟨HR, #Hr⟩
+    imodintro
+    iframe HR
+    isplit
+    · iintro %h
+      iapply Hr
+      ipureintro; simpa using h
+    · ipureintro
+      exact ⟨(readOutcome_got_le Hrd).1, (readOutcome_got_le Hrd).2, fun h => absurd h Bool.false_ne_true⟩
+  · ihave #Hdead := Hd $$ []
+    · ipureintro; rfl
+    imod read_after_dead_au cn true P R n $$ [$HR $Hdead] with ⟨%st, %d, HE, HD, Hcl⟩
+    imodintro
+    iexists st, d
+    iframe HE HD
+    iintro %r %d' %Hrd HE HD
+    imod Hcl $$ %r %d' %Hrd HE HD with ⟨HR, %hr⟩
+    imodintro
+    rw [hr.1, List.append_nil]
+    iframe HR
+    isplit
+    · iintro -; iexact Hdead
+    · ipureintro
+      exact ⟨Nat.zero_le _, (readOutcome_got_le Hrd).2, fun _ => rfl⟩
+
 end rdl
 
 section laws
@@ -191,8 +319,6 @@ theorem resErr_connErrOk (k : NetErr) (op : GoString) (src addr : GoInterface) (
   icases HE with ⟨%e, #Hop, #Hk, -, #Hsrc, #Haddr⟩
   ihave #Hown := net.kindErr_netOwnErr _ _ _ _ hed $$ Hk
   icases net.opErr_opErrOk _ _ _ _ _ $$ [$Hop $Hown $Hsrc $Haddr] with ⟨%pe, %v, %Herr, #Hpe, #Hok⟩
-  unfold netErrTree
-  iright
   iexists pe, v
   iframe Hpe Hok
   ipureintro; exact Herr
@@ -271,33 +397,19 @@ theorem netAddr_netAddrOk (x : GoInterface) : net.netAddr (GF := GF) x ⊢ netAd
     iintro !> -
     iapply HΦ
 
-/-- `io.EOF` meets `connErrOk`. -/
-theorem eof_connErrOk (eof : GoInterface) :
-    isPkgInit (PROP := IProp GF) pkg_id.io ∗ globalAddr io.EOF ↦□ eof ⊢ connErrOk (GF := GF) eof := by
+/-- `io.EOF`'s value is `connEOF`. -/
+theorem eof_connEOF (eof : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.io ∗ globalAddr io.EOF ↦□ eof ⊢ connEOF (GF := GF) eof := by
   iintro ⟨#Hio, #He⟩
-  unfold connErrOk
-  isplit
-  · iapply eof_netErrOk $$ [$Hio $He]
-  ihave #Hv := io.eof_of_init $$ Hio
-  iunfold errors.newVar at Hv
-  icases Hv with ⟨%x, #Hx, -, -⟩
-  icombine He Hx gives %Heq
-  subst Heq
-  unfold netErrTree
-  ileft
-  iexists ⟨go.GoType.PointerType errors.errorString.ty, #x⟩
-  ipureintro
-  refine ⟨rfl, ?_, ?_, ?_⟩
-  · method_set (go.GoType.PointerType errors.errorString.ty) go!"Unwrap"
-  · method_set (go.GoType.PointerType errors.errorString.ty) go!"Is"
-  · method_set (go.GoType.PointerType errors.errorString.ty) go!"As"
+  unfold connEOF
+  iframe He
+  iapply eof_netErrOk $$ [$Hio $He]
 
 /-- **A `*net.TCPConn` that is the acceptor's end of `cn` has the methods of a connection**, its reader's state
-`recvTokL`. -/
+`tcpRd`. -/
 theorem connAt_connMethodsOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) (P Q : Proto GF) :
     net.connAt (GF := GF) t cn true a la ra ∗ connIs (Gg := hG.goose_globalGS) cn ∗ rdlShared (hG := hG) cn ⊢
-      connMethodsOk ⟨go.GoType.PointerType net.TCPConn.ty, #t⟩ cn P Q
-        (recvTokL (Gg := hG.goose_globalGS) cn true P) := by
+      connMethodsOk ⟨go.GoType.PointerType net.TCPConn.ty, #t⟩ cn P Q (tcpRd (hG := hG) cn P) := by
   iintro ⟨#Hc, #His, #Hrdl⟩
   ihave #Hpoll := net.connAt_poll _ _ _ _ _ _ $$ Hc
   ihave #Hio := net.connAt_io _ _ _ _ _ _ $$ Hc
@@ -318,25 +430,17 @@ theorem connAt_connMethodsOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInte
   isplitr
   · -- Read
     unfold connReadOk
-    iintro !> %R %p %xs !> %Φ ⟨%hpos, HP, Hp⟩ HΦ
+    iintro !> %e %R %p %xs !> %Φ ⟨%hpos, HP, Hp⟩ HΦ
     ihave %Hlen := ownSlice_len _ _ _ $$ Hp
     have hpl : p.len.toNat = xs.length := by rw [Hlen.1]; word
     iapply net.Conn.Read.wp_proof t cn true a la ra p xs eof _
-      (fun r => iprop(recvTokL (Gg := hG.goose_globalGS) cn true P (R ++ r.got) ∗
-        ⌜r.got.length ≤ p.len.toNat ∧ (r = .bytes [] → p.len.toNat = 0)⌝)) $$ [HP Hp]
+      (fun r => iprop(tcpRd (hG := hG) cn P (e || decide (r = .eof)) (R ++ r.got) ∗
+        ⌜r.got.length ≤ p.len.toNat ∧ (r = .bytes [] → p.len.toNat = 0) ∧ (e = true → r.got = [])⌝)) $$ [HP Hp]
     · iframe Hio Hpoll Hc Hp Heof Hed
-      imod read_au cn true P R p.len.toNat $$ HP with ⟨%st, %d, HE, HD, Hcl⟩
-      imodintro
-      iexists st, d
-      iframe HE HD
-      iintro %r %d' %Hrd HE HD
-      imod Hcl $$ %r %d' %Hrd HE HD with ⟨HP, -⟩
-      imodintro
-      iframe HP
-      ipureintro
-      exact readOutcome_got_le Hrd
+      iapply tcpRd_au cn P e R p.len.toNat $$ HP
     iintro !> %k %err ⟨%r, %bs', ⟨HP, %Hrl⟩, Hp, %Hout, HE⟩
     iapply HΦ
+    unfold connReadPost
     rw [hpl] at Hrl
     cases r with
     | bytes bs =>
@@ -348,12 +452,18 @@ theorem connAt_connMethodsOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInte
       isimp only [ReadRes.got] at HP
       have hb1 : bs ≠ [] := by
         intro h; subst h
-        have := Hrl.2 rfl; omega
+        have := Hrl.2.1 rfl; omega
+      have he : e = false := by
+        cases e
+        · rfl
+        · exact absurd (Hrl.2.2 rfl) hb1
+      subst he
       have hb2 : 1 ≤ bs.length := by
         rcases bs with _ | ⟨b, bs⟩
         · exact absurd rfl hb1
         · simp
-      iexists bs
+      isimp only [reduceCtorEq, _root_.decide_false, Bool.or_false] at HP
+      iexists bs, false
       rw [List.take_of_length_le Hrl.1]
       iframe Hp HP
       isplitr
@@ -362,44 +472,49 @@ theorem connAt_connMethodsOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInte
         rw [Nat.min_eq_right Hrl.1] at hk
         have : sint.nat k = (sint.Z k).toNat := rfl
         omega
-      ileft; ipureintro; exact ⟨rfl, hb1⟩
+      ileft; ipureintro; exact ⟨rfl, hb1, rfl, rfl⟩
     | eof =>
       obtain ⟨rfl, rfl⟩ := Hout
       simp only [net.ReadErr]
       icases HE with %Herr
       subst Herr
-      isimp only [ReadRes.got, List.append_nil] at HP
-      iexists []
+      isimp only [ReadRes.got, List.append_nil, _root_.decide_true, Bool.or_true] at HP
+      iexists [], true
       simp only [List.append_nil, List.nil_append, List.length_nil, List.drop_zero]
       iframe Hp HP
       isplitr
       · ipureintro; exact ⟨rfl, Nat.zero_le _⟩
-      iright
+      iright; iright
       isplitr
       · ipureintro; trivial
-      iapply eof_connErrOk $$ [$Hio $Heof]
-    | err e =>
+      iapply eof_connEOF $$ [$Hio $Heof]
+    | err ke =>
       obtain ⟨rfl, rfl⟩ := Hout
       simp only [net.ReadErr]
       icases HE with #HE
-      isimp only [ReadRes.got, List.append_nil] at HP
-      iexists []
+      isimp only [ReadRes.got, List.append_nil, reduceCtorEq, _root_.decide_false, Bool.or_false] at HP
+      iexists [], e
       simp only [List.append_nil, List.nil_append, List.length_nil, List.drop_zero]
       iframe Hp HP
       isplitr
       · ipureintro; exact ⟨rfl, Nat.zero_le _⟩
-      iright
+      iright; ileft
       isplitr
       · ipureintro; trivial
       iapply resErr_connErrOk _ _ _ _ _ _ _ hed $$ [$Hsys $HE]
   isplitr
   · -- what was read
     unfold connReadLaw
-    iintro !> %R HR
+    iintro !> %e %R HR
+    iunfold tcpRd at HR
+    icases HR with ⟨HR, #Hd⟩
     icases recvTokL_sentLb _ _ _ _ $$ HR with ⟨HR, #Hlb⟩
     icases recvTokL_proto _ _ _ _ $$ HR with ⟨HR, HP⟩
     isimp only [Bool.not_true] at Hlb
-    iframe HR HP
+    isplitl [HR]
+    · unfold tcpRd
+      iframe HR Hd
+    iframe HP
     iexact Hlb
   isplitr
   · -- Write
@@ -513,6 +628,8 @@ theorem connAt_connMethodsOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInte
   isplitr
   · iapply Hprom
   isplitr
+  · iright; iapply Hprom
+  isplitr
   · iapply Hprom
   isplitr
   · iapply Hprom
@@ -615,13 +732,14 @@ private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoStri
         isplitr
         · ipureintro; rfl
         unfold netConnOk
-        iexists ⟨go.GoType.PointerType net.TCPConn.ty, #tc⟩, recvTokL (Gg := hG.goose_globalGS) cn true (P a)
+        iexists ⟨go.GoType.PointerType net.TCPConn.ty, #tc⟩, tcpRd (hG := hG) cn (P a)
         iframe Hsend Hfr
         isplitr
         · ipureintro; rfl
         isplitr
         · iapply connAt_connMethodsOk $$ [$Hca $His $Hrdl]
-        · iapply recvTok_L $$ Hrecv
+        · iapply tcpRd_new
+          iapply recvTok_L $$ Hrecv
       · imodintro
         iapply HΦ
         iframe HA

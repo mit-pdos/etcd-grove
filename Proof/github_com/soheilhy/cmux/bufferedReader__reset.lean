@@ -28,7 +28,7 @@ theorem cmux.bufferedReader.reset.wp_proof
   intro b Rd snif
   wp_start as H
   iunfold cmux.sniffReady at H
-  icases H with ⟨%B, %n, %rd, %sn, HB, H1, H2, H3, H4, H5⟩
+  icases H with ⟨%d, %B, %n, %rd, %sn, HB, H1, H2, H3, H4, H5⟩
   iunfold bytes.ownBuffer at H5
   icases H5 with ⟨%bb, %all, Hb, Hs, Hc, %h⟩
   ihave %hl := ownSlice_len $$ Hs
@@ -36,7 +36,7 @@ theorem cmux.bufferedReader.reset.wp_proof
   wp_apply hLen _ bb _ $$ Hb as Hb
   iapply HΦ
   unfold cmux.sniffRd
-  iexists B, B, bb.buf'.len - bb.off', W64 0
+  iexists d, B, B, bb.buf'.len - bb.off', W64 0
   iframe HB H1 H2 H3 H4
   isplitl
   · unfold bytes.ownBuffer
@@ -46,7 +46,7 @@ theorem cmux.bufferedReader.reset.wp_proof
   ipureintro
   have hBl : B.length = all.length - sint.nat bb.off' := by rw [h.2.2]; simp
   have hn : sint.Z (bb.buf'.len - bb.off') = B.length := by word
-  refine ⟨by word, fun _ => rfl, ?_⟩
+  refine ⟨by word, fun _ => rfl, fun h => absurd h Bool.false_ne_true, ?_⟩
   by_cases hB : B.length = 0
   · right
     refine ⟨by word, ?_⟩

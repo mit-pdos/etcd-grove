@@ -32,7 +32,7 @@ variable [π : NetProtoGS]
 
 /-- A `*MuxConn` has the contract of the connection it wraps, its reader's state with what was sniffed. -/
 theorem cmux.muxConn_connOk (hRead : cmux.MuxConn.Read.spec (GF := GF) (hG := hG)) (mc : Loc) (ii : GoInterfaceOk) (cn : Nat)
-    (P Q : Proto GF) (Rd : List w8 → IProp GF) :
+    (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isMuxConn mc ii ∗ connMethodsOk ii cn P Q Rd ⊢
       connMethodsOk ⟨go.GoType.PointerType cmux.MuxConn.ty, #mc⟩ cn P Q (cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd false) := by
   iintro ⟨#Hpkg, #Hmc, #Hc⟩
@@ -56,8 +56,8 @@ theorem cmux.muxConn_connOk (hRead : cmux.MuxConn.Read.spec (GF := GF) (hG := hG
     · method_fwd (go.GoType.PointerType cmux.MuxConn.ty)
   isplit
   · iunfold connReadOk
-    iintro !> %R %p %xs !> %Φ ⟨%hx, HRd, Hp⟩ HΦ
-    iapply hRead mc ii Rd false R p xs $$ [HRd Hp] HΦ
+    iintro !> %e %R %p %xs !> %Φ ⟨%hx, HRd, Hp⟩ HΦ
+    iapply hRead mc ii Rd false e R p xs $$ [HRd Hp] HΦ
     iframe Hpkg Hmc HR HRd Hp
     ipureintro; exact hx
   isplit
@@ -87,13 +87,13 @@ theorem cmux.muxConn_connOk (hRead : cmux.MuxConn.Read.spec (GF := GF) (hG := hG
 
 /-- The reader a matcher is given, while the connection is sniffed. -/
 theorem cmux.sniffer_connReadOk (hRead : cmux.bufferedReader.Read.spec (GF := GF) (hG := hG)) (b : Loc) (ii : GoInterfaceOk)
-    (Rd : List w8 → IProp GF) :
+    (Rd : Bool → List w8 → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isBufSrc b ii ∗ connReadOk ii Rd ⊢
       connReadOk ⟨go.GoType.PointerType cmux.bufferedReader.ty, #b⟩ (cmux.sniffRd b Rd true) := by
   iintro ⟨#Hpkg, #Hb, #HR⟩
   iunfold connReadOk
-  iintro !> %R %p %xs !> %Φ ⟨%hx, HRd, Hp⟩ HΦ
-  iapply hRead b ii Rd true R p xs $$ [HRd Hp] HΦ
+  iintro !> %e %R %p %xs !> %Φ ⟨%hx, HRd, Hp⟩ HΦ
+  iapply hRead b ii Rd true e R p xs $$ [HRd Hp] HΦ
   iframe Hpkg Hb HR HRd Hp
   ipureintro; exact hx
 
@@ -183,14 +183,14 @@ theorem cmux.cMux.serve.wp_proof
       iapply Hg $$ %_ %(⟨go.GoType.PointerType cmux.bufferedReader.ty, #(mc.[cmux.MuxConn, go!"buf"])⟩ : GoInterfaceOk)
         %(cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd true) [Hrd]
       · iframe Hsn Hrd
-        iintro !> %R HS
+        iintro !> %e2 %R HS
         iunfold connReadLaw at HL'
-        icases HL' $$ %R HS with ⟨HS, #HP, -⟩
+        icases HL' $$ %_ %R HS with ⟨HS, #HP, -⟩
         iframe HS
         inext
         iunfold cmux.sentOk at HV
         iapply HV $$ %a %cn %R %ha HP
-      iintro !> %b ⟨%R, HS, %hM⟩
+      iintro !> %b ⟨%e2, %R, HS, %hM⟩
       wp_auto_lc 1
       cases b
       · (try simp only [Bool.false_eq_true, ↓reduceIte])
@@ -203,7 +203,7 @@ theorem cmux.cMux.serve.wp_proof
         ipureintro; word
       · (try simp only [↓reduceIte])
         iunfold connReadLaw at HL'
-        icases HL' $$ %R HS with ⟨HS, -, #Hsent⟩
+        icases HL' $$ %_ %R HS with ⟨HS, -, #Hsent⟩
         ihave Hrd := cmux.sniffRd_ready $$ HS
         wp_auto
         wp_apply hStop mc Rd $$ [$Hrd] as Hrd

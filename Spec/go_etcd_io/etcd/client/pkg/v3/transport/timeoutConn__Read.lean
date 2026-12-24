@@ -23,15 +23,13 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev transport.timeoutConn.Read.spec : Prop :=
-  ∀ (cii : GoInterfaceOk) (wt rt : w64) (Rd : List w8 → IProp GF) (R : List w8) (p : GoSlice) (xs : List w8),
+  ∀ (cii : GoInterfaceOk) (wt rt : w64) (Rd : Bool → List w8 → IProp GF) (e : Bool) (R : List w8) (p : GoSlice) (xs : List w8),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ connReadOk cii Rd ∗ deadlineMethodOk cii go!"SetReadDeadline" ∗
-      ⌜0 < xs.length⌝ ∗ Rd R ∗ p ↦* xs }}
+      ⌜0 < xs.length⌝ ∗ Rd e R ∗ p ↦* xs }}
     (App (Val (({ Conn' := GoInterface.ok cii, writeTimeout' := wt, readTimeout' := rt } : transport.timeoutConn)
       @!! transport.timeoutConn.ty @!! go!"Read")) (Val #p))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
-        p ↦* (ys ++ xs.drop ys.length) ∗ Rd (R ++ ys) ∗
-        (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ connErrOk err) }}
+      connReadPost Rd e R p xs n err }}
 
 end spec
 

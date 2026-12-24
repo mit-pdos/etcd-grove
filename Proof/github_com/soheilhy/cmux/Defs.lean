@@ -45,14 +45,14 @@ variable [π : NetProtoGS]
 
 /-! ### Matchers -/
 
-/-- **The matcher `f`**: called on a reader `r` at the start of the connection's bytes (`S`, its state by the bytes read;
-every state's bytes meet `V`), it returns, having read some `R`; if it matches, `M R`. It needs nothing else of `r`
+/-- **The matcher `f`**: called on a reader `r` at the start of the connection's bytes (`S`, its state by the bytes read
+and whether they ended; every state's bytes meet `V`), it returns, having read some `R`; if it matches, `M R`. It needs nothing else of `r`
 than its `Read`. -/
 def cmux.matcherOk (f : cmux.Matcher) (V M : List w8 → Prop) : IProp GF :=
-  iprop(□ ∀ (r : GoInterfaceOk) (S : List w8 → IProp GF),
-    {{ connReadOk r S ∗ □ (∀ R, S R -∗ S R ∗ ▷ ⌜V R⌝) ∗ S [] }}
+  iprop(□ ∀ (r : GoInterfaceOk) (S : Bool → List w8 → IProp GF),
+    {{ connReadOk r S ∗ □ (∀ e R, S e R -∗ S e R ∗ ▷ ⌜V R⌝) ∗ S false [] }}
       (App (Val #f) (Val #(GoInterface.ok r)))
-    {{ (b : Bool), RET #b; ∃ R, S R ∗ ⌜b = true → M R⌝ }})
+    {{ (b : Bool), RET #b; ∃ e R, S e R ∗ ⌜b = true → M R⌝ }})
 
 instance cmux.matcherOk_persistent (f : cmux.Matcher) (V M : List w8 → Prop) :
     Persistent (cmux.matcherOk (GF := GF) f V M) := by
@@ -61,10 +61,10 @@ instance cmux.matcherOk_persistent (f : cmux.Matcher) (V M : List w8 → Prop) :
 /-- The same for a `MatchWriter` that does not use the writer it is given (what `Match` makes of a matcher). One that
 writes to the connection has no spec: `embed` uses none. -/
 def cmux.matchWriterOk (f : cmux.MatchWriter) (V M : List w8 → Prop) : IProp GF :=
-  iprop(□ ∀ (wi : GoInterface) (r : GoInterfaceOk) (S : List w8 → IProp GF),
-    {{ connReadOk r S ∗ □ (∀ R, S R -∗ S R ∗ ▷ ⌜V R⌝) ∗ S [] }}
+  iprop(□ ∀ (wi : GoInterface) (r : GoInterfaceOk) (S : Bool → List w8 → IProp GF),
+    {{ connReadOk r S ∗ □ (∀ e R, S e R -∗ S e R ∗ ▷ ⌜V R⌝) ∗ S false [] }}
       (App (App (Val #f) (Val #wi)) (Val #(GoInterface.ok r)))
-    {{ (b : Bool), RET #b; ∃ R, S R ∗ ⌜b = true → M R⌝ }})
+    {{ (b : Bool), RET #b; ∃ e R, S e R ∗ ⌜b = true → M R⌝ }})
 
 instance cmux.matchWriterOk_persistent (f : cmux.MatchWriter) (V M : List w8 → Prop) :
     Persistent (cmux.matchWriterOk (GF := GF) f V M) := by
@@ -111,47 +111,47 @@ instance cmux.isBufSrc_persistent (b : Loc) (ii : GoInterfaceOk) : Persistent (c
 
 /-- **The reader has returned `R` since the last `reset(sn)`**, the source's state `Rd` (by all the bytes `B` ever read from
 it). The first `n` bytes of `B` are replayed, `rd` of them so far; then it reads the source, and keeps those bytes too
-if it is sniffing. No error is ever kept: the source returns none with bytes. -/
-def cmux.sniffRd (b : Loc) (Rd : List w8 → IProp GF) (sn : Bool) (R : List w8) : IProp GF :=
-  iprop(∃ (B Bf : List w8) (n rd : w64), Rd B ∗
+if it is sniffing. It ended (`e`) once the source has (`d`) and the replay is over. No error is ever kept: the source returns none with bytes. -/
+def cmux.sniffRd (b : Loc) (Rd : Bool → List w8 → IProp GF) (sn e : Bool) (R : List w8) : IProp GF :=
+  iprop(∃ (d : Bool) (B Bf : List w8) (n rd : w64), Rd d B ∗
     b.[cmux.bufferedReader, go!"bufferRead"] ↦ rd ∗ b.[cmux.bufferedReader, go!"bufferSize"] ↦ n ∗
     b.[cmux.bufferedReader, go!"sniffing"] ↦ sn ∗ b.[cmux.bufferedReader, go!"lastErr"] ↦ interface.nil ∗
     bytes.ownBuffer (b.[cmux.bufferedReader, go!"buffer"]) Bf ∗
-    ⌜0 ≤ sint.Z rd ∧ (sn = true → Bf = B) ∧
+    ⌜0 ≤ sint.Z rd ∧ (sn = true → Bf = B) ∧ (e = true → d = true ∧ sint.Z rd = sint.Z n) ∧
       ((sint.Z rd < sint.Z n ∧ sint.Z n = B.length ∧ Bf = B ∧ R = B.take (sint.nat rd)) ∨
         (sint.Z rd = sint.Z n ∧ R = B))⌝)
 
 /-- **All that was read from the source is kept**: what `reset` needs. -/
-def cmux.sniffReady (b : Loc) (Rd : List w8 → IProp GF) : IProp GF :=
-  iprop(∃ (B : List w8) (n rd : w64) (sn : Bool), Rd B ∗
+def cmux.sniffReady (b : Loc) (Rd : Bool → List w8 → IProp GF) : IProp GF :=
+  iprop(∃ (d : Bool) (B : List w8) (n rd : w64) (sn : Bool), Rd d B ∗
     b.[cmux.bufferedReader, go!"bufferRead"] ↦ rd ∗ b.[cmux.bufferedReader, go!"bufferSize"] ↦ n ∗
     b.[cmux.bufferedReader, go!"sniffing"] ↦ sn ∗ b.[cmux.bufferedReader, go!"lastErr"] ↦ interface.nil ∗
     bytes.ownBuffer (b.[cmux.bufferedReader, go!"buffer"]) B)
 
 /-- A reader that sniffed can be reset. -/
-theorem cmux.sniffRd_ready (b : Loc) (Rd : List w8 → IProp GF) (R : List w8) :
-    cmux.sniffRd b Rd true R ⊢ cmux.sniffReady b Rd := by
+theorem cmux.sniffRd_ready (b : Loc) (Rd : Bool → List w8 → IProp GF) (e : Bool) (R : List w8) :
+    cmux.sniffRd b Rd true e R ⊢ cmux.sniffReady b Rd := by
   unfold cmux.sniffRd cmux.sniffReady
-  iintro ⟨%B, %Bf, %n, %rd, HB, H1, H2, H3, H4, H5, %h⟩
+  iintro ⟨%d, %B, %Bf, %n, %rd, HB, H1, H2, H3, H4, H5, %h⟩
   obtain rfl := h.2.1 rfl
-  iexists Bf, n, rd, true
+  iexists d, Bf, n, rd, true
   iframe
 
 /-- What the reader returned was sent, as what its source returned. -/
-theorem cmux.sniffRd_law (b : Loc) (cn : Nat) (P : Proto GF) (Rd : List w8 → IProp GF) (sn : Bool) :
+theorem cmux.sniffRd_law (b : Loc) (cn : Nat) (P : Proto GF) (Rd : Bool → List w8 → IProp GF) (sn : Bool) :
     connReadLaw cn P Rd ⊢ connReadLaw cn P (cmux.sniffRd b Rd sn) := by
   unfold connReadLaw
-  iintro #HL !> %R H
+  iintro #HL !> %e %R H
   iunfold cmux.sniffRd at H
-  icases H with ⟨%B, %Bf, %n, %rd, HB, H1, H2, H3, H4, H5, %h⟩
+  icases H with ⟨%d, %B, %Bf, %n, %rd, HB, H1, H2, H3, H4, H5, %h⟩
   have hR : R <+: B := by
-    rcases h.2.2 with h' | h'
+    rcases h.2.2.2 with h' | h'
     · rw [h'.2.2.2]; exact List.take_prefix _ _
     · rw [h'.2]; exact List.prefix_refl _
-  ihave ⟨HB, #HP, #Hs⟩ := HL $$ %B HB
+  ihave ⟨HB, #HP, #Hs⟩ := HL $$ %d %B HB
   isplitl
   · unfold cmux.sniffRd
-    iexists B, Bf, n, rd
+    iexists d, B, Bf, n, rd
     iframe
     ipureintro; exact h
   isplit

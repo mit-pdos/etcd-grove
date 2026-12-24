@@ -28,7 +28,7 @@ variable [π : NetProtoGS]
 /-- A `*limitListenerConn` has the contract of the connection it wraps. -/
 theorem transport.limitConn_connOk
     (hClose : transport.limitListenerConn.Close.spec (GF := GF) (hG := hG))
-    (lc : Loc) (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
+    (lc : Loc) (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ transport.isLimitConn lc ii ∗ connMethodsOk ii cn P Q Rd ⊢
       connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩ cn P Q Rd := by
   iintro ⟨#Hi, #Hlc, #H⟩

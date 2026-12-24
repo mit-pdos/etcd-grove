@@ -29,7 +29,7 @@ theorem transport.timeoutConn_connOk
     (hRead : transport.timeoutConn.Read.spec (GF := GF) (hG := hG))
     (hWrite : transport.timeoutConn.Write.spec (GF := GF) (hG := hG))
     (tc : transport.timeoutConn) (ii : GoInterfaceOk) (htc : tc.Conn' = GoInterface.ok ii)
-    (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
+    (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ connMethodsOk ii cn P Q Rd ⊢ connMethodsOk (GF := GF) ⟨transport.timeoutConn.ty, #tc⟩ cn P Q Rd := by
   obtain ⟨c0, wt, rt⟩ := tc
   simp only at htc
@@ -56,8 +56,8 @@ theorem transport.timeoutConn_connOk
   iframe HL
   isplit
   · iunfold connReadOk
-    iintro !> %R %p %xs !> %Φ ⟨%hpos, HP, Hp⟩ HΦ
-    iapply hRead ii wt rt Rd R p xs $$ [HP Hp] HΦ
+    iintro !> %e %R %p %xs !> %Φ ⟨%hpos, HP, Hp⟩ HΦ
+    iapply hRead ii wt rt Rd e R p xs $$ [HP Hp] HΦ
     iframe Hi HD1 HP Hp
     isplit
     · iexact HR

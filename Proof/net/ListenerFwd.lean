@@ -51,12 +51,12 @@ instance methodFwd_persistent (ii' ii : GoInterfaceOk) (m : GoString) :
     Persistent (methodFwd (GF := GF) ii' ii m) := by
   unfold methodFwd; infer_instance
 
-theorem connReadOk_fwd (ii' ii : GoInterfaceOk) (Rd : List w8 → IProp GF) :
+theorem connReadOk_fwd (ii' ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF) :
     methodFwd ii' ii go!"Read" ∗ connReadOk ii Rd ⊢ connReadOk ii' Rd := by
   unfold methodFwd connReadOk
-  iintro ⟨#Hf, #H⟩ !> %R %p %xs !> %Φ HP HΦ
+  iintro ⟨#Hf, #H⟩ !> %e %R %p %xs !> %Φ HP HΦ
   iapply Hf $$ %_ %_ %(isPanic_intoVal _)
-  iapply H $$ %R %p %xs HP HΦ
+  iapply H $$ %e %R %p %xs HP HΦ
 
 theorem connWriteOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) :
     methodFwd ii' ii go!"Write" ∗ connWriteOk ii cn Q ⊢ connWriteOk ii' cn Q := by
@@ -133,12 +133,14 @@ theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
   · ileft; ipureintro; exact h _ (by simp)
   isplit
   · ileft; ipureintro; exact h _ (by simp)
+  isplit
+  · ileft; ipureintro; exact h _ (by simp)
   ipureintro
   exact ⟨h _ (by simp), h _ (by simp), h _ (by simp), ht⟩
 
 /-- What the methods a `net.Conn` wrapper always promotes give: all of the contract but `Read`, `Write`, `Close` and the
 optional methods. -/
-theorem connMethodsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' : List w8 → IProp GF) :
+theorem connMethodsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' : Bool → List w8 → IProp GF) :
     connMethodsOk ii cn P Q Rd ∗
       (methodFwd ii' ii go!"SetDeadline" ∗ methodFwd ii' ii go!"SetReadDeadline" ∗ methodFwd ii' ii go!"SetWriteDeadline" ∗
         methodFwd ii' ii go!"LocalAddr" ∗ methodFwd ii' ii go!"RemoteAddr") ∗
