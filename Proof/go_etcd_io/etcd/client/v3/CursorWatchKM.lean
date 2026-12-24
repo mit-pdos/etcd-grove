@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.client.v3.CursorWatcher
 public import Proof.go_etcd_io.etcd.client.v3.WatchContent
 public import Proof.go_etcd_io.etcd.client.v3.KMWatchDefs
 public import Proof.go_etcd_io.etcd.client.v3.KVWatcher
+public import Proof.go_etcd_io.etcd.client.v3.KMRes
 
 @[expose] public section
 noncomputable section
@@ -25,46 +26,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 def kmSeenW (γ : KMNames) (σ : KVState) : IProp GF :=
   iprop(monoListLbOwn γ.ch σ.changes ∗ ⌜γ.W σ.changes⌝)
 
-theorem km_readW_au (γ : KMNames) :
-    kmInv (GF := GF) γ ⊢ kvReadAu γ.kv (kmSeenW γ) := by
-  have Hm := kmN_mask
-  iintro #Hinv
-  unfold kvReadAu kvAu
+theorem kmReads_W (γ : KMNames) : kmReads (GF := GF) γ ⊢ |==> kvReadAu γ.kv (kmSeenW γ) := by
+  iintro #H
+  imod (monoListLbOwn_nil (GF := GF) (A := List Change) γ.ch) with #Hl
   imodintro
-  iauintro
-  unfold atomic_acc
-  iunfold kmInv at Hinv
-  icases Hinv with ⟨%γs, #Hh, #Hinv⟩
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%σ, %m, Hσ, Hc, Ht, %Hm⟩
-  ihave #Hlb := monoListLbOwn_get γ.ch 1 σ.changes $$ Hc
-  imod (kvHalfAt_accH γ.kv γs σ ((((⊤ : CoPset) \ ↑srvRaftN) \ ↑kvN) \ ↑kmN)
-    (kvHalfN_mask_ne "client_kv_model" (by decide))) $$ [$Hh $Hσ] with ⟨Hσ, Hback⟩
-  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
-  iintro Hclose2
-  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  iexists σ
-  iframe Hσ
-  isplit
-  · iintro Hσ
-    imod Hclose2 with -
-    icases Hback with ⟨Hback, -⟩
-    imod Hback $$ Hσ with Hσ
-    imod Hclose $$ [Hσ Hc Ht] with -
-    · inext; iexists σ, m; iframe; ipureintro; exact Hm
-    imodintro
-    iempintro
-  · iintro ⟨Hσ, -⟩
-    imod Hclose2 with -
-    icases Hback with ⟨Hback, -⟩
-    imod Hback $$ Hσ with Hσ
-    imod Hclose $$ [Hσ Hc Ht] with -
-    · inext; iexists σ, m; iframe; ipureintro; exact Hm
-    imodintro
-    imodintro
-    unfold kmSeenW
-    iframe Hlb
-    ipureintro; exact Hm.2
+  iunfold kmReads at H
+  iapply (kvReadAu_mono γ.kv (fun σ => iprop(kmSeenQ γ [] σ ∗ ⌜γ.W σ.changes⌝)) _ (fun σ => by
+    unfold kmSeenQ kmSeenW
+    iintro ⟨⟨#H, -⟩, %h⟩
+    iframe H
+    ipureintro; exact h))
+  iapply H $$ Hl
 
 omit [GooseSemantics] [GooseInterp] [GoGlobalContext] in
 theorem kvLogOkTo_rangeEvents (σ : KVState) (o : OpFull) (c c' : w64)
@@ -214,15 +186,16 @@ theorem cursorWatchElem_of_km (γ : KMNames) (hnd : γ.NoDup) (γw : EtcdWatchNa
   iapply km_range_event γ hnd pfx o rev hu c c' hrev σ H.2.2.2.2.2.2 e ev
     (List.mem_of_getElem? hev) $$ [$Hseen $He]
 
-/-- **A watcher of the KV at the adapter**: every watch of a non-empty key, under any prefix, `[]` included. -/
-theorem isCursorWatcher_of_km [_root_.Perennial.context.Assumptions] (w : Loc) (γ : KMNames) (hnd : γ.NoDup)
+/-- **A watcher of the KV at the adapter**: every watch of a non-empty key, under any prefix, `[]` included, from what
+reading needs (`kmReads`). -/
+theorem isCursorWatcher_of_reads [_root_.Perennial.context.Assumptions] (w : Loc) (γ : KMNames) (hnd : γ.NoDup)
     (pfx : GoString) :
-    kvWatcherW (GF := GF) w γ.kv ∗ kmInv γ ⊢
+    kvWatcherW (GF := GF) w γ.kv ∗ kmReads γ ⊢
       isCursorWatcher (EM := etcdModelOfKV γ) (watcherIfaceOf w) pfx := by
   iintro ⟨#Hw, #Hinv⟩
-  ihave #Hau := km_readW_au γ $$ Hinv
   unfold isCursorWatcher
   iintro !> %ctx %cs %key %sl %gs %rev %Φ !> ⟨#Hctx, #Hmd, #Hopts, %Hpre⟩ HΦ
+  imod (kmReads_W γ) $$ Hinv with #Hau
   obtain ⟨hr, hnp, hrev, hne, hu, hsz⟩ := Hpre
   ihave #Hmd0 := Hmd
   iunfold metadata.outgoingCtxOkC at Hmd
@@ -246,5 +219,15 @@ theorem isCursorWatcher_of_km [_root_.Perennial.context.Assumptions] (w : Loc) (
   iframe Hs Hc Hi
   iintro !> %i %v H
   iapply cursorWatchElem_of_km γ hnd γw pfx _ rev hu i v $$ H
+
+/-- `isCursorWatcher_of_reads` from `kmInv`. -/
+theorem isCursorWatcher_of_km [_root_.Perennial.context.Assumptions] (w : Loc) (γ : KMNames) (hnd : γ.NoDup)
+    (pfx : GoString) :
+    kvWatcherW (GF := GF) w γ.kv ∗ kmInv γ ⊢
+      isCursorWatcher (EM := etcdModelOfKV γ) (watcherIfaceOf w) pfx := by
+  iintro ⟨#Hw, #Hinv⟩
+  iapply isCursorWatcher_of_reads w γ hnd pfx
+  iframe Hw
+  iapply kmReads_of_km γ $$ Hinv
 
 end Perennial.EtcdGrove.client
