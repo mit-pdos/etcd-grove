@@ -161,7 +161,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   fakeLocker_instance : fakeLocker.TypeAssumptions
   connLRU_instance : connLRU.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
-  ParseHTTPVersion_unfold : FuncUnfold ParseHTTPVersion [] ParseHTTPVersion.impl
   NewRequest_unfold : FuncUnfold NewRequest [] NewRequest.impl
   MaxBytesReader_unfold : FuncUnfold MaxBytesReader [] MaxBytesReader.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
@@ -175,14 +174,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
-  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_multipart_Assumption : _root_.Perennial.mime.multipart.Assumptions
   import_textproto_Assumption : _root_.Perennial.net.textproto.Assumptions
-  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_list'_Assumption : _root_.Perennial.container.list.Assumptions
 
 attribute [instance] Assumptions.Client_instance
@@ -326,7 +323,6 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.fakeLocker_instance
   Assumptions.connLRU_instance
   Assumptions.«init.0_unfold»
-  Assumptions.ParseHTTPVersion_unfold
   Assumptions.NewRequest_unfold
   Assumptions.MaxBytesReader_unfold
   Assumptions.«init.1_unfold»
@@ -340,14 +336,12 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.import_tls_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_url_Assumption
-  Assumptions.import_strings_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_multipart_Assumption
   Assumptions.import_textproto_Assumption
-  Assumptions.import_strconv_Assumption
   Assumptions.import_list'_Assumption
 
 end net.http

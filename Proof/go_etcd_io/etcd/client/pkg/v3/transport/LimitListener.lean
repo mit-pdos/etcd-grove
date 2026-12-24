@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.pkg.v3.transport.LimitListener
 public import Spec.go_etcd_io.etcd.client.pkg.v3.transport.limitListener__Accept
+import all Proof.net.ListenerOk
 
 @[expose] public section
 

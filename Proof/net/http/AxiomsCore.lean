@@ -277,7 +277,7 @@ read from the record `Q` (`HttpPreds`, `Preds.lean`), and, for the methods of a 
 record `httpPredsLit` and the opaque bodies, so that each names every opaque it speaks of (pin gate G-6); each old
 statement is a theorem from its axiom (`rfl` of the predicates, `MethodUnfold` of the entry). -/
 
-def Serve_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop := Serve_specOfP impl Q H
+def Serve_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop := Serve_sharedSpecOfP impl Q H
 
 def Error_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName) (msg : GoString) (code : w64),
@@ -609,7 +609,15 @@ registration's (`httpListenerAt`, over `httpProtoAtG`; until 2026-12-04 the axio
 (`netOwner`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `Serve_implOk_lit`. -/
+theorem `Serve_implOk_lit`.
+(#102 item 6, 2026-12-24) Of a listener whose state is shared (`httpListenerServe`, exclusive: the right to serve it
+once), so that another thread may close it, and only close it: `Serve` then returns `Accept`'s error
+(`Serve_sharedSpecOf`: what this claims of Go, and the evidence).
+**This axiom's soundness depends on the seal of `Proof/net/ListenerServe.lean`**, which the kernel does not check: it is
+enforced by `etc/import-all-check.py` (run by `etc/gates.sh` and CI). A proof that sees inside that module can serve a
+listener and accept from it at once, which panics in Go (`notes/axiom-review/http-serve-close.md`).
+The postcondition says nothing of the error; in Go it is not nil. Until then of `httpListenerAt`, the
+listener's state `Serve`'s own, whose statement follows (`Serve_specOf_of_shared`). -/
 axiom Serve_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     Serve_implSpecP _root_.Perennial.net.http.Serve.impl (httpPredsLit : HttpPreds GF) H
 
@@ -1780,9 +1788,9 @@ variable [package_sem : _root_.Perennial.net.http.Assumptions]
 
 open Iris.ProofMode
 
-/-- `Serve_implOk`'s old statement, `Serve_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
+/-- `Serve_implOk`'s old statement, `Serve_implSpec` of the body, from the axiom at the literal record. -/
 theorem Serve_implOk_lit (H : HttpNet GF) : Serve_implSpec (GF := GF) _root_.Perennial.net.http.Serve.impl H :=
-  Serve_implOk H
+  Serve_specOf_of_shared _ H (Serve_implOk H)
 
 /-- `Error_implOk`'s old statement, `Error_implSpec` of the body, from the axiom at the literal record (`rfl`). -/
 theorem Error_implOk_lit (H : HttpNet GF) : Error_implSpec (GF := GF) _root_.Perennial.net.http.Error.impl H :=

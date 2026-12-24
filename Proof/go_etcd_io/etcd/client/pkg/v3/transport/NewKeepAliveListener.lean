@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.pkg.v3.transport.NewKeepAliveListener
 public import Spec.go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener__Accept
+import all Proof.net.ListenerOk
 
 @[expose] public section
 

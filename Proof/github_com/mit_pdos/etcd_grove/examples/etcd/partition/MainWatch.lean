@@ -242,7 +242,10 @@ theorem MainWatch.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog₁]
   have hW0 : wkW (trs.map pairOf) (kvModelSt ρ₁.rd.kv (bootEntries (LogEntry.toEntries boot 0))).changes := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hboot]; exact wkW_start _
-  imod (client.kmInv_alloc ρ₁.rd.kv _ (wkW (trs.map pairOf)) hW0) $$ Hetcd
+  have hS0 : client.KMStateOk (kvModelSt ρ₁.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
+    rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hboot]
+    exact client.kmStateOk_of _ rfl
+  imod (client.kmInv_alloc ρ₁.rd.kv _ (wkW (trs.map pairOf)) hW0 hS0) $$ Hetcd
     with ⟨%γ, %Hγ, #Hkm, #Hlb0⟩
   obtain ⟨hγk, hγW⟩ := Hγ
   -- each member's watch facts (the watch condition from the plan, through the adapter's read)

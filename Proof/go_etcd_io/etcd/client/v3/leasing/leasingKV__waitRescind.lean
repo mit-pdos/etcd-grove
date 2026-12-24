@@ -66,27 +66,30 @@ theorem leasingKV.waitRescind.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG
     rcases i with _ | i
     · cases Hf'; cases Hg; iexact Hf
     · simp at Hf'
-  iunfold isEtcdRangeWatcher at HW
+  iunfold client.isCursorWatcher at HW
   ihave #HWa := HW $$ %ctx' %({ cs with PDone := iprop(cs.PDone ∨ True), Done_gn := γ' })
     %(pfx ++ key) %optsSl %([withRevM (rev + W64 1)] : List (OpFull → OpFull)) %(rev + W64 1)
   wp_auto
   obtain ⟨Hw1, Hw2, Hw3, Hw4⟩ := keyWatch_opts (pfx ++ key) (rev + W64 1)
-  wp_apply HWa $$ [] as %wch %γw ⟨#Hwch, Hcons, -⟩
+  wp_apply HWa $$ [] as %wch %γw ⟨%E, #Hwch, #Hmap, #Hcur, Hcons⟩
   · iframe Hctx' HctxC' Hopts
     ipureintro
-    refine ⟨Hw1, Hw2, by word, ?_, keyWatch_size _ _ (by simp only [List.length_append]; word)⟩
+    refine ⟨Hw1, Hw2, by word, by rw [Hw3]; simp [Hpfx.1], ?_, keyWatch_size _ _ (by simp only [List.length_append]; word)⟩
     rw [Hw3, Hw4]; intro k _; exact List.nil_prefix
   ihave IH : iprop(∃ (rcv : List go_etcd_io.etcd.client.v3.WatchResponse)
-      (v : go_etcd_io.etcd.client.v3.WatchResponse),
+      (v : go_etcd_io.etcd.client.v3.WatchResponse) (cur : w64),
+      "#Hidx" ∷ monoListIdxOwn γw.cur rcv.length cur ∗
+      "%Hlb" ∷ ⌜sint.Z (rev + W64 1) ≤ sint.Z cur + 1⌝ ∗
       "Hcons" ∷ spscConsumer γw.spsc rcv ∗ "resp" ∷ resp_ptr ↦ v) $$ [Hcons resp]
-  · iexists [], _
+  · iexists [], _, rev + W64 1 - W64 1
     simp only [named]
-    iframe
+    iframe Hcur Hcons resp
+    ipureintro; word
   wp_for IH
   (try wp_auto)
   wp_bind (App (Val (chan.receive _)) _)
   wp_apply wp_spsc_receive γw.spsc wch
-    (rangeWatchElem γw [] (opWatchModel (pfx ++ key) [withRevM (rev + W64 1)]) (rev + W64 1))
+    E
     (fun _ => iprop(True)) rcv
     $$ [$Hwch $Hcons] as %v' %ok H
   ihave #Hctx2 := Hctx
@@ -108,8 +111,12 @@ theorem leasingKV.waitRescind.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG
     | nil => iright; iright; ipureintro; rfl
   simp only [↓reduceIte]
   icases H with ⟨HP, Hcons⟩
-  iunfold rangeWatchElem at HP
-  icases HP with ⟨%r, %c, %c', #Hevs, -, -, -, -, #Hok, -⟩
+  ihave Helem := Hmap $$ %_ %_ HP
+  iunfold client.cursorWatchElem at Helem
+  icases Helem with ⟨%r, %c, %c', #Hevs, -, #Hc, #Hnext, %Hle, #Hok⟩
+  rw [Int.toNat_natCast] at *
+  ihave %HcurEq := mono_list_idx_agree γw.cur _ cur c $$ Hidx Hc
+  subst c
   iunfold eventsAt at Hevs
   icases Hevs with ⟨%ls, #Hls, %Hlen, #Hev⟩
   wp_auto
@@ -137,9 +144,7 @@ theorem leasingKV.waitRescind.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG
     wp_auto
     wp_if_destruct
     · -- a delete event: the lease key is absent at its revision
-      iunfold rangeWatchRespOk at Hok
-      icases Hok with ⟨-, #Hok⟩
-      ihave #Hok' := Hok $$ %(sint.nat n) %e %He
+      ihave #Hok' := Hok $$ %(sint.nat n) %e %He %Hlb
       iunfold rangeWatchEvOk at Hok'
       icases Hok' with ⟨%Hke, #Hreach, #Habs, -⟩
       ihave #Habs' := Habs $$ %‹e.typ = W32 1›
@@ -177,9 +182,11 @@ theorem leasingKV.waitRescind.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG
   (try wp_auto)
   wp_for_post
   iframe
-  iexists rcv ++ [v'], v'
-  simp only [named]
+  iexists rcv ++ [v'], v', c'
+  simp only [named, List.length_append, List.length_cons, List.length_nil, Nat.zero_add]
+  iframe Hnext
   iframe
+  ipureintro; omega
 
 end proof
 

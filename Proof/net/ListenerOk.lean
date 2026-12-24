@@ -266,8 +266,14 @@ instance lisAcceptOk_persistent (ii : GoInterfaceOk) (A : IProp GF) (C : GoInter
   unfold lisAcceptOk; infer_instance
 
 /-- **The right to serve the listener `l`, once** (exclusive), whoever else may close it: what it accepts meets `C`
-(`netAccepted la P Q` for a listener of the network). -/
-def lisServe (l : GoInterface) (C : GoInterface → IProp GF) : IProp GF :=
+(`netAccepted la P Q` for a listener of the network).
+
+Sealed, as `netListenerServe` is (`Proof/net/ListenerServe.lean` says why): a server's spec is claimed of a listener no
+other thread accepts from, and whoever sees this body can build it with `A` the trivial `True`, keep the persistent
+`lisAcceptOk` and accept beside the server. With the seal it comes only from an open TCP listener, whose exclusive state
+is consumed (`netListenerOpenOn_lisServe`; its `A` is an exclusive token), and from the wrappers' constructors, which
+consume the wrapped listener's. The files that may see the body: `etc/import-all.txt`. -/
+@[no_expose] def lisServe (l : GoInterface) (C : GoInterface → IProp GF) : IProp GF :=
   iprop(∃ (ii : GoInterfaceOk) (A : IProp GF), ⌜l = GoInterface.ok ii⌝ ∗ lisSharedOk ii ∗ lisAcceptOk ii A C ∗ A)
 
 /-- **The protocols of the listening address `la`** (persistent; a valid address or a wildcard): what `net.Listen` and the

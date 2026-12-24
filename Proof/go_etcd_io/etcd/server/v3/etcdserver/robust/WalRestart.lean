@@ -31,8 +31,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashCoreLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.NamedRaise
-import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
-import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
 

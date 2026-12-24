@@ -14,6 +14,8 @@ A linking module (`CLAUDE.md`, "Import tiers"): it composes the net package's re
 module
 
 public import Proof.net.ListenerFwd
+import all Proof.net.ListenerOk
+public import Perennial.Ghost.GhostVar
 public import Net.Proof.net.AtAddr
 public import Net.Proof.net.ConnIo
 public import Net.Proof.net.OpErrorMsg
@@ -481,6 +483,7 @@ theorem netListenerOpenOn_lisServe (l : GoInterface) (la : GoString) (P Q : GoSt
   iintro ⟨⟨%hX, %t, %lv, %x, %hl, #Hla, Hlis, #Hon⟩, #HP⟩
   subst hl
   imod lisInv_alloc _ _ lv la true $$ Hlis with #Hinv
+  imod ghostVar_alloc (GF := GF) () with ⟨%γ, Hγ⟩
   ihave #Hsys := net.lisAt_errnoOk _ _ _ $$ Hla
   ihave #Hsh : lisSharedOk (GF := GF) ⟨go.GoType.PointerType net.TCPListener.ty, #t⟩ $$ []
   · unfold lisSharedOk
@@ -513,13 +516,12 @@ theorem netListenerOpenOn_lisServe (l : GoInterface) (la : GoString) (P Q : GoSt
   imodintro
   isplitl
   · unfold lisServe
-    iexists ⟨go.GoType.PointerType net.TCPListener.ty, #t⟩, iprop(True)
-    iframe Hsh
+    iexists ⟨go.GoType.PointerType net.TCPListener.ty, #t⟩, ghostVar γ 1 ()
+    iframe Hsh Hγ
     isplitr
     · ipureintro; rfl
-    isplitl
     · unfold lisAcceptOk
-      iintro !> !> %Φ - HΦ
+      iintro !> !> %Φ Hγ HΦ
       iapply wp_fupd
       iapply net.Listener.Accept.wp_proof t lv x la (fun _ => iprop(True))
         (fun a cn => iprop(connEnd (Gg := hG.goose_globalGS) cn true (Q a) (P a) [] [] ∗
@@ -537,8 +539,7 @@ theorem netListenerOpenOn_lisServe (l : GoInterface) (la : GoString) (P Q : GoSt
         ihave #His := sendTok_connIs _ _ _ _ $$ Hsend
         imodintro
         iapply HΦ
-        isplitr
-        · itrivial
+        iframe Hγ
         ileft
         isplitr
         · ipureintro; exact Herr
@@ -559,11 +560,9 @@ theorem netListenerOpenOn_lisServe (l : GoInterface) (la : GoString) (P Q : GoSt
         · iapply recvTok_L $$ Hrecv
       · imodintro
         iapply HΦ
-        isplitr
-        · itrivial
+        iframe Hγ
         iright
         iapply resErr_netErrOk _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
-    · itrivial
   · unfold lisClosable
     iexists ⟨go.GoType.PointerType net.TCPListener.ty, #t⟩
     iframe Hsh
