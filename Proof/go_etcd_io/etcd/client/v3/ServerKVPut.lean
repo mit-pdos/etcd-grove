@@ -22,6 +22,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
 public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
+public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxnDefs
 
 @[expose] public section
 
@@ -38,70 +39,6 @@ namespace client
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
   mvcc txn
-
-/-! ## The model: a write under a prefix commutes with the restriction to it -/
-
-theorem find_underPfx (pfx k : GoString) (s : List EtcdKv) (h : pfx <+: k) :
-    (underPfx pfx s).find? (fun v => decide (v.key = k)) =
-      s.find? (fun v => decide (v.key = k)) := by
-  unfold underPfx
-  induction s with
-  | nil => rfl
-  | cons v vs ih =>
-    by_cases hv : v.key = k
-    · subst hv
-      simp [List.filter_cons, h]
-    · by_cases hp : pfx <+: v.key
-      · simp [List.filter_cons, hp, hv, ih]
-      · simp [List.filter_cons, hp, hv, ih]
-
-theorem underPfx_putKv (pfx : GoString) (r : w64) (k v : GoString) (l : w64) (s : List EtcdKv)
-    (hs : s.Pairwise etcdKvLess) (h : pfx <+: k) :
-    underPfx pfx (putKv r k v l s) = putKv r k v l (underPfx pfx s) := by
-  rw [putKv_eq, putKv_eq]
-  unfold underPfx
-  rw [filter_btInsert etcdKvLess_swo _ (pfx_respEquiv pfx) _ s hs]
-  have hk : (putNv r k v l s).key = k := putNv_key r k v l s
-  have hnv : putNv r k v l (s.filter fun v => decide (pfx <+: v.key)) = putNv r k v l s := by
-    unfold putNv
-    have := find_underPfx pfx k s h
-    unfold underPfx at this
-    rw [this]
-  rw [hnv]
-  simp [hk, h]
-
-/-- A put-like operation (a put, a put keeping the lease or the value) under the prefix: the
-model's run on the restriction is the restriction of its run. -/
-theorem applyTxnOp_put_underPfx (pfx : GoString) (r : w64) (s : List EtcdKv)
-    (hs : s.Pairwise etcdKvLess) (op : TxnOp) (hput : op.isGet = false)
-    (hdel : ∀ o, op ≠ .delete o) (htxn : ∀ cs ts es, op ≠ .txn cs ts es) (hu : op.Under pfx) :
-    applyTxnOp r (underPfx pfx s) op = (underPfx pfx (applyTxnOp r s op).1, (applyTxnOp r s op).2) := by
-  cases op with
-  | get o => simp [TxnOp.isGet] at hput
-  | delete o => exact absurd rfl (hdel o)
-  | txn cs ts es => exact absurd rfl (htxn cs ts es)
-  | put k v l =>
-    simp only [TxnOp.Under] at hu
-    simp only [applyTxnOp]
-    rw [underPfx_putKv pfx r k v l s hs hu]
-  | putKeep k v =>
-    simp only [TxnOp.Under] at hu
-    simp only [applyTxnOp]
-    rw [underPfx_putKv pfx r k v _ s hs hu, find_underPfx pfx k s hu]
-  | putIgnVal k l =>
-    simp only [TxnOp.Under] at hu
-    simp only [applyTxnOp]
-    rw [underPfx_putKv pfx r k _ _ s hs hu, find_underPfx pfx k s hu]
-
-/-- A delete of a range under the prefix: the model's run on the restriction is the restriction
-of its run. -/
-theorem applyTxnOp_delete_underPfx (pfx : GoString) (r : w64) (s : List EtcdKv) (o : OpFull)
-    (hu : KeyRangeUnder pfx o.key o.base.rangeEnd) :
-    applyTxnOp r (underPfx pfx s) (.delete o) =
-      (underPfx pfx (applyTxnOp r s (.delete o)).1, (applyTxnOp r s (.delete o)).2) := by
-  simp only [applyTxnOp, v3rpc.rangeIn_underPfx pfx s o hu]
-  unfold underPfx
-  rw [filter_comm']
 
 /-! ## The apply thread's log after a put or a delete -/
 

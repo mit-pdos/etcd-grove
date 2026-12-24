@@ -14,7 +14,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxHV
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvTxnUpdate
 public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
-public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxn
+public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxnDefs
 
 @[expose] public section
 

@@ -8,11 +8,13 @@ state at the revision it reads (`km_etcdState_at`: one of the history's).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.KMTxn
+public import Proof.go_etcd_io.etcd.client.v3.KMTxnDefs
 
 @[expose] public section
 
 set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
 
 noncomputable section
 
@@ -49,6 +51,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **Every state of a log the client saw is etcd's at its revision.** -/
 theorem km_etcdState_at (γ : KMNames) (σ : KVState) (pfx : GoString) (h : kvLogOk σ) (n : Nat) (hn : n ≤ σ.rev) :
@@ -77,7 +80,7 @@ theorem km_etcdState_at (γ : KMNames) (σ : KVState) (pfx : GoString) (h : kvLo
       exact ⟨List.prefix_refl _, hw, by omega, hs, hk⟩
     ipureintro
     exact ⟨by rw [hz]; omega, by rw [hz]; omega, by rw [hz, Int.toNat_natCast]⟩
-  · ipureintro; exact stateAtPfx_wf σ.log n pfx
+  · ipureintro; exact txn.stateAtPfx_wf σ.log n pfx
 
 /-- **A read transaction's reply** (see the file header). -/
 theorem km_readTxn (γ : KMNames) (lo : w64) (pfx : GoString) (os : List OpFull) (resp : Loc) (m : TxnRespM)
@@ -103,8 +106,8 @@ theorem km_readTxn (γ : KMNames) (lo : w64) (pfx : GoString) (os : List OpFull)
   iunfold hdrFull at Hhf
   icases Hhf with ⟨%Hhn, -, -, #Hrev, -, -⟩
   ihave ⟨%Hl, #Ht⟩ := txnOpRespsAt_of false ps (os.map TxnOp.get) _ m.resps (fun op ho => by
-    obtain ⟨o, ho, rfl⟩ := List.mem_map.1 ho
-    exact ⟨trivial, fun o' he => by cases he; exact ⟨rfl, (hop o ho).2.2⟩⟩) hr1 $$ Hrs
+    obtain ⟨o, hmem, rfl⟩ := List.mem_map.1 ho
+    exact ⟨trivial, fun o' he => by cases he; exact ⟨rfl, (hop _ hmem).2.2⟩⟩) hr1 $$ Hrs
   ihave ⟨#Hreach, -⟩ := km_reached_of γ σ.changes σ.rev (by omega) (by omega) $$ Hlb
   rw [hs, hrev]
   unfold readTxnResult
@@ -133,7 +136,7 @@ theorem km_readTxn (γ : KMNames) (lo : w64) (pfx : GoString) (os : List OpFull)
   have hzr : sint.Z (W64 (σ.readRev o.base.rev : Int)) = (σ.readRev o.base.rev : Int) := by word
   ihave ⟨#Hst, %Hwf⟩ := km_etcdState_at γ σ pfx hok _ hrle $$ Hlb
   iexists _, _
-  rw [hrr, etcdModelOfKV_etcdState, rangeSel_underPfx pfx _ o (hop o ho).2.1]
+  rw [hrr, etcdModelOfKV_etcdState, v3rpc.rangeSel_underPfx pfx _ o (hop o ho).2.1]
   iframe Hst
   isplitl []
   · ipureintro; exact ⟨Hwf, by rw [hzr]; omega, by rw [hzr, hz]; omega⟩

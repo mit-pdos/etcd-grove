@@ -158,7 +158,7 @@ theorem isEtcdReadTxnKV_of_pfx [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   iapply HΦ $$ %(txnIfaceOf tp)
   iexists (fun o => match o with
     | none => txnObjAt tp addr ci cd TxnBuild.empty
-    | some os => iprop(txnObjAt tp addr ci cd { TxnBuild.empty with model := readTxn os, cthen := true } ∗
+    | some os => iprop(txnObjAt tp addr ci cd ⟨readTxn os, false, true, false⟩ ∗
         ⌜∀ o ∈ os, readOpOk p o⌝))
   iframe Hobj
   unfold readTxnBuilderSpec
@@ -170,11 +170,17 @@ theorem isEtcdReadTxnKV_of_pfx [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     inext
     iintro Hb
     iapply HΨ
+    have hb : ({ TxnBuild.empty with
+        model := { TxnBuild.empty.model with thenOps := TxnBuild.empty.model.thenOps ++ os.map TxnOp.get },
+        cthen := true } : TxnBuild) = ⟨readTxn os, false, true, false⟩ := by
+      simp only [TxnBuild.empty, TxnModel.empty, List.nil_append, readTxn]
+    rw [hb]
     isplitl
     · iexact Hb
     · ipureintro; exact hop
   iintro !> %os %lo %Ψ !> ⟨Hlt, ⟨Hb, %hop⟩, #Hlo, %hsz⟩ HΨ
-  iapply (kvPfx_readTxn_commit api tp addr ci cd γr γk p γ γh okp σ₀ h0 hlog0 _ os rfl lo hop hsz)
+  iapply (kvPfx_readTxn_commit api tp addr ci cd γr γk p γ γh okp σ₀ h0 hlog0
+    ⟨readTxn os, false, true, false⟩ os rfl lo hop hsz)
     $$ [Hlt Hb] HΨ
   iframe Pc Hlt Hb Htk Hkv Hinv Hpfx Hlo
 
