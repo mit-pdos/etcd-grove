@@ -73,7 +73,7 @@ nomention ClockStallStep
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
 axiom EtcdServer.leaseTimeToLive.implOk 4823153536436577418
 axiom EtcdServer.leaseTimeToLive.implOk_peerProto 14827436323026466922
-axiom http.ReqContext_implOk 710257154242651150
-axiom leasehttp.ClientDo.implOk 7922675437509769401
+axiom http.ReqContext_implOk 14380580897089304657
+axiom leasehttp.ClientDo.implOk 13607510879857225727
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
