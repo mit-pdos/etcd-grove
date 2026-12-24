@@ -402,6 +402,30 @@ theorem tokOps_untouched {hm : HdrM} {k : GoString} {os : List OpFull} {v v' : O
   · exact Or.inl h
   · right; rw [h, hw, LeaseVal.ops_untouched hm k os w hn]
 
+/-- From no entry, none is left. -/
+theorem tokOps_of_none {hm : HdrM} {k : GoString} {os : List OpFull} {v' : Option LeaseVal}
+    (h : tokOps hm k os none v') (v : Option LeaseVal) : tokOps hm k os v v' := by
+  rcases h with h | ⟨w, hw, -⟩
+  · exact Or.inl h
+  · cases hw
+
+theorem tokOps_same {hm : HdrM} {k : GoString} {os : List OpFull}
+    (hn : ∀ o ∈ os, ¬ opTouches k o) (v : Option LeaseVal) : tokOps hm k os v v := by
+  cases v with
+  | none => exact Or.inl rfl
+  | some w => exact Or.inr ⟨w, rfl, by rw [LeaseVal.ops_untouched hm k os w hn]⟩
+
+theorem LeaseVal.op_put (hm : HdrM) (w : LeaseVal) {o : OpFull} (h : o.t = W64 2) :
+    w.op hm o.key o = w.upd hm o.key o.val := by
+  unfold LeaseVal.op
+  rw [ite_eq_left (show opTouches o.key o from Or.inl ⟨h, rfl⟩), ite_eq_left h]
+
+theorem LeaseVal.del_del (w : LeaseVal) (hm : HdrM) : (w.del hm).del hm = w.del hm := by
+  unfold LeaseVal.del
+  split
+  · simp
+  · rename_i h; simp [h]
+
 /-! ## The guard -/
 
 /-- **The guard of a write that names `k`**, held on the state `s` it ran on: the lease record of

@@ -40,18 +40,20 @@ theorem leasingKV.revoke.wp_proof
     (hPut : EtcdGrove.OpPut.spec (GF := GF) (hG := hG))
     (hWR : leasingKV.waitRescind.spec (GF := GF) (hG := hG)) :
     leasingKV.revoke.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs key opv o top lo
-  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Htop⟩
+  intro lkv γ pfx ctx cs key opv o top lo K F
+  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Htop⟩, Ht⟩
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hcl, #Hkvf, #Hpfxf, #Hctxf,
     #Hcan, #Hosl, #HKV, #HDo, #HTxn, #HLC, #Hlctx, #Hlcc, #HlctxC, #Hcache, #Hwg, #Hwginv, #Hpool, %Hbound⟩
-  ihave #Hpeek := leasingX_peek (GF := GF) lkv γ
+  ihave #Hpeek := leasingX_peekT (GF := GF) lkv γ K F
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply (hRev (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) key)
-    $$ [$Hcache $Hrd $Hpeek] as %rv ⟨Hrd, %st, %Hrv, -, -⟩
+  wp_apply (hRev (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingToks γ K F)
+    (leasingSeenT γ K F) key) $$ [$Hcache $Hrd $Hpeek $Ht] as %rv ⟨Hrd, Ht, %st, %Hrv, -, #Hseen⟩
+  unfold leasingSeenT
+  icases Hseen with ⟨-, %Hok1⟩
   (try wp_auto)
   wp_apply wp_slice_literal (l := [opv])
   isplitr
@@ -186,9 +188,15 @@ theorem leasingKV.revoke.wp_proof
     iframe
     ileft; ipureintro; exact Hne
   subst Heq
+  have HG : ∀ s, [compareM (cmpKeyM .create (pfx ++ key)) .lt (.num (rv + W64 1))].all (cmpHolds s)
+      = true → ToksGuard γ pfx K F key s := by
+    intro s hs hin hK
+    refine keyGuarded_of_cmp (Hok1 key hin hK) ?_
+    rw [← Hrv]
+    exact List.all_eq_true.1 hs _ List.mem_cons_self
   have Hlin : (TxnModel.linearizable ⟨[compareM (cmpKeyM .create (pfx ++ key)) .lt (.num (rv + W64 1))], [top], [TxnOp.putKeep (pfx ++ key) go!"REVOKE"]⟩) = true := by
     simp [TxnModel.linearizable, TxnOp.linearizable]
-  icases txnCommitOk_guarded lo _ top _ resp Hlin $$ Hok with ⟨%ok, %hdr, %hm, #HH, #Hhf, %Hrb, HS, Hok⟩
+  icases txnCommitOk_guarded lo _ top _ resp (ToksGuard γ pfx K F key) HG Hlin $$ Hok with ⟨%ok, %hdr, %hm, #HH, #Hhf, %Hrb, HS, Hok⟩
   (try wp_auto)
   cases ok
   · simp only [Bool.false_eq_true, ↓reduceIte]

@@ -119,6 +119,41 @@ theorem txnCommitOk_guarded (lo : w64) (cs : List CmpModel) (top : TxnOp) (els :
     ipureintro
     exact ⟨Hhm, Hf.1 hlin, Hf.2.1, Hf.2.2.1, Hf.2.2.2, hcs s hok⟩
 
+/-- **A put's step on the tokens** (`ToksWrote`): the key's value was `F`'s, or gone (`v`), when the
+guard held, and followed the put. -/
+theorem toksWrote_put {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
+    {F : GoString → Option LeaseVal} {o : OpFull} {v v' : Option LeaseVal} {hm : HdrM}
+    {s : List EtcdKv} (ht : o.t = W64 2) (hv : v = F o.key ∨ v = none)
+    (hg : ToksGuard γ pfx K (tokSet F o.key v) o.key s)
+    (h : v' = none ∨ ∃ w, v = some w ∧ v' = some (w.upd hm o.key o.val)) :
+    ToksWrote γ pfx K [o] hm s F (tokSet F o.key v') := by
+  intro k hk hKk
+  by_cases hkk : k = o.key
+  · subst hkk
+    have h' : tokOps hm o.key [o] v v' := by
+      rcases h with h | ⟨w, hw, h⟩
+      · exact Or.inl h
+      · refine Or.inr ⟨w, hw, ?_⟩
+        rw [h, ← LeaseVal.op_put hm w ht]; rfl
+    have hg' := hg hk hKk
+    rw [tokSet_same] at hg' ⊢
+    rcases hv with rfl | rfl
+    · exact ⟨h', fun _ _ _ => hg'⟩
+    · exact ⟨tokOps_of_none h' _, fun _ _ _ => keyGuarded_none hg' _⟩
+  · rw [tokSet_ne F hkk]
+    refine ⟨tokOps_same (fun o' ho' => ?_) _, fun o' ho' hn => ?_⟩
+    · rw [List.mem_singleton.1 ho', opTouches_put ht]; exact fun h => hkk h.symm
+    · rw [List.mem_singleton.1 ho'] at hn; exact absurd hn.2.2.symm hkk
+
+/-- After an error the tokens are as they were, or the key's is `none`. -/
+theorem toksKept_set {γ : LeasingNames} {K : GoString → Bool} {F : GoString → Option LeaseVal}
+    {k0 : GoString} {v : Option LeaseVal} (hv : v = F k0 ∨ v = none) :
+    ToksKept γ K F (tokSet F k0 v) := by
+  intro k _ _
+  by_cases h : k = k0
+  · subst h; rw [tokSet_same]; exact hv
+  · left; exact tokSet_ne F h v
+
 /-- **A committed put's response** (owned): the header, `Succeeded`, the put's response with its
 `Header` field owned. -/
 theorem opCommitted_put (lo : w64) (top : TxnOp) (G : List EtcdKv → Prop) (resp : Loc) (htop : putKind top = true) :

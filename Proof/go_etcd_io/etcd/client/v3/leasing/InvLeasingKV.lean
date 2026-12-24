@@ -228,8 +228,7 @@ def ToksKept (γ : LeasingNames) (K : GoString → Bool) (F F' : GoString → Op
   ∀ k ∈ γ.keys, K k = true → F' k = F k ∨ F' k = none
 
 /-- **What a committed delete of the range `[b, e)` (or the key `b`), at the header `hm` on the
-state `s`, leaves in the tokens**: outside the range, the entries as they were (or gone, for a
-delete that was retried); in it, each entry is gone or caches its key as deleted at `hm`
+state `s`, leaves in the tokens**: outside the range, the entries as they were; in it, each entry is gone or caches its key as deleted at `hm`
 (`LeaseVal.del`), or is as it was if the key did not exist. The guard on the key of a delete of one
 key held. -/
 def ToksDeleted (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (b e : GoString)

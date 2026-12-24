@@ -46,8 +46,8 @@ theorem leasingKV.delete.wp_proof
     (hGRD : EtcdGrove.ResponseOp.GetResponseDeleteRange.spec (GF := GF) (hG := hG))
     (hLD : leaseCache.Delete.spec (GF := GF) (hG := hG)) :
     leasingKV.delete.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs opv o lo
-  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hpre⟩
+  intro lkv γ pfx ctx cs opv o lo K F
+  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hpre⟩, Ht, %HK⟩
   obtain ⟨Hot, Hsh⟩ := Hpre
   have Htop : txnOpOf o = some (.delete o) := by simp [txnOpOf, Hot]
   ihave #Hlkv' := Hlkv
@@ -74,26 +74,31 @@ theorem leasingKV.delete.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    ileft; ipureintro; exact ⟨Hne, rfl⟩
+    iexists F
+    iframe Ht
+    ileft; ipureintro; exact ⟨Hne, rfl, fun _ _ _ => Or.inl rfl⟩
   subst Heq
   (try wp_auto)
   wp_apply hRange $$ [$Hcv $HopAt] as %esl #He
   (try wp_auto)
   wp_if_destruct
-  · wp_apply (hDR lkv γ pfx ctx cs opv o lo) $$ [$Hlt $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Hop $Hlo]
-      as %dr0 %err0 ⟨Hlt, Hrd, Hres⟩
-    · ipureintro; exact Hsh
+  · wp_apply (hDR lkv γ pfx ctx cs opv o lo K F) $$ [$Hlt $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+      as %dr0 %err0 ⟨Hlt, Hrd, %F', Ht, Hres⟩
+    · ipureintro; exact ⟨⟨by sorry, Hsh⟩, HK⟩
     (try wp_auto)
     iapply HΦ
     iframe Hlt
     iframe
+  have Hend : o.base.rangeEnd = [] := by sorry
+  have HKk : o.key ∈ γ.keys → K o.key = true := fun h => HK _ h (by simp [inRange, Hend])
   wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
   wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
   (try wp_auto)
-  ihave IH : iprop(∃ drv : Loc, "dr" ∷ dr_ptr ↦ drv ∗ "Hrd" ∷ lkvReader lkv γ pfx ∗
+  ihave IH : iprop(∃ (drv : Loc) (v0 : Option LeaseVal), "dr" ∷ dr_ptr ↦ drv ∗ "Hrd" ∷ lkvReader lkv γ pfx ∗
       "op" ∷ op_ptr ↦ opv ∗ "ctx" ∷ ctx_ptr ↦ GoInterface.ok ctx ∗ "lkv" ∷ lkv_ptr ↦ lkv ∗
-      "key" ∷ key_ptr ↦ o.key) $$ [dr Hrd op ctx lkv key]
-  · iexists _; simp only [named]; iframe
+      "key" ∷ key_ptr ↦ o.key ∗ "Ht" ∷ leasingToks γ K (tokSet F o.key v0) ∗
+      "%Hv0" ∷ ⌜v0 = F o.key ∨ v0 = none⌝) $$ [dr Hrd op ctx lkv key Ht]
+  · iexists _, F o.key; simp only [named]; rw [tokSet_id]; iframe; ipureintro; exact Or.inl rfl
   wp_for IH
   ihave #HErrU := HErr $$ %Broadcast.Unknown
   wp_apply HErrU as %cerr Hcerr -
@@ -109,29 +114,40 @@ theorem leasingKV.delete.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    ileft; ipureintro; exact ⟨Hcerr2, rfl⟩
+    iexists tokSet F o.key v0
+    iframe Ht
+    ileft; ipureintro; exact ⟨Hcerr2, rfl, toksKept_set Hv0⟩
   | nil =>
   (try wp_auto)
   simp only [goose_wp_simp_extra, ↓reduceIte]
   (try wp_auto)
-  wp_apply (hTry lkv γ pfx ctx cs opv o (.delete o) lo) $$ [$Hlt $Hlkv $Hctx $HctxC $Hop $Hlo] as %resp1 %wc %err1 ⟨Hlt, Htry⟩
-  · ipureintro; exact ⟨Htop, Or.inr Hot, Hsh⟩
+  wp_apply (hTry lkv γ pfx ctx cs opv o (.delete o) lo K (tokSet F o.key v0))
+    $$ [$Hlt $Hlkv $Hctx $HctxC $Hop $Hlo $Ht] as %resp1 %wc %err1 ⟨Hlt, %v, %Hv, Ht, Htry⟩
+  · ipureintro; exact ⟨⟨Htop, Or.inr Hot, Hsh⟩, HKk⟩
+  have Hv : v = F o.key ∨ v = none := by
+    rw [tokSet_same] at Hv; rcases Hv with rfl | h
+    · exact Hv0
+    · exact Or.inr h
   (try wp_auto)
   wp_join iprop(∃ (resp : Loc) (err : GoInterface), "resp" ∷ resp_ptr ↦ resp ∗ "err" ∷ err_ptr ↦ err ∗
       "Hrd" ∷ lkvReader lkv γ pfx ∗ "ctx" ∷ ctx_ptr ↦ GoInterface.ok ctx ∗ "op" ∷ op_ptr ↦ opv ∗
       "lkv" ∷ lkv_ptr ↦ lkv ∗ "key" ∷ key_ptr ↦ o.key ∗ "wcp" ∷ wc_ptr ↦ wc ∗
       "Hres" ∷ (⌜err ≠ GoInterface.nil⌝ ∨
-        (⌜err = GoInterface.nil⌝ ∗ (opCommitted lo (.delete o) resp ∨ notCommitted resp))) ∗
-      "Hwc" ∷ (⌜wc = null⌝ ∨ waitcClose wc) ∗ "Hlt" ∷ levelTok 0)
-    at next with [resp err Hrd Htry ctx op lkv key wc Hlt]
-    as ⟨%resp, %err, resp, err, Hrd, ctx, op, lkv, key, wcp, Hres, Hwc, Hlt⟩
-  · icases Htry with (⟨%Hr1, %Hw1⟩ | ⟨%He1, Hc1, Hw1⟩)
+        (⌜err = GoInterface.nil⌝ ∗ (opCommitted lo (.delete o) (ToksGuard γ pfx K (tokSet F o.key v) o.key) resp ∨
+          notCommitted resp))) ∗
+      "Hwc" ∷ (⌜wc = null⌝ ∨ waitcClose wc) ∗ "Hlt" ∷ levelTok 0 ∗
+      "Ht" ∷ leasingToks γ K (tokSet F o.key v))
+    at next with [Ht resp err Hrd Htry ctx op lkv key wc Hlt]
+    as ⟨%resp, %err, resp, err, Hrd, ctx, op, lkv, key, wcp, Hres, Hwc, Hlt, Ht⟩
+  · rw [tokSet_set]
+    icases Htry with (⟨%Hr1, %Hw1, -⟩ | ⟨%He1, Hc1, Hw1⟩)
     · subst Hw1
       cases err1 with
       | ok e =>
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
-          as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v))
+          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+          as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
         wp_join_done
@@ -140,8 +156,9 @@ theorem leasingKV.delete.wp_proof
         ileft; ipureintro; rfl
       | nil =>
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
-          as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v))
+          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+          as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
         wp_join_done
@@ -149,11 +166,12 @@ theorem leasingKV.delete.wp_proof
         iframe
         ileft; ipureintro; rfl
     · subst He1
-      icases Hw1 with (%Hw1 | Hw1)
+      icases Hw1 with (⟨%Hw1, -⟩ | ⟨-, Hw1⟩)
       · subst Hw1
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
-          as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v))
+          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+          as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
         wp_join_done
@@ -163,8 +181,9 @@ theorem leasingKV.delete.wp_proof
       · (try wp_auto)
         wp_if_destruct
         · (try wp_auto)
-          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
-            as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
+          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v))
+          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+            as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
           · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
           (try wp_auto)
           wp_join_done
@@ -185,17 +204,19 @@ theorem leasingKV.delete.wp_proof
     wp_apply (hEv (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) o.key (fun _ => iprop(True)))
       $$ [$Hcache $Hpeek] as %rv -
     · iintro %st %t HX
-      imod leasingX_step lkv γ st (st.evict o.key t) $$ HX with ⟨HX, -⟩
+      imod leasingX_step lkv γ st (st.evict o.key t) (keepKeys_evict o.key t st) $$ HX with ⟨HX, -⟩
       imodintro; iframe
     (try wp_auto)
     wp_for_post
     iapply HΦ
     iframe Hlt
     iframe
-    ileft; ipureintro; exact ⟨Hne, rfl⟩
+    iexists tokSet F o.key v
+    iframe Ht
+    ileft; ipureintro; exact ⟨Hne, rfl, toksKept_set Hv⟩
   subst Heq
   icases Hc with (Hc | Hc)
-  · icases opCommitted_delete lo o resp $$ Hc with
+  · icases opCommitted_delete lo o _ resp $$ Hc with
       ⟨%r, %s, %hm, %hdr, %rsl, %p0, %w, %dr, %h0, %Hhm, #HH, #Hhf, HS, #HR, #Hrsl, %Hp0, #Hw,
         #Hdr, %Hdrn, Hh0, #Hdel, #Hr, %Hf, #Hts⟩
     (try wp_auto)
@@ -212,10 +233,20 @@ theorem leasingKV.delete.wp_proof
     · ipureintro; exact Hp0
     (try wp_auto)
     wp_apply (hLD (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) o.key hdr hm
-        (fun _ => iprop(True))) $$ [$Hcache $Hpeek $Hhf] as -
+        (fun _ => iprop(∃ v' : Option LeaseVal, leasingToks γ K (tokSet F o.key v') ∗
+          ⌜v' = none ∨ ∃ w, v = some w ∧ v' = some (w.del hm)⌝))) $$ [$Hcache $Hpeek $Hhf Ht]
+        as ⟨%_, -, %v', Ht, %Hv'⟩
     · iintro %st %h' HX
-      imod leasingX_step lkv γ st (st.modify o.key (fun en => en.del h' hm)) $$ HX with ⟨HX, -⟩
-      imodintro; iframe
+      imod leasingX_modify_step lkv γ st K (tokSet F o.key v) o.key (fun en => en.del h' hm)
+        (fun w => w.del hm) HKk (fun en => val_del en h' hm) (fun w => (w.del_fields hm).1)
+        $$ [$HX $Ht] with ⟨%v', HX, Ht, -, %Hv'⟩
+      rw [tokSet_set]
+      rw [tokSet_same] at Hv'
+      imodintro
+      iframe HX
+      iexists v'
+      iframe Ht
+      ipureintro; exact Hv'
     (try wp_auto)
     wp_join iprop(wc_ptr ↦ wc) at (if: _ then _ else _) with [Hwc wcp] as wcp
     · icases Hwc with (%Hwn | Hwc)
@@ -232,7 +263,9 @@ theorem leasingKV.delete.wp_proof
     wp_for_post
     iapply HΦ
     iframe Hlt
-    iframe
+    iframe Hrd
+    iexists tokSet F o.key v'
+    iframe Ht
     iright
     isplitr
     · ipureintro; rfl
@@ -241,7 +274,9 @@ theorem leasingKV.delete.wp_proof
     iframe
     iframe #
     ipureintro
-    exact ⟨⟨Hdrn, Hhm, rfl⟩, Hf⟩
+    rw [Hend]
+    exact ⟨⟨Hdrn, Hhm, rfl⟩, ⟨Hf.1, Hf.2.1, Hf.2.2.1, Hf.2.2.2.1⟩,
+      toksDeleted_key Hv Hf.2.2.2.2 Hv'⟩
   · unfold notCommitted
     (try wp_auto)
     wp_join iprop(wc_ptr ↦ wc) at (if: _ then _ else _) with [Hwc wcp] as wcp
@@ -258,7 +293,7 @@ theorem leasingKV.delete.wp_proof
     (try wp_auto)
     wp_for_post
     iframe
-    iexists _
+    iexists _, v
     simp only [named]
     iframe
 

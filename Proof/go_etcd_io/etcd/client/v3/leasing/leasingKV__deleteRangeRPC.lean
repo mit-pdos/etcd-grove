@@ -57,8 +57,9 @@ theorem leasingKV.deleteRangeRPC.wp_proof
     (hLD : leaseCache.Delete.spec (GF := GF) (hG := hG))
     (hGRD : EtcdGrove.ResponseOp.GetResponseDeleteRange.spec (GF := GF) (hG := hG)) :
     leasingKV.deleteRangeRPC.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs maxLeaseRev key e lo
-  wp_start as ⟨Hlt, #Hlkv, #Hctx, #HctxC, #Hlo, %Hke⟩
+  intro lkv γ pfx ctx cs maxLeaseRev key e lo K F
+  wp_start as ⟨Hlt, ⟨#Hlkv, #Hctx, #HctxC, #Hlo, %Hke'⟩, Ht, %HK⟩
+  obtain ⟨Hene, Hke⟩ := Hke'
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, -, #Hkv, #Hp, -, -, -, -, -,
@@ -202,12 +203,15 @@ theorem leasingKV.deleteRangeRPC.wp_proof
     wp_apply hER (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) key e (fun _ => iprop(True))
       $$ [$Hlc $Hpeek] as -
     · iintro %st %tm HX
-      imod leasingX_step lkv γ st (st.evictRange key e tm) $$ HX with ⟨HX, -⟩
+      imod leasingX_step lkv γ st (st.evictRange key e tm)
+        (keepKeys_evictRange key e tm st) $$ HX with ⟨HX, -⟩
       imodintro; iframe
     (try wp_auto)
     iapply HΦ
     iframe Hlt
-    ileft; ipureintro; rfl
+    iexists F
+    iframe Ht
+    ileft; ipureintro; exact ⟨rfl, rfl⟩
   subst Heq
   iunfold txnCommitOk at Hok
   icases Hok with ⟨%r, %s, %hm, %Hhm, Hresp, #Hr, %Hfacts, #Hts⟩
@@ -228,7 +232,9 @@ theorem leasingKV.deleteRangeRPC.wp_proof
     (try wp_auto)
     iapply HΦ
     iframe Hlt
-    ileft; ipureintro; rfl
+    iexists F
+    iframe Ht
+    ileft; ipureintro; exact ⟨rfl, rfl⟩
   · have hrun : runTxn r s (drpcTxn pfx key e maxLeaseRev) =
         (true, s.filter (fun v => !inRange (rangeDeleteOp key e).key (rangeDeleteOp key e).base.rangeEnd v.key),
           [.range (rangeSel s (opGetModel key [withRangeM e, withKeysOnlyM]))
@@ -264,19 +270,27 @@ theorem leasingKV.deleteRangeRPC.wp_proof
     ihave %Hklen := ownSlice_len _ _ _ $$ Hkps
     (try wp_auto)
     ihave #Hpeek := leasingX_peek (GF := GF) lkv γ
-    ihave IH : iprop(∃ (n : w64) (kp : Loc),
+    obtain ⟨Hkin, Hkall⟩ := rangeKeysOnly_keys Hkok
+    ihave IH : iprop(∃ (n : w64) (kp : Loc) (F' : GoString → Option LeaseVal),
         "i" ∷ i_ptr ↦ n ∗ "kv" ∷ kv_ptr ↦ kp ∗
-        "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (cs.length : Int)⌝) $$ [i kv]
-    · iexists W64 0, _
+        "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (cs.length : Int)⌝ ∗ "Ht" ∷ leasingToks γ K F' ∗
+        "%HF" ∷ ⌜ToksDeleting γ K key e hm (((cs.map CachedKv.kv).map EtcdKv.key).take (sint.nat n))
+          F F'⌝) $$ [i kv Ht]
+    · iexists W64 0, _, F
       simp only [named]
       iframe
-      ipureintro; constructor <;> word
+      ipureintro
+      refine ⟨by constructor <;> word, ?_⟩
+      have h0 : sint.nat (W64 0) = 0 := by decide
+      rw [h0, List.take_zero]; exact toksDeleting_nil γ K key e hm F
     wp_for IH
     wp_if_destruct
     · have Hlt : sint.nat n < cs.length := by
         obtain ⟨h1, h2⟩ := Hklen; simp at h1; word
       obtain ⟨c, Hci⟩ : ∃ c, cs[sint.nat n]? = some c := ⟨_, List.getElem?_eq_getElem Hlt⟩
       have Hpi : (cs.map CachedKv.p)[sint.nat n]? = some c.p := by simp [Hci]
+      have Hcin : inRange key e c.kv.key = true :=
+        Hkin c.kv (List.mem_map.2 ⟨c, List.mem_of_getElem? Hci, rfl⟩)
       have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z ksl.len := ⟨Hn.1, by assumption⟩
       simp only [Hbnd, and_self, ↓reduceIte]
       wp_apply wp_load_slice_index ksl (sint.Z n) _ _ c.p Hn.1 $$ [Hkps] as Hkps
@@ -288,16 +302,29 @@ theorem leasingKV.deleteRangeRPC.wp_proof
       wp_apply wp_bytes_to_string c.keySl c.kv.key DFrac.discard $$ [$Hks] as -
       (try wp_auto)
       wp_apply hLD (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) c.kv.key hdr hm
-          (fun _ => iprop(True)) $$ [$Hlc $Hpeek $Hhdr] as -
+          (fun _ => iprop(∃ v' : Option LeaseVal, leasingToks γ K (tokSet F' c.kv.key v') ∗
+            ⌜v' = none ∨ ∃ w, F' c.kv.key = some w ∧ v' = some (w.del hm)⌝))
+          $$ [$Hlc $Hpeek $Hhdr Ht] as ⟨%_, -, %v', Ht, %Hv'⟩
       · iintro %st %h' HX
-        imod leasingX_step lkv γ st (st.modify c.kv.key (fun en => en.del h' hm)) $$ HX with ⟨HX, -⟩
-        imodintro; iframe
+        imod leasingX_modify_step lkv γ st K F' c.kv.key (fun en => en.del h' hm)
+          (fun w => w.del hm) (fun h => HK _ h Hcin) (fun en => val_del en h' hm)
+          (fun w => (w.del_fields hm).1) $$ [$HX $Ht] with ⟨%v', HX, Ht, -, %Hv'⟩
+        imodintro
+        iframe HX
+        iexists v'
+        iframe Ht
+        ipureintro; exact Hv'
       wp_for_post
       iframe
-      iexists n + W64 1, c.p
+      iexists n + W64 1, c.p, tokSet F' c.kv.key v'
       simp only [named]
       iframe
-      ipureintro; constructor <;> word
+      ipureintro
+      refine ⟨by constructor <;> word, ?_⟩
+      have hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+      have := toksDeleting_snoc HF Hcin Hv'
+      rw [hn1, List.take_add_one]
+      simpa [Hci] using this
     rw [ite_eq_left_of_eq_true _ _ (eq_true (show 0 ≤ sint.Z (W64 1) ∧ sint.Z (W64 1) < sint.Z rsl.len by
       constructor <;> word))]
     wp_apply wp_load_slice_index rsl (sint.Z (W64 1)) _ _ p1 (by decide) $$ [Hps] as -
@@ -307,6 +334,8 @@ theorem leasingKV.deleteRangeRPC.wp_proof
     (try wp_auto)
     iapply HΦ
     iframe Hlt
+    iexists F'
+    iframe Ht
     iright
     isplitr
     · ipureintro; rfl
@@ -315,7 +344,11 @@ theorem leasingKV.deleteRangeRPC.wp_proof
     iframe
     iframe #
     ipureintro
-    exact ⟨⟨Hdr, Hhm, rfl⟩, Hlor, Hr0, Hrmax, Hwf⟩
+    refine ⟨⟨Hdr, Hhm, rfl⟩, ⟨Hlor, Hr0, Hrmax, Hwf⟩, ?_⟩
+    rw [rangeDeleteOp_key, rangeDeleteOp_end]
+    refine toksDeleted_of_deleting Hene HF fun k hin hnd => Hkall k hin fun hmem => hnd ?_
+    rw [List.take_of_length_le (by simp; word)]
+    exact hmem
 
 end proof
 

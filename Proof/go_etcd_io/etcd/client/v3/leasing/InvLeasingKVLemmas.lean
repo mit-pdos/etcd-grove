@@ -302,7 +302,7 @@ others keep their values, `k0` gets one that holds of `st'`, chosen from the one
 theorem leasingX_tok_step (lkv : Loc) (γ : LeasingNames) (st st' : LeaseCacheSt)
     (K : GoString → Bool) (F : GoString → Option LeaseVal) (k0 : GoString)
     (R : Option LeaseVal → Prop) (hK : k0 ∈ γ.keys → K k0 = true)
-    (h1 : KeyOk st k0 (F k0) → ∃ v', KeyOk st' k0 v' ∧ R v') (h1' : ∃ v', R v')
+    (h1 : KeyOk st k0 (F k0) → ∃ v', KeyOk st' k0 v' ∧ R v') (h1' : k0 ∉ γ.keys → ∃ v', R v')
     (h2 : ∀ k v, k ≠ k0 → KeyOk st k v → KeyOk st' k v) :
     leasingX (GF := GF) lkv γ st 1 ∗ leasingToks γ K F ⊢ |==> ∃ v' : Option LeaseVal,
       leasingX lkv γ st' 1 ∗ leasingToks γ K (tokSet F k0 v') ∗ leasingStep γ st st' ∗ ⌜R v'⌝ := by
@@ -332,7 +332,7 @@ theorem leasingX_tok_step (lkv : Loc) (γ : LeasingNames) (st st' : LeaseCacheSt
         simp only [h, ↓reduceIte] at this
         rw [tokSet_ne F h, this]
     · ipureintro; exact h0
-  · obtain ⟨v', hv'⟩ := h1'
+  · obtain ⟨v', hv'⟩ := h1' hin
     imodintro
     iexists v'
     iframe
@@ -344,6 +344,67 @@ theorem leasingX_tok_step (lkv : Loc) (γ : LeasingNames) (st st' : LeaseCacheSt
       simp only [h, ↓reduceIte] at this
       rw [tokSet_ne F h, this]
     · ipureintro; exact hv'
+
+/-- What `Lock`'s step leaves of the key's token (`leasingX_lock_step`), for the state `st` it read. -/
+def lockToks (γ : LeasingNames) (K : GoString → Bool) (F : GoString → Option LeaseVal)
+    (key : GoString) (st : LeaseCacheSt) : IProp GF :=
+  iprop(∃ v : Option LeaseVal, leasingToks γ K (tokSet F key v) ∗
+    ⌜(v = F key ∨ v = none) ∧ (key ∈ γ.keys → KeyOk st key v) ∧
+      (st.entries !! key = none → v = none)⌝)
+
+/-- **A write's step on the key's entry** (`modify`): the token follows the change, or is `none`. -/
+theorem leasingX_modify_step (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt)
+    (K : GoString → Bool) (F : GoString → Option LeaseVal) (key : GoString)
+    (f : LeaseEntry → LeaseEntry) (g : LeaseVal → LeaseVal) (hK : key ∈ γ.keys → K key = true)
+    (hf : ∀ e, (f e).val = g e.val) (hg : ∀ v, (g v).li = v.li) :
+    leasingX (GF := GF) lkv γ st 1 ∗ leasingToks γ K F ⊢ |==> ∃ v' : Option LeaseVal,
+      leasingX lkv γ (st.modify key f) 1 ∗ leasingToks γ K (tokSet F key v') ∗
+      leasingStep γ st (st.modify key f) ∗
+      ⌜v' = none ∨ ∃ w, F key = some w ∧ v' = some (g w)⌝ :=
+  leasingX_tok_step lkv γ st (st.modify key f) K F key
+    (fun v' => v' = none ∨ ∃ w, F key = some w ∧ v' = some (g w)) hK
+    (fun h => keyOk_modify key f g hf hg st h) (fun _ => ⟨none, Or.inl rfl⟩)
+    (fun _ _ hk h => keyOk_modify_ne (Ne.symm hk) f st h)
+
+/-- `Lock`'s step with the key's token: it holds of the state `st` that `Lock` read, and is `none` if
+the key has no entry there. -/
+theorem leasingX_lock_step (lkv : Loc) (γ : LeasingNames) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal) (key : GoString) (hK : key ∈ γ.keys → K key = true) :
+    leasingToks (GF := GF) γ K F ⊢ ∀ (st st' : LeaseCacheSt), ⌜WaitcOnly st st'⌝ -∗
+      leasingX lkv γ st 1 ={⊤}=∗ leasingX lkv γ st' 1 ∗ lockToks γ K F key st := by
+  unfold lockToks
+  iintro Ht %st %st' %hw HX
+  imod leasingX_tok_step lkv γ st st' K F key
+    (fun v => (v = F key ∨ v = none) ∧ (key ∈ γ.keys → KeyOk st key v) ∧
+      (st.entries !! key = none → v = none)) hK
+    (fun h => by
+      cases he : st.entries !! key with
+      | none =>
+        exact ⟨none, keepKeys_waitc hw key none (keyOk_none he), Or.inr rfl,
+          fun _ => keyOk_none he, fun _ => rfl⟩
+      | some e =>
+        exact ⟨F key, keepKeys_waitc hw key _ h, Or.inl rfl, fun _ => h, fun h => by cases h⟩)
+    (fun hin => ⟨none, Or.inr rfl, fun h => absurd h hin, fun _ => rfl⟩)
+    (fun k v _ h => keepKeys_waitc hw k v h) $$ [$HX $Ht] with ⟨%v, HX, Ht, -, %hR⟩
+  imodintro
+  iframe HX
+  iexists v
+  iframe Ht
+  ipureintro; exact hR
+
+/-- `Evict`'s step with the key's token: it becomes `none`. -/
+theorem leasingX_evict_step (lkv : Loc) (γ : LeasingNames) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal) (key : GoString) (hK : key ∈ γ.keys → K key = true) :
+    leasingToks (GF := GF) γ K F ⊢ ∀ (st : LeaseCacheSt) (t : time.Time),
+      leasingX lkv γ st 1 ={⊤}=∗ leasingX lkv γ (st.evict key t) 1 ∗
+        leasingToks γ K (tokSet F key none) := by
+  iintro Ht %st %t HX
+  imod leasingX_tok_step lkv γ st (st.evict key t) K F key (fun v => v = none) hK
+    (fun _ => ⟨none, keyOk_evict key t st, rfl⟩) (fun _ => ⟨none, rfl⟩)
+    (fun k v _ h => keepKeys_evict key t st k v h) $$ [$HX $Ht] with ⟨%v, HX, Ht, -, %hR⟩
+  subst hR
+  imodintro
+  iframe
 
 /-- **The `session` field** under the cache's lock (any fraction): its value `s`, what a set
 session gives (`sessionOk`), `sessionReady` if it is set, and the way back. -/
