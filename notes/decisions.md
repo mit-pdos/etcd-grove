@@ -46082,13 +46082,7 @@ lease, every shape is in a class the deployed `Commit` serves (`kmCommitMode`).
 clients of one KV differ in what they may send, and a method's caller knows its own write. A separate
 premise per call site in `isLeasingKV`: the client would prove six triples about one method.
 
-**What is left.** No instance at the deployed KV is proved. Leasing writes into the reply: `acquire`
-sets `TxnResponse.Succeeded`, `get` and `put` the `Header` of a branch's response. `isEtcdTxnKVR`'s
-reply owns those fields; the deployed reply model (`pbTxnResponse.recvOwn`, `client/v3/InvKVConn.lean`)
-owns the key-values' `Key` fields and gives `Succeeded` and those headers read-only. Owning them is true
-of grpc-go (it keeps no reference to a decoded reply) but changes what the axiom
-`grpc.ClientConn.Invoke.wp_proof` promises, so it needs its own approval. The instance also needs
-`kv_txn_commit_km_mode` for nested transactions (`serverTxn`'s; it takes `TxnModel.plain`).
+**What is left.** The instance at the deployed KV: "Leasing: a deployed client", below.
 
 ## Leasing: a token per key
 
@@ -46205,8 +46199,7 @@ the history (`leaseQuiet`, `InvLeaseExact.lean`) is thus a result, not a premise
 theorems beside the new: their premise is met by nobody.
 
 **What is left.** The proof that the deployed client's `Commit` takes `ledgerRight`: `ledgerRight_write_au` is the write's
-update and `leaseHeld_of` (with `commit_rev_wrote`) what comes back; it needs `Commit` for nested transactions and a reply
-the caller owns ("Leasing: the KV premise by transaction shape, and a right to send").
+update and `leaseHeld_of` (with `commit_rev_wrote`) what comes back. Done: "Leasing: a deployed client", below.
 
 ## Leasing takes any context (2026-12-24 · #102 item 14, branch `zp3-leasectx/2026-12-24`)
 
@@ -46219,5 +46212,44 @@ one, could use `Put`, `Delete`, `Do` or `Commit`. The premise dates from when Pe
 cancels the child at once (`propagateCancel`). `NewKV` drops it of the client's own context the same way. Every premise is
 weaker, so the callers stay.
 
-**Kept.** The session options' context (`isLeasingClient`): `concurrency.NewSession.spec` asks it. That spec,
-`Election.Observe`'s and `lockerMutex.Lock`'s could drop it the same way.
+**Kept.** `Election.Observe`'s and `lockerMutex.Lock`'s could drop it the same way (`NewSession.spec` has since: "Leasing: a
+deployed client").
+
+## STM: a deployed client, over an owner's prefix of the shared KV (2026-12-24, branch `zp3-stmlib/2026-12-24`)
+
+`etcd_dist.isEtcdSTMClient_of_new` (`examples/etcd/dist/PfxSTMClientLinked.lean`): a client `New` returned for endpoints of an auth-off
+cluster meets `isEtcdSTMClient` on a prefix of the shared KV that its caller owns (`kvPfxH`).
+
+- **The view** (`kvPfxView γ lm`): `own` is the owner's half of the prefix's current key-values, so a workload keeps the other
+  half's facts in an invariant of its own. The updates run with the shared KV's invariant open: that invariant's name (`"share"`) is out of the mask
+  (`kvPfxView_mask`: every other `kvClientN.@s` is in).
+- **etcd's past** is the shared history of the KV's changes: `etcdModelOfKV (pfxNames γk γh)`, whose predicates read a lower bound of `γh` and
+  nothing else. No adapter invariant (`kmInv`) and no allocation: `γh` is already there, the same for every client. There is no token of a
+  revision, which `isEtcdTxnKVU` does not promise.
+- **The update** (`kvPfx_txnAu`): the caller's update runs inside the KV's, and only if the transaction makes a revision; otherwise its abort side gives
+  `Pre` back at that instant. At that instant nothing says that the state is a well-formed small log's (`kvLogOk`, known from the
+  reply only), so `etcdHist` comes from the history's lower bound and its length (`etcdHist_of_changes`).
+- **A serializable read** is of a state the KV has been in (`kvPast`), hence of the shared history (`kvPfx_past`, with `kvInv`), at a positive
+  revision since the cluster's first log has one (`1 < log0.length`).
+
+## Leasing: a deployed client (2026-12-24 · #102 item 14, branch `zp3-leasedeploy/2026-12-24`)
+
+`etcd_dist_client.isLeasingEtcdClient_of_new` (`examples/etcd/dist/client/LeasingClientLinked.lean`): a client that `New` returned
+for endpoints of an auth-off cluster meets `NewKV`'s premise, over a KV that keeps the ledger (`kmInvR γ (leaseR ℓ)`), with the
+right `ledgerRight ℓ (leasingTxn ℓ.pfx U)`.
+
+* **The client's contract was one no client meets.** `isEtcdKV kv []` returned `kvGetResult`, which has a cell for every key of
+  etcd's state, and took keys-only gets (whose leases etcd clears) and serializable ones. Leasing now asks `isEtcdGetKV` and
+  `isEtcdDoKV`: gets that are exact and linearizable (`OpFull.getServed`), answered with the selected records (`kvGetAnswer`). Its
+  proofs used nothing more. `isEtcdKV` is unchanged for its other users.
+* **Starting a session** needs `Grant` and `KeepAlive`, not a lease client (`sessionStartClient`; `sessionRevokeReady` goes to the
+  session, for `Close`). `NewSession.spec` says so, with no `isCancelCtxCtx`, and `wp_proofStartOps` is now its proof.
+* **`Commit` with a right** (`kmTxnRight γ pfx R`, `isEtcdTxnKVR_of_right`): for each `R t Φ`, the KV's one write update, which gives
+  `Φ` at the state met; or, for a `t` that only reads, a read update. `kmTxnRight_ledger` and `kmTxnRight_reads` are its instances.
+* **Nested transactions** (`TxnServed.lean`): etcd evaluates a nested transaction's comparisons before the whole run, our model at the
+  state it meets. They agree if the nested transaction is the first operation of its list (`opsServed`), which leasing's is.
+
+**What is left.** (1) `hr`: no user's transaction is a single delete of a range. `deleteRangeRPC` sends a keys-only get, and
+`txnRespOwn` says a get's records have their leases, which etcd clears (`issues/etcd-range-keys-only-lease.md`). A contract with
+keys-only results would lift it. (2) `leasingUserOk`: users' transactions name no lease, are not nested, and put no key twice.
+(3) Closing a session needs a revocation permit, which this model does not issue (`etcdRevokeOk`).

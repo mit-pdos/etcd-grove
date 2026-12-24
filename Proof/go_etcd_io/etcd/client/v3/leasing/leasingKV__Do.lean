@@ -80,7 +80,7 @@ theorem leasingKV.Do.wp_proof
     wp_auto
     wp_apply hget lkv γ pfx ctx cs opv o lo q K F $$ [$Hpkg $Hlkv $Hctx $HctxC $Hop $Hlo $Hopen $Htok $HT]
       as %ret %err ⟨Hopen, Htok, %v', HT, Hout⟩
-    · ipureintro; exact ⟨⟨h1, Hshp (fun h => absurd (h1.symm.trans h) (by decide))⟩, HK.1 (Or.inl h1)⟩
+    · ipureintro; exact ⟨⟨h1, Hshp.2 h1, Hshp.1 (fun h => absurd (h1.symm.trans h) (by decide))⟩, HK.1 (Or.inl h1)⟩
     try wp_auto
     wp_apply hGOR $$ [$Hcv]
     try wp_auto
@@ -109,7 +109,7 @@ theorem leasingKV.Do.wp_proof
     icases Hput with ⟨%top, %htop, #Hsend⟩
     wp_apply hput lkv γ pfx ctx cs opv o top lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hsend $HT]
       as %pr %err ⟨Hlt, Hrd, %F', HT, Hout⟩
-    · ipureintro; exact ⟨⟨h2, htop, Hshp (fun h => absurd (h2.symm.trans h) (by decide))⟩, HK.1 (Or.inr h2)⟩
+    · ipureintro; exact ⟨⟨h2, htop, Hshp.1 (fun h => absurd (h2.symm.trans h) (by decide))⟩, HK.1 (Or.inr h2)⟩
     try wp_auto
     wp_apply hPOR $$ [$Hcv]
     try wp_auto
@@ -144,7 +144,7 @@ theorem leasingKV.Do.wp_proof
     · ipureintro; exact h3
     wp_apply hdel lkv γ pfx ctx cs opv o lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hsend $HT]
       as %dr %err ⟨Hlt, Hrd, %F', HT, Hout⟩
-    · ipureintro; exact ⟨⟨h3, Hshp (fun h => absurd (h3.symm.trans h) (by decide))⟩, HK.2 h3⟩
+    · ipureintro; exact ⟨⟨h3, Hshp.1 (fun h => absurd (h3.symm.trans h) (by decide))⟩, HK.2 h3⟩
     try wp_auto
     wp_apply hDOR $$ [$Hcv]
     try wp_auto

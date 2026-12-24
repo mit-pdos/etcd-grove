@@ -339,7 +339,7 @@ theorem kvViewRaw_law_of
       dsimp only
       wp_apply (wp_Then tp addrs ctx cd b sl ts ops) $$ [$HB] as HB
       · iframe #
-        ipureintro; exact ⟨Hok.1, Hok.2.1, Hok.2.2.1⟩
+        ipureintro; exact ⟨OpT.sends_of_txnOps Hok.1, Hok.2.1, Hok.2.2.1⟩
       iapply HΨ
       iexact HB
     isplitl []
@@ -347,7 +347,7 @@ theorem kvViewRaw_law_of
       dsimp only
       wp_apply (wp_Else tp addrs ctx cd b sl ts ops) $$ [$HB] as HB
       · iframe #
-        ipureintro; exact ⟨Hok.1, Hok.2.1⟩
+        ipureintro; exact ⟨OpT.sends_of_txnOps Hok.1, Hok.2.1⟩
       iapply HΨ
       iexact HB
     · iintro !> %b %Q %Ψ !> ⟨Hlt, HB, %Hp1, %Hp2, Hu, %Hsz⟩ HΨ

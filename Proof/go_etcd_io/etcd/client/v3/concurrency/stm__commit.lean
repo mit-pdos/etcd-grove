@@ -73,8 +73,8 @@ theorem stm.commit.wp_proof (hPuts : writeSet.puts.spec (GF := GF) (hG := hG)) :
   wp_apply HCommit $$ %({ model := { cmps := ms, thenOps := ops, elseOps := [] }, cif := true, cthen := true, celse := false } : TxnBuild) %lo %Pre %Post [$Hlt $HB $Hlo $HPre $Hupd'] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    exact ⟨stmTxn_under pfx lvl Hru Hwu Hms Hops.2 (by simp),
-      stmCommit_size Hsz Hms Hops.2 (.inl rfl), stmTxn_getsOk Hops.2 []⟩
+    exact ⟨⟨stmTxn_under pfx lvl Hru Hwu Hms Hops.2 (by simp),
+      stmCommit_size Hsz.1 Hms Hops.2 (.inl rfl), stmTxn_getsOk Hops.2 []⟩, stmTxn_leases Hsz Hops.2 []⟩
   iunfold txnCommitResultU at Hres
   icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Hpost⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by

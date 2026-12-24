@@ -534,11 +534,11 @@ theorem kv.Do.wp_proof
       · iapply (kvRegsVW_rpcTxn addrs γ wl) $$ Hregs
       isplitl [Hu]
       · iapply (kvReqPre_of_upd api addrs dup _ _
-          (txnPre_VW conn om γ wl (txnWireOf W) Q (fun hr => ⟨Hp.1, Hp.2 hr⟩) Hw))
+          (txnPre_VW conn om γ wl (txnWireOf W) Q Hp Hw))
         isplitl []
         · iexact Hnr
         · iexact Hu
-      ipureintro; exact ⟨Hsz, Hp.1⟩
+      ipureintro; exact ⟨Hsz, Hp⟩
     inext
     simp only [h4, ↓reduceIte]
     iintro %r %err ⟨Hlt, %Hnil, Heo, Hout⟩

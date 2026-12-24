@@ -34,11 +34,11 @@ theorem leasingKV.wp_get_uncached
     (lo : w64) (q : Qp) (hbad : isBadOpM o = true) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗
       isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
-      opFullAt opv o ∗ etcdReached lo ∗ ⌜o.t = W64 1 ∧ opSizeOk o⌝ ∗ leasingOpen γ q ∗ threadTok }}
+      opFullAt opv o ∗ etcdReached lo ∗ ⌜o.t = W64 1 ∧ o.getServed ∧ opSizeOk o⌝ ∗ leasingOpen γ q ∗ threadTok }}
     (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"get"))
       (Val #(GoInterface.ok ctx))) (Val #opv))
   {{ (ret : Loc) (err : GoInterface), RET (PairV #ret #err);
-      leasingOpen γ q ∗ threadTok ∗ kvGetResult [] lo o ret err }} := by
+      leasingOpen γ q ∗ threadTok ∗ kvGetAnswer [] lo o ret err }} := by
   wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hop, #Hlo, %Ho, Hopen, Htok⟩
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
@@ -92,12 +92,13 @@ theorem leasingKV.wp_Get_uncached
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗
       isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       optsAt sl gs ∗ etcdReached lo ∗
-      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1 ∧ opSizeOk (opGetModel key gs)⌝ ∗
+      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1 ∧ (opGetModel key gs).getServed ∧
+        opSizeOk (opGetModel key gs)⌝ ∗
       leasingOpen γ q ∗ threadTok }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Get"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
   {{ (ret : Loc) (err : GoInterface), RET (PairV #ret #err);
-      leasingOpen γ q ∗ threadTok ∗ kvGetResult [] lo (opGetModel key gs) ret err }} := by
+      leasingOpen γ q ∗ threadTok ∗ kvGetAnswer [] lo (opGetModel key gs) ret err }} := by
   wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hopts, #Hlo, %Hgs, Hopen, Htok⟩
   wp_auto
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []

@@ -27,10 +27,12 @@ theorem queueWatchClient_of_new [π : NetProtoGS]
       isNewClient cl eps (tableWEnv Γ eps t V) ∗ clientNoProxy cl ∗
       membersAt (Gg := hG.goose_globalGS) eps Γ ∗ auth.modeTag t auth.AuthMode.off ∗ kmInv γ ⊢
       queueWatchClient (EM := etcdModelOfKV γ) cl pfx := by
-  iintro ⟨#Hpkg, H⟩
+  iintro ⟨#Hpkg, #Hcl, #Hnp, #Hm, #Ht, #Hinv⟩
+  ihave #Hr := kmReads_of_km γ $$ Hinv
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
-  ihave ⟨%w, #Hwf, #Hw⟩ := cursorWatcher_of_new cl eps t V Γ γ hγ (recipe_noDup γ hW) pfx hne $$ [$Pc $H]
+  ihave ⟨%w, #Hwf, #Hw⟩ := cursorWatcher_of_new cl eps t V Γ γ hγ (recipe_noDup γ hW) pfx hne $$
+    [$Pc $Hcl $Hnp $Hm $Ht $Hr]
   unfold queueWatchClient
   iexists w
   iframe Hwf

@@ -341,19 +341,20 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
         iframe #
     icases HQ' with ⟨HQ, #HR, #Hor⟩
     iunfold txnRespMsgK at Hm
-    icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhf, #Hsuc, #Hrs, #Hsl, Hops⟩
-    isplitl [Hops HQ]
+    icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhf, Hsuc, #Hrs, #Hsl, Hops⟩
+    isplitl [Hops HQ Hsuc]
     · ileft
       isplitr
       · ipureintro; exact Herr
       iexists m, σ
       iframe HQ
       iframe #
-      isplitl [Hops]
+      isplitl [Hops Hsuc]
       · iunfold txnRespMsgK
         isplitr
         · ipureintro; exact Hnn
         iexists h, sl, ps
+        iframe Hsuc
         iframe #
         iexact Hops
       ipureintro; exact ⟨Hsucc, Hresps, Hrev, Hfit, Hlog, Hlog2, Href, Hlease, Hrefusal⟩

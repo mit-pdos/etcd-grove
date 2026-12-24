@@ -50,14 +50,12 @@ instance opTxnIs_persistent (op : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (W 
   unfold opTxnIs; infer_instance
 
 /-- **What a commit of the wire transaction `W` takes of the caller** on etcd's KV `γ` (`txn.Commit.spec`'s
-precondition but the builder and the leased writing arm): the transaction's shape (`txnDepthOk`, and if the
-handler's check accepts it, a read-only one within the model), a writing one within the
+precondition but the builder and the leased writing arm): the transaction's nesting (`txnDepthOk`), a writing one within the
 workload `wl`, and unless the handler's check refuses it, the caller's update: none or a persistent read if
 read-only, the update by the transaction if writing (persistent if `dup`); the request fits a gRPC message. -/
 def txnCommitPre (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (Q : KVState → IProp GF) :
     IProp GF :=
-  iprop(⌜txnDepthOk W ∧ (txnRefusal W = none →
-        (txn.txnReadonly W = true → txnModelIn W))⌝ ∗
+  iprop(⌜txnDepthOk W⌝ ∗
       ⌜txn.txnReadonly W = false → KVOp.inWO wl (.txn W)⌝ ∗
       (⌜txnRefusal W ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly W = true ∧ Q = fun _ => iprop(True)⌝ ∨
@@ -72,7 +70,7 @@ def txnCommitPre (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (
 /-- **What a commit of the wire transaction `W` returns** (`txn.Commit.specO`'s result): `nil` and the reply
 `m`, owned, with the state `σ` the update fired at (the caller's `Q σ` as its update gave it; a serializable read's is
 one `γ` has been in, `kvPast`), the reply's
-verdict, responses and revision the run's at `σ`, the transaction refused neither at `σ` nor by the handler's
+verdict and revision the run's at `σ` and its responses the transaction's there (`txnRespsAt`), the transaction refused neither at `σ` nor by the handler's
 check, a writing one's path naming no dead lease, and a writing one's revision reached (`txnRevLb`); or a client
 error and no reply, with, for a client that sends a write once (`dup = false`), the error's description: at
 key-not-found's the update fired at a state where the transaction is refused, at duplicate-key's or
@@ -83,7 +81,7 @@ def doTxnOut (γ : KVNames) (dup : Bool) (W : TxnModel) (Q : KVState → IProp G
         (if txn.txnReadonly W then
           (if txn.txnServedLocally W then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).1 ∧
-          opRespsRel false (W.branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.2 m.resps ∧
+          txnRespsAt σ W m.succeeded m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly W then σ.rev else
             (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.1).rev : Nat) : Int) ∧
           kvRevFits σ.rev ∧ kvLogOk σ ∧

@@ -905,7 +905,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   wp_apply (client.client_txn_on tp uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
       wu.cid wu.mid (W64 0) i₂ tctx none tcd ⟨leaseTxn tK lu, false, true, false⟩ (orMissing lu (psAtLeast γc 3)) F₂
-      (fun h => by simp [hro] at h) htsz (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
+      htsz (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     ileft
     imodintro
@@ -1145,7 +1145,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   wp_apply (client.client_txn_on tp3 uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
       wu.cid wu.mid (W64 0) i₂ xctx none xcd ⟨leaseTxn xK lz, false, true, false⟩ (orMissing lz (fun _ => iprop(False))) F₂
-      (fun h => by simp [hro'] at h) htsz' (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
+      htsz' (by simp [leaseTxn, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     ileft
     imodintro

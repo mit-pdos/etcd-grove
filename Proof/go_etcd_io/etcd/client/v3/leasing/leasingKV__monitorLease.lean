@@ -251,7 +251,7 @@ theorem leasingKV.monitorLease.wp_proof
   wp_auto
   wp_if_destruct
   · ihave #HKV' := HKV
-    iunfold isEtcdKV at HKV'
+    iunfold isEtcdGetKV at HKV'
     ihave #Hnil := optsAt_nil (GF := GF)
     ihave #H0 : etcdReached (GF := GF) (W64 0) $$ []
     · iapply etcdReached_zero
@@ -260,11 +260,11 @@ theorem leasingKV.monitorLease.wp_proof
     · (try iframe Hlt)
       iframe Hctx HctxC Hnil H0
       ipureintro
-      exact ⟨concurrency.keyOp_not_panics, (concurrency.keyOp_t (pfx ++ key)).1,
+      exact ⟨concurrency.keyOp_not_panics, (concurrency.keyOp_t (pfx ++ key)).1, opGet_served (pfx ++ key),
         opSizeOk_opGetModel (K := 2 ^ 27 + 2 ^ 26) (E := 0) (V := 0) (optsKeep_nil _ _ _)
           (by simp only [List.length_append]; word) (by decide)⟩
-    iunfold kvGetResult at Hgres
-    icases Hgres with (%Hgne | ⟨%Hgnil, %r, %gm, #HgRev, -, -, -, %HRle, Hgr⟩)
+    iunfold kvGetAnswer at Hgres
+    icases Hgres with (%Hgne | ⟨%Hgnil, %r, #HgRev, -, -, %HRle, Hgr⟩)
     · -- an error: the next iteration
       obtain ⟨e, rfl⟩ : ∃ e, gerr = GoInterface.ok e := by
         cases gerr with
@@ -285,9 +285,6 @@ theorem leasingKV.monitorLease.wp_proof
       have := HRle.1 HkT.2.2.2.2
       rw [show sint.Z (W64 0) = 0 from rfl] at this
       exact this
-    have HkP : (opGetModel (pfx ++ key) []).isPrefixGet [] = false :=
-      concurrency.keyOp_isPrefixGet [] (pfx ++ key)
-    rw [ite_eq_right (c := (opGetModel (pfx ++ key) []).isPrefixGet [] = true) (by rw [HkP]; simp)]
     unfold getRespRange
     rw [ite_eq_left (show (opGetModel (pfx ++ key) []).base.rev = W64 0 ∧
         KeyRangeUnder [] (opGetModel (pfx ++ key) []).key (opGetModel (pfx ++ key) []).base.rangeEnd from

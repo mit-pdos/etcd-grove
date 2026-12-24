@@ -3,7 +3,8 @@
 `callTxn(cli, in)` (txnwork.go): `in`'s top transaction, its nested ones at every depth (`opsOf`), sent
 through a KV client of `γ` (`kvCli`) as `cli.Txn(ctx).If(..).Then(..).Else(..).Commit()` in a context with
 the request timeout; the request `txW m` (`txnWireOf (txnOfIn m)`, `TxnCallDefs.lean`) within protobuf's
-depth and, if the handler's check accepts it and it is read-only, within the model (`txn.Commit.spec`'s premise), fitting a
+depth and, if the handler's check accepts it and it is read-only, with no get naming a revision
+(`txnModelIn`: its results are then the run's, `txnRespsAt.run`), fitting a
 gRPC message, its operations and comparisons ones `Gen` draws (`ChkOk`), with the caller's update of
 `γ`'s state (`txnUpd`: none if the handler's check refuses the request). Its output: an unknown
 outcome's (`errOutM`); `Fail 1` with the update fired at a state where etcd's apply refuses it

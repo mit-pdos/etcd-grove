@@ -84,7 +84,7 @@ theorem stmSerializable.Rev.wp_proof (hGet : stmSerializable.Get.spec (GF := GF)
     rcases Hrg.2 k' h with h' | h'
     · exact Hgg.2 k' h'
     · exact Or.inr h'
-  have Hsz' := STMSizeOk_reads Hsz Hc Hgrow
+  have Hsz' := STMStOk_reads Hsz Hc Hgrow
   rw [← Hgw] at Hsz'
   iapply HΦ
   iframe Hlt

@@ -41,7 +41,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
 public import Spec.os.OpenFileTruncS
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalHistLemmas
-import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
 

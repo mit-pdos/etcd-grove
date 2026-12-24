@@ -631,8 +631,7 @@ the file header). -/
 structure KVAns [GooseExts] (GF : BundledGFunctors) where
   /-- What a call needs, of its context `ctx` and per request. -/
   call : GoInterface → IProp GF
-  /-- What a request must satisfy beyond its check (2026-10-12, unit 3b: the server's read-only
-  transactions' gets within the txn package's model, `txn.txnGetsOk`). -/
+  /-- What a request must satisfy beyond its check (the server's: what its deposit asks of it, `kvDepPre`). -/
   pre : KVReq → Prop := fun _ => True
   /-- A successful answer to `q`: the response, its header, the header's revision. -/
   ok : KVReq → Loc → Loc → w64 → IProp GF

@@ -155,6 +155,11 @@ def STMSizeOk (st : STMSt) : Prop :=
     (∀ k ∈ rk, k.length ≤ stmKeyMax) ∧ (∀ k ∈ wk, k.length ≤ stmKeyMax) ∧
     ∀ k w, st.writes !! k = some w → w.val.length ≤ stmKeyMax
 
+/-- **What `stmState` keeps of an attempt**: its sizes, and that its puts attach leases of `P` (the client's view's
+`lease`). -/
+def STMStOk (P : w64 → Prop) (st : STMSt) : Prop :=
+  STMSizeOk st ∧ ∀ (k v : GoString) (l : w64), st.writes !! k = some (.put v l) → P l
+
 /-- The key-value of `k` in the state `s` (`none`: absent). -/
 def kvAt (s : List EtcdKv) (k : GoString) : Option EtcdKv := s.find? (fun v => decide (v.key = k))
 
@@ -509,7 +514,7 @@ def stmState (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) (st : STMS
     (∃ gs : List (OpFull → OpFull), stmOptsOwn (stmBase lvl p) gs ∗ ⌜GetOptsOk lvl gs⌝) ∗
     stmConflictsAt lvl pfx (stmBase lvl p) ∗
     (if isoSer lvl then iprop(∃ pre, stmPreOwn pfx p pre ∗ ⌜PreOk st pre⌝) else iprop(True)) ∗
-    ⌜STMSizeOk st⌝)
+    ⌜STMStOk V.lease st⌝)
 
 /-- **The STM's state before `reset`**: as `stmState`, but the read and write set fields hold
 anything (nil maps after `mkSTM`; the prefetch map after a failed serializable commit). -/
@@ -604,7 +609,7 @@ theorem stmRet_abort {V : Type} (err : GoInterface) (h : err ≠ GoInterface.nil
 
 /-- **The STM's methods** (persistent): the triples of the `STM` interface's methods on the STM
 `p` of level `lvl` (`stmIface`), over its state. `Get(keys...)` (keys under `pfx`): `GetPost`;
-`Put(k, v, opts...)`: the write set gets the put; `Rev(k)`: `RevPost`; `Del(k)`: the write set
+`Put(k, v, opts...)`, attaching a lease the client's view admits (`0`: none): the write set gets the put; `Rev(k)`: `RevPost`; `Del(k)`: the write set
 gets the delete; `commit()`, with the caller's update of the committed attempt's step (`stmStep`):
 `nil` (failed: the update did not run) or a response with `stmOutcome`, leaving the state stale; `reset()`: from a stale state, a fresh attempt. A client error aborts `Get`, `Rev` and
 `commit` (`stmRet`: the panic `runSTM` recovers). Each of `Get`, `Put`, `Rev`, `Del` takes a call
@@ -621,7 +626,7 @@ def stmMethods (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) : IProp 
           ∃ st', stmState V lvl pfx p st' ∗ ⌜GetPost ks st v st'⌝) }}) ∗
     (□ ∀ (st : STMSt) (k v : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)),
       {{ stmState V lvl pfx p st ∗ optsAt sl gs ∗ ⌜pfx <+: k ∧ PutOptsOk k v gs⌝ ∗
-          ⌜STMCallOk st [k] [v]⌝ }}
+          ⌜STMCallOk st [k] [v] ∧ V.lease (opPutModel k v gs).leaseID⌝ }}
         (App (App (App (Val #(methods (stmIface lvl p).ty go!"Put" (stmIface lvl p).v))
           (Val #k)) (Val #v)) (Val #sl))
       {{ RET #(); stmState V lvl pfx p
@@ -729,6 +734,36 @@ theorem STMSizeOk_del {st : STMSt} {k : GoString} (hsz : STMSizeOk st)
     STMSizeOk { st with writes := GMap.insert k .del st.writes, n := st.n + 1 } :=
   STMSizeOk_write hsz (by simpa using hc.1) (hc.2.1 k (List.mem_singleton_self _))
     (by simp [WriteM.val])
+
+theorem STMStOk_empty (P : w64 → Prop) : STMStOk P STMSt.empty :=
+  ⟨STMSizeOk_empty, fun k v l h => by
+    rw [show STMSt.empty.writes = (∅ : GMap GoString WriteM) from rfl, GMap.lookup_empty] at h; cases h⟩
+
+theorem STMStOk_reads {P : w64 → Prop} {st : STMSt} {ks : List GoString} {reads' : GMap GoString ReadM}
+    (h : STMStOk P st) (hc : STMCallOk st ks []) (hg : ReadsGrow st.reads reads' ks) :
+    STMStOk P { reads := reads', writes := st.writes, n := st.n + ks.length } :=
+  ⟨STMSizeOk_reads h.1 hc hg, h.2⟩
+
+theorem STMStOk_put {P : w64 → Prop} {st : STMSt} {k v : GoString} {l : w64} (h : STMStOk P st)
+    (hc : STMCallOk st [k] [v]) (hl : P l) :
+    STMStOk P { st with writes := GMap.insert k (.put v l) st.writes, n := st.n + 1 } := by
+  refine ⟨STMSizeOk_put l h.1 hc, fun k' v' l' h' => ?_⟩
+  by_cases hk : k = k'
+  · subst hk
+    rw [GMap.lookup_insert] at h'
+    cases h'; exact hl
+  · rw [GMap.lookup_insert_ne _ _ hk] at h'
+    exact h.2 _ _ _ h'
+
+theorem STMStOk_del {P : w64 → Prop} {st : STMSt} {k : GoString} (h : STMStOk P st) (hc : STMCallOk st [k] []) :
+    STMStOk P { st with writes := GMap.insert k .del st.writes, n := st.n + 1 } := by
+  refine ⟨STMSizeOk_del h.1 hc, fun k' v' l' h' => ?_⟩
+  by_cases hk : k = k'
+  · subst hk
+    rw [GMap.lookup_insert] at h'
+    cases h'
+  · rw [GMap.lookup_insert_ne _ _ hk] at h'
+    exact h.2 _ _ _ h'
 
 /-- A sum over a list, each term at most `B`. -/
 theorem sum_map_le_mul {α : Type _} (l : List α) (f : α → Nat) (B : Nat)
@@ -882,9 +917,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 
-/-- The STM's state keeps the attempt's sizes. -/
+/-- The STM's state keeps the attempt's sizes and its puts' leases. -/
 theorem stmState_sizeOk (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) (st : STMSt) :
-    stmState (GF := GF) V lvl pfx p st ⊢ stmState V lvl pfx p st ∗ ⌜STMSizeOk st⌝ := by
+    stmState (GF := GF) V lvl pfx p st ⊢ stmState V lvl pfx p st ∗ ⌜STMStOk V.lease st⌝ := by
   unfold stmState
   iintro ⟨H1, H2, H3, H4, H5, H6, %Hsz⟩
   iframe

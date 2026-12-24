@@ -74,7 +74,7 @@ theorem leasingKV.get.wp_proof
   · -- the session is not ready: the client's `Do`
     wp_auto
     wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-    · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+    · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
     try wp_auto
     wp_apply hRG $$ [$Hcv]
     try wp_auto
@@ -106,7 +106,7 @@ theorem leasingKV.get.wp_proof
     subst Hret Hok
     wp_auto
     wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-    · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+    · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
     try wp_auto
     wp_apply hRG $$ [$Hcv]
     try wp_auto
@@ -142,7 +142,7 @@ theorem leasingKV.get.wp_proof
       cases mb
       · wp_auto
         wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-        · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+        · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
         try wp_auto
         wp_apply hRG $$ [$Hcv]
         try wp_auto
@@ -169,7 +169,7 @@ theorem leasingKV.get.wp_proof
         wp_apply hAcq lkv γ pfx ctx cs o.key opK (opGetModel o.key []) lo
           $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $HopK $Hlo] as %resp %err ⟨Hlt, Hrd, Hacq⟩
         · ipureintro
-          refine ⟨keyGet_txnOpOf _, latestGet_opGet _, ?_, ?_, ?_⟩ <;> simp [op_simps, (show o.key.length ≤ 2 ^ 27 from Ho.2.1)]
+          refine ⟨keyGet_txnOpOf _, latestGet_opGet _, ?_, ?_, ?_⟩ <;> simp [op_simps, (show o.key.length ≤ 2 ^ 27 from Ho.2.2.1)]
         icases Hacq with (⟨%Hne, %Hresp⟩ | ⟨%Heq, Hacq⟩)
         · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
             cases err with
@@ -308,7 +308,7 @@ theorem leasingKV.get.wp_proof
           try wp_auto
           wp_apply hML lkv γ pfx ctx cs o.key hm.revision $$ [$F0 $Hpkg $Hlkv $Hrd $Hsr $Hctx $HctxC]
             as ⟨F0, Hrd⟩
-          · ipureintro; rw [Hrev]; refine ⟨?_, ?_, Ho.2.1⟩ <;> omega
+          · ipureintro; rw [Hrev]; refine ⟨?_, ?_, Ho.2.2.1⟩ <;> omega
           try wp_auto
           wp_apply wp_leasingWg_Done lkv γ $$ [$Hsync $Hwg $Hwginv $Hrun] as Hloan
           imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd F0 F2] with Htok
@@ -336,7 +336,7 @@ theorem leasingKV.get.wp_proof
         exact ⟨rfl, he0.2.symm, Hrev.symm, Hlo_r⟩
     · wp_auto
       wp_apply HDo $$ %ctx %cs %opv %o %lo [$Hlt $Hctx $HctxC $Hop $Hlo] as %r %err ⟨Hlt, #Hres⟩
-      · ipureintro; exact ⟨Ho.1, opSizeOk_of_shape Ho.2 (by decide)⟩
+      · ipureintro; exact ⟨Ho.1, Ho.2.1, opSizeOk_of_shape Ho.2.2 (by decide)⟩
       try wp_auto
       wp_apply hRG $$ [$Hcv]
       try wp_auto
