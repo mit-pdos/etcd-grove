@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 14906754252814914057
-axiom EtcdServer.monitorStorageVersion.implOk 5075399906912691379
+axiom EtcdServer.monitorClusterVersions.implOk 14968003764362273726
+axiom EtcdServer.monitorStorageVersion.implOk 9313786610099386644
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -47,9 +47,9 @@ axiom auth.redactToken.implOk 13953799763608321140
 axiom auth.tokenSimple.genTokenPrefix.implOk 5136025868003666351
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom bootstrap.wp_proofOne 5671775610244943844
-axiom bootstrap.wp_proofRestart 7598858100689559336
-axiom bootstrap.wp_proofUnserved 1927782967819580581
+axiom bootstrap.wp_proofOne 1679477264382982603
+axiom bootstrap.wp_proofRestart 1307842550562381235
+axiom bootstrap.wp_proofUnserved 1794942730161997738
 axiom context.WithValue.wp_core 17828242031325267059
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
@@ -113,12 +113,12 @@ axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 4994963277027239694
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14741441786823975947
 axiom snap.Snapshotter.SaveDBFrom.implOk 11084976625239824351
-axiom storage.NewBackendQuota.wp_proof 10460543598940962679
+axiom storage.NewBackendQuota.wp_proof 10295244169908529236
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 397333732645622095
-axiom txn.WarnOfExpensiveRequest.implOk 2904126022425441829
-axiom txn.WarnOfFailedRequest.implOk 14276411749772621975
+axiom txn.WarnOfExpensiveRequest.implOk 9368534181319054618
+axiom txn.WarnOfFailedRequest.implOk 8026626240295673624
 axiom types.NewURLs.implOk 3786061628326164446
 axiom zap.Stack.implOk 12447925532418123638
 opaque Perennial.compress.gzip.Reader.Close.impl
