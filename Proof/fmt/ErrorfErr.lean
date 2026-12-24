@@ -7,6 +7,8 @@ public import Spec.fmt.ErrorfErr
 public import Spec.fmt.ErrorfErrsNot
 public import Proof.fmt.ErrorfArgs
 public import Spec.fmt.ErrorfPlain
+public import Perennial.Proof.fmt
+public import Proof.fmt.OutLemmas
 public import Proof.errors.ErrReadable
 
 @[expose] public section
