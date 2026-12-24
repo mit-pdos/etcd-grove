@@ -8,7 +8,8 @@ read revision (`listRevL`: the latest, `σ`'s, or the past revision asked), in t
 (`listErr`), the client's, a compacted first read at the read revision or a later page of a paged list
 (`listErrSrc`, K10-33). `Q` fires for the revision `R'` its maker was given, `σ`'s on an answer; on a too-large
 error `R'` may be any (7e-1's R1: from the client's error, the update was made for a revision the
-client never learned). Proved (stage 7e-2, `notes/k8s-7e-2-draft.md` §2 with its corrections G1, G2, B2 and B5
+client never learned). The objects' Go type is a defined type without type arguments (`listContractOk'`: the
+model's `reflect.Value.Set` of the items, 2026-12-23). Proved (stage 7e-2, `notes/k8s-7e-2-draft.md` §2 with its corrections G1, G2, B2 and B5
 (a)). Lean-first (no Rocq counterpart).
 -/
 module

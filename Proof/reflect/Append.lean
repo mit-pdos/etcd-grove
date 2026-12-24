@@ -1,5 +1,7 @@
 /-
 The trust boundary of `reflect.Append` (see its spec).
+It takes the reflection extension (2026-12-23): the translated body's `reflectcore` operations have no
+step without it (`notes/axiom-review/reflect-stuck.md`).
 -/
 module
 
@@ -24,7 +26,7 @@ variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
-axiom reflect.Append.wp_proof [_root_.Perennial.reflect.Assumptions] : reflect.Append.spec (GF := GF) (hG := hG)
+axiom reflect.Append.wp_proof [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] : reflect.Append.spec (GF := GF) (hG := hG)
 
 end proof
 
