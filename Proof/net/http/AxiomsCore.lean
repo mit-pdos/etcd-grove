@@ -612,7 +612,8 @@ the opaque bodies, so that the statement names each opaque it speaks of (pin gat
 theorem `Serve_implOk_lit`.
 (#102 item 6, 2026-12-24) Of a listener whose state is shared (`httpListenerServe`, exclusive: the right to serve it
 once), so that another thread may close it, and only close it: `Serve` then returns `Accept`'s error
-(`Serve_sharedSpecOf`: what this claims of Go, the evidence, and that it relies on the seal of `netListenerServe`). Until then of `httpListenerAt`, the
+(`Serve_sharedSpecOf`: what this claims of Go, the evidence, and that it relies on the seal of `netListenerServe`).
+The postcondition says nothing of the error; in Go it is not nil. Until then of `httpListenerAt`, the
 listener's state `Serve`'s own, whose statement follows (`Serve_specOf_of_shared`). -/
 axiom Serve_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
     Serve_implSpecP _root_.Perennial.net.http.Serve.impl (httpPredsLit : HttpPreds GF) H
