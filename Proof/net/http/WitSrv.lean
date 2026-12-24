@@ -18,6 +18,8 @@ module
 public import Proof.net.http.AxiomsCore
 public import Proof.net.http.ReqContextInterimCore
 public import Proof.net.http.InterpAll
+-- (#102 item 6, 2026-12-24) `Serve_implOk`'s witness reads the listener's Go value off the sealed `netListenerServe`
+import all Proof.net.ListenerServe
 
 @[expose] public section
 
@@ -358,9 +360,9 @@ theorem Serve_implOk_witness [_root_.Perennial.net.Assumptions] [_root_.Perennia
     Serve_implSpecP serveModel (httpPredsInterp : HttpPreds GF) H := by
   intro l h a Rs
   wp_start as ⟨Hl, -, -⟩
-  dsimp only [httpListenerAtP, netListenerOpen, _root_.Perennial.net.lisAt, _root_.Perennial.net.lisFd,
+  dsimp only [httpListenerServeP, netListenerServe, _root_.Perennial.net.lisAt, _root_.Perennial.net.lisFd,
     _root_.Perennial.net.fdAt]
-  icases Hl with ⟨⟨%hX, %t, %lv, %x, %hl, ⟨%nw, -, ⟨%fd, %lc, %ra, #Ht, %v, %hv, #Hfd, -, -⟩, -, -⟩, -, -⟩, -⟩
+  icases Hl with ⟨⟨%hX, %t, %lv, %x, %γ, %hl, ⟨%nw, -, ⟨%fd, %lc, %ra, #Ht, %v, %hv, #Hfd, -, -⟩, -, -⟩, -⟩, -⟩
   subst hl
   wp_auto
   wp_alloc e as He

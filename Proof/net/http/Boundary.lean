@@ -74,6 +74,7 @@ structs): the predicates speak of their fields' addresses.
 module
 
 public import Proof.net.InvNet
+public import Proof.net.ListenerServe
 public import Proof.context.BgCancel
 public import GeneratedProof.net.http
 public import Proof.net.http.Base
@@ -407,6 +408,12 @@ theorem httpListenerAt_of_listener (l : GoInterface) (a : GoString) (P : Proto G
   imodintro
   iunfold httpListenerAt
   iframe Hl Hp
+
+/-- **The right to serve the listener `l` at `a`, whose HTTP protocol is `P`** (exclusive; what `Serve` takes since #102
+item 6, 2026-12-24): `httpListenerAt` with the listener's state shared (`netListenerServe`), so that another thread may
+close it, and only close it. -/
+def httpListenerServe (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(netListenerServe (hG := hG) l a ∗ httpProtoAtG (Gg := hG.goose_globalGS) a P)
 
 /-- The concurrency bound (D21 M2's `netProcSlots`, the user's (A)): at most `2 ^ 29` handlers at
 once. -/
@@ -1489,6 +1496,42 @@ def Serve_specOf (serve : val) (H : HttpNet GF) : Prop :=
           [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
         (App (App (Val serve) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}
+
+/-- **`Serve_specOf` of a listener that another thread may close** (`httpListenerServe`): the axiom's statement
+(`Serve_implOk`; #102 item 6, 2026-12-24). More than `Serve_specOf`, it claims that `Serve` neither panics nor gets stuck,
+and calls the handler only as there, when another thread closes `l`
+(a) before the call, or (b) during it, and claims it of no other use of `l`: no other thread accepts from `l`,
+which relies on the seal of `netListenerServe` (`Proof/net/ListenerServe.lean`; `import all` of it bypasses the seal), and
+`l` is served once.
+
+True of go1.27.3: `Accept` on a closed listener fails with `net.ErrClosed`, which is not temporary (`net/net.go:552-565`,
+`internal/poll/fd.go:27`), so `Serve` returns it (`net/http/server.go:3574-3592`); its deferred `Close` of `l`, by
+`onceCloseListener` (`server.go:3550-3551, 4171-4182`), then gets an error, which `Serve` ignores; handlers it started
+keep running. Tested with `-race`: a close before `Serve`, while it serves, with a handler in flight, twice, and 300 races
+of two closers with `Serve` and its clients (`examples/axiomcx/httpserveclose`). The right to serve is exclusive because more than
+2^20 - 1 goroutines waiting in `Accept` of one listener panic (`internal/poll/fd_mutex.go:156-159`). -/
+def Serve_sharedSpecOf (serve : val) (H : HttpNet GF) : Prop :=
+  ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
+    ⊢ {{ httpListenerServe (GF := GF) l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗
+          [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
+        (App (App (Val serve) (Val #l)) (Val #h))
+      {{ (err : GoInterface), RET #err; True }}
+
+/-- The statement for a listener of the server's own follows: its state goes into the invariant. -/
+theorem Serve_specOf_of_shared (serve : val) (H : HttpNet GF) (h : Serve_sharedSpecOf serve H) :
+    Serve_specOf serve H := by
+  unfold Serve_sharedSpecOf at h
+  unfold Serve_specOf
+  intro l hd a Rs
+  wp_start_folded as ⟨Hl, Hh, Hs⟩
+  iunfold httpListenerAt at Hl
+  icases Hl with ⟨Hl, #Hp⟩
+  imod netListenerOpen_share ⊤ l a $$ Hl with ⟨Hl, -⟩
+  wp_apply (h l hd a Rs) $$ [Hl Hh Hs] as %err -
+  · iframe Hh Hs
+    iunfold httpListenerServe
+    iframe Hl Hp
+  iapply HΦ; itrivial
 
 /-- `Serve_specOf` of `http.Serve`'s table entry. (etcd-grove#94 N2, 2026-12-15) The triple is stated once,
 in `Serve_specOf`, of any body, so that the axiom on the `opaque` body (`Serve_implOk`, `Axioms.lean`)

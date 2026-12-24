@@ -84,9 +84,9 @@ variable [sem : go.Semantics]
 def httpProtoAtP (Q : HttpPreds GF) (a : GoString) (P : Proto GF) : IProp GF :=
   iprop(httpProtoAtGP (Gg := hG.goose_globalGS) Q a P ∗ proxyOk (hG := hG) a)
 
-/-- `httpListenerAt` over `Q`. -/
-def httpListenerAtP (Q : HttpPreds GF) (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
-  iprop(netListenerOpen (hG := hG) l a ∗ httpProtoAtGP (Gg := hG.goose_globalGS) Q a P)
+/-- `httpListenerServe` over `Q`. -/
+def httpListenerServeP (Q : HttpPreds GF) (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(netListenerServe (hG := hG) l a ∗ httpProtoAtGP (Gg := hG.goose_globalGS) Q a P)
 
 /-- `respHdrs` over `Q`. -/
 def respHdrsP (Q : HttpPreds GF) (wr : GoInterface) (hs : List (GoString × GoString)) : IProp GF :=
@@ -245,10 +245,10 @@ def hdrsReadyP (Q : HttpPreds GF) (H : HttpNet GF) (wr : GoInterface) (a : GoStr
   | none => iprop(∃ hs, respHdrsP Q wr hs ∗ ⌜(H.proto a).rhdr R hs ∧ respHdrsOk hs⌝)
   | some _ => iprop(True)
 
-/-- `Serve_specOf` over `Q`. -/
-def Serve_specOfP (serve : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+/-- `Serve_sharedSpecOf` over `Q`. -/
+def Serve_sharedSpecOfP (serve : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
   ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
-    ⊢ {{ httpListenerAtP (GF := GF) Q l a (H.proto a) ∗ handlerOkP Q H a iprop(Rs ∗ threadTok) h ∗
+    ⊢ {{ httpListenerServeP (GF := GF) Q l a (H.proto a) ∗ handlerOkP Q H a iprop(Rs ∗ threadTok) h ∗
           [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
         (App (App (Val serve) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}
@@ -284,8 +284,8 @@ theorem httpProtoAtGP_lit (a : GoString) (P : Proto GF) :
     httpProtoAtGP (Gg := hG.goose_globalGS) (httpPredsLit : HttpPreds GF) a P = httpProtoAtG (Gg := hG.goose_globalGS) a P := rfl
 theorem httpProtoAtP_lit (a : GoString) (P : Proto GF) :
     httpProtoAtP (httpPredsLit : HttpPreds GF) a P = httpProtoAt a P := rfl
-theorem httpListenerAtP_lit (l : GoInterface) (a : GoString) (P : Proto GF) :
-    httpListenerAtP (httpPredsLit : HttpPreds GF) l a P = httpListenerAt l a P := rfl
+theorem httpListenerServeP_lit (l : GoInterface) (a : GoString) (P : Proto GF) :
+    httpListenerServeP (httpPredsLit : HttpPreds GF) l a P = httpListenerServe l a P := rfl
 theorem respHdrsP_lit (wr : GoInterface) (hs : List (GoString × GoString)) :
     respHdrsP (httpPredsLit : HttpPreds GF) wr hs = respHdrs wr hs := rfl
 theorem reqOwnP_lit (r : Loc) (R : HReq) : reqOwnP (httpPredsLit : HttpPreds GF) r R = reqOwn r R := rfl
@@ -317,8 +317,8 @@ theorem handlerOkP_lit (H : HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoIn
 theorem hdrsReadyP_lit (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (st : Option w64) :
     hdrsReadyP (httpPredsLit : HttpPreds GF) H wr a R st = hdrsReady H wr a R st := by
   cases st <;> rfl
-theorem Serve_specOfP_lit (serve : val) (H : HttpNet GF) :
-    Serve_specOfP (hG := hG) serve (httpPredsLit : HttpPreds GF) H = Serve_specOf serve H := rfl
+theorem Serve_sharedSpecOfP_lit (serve : val) (H : HttpNet GF) :
+    Serve_sharedSpecOfP (hG := hG) serve (httpPredsLit : HttpPreds GF) H = Serve_sharedSpecOf serve H := rfl
 theorem readErrOfP_lit (rd err : GoInterface) : readErrOfP (httpPredsLit : HttpPreds GF) rd err = readErrOf rd err := rfl
 theorem transportErrP_lit (ctx : GoInterfaceOk) (err : GoInterface) :
     transportErrP (httpPredsLit : HttpPreds GF) ctx err = transportErr ctx err := rfl
