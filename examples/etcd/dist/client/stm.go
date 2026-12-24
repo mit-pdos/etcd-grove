@@ -18,13 +18,13 @@ const (
 	stmInitial  = 100
 )
 
-// stmCount is what the loops did: puts of transfers that returned success; and, for the Result's note,
-// transactions that ran again after a conflict and audits that read the accounts.
+// stmCount is what the loops did: puts of transfers that returned success; and, for the Result's note, runs
+// of the transfers' function (more than one per transfer after a conflict) and audits that read the accounts.
 type stmCount struct {
-	mu      sync.Mutex
-	puts    int64
-	retries int
-	audits  int
+	mu     sync.Mutex
+	puts   int64
+	runs   int
+	audits int
 }
 
 // RunSTM is the stm workload (Lean: Workload.stm): concurrent loops that move money between accounts,
@@ -56,7 +56,7 @@ func RunSTM(eps []string, loops int, rounds int) Result {
 		return ended("stm: no audit read the accounts")
 	}
 	return Result{Checked: true, Note: "puts " + strconv.FormatInt(cnt.puts, 10) +
-		", retries " + strconv.Itoa(cnt.retries) + ", audits " + strconv.Itoa(cnt.audits)}
+		", runs " + strconv.Itoa(cnt.runs) + ", audits " + strconv.Itoa(cnt.audits)}
 }
 
 func stmKey(i int) string { return stmPrefix + strconv.Itoa(i) }
@@ -80,9 +80,10 @@ func stmBalance(v string) (int, error) {
 func stmTransfer(cli *clientv3.Client, from int, to int, cnt *stmCount) {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	defer cancel()
-	runs := 0
 	_, err := concurrency.NewSTM(cli, func(s concurrency.STM) error {
-		runs++
+		cnt.mu.Lock()
+		cnt.runs++
+		cnt.mu.Unlock()
 		a, err := stmBalance(s.Get(stmKey(from)))
 		if err != nil {
 			return err
@@ -99,9 +100,6 @@ func stmTransfer(cli *clientv3.Client, from int, to int, cnt *stmCount) {
 		concurrency.WithIsolation(concurrency.Isolation(pickInt(int(concurrency.ReadCommitted)))))
 	cnt.mu.Lock()
 	defer cnt.mu.Unlock()
-	if runs > 1 {
-		cnt.retries += runs - 1
-	}
 	if err == nil {
 		cnt.puts++
 		if from != to {

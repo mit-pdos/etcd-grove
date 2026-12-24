@@ -48,15 +48,15 @@ func TestSTMThreeMembers(t *testing.T) {
 	if !AwaitCluster(eps) {
 		t.Fatal("the cluster never served a read")
 	}
+	const loops, rounds = 4, 60
 	ran := func(r Result) {
-		var puts, retries, audits int
-		if _, err := fmt.Sscanf(r.Note, "puts %d, retries %d, audits %d", &puts, &retries, &audits); err != nil ||
-			!r.Checked || puts == 0 || retries == 0 || audits == 0 {
+		var puts, runs, audits int
+		if _, err := fmt.Sscanf(r.Note, "puts %d, runs %d, audits %d", &puts, &runs, &audits); err != nil ||
+			!r.Checked || puts == 0 || runs <= loops*rounds || audits == 0 {
 			t.Errorf("a check never ran, or no transaction met a conflict: %v", r)
 		}
 		t.Logf("stm: %v", r)
 	}
-	const loops, rounds = 4, 60
 	done := make(chan Result)
 	go func() { done <- RunSTM(eps, loops, rounds) }()
 	ran(RunSTM(eps, loops, rounds))
