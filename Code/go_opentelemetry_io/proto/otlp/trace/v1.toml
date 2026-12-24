@@ -1,5 +1,5 @@
 # (real start-up, 2026-12-24) OTLP's trace messages, types and names only but its package
-# initializer: the variables with initializers, but the four tables below.
+# initializer: the variables with initializers, but those skipped below.
 translate = ["!*", "SpanFlags_name", "SpanFlags_value", "Span_SpanKind_name", "Span_SpanKind_value", "Status_StatusCode_name", "Status_StatusCode_value", "_"]
 imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/runtime/protoimpl", "go.opentelemetry.io/proto/otlp/common/v1", "go.opentelemetry.io/proto/otlp/resource/v1"]
 
@@ -17,4 +17,4 @@ names = ["file_opentelemetry_proto_trace_v1_trace_proto_enumTypes", "file_opente
 reason = """
 Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
 and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
-(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not."""
+(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not."""

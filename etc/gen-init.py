@@ -9726,6 +9726,109 @@ PART_OWN_CFG = {}  # (part, package) -> the part's configuration of its own tran
 part_special([kit_part(k) for k in DSV_KITS] + PLAIN_PARTS)
 
 
+# (real start-up, 2026-12-24) the packages of etcd's `main` closure that generate or register gRPC and
+# protobuf code: the grpc gateway's (`utilities`, `httprule`, `runtime`), etcd's three `gw` packages, the
+# known types, googleapis' `httpbody`/`errdetails`, OpenTelemetry's OTLP messages, golang/protobuf's
+# `jsonpb`. Roots until embed's translation imports them (its `imports` excludes them).
+_GWU = 'github_com.grpc_ecosystem.grpc_gateway.v2.utilities'
+_GWR = 'github_com.grpc_ecosystem.grpc_gateway.v2.runtime'
+_OTLP = 'go_opentelemetry_io.proto.otlp'
+_OTLPC = f'{_OTLP}.collector.trace.v1'
+_GWS = ['go_etcd_io.etcd.api.v3.etcdserverpb.gw',
+        'go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.gw',
+        'go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.gw']
+ROOTS += [*_GWS, _OTLPC, 'google_golang_org.genproto.googleapis.api.httpbody',
+          'google_golang_org.genproto.googleapis.rpc.errdetails', 'github_com.golang.protobuf.jsonpb',
+          'github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule',
+          *(f'google_golang_org.protobuf.types.known.{x}' for x in ('emptypb', 'fieldmaskpb', 'wrapperspb'))]
+
+
+def gw_pattern_steps(p):
+    """The steps of `p`'s variables `x = runtime.MustPattern(runtime.NewPattern(1, ops, pool, verb))`, in
+    a map: the ops and the pool are read off the translation, `NewPattern`'s check (`patRun`) evaluates."""
+    t = read_translation(f'Code/{p.replace(".", "/")}.lean')
+    t = t[t.index("noncomputable def initialize'"):]
+    lits = []
+    for m in re.finditer(r'\(FuncResolve _root_\.Perennial\.[\w.]*runtime\.NewPattern', t):
+        b = t[t.rindex('(Let "$a0" (Val #(W64 1))', 0, m.start()):m.start()]
+        ops, pool = b[b.index('"$a1"'):b.index('(Let "$a2"')], b[b.index('(Let "$a2"'):b.index('(Let "$a3"')]
+        lits.append((re.findall(r'"\$v\d+" \(Val #\((W64 \d+)\)\)', ops),
+                     re.findall(r'"\$v\d+" \(Val #\((go!"[^"]*")\)\)', pool)))
+    names = re.findall(r'GlobalAlloc (\w+) _root_\.Perennial\.[\w.]*runtime\.Pattern\.ty\)', t)
+    assert len(names) == len(lits) > 0 and all(o and c for o, c in lits), (p, len(names), len(lits))
+    return {x: ['try wp_auto',
+                f'wp_apply (wp_slice_literal (V := w64) [{", ".join(o)}]); isplitr; (· ipureintro; rfl); iintro %so ⟨So, -⟩',
+                'try wp_auto',
+                f'wp_apply (wp_slice_literal (V := GoString) [{", ".join(c)}]); isplitr; (· ipureintro; rfl); iintro %sc ⟨Sc, -⟩',
+                'try wp_auto',
+                f'wp_apply (EtcdGrove.gateway.NewPattern.wp_proof _ _ _ [{", ".join(o)}] [{", ".join(c)}] _ _ _ '
+                '(Option.some_get (by decide)).symm) $$ [So Sc] as %to %tv -',
+                '· iframe So Sc',
+                'try wp_auto',
+                'wp_apply EtcdGrove.gateway.MustPattern.wp_proof',
+                'try wp_auto']
+            for x, (o, c) in zip(names, lits)}
+
+
+def gw_cfg(p, doc, before={}, alloc_types={}):
+    t = read_translation(f'Code/{p.replace(".", "/")}.lean')
+    pats = gw_pattern_steps(p)
+    fwd = re.findall(r'GlobalAlloc (forward_\w+) ', t)
+    return dict(
+        doc=doc,
+        alloc_types={**{x: f'_root_.Perennial.{_GWR}.Pattern' for x in pats}, **{x: 'GoFunc' for x in fwd}, **alloc_types},
+        before={**pats, **before},
+        imports=[f'Proof.{_GWR}.NewPattern', f'Proof.{_GWR}.MustPattern'])
+
+
+for _p in _GWS:
+    SPECIAL[_p] = gw_cfg(_p, """Its fact is `True`. Its initializer compiles the paths of the services' HTTP
+routes (`runtime.MustPattern(runtime.NewPattern(1, ops, pool, ""))`, proved over the gateway's code) and
+stores the forwarding functions (`runtime.ForwardResponseMessage`, not called).""")
+SPECIAL[_GWS[0]]['rec_depth'] = 100000  # its 43 routes' steps nest too deep for the kernel's default
+SPECIAL[_OTLPC] = gw_cfg(_OTLPC, """Its fact is `True`. Its initializer compiles the export route's path (as
+etcd's `gw` packages), stores the forwarding function, sets the service descriptor
+`TraceService_ServiceDesc` and runs its `init`, whose trusted model does nothing (its `TrustedCode`: the
+file descriptor's registration).""",
+    before=SPECIAL['google_golang_org.grpc.health.grpc_health_v1']['before'],
+    alloc_types={'TraceService_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'})
+_OTT = f'{_OTLP}.trace.v1'
+SPECIAL[_OTT] = dict(
+    doc="""Its fact is `True`. Its initializer allocates the enums' name and value maps, runs their
+translated initializers (map literals) and its `init`, whose trusted model does nothing (its `TrustedCode`:
+the file descriptor's registration).""",
+    alloc_types={f'{e}_{k}': 'Loc' for e in ('SpanFlags', 'Span_SpanKind', 'Status_StatusCode') for k in ('name', 'value')},
+    before={x: s for e, n in (('SpanFlags', 4), ('Span_SpanKind', 6), ('Status_StatusCode', 3)) for x, s in (
+        (f'{e}_name', map_lit_steps('Hn', 'w32', 'GoString', 'go.int32', 'go.string', n)),
+        (f'{e}_value', map_lit_steps('Hv', 'GoString', 'w32', 'go.string', 'go.int32', n)))})
+SPECIAL['github_com.golang.protobuf.jsonpb'] = dict(
+    doc="""Its fact is `True`. Its initializer allocates `nonFinite` and runs its translated initializer,
+a map literal over `math.NaN` and `math.Inf`.""",
+    alloc_types={'nonFinite': 'Loc'},
+    before={'nonFinite': ['try wp_auto', 'wp_apply _root_.Perennial.math.wp_NaN',
+                          'wp_apply _root_.Perennial.math.wp_Inf as %y1 -',
+                          'wp_apply _root_.Perennial.math.wp_Inf as %y2 -',
+                          *map_lit_steps('Hnf', 'GoString', 'w64', 'go.string', 'go.float64', 3)]},
+    imports=['Perennial.Proof.math.Link'])
+_GWK = [('go.string', 24), ('go.bool', 1), ('go.float64', 14), ('go.float32', 13), ('go.int64', 6),
+        ('go.int32', 5), ('go.uint64', 11), ('go.uint32', 10), ('(go.GoType.SliceType go.byte)', 23)]
+SPECIAL[_GWR] = newvars_cfg(dict(
+    doc="""Its fact is `True`. Its initializer allocates its variables and runs their translated initializers:
+`DefaultContextTimeout`, `malformedHTTPHeaders` (a map literal), `convFromType` (a map from kinds to the
+conversion functions' `reflect.ValueOf`), the two errors and `currentQueryParser`. Goose `[[skip]]`s the
+others (`runtime.toml` says why).""",
+    alloc_types={'DefaultContextTimeout': 'w64', 'malformedHTTPHeaders': 'Loc', 'convFromType': 'Loc',
+                 'currentQueryParser': 'GoInterface'},
+    before={'malformedHTTPHeaders': map_lit_steps('Hmh', 'GoString', 'Unit', 'go.string', '(go.GoType.StructType [])', 1),
+            'convFromType': ['try wp_auto']
+                + [f'wp_apply (_root_.Perennial.reflect.wp_ValueOf.1 (t := go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) '
+                   f'(u := go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) 19 1 _ rfl ((_root_.Perennial.reflect.directIfaceN_of_kind 0 (rfl : go.kindOf (go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) = some 19) (by decide) (by decide)).trans (by decide)))' for t, _ in _GWK]
+                + map_lit_steps('Hcv', 'w64', '_root_.Perennial.reflect.Value', '_root_.Perennial.reflect.Kind.ty',
+                                '_root_.Perennial.reflect.Value.ty', 9),
+            'currentQueryParser': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)']},
+    imports=['Perennial.Proof.reflect.Link']), ['ErrNotMatch', 'ErrInvalidPattern'])
+
+
 def part_raw(k, base, ext=None):
     """Part `k`'s generated files (paths under its root, imports not yet redirected), and the
     package directory -> hypothesis packages map of `part_hyp_fix`. `base`: the main tree's

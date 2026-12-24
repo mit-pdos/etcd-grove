@@ -1,6 +1,6 @@
 # (real start-up, 2026-12-24) genproto's `google.api.HttpBody`, types and names only but its package
-# initializer: the variables with initializers, but the four tables below.
-translate = ["!*", "_", "file_google_api_httpbody_proto_rawDesc", "file_google_api_httpbody_proto_rawDescData"]
+# initializer: the variables with initializers, but those skipped below.
+translate = ["!*", "_"]
 imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/runtime/protoimpl", "google.golang.org/protobuf/types/known/anypb"]
 
 # translate the definitions of all type declarations goose supports
@@ -13,8 +13,8 @@ trusted = ["init.0"]
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`, mit-pdos/etcd-grove#23).
 # goose refuses a reference to one from translated code, so no verified code reads them.
 [[skip]]
-names = ["file_google_api_httpbody_proto_msgTypes", "file_google_api_httpbody_proto_goTypes", "file_google_api_httpbody_proto_depIdxs"]
+names = ["file_google_api_httpbody_proto_msgTypes", "file_google_api_httpbody_proto_goTypes", "file_google_api_httpbody_proto_depIdxs", "file_google_api_httpbody_proto_rawDesc", "file_google_api_httpbody_proto_rawDescData"]
 reason = """
 Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
 and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
-(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not."""
+(it sets the raw descriptor to nil once read, whose value `_rawDescData` copies, and the tables to nil or fills them), so a translated variable would hold a value Go's does not."""

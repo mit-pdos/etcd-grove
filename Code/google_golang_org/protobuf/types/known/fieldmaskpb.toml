@@ -1,5 +1,5 @@
 # (real start-up, 2026-12-24) protobuf's `google.protobuf.FieldMask`, types and names only but its package
-# initializer: the variables with initializers, but the four tables below.
+# initializer: the variables with initializers, but those skipped below.
 translate = ["!*", "_"]
 imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/runtime/protoimpl", "sort", "strings", "google.golang.org/protobuf/proto"]
 
@@ -17,4 +17,4 @@ names = ["file_google_protobuf_field_mask_proto_msgTypes", "file_google_protobuf
 reason = """
 Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
 and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
-(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not."""
+(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not."""

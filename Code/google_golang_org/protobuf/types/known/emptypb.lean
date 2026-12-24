@@ -57,18 +57,18 @@ panic, and has no effect beyond the variable), for the reason given.
 
 - `file_google_protobuf_empty_proto_msgTypes` (`var file_google_protobuf_empty_proto_msgTypes = make([]protoimpl.MessageInfo, 1)`): Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
 and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
-(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not.
+(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not.
 - `file_google_protobuf_empty_proto_goTypes` (`var file_google_protobuf_empty_proto_goTypes = []any{ (*Empty)(nil), }`): Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
 and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
-(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not.
+(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not.
 - `file_google_protobuf_empty_proto_depIdxs` (`var file_google_protobuf_empty_proto_depIdxs = []int32{ 0, 0, 0, 0, 0, }`): Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
 and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
-(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not.
+(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"google.golang.org/protobuf/types/known/emptypb.file_google_protobuf_empty_proto_msgTypes", "Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic\nand has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them\n(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not.", "var file_google_protobuf_empty_proto_msgTypes = make([]protoimpl.MessageInfo, 1)"⟩,
-  ⟨"google.golang.org/protobuf/types/known/emptypb.file_google_protobuf_empty_proto_goTypes", "Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic\nand has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them\n(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not.", "var file_google_protobuf_empty_proto_goTypes = []any{ (*Empty)(nil), }"⟩,
-  ⟨"google.golang.org/protobuf/types/known/emptypb.file_google_protobuf_empty_proto_depIdxs", "Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic\nand has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them\n(it sets two to nil and fills the others), so a translated variable would hold a value Go's does not.", "var file_google_protobuf_empty_proto_depIdxs = []int32{ 0, 0, 0, 0, 0, }"⟩]
+  ⟨"google.golang.org/protobuf/types/known/emptypb.file_google_protobuf_empty_proto_msgTypes", "Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic\nand has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them\n(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not.", "var file_google_protobuf_empty_proto_msgTypes = make([]protoimpl.MessageInfo, 1)"⟩,
+  ⟨"google.golang.org/protobuf/types/known/emptypb.file_google_protobuf_empty_proto_goTypes", "Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic\nand has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them\n(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not.", "var file_google_protobuf_empty_proto_goTypes = []any{ (*Empty)(nil), }"⟩,
+  ⟨"google.golang.org/protobuf/types/known/emptypb.file_google_protobuf_empty_proto_depIdxs", "Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic\nand has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them\n(it sets tables to nil or fills them), so a translated variable would hold a value Go's does not.", "var file_google_protobuf_empty_proto_depIdxs = []int32{ 0, 0, 0, 0, 0, }"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.protobuf.types.known.emptypb where
   pkgImportedPkgs := [pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.runtime.protoimpl]
