@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 17 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 17", len(kinds))
+	if len(kinds) != 18 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 18", len(kinds))
 	}
 	d := random()
 	bad := d

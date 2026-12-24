@@ -79,6 +79,7 @@ const (
 	putgetPrefix  = "pg/"
 	durablePrefix = "du/"
 	mirrorPrefix  = "mi/"
+	kubePrefix    = "op/"
 	// naming's keys are under namingTarget + "/", "nm/svc/" (naming.go)
 )
 
@@ -189,6 +190,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 		return RunMirror(eps)
 	case deployment.Health:
 		return RunHealth(eps, heps, w.Clients, w.Ops)
+	case deployment.Kube:
+		return RunKube(eps)
 	}
 	return ended("unknown workload")
 }
