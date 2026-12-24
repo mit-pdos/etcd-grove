@@ -20,6 +20,7 @@ public import Perennial.Proof.time.Base
 public import Proof.net.url.PkgInit
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.io.Base
+public import Perennial.Proof.log.Base
 public import Proof.crypto.tls.PkgInit
 public import Proof.mime.multipart.PkgInit
 

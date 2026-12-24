@@ -4,6 +4,7 @@ module
 public import Perennial.Code.context
 public import Code.crypto.tls
 public import Perennial.Code.io
+public import Perennial.Code.log
 public import Code.net.url
 public import Perennial.Code.sync
 public import Perennial.Code.sync.atomic
@@ -759,8 +760,6 @@ opaque Hijacker.underlying [GooseExts] [GoGlobalContext] : go.GoType
 opaque conn.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque response.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque Server.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque timeoutWriter.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -2145,6 +2144,42 @@ noncomputable def NotFound.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (App (Val (GoInstruction (FuncResolve Error []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
   (Val #()))))
 
+/-- Serve accepts incoming HTTP connections on the listener l,
+    creating a new service goroutine for each. The service goroutines
+    read requests and then call handler to reply to them.
+
+    The handler is typically nil, in which case [DefaultServeMux] is used.
+
+    HTTP/2 support is only enabled if the Listener returns [*tls.Conn]
+    connections or connections which implement the same ConnectionState
+    method as *tls.Conn, and the connection state indicates that the "h2"
+    protocol was negotiated by ALPN.
+
+    Serve always returns a non-nil error.
+
+    go: server.go:3036:6 -/
+noncomputable def Serve.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "handler"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "handler" (App (Val (GoInstruction (GoAlloc Handler.ty))) (Var "handler"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Server.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad Handler.ty))) (Var "handler"))
+  (App (Val (GoInstruction (CompositeLiteral Server.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Handler")) (ElementExpression Handler.ty (Var "$v0")))]))))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Server.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Server.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Server.ty) go!"Serve"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Server.ty)))) (Var "srv"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Server.ty)))) (Pair (Var "srv") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- StatusText returns a text for the HTTP status code. It returns the empty
     string if the code is unknown.
 
@@ -3121,12 +3156,13 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"net/http.gzipPool", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var gzipPool = sync.Pool{New: func() any { return new(gzip.Reader) }}"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.net.http where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.tls, pkg_id.io, pkg_id.net.url, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.net, pkg_id.mime.multipart, pkg_id.net.textproto, pkg_id.container.list]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.tls, pkg_id.io, pkg_id.log, pkg_id.net.url, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.net, pkg_id.mime.multipart, pkg_id.net.textproto, pkg_id.container.list]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.net.http)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3170,6 +3206,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.crypto.tls.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.io.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.log.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.url.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -4668,11 +4706,85 @@ noncomputable instance equals_unfold_redirectHandler [GooseExts] [GoGlobalContex
 @[reducible] noncomputable def redirectHandler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType redirectHandler.fields)
 
-opaque Server.nonempty_type : NonemptyType.{0}
-def Server : Type := Server.nonempty_type.type
-instance Server.nonempty : Nonempty Server := Server.nonempty_type.property
-opaque Server.zero_val : ZeroVal Server := ⟨Classical.ofNonempty⟩
-attribute [instance] Server.zero_val
+structure Server [GooseExts] where
+  mk ::
+  Addr' : GoString
+  Handler' : Handler
+  DisableGeneralOptionsHandler' : Bool
+  TLSConfig' : Loc
+  ReadTimeout' : _root_.Perennial.time.Duration
+  ReadHeaderTimeout' : _root_.Perennial.time.Duration
+  WriteTimeout' : _root_.Perennial.time.Duration
+  IdleTimeout' : _root_.Perennial.time.Duration
+  MaxHeaderBytes' : w64
+  MaxHeaderValueCount' : w64
+  TLSNextProto' : GoMap
+  ConnState' : GoFunc
+  ErrorLog' : Loc
+  BaseContext' : GoFunc
+  ConnContext' : GoFunc
+  HTTP2' : Loc
+  Protocols' : Loc
+  DisableClientPriority' : Bool
+  inShutdown' : _root_.Perennial.sync.atomic.Bool'
+  disableKeepAlives' : _root_.Perennial.sync.atomic.Bool'
+  nextProtoOnce' : _root_.Perennial.sync.Once
+  nextProtoErr' : GoError
+  mu' : _root_.Perennial.sync.Mutex
+  listeners' : GoMap
+  activeConn' : GoMap
+  onShutdown' : GoSlice
+  h2' : Loc
+  h2Config' : http2ExternalServerConfig
+  h2IdleTimeout' : _root_.Perennial.time.Duration
+  h3' : Loc
+  listenerGroup' : _root_.Perennial.sync.WaitGroup
+
+noncomputable instance Server.zero_val [GooseExts] : ZeroVal Server :=
+  ⟨Server.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def Server.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Addr" go.string),
+(go.field_decl.FieldDecl go!"Handler" Handler.ty),
+(go.field_decl.FieldDecl go!"DisableGeneralOptionsHandler" go.bool),
+(go.field_decl.FieldDecl go!"TLSConfig" (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)),
+(go.field_decl.FieldDecl go!"ReadTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"ReadHeaderTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"WriteTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"IdleTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"MaxHeaderBytes" go.int),
+(go.field_decl.FieldDecl go!"MaxHeaderValueCount" go.int),
+(go.field_decl.FieldDecl go!"TLSNextProto" (go.GoType.MapType go.string (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Server.ty), (go.GoType.PointerType _root_.Perennial.crypto.tls.Conn.ty), Handler.ty] false [])))),
+(go.field_decl.FieldDecl go!"ConnState" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.net.Conn.ty, ConnState.ty] false []))),
+(go.field_decl.FieldDecl go!"ErrorLog" (go.GoType.PointerType _root_.Perennial.log.Logger.ty)),
+(go.field_decl.FieldDecl go!"BaseContext" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.net.Listener.ty] false [_root_.Perennial.context.Context.ty]))),
+(go.field_decl.FieldDecl go!"ConnContext" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.net.Conn.ty] false [_root_.Perennial.context.Context.ty]))),
+(go.field_decl.FieldDecl go!"HTTP2" (go.GoType.PointerType HTTP2Config.ty)),
+(go.field_decl.FieldDecl go!"Protocols" (go.GoType.PointerType Protocols.ty)),
+(go.field_decl.FieldDecl go!"DisableClientPriority" go.bool),
+(go.field_decl.FieldDecl go!"inShutdown" _root_.Perennial.sync.atomic.Bool'.ty),
+(go.field_decl.FieldDecl go!"disableKeepAlives" _root_.Perennial.sync.atomic.Bool'.ty),
+(go.field_decl.FieldDecl go!"nextProtoOnce" _root_.Perennial.sync.Once.ty),
+(go.field_decl.FieldDecl go!"nextProtoErr" go.error),
+(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"listeners" (go.GoType.MapType (go.GoType.PointerType _root_.Perennial.net.Listener.ty) (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"activeConn" (go.GoType.MapType (go.GoType.PointerType conn.ty) (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"onShutdown" (go.GoType.SliceType (go.GoType.FunctionType (go.signature.Signature [] false [])))),
+(go.field_decl.FieldDecl go!"h2" (go.GoType.PointerType http2Server.ty)),
+(go.field_decl.FieldDecl go!"h2Config" http2ExternalServerConfig.ty),
+(go.field_decl.FieldDecl go!"h2IdleTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"h3" (go.GoType.PointerType http3ServerHandler.ty)),
+(go.field_decl.FieldDecl go!"listenerGroup" _root_.Perennial.sync.WaitGroup.ty)]
+
+@[irreducible] noncomputable def Server.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Server.fieldsUnsealed
+
+noncomputable instance equals_unfold_Server [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Server.fields Server.fieldsUnsealed :=
+  ⟨by unfold Server.fields; rfl⟩
+
+@[reducible] noncomputable def Server.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Server.fields)
 
 abbrev ConnState [GooseExts] : Type := w64
 

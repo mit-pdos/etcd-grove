@@ -6,7 +6,7 @@ reading: `Interp.lean`). For each axiom `X_implOk` of the server side (`Axioms.l
 model, a behaviour of go1.27.3's code cited in its docstring (pin gate G-6, `etc/PinCheck.lean`, "Witnesses").
 Untrusted: nothing here enters the trust base.
 
-Under the reading no server accepts a connection: `Serve` returns its listener's `Accept` error (`serveModel`), so
+Under the reading no server accepts a connection: `Serve` returns an `Accept` error (`serverServeModel`), so
 no handler ever gets a response writer, a request body or a request the server handed over. The writer's and
 body's methods and `Request.Context` are therefore witnessed vacuously (their preconditions read `False`), and so
 are the handler claims of `mux_handlerOk_okP` (and of `probing.NewHandler.implOk`, `NewHandlerWit.lean`), whose
@@ -18,8 +18,6 @@ module
 public import Proof.net.http.AxiomsCore
 public import Proof.net.http.ReqContextInterimCore
 public import Proof.net.http.InterpAll
--- (#102 item 6, 2026-12-24) `Serve_implOk`'s witness reads the listener's Go value off the sealed `netListenerServe`
-import all Proof.net.ListenerServe
 
 @[expose] public section
 
@@ -47,32 +45,12 @@ def errNewE (s : GoString) : Expr :=
       (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.errors.errorString.ty)))
         (LiteralValue [KeyedElement none (ElementExpression go.string (Val #s))])))
 
-/-- **`http.Serve(l, h)`'s model**: the error a `*net.TCPListener` whose descriptor is closed returns from its first
-`Accept`, returned at once. go1.27.3: `Serve` (`server.go:3036-3039`) calls `srv.Serve(l)`, whose loop calls
-`l.Accept()` and returns a non-temporary error (`server.go:3574-3592`); `TCPListener.Accept` returns
-`&OpError{Op: "accept", Net: l.fd.net, Source: nil, Addr: l.fd.laddr, Err: err}` (`net/tcpsock.go:383-390`), where
-`err` is `poll.ErrNetClosing` (`errNetClosing{}`, `internal/poll/fd.go:31`) once the descriptor is closed
-(`internal/poll/fd_unix.go:599-602`, `fd.readLock`), which is not temporary (`fd.go:27`, `net/net.go:552-565`). The
-fresh `Server`'s state (its listener tracking, `server.go:3558`) is local and dropped. -/
-def serveModel : val :=
-  LamV "l" (Lam "handler"
-    (Let "ln" (App (Val (GoInstruction (TypeAssert (go.GoType.PointerType _root_.Perennial.net.TCPListener.ty))))
-        (Var "l"))
-    (Let "fd" (App (Val (GoInstruction (StructFieldGet _root_.Perennial.net.TCPListener.ty go!"fd")))
-        (App (Val (GoInstruction (GoLoad _root_.Perennial.net.TCPListener.ty))) (Var "ln")))
-    (Let "fdv" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.netFD.ty))) (Var "fd"))
-    (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.net.OpError.ty) go.error)))
-      (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.OpError.ty)))
-        (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.OpError.ty))) (LiteralValue [
-          KeyedElement (some (KeyField go!"Op")) (ElementExpression go.string (Val #(go!"accept"))),
-          KeyedElement (some (KeyField go!"Net")) (ElementExpression go.string
-            (App (Val (GoInstruction (StructFieldGet _root_.Perennial.net.netFD.ty go!"net"))) (Var "fdv"))),
-          KeyedElement (some (KeyField go!"Addr")) (ElementExpression _root_.Perennial.net.Addr.ty
-            (App (Val (GoInstruction (StructFieldGet _root_.Perennial.net.netFD.ty go!"laddr"))) (Var "fdv"))),
-          KeyedElement (some (KeyField go!"Err")) (ElementExpression go.error
-            (App (Val (GoInstruction (Convert _root_.Perennial.internal.poll.errNetClosing.ty go.error)))
-              (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.internal.poll.errNetClosing.ty)))
-                (LiteralValue []))))]))))))))
+/-- **`(*http.Server).Serve(l)`'s model**: the error it returns when the first `Accept` of a listener fails for good:
+go1.27.3 `server.go:3529`, whose loop calls `l.Accept()` and returns an error that is not temporary. A listener that meets the
+contract may return any error `netErrOk` allows, here one like `errors.New("use of closed network connection")`. (Until
+2026-12-24 `http.Serve`'s model, which built the closed `*net.TCPListener`'s own `*OpError`.) -/
+def serverServeModel : val :=
+  LamV "srv" (Lam "l" (errNewE go!"use of closed network connection"))
 
 /-- **`(*response).Write`'s model**: `(0, ErrHijacked)`, as on a hijacked connection. go1.27.3: `Write` calls
 `w.write` (`server.go:1670-1672`), which returns `0, ErrHijacked` once `w.conn.hijacked()` (`server.go:1680-1686`;
@@ -354,17 +332,11 @@ theorem mux_handlerOk_okP_witness (H : HttpNet GF) :
   iexfalso
   iapply reqAtP_interp_false $$ Hr
 
-/-- `Serve_implOk`'s witness (model `serveModel`): it returns the `Accept` error of the closed listener. -/
-theorem Serve_implOk_witness [_root_.Perennial.net.Assumptions] [_root_.Perennial.internal.poll.Assumptions]
-    (H : HttpNet GF) :
-    Serve_implSpecP serveModel (httpPredsInterp : HttpPreds GF) H := by
-  intro l h a Rs
-  wp_start as ⟨Hl, -, -⟩
-  dsimp only [httpListenerServeP, netListenerServe, _root_.Perennial.net.lisAt, _root_.Perennial.net.lisFd,
-    _root_.Perennial.net.fdAt]
-  icases Hl with ⟨⟨%hX, %t, %lv, %x, %γ, %hl, ⟨%nw, -, ⟨%fd, %lc, %ra, #Ht, %v, %hv, #Hfd, -, -⟩, -, -⟩, -⟩, -⟩
-  subst hl
-  wp_auto
+/-- `ServerServe_implOk`'s witness (model `serverServeModel`): it returns the error of a failed `Accept`. -/
+theorem ServerServe_implOk_witness [_root_.Perennial.errors.Assumptions] (H : HttpNet GF) :
+    ServerServe_implSpecP serverServeModel (httpPredsInterp : HttpPreds GF) H := by
+  intro s sv l a Rs
+  wp_start as ⟨-, -, -, -, -⟩
   wp_alloc e as He
   wp_auto
   iapply HΦ

@@ -7,6 +7,7 @@ public import GeneratedProof.container.list
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.log
 public import GeneratedProof.mime.multipart
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.textproto

@@ -1498,7 +1498,7 @@ def Serve_specOf (serve : val) (H : HttpNet GF) : Prop :=
       {{ (err : GoInterface), RET #err; True }}
 
 /-- **`Serve_specOf` of a listener that another thread may close** (`httpListenerServe`): the axiom's statement
-(`Serve_implOk`; #102 item 6, 2026-12-24). More than `Serve_specOf`, it claims that `Serve` neither panics nor gets stuck,
+(`Serve_sharedOk`; #102 item 6, 2026-12-24). More than `Serve_specOf`, it claims that `Serve` neither panics nor gets stuck,
 and calls the handler only as there, when another thread closes `l`
 (a) before the call, or (b) during it, and claims it of no other use of `l`: no other thread accepts from `l`,
 which relies on the seal of `netListenerServe` (`Proof/net/ListenerServe.lean`; `import all` of it bypasses the seal), and
@@ -1534,7 +1534,7 @@ theorem Serve_specOf_of_shared (serve : val) (H : HttpNet GF) (h : Serve_sharedS
   iapply HΦ; itrivial
 
 /-- `Serve_specOf` of `http.Serve`'s table entry. (etcd-grove#94 N2, 2026-12-15) The triple is stated once,
-in `Serve_specOf`, of any body, so that the axiom on the `opaque` body (`Serve_implOk`, `Axioms.lean`)
+in `Serve_specOf`, of any body, so that the axiom on the `opaque` body (`ServerServe_implOk`, `Axioms.lean`)
 states the same triple of `Serve.impl` without a second copy of the reader-slot stock. -/
 def Serve_spec (H : HttpNet GF) : Prop := Serve_specOf (@! _root_.Perennial.net.http.Serve) H
 

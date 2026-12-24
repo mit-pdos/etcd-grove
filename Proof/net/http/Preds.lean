@@ -14,6 +14,9 @@ module
 
 public import Proof.net.http.Boundary
 public import Proof.net.http.ReqContext
+public import Proof.net.ListenerOk
+public import Perennial.Proof.sync.atomic.Base
+public import Perennial.GeneratedProof.log
 
 @[expose] public section
 
@@ -83,6 +86,33 @@ variable [sem : go.Semantics]
 /-- `httpProtoAt` over `Q`. -/
 def httpProtoAtP (Q : HttpPreds GF) (a : GoString) (P : Proto GF) : IProp GF :=
   iprop(httpProtoAtGP (Gg := hG.goose_globalGS) Q a P ∗ proxyOk (hG := hG) a)
+
+/-- **The right to serve the listener `l` at `a` by the HTTP protocol `P`, once**, whatever `l`'s type
+(`Proof/net/ListenerOk.lean`: `lisServe`), or `l` a `*net.TCPListener` that others may close (#102's `netListenerServe`).
+The second form is a case of the first: `netListenerServe_lisServe_net` (`Proof/net/ListenerTcpLinked.lean`) proves it, in a
+linking module, so that the proofs that serve a TCP listener need not take that law. -/
+def httpLisServeP (Q : HttpPreds GF) (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
+  iprop(⌜P.srvOk ∧ P.namesOnlyOk⌝ ∗ ∃ (_ : HasExt Net.netExt) (π : Net.NetProtoGS),
+    Net.addrProto (Gg := hG.goose_globalGS) (π := π) a (Q.httpCliP P) (Q.httpSrvP P) ∗
+    (lisServe l (netAccepted a (fun _ => Q.httpCliP P) (fun _ => Q.httpSrvP P)) ∨
+      netListenerServe (hG := hG) l a))
+
+/-- **A server's configuration that `ServerServe_implOk` is claimed of** (`&http.Server{...}`, not served yet): only
+the handler, the four timeouts, the error log and the HTTP/2 settings may be set (etcd's `embed` sets these).
+
+* `ErrorLog`: `nil`, or a logger that discards (`log.New(io.Discard, ...)`, etcd's): `log`'s `output` returns at once
+  (go1.27.3 `log/log.go`, `isDiscard`). The server logs through it, and another logger's writer could panic.
+* `HTTP2`: `nil`, or settings the server can read. It serves HTTP/2 only over TLS, or if `Protocols` asks for it.
+* All else zero: no TLS, no hook (`ConnState`, `BaseContext`, `ConnContext`: Go calls them and panics if one returns
+  `nil`), no `TLSNextProto`, and the unexported state of a server that was not used. -/
+def httpSrvCfgOk (sv : _root_.Perennial.net.http.Server) : IProp GF :=
+  iprop(⌜sv = { (zeroValDef : _root_.Perennial.net.http.Server) with
+      Handler' := sv.Handler', ReadTimeout' := sv.ReadTimeout', ReadHeaderTimeout' := sv.ReadHeaderTimeout',
+      WriteTimeout' := sv.WriteTimeout', IdleTimeout' := sv.IdleTimeout', ErrorLog' := sv.ErrorLog',
+      HTTP2' := sv.HTTP2' }⌝ ∗
+    (⌜sv.ErrorLog' = null⌝ ∨
+      sync.atomic.ownBool (structFieldRef _root_.Perennial.log.Logger go!"isDiscard" sv.ErrorLog') (DFrac.own 1) true) ∗
+    (⌜sv.HTTP2' = null⌝ ∨ ∃ (h2 : _root_.Perennial.net.http.HTTP2Config) (dq : DFrac), sv.HTTP2' ↦{dq} h2))
 
 /-- `httpListenerServe` over `Q`. -/
 def httpListenerServeP (Q : HttpPreds GF) (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF :=
@@ -245,12 +275,16 @@ def hdrsReadyP (Q : HttpPreds GF) (H : HttpNet GF) (wr : GoInterface) (a : GoStr
   | none => iprop(∃ hs, respHdrsP Q wr hs ∗ ⌜(H.proto a).rhdr R hs ∧ respHdrsOk hs⌝)
   | some _ => iprop(True)
 
-/-- `Serve_sharedSpecOf` over `Q`. -/
-def Serve_sharedSpecOfP (serve : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
-  ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
-    ⊢ {{ httpListenerServeP (GF := GF) Q l a (H.proto a) ∗ handlerOkP Q H a iprop(Rs ∗ threadTok) h ∗
+/-- **`(*http.Server).Serve(l)`** (`serve`: its body), over `Q`: a server of a configuration as `httpSrvCfgOk` says, not
+served yet, serves the listener `l` at `a` (`httpLisServeP`) with its handler, which it calls as `handlerOk` says, at most
+`httpProcSlots` calls at once, each lent one of the copies of `Rs` and its goroutine's token; `Serve` returns an error if it
+returns. The server is `Serve`'s for good: nobody calls its `Shutdown` or `Close`. -/
+def ServerServe_specOfP (serve : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
+  ∀ (s : Loc) (sv : _root_.Perennial.net.http.Server) (l : GoInterface) (a : GoString) (Rs : IProp GF),
+    ⊢ {{ s ↦ sv ∗ httpSrvCfgOk sv ∗ httpLisServeP (GF := GF) Q l a (H.proto a) ∗
+          handlerOkP Q H a iprop(Rs ∗ threadTok) sv.Handler' ∗
           [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
-        (App (App (Val serve) (Val #l)) (Val #h))
+        (App (App (Val serve) (Val #s)) (Val #l))
       {{ (err : GoInterface), RET #err; True }}
 
 /-- `readErrOf` over `Q`. -/
@@ -317,8 +351,6 @@ theorem handlerOkP_lit (H : HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoIn
 theorem hdrsReadyP_lit (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) (st : Option w64) :
     hdrsReadyP (httpPredsLit : HttpPreds GF) H wr a R st = hdrsReady H wr a R st := by
   cases st <;> rfl
-theorem Serve_sharedSpecOfP_lit (serve : val) (H : HttpNet GF) :
-    Serve_sharedSpecOfP (hG := hG) serve (httpPredsLit : HttpPreds GF) H = Serve_sharedSpecOf serve H := rfl
 theorem readErrOfP_lit (rd err : GoInterface) : readErrOfP (httpPredsLit : HttpPreds GF) rd err = readErrOf rd err := rfl
 theorem transportErrP_lit (ctx : GoInterfaceOk) (err : GoInterface) :
     transportErrP (httpPredsLit : HttpPreds GF) ctx err = transportErr ctx err := rfl
