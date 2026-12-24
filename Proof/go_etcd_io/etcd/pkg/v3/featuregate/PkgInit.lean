@@ -1,8 +1,8 @@
 /-
 The package fact of etcd's `featuregate` (`featuregateInit`, `Defs.lean`; featuregate-3, 2026-11-23:
 until then `True`, in `etcdserver/apply/Base.lean`): `defaultFeatures`, which `New` clones, holds a
-read-only map of `AllAlpha` and `AllBeta`, and `specialFeatures`, which `New` stores in the gate, some
-map.
+read-only map of `AllAlpha` and `AllBeta`, and `specialFeatures`, which `New` stores in the gate, the
+functions of the two (`specialFns`).
 -/
 module
 
@@ -11,6 +11,9 @@ public import Proof.flag.PkgInit
 public import Proof.go_uber_org.zap.PkgInit
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.maps.Base
+public import Perennial.Proof.sort.Base
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.strings.Base
 
 @[expose] public section
 

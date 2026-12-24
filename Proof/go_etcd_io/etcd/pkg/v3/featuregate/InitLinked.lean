@@ -9,6 +9,9 @@ module
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.Init
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.maps.Link
+public import Perennial.Proof.sort.Link
+public import Perennial.Proof.strconv.Link
+public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Proof.flag.Init
@@ -55,11 +58,17 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := Loc) specialFeatures _ as HspecialFeatures
   wp_apply wp_GlobalAlloc (V := Loc) defaultFeatures _ as HdefaultFeatures
-  wp_apply (_root_.Perennial.go_uber_org.zap.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
+  wp_apply (_root_.Perennial.go_uber_org.zap.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync.atomic _root_.Perennial.sync.atomic.initialize'
-      EtcdGrove.ExternalInit.sync_atomic _root_.Perennial.sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+      EtcdGrove.ExternalInit.sync_atomic _root_.Perennial.sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync _root_.Perennial.sync.initialize'
-      EtcdGrove.ExternalInit.sync _root_.Perennial.sync.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
+      EtcdGrove.ExternalInit.sync _root_.Perennial.sync.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
+      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.strconv _root_.Perennial.strconv.initialize'
+      EtcdGrove.ExternalInit.strconv _root_.Perennial.strconv.wp_initialize' _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.sort _root_.Perennial.sort.initialize'
+      EtcdGrove.ExternalInit.sort _root_.Perennial.sort.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.maps _root_.Perennial.maps.initialize'
       EtcdGrove.ExternalInit.maps _root_.Perennial.maps.wp_initialize' _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
@@ -93,15 +102,13 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imodintro
   imodintro
   unfold EtcdGrove.featuregate.featuregateInit
-  iexists mHdf, mHsf, _
+  iexists mHdf, mHsf
   iframe HdefaultFeatures HspecialFeatures
   isplitl []
   · unfold EtcdGrove.featuregate.defaultKnown EtcdGrove.featuregate.spec
     iexact Hdf
-  isplitl []
-  · iexact Hsf
-  ipureintro
-  exact EtcdGrove.featuregate.specialKeys_lit _ _
+  unfold EtcdGrove.featuregate.specialFns
+  iexact Hsf
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

@@ -5860,11 +5860,11 @@ for _m in ['Spec.strings.ToLower', 'Proof.strings.ToLower', 'Spec.go_uber_org.za
 _FG = 'go_etcd_io.etcd.pkg.v3.featuregate'
 # (featuregate-3, 2026-11-23) featuregate's `defaultFeatures` and `specialFeatures` (map literals of
 # constants and function values), translated; fact `featuregateInit` (`featuregate/PkgInit.lean`):
-# `defaultFeatures`' map read-only, `specialFeatures` some map
+# `defaultFeatures`' and `specialFeatures`' maps, read-only
 SPECIAL[_FG] = dict(
     doc='''Its fact (`featuregateInit`, `featuregate/Defs.lean`; featuregate-3, 2026-11-23, until then `True`):
 `defaultFeatures` holds a read-only map of `AllAlpha` and `AllBeta` (`defaultKnown`), `specialFeatures`
-a read-only map keyed by them (#99 boot, 2026-12-19: until then some map), both for good. Its initializer initializes its imports, allocates the two and runs their
+a read-only map of their functions (`specialFns`), both for good. Its initializer initializes its imports, allocates the two and runs their
 translated initializers, map literals of constants and function values.''',
     alloc_types={'defaultFeatures': 'Loc', 'specialFeatures': 'Loc'},
     before={'defaultFeatures': map_lit_steps('Hdf', 'GoString', f'{_FG}.FeatureSpec', f'{_FG}.Feature.ty',
@@ -5873,10 +5873,10 @@ translated initializers, map literals of constants and function values.''',
     finish=['ipersist HdefaultFeatures', 'ipersist HspecialFeatures', 'ipersist Hdf', 'ipersist Hsf',
             'iframe Hown', 'is_pkg_init_finish', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
             'imodintro', 'imodintro', 'unfold EtcdGrove.featuregate.featuregateInit',
-            'iexists mHdf, mHsf, _', 'iframe HdefaultFeatures HspecialFeatures',
-            # (#99 boot, 2026-12-19) `specialFeatures`' map, read-only, keyed by `AllAlpha`/`AllBeta`
+            'iexists mHdf, mHsf', 'iframe HdefaultFeatures HspecialFeatures',
             'isplitl []', '· unfold EtcdGrove.featuregate.defaultKnown EtcdGrove.featuregate.spec', '  iexact Hdf',
-            'isplitl []', '· iexact Hsf', 'ipureintro', 'exact EtcdGrove.featuregate.specialKeys_lit _ _'],
+            # (p2-su-gate, 2026-12-24) `specialFeatures`' map, whole (until then its keys)
+            'unfold EtcdGrove.featuregate.specialFns', 'iexact Hsf'],
 )
 SPECIAL['go_etcd_io.etcd.server.v3.features'] = dict(
     doc='''Its fact (`featuresInit`, `features/Defs.lean`; featuregate-3, 2026-11-23, until then `True`):

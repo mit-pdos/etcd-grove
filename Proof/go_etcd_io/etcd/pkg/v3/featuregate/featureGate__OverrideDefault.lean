@@ -32,9 +32,9 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Assu
 theorem featuregate.featureGate.OverrideDefault.wp_proof :
     featuregate.featureGate.OverrideDefault.spec (GF := GF) (hG := hG) := by
   intro p K E f b s Hs Hlock Hga Hdep
-  unfold featuregate.ownGate
+  unfold featuregate.ownGate featuregate.ownGateAt featuregate.gateMaps
   wp_start
-  icases Hpre with ⟨%km, %em, #Hmu, Hk, #HK, He, #HE, Hcl⟩
+  icases Hpre with ⟨#Hmu, ⟨%km, %em, Hk, #HK, He, #HE⟩, Hcl⟩
   wp_alloc res as Hres
   wp_apply wp_with_defer as %defer defer
   try wp_auto
@@ -130,10 +130,11 @@ theorem featuregate.featureGate.OverrideDefault.wp_proof :
     · itrivial
     try wp_auto
     iapply HΦ
-    iexists nm, em
-    iframe
     isplitl []
     · iexists _; iexact Hmu
+    iframe Hcl
+    iexists nm, em
+    iframe
     isplitl []
     · rw [Hlock]; iexact Hnm
     · iexact HE

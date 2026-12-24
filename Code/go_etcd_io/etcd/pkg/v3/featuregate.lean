@@ -4,6 +4,9 @@ module
 public import Code.flag
 public import Perennial.Code.fmt
 public import Perennial.Code.maps
+public import Perennial.Code.sort
+public import Perennial.Code.strconv
+public import Perennial.Code.strings
 public import Perennial.Code.sync
 public import Perennial.Code.sync.atomic
 public import Code.go_uber_org.zap
@@ -91,6 +94,94 @@ noncomputable def setUnsetBetaGates [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/pkg/v3/featuregate.New"
 
+/-- go: feature_gate.go:146:6 -/
+noncomputable def setUnsetAlphaGates.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "known"
+  (Lam "enabled"
+  (Lam "val"
+  (Seq (App (Val exceptionDo)
+  (Let "val" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "val"))
+  (Let "enabled" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))
+  (Let "known" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc FeatureSpec.ty))) (App (Val (GoInstruction (GoZeroVal FeatureSpec.ty))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc Feature.ty))) (App (Val (GoInstruction (GoZeroVal Feature.ty))) (Val #())))
+  (App (App (Val (map.forRange Feature.ty FeatureSpec.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals prerelease.ty))) (Pair (App (Val (GoInstruction (GoLoad prerelease.ty))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"PreRelease"))) (Var "v"))) (Val Alpha))))
+  (Let "__p" (App (App (Val (map.lookup2 Feature.ty go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "found")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "val"))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert Feature.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k"))) (Var "$r0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Feature.ty))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore FeatureSpec.ty))) (Pair (Var "v") (Var "$value")))))))))))))))
+  (Val #())))))
+
+/-- go: feature_gate.go:156:6 -/
+noncomputable def setUnsetBetaGates.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "known"
+  (Lam "enabled"
+  (Lam "val"
+  (Seq (App (Val exceptionDo)
+  (Let "val" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "val"))
+  (Let "enabled" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))
+  (Let "known" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc FeatureSpec.ty))) (App (Val (GoInstruction (GoZeroVal FeatureSpec.ty))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc Feature.ty))) (App (Val (GoInstruction (GoZeroVal Feature.ty))) (Val #())))
+  (App (App (Val (map.forRange Feature.ty FeatureSpec.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals prerelease.ty))) (Pair (App (Val (GoInstruction (GoLoad prerelease.ty))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"PreRelease"))) (Var "v"))) (Val Beta))))
+  (Let "__p" (App (App (Val (map.lookup2 Feature.ty go.bool)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "found")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "val"))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert Feature.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k"))) (Var "$r0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Feature.ty))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore FeatureSpec.ty))) (Pair (Var "v") (Var "$value")))))))))))))))
+  (Val #())))))
+
 /-- go: feature_gate.go:169:6 -/
 noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "name"
@@ -135,6 +226,338 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad MutableFeatureGate.ty))) (Var "$res0"))))))
+
+/-- Set parses a string of the form "key1=value1,key2=value2,..." into a
+    map[string]bool of known keys or returns an error.
+
+    go: feature_gate.go:188:23 -/
+noncomputable def featureGate.Set.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam "value"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType featureGate.ty)))) (Var "f"))
+  (Let "value" (App (Val (GoInstruction (GoAlloc go.string))) (Var "value"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.bool)]))) (Val #())) (Val #()))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.bool)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.bool)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "m"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType featureGate.ty) go!"SetFromMap"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "value"))
+  (Let "$a1" (Val #(go!","))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Split []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "s"))
+  (Let "$a1" (Val #(go!"="))
+  (Let "$a2" (Val #(W64 2))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.SplitN []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "arr" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "arr")) (Val #(W64 0)))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.TrimSpace []))) (Val #())) (Var "$a0")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "arr")) (Val #(W64 1)))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.TrimSpace []))) (Val #())) (Var "$a0")))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.ParseBool []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "boolValue" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "boolValue"))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "m"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))) (Var "$r0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"invalid value of %s=%s, err: %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "v")))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "boolValue") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "v") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "arr"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Val #(W64 2))))))
+  (Let "$r0" (Let "$a0" (Val #(go!"missing bool value for %s"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "arr") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "m") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- SetFromMap stores flag gates for known features from a map[string]bool or returns an error
+
+    go: feature_gate.go:210:23 -/
+noncomputable def featureGate.SetFromMap.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType featureGate.ty)))) (Var "f"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.bool)))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (LiteralValue []))
+  (Let "known" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType Feature.ty go.bool)))) (LiteralValue []))
+  (Let "enabled" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Feature.ty go.bool)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType Feature.ty go.bool)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (Val #(go!"feature gates: %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.sync.atomic.Value.ty go.any))) (App (Val (GoInstruction (GoLoad _root_.Perennial.sync.atomic.Value.ty))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"enabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.MapType Feature.ty go.bool) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Store"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"enabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.MapType Feature.ty FeatureSpec.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Store"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"known"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Var "$a0")))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.bool)))) (Var "m"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string go.bool)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (Let "k" (App (Val (GoInstruction (GoAlloc Feature.ty))) (App (Val (GoInstruction (GoZeroVal Feature.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (map.lookup2 Feature.ty FeatureSpec.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known"))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "featureSpec" (App (Val (GoInstruction (GoAlloc FeatureSpec.ty))) (App (Val (GoInstruction (GoZeroVal FeatureSpec.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals prerelease.ty))) (Pair (App (Val (GoInstruction (GoLoad prerelease.ty))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"PreRelease"))) (Var "featureSpec"))) (Val Deprecated))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (Val #(go!"Setting deprecated feature gate %s=%t. It will be removed in a future release."))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Feature.ty go.any))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "v")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))))) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals prerelease.ty))) (Pair (App (Val (GoInstruction (GoLoad prerelease.ty))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"PreRelease"))) (Var "featureSpec"))) (Val GA))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (Val #(go!"Setting GA feature gate %s=%t. It will be removed in a future release."))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Feature.ty go.any))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "v")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "__p" (App (App (Val (map.lookup2 Feature.ty (go.GoType.FunctionType (go.signature.Signature [(go.GoType.MapType Feature.ty FeatureSpec.ty), (go.GoType.MapType Feature.ty go.bool), go.bool] false [])))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty (go.GoType.FunctionType (go.signature.Signature [(go.GoType.MapType Feature.ty FeatureSpec.ty), (go.GoType.MapType Feature.ty go.bool), go.bool] false [])))))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"special"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "fn" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [(go.GoType.MapType Feature.ty FeatureSpec.ty), (go.GoType.MapType Feature.ty go.bool), go.bool] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [(go.GoType.MapType Feature.ty FeatureSpec.ty), (go.GoType.MapType Feature.ty go.bool), go.bool] false []))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "found"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.bool))) (Var "v"))
+  (App (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.MapType Feature.ty FeatureSpec.ty), (go.GoType.MapType Feature.ty go.bool), go.bool] false []))))) (Var "fn")) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [(go.GoType.MapType Feature.ty FeatureSpec.ty), (go.GoType.MapType Feature.ty go.bool), go.bool] false []))))) (Pair (Var "fn") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert Feature.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k"))) (Var "$r0")))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"LockToDefault"))) (Var "featureSpec"))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"Default"))) (Var "featureSpec"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "v"))))) (Val #false))
+  (Let "$r0" (Let "$a0" (Val #(go!"cannot set feature gate %v to %v, feature is locked to %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Feature.ty go.any))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "v")))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"Default"))) (Var "featureSpec"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Let "$a0" (Val #(go!"unrecognized feature gate: %s"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Feature.ty go.any))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore FeatureSpec.ty))) (Pair (Var "featureSpec") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Feature.ty))) (Pair (Var "k") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "v") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty go.bool)))) (Var "enabled"))
+  (Let "$a1" (App (Val (GoInstruction (TypeAssert (go.GoType.MapType Feature.ty go.bool)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"enabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Val #())))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.maps.Copy [(go.GoType.MapType Feature.ty go.bool), (go.GoType.MapType Feature.ty go.bool), Feature.ty, go.bool]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType Feature.ty go.bool)))) (Pair (Var "enabled") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Var "known"))
+  (Let "$a1" (App (Val (GoInstruction (TypeAssert (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"known"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Val #())))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.maps.Copy [(go.GoType.MapType Feature.ty FeatureSpec.ty), (go.GoType.MapType Feature.ty FeatureSpec.ty), Feature.ty, FeatureSpec.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (Pair (Var "known") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- String returns a string containing all enabled feature gates, formatted as "key1=value1,key2=value2,...".
+
+    go: feature_gate.go:251:23 -/
+noncomputable def featureGate.String.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType featureGate.ty)))) (Var "f"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue []))
+  (Let "pairs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "pairs"))
+  (Let "$a1" (Val #(go!","))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Join []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "pairs"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sort.Strings []))) (Val #())) (Var "$a0")))))))
+  (Let "$range" (App (Val (GoInstruction (TypeAssert (go.GoType.MapType Feature.ty go.bool)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"enabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Val #())))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc Feature.ty))) (App (Val (GoInstruction (GoZeroVal Feature.ty))) (Val #())))
+  (App (App (Val (map.forRange Feature.ty go.bool)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "pairs"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"%s=%t"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Feature.ty go.any))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "v")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "pairs") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Feature.ty))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "v") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "pairs") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 /-- Add adds features to the featureGate.
 
@@ -462,6 +885,58 @@ noncomputable def featureGate.Enabled.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "v") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- KnownFeatures returns a slice of strings describing the FeatureGate's known features.
+    Deprecated and GA features are hidden from the list.
+
+    go: feature_gate.go:366:23 -/
+noncomputable def featureGate.KnownFeatures.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType featureGate.ty)))) (Var "f"))
+  (Let "known" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "known"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "known"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sort.Strings []))) (Val #())) (Var "$a0")))))))
+  (Let "$range" (App (Val (GoInstruction (TypeAssert (go.GoType.MapType Feature.ty FeatureSpec.ty)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"known"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Val #())))
+  (Let "v" (App (Val (GoInstruction (GoAlloc FeatureSpec.ty))) (App (Val (GoInstruction (GoZeroVal FeatureSpec.ty))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc Feature.ty))) (App (Val (GoInstruction (GoZeroVal Feature.ty))) (Val #())))
+  (App (App (Val (map.forRange Feature.ty FeatureSpec.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "known"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"%s=true|false (%s - default=%t)"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Feature.ty go.any))) (App (Val (GoInstruction (GoLoad Feature.ty))) (Var "k")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert prerelease.ty go.any))) (App (Val (GoInstruction (GoLoad prerelease.ty))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"PreRelease"))) (Var "v"))))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.bool go.any))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"Default"))) (Var "v"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "known") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals prerelease.ty))) (Pair (App (Val (GoInstruction (GoLoad prerelease.ty))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"PreRelease"))) (Var "v"))) (Val GA))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals prerelease.ty))) (Pair (App (Val (GoInstruction (GoLoad prerelease.ty))) (App (Val (GoInstruction (StructFieldRef FeatureSpec.ty go!"PreRelease"))) (Var "v"))) (Val Deprecated)))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Feature.ty))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore FeatureSpec.ty))) (Pair (Var "v") (Var "$value")))))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
@@ -473,12 +948,15 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"go.etcd.io/etcd/pkg/v3/featuregate._@feature_gate.go:167", "An interface check: `&featureGate{}` converted to `pflag.Value`. No call, no panic, no effect.", "var _ pflag.Value = &featureGate{}"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.pkg.v3.featuregate where
-  pkgImportedPkgs := [pkg_id.flag, pkg_id.fmt, pkg_id.maps, pkg_id.sync, pkg_id.sync.atomic, pkg_id.go_uber_org.zap]
+  pkgImportedPkgs := [pkg_id.flag, pkg_id.fmt, pkg_id.maps, pkg_id.sort, pkg_id.strconv, pkg_id.strings, pkg_id.sync, pkg_id.sync.atomic, pkg_id.go_uber_org.zap]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.pkg.v3.featuregate)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -510,6 +988,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.maps.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.sort.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -678,7 +1162,11 @@ class featureGate.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_Add_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"Add" featureGate.Add.impl
   ptr_Enabled_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"Enabled" featureGate.Enabled.impl
   ptr_GetAll_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"GetAll" featureGate.GetAll.impl
+  ptr_KnownFeatures_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"KnownFeatures" featureGate.KnownFeatures.impl
   ptr_OverrideDefault_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"OverrideDefault" featureGate.OverrideDefault.impl
+  ptr_Set_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"Set" featureGate.Set.impl
+  ptr_SetFromMap_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"SetFromMap" featureGate.SetFromMap.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"String" featureGate.String.impl
 
 attribute [instance] featureGate.TypeAssumptions.type_repr
   featureGate.TypeAssumptions.underlying
@@ -701,7 +1189,11 @@ attribute [instance] featureGate.TypeAssumptions.type_repr
   featureGate.TypeAssumptions.ptr_Add_unfold
   featureGate.TypeAssumptions.ptr_Enabled_unfold
   featureGate.TypeAssumptions.ptr_GetAll_unfold
+  featureGate.TypeAssumptions.ptr_KnownFeatures_unfold
   featureGate.TypeAssumptions.ptr_OverrideDefault_unfold
+  featureGate.TypeAssumptions.ptr_Set_unfold
+  featureGate.TypeAssumptions.ptr_SetFromMap_unfold
+  featureGate.TypeAssumptions.ptr_String_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Feature_instance : Feature.TypeAssumptions
@@ -710,10 +1202,15 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   FeatureGate_instance : FeatureGate.TypeAssumptions
   MutableFeatureGate_instance : MutableFeatureGate.TypeAssumptions
   featureGate_instance : featureGate.TypeAssumptions
+  setUnsetAlphaGates_unfold : FuncUnfold setUnsetAlphaGates [] setUnsetAlphaGates.impl
+  setUnsetBetaGates_unfold : FuncUnfold setUnsetBetaGates [] setUnsetBetaGates.impl
   New_unfold : FuncUnfold New [] New.impl
   import_flag_Assumption : _root_.Perennial.flag.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_maps_Assumption : _root_.Perennial.maps.Assumptions
+  import_sort_Assumption : _root_.Perennial.sort.Assumptions
+  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
+  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
@@ -724,10 +1221,15 @@ attribute [instance] Assumptions.Feature_instance
   Assumptions.FeatureGate_instance
   Assumptions.MutableFeatureGate_instance
   Assumptions.featureGate_instance
+  Assumptions.setUnsetAlphaGates_unfold
+  Assumptions.setUnsetBetaGates_unfold
   Assumptions.New_unfold
   Assumptions.import_flag_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_maps_Assumption
+  Assumptions.import_sort_Assumption
+  Assumptions.import_strconv_Assumption
+  Assumptions.import_strings_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_zap_Assumption

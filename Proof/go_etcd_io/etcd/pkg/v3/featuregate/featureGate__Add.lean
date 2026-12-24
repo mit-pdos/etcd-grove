@@ -32,9 +32,9 @@ theorem featuregate.featureGate.Add.wp_proof
     (wp_Copy : maps.Copy.spec (GF := GF) (hG := hG)) :
     featuregate.featureGate.Add.spec (GF := GF) (hG := hG) := by
   intro p fm K F E dq Hcompat
-  unfold featuregate.ownGate
+  unfold featuregate.ownGate featuregate.ownGateAt featuregate.gateMaps
   wp_start
-  icases Hpre with ⟨⟨%km, %em, #Hmu, Hk, #HK, He, #HE, Hcl⟩, Hfm⟩
+  icases Hpre with ⟨⟨#Hmu, ⟨%km, %em, Hk, #HK, He, #HE⟩, Hcl⟩, Hfm⟩
   wp_alloc res as Hres
   wp_apply wp_with_defer as %defer defer
   try wp_auto
@@ -150,10 +150,11 @@ theorem featuregate.featureGate.Add.wp_proof
     try wp_auto
     iapply HΦ
     iframe Hfm
-    iexists nm, em
-    iframe
     isplitl []
     · iexists _; iexact Hmu
+    iframe Hcl
+    iexists nm, em
+    iframe
     isplitl []
     · iexact Hnm
     · iexact HE
