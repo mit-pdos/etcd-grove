@@ -15,10 +15,12 @@
 # other types whose reasons were only these imports).
 # (#102 probing, 2026-12-23) NewProber's nil branch reads DefaultTransport. Translate the
 # initializer and helper. They store ProxyFromEnvironment and a bound DialContext method.
+# (p2-su-tt, 2026-12-24) `Transport.RegisterProtocol` and `registerProtocol` (transport.go:904-943) with their
+# bodies: etcd's `transport.NewTransport` registers its unix transport; `maps` imported for `maps.Clone`.
 translate = ["!*", "DefaultTransport", "defaultTransportDialContext", "Method*", "Status*",
   "Header.Set", "Header.Get", "NotFound", "HandlerFunc.ServeHTTP",
   "ErrUseLastResponse", "noBody.Close", "noBody.WriteTo", "MaxBytesReader", "maxBytesReader.Read", "maxBytesReader.Close",
-  "MaxBytesError.Error"]
+  "MaxBytesError.Error", "Transport.RegisterProtocol", "Transport.registerProtocol"]
 # (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
 # imported, so that `Request`'s struct type is translated (its fields `ctx`, `TLS`, `Body`/`GetBody` and
 # `MultipartForm` name them; until then axiomatized, "needs import ...", its points-to a `sorry`): the witnesses of
@@ -27,7 +29,7 @@ translate = ["!*", "DefaultTransport", "defaultTransportDialContext", "Method*",
 # DefaultTransport allocates both net.Dialer and Transport. Transport embeds mutexes,
 # atomic.Value and connLRU, whose concrete type needs container/list.
 imports = ["!*", "container/list", "net", "sync", "sync/atomic", "net/textproto", "time", "net/url",
-  "context", "crypto/tls", "io", "mime/multipart"]
+  "context", "crypto/tls", "io", "mime/multipart", "maps"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

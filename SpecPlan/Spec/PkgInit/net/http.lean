@@ -13,6 +13,7 @@ public import Perennial.Proof.time.Base
 public import SpecPlan.Spec.PkgInit.net
 public import SpecPlan.Spec.PkgInit.mime.multipart
 public import SpecPlan.Spec.PkgInit.net.textproto
+public import Perennial.Proof.maps.Base
 public import SpecPlan.Spec.PkgInit.container.list
 
 @[expose] public section

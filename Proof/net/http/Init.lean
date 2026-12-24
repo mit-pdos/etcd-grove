@@ -16,6 +16,7 @@ module
 public import Proof.net.http.Base
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.io.Link
+public import Perennial.Proof.maps.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
@@ -117,7 +118,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoInterface) DefaultTransport _ as HDefaultTransport
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrUseLastResponse _ as HErrUseLastResponse
-  wp_apply (_root_.Perennial.container.list.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
+  wp_apply (_root_.Perennial.container.list.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd12⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.maps _root_.Perennial.maps.initialize'
+      EtcdGrove.ExternalInit.maps _root_.Perennial.maps.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
   wp_apply (_root_.Perennial.net.textproto.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
   wp_apply (_root_.Perennial.mime.multipart.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
   wp_apply (_root_.Perennial.net.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩

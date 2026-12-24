@@ -1718,6 +1718,10 @@ path_Join: path_Clean
 io_Copy+Drain:
 httputil_GracefulClose: io_Copy+Drain =http.RespCloseAny_ok
 transport_IsClosedConnError: strings_Contains
+transport_TLSInfo__Empty:
+transport_TLSInfo__cafiles:
+http_Transport__registerProtocol_:
+http_Transport__RegisterProtocol: http_Transport__registerProtocol_
 strings_Contains:
 transport_NewTimeoutTransport:
 # x/time/rate's `Wait` (rate-wait, 2026-11-23: proved over the real code, until then the trust

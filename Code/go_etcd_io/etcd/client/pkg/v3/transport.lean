@@ -236,6 +236,53 @@ noncomputable def NewTransport [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewUnixListener [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.NewUnixListener"
 
+/-- go: listener.go:216:21 -/
+noncomputable def TLSInfo.Empty.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "info"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "info" (App (Val (GoInstruction (GoAlloc TLSInfo.ty))) (Var "info"))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef TLSInfo.ty go!"CertFile"))) (Var "info"))) (Val #(go!"")))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef TLSInfo.ty go!"KeyFile"))) (Var "info"))) (Val #(go!"")))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- cafiles returns a list of CA file paths.
+
+    go: listener.go:520:21 -/
+noncomputable def TLSInfo.cafiles.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "info"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "info" (App (Val (GoInstruction (GoAlloc TLSInfo.ty))) (Var "info"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.string)]))) (Val #())) (Val #(W64 0)))
+  (Let "cs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "cs"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef TLSInfo.ty go!"TrustedCAFile"))) (Var "info"))) (Val #(go!""))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "cs"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef TLSInfo.ty go!"TrustedCAFile"))) (Var "info")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "cs") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "cs") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
+
 /-- IsClosedConnError returns true if the error is from closing listener, cmux.
     copied from golang.org/x/net/http2/http2.go
 
@@ -494,6 +541,12 @@ class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_LocalAddr : ∀ (x : TLSInfo) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"LocalAddr") (PairV #x #y) (Val #(({ x with LocalAddr' := y } : TLSInfo)))
   method_set : go.MethodSetIs TLSInfo.ty [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType TLSInfo.ty) [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
+  Empty_unfold : MethodUnfold TLSInfo.ty go!"Empty" TLSInfo.Empty.impl
+  cafiles_unfold : MethodUnfold TLSInfo.ty go!"cafiles" TLSInfo.cafiles.impl
+  ptr_Empty_unfold : MethodUnfold (go.GoType.PointerType TLSInfo.ty) go!"Empty" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve TLSInfo.ty go!"Empty"))) (App (Val (GoInstruction (GoLoad TLSInfo.ty))) (Var "$r"))))
+  ptr_cafiles_unfold : MethodUnfold (go.GoType.PointerType TLSInfo.ty) go!"cafiles" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve TLSInfo.ty go!"cafiles"))) (App (Val (GoInstruction (GoLoad TLSInfo.ty))) (Var "$r"))))
 
 attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.underlying
@@ -545,6 +598,10 @@ attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.set_LocalAddr
   TLSInfo.TypeAssumptions.method_set
   TLSInfo.TypeAssumptions.ptr_method_set
+  TLSInfo.TypeAssumptions.Empty_unfold
+  TLSInfo.TypeAssumptions.cafiles_unfold
+  TLSInfo.TypeAssumptions.ptr_Empty_unfold
+  TLSInfo.TypeAssumptions.ptr_cafiles_unfold
 
 opaque ListenerOptions.nonempty_type : NonemptyType.{0}
 def ListenerOptions : Type := ListenerOptions.nonempty_type.type

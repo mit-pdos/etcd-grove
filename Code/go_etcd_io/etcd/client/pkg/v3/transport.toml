@@ -3,7 +3,9 @@ translate = ["!*",
   # (prove-errinits, 2026-11-19) `ErrNotTCP` (`errors.New`) translated
   "ErrNotTCP",
   # (prove-etcdapi, 2026-11-20) `IsClosedConnError`, proved over `strings.Contains`'s spec
-  "IsClosedConnError"]
+  "IsClosedConnError",
+  # (p2-su-tt, 2026-12-24) the steps of `ClientConfig` (listener.go:562) that name no other package
+  "TLSInfo.Empty", "TLSInfo.cafiles"]
 # (unit N4, 2026-10-17: `crypto/tls` and zap, so that `TLSInfo` is translated)
 imports = ["!*", "crypto/tls", "errors", "go.uber.org/zap", "strings"]
 

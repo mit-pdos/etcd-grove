@@ -466,6 +466,8 @@ public import Proof.container.heap.Pop
 public import Proof.container.heap.Push
 public import Proof.container.heap.down
 public import Proof.container.heap.up
+public import Proof.net.http.Transport__RegisterProtocol
+public import Proof.net.http.Transport__registerProtocol_
 public import Proof.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Generator__Next
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
@@ -935,6 +937,8 @@ public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.newTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.writeFields
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.IsClosedConnError
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo__Empty
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo__cafiles
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDFromString
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDSlice__Len
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDSlice__Less
@@ -4911,6 +4915,14 @@ theorem heap.wp_Pop :
     heap.Pop.spec (GF := GF) (hG := hG) :=
   heap.Pop.wp_proof heap.wp_down
 
+theorem http.Transport.wp_registerProtocol :
+    http.Transport.registerProtocol.spec (GF := GF) (hG := hG) :=
+  http.Transport.registerProtocol.wp_proof
+
+theorem http.Transport.wp_RegisterProtocol :
+    http.Transport.RegisterProtocol.spec (GF := GF) (hG := hG) :=
+  http.Transport.RegisterProtocol.wp_proof http.Transport.wp_registerProtocol
+
 theorem io.wp_MultiReader :
     io.MultiReader.spec (GF := GF) (hG := hG) :=
   io.MultiReader.wp_proof
@@ -5202,6 +5214,14 @@ theorem storage.BackendHooks.wp_OnPreCommitUnsafeG [ExtSemantics clockExt] [Cloc
 theorem storage.wp_RecoverSnapshotBackendPr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG) :=
   storage.RecoverSnapshotBackend.wp_proofPr schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
+
+theorem transport.TLSInfo.wp_Empty :
+    transport.TLSInfo.Empty.spec (GF := GF) (hG := hG) :=
+  transport.TLSInfo.Empty.wp_proof
+
+theorem transport.TLSInfo.wp_cafiles :
+    transport.TLSInfo.cafiles.spec (GF := GF) (hG := hG) :=
+  transport.TLSInfo.cafiles.wp_proof
 
 theorem types.URLs.wp_StringSlice :
     types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=

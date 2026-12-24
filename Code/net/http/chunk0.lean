@@ -11,6 +11,7 @@ public import Perennial.Code.time
 public import Net.Code.net
 public import Code.mime.multipart
 public import Code.net.textproto
+public import Perennial.Code.maps
 public import Code.container.list
 public import Perennial.Golang.Defn
 public import TrustedCode.net.http
@@ -2597,6 +2598,183 @@ noncomputable def StatusText.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
+/-- RegisterProtocol registers a new protocol with scheme.
+    The [Transport] will pass requests using the given scheme to rt.
+    It is rt's responsibility to simulate HTTP request semantics.
+
+    RegisterProtocol can be used by other packages to provide
+    implementations of protocol schemes like "ftp" or "file".
+
+    If rt.RoundTrip returns [ErrSkipAltProtocol], the Transport will
+    handle the [Transport.RoundTrip] itself for that one request, as if the
+    protocol were not registered.
+
+    go: transport.go:904:21 -/
+noncomputable def Transport.RegisterProtocol.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam "scheme"
+  (Lam "rt"
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Transport.ty)))) (Var "t"))
+  (Let "rt" (App (Val (GoInstruction (GoAlloc RoundTripper.ty))) (Var "rt"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad RoundTripper.ty))) (Var "rt"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Transport.ty) go!"registerProtocol"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))) (Var "$a0")) (Var "$a1"))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))
+  (Val #())))))
+
+/-- go: transport.go:910:21 -/
+noncomputable def Transport.registerProtocol.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam "scheme"
+  (Lam "rt"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Transport.ty)))) (Var "t"))
+  (Let "rt" (App (Val (GoInstruction (GoAlloc RoundTripper.ty))) (Var "rt"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.MapType go.string RoundTripper.ty)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"altProto"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "oldMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string RoundTripper.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string RoundTripper.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string RoundTripper.ty)))) (Var "oldMap"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.maps.Clone [(go.GoType.MapType go.string RoundTripper.ty), go.string, RoundTripper.ty]))) (Val #())) (Var "$a0")))
+  (Let "newMap" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string RoundTripper.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string RoundTripper.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad RoundTripper.ty))) (Var "rt"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.MapType go.string RoundTripper.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string RoundTripper.ty)))) (Var "newMap")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Value.ty) go!"Store"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"altProto"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string RoundTripper.ty)))) (Var "newMap"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType go.string RoundTripper.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string RoundTripper.ty)))) (Var "newMap")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType go.string RoundTripper.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string RoundTripper.ty)]))) (Val #())) (Val #()))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string RoundTripper.ty)))) (Pair (Var "newMap") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string RoundTripper.ty)))) (Pair (Var "newMap") (Var "$r0")))))))))
+  (Let "__p" (App (App (Val (map.lookup2 go.string RoundTripper.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string RoundTripper.ty)))) (Var "oldMap"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "exists" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"protocol ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")))) (Val #(go!" already registered"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "exists") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string RoundTripper.ty)))) (Pair (Var "oldMap") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"http/3")))))
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Transport.ty go!"h3Transport"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 dialClientConner.ty))) (App (Val (GoInstruction (GoLoad RoundTripper.ty))) (Var "rt")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"http: HTTP/3 RoundTripper does not implement DialClientConn")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore dialClientConner.ty))) (Pair (Var "$l0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"http/2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))
+  (App (App (Val (GoInstruction (MethodResolve http2ExternalTransportConfig.ty go!"Registered"))) (App (Val (GoInstruction (GoLoad http2ExternalTransportConfig.ty))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"h2Config"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))))) (Var "$a0"))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Transport.ty go!"h2Config"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 http2ExternalTransportConfig.ty))) (App (Val (GoInstruction (GoLoad RoundTripper.ty))) (Var "rt")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"http: HTTP/2 configuration does not implement ExternalTransportConfig")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore http2ExternalTransportConfig.ty))) (Pair (Var "$l0") (Var "$r0")))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals http2ExternalTransportConfig.ty))) (Pair (App (Val (GoInstruction (GoLoad http2ExternalTransportConfig.ty))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"h2Config"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil http2ExternalTransportConfig.ty))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"http: HTTP/2 Transport already registered")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"altMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"altMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
 /-- go: transport_default_other.go:14:6 -/
 noncomputable def defaultTransportDialContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dialer"
@@ -3121,12 +3299,13 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"net/http.gzipPool", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var gzipPool = sync.Pool{New: func() any { return new(gzip.Reader) }}"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.net.http where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.tls, pkg_id.io, pkg_id.net.url, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.net, pkg_id.mime.multipart, pkg_id.net.textproto, pkg_id.container.list]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.tls, pkg_id.io, pkg_id.net.url, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.net, pkg_id.mime.multipart, pkg_id.net.textproto, pkg_id.maps, pkg_id.container.list]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.net.http)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3184,6 +3363,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.mime.multipart.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.textproto.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.maps.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.container.list.initialize') (Val #()))))))
   (App (Val doExecute)

@@ -180,6 +180,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_multipart_Assumption : _root_.Perennial.mime.multipart.Assumptions
   import_textproto_Assumption : _root_.Perennial.net.textproto.Assumptions
+  import_maps_Assumption : _root_.Perennial.maps.Assumptions
   import_list'_Assumption : _root_.Perennial.container.list.Assumptions
 
 attribute [instance] Assumptions.Client_instance
@@ -342,6 +343,7 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.import_net_Assumption
   Assumptions.import_multipart_Assumption
   Assumptions.import_textproto_Assumption
+  Assumptions.import_maps_Assumption
   Assumptions.import_list'_Assumption
 
 end net.http
