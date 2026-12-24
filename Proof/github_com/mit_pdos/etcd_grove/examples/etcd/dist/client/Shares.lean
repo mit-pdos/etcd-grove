@@ -94,11 +94,13 @@ operation counts (`RunWatch`, `RunCache`: `len(nodes) * nops` within `int`); dur
 def wlPure (w : Workload) : Prop :=
   0 ≤ sint.Z w.goNodeCount ∧ sint.Z w.goNodeCount < 2 ^ 31 ∧
   ((w.kind = W64 1 ∨ w.kind = W64 2) → 0 ≤ sint.Z w.ops ∧ sint.Z w.clients * sint.Z w.ops < 2 ^ 62) ∧
-  (w.kind = W64 10 → 0 ≤ sint.Z w.clients)
+  (w.kind = W64 10 → 0 ≤ sint.Z w.clients) ∧
+  (w.kind = W64 21 → sint.Z w.clients < 2 ^ 31)
 
-/-- **A well-formed deployment's workloads** satisfy `wlPure`: from their typed encodings and `BoundsOk`. -/
-theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (hm : w ∈ d.workloads) :
-    wlPure w := by
+private theorem wellFormed_wlPure_counts {d : Deployment} (hw : d.WellFormed) {w : Workload} (hm : w ∈ d.workloads) :
+    0 ≤ sint.Z w.goNodeCount ∧ sint.Z w.goNodeCount < 2 ^ 31 ∧
+      ((w.kind = W64 1 ∨ w.kind = W64 2) → 0 ≤ sint.Z w.ops ∧ sint.Z w.clients * sint.Z w.ops < 2 ^ 62) ∧
+      (w.kind = W64 10 → 0 ≤ sint.Z w.clients) := by
   obtain ⟨t, he, hwf⟩ := hw
   obtain ⟨-, -, -, hws, -⟩ := he
   have hb : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
@@ -168,6 +170,27 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
+
+/-- **A well-formed deployment's workloads** satisfy `wlPure`: from their typed encodings and `BoundsOk`. -/
+theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (hm : w ∈ d.workloads) :
+    wlPure w := by
+  obtain ⟨h1, h2, h3, h4⟩ := wellFormed_wlPure_counts hw hm
+  refine ⟨h1, h2, h3, h4, fun h => ?_⟩
+  obtain ⟨t, he, hwf⟩ := hw
+  obtain ⟨-, -, -, hws, -⟩ := he
+  have hb : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
+  obtain ⟨tw, htw, henc⟩ := forall₂_mem_right hws w hm
+  have hbw := hb tw htw
+  cases tw with
+  | leasing c o =>
+    obtain ⟨-, hc, -⟩ := henc
+    simp only [typed.Workload.BoundsOk] at hbw
+    omega
+  | _ =>
+    exfalso
+    simp only [typed.Workload.Encodes, h] at henc
+    revert henc; try decide
+    try (intro henc; exact absurd henc.1 (by decide))
 
 theorem mem_rotateL {α : Type} [Inhabited α] {xs : List α} {i : Nat} {x : α} (h : x ∈ rotateL xs i) :
     x ∈ xs := by

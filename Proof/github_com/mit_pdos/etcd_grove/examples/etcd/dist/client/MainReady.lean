@@ -476,7 +476,7 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      have hcl : 0 ≤ sint.Z w.clients := hpure.2.2.2 hk
+      have hcl : 0 ≤ sint.Z w.clients := hpure.2.2.2.1 hk
       wp_apply (hDu eps epsL w.clients hcl hV htb hpl hAs) $$ [Hlt Hsh] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial
@@ -692,7 +692,7 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      wp_apply (hLeasing eps epsL w.clients w.ops hV htb hpl hAs) $$ [$Hlt $Heps $Hsh] as %r -
+      wp_apply (hLeasing eps epsL w.clients w.ops hV htb hpl hAs (hpure.2.2.2.2 hk)) $$ [$Hlt $Heps $Hsh] as %r -
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
