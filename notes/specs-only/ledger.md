@@ -26,6 +26,9 @@ One entry per defect, newest first, in this format:
   variant with the fact dropped, `Er` being `True`.
 - **Left open.** The error of `rafthttp.NewTimeoutTransport` (through `NewRoundTripper` and `Transport.Start`): its axiom says `err ≠ nil` only and is
   not touched. The variants that need it take it as one named hypothesis; the old statements do not.
+- **First batch (2026-12-24).** `Er` is a parameter with a class (`ErrAny`, `ErrWraps`, `OsErr`: `Spec/errors/ErrOf.lean`), and the dropped fact is
+  `errNe` (`err ≠ nil`), not `True`. The first start's variants are of the chain the closed deployment theorem uses, the guarded writer's
+  (`X04.fresh_callWriter`, `NewServer.wp_proofFreshGuarded`), not of `NewServer.specFreshK`, which an older theorem uses. Restart is not done.
 - **Decision.** approved in this form (variants beside the old specs, that row an explicit hypothesis) by the coordinator, as given in the task from the
   start-up proof's lead.
 
