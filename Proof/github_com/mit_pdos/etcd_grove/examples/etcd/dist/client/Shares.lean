@@ -26,6 +26,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
   | 15 `naming` | `namingShare eps` (`client/NamingRunDefs.lean`; #102 item 7) |
   | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
+  | 22 `kube` | `kubeShare eps` (`client/KubeAu.lean`; #102 item 15) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -47,12 +48,14 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RotateLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WriterWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KubeAu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingRunDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
@@ -160,18 +163,6 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
 
-theorem mem_rotateL {α : Type} [Inhabited α] {xs : List α} {i : Nat} {x : α} (h : x ∈ rotateL xs i) :
-    x ∈ xs := by
-  unfold rotateL at h
-  obtain ⟨j, hj, rfl⟩ := List.mem_map.1 h
-  have hlen : 0 < xs.length := by have := List.mem_range.1 hj; omega
-  have hk : (i + j) % xs.length < xs.length := Nat.mod_lt _ hlen
-  first
-    | (rw [getElem!_pos xs ((i + j) % xs.length) hk]; exact List.getElem_mem hk)
-    | (simp only [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some];
-       exact List.getElem_mem hk)
-    | simp [hk]
-
 /-- The client addresses of a well-formed deployment's members are plain endpoints. -/
 theorem members_plain {d : Deployment} (Hd : d.WellFormed) :
     plainEndpoints (d.members.map Member.client) := by
@@ -182,15 +173,6 @@ theorem members_plain {d : Deployment} (Hd : d.WellFormed) :
   apply Hd.addrs.2
   simp only [Deployment.addrs]
   exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm', by simp⟩)
-
-/-- A rotation of plain endpoints is plain. -/
-theorem plainEndpoints_rotateL {eps : List GoString} (h : plainEndpoints eps) (c : Nat) :
-    plainEndpoints (rotateL eps c) := by
-  obtain ⟨hne, hpl⟩ := h
-  refine ⟨fun h => ?_, fun ep hep => hpl ep (mem_rotateL hep)⟩
-  have := congrArg List.length h
-  rw [rotateL_length] at this
-  exact hne (List.eq_nil_of_length_eq_zero this)
 
 /-- The rotated client addresses of a well-formed deployment are plain endpoints. -/
 theorem rotateL_plain {d : Deployment} (Hd : d.WellFormed) (c : Nat) :
@@ -255,6 +237,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
   else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
   else if w.kind = W64 15 then namingShare (Gg := Gg) eps
+  else if w.kind = W64 22 then kubeShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
@@ -341,9 +324,12 @@ theorem wlShare_mirror (h : w.kind = W64 16) : wlShare (Gg := Gg) w eps ns = mir
 theorem wlShare_naming (h : w.kind = W64 15) : wlShare (Gg := Gg) w eps ns = namingShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_kube (h : w.kind = W64 22) : wlShare (Gg := Gg) w eps ns = kubeShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 

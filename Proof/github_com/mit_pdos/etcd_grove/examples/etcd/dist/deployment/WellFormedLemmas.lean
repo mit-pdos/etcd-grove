@@ -72,6 +72,7 @@ def typedW (w : Workload) : typed.Workload :=
   else if w.kind = W64 14 then .moveLeader c o
   else if w.kind = W64 15 then .naming
   else if w.kind = W64 16 then .mirror
+  else if w.kind = W64 22 then .kube
   else .health c o
 
 /-- The typed server configuration. -/
@@ -92,19 +93,19 @@ def typedOf (d : Deployment) : typed.Deployment where
   workloads := d.workloads.map typedW
   nodes := d.nodes
 
-/-- A known kind is one of `0, ..., 12`, `14`, `15`, `16` or `17` (13 is another item's kind). -/
+/-- A known kind is one of `0, ..., 12`, `14`, `15`, `16`, `17` or `22` (13 and 18 to 21 are other items' kinds). -/
 theorem kindKnown_cases (k : w64) (h : kindKnown k) :
     k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 3 ∨ k = W64 4 ∨ k = W64 5 ∨ k = W64 6 ∨
     k = W64 7 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 10 ∨ k = W64 11 ∨ k = W64 12 ∨ k = W64 14 ∨
-    k = W64 15 ∨ k = W64 16 ∨ k = W64 17 := by
+    k = W64 15 ∨ k = W64 16 ∨ k = W64 17 ∨ k = W64 22 := by
   unfold kindKnown at h
-  have h' : uint.nat k < 18 := by word
+  have h' : uint.nat k < 18 ∨ uint.nat k = 22 := by word
   have h13 : uint.nat k ≠ 13 := by word
   rcases (by omega : uint.nat k = 0 ∨ uint.nat k = 1 ∨ uint.nat k = 2 ∨ uint.nat k = 3 ∨
     uint.nat k = 4 ∨ uint.nat k = 5 ∨ uint.nat k = 6 ∨ uint.nat k = 7 ∨ uint.nat k = 8 ∨
     uint.nat k = 9 ∨ uint.nat k = 10 ∨ uint.nat k = 11 ∨ uint.nat k = 12 ∨ uint.nat k = 14 ∨
-    uint.nat k = 15 ∨ uint.nat k = 16 ∨ uint.nat k = 17) with
-    e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e
+    uint.nat k = 15 ∨ uint.nat k = 16 ∨ uint.nat k = 17 ∨ uint.nat k = 22) with
+    e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e
   · left; word
   · right; left; word
   · right; right; left; word
@@ -121,11 +122,12 @@ theorem kindKnown_cases (k : w64) (h : kindKnown k) :
   · right; right; right; right; right; right; right; right; right; right; right; right; right; left; word
   · right; right; right; right; right; right; right; right; right; right; right; right; right; right; left; word
   · right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; left; word
-  · right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; word
+  · right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; left; word
+  · right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; right; word
 
 /-- The typed workload's kind is the Go kind's number. -/
 theorem typedW_kind (w : Workload) (h : kindKnown w.kind) : (typedW w).kind = uint.nat w.kind := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.kind]
 
 /-- The typed workload's predicates are the Go kind's. -/
@@ -136,7 +138,7 @@ theorem typedW_preds (w : Workload) (h : kindKnown w.kind) :
     (typedW w).grantsLeases = kindGrantsLeases w.kind ∧
     ((typedW w = .compact) ↔ w.kind = W64 3) ∧
     ((typedW w).needsHealth = true ↔ w.kind = W64 17) := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.writesKeys, typed.Workload.needsSoleWriter,
       typed.Workload.alone, typed.Workload.needsAuth, typed.Workload.grantsLeases, typed.Workload.needsHealth,
       kindWritesKeys, kindNeedsSoleWriter, kindAlone, kindGrantsLeases]
@@ -167,7 +169,7 @@ bounds. -/
 theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk) :
     (typedW w).Encodes w ∧ (typedW w).BoundsOk := by
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, ↓reduceIte, true_or, or_true] at hb ⊢ <;>
     simp only [typed.Workload.Encodes, typed.Workload.BoundsOk, e, true_and, and_true]
   · obtain ⟨h1, h2, h3, h4⟩ := hb
@@ -221,7 +223,7 @@ theorem typedW_nodeCount (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsO
     (hn : W64 n = w.goNodeCount) (hlt : n < 2 ^ 63) : (typedW w).nodeCount = n := by
   unfold Workload.goNodeCount at hn
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, typed.Workload.nodeCount, ↓reduceIte,
       true_or, or_true] at hn hb ⊢
   · obtain ⟨h1, -⟩ := hb

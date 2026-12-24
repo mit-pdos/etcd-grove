@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Init
 public import Proof.go_etcd_io.etcd.client.v3.mirror.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.endpoints.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.resolver.Init
