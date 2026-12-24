@@ -1,0 +1,413 @@
+/-
+**The contract of a listening `net.Listener` value and of the connections it accepts** (real start-up,
+2026-12-24, `notes/real-startup-plan.md`, piece E). `embed` serves on wrapped listeners: cmux over a timeout
+listener over a keep-alive listener over the `*net.TCPListener`, and so on. The specs of the two servers
+(`(*http.Server).Serve`, `(*grpc.Server).Serve`) can be stated over what they need of the value, whatever its
+type; this file is that statement. No type is named in a premise: a type is asked how it behaves.
+
+* `lisServe l C` (exclusive): the right to serve the listener `l`, once: `Accept`, one call at a time, returns
+  an error (`netErrOk`) or a connection `c` with `C c`. It gives `lisClosable l`.
+* `lisClosable l` (persistent): any thread may call `l.Close()`, at any time and any number of times, also while
+  another serves `l`; and `l.Addr()`; and compare `l` (use it as a map key).
+* `netAccepted la P Q` (the `C` of a listener at `la`): `c` is the acceptor's end of a connection `cn` dialed to
+  an address `a` that `la` takes, on which the dialer sends by the protocol `P a` and the acceptor by `Q a`;
+  nothing read, nothing written, its fresh token.
+* `tcpAccepted la P Q`: the same, `c` a `*net.TCPConn` (the `*net.TCPListener`'s, `Proof/net/ListenerTcpLinked.lean`).
+* `netConnOk c cn P Q`: that end as a `net.Conn` value: `connOk`, the methods (persistent), with the reader's state
+  `Rd []` and the writer's `sendTok`.
+* `netErrOk e` (persistent): `e` is an error the methods above return.
+
+**What the servers call, and where it is here.** Read from go1.27.3 `net/http/server.go`, and from
+`models/grpc/{server,model_transport,model_wire}.go` (grpc's server transport as this repository translates it).
+
+Listener:
+* `Accept()`: `lisServe`. http and grpc call it from one goroutine. (More than 2^20 - 1 goroutines in `Accept` of
+  one listener panic, go1.27.3 `internal/poll/fd_mutex.go:156-159`, which the net extension does not model. So the
+  right to serve is exclusive, as in `Proof/net/ListenerServe.lean` of #102, `netListenerServe`.)
+* `Close()`: `lisClosable`. http closes it when `Serve` returns and in `Shutdown`, grpc in `Stop`; the program may
+  close it too.
+* `Addr()` and its `String()` (logs), `Network()`: `lisClosable`, `netAddrOk`.
+* `l.(http2ExternalServerConfig)` (http): fails, since the type has no method `ServeConnFunc` (`lisClosable`).
+* `s.lis[ls] = true`, `delete(s.lis, ls)` (grpc; http's map is keyed by a pointer): the comparison of `l` with
+  itself does not panic (`lisClosable`).
+* `Accept`'s error: `err.(net.Error)` and `Temporary()` (http), `err.(interface{ Temporary() bool })` (grpc), `%v`:
+  `netErrOk`.
+
+Connection:
+* `Read(p)`, `p` not empty, one call at a time, also http's one-byte background read: `connReadOk`. A call returns bytes
+  with a `nil` error, or no byte with an error. A wrapper that replays what it read ahead (cmux's
+  `bufferedReader`, which returns the recorded error beside the replayed bytes) needs this exclusive form.
+  `ri.(io.Reader)` contracts (`bufio.NewReader`): `connReadOk_readerOk`.
+* `Write(p)`, one call at a time: `connWriteOk`. After a `Close` returned (`endClosedLb`), it needs no protocol fact.
+* `Close()`: any thread, any number of times.
+* `SetReadDeadline`, `SetWriteDeadline`, `SetDeadline`: any thread, at any time, also while another is blocked in
+  `Read` (http's `abortPendingRead`, grpc's drain).
+* `LocalAddr()`, `RemoteAddr()`, their `String()`, `Network()`: `netAddrOk`; always the same value.
+* A read's error: `err == io.EOF` (`io.ptrTyped`), `err.(net.Error)` and `Timeout()`, `err.(*net.OpError)` and its
+  field `Op`: `netErrOk`.
+* Optional methods, by type assertion (`connOptOk`): `closeWriter` (`CloseWrite() error`, http): absent, or it
+  returns and may be called at any time; `io.ReaderFrom` (http's `response.ReadFrom`), `io.WriterTo` (`io.Copy`),
+  `syscall.Conn` (grpc's socket options): absent, or the `*net.TCPConn`'s own, promoted (they have no model here,
+  so nothing more can be said of them). cmux's `*MuxConn` and etcd's `timeoutConn` have none of the four;
+  etcd's `*keepAliveConn` has all.
+* `connectionStater`, `handshakeContexter`, `*tls.Conn` (http): the assertions fail: not a TLS connection.
+-/
+module
+
+public import Proof.net.InvNet
+public import Perennial.Proof.io.Reader
+public import Spec.fmt.ErrorOk
+public import Code.crypto.tls
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [π : NetProtoGS]
+
+/-! ### Errors and addresses -/
+
+/-- The method `m() bool` of the interface value `ii`, if its type has one, returns, needing nothing. -/
+def boolMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
+  iprop(⌜methodSet ii.ty !! m = none⌝ ∨
+    □ ∀ Φ : val → IProp GF, ▷ (∀ b : Bool, Φ #b) -∗ WP (App (Val #(methods ii.ty m ii.v)) (Val #())) {{ Φ }})
+
+instance boolMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) :
+    Persistent (boolMethodOk (GF := GF) ii m) := by
+  unfold boolMethodOk; infer_instance
+
+/-- **`e` is an error of a listener or a connection** (not `nil`): `Error()`, and `Timeout()` and `Temporary()` if its
+type has them, return needing nothing; `fmt` formats it by its `Error()` (`fmtErrorOk`); comparing it with a pointer
+error (`io.EOF`) does not panic (`io.ptrTyped`); and an `*net.OpError` can be read. -/
+def netErrOk (e : GoInterface) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜e = GoInterface.ok ii ∧ io.ptrTyped e⌝ ∗ fmtErrorOk (GF := GF) e ∗
+    boolMethodOk ii go!"Timeout" ∗ boolMethodOk ii go!"Temporary" ∗
+    (⌜ii.ty = go.GoType.PointerType net.OpError.ty⌝ → ∃ (pe : Loc) (v : net.OpError), ⌜ii.v = #pe⌝ ∗ pe ↦□ v))
+
+instance netErrOk_persistent (e : GoInterface) : Persistent (netErrOk (GF := GF) e) := by
+  unfold netErrOk; infer_instance
+
+/-- `nil`, or an error (`netErrOk`). -/
+def netErrOrNil (e : GoInterface) : IProp GF := iprop(⌜e = interface.nil⌝ ∨ netErrOk e)
+
+instance netErrOrNil_persistent (e : GoInterface) : Persistent (netErrOrNil (GF := GF) e) := by
+  unfold netErrOrNil; infer_instance
+
+/-- **`x` is an address** (a `net.Addr`, not `nil`): `String()` and `Network()` return, needing nothing, and `fmt`
+formats it by its `String()` (it is no `error`, `Formatter`, and so on). -/
+def netAddrOk (x : GoInterface) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜x = GoInterface.ok ii ∧ methodSet ii.ty !! go!"Format" = none ∧
+      methodSet ii.ty !! go!"Error" = none ∧ methodSet ii.ty !! go!"String" = some noArgStringSig⌝ ∗
+    fmt.stringMethodSpec (GF := GF) ii go!"String" ∗ fmt.stringMethodSpec (GF := GF) ii go!"Network")
+
+instance netAddrOk_persistent (x : GoInterface) : Persistent (netAddrOk (GF := GF) x) := by
+  unfold netAddrOk; infer_instance
+
+/-! ### Connections -/
+
+/-- **`Read` of a connection**, with the reader's state `Rd R` (`R`: what was read): into a non-empty buffer, at least one
+byte and a `nil` error, or none and an error. -/
+def connReadOk (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) : IProp GF :=
+  iprop(□ ∀ (R : List w8) (p : GoSlice) (xs : List w8),
+    {{ ⌜0 < xs.length⌝ ∗ Rd R ∗ p ↦* xs }}
+      (App (Val #(methods ii.ty go!"Read" ii.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+          p ↦* (ys ++ xs.drop ys.length) ∗ Rd (R ++ ys) ∗
+          (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ netErrOk err) }})
+
+instance connReadOk_persistent (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) :
+    Persistent (connReadOk ii Rd) := by
+  unfold connReadOk; infer_instance
+
+/-- **`Write` of a connection** `cn`'s acceptor's end, by the protocol `Q`: some first bytes `w` of the buffer are written
+(all of them if the error is `nil`). Needs that the whole stream meets the protocol, or that the end is closed. -/
+def connWriteOk (ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) : IProp GF :=
+  iprop(□ ∀ (W : List w8) (p : GoSlice) (dq : DFrac) (xs : List w8),
+    {{ sendTok (Gg := hG.goose_globalGS) cn true Q W ∗ p ↦*{dq} xs ∗
+        (□ Q cn (W ++ xs) ∨ endClosedLb (Gg := hG.goose_globalGS) cn true) }}
+      (App (Val #(methods ii.ty go!"Write" ii.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ∃ w : List w8, sendTok (Gg := hG.goose_globalGS) cn true Q (W ++ w) ∗ p ↦*{dq} xs ∗
+          ⌜w <+: xs ∧ n = W64 w.length ∧ (err = interface.nil → w = xs)⌝ ∗ netErrOrNil err }})
+
+instance connWriteOk_persistent (ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) :
+    Persistent (connWriteOk ii cn Q) := by
+  unfold connWriteOk; infer_instance
+
+/-- The method `m() error` of `ii` returns `nil` or an error, needing nothing; `R` holds then. -/
+def errMethodOk (ii : GoInterfaceOk) (m : GoString) (R : IProp GF) : IProp GF :=
+  iprop(□ {{ (True : IProp GF) }} (App (Val #(methods ii.ty m ii.v)) (Val #()))
+    {{ (err : GoInterface), RET #err; netErrOrNil err ∗ □ R }})
+
+instance errMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) (R : IProp GF) :
+    Persistent (errMethodOk ii m R) := by
+  unfold errMethodOk; infer_instance
+
+/-- The method `m(t time.Time) error` of `ii` (a deadline's) returns `nil` or an error, needing nothing. -/
+def deadlineMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
+  iprop(□ ∀ tm : time.Time, {{ (True : IProp GF) }} (App (Val #(methods ii.ty m ii.v)) (Val #tm))
+    {{ (err : GoInterface), RET #err; netErrOrNil err }})
+
+instance deadlineMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) :
+    Persistent (deadlineMethodOk (GF := GF) ii m) := by
+  unfold deadlineMethodOk; infer_instance
+
+/-- The method `m() net.Addr` of `ii` returns an address, the same at every call. -/
+def addrMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
+  iprop(∃ x : GoInterface, netAddrOk x ∗
+    □ {{ (True : IProp GF) }} (App (Val #(methods ii.ty m ii.v)) (Val #())) {{ RET #x; True }})
+
+instance addrMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) :
+    Persistent (addrMethodOk (GF := GF) ii m) := by
+  unfold addrMethodOk; infer_instance
+
+/-- The optional methods of a connection that have no model here: `ii`'s type has no method `m`, or `ii`'s is the one of
+the `*net.TCPConn` that is `cn`'s acceptor's end, promoted. -/
+def connPromoted (ii : GoInterfaceOk) (cn : Nat) (m : GoString) : IProp GF :=
+  iprop(⌜methodSet ii.ty !! m = none⌝ ∨
+    ∃ (t : Loc) (a : GoString) (la ra : GoInterface), net.connAt (GF := GF) t cn true a la ra ∗
+      □ ∀ (v : val) (Φ : val → IProp GF), ⌜v.isPanic = false⌝ -∗
+        WP (App (Val #(methods (go.GoType.PointerType net.TCPConn.ty) m #t)) (Val v)) {{ Φ }} -∗
+        WP (App (Val #(methods ii.ty m ii.v)) (Val v)) {{ Φ }})
+
+instance connPromoted_persistent (ii : GoInterfaceOk) (cn : Nat) (m : GoString) :
+    Persistent (connPromoted (GF := GF) ii cn m) := by
+  unfold connPromoted; infer_instance
+
+/-- **What a server finds by type assertion on a connection** (the file header). -/
+def connOptOk (ii : GoInterfaceOk) (cn : Nat) : IProp GF :=
+  iprop((⌜methodSet ii.ty !! go!"CloseWrite" = none⌝ ∨ errMethodOk ii go!"CloseWrite" iprop(True)) ∗
+    connPromoted ii cn go!"ReadFrom" ∗ connPromoted ii cn go!"WriteTo" ∗ connPromoted ii cn go!"SyscallConn" ∗
+    ⌜methodSet ii.ty !! go!"ConnectionState" = none ∧ methodSet ii.ty !! go!"HandshakeContext" = none ∧
+      ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty⌝)
+
+instance connOptOk_persistent (ii : GoInterfaceOk) (cn : Nat) : Persistent (connOptOk (GF := GF) ii cn) := by
+  unfold connOptOk; infer_instance
+
+/-- What was read of the direction towards the acceptor was sent, by the protocol `P` (up to extension, a step later). -/
+def connReadLaw (cn : Nat) (P : Proto GF) (Rd : List w8 → IProp GF) : IProp GF :=
+  iprop(□ ∀ R, Rd R -∗ Rd R ∗ ▷ protoPrefix P cn R ∗ sentLb (Gg := hG.goose_globalGS) cn false R)
+
+instance connReadLaw_persistent (cn : Nat) (P : Proto GF) (Rd : List w8 → IProp GF) :
+    Persistent (connReadLaw cn P Rd) := by
+  unfold connReadLaw; infer_instance
+
+/-- **The methods of `ii`, the acceptor's end of the connection `cn`** (persistent; the file header), its reader's state
+`Rd`. The dialer sends by `P`, the acceptor by `Q`. -/
+def connOk (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) : IProp GF :=
+  iprop(connReadOk ii Rd ∗ connReadLaw cn P Rd ∗ connWriteOk ii cn Q ∗
+    errMethodOk ii go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗
+    deadlineMethodOk ii go!"SetDeadline" ∗ deadlineMethodOk ii go!"SetReadDeadline" ∗
+    deadlineMethodOk ii go!"SetWriteDeadline" ∗
+    addrMethodOk ii go!"LocalAddr" ∗ addrMethodOk ii go!"RemoteAddr" ∗ connOptOk ii cn)
+
+instance connOk_persistent (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
+    Persistent (connOk ii cn P Q Rd) := by
+  unfold connOk; infer_instance
+
+/-- **`c` is the acceptor's end of the connection `cn`, new**: nothing read (`Rd []`; a wrapper may have read ahead, its
+buffer is then in `Rd`), nothing written, its fresh token. -/
+def netConnOk (c : GoInterface) (cn : Nat) (P Q : Proto GF) : IProp GF :=
+  iprop(∃ (ii : GoInterfaceOk) (Rd : List w8 → IProp GF), ⌜c = GoInterface.ok ii⌝ ∗ connOk ii cn P Q Rd ∗
+    Rd [] ∗ sendTok (Gg := hG.goose_globalGS) cn true Q [] ∗ connFresh (Gg := hG.goose_globalGS) cn true)
+
+/-- **What a listener at `la` accepts** (`la` an address or a wildcard): a connection dialed to an address `a` that `la`
+takes, by `a`'s protocols: the dialer's `P a`, the acceptor's `Q a`. -/
+def netAccepted (la : GoString) (P Q : GoString → Proto GF) (c : GoInterface) : IProp GF :=
+  iprop(∃ (a : GoString) (cn : Nat), ⌜addrOk a = true ∧ lisAccepts la a⌝ ∗
+    netConnAt (extGlobalGS netExt (G := hG.goose_globalGS)) cn a ∗ netConnOk c cn (P a) (Q a))
+
+/-- `netAccepted`, of a listener whose connections are `*net.TCPConn`s (the `*net.TCPListener`): what etcd's
+`keepaliveListener` needs of the listener it wraps, whose `Accept` asserts the type. -/
+def tcpAccepted (la : GoString) (P Q : GoString → Proto GF) (c : GoInterface) : IProp GF :=
+  iprop(∃ (a : GoString) (cn : Nat) (t : Loc) (x y : GoInterface), ⌜addrOk a = true ∧ lisAccepts la a⌝ ∗
+    ⌜c = interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t⌝ ∗ net.connAt (GF := GF) t cn true a x y ∗
+    netConnOk c cn (P a) (Q a))
+
+/-! ### Listeners -/
+
+/-- The methods of the listener `ii` that any thread may call at any time, and what a server asks of its type (the file
+header). -/
+def lisSharedOk (ii : GoInterfaceOk) : IProp GF :=
+  iprop(errMethodOk ii go!"Close" iprop(True) ∗ addrMethodOk ii go!"Addr" ∗
+    (□ ∀ Φ : val → IProp GF, Φ #true -∗
+      WP (App (Val (GoInstruction (GoOp GoEquals net.Listener.ty)))
+        (Val (PairV #(GoInterface.ok ii) #(GoInterface.ok ii)))) {{ Φ }}) ∗
+    ⌜methodSet ii.ty !! go!"ServeConnFunc" = none⌝)
+
+instance lisSharedOk_persistent (ii : GoInterfaceOk) : Persistent (lisSharedOk (GF := GF) ii) := by
+  unfold lisSharedOk; infer_instance
+
+/-- **`l` is a listener any thread may close**, at any time, any number of times (persistent). -/
+def lisClosable (l : GoInterface) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜l = GoInterface.ok ii⌝ ∗ lisSharedOk ii)
+
+instance lisClosable_persistent (l : GoInterface) : Persistent (lisClosable (GF := GF) l) := by
+  unfold lisClosable; infer_instance
+
+/-- `Accept` of the listener `ii`, one call at a time (`A`): a connection `c` with `C c`, or an error. -/
+def lisAcceptOk (ii : GoInterfaceOk) (A : IProp GF) (C : GoInterface → IProp GF) : IProp GF :=
+  iprop(□ {{ A }} (App (Val #(methods ii.ty go!"Accept" ii.v)) (Val #()))
+    {{ (c : GoInterface) (err : GoInterface), RET (PairV #c #err);
+        A ∗ ((⌜err = interface.nil⌝ ∗ C c) ∨ netErrOk err) }})
+
+instance lisAcceptOk_persistent (ii : GoInterfaceOk) (A : IProp GF) (C : GoInterface → IProp GF) :
+    Persistent (lisAcceptOk ii A C) := by
+  unfold lisAcceptOk; infer_instance
+
+/-- **The right to serve the listener `l`, once** (exclusive), whoever else may close it: what it accepts meets `C`
+(`netAccepted la P Q` for a listener of the network).
+
+Sealed, as `netListenerServe` is (`Proof/net/ListenerServe.lean` says why): a server's spec is claimed of a listener no
+other thread accepts from, and whoever sees this body can build it with `A` the trivial `True`, keep the persistent
+`lisAcceptOk` and accept beside the server. With the seal it comes only from an open TCP listener, whose exclusive state
+is consumed (`netListenerOpenOn_lisServe`; its `A` is an exclusive token), and from the wrappers' constructors, which
+consume the wrapped listener's. The files that may see the body: `etc/import-all.txt`. -/
+@[no_expose] def lisServe (l : GoInterface) (C : GoInterface → IProp GF) : IProp GF :=
+  iprop(∃ (ii : GoInterfaceOk) (A : IProp GF), ⌜l = GoInterface.ok ii⌝ ∗ lisSharedOk ii ∗ lisAcceptOk ii A C ∗ A)
+
+/-- **The protocols of the listening address `la`** (persistent; a valid address or a wildcard): what `net.Listen` and the
+contract of its listener take. The dialers of an address `a` that `la` takes send by `P a`, the acceptors by `Q a`; the
+right to listen is kept where a step can take it. -/
+def lisAddrProto (la : GoString) (P Q : GoString → Proto GF) : IProp GF :=
+  iprop(⌜listenOk la = true⌝ ∗
+    □ (|={⊤,∅}=> lisToks (extGlobalGS netExt (G := hG.goose_globalGS)) la ∗
+        (lisToks (extGlobalGS netExt (G := hG.goose_globalGS)) la ={∅,⊤}=∗ True)) ∗
+    □ (∀ a, ⌜addrOk a = true ∧ lisAccepts la a⌝ → addrProto (Gg := hG.goose_globalGS) a (P a) (Q a)))
+
+instance lisAddrProto_persistent (la : GoString) (P Q : GoString → Proto GF) : Persistent (lisAddrProto la P Q) := by
+  unfold lisAddrProto; infer_instance
+
+/-! ### Laws -/
+
+theorem lisAddrProto_of_lisProtoD (la : GoString) (P Q : GoString → Proto GF) :
+    lisProtoD (Gg := hG.goose_globalGS) la P Q ⊢ lisAddrProto la P Q := by
+  iintro #H
+  ihave #H2 := H
+  iunfold lisProtoD at H2
+  icases H2 with ⟨#HP, -, %hla⟩
+  unfold lisAddrProto
+  iframe HP
+  isplitr
+  · ipureintro; exact hla
+  iintro !>
+  iapply listen_lisD_au la P Q $$ H
+
+/-- At a valid address. -/
+theorem lisAddrProto_of_addrProto (a : GoString) (P Q : Proto GF) :
+    addrProto (Gg := hG.goose_globalGS) a P Q ⊢ lisAddrProto a (fun _ => P) (fun _ => Q) := by
+  iintro #H
+  ihave %hok := addrTok_ok (GF := GF) a $$ [H]
+  · iapply addrProto_tok $$ H
+  unfold lisAddrProto
+  isplitr
+  · ipureintro; simp [listenOk, hok]
+  isplitr
+  · iintro !>
+    imod listen_au a P Q $$ H with ⟨Ht, Hcl⟩
+    imodintro
+    ihave Ht := (lisToks_addrOk _ hok).2 $$ Ht
+    iframe Ht
+    iintro Ht
+    ihave Ht := (lisToks_addrOk _ hok).1 $$ Ht
+    iapply Hcl $$ Ht
+  iintro !> %a' %ha'
+  have e : a = a' := (lisAccepts_addrOk hok).mp ha'.2
+  subst e
+  iexact H
+
+theorem netErrOk_ne_nil (e : GoInterface) : netErrOk (GF := GF) e ⊢ ⌜e ≠ interface.nil⌝ := by
+  unfold netErrOk
+  iintro ⟨%ii, %h, -⟩
+  ipureintro
+  rw [h.1]; intro h'; cases h'
+
+theorem netErrOk_ptrTyped (e : GoInterface) : netErrOk (GF := GF) e ⊢ ⌜io.ptrTyped e⌝ := by
+  unfold netErrOk
+  iintro ⟨%ii, %h, -⟩
+  ipureintro; exact h.2
+
+theorem lisServe_closable (l : GoInterface) (C : GoInterface → IProp GF) :
+    lisServe l C ⊢ lisServe l C ∗ lisClosable l := by
+  unfold lisServe lisClosable
+  iintro ⟨%ii, %A, %h, #Hs, #Ha, HA⟩
+  isplitl
+  · iexists ii, A
+    iframe Hs Ha HA
+    ipureintro; exact h
+  · iexists ii
+    iframe Hs
+    ipureintro; exact h
+
+theorem tcpAccepted_netAccepted [net.Assumptions] (la : GoString) (P Q : GoString → Proto GF) (c : GoInterface) :
+    tcpAccepted la P Q c ⊢ netAccepted la P Q c := by
+  unfold tcpAccepted netAccepted
+  iintro ⟨%a, %cn, %t, %x, %y, %ha, -, #Hat, Hc⟩
+  iexists a, cn
+  iframe Hc
+  isplitr
+  · ipureintro; exact ha
+  iapply net.connAt_conn $$ Hat
+
+/-- What a listener accepts may be weakened. -/
+theorem lisServe_mono (l : GoInterface) (C C' : GoInterface → IProp GF) :
+    □ (∀ c, C c ={⊤}=∗ C' c) ∗ lisServe l C ⊢ lisServe l C' := by
+  unfold lisServe
+  iintro ⟨#HC, ⟨%ii, %A, %h, #Hs, #Ha, HA⟩⟩
+  iexists ii, A
+  iframe Hs HA
+  isplitr
+  · ipureintro; exact h
+  unfold lisAcceptOk
+  iintro !> !> %Φ HA HΦ
+  iapply wp_fupd
+  iapply Ha $$ HA
+  iintro !> %c %err ⟨HA, H⟩
+  icases H with (⟨%he, Hc⟩ | #He)
+  · imod HC $$ Hc with Hc
+    imodintro
+    iapply HΦ
+    iframe HA
+    ileft
+    iframe Hc
+    ipureintro; exact he
+  · imodintro
+    iapply HΦ
+    iframe HA
+    iright; iexact He
+
+/-- `Read` by the generic contract of an `io.Reader` (`bufio.NewReader`, `io.LimitedReader`). -/
+theorem connReadOk_readerOk (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) :
+    connReadOk ii Rd ⊢ io.readerOk ii (fun _ m => 0 < m) Rd (fun _ e => netErrOk e) := by
+  unfold connReadOk io.readerOk
+  iintro #H !> %R %p %xs !> %Φ HP HΦ
+  iapply H $$ %R %p %xs HP
+  iintro !> %n %err ⟨%ys, %hn, Hp, HR, HE⟩
+  iapply HΦ
+  iexists ys
+  iframe Hp HR
+  isplitr
+  · ipureintro; exact hn
+  unfold io.errAt
+  icases HE with (%he | ⟨-, #He⟩)
+  · isplit
+    · ileft; ipureintro; exact he.1
+    · ipureintro; rw [he.1]; exact io.ptrTyped_nil
+  · isplit
+    · iright; imodintro; iexact He
+    · iapply netErrOk_ptrTyped $$ He
+
+end defs
+
+end EtcdGrove
+end Perennial

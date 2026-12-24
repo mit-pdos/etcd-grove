@@ -3,10 +3,15 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.go_etcd_io.etcd.client.pkg.v3.transport
+public import Perennial.GeneratedProof.context
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_uber_org.zap
+public import Net.GeneratedProof.net
 public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.client.pkg.v3.transport
 
@@ -30,12 +35,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance keepaliveListener_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener where
+  typedPointstoDef l v dq := iprop(
+    "Listener" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener go!"Listener" l) v.Listener' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance keepaliveListener_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance keepaliveListener_access_load_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keepaliveListener_access_store_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener) (Listener' : _root_.Perennial.net.Listener) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener go!"Listener" l) v.Listener' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener go!"Listener" l) Listener' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Listener' := Listener' } : go_etcd_io.etcd.client.pkg.v3.transport.keepaliveListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end keepaliveListener
@@ -49,12 +75,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance keepAliveConn_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn where
+  typedPointstoDef l v dq := iprop(
+    "TCPConn" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn go!"TCPConn" l) v.TCPConn' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance keepAliveConn_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance keepAliveConn_access_load_TCPConn (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn go!"TCPConn" l) v.TCPConn' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn go!"TCPConn" l) v.TCPConn' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keepAliveConn_access_store_TCPConn (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn) (TCPConn' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn go!"TCPConn" l) v.TCPConn' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn go!"TCPConn" l) TCPConn' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TCPConn' := TCPConn' } : go_etcd_io.etcd.client.pkg.v3.transport.keepAliveConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end keepAliveConn
@@ -68,12 +115,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance tlsKeepaliveListener_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener where
+  typedPointstoDef l v dq := iprop(
+    "Listener" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"Listener" l) v.Listener' dq ∗
+    "config" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"config" l) v.config' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance tlsKeepaliveListener_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance tlsKeepaliveListener_access_load_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsKeepaliveListener_access_store_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener) (Listener' : _root_.Perennial.net.Listener) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"Listener" l) v.Listener' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"Listener" l) Listener' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Listener' := Listener' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsKeepaliveListener_access_load_config (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"config" l) v.config' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"config" l) v.config' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsKeepaliveListener_access_store_config (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener) (config' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"config" l) v.config' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener go!"config" l) config' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with config' := config' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsKeepaliveListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end tlsKeepaliveListener
@@ -87,12 +172,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance limitListener_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListener :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListener where
+  typedPointstoDef l v dq := iprop(
+    "Listener" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"Listener" l) v.Listener' dq ∗
+    "sem" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"sem" l) v.sem' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance limitListener_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListener go_etcd_io.etcd.client.pkg.v3.transport.limitListener.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListener go_etcd_io.etcd.client.pkg.v3.transport.limitListener.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance limitListener_access_load_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListener_access_store_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListener) (Listener' : _root_.Perennial.net.Listener) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"Listener" l) v.Listener' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"Listener" l) Listener' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Listener' := Listener' } : go_etcd_io.etcd.client.pkg.v3.transport.limitListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListener_access_load_sem (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"sem" l) v.sem' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"sem" l) v.sem' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListener_access_store_sem (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListener) (sem' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"sem" l) v.sem' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListener go!"sem" l) sem' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sem' := sem' } : go_etcd_io.etcd.client.pkg.v3.transport.limitListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end limitListener
@@ -106,12 +229,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance limitListenerConn_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn where
+  typedPointstoDef l v dq := iprop(
+    "Conn" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"Conn" l) v.Conn' dq ∗
+    "releaseOnce" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"releaseOnce" l) v.releaseOnce' dq ∗
+    "release" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"release" l) v.release' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance limitListenerConn_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance limitListenerConn_access_load_Conn (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"Conn" l) v.Conn' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"Conn" l) v.Conn' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListenerConn_access_store_Conn (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (Conn' : _root_.Perennial.net.Conn) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"Conn" l) v.Conn' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"Conn" l) Conn' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Conn' := Conn' } : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListenerConn_access_load_releaseOnce (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"releaseOnce" l) v.releaseOnce' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"releaseOnce" l) v.releaseOnce' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListenerConn_access_store_releaseOnce (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (releaseOnce' : _root_.Perennial.sync.Once) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"releaseOnce" l) v.releaseOnce' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"releaseOnce" l) releaseOnce' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with releaseOnce' := releaseOnce' } : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListenerConn_access_load_release (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"release" l) v.release' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"release" l) v.release' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance limitListenerConn_access_store_release (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (release' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"release" l) v.release' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn go!"release" l) release' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with release' := release' } : go_etcd_io.etcd.client.pkg.v3.transport.limitListenerConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end limitListenerConn
@@ -539,12 +717,135 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance ListenerOptions_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions where
+  typedPointstoDef l v dq := iprop(
+    "Listener" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"Listener" l) v.Listener' dq ∗
+    "ListenConfig" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"ListenConfig" l) v.ListenConfig' dq ∗
+    "socketOpts" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"socketOpts" l) v.socketOpts' dq ∗
+    "tlsInfo" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"tlsInfo" l) v.tlsInfo' dq ∗
+    "skipTLSInfoCheck" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"skipTLSInfoCheck" l) v.skipTLSInfoCheck' dq ∗
+    "writeTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"writeTimeout" l) v.writeTimeout' dq ∗
+    "readTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"readTimeout" l) v.readTimeout' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance ListenerOptions_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ListenerOptions_access_load_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"Listener" l) v.Listener' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"Listener" l) v.Listener' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_store_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (Listener' : _root_.Perennial.net.Listener) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"Listener" l) v.Listener' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"Listener" l) Listener' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Listener' := Listener' } : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_load_ListenConfig (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"ListenConfig" l) v.ListenConfig' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"ListenConfig" l) v.ListenConfig' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_store_ListenConfig (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (ListenConfig' : _root_.Perennial.net.ListenConfig) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"ListenConfig" l) v.ListenConfig' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"ListenConfig" l) ListenConfig' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ListenConfig' := ListenConfig' } : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_load_socketOpts (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"socketOpts" l) v.socketOpts' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"socketOpts" l) v.socketOpts' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_store_socketOpts (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (socketOpts' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"socketOpts" l) v.socketOpts' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"socketOpts" l) socketOpts' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with socketOpts' := socketOpts' } : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_load_tlsInfo (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"tlsInfo" l) v.tlsInfo' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"tlsInfo" l) v.tlsInfo' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_store_tlsInfo (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (tlsInfo' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"tlsInfo" l) v.tlsInfo' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"tlsInfo" l) tlsInfo' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tlsInfo' := tlsInfo' } : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_load_skipTLSInfoCheck (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"skipTLSInfoCheck" l) v.skipTLSInfoCheck' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"skipTLSInfoCheck" l) v.skipTLSInfoCheck' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_store_skipTLSInfoCheck (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (skipTLSInfoCheck' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"skipTLSInfoCheck" l) v.skipTLSInfoCheck' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"skipTLSInfoCheck" l) skipTLSInfoCheck' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with skipTLSInfoCheck' := skipTLSInfoCheck' } : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_load_writeTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"writeTimeout" l) v.writeTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"writeTimeout" l) v.writeTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_store_writeTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (writeTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"writeTimeout" l) v.writeTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"writeTimeout" l) writeTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writeTimeout' := writeTimeout' } : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_load_readTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"readTimeout" l) v.readTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"readTimeout" l) v.readTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ListenerOptions_access_store_readTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (readTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"readTimeout" l) v.readTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions go!"readTimeout" l) readTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readTimeout' := readTimeout' } : go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end ListenerOptions
@@ -558,34 +859,121 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance tlsListener_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsListener :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsListener where
+  typedPointstoDef l v dq := iprop(
+    "Listener" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"Listener" l) v.Listener' dq ∗
+    "connc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"connc" l) v.connc' dq ∗
+    "donec" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"donec" l) v.donec' dq ∗
+    "err" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"err" l) v.err' dq ∗
+    "handshakeFailure" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"handshakeFailure" l) v.handshakeFailure' dq ∗
+    "check" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"check" l) v.check' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance tlsListener_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go_etcd_io.etcd.client.pkg.v3.transport.tlsListener.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go_etcd_io.etcd.client.pkg.v3.transport.tlsListener.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance tlsListener_access_load_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_store_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (Listener' : _root_.Perennial.net.Listener) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"Listener" l) v.Listener' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"Listener" l) Listener' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Listener' := Listener' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_load_connc (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"connc" l) v.connc' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"connc" l) v.connc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_store_connc (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (connc' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"connc" l) v.connc' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"connc" l) connc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with connc' := connc' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_load_donec (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"donec" l) v.donec' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"donec" l) v.donec' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_store_donec (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (donec' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"donec" l) v.donec' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"donec" l) donec' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with donec' := donec' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_load_err (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"err" l) v.err' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"err" l) v.err' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_store_err (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (err' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"err" l) v.err' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"err" l) err' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with err' := err' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_load_handshakeFailure (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"handshakeFailure" l) v.handshakeFailure' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"handshakeFailure" l) v.handshakeFailure' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_store_handshakeFailure (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (handshakeFailure' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"handshakeFailure" l) v.handshakeFailure' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"handshakeFailure" l) handshakeFailure' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with handshakeFailure' := handshakeFailure' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_load_check (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"check" l) v.check' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"check" l) v.check' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tlsListener_access_store_check (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (check' : go_etcd_io.etcd.client.pkg.v3.transport.tlsCheckFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"check" l) v.check' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.tlsListener go!"check" l) check' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with check' := check' } : go_etcd_io.etcd.client.pkg.v3.transport.tlsListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end tlsListener
-
-namespace tlsCheckFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
-
-noncomputable instance tlsCheckFunc_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsCheckFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance tlsCheckFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.tlsCheckFunc go_etcd_io.etcd.client.pkg.v3.transport.tlsCheckFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end tlsCheckFunc
 
 namespace Controls
 section def_
@@ -672,12 +1060,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance timeoutConn_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn where
+  typedPointstoDef l v dq := iprop(
+    "Conn" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"Conn" l) v.Conn' dq ∗
+    "writeTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"writeTimeout" l) v.writeTimeout' dq ∗
+    "readTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) v.readTimeout' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance timeoutConn_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance timeoutConn_access_load_Conn (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"Conn" l) v.Conn' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"Conn" l) v.Conn' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_store_Conn (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (Conn' : _root_.Perennial.net.Conn) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"Conn" l) v.Conn' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"Conn" l) Conn' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Conn' := Conn' } : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_load_writeTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"writeTimeout" l) v.writeTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"writeTimeout" l) v.writeTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_store_writeTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (writeTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"writeTimeout" l) v.writeTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"writeTimeout" l) writeTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writeTimeout' := writeTimeout' } : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_load_readTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) v.readTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) v.readTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance timeoutConn_access_store_readTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (readTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) v.readTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn go!"readTimeout" l) readTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readTimeout' := readTimeout' } : go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end timeoutConn
@@ -691,12 +1134,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance rwTimeoutDialer_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer where
+  typedPointstoDef l v dq := iprop(
+    "wtimeoutd" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"wtimeoutd" l) v.wtimeoutd' dq ∗
+    "rdtimeoutd" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"rdtimeoutd" l) v.rdtimeoutd' dq ∗
+    "Dialer" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"Dialer" l) v.Dialer' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance rwTimeoutDialer_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance rwTimeoutDialer_access_load_wtimeoutd (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"wtimeoutd" l) v.wtimeoutd' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"wtimeoutd" l) v.wtimeoutd' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutDialer_access_store_wtimeoutd (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (wtimeoutd' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"wtimeoutd" l) v.wtimeoutd' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"wtimeoutd" l) wtimeoutd' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wtimeoutd' := wtimeoutd' } : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutDialer_access_load_rdtimeoutd (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"rdtimeoutd" l) v.rdtimeoutd' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"rdtimeoutd" l) v.rdtimeoutd' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutDialer_access_store_rdtimeoutd (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (rdtimeoutd' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"rdtimeoutd" l) v.rdtimeoutd' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"rdtimeoutd" l) rdtimeoutd' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with rdtimeoutd' := rdtimeoutd' } : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutDialer_access_load_Dialer (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"Dialer" l) v.Dialer' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"Dialer" l) v.Dialer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutDialer_access_store_Dialer (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (Dialer' : _root_.Perennial.net.Dialer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"Dialer" l) v.Dialer' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go!"Dialer" l) Dialer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Dialer' := Dialer' } : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end rwTimeoutDialer
@@ -710,12 +1208,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance rwTimeoutListener_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener where
+  typedPointstoDef l v dq := iprop(
+    "Listener" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"Listener" l) v.Listener' dq ∗
+    "writeTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"writeTimeout" l) v.writeTimeout' dq ∗
+    "readTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"readTimeout" l) v.readTimeout' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance rwTimeoutListener_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance rwTimeoutListener_access_load_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutListener_access_store_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (Listener' : _root_.Perennial.net.Listener) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"Listener" l) v.Listener' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"Listener" l) Listener' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Listener' := Listener' } : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutListener_access_load_writeTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"writeTimeout" l) v.writeTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"writeTimeout" l) v.writeTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutListener_access_store_writeTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (writeTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"writeTimeout" l) v.writeTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"writeTimeout" l) writeTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writeTimeout' := writeTimeout' } : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutListener_access_load_readTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"readTimeout" l) v.readTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"readTimeout" l) v.readTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance rwTimeoutListener_access_store_readTimeout (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (readTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"readTimeout" l) v.readTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener go!"readTimeout" l) readTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readTimeout' := readTimeout' } : go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end rwTimeoutListener
@@ -748,12 +1301,33 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 
 noncomputable instance unixListener_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.unixListener :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.unixListener where
+  typedPointstoDef l v dq := iprop(
+    "Listener" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.unixListener go!"Listener" l) v.Listener' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance unixListener_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.unixListener go_etcd_io.etcd.client.pkg.v3.transport.unixListener.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.unixListener go_etcd_io.etcd.client.pkg.v3.transport.unixListener.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance unixListener_access_load_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.unixListener) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.unixListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.unixListener go!"Listener" l) v.Listener' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance unixListener_access_store_Listener (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.unixListener) (Listener' : _root_.Perennial.net.Listener) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.unixListener go!"Listener" l) v.Listener' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.unixListener go!"Listener" l) Listener' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Listener' := Listener' } : go_etcd_io.etcd.client.pkg.v3.transport.unixListener) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end unixListener

@@ -46035,6 +46035,37 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
 
+## The contract of a `net.Listener` value and its connections (2026-12-24, real start-up, `p2-su-lis`)
+
+**Context.** `embed` serves on wrapped listeners (cmux over a timeout listener over a keep-alive listener over the
+`*net.TCPListener`). The http and grpc servers' trusted `Serve` specs do not cover such a value, and a spec cannot name
+every wrapper.
+
+**Decision.** `Proof/net/ListenerOk.lean`: `lisServe l C`, the exclusive right to serve the listener value `l`, whose
+`Accept` gives connections meeting `C`; `netAccepted la P Q`, the `C` of a network listener; `connOk`, the methods of
+one connection. No premise names a type: an optional method is absent, or behaves as stated (`connOptOk`).
+* The reader's state `Rd` is an index of `connOk` with a law (what was read was sent by the protocol), not the
+  extension's own token, so a wrapper that has read ahead keeps the bytes in its own `Rd`.
+* `Read` returns bytes and `nil`, or no byte and an error. That is what the net extension gives, and what a replaying
+  reader needs.
+* Closing is persistent (`lisClosable`), apart from the right to serve, so any thread may close a listener that is
+  being served (as #102's `Serve` change needs).
+* `lisServe` is sealed, as `netListenerServe` is and for its reason (`Proof/net/ListenerServe.lean`): a server is claimed
+  safe only if no other thread accepts, and whoever sees the body can keep a way to accept. The TCP listener's `Accept`
+  takes an exclusive token. The files that build it (`etc/import-all.txt`): the TCP law and the wrappers' constructors.
+  Both rights start from the same `netListenerOpen` (`netListenerOpen_share`, `netListenerOpen_lisServe`); there is no
+  law from `netListenerServe` to `lisServe` yet.
+* The keep-alive listener needs its inner connections to be `*net.TCPConn`s (`tcpAccepted`), since it asserts the type.
+  Every other wrapper takes any `C` of the form `netAccepted`.
+
+**Proved.** The `*net.TCPListener` meets it (`netListenerOpenOn_lisServe`), and so do the keep-alive, limited and timeout
+listeners of `client/pkg/v3/transport` over a listener that does (`etc/gen-link.py --transport`).
+**Open.** `newListener.spec` covers no timeout and no socket option; the peer port's timeout goes through
+`(*net.ListenConfig).Listen`, which the net model does not have. cmux is translated and its initializer proved; its
+functions are not. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needs `bufio`'s `Reader.ReadLine` and
+`http.ParseHTTPVersion` with bodies (`Code/bufio.toml`, `Code/net/http.toml`, with `strings` and `strconv` imported):
+left names only, since translating them changes the meaning of 40 axiom rows (generated `Assumptions` classes).
+
 ## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
 
 **The adapter's state** (`client.kmInv`) now also holds `KMStateOk σ`: the state is `kvStateOf` of its log and leases, and
