@@ -42,6 +42,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Wat
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KubeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkLinked
@@ -96,7 +97,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints
       (MainReady.wp_proof wp_NodeCount
         (fun {π ρ} => MainReady.wp_proofKv _ wp_NodeCount (wp_RunKVNs (π := π) (ρ := ρ)))
-        wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunMirror wp_RunNaming wp_RunSTM wp_RunPutGet wp_RunDurable
+        wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunMirror wp_RunKube wp_RunNaming wp_RunSTM wp_RunPutGet wp_RunDurable
         wp_RunLeaseRead (wp_RunLeaseCatchup (by
           intro γl γk req Φ
           unfold etcdLeaseGrantSpecLiveV
