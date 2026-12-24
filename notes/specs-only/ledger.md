@@ -67550,3 +67550,13 @@ The scope remains a single auth-off voter with a fresh private workspace,
 a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
+
+### 2026-12-24, #102 item 14, the leasing cache (A, B)
+
+- **Specs**: `leasingKV.Get.spec`, `txnLeasing.commitToCache.spec` and the specs between them (`Spec/go_etcd_io/etcd/client/v3/leasing/`).
+- **Defect**: `getCached` allowed the value of any entry ever in the cache; `commitToCache` promised nothing of the cache. A caller could
+  not learn that its own write is what its next cached `Get` returns.
+- **Evidence**: the requirement of the leasing workload (a `Get` after the owner's transaction, checked against etcd) was not provable.
+- **Change**: a token per key in the pre and post of each function (`leasingToks`), the step of each key's entry in the post
+  (`ToksWrote`, `ToksDeleted`), and the laws of `InvLeaseExact.lean`. `notes/decisions.md`, "Leasing: a token per key".
+- **Decision**: made; untrusted specs, no axiom changes.

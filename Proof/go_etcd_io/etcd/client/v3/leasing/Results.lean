@@ -29,6 +29,11 @@ results of units 3 and 4 had taken as hypotheses).
   holder's lease); under the protocol premise, while the lease key keeps its incarnation and the
   holder commits nothing, that record is etcd's (if the entry's cached key-value is still its
   acquisition's: this client's own writes change it, theorem 3).
+* **A cached entry is exact while its lease record lives** (`leasing_entryExact_stable`,
+  `leasing_tokExact_commit`, `leasing_getCached_exact`, `leasing_tokExact_get`): the holder of a
+  key's token (`leasingToks`, given by `NewKV` for the keys the caller names) knows its cached entry;
+  its gets return it, and its own transactions keep it exact (what the history must satisfy:
+  `leaseQuiet`, per key).
 * **Theorem 2, uncached operations** (`leasing_get`'s other cases, `leasing_put`,
   `leasing_delete`, `leasing_Txn_Commit`): what the client's contracts promise, linearizable
   (`lo ≤ r`).
@@ -187,6 +192,44 @@ theorem leasing_cached_get_stable (pfx key : GoString) (h : LeasingHist) (e : Le
           ∀ lb, kvOf sb (pfx ++ key) = some lb → lb.createRev = lv.createRev → kvOf sb key = e.acq⌝ :=
   cached_get_stable pfx key h e b sb hk hrev hw
 
+/-- **An exact entry is etcd's record while its lease record lives** (`InvLeaseExact.lean`). -/
+theorem leasing_entryExact_stable (pfx k : GoString) (w : LeaseVal) (n : w64) (sn : List EtcdKv)
+    (hn : sint.Z w.hm.revision ≤ sint.Z n) :
+    entryExact (GF := GF) pfx k w ∗ leaseQuiet pfx k w.hm.revision n ∗ etcdState n [] sn ⊢
+      ⌜∀ ln, kvOf sn (pfx ++ k) = some ln → sint.Z ln.createRev ≤ sint.Z w.hm.revision →
+        kvOf sn k = w.kv⌝ :=
+  entryExact_stable pfx k w n sn hn
+
+/-- **The owner's transaction keeps its entry exact** (`InvLeaseExact.lean`). -/
+theorem leasing_tokExact_commit (pfx k : GoString) (v v' : Option LeaseVal) (hm : HdrM) (r : w64)
+    (s : List EtcdKv) (os : List OpFull) (tops : List TxnOp)
+    (hr : hm.revision = r) (hr0 : 0 < sint.Z r) (hwf : EtcdStateWf [] s)
+    (hops : os.mapM txnOpOf = some tops) (ht : tokOps hm k os v v')
+    (hg : ∀ o ∈ os, opNames k o → keyGuarded pfx k v s)
+    (htr : ∀ w, v = some w → Tracked k w os)
+    (hlk : ∀ o ∈ os, opTouches (pfx ++ k) o → o.t ≠ W64 2)
+    (hh : ∀ w, v = some w → sint.Z w.hm.revision ≤ sint.Z r ∧
+      (txnWrote (runOps r s tops).2 = true → sint.Z w.hm.revision < sint.Z r)) :
+    tokExact (GF := GF) pfx k v ∗
+      txnStates [] r s (runOps r s tops).1 (txnWrote (runOps r s tops).2) ∗
+      (∀ w, ⌜v = some w⌝ -∗ leaseQuiet pfx k w.hm.revision (r - W64 1)) ⊢ tokExact pfx k v' :=
+  tokExact_commit pfx k v v' hm r s os tops hr hr0 hwf hops ht hg htr hlk hh
+
+/-- **A cached get returns the entry the caller's last step left**, exact (`InvLeaseExact.lean`). -/
+theorem leasing_getCached_exact (γ : LeasingNames) (pfx key : GoString) (v : Option LeaseVal)
+    (o : OpFull) (ret : Loc) (hk : key ∈ γ.keys) :
+    tokExact (GF := GF) pfx key v ∗ getCached γ pfx key v o ret ⊢
+      ∃ (w : LeaseVal) (more : Bool) (count : w64), ⌜v = some w⌝ ∗ entryExact pfx key w ∗
+        freshGetResp ret w.hm more count (w.get o) :=
+  getCached_exact γ pfx key v o ret hk
+
+/-- **`Get` keeps the token's entry exact**, or gives it a fresh exact one (`InvLeaseExact.lean`). -/
+theorem leasing_tokExact_get (γ : LeasingNames) (pfx : GoString) (lo : w64)
+    (v v' : Option LeaseVal) (o : OpFull) (ret : Loc) (err : GoInterface) :
+    tokExact (GF := GF) pfx o.key v ∗ getOutcome γ pfx lo v v' o ret err ⊢
+      tokExact pfx o.key v' ∗ getOutcome γ pfx lo v v' o ret err :=
+  tokExact_get γ pfx lo v v' o ret err
+
 /-- The cached get's answer of an entry whose cached key-value is its acquisition's. -/
 theorem leasing_getResult_acq (o : OpFull) (e : LeaseEntry) (h : e.kv = e.acq) :
     getResult o e = if getEmpty o.base e.kvs then none
@@ -282,6 +325,10 @@ end Perennial
 #print axioms Perennial.EtcdGrove.leasing.leasing_monitorLease
 #print axioms Perennial.EtcdGrove.leasing.leasing_monitorSession
 #print axioms Perennial.EtcdGrove.leasing.leasing_cached_get_stable
+#print axioms Perennial.EtcdGrove.leasing.leasing_entryExact_stable
+#print axioms Perennial.EtcdGrove.leasing.leasing_tokExact_commit
+#print axioms Perennial.EtcdGrove.leasing.leasing_getCached_exact
+#print axioms Perennial.EtcdGrove.leasing.leasing_tokExact_get
 #print axioms Perennial.EtcdGrove.leasing.leasing_getResult_acq
 #print axioms Perennial.EtcdGrove.leasing.leasing_update_tracks_put
 #print axioms Perennial.EtcdGrove.leasing.leasing_update_ignoreValue

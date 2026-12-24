@@ -46034,3 +46034,21 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 **Landed with package E** (`d4-s102-bland/2026-12-22`, the packages of #102 item 6 that need no change of etcd). Both changed the
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
+
+## Leasing: a token per key
+
+2026-12-24, `zp3-leaseAB/2026-12-24` (#102 item 14, steps A and B). The leasing KV's specs said what its cache *may* hold:
+`getCached` allowed any entry ever in the cache, and `commitToCache` said nothing of the cache. Now a caller owns the keys it uses.
+
+* **`leasingToks γ K F`** owns the tracked keys satisfying `K`; `F k` is the value of `k`'s cached entry (`LeaseVal`), or `none`. The
+  tracked keys are the `ks` that the caller gives `NewKV`; a key outside them needs no token and gets no promise, so `ks = []` is the old specs.
+  Every function that may change the entry of a tracked key takes its token and returns it at the new value. The monitors evict without
+  it, so the token says "if the key has an entry, it is this one" (`KeyOk`), and a function may return `none`.
+* **`entryExact`** speaks of the entry's own header revision, and only if the lease record is in etcd there. Rejected: exact "now", or
+  exact while the session lives. Both are false: `issues/leasing-expired-session-stale-get`, `leasing-stale-entry-after-reset`,
+  `leasing-rescind-after-reacquire` leave an entry whose record is gone.
+* **`leaseQuiet pfx k a b`** (no change of `k` in `(a, b]` while its lease record was there) is what the laws ask of the history, in place of
+  `LeasingProtocol`. That premise gives etcd's state at every later revision, and one writer per revision, so no deployment provides
+  it (step D's finding). `leaseQuiet_of_protocol` gives the new one from the old. The old theorems stay.
+* **`Tracked`** excludes the puts whose record `Update` gets wrong (`issues/leasing-update-stale`), and is a premise of the law, not of `Commit`.
+* **Not strengthened**: `eval`. A transaction answered from the cache says what it read of some state of the cache, not of the caller's tokens.
