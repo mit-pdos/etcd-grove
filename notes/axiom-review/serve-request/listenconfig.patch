@@ -1,0 +1,719 @@
+diff --git a/KvRaft/Code/net.lean b/KvRaft/Code/net.lean
+index 1e54b1e63ef..eba553f6f8b 100644
+--- a/KvRaft/Code/net.lean
++++ b/KvRaft/Code/net.lean
+@@ -1559,7 +1559,7 @@ noncomputable def errnoCode [GooseExts] [GoGlobalContext] : GoString :=
+     D16); the connection's addresses arbitrary (D18); an error is Go's `&OpError{Op: "dial", Net:
+     network, Addr: <the resolved address>}` (dialSingle), as Listen's.
+ 
+-    go: model.go:223:6 -/
++    go: model.go:237:6 -/
+ noncomputable def Dial.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "network"
+   (Lam "address"
+@@ -1629,7 +1629,7 @@ noncomputable def Dial.impl [GooseExts] [GoGlobalContext] : val :=
+     or poll.ErrDeadlineExceeded (netFD.connect's wait under the dial's deadline). The timeout's value
+     is not modelled (any timeout may expire, as D5's deadlines).
+ 
+-    go: model.go:239:6 -/
++    go: model.go:253:6 -/
+ noncomputable def DialTimeout.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "network"
+   (Lam "address"
+@@ -1709,6 +1709,50 @@ noncomputable def DialTimeout.impl [GooseExts] [GoGlobalContext] : val :=
+   (Val #()))))))))
+   (Pair (App (Val (GoInstruction (GoLoad Conn.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+ 
++/-- MODEL: ListenConfig.Listen (dial.go) of a configuration with no Control function: Listen's model, of
++    which Go's body is this method on the zero ListenConfig. The other fields change nothing the model
++    says: KeepAlive and KeepAliveConfig are options set on the accepted connections (D24), mptcpStatus
++    chooses the socket's protocol, and the listener is a *TCPListener either way. A Control function would run
++    between socket(2) and bind(2): not modelled (stuck). The context is read only to look a host name up
++    (lookupIPAddr returns before it for an IP literal), and the extension's Listen has no step but at an
++    address of a literal or empty host. A nil lc panics; Go returns a bad address's error first.
++
++    go: model.go:226:25 -/
++noncomputable def ListenConfig.Listen.impl [GooseExts] [GoGlobalContext] : val :=
++  (LamV "lc"
++  (Lam "ctx"
++  (Lam "network"
++  (Lam "address"
++  (Let "$res0" (App (Val (GoInstruction (GoAlloc Listener.ty))) (App (Val (GoInstruction (GoZeroVal Listener.ty))) (Val #())))
++  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
++  (Seq (App (Val exceptionDo)
++  (Let "lc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenConfig.ty)))) (Var "lc"))
++  (Let "address" (App (Val (GoInstruction (GoAlloc go.string))) (Var "address"))
++  (Let "network" (App (Val (GoInstruction (GoAlloc go.string))) (Var "network"))
++  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "network"))
++  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "address"))
++  (App (App (App (Val (GoInstruction (FuncResolve Listen []))) (Val #())) (Var "$a0")) (Var "$a1"))))
++  (Let "$ret0" (Fst (Var "__p"))
++  (Let "$ret1" (Snd (Var "__p"))
++  (Let "$r0" (Var "$ret0")
++  (Let "$r1" (Var "$ret1")
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (App (Val doReturn)
++  (Val #()))))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
++  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))))) (App (Val (GoInstruction (StructFieldRef ListenConfig.ty go!"Control"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenConfig.ty)))) (Var "lc")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))))) (Val UntypedNil))))))
++  (App (Val doExecute)
++  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
++  (App (Val doExecute)
++  (Val #())))))))))
++  (Pair (App (Val (GoInstruction (GoLoad Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
++
+ /-- MODEL: Listen (dial.go: ListenConfig.Listen with the zero ListenConfig: the address resolved,
+     socket(2), setsockopt, bind(2), listen(2)): for "tcp" and "tcp4" (D23; any other network is not
+     modelled: stuck), the extension's Listen of the address (D6); the listener's address arbitrary
+@@ -3517,7 +3561,7 @@ noncomputable def TCPAddr.Network.impl [GooseExts] [GoGlobalContext] : val :=
+     IP.String formats through net/netip, which nothing translates): an arbitrary string. Go's
+     String always returns (a nil receiver gives "<nil>"), with no other effect.
+ 
+-    go: model.go:261:19 -/
++    go: model.go:275:19 -/
+ noncomputable def TCPAddr.String.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "a"
+   (Lam BAnon
+@@ -4165,7 +4209,7 @@ noncomputable def UDPAddr.Network.impl [GooseExts] [GoGlobalContext] : val :=
+     through net/netip's formatting, which nothing translates): an arbitrary string, as
+     TCPAddr.String's (ListenUDP computes it for its sysListener, whose listenUDP does not read it).
+ 
+-    go: model.go:326:19 -/
++    go: model.go:340:19 -/
+ noncomputable def UDPAddr.String.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "a"
+   (Lam BAnon
+@@ -4511,7 +4555,7 @@ noncomputable def ListenUDP.impl [GooseExts] [GoGlobalContext] : val :=
+     error is the system call's (U9: `*os.SyscallError` "recvfrom", any nonzero Errno; closed and
+     timeout cannot occur, U12), with a nil address, as Go's. A model UDP socket is AF_INET.
+ 
+-    go: model.go:296:19 -/
++    go: model.go:310:19 -/
+ noncomputable def UDPConn.readFrom.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "c"
+   (Lam "b"
+@@ -4590,7 +4634,7 @@ noncomputable def UDPConn.readFrom.impl [GooseExts] [GoGlobalContext] : val :=
+     for Go's AddrError on a non-IPv4 IP), (len(b), nil) on success (a datagram is sent whole); an
+     error is the system call's (U9).
+ 
+-    go: model.go:312:19 -/
++    go: model.go:326:19 -/
+ noncomputable def UDPConn.writeTo.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "c"
+   (Lam "b"
+@@ -4655,7 +4699,7 @@ noncomputable def UDPConn.writeTo.impl [GooseExts] [GoGlobalContext] : val :=
+     listenDatagram returns fd.init()'s error unwrapped (sock_posix.go), the epoll registration's
+     ENOMEM/ENOSPC. The ListenConfig's Control hook is not called (ListenUDP's is the zero one).
+ 
+-    go: model.go:275:24 -/
++    go: model.go:289:24 -/
+ noncomputable def sysListener.listenUDP.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "sl"
+   (Lam "ctx"
+@@ -4735,7 +4779,7 @@ noncomputable def sysListener.listenUDP.impl [GooseExts] [GoGlobalContext] : val
+     extension's socket `id` (in pfd.Sysfd), on the network nw, with an arbitrary local address and
+     no remote one.
+ 
+-    go: model.go:335:6 -/
++    go: model.go:349:6 -/
+ noncomputable def udpFD.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "id"
+   (Lam "nw"
+@@ -4761,7 +4805,7 @@ noncomputable def udpFD.impl [GooseExts] [GoGlobalContext] : val :=
+     whose error listenDatagram ignores, leaving a nil address; getsockname of a bound AF_INET socket
+     on Linux fails only where a security module denies it, which the target configuration excludes).
+ 
+-    go: model.go:343:6 -/
++    go: model.go:357:6 -/
+ noncomputable def anyUDPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV BAnon
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+@@ -4781,7 +4825,7 @@ noncomputable def anyUDPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+     n arbitrary and nonzero (the UDP extension's AnyErrno, so that a program over UDP alone needs no
+     TCP extension).
+ 
+-    go: model.go:350:6 -/
++    go: model.go:364:6 -/
+ noncomputable def udpSysErr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "name"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+@@ -4800,7 +4844,7 @@ noncomputable def udpSysErr.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- netOk: the networks the model has (D23): "tcp", and "tcp4", which behaves as "tcp" on the
+     IPv4 addresses the extension accepts.
+ 
+-    go: model.go:356:6 -/
++    go: model.go:370:6 -/
+ noncomputable def netOk.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "nw"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+@@ -4818,7 +4862,7 @@ noncomputable def netOk.impl [GooseExts] [GoGlobalContext] : val :=
+     addresses la and ra (Go's newFD and setAddr; the other fields are read only by code the model
+     does not translate).
+ 
+-    go: model.go:363:6 -/
++    go: model.go:377:6 -/
+ noncomputable def modelFD.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "id"
+   (Lam "nw"
+@@ -4846,7 +4890,7 @@ noncomputable def modelFD.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- newConn: a new *TCPConn (Go's newTCPConn, as TCPListener.accept's model) for the connection
+     end `id`, with arbitrary addresses (D18).
+ 
+-    go: model.go:369:6 -/
++    go: model.go:383:6 -/
+ noncomputable def newConn.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "id"
+   (Lam "nw"
+@@ -4881,7 +4925,7 @@ noncomputable def newConn.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- anyTCPAddr: a new *TCPAddr with arbitrary fields (D18: Go's sockaddrToTCP of getsockname or
+     getpeername; never nil for a connected or bound IPv4 socket).
+ 
+-    go: model.go:377:6 -/
++    go: model.go:391:6 -/
+ noncomputable def anyTCPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV BAnon
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+@@ -4901,7 +4945,7 @@ noncomputable def anyTCPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+     *TCPAddr with a nil IP and an arbitrary port (Go's for an empty host, ":p": internetAddrList's
+     inetaddr(IPAddr{}), with "tcp" and "tcp4").
+ 
+-    go: model.go:384:6 -/
++    go: model.go:398:6 -/
+ noncomputable def anyListenAddr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV BAnon
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+@@ -4929,7 +4973,7 @@ noncomputable def anyListenAddr.impl [GooseExts] [GoGlobalContext] : val :=
+     errClosing), poll.ErrDeadlineExceeded for `timeout`, and for `sys` the system call's error as
+     wrapSyscallError wraps it, `&os.SyscallError{name, Errno(n)}` with n arbitrary and nonzero.
+ 
+-    go: model.go:394:6 -/
++    go: model.go:408:6 -/
+ noncomputable def codeKindErr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "code"
+   (Lam "name"
+@@ -4969,7 +5013,7 @@ noncomputable def codeKindErr.impl [GooseExts] [GoGlobalContext] : val :=
+ 
+ /-- codeErr: nil for success, else codeKindErr.
+ 
+-    go: model.go:405:6 -/
++    go: model.go:419:6 -/
+ noncomputable def codeErr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "code"
+   (Lam "name"
+@@ -5000,7 +5044,7 @@ noncomputable def codeErr.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- detach (gc builds only, used by the stubs' bodies): the fd of a socket Go's own code made, as
+     a plain blocking socket the stubs use, the netFD Go made closed.
+ 
+-    go: model.go:603:6 -/
++    go: model.go:625:6 -/
+ noncomputable def detach.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "fd"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+@@ -5062,7 +5106,7 @@ noncomputable def detach.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- errnoCode (gc builds only): an errno's code: EBADF `closed`, EAGAIN (a socket timeout)
+     `timeout`, any other `sys`.
+ 
+-    go: model.go:615:6 -/
++    go: model.go:637:6 -/
+ noncomputable def errnoCode.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "err"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+@@ -5671,6 +5715,7 @@ class ListenConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
+   set_mptcpStatus : ∀ (x : ListenConfig) (y : mptcpStatusListen), go.IsGoStepPureDetTagged under (StructFieldSet ListenConfig.underlying go!"mptcpStatus") (PairV #x #y) (Val #(({ x with mptcpStatus' := y } : ListenConfig)))
+   method_set : go.MethodSetIs ListenConfig.ty []
+   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ListenConfig.ty) [(go!"Listen", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Listener.ty, go.error]))), (go!"ListenPacket", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [PacketConn.ty, go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false [])))]
++  ptr_Listen_unfold : MethodUnfold (go.GoType.PointerType ListenConfig.ty) go!"Listen" ListenConfig.Listen.impl
+ 
+ attribute [instance] ListenConfig.TypeAssumptions.type_repr
+   ListenConfig.TypeAssumptions.underlying
+@@ -5684,6 +5729,7 @@ attribute [instance] ListenConfig.TypeAssumptions.type_repr
+   ListenConfig.TypeAssumptions.set_mptcpStatus
+   ListenConfig.TypeAssumptions.method_set
+   ListenConfig.TypeAssumptions.ptr_method_set
++  ListenConfig.TypeAssumptions.ptr_Listen_unfold
+ 
+ structure sysListener [GooseExts] where
+   mk ::
+@@ -5720,6 +5766,8 @@ class sysListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
+   set_address : ∀ (x : sysListener) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet sysListener.underlying go!"address") (PairV #x #y) (Val #(({ x with address' := y } : sysListener)))
+   method_set : go.MethodSetIs sysListener.ty []
+   ptr_method_set : go.MethodSetIs (go.GoType.PointerType sysListener.ty) [(go!"Listen", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Listener.ty, go.error]))), (go!"ListenPacket", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [PacketConn.ty, go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.listenIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType IPAddr.ty)] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"net.listenMPTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPListener.ty), go.error]))), (go!"net.listenMulticastUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType Interface.ty), (go.GoType.PointerType UDPAddr.ty)] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"net.listenTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPListener.ty), go.error]))), (go!"net.listenTCPProto", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), go.int] false [(go.GoType.PointerType TCPListener.ty), go.error]))), (go!"net.listenUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UDPAddr.ty)] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"net.listenUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixListener.ty), go.error]))), (go!"net.listenUnixgram", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error])))]
++  ptr_Listen_unfold : MethodUnfold (go.GoType.PointerType sysListener.ty) go!"Listen" (LamV "$r"
++(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenConfig.ty) go!"Listen"))) (App (Val (GoInstruction (StructFieldRef sysListener.ty go!"ListenConfig"))) (Var "$r"))))
+   ptr_listenUDP_unfold : MethodUnfold (go.GoType.PointerType sysListener.ty) go!"listenUDP" sysListener.listenUDP.impl
+ 
+ attribute [instance] sysListener.TypeAssumptions.type_repr
+@@ -5732,6 +5780,7 @@ attribute [instance] sysListener.TypeAssumptions.type_repr
+   sysListener.TypeAssumptions.set_address
+   sysListener.TypeAssumptions.method_set
+   sysListener.TypeAssumptions.ptr_method_set
++  sysListener.TypeAssumptions.ptr_Listen_unfold
+   sysListener.TypeAssumptions.ptr_listenUDP_unfold
+ 
+ opaque SRV.nonempty_type : NonemptyType.{0}
+diff --git a/KvRaft/Code/net.toml b/KvRaft/Code/net.toml
+index 899d9c1bfeb..e2d3f840eed 100644
+--- a/KvRaft/Code/net.toml
++++ b/KvRaft/Code/net.toml
+@@ -35,7 +35,7 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
+   "TCPListener", "TCPListener.ok", "TCPListener.Accept", "TCPListener.Close", "TCPListener.Addr",
+   # go-chord's `TCPTransport.listen` calls `AcceptTCP` (H5, notes/hub-requests.md)
+   "TCPListener.AcceptTCP",
+-  "netFD", "ListenConfig", "KeepAliveConfig", "mptcpStatusListen",
++  "netFD", "ListenConfig", "ListenConfig.Listen", "KeepAliveConfig", "mptcpStatusListen",
+   # (grpc-model M2, 2026-12-02) the type `Dialer` (not its methods: `DialContext` stays names only),
+   # which grpc's dial path builds (`(&net.Dialer{}).DialContext`, `models/grpc/model_clientconn.go`
+   # `dialAddr`), so that it is translated, not axiomatized (G0's gate, notes/grpc-model-proof-plan.md §8)
+@@ -83,7 +83,7 @@ replaces = ["netFD.Read", "netFD.Write", "netFD.Close", "netFD.closeWrite",
+   "setReadBuffer", "setWriteBuffer", "setKeepAlive", "setLinger", "setNoDelay",
+   "setKeepAliveIdle",
+   "TCPListener.accept", "TCPListener.close",
+-  "Listen", "Dial", "DialTimeout", "TCPAddr.String",
++  "Listen", "ListenConfig.Listen", "Dial", "DialTimeout", "TCPAddr.String",
+   "sysListener.listenUDP", "UDPConn.readFrom", "UDPConn.writeTo", "UDPAddr.String"]
+ 
+ # `net`'s other package variables (the DNS configuration, the error values, the address constants,
+diff --git a/Net/Code/net.lean b/Net/Code/net.lean
+index fddaa1949cb..a7c1892eeef 100644
+--- a/Net/Code/net.lean
++++ b/Net/Code/net.lean
+@@ -1559,7 +1559,7 @@ noncomputable def errnoCode [GooseExts] [GoGlobalContext] : GoString :=
+     D16); the connection's addresses arbitrary (D18); an error is Go's `&OpError{Op: "dial", Net:
+     network, Addr: <the resolved address>}` (dialSingle), as Listen's.
+ 
+-    go: model.go:223:6 -/
++    go: model.go:237:6 -/
+ noncomputable def Dial.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "network"
+   (Lam "address"
+@@ -1629,7 +1629,7 @@ noncomputable def Dial.impl [GooseExts] [GoGlobalContext] : val :=
+     or poll.ErrDeadlineExceeded (netFD.connect's wait under the dial's deadline). The timeout's value
+     is not modelled (any timeout may expire, as D5's deadlines).
+ 
+-    go: model.go:239:6 -/
++    go: model.go:253:6 -/
+ noncomputable def DialTimeout.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "network"
+   (Lam "address"
+@@ -1709,6 +1709,50 @@ noncomputable def DialTimeout.impl [GooseExts] [GoGlobalContext] : val :=
+   (Val #()))))))))
+   (Pair (App (Val (GoInstruction (GoLoad Conn.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+ 
++/-- MODEL: ListenConfig.Listen (dial.go) of a configuration with no Control function: Listen's model, of
++    which Go's body is this method on the zero ListenConfig. The other fields change nothing the model
++    says: KeepAlive and KeepAliveConfig are options set on the accepted connections (D24), mptcpStatus
++    chooses the socket's protocol, and the listener is a *TCPListener either way. A Control function would run
++    between socket(2) and bind(2): not modelled (stuck). The context is read only to look a host name up
++    (lookupIPAddr returns before it for an IP literal), and the extension's Listen has no step but at an
++    address of a literal or empty host. A nil lc panics; Go returns a bad address's error first.
++
++    go: model.go:226:25 -/
++noncomputable def ListenConfig.Listen.impl [GooseExts] [GoGlobalContext] : val :=
++  (LamV "lc"
++  (Lam "ctx"
++  (Lam "network"
++  (Lam "address"
++  (Let "$res0" (App (Val (GoInstruction (GoAlloc Listener.ty))) (App (Val (GoInstruction (GoZeroVal Listener.ty))) (Val #())))
++  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
++  (Seq (App (Val exceptionDo)
++  (Let "lc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenConfig.ty)))) (Var "lc"))
++  (Let "address" (App (Val (GoInstruction (GoAlloc go.string))) (Var "address"))
++  (Let "network" (App (Val (GoInstruction (GoAlloc go.string))) (Var "network"))
++  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "network"))
++  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "address"))
++  (App (App (App (Val (GoInstruction (FuncResolve Listen []))) (Val #())) (Var "$a0")) (Var "$a1"))))
++  (Let "$ret0" (Fst (Var "__p"))
++  (Let "$ret1" (Snd (Var "__p"))
++  (Let "$r0" (Var "$ret0")
++  (Let "$r1" (Var "$ret1")
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (App (App (Val exceptionSeq) (Lam BAnon
++  (App (Val doReturn)
++  (Val #()))))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
++  (App (Val doExecute)
++  (App (Val (GoInstruction (GoStore Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
++  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))))) (App (Val (GoInstruction (StructFieldRef ListenConfig.ty go!"Control"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenConfig.ty)))) (Var "lc")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))))) (Val UntypedNil))))))
++  (App (Val doExecute)
++  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
++  (App (Val doExecute)
++  (Val #())))))))))
++  (Pair (App (Val (GoInstruction (GoLoad Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
++
+ /-- MODEL: Listen (dial.go: ListenConfig.Listen with the zero ListenConfig: the address resolved,
+     socket(2), setsockopt, bind(2), listen(2)): for "tcp" and "tcp4" (D23; any other network is not
+     modelled: stuck), the extension's Listen of the address (D6); the listener's address arbitrary
+@@ -3517,7 +3561,7 @@ noncomputable def TCPAddr.Network.impl [GooseExts] [GoGlobalContext] : val :=
+     IP.String formats through net/netip, which nothing translates): an arbitrary string. Go's
+     String always returns (a nil receiver gives "<nil>"), with no other effect.
+ 
+-    go: model.go:261:19 -/
++    go: model.go:275:19 -/
+ noncomputable def TCPAddr.String.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "a"
+   (Lam BAnon
+@@ -4165,7 +4209,7 @@ noncomputable def UDPAddr.Network.impl [GooseExts] [GoGlobalContext] : val :=
+     through net/netip's formatting, which nothing translates): an arbitrary string, as
+     TCPAddr.String's (ListenUDP computes it for its sysListener, whose listenUDP does not read it).
+ 
+-    go: model.go:326:19 -/
++    go: model.go:340:19 -/
+ noncomputable def UDPAddr.String.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "a"
+   (Lam BAnon
+@@ -4511,7 +4555,7 @@ noncomputable def ListenUDP.impl [GooseExts] [GoGlobalContext] : val :=
+     error is the system call's (U9: `*os.SyscallError` "recvfrom", any nonzero Errno; closed and
+     timeout cannot occur, U12), with a nil address, as Go's. A model UDP socket is AF_INET.
+ 
+-    go: model.go:296:19 -/
++    go: model.go:310:19 -/
+ noncomputable def UDPConn.readFrom.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "c"
+   (Lam "b"
+@@ -4590,7 +4634,7 @@ noncomputable def UDPConn.readFrom.impl [GooseExts] [GoGlobalContext] : val :=
+     for Go's AddrError on a non-IPv4 IP), (len(b), nil) on success (a datagram is sent whole); an
+     error is the system call's (U9).
+ 
+-    go: model.go:312:19 -/
++    go: model.go:326:19 -/
+ noncomputable def UDPConn.writeTo.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "c"
+   (Lam "b"
+@@ -4655,7 +4699,7 @@ noncomputable def UDPConn.writeTo.impl [GooseExts] [GoGlobalContext] : val :=
+     listenDatagram returns fd.init()'s error unwrapped (sock_posix.go), the epoll registration's
+     ENOMEM/ENOSPC. The ListenConfig's Control hook is not called (ListenUDP's is the zero one).
+ 
+-    go: model.go:275:24 -/
++    go: model.go:289:24 -/
+ noncomputable def sysListener.listenUDP.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "sl"
+   (Lam "ctx"
+@@ -4735,7 +4779,7 @@ noncomputable def sysListener.listenUDP.impl [GooseExts] [GoGlobalContext] : val
+     extension's socket `id` (in pfd.Sysfd), on the network nw, with an arbitrary local address and
+     no remote one.
+ 
+-    go: model.go:335:6 -/
++    go: model.go:349:6 -/
+ noncomputable def udpFD.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "id"
+   (Lam "nw"
+@@ -4761,7 +4805,7 @@ noncomputable def udpFD.impl [GooseExts] [GoGlobalContext] : val :=
+     whose error listenDatagram ignores, leaving a nil address; getsockname of a bound AF_INET socket
+     on Linux fails only where a security module denies it, which the target configuration excludes).
+ 
+-    go: model.go:343:6 -/
++    go: model.go:357:6 -/
+ noncomputable def anyUDPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV BAnon
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+@@ -4781,7 +4825,7 @@ noncomputable def anyUDPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+     n arbitrary and nonzero (the UDP extension's AnyErrno, so that a program over UDP alone needs no
+     TCP extension).
+ 
+-    go: model.go:350:6 -/
++    go: model.go:364:6 -/
+ noncomputable def udpSysErr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "name"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+@@ -4800,7 +4844,7 @@ noncomputable def udpSysErr.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- netOk: the networks the model has (D23): "tcp", and "tcp4", which behaves as "tcp" on the
+     IPv4 addresses the extension accepts.
+ 
+-    go: model.go:356:6 -/
++    go: model.go:370:6 -/
+ noncomputable def netOk.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "nw"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+@@ -4818,7 +4862,7 @@ noncomputable def netOk.impl [GooseExts] [GoGlobalContext] : val :=
+     addresses la and ra (Go's newFD and setAddr; the other fields are read only by code the model
+     does not translate).
+ 
+-    go: model.go:363:6 -/
++    go: model.go:377:6 -/
+ noncomputable def modelFD.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "id"
+   (Lam "nw"
+@@ -4846,7 +4890,7 @@ noncomputable def modelFD.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- newConn: a new *TCPConn (Go's newTCPConn, as TCPListener.accept's model) for the connection
+     end `id`, with arbitrary addresses (D18).
+ 
+-    go: model.go:369:6 -/
++    go: model.go:383:6 -/
+ noncomputable def newConn.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "id"
+   (Lam "nw"
+@@ -4881,7 +4925,7 @@ noncomputable def newConn.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- anyTCPAddr: a new *TCPAddr with arbitrary fields (D18: Go's sockaddrToTCP of getsockname or
+     getpeername; never nil for a connected or bound IPv4 socket).
+ 
+-    go: model.go:377:6 -/
++    go: model.go:391:6 -/
+ noncomputable def anyTCPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV BAnon
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+@@ -4901,7 +4945,7 @@ noncomputable def anyTCPAddr.impl [GooseExts] [GoGlobalContext] : val :=
+     *TCPAddr with a nil IP and an arbitrary port (Go's for an empty host, ":p": internetAddrList's
+     inetaddr(IPAddr{}), with "tcp" and "tcp4").
+ 
+-    go: model.go:384:6 -/
++    go: model.go:398:6 -/
+ noncomputable def anyListenAddr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV BAnon
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+@@ -4929,7 +4973,7 @@ noncomputable def anyListenAddr.impl [GooseExts] [GoGlobalContext] : val :=
+     errClosing), poll.ErrDeadlineExceeded for `timeout`, and for `sys` the system call's error as
+     wrapSyscallError wraps it, `&os.SyscallError{name, Errno(n)}` with n arbitrary and nonzero.
+ 
+-    go: model.go:394:6 -/
++    go: model.go:408:6 -/
+ noncomputable def codeKindErr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "code"
+   (Lam "name"
+@@ -4969,7 +5013,7 @@ noncomputable def codeKindErr.impl [GooseExts] [GoGlobalContext] : val :=
+ 
+ /-- codeErr: nil for success, else codeKindErr.
+ 
+-    go: model.go:405:6 -/
++    go: model.go:419:6 -/
+ noncomputable def codeErr.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "code"
+   (Lam "name"
+@@ -5000,7 +5044,7 @@ noncomputable def codeErr.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- detach (gc builds only, used by the stubs' bodies): the fd of a socket Go's own code made, as
+     a plain blocking socket the stubs use, the netFD Go made closed.
+ 
+-    go: model.go:603:6 -/
++    go: model.go:625:6 -/
+ noncomputable def detach.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "fd"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+@@ -5062,7 +5106,7 @@ noncomputable def detach.impl [GooseExts] [GoGlobalContext] : val :=
+ /-- errnoCode (gc builds only): an errno's code: EBADF `closed`, EAGAIN (a socket timeout)
+     `timeout`, any other `sys`.
+ 
+-    go: model.go:615:6 -/
++    go: model.go:637:6 -/
+ noncomputable def errnoCode.impl [GooseExts] [GoGlobalContext] : val :=
+   (LamV "err"
+   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+@@ -5671,6 +5715,7 @@ class ListenConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
+   set_mptcpStatus : ∀ (x : ListenConfig) (y : mptcpStatusListen), go.IsGoStepPureDetTagged under (StructFieldSet ListenConfig.underlying go!"mptcpStatus") (PairV #x #y) (Val #(({ x with mptcpStatus' := y } : ListenConfig)))
+   method_set : go.MethodSetIs ListenConfig.ty []
+   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ListenConfig.ty) [(go!"Listen", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Listener.ty, go.error]))), (go!"ListenPacket", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [PacketConn.ty, go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false [])))]
++  ptr_Listen_unfold : MethodUnfold (go.GoType.PointerType ListenConfig.ty) go!"Listen" ListenConfig.Listen.impl
+ 
+ attribute [instance] ListenConfig.TypeAssumptions.type_repr
+   ListenConfig.TypeAssumptions.underlying
+@@ -5684,6 +5729,7 @@ attribute [instance] ListenConfig.TypeAssumptions.type_repr
+   ListenConfig.TypeAssumptions.set_mptcpStatus
+   ListenConfig.TypeAssumptions.method_set
+   ListenConfig.TypeAssumptions.ptr_method_set
++  ListenConfig.TypeAssumptions.ptr_Listen_unfold
+ 
+ structure sysListener [GooseExts] where
+   mk ::
+@@ -5720,6 +5766,8 @@ class sysListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
+   set_address : ∀ (x : sysListener) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet sysListener.underlying go!"address") (PairV #x #y) (Val #(({ x with address' := y } : sysListener)))
+   method_set : go.MethodSetIs sysListener.ty []
+   ptr_method_set : go.MethodSetIs (go.GoType.PointerType sysListener.ty) [(go!"Listen", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [Listener.ty, go.error]))), (go!"ListenPacket", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [PacketConn.ty, go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.listenIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType IPAddr.ty)] false [(go.GoType.PointerType IPConn.ty), go.error]))), (go!"net.listenMPTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPListener.ty), go.error]))), (go!"net.listenMulticastUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType Interface.ty), (go.GoType.PointerType UDPAddr.ty)] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"net.listenTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty)] false [(go.GoType.PointerType TCPListener.ty), go.error]))), (go!"net.listenTCPProto", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TCPAddr.ty), go.int] false [(go.GoType.PointerType TCPListener.ty), go.error]))), (go!"net.listenUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UDPAddr.ty)] false [(go.GoType.PointerType UDPConn.ty), go.error]))), (go!"net.listenUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixListener.ty), go.error]))), (go!"net.listenUnixgram", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType UnixAddr.ty)] false [(go.GoType.PointerType UnixConn.ty), go.error])))]
++  ptr_Listen_unfold : MethodUnfold (go.GoType.PointerType sysListener.ty) go!"Listen" (LamV "$r"
++(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenConfig.ty) go!"Listen"))) (App (Val (GoInstruction (StructFieldRef sysListener.ty go!"ListenConfig"))) (Var "$r"))))
+   ptr_listenUDP_unfold : MethodUnfold (go.GoType.PointerType sysListener.ty) go!"listenUDP" sysListener.listenUDP.impl
+ 
+ attribute [instance] sysListener.TypeAssumptions.type_repr
+@@ -5732,6 +5780,7 @@ attribute [instance] sysListener.TypeAssumptions.type_repr
+   sysListener.TypeAssumptions.set_address
+   sysListener.TypeAssumptions.method_set
+   sysListener.TypeAssumptions.ptr_method_set
++  sysListener.TypeAssumptions.ptr_Listen_unfold
+   sysListener.TypeAssumptions.ptr_listenUDP_unfold
+ 
+ opaque SRV.nonempty_type : NonemptyType.{0}
+diff --git a/Net/Code/net.toml b/Net/Code/net.toml
+index dcc00935704..41ccdb95865 100644
+--- a/Net/Code/net.toml
++++ b/Net/Code/net.toml
+@@ -34,7 +34,7 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
+   "TCPListener", "TCPListener.ok", "TCPListener.Accept", "TCPListener.Close", "TCPListener.Addr",
+   # go-chord's `TCPTransport.listen` calls `AcceptTCP` (H5, notes/hub-requests.md)
+   "TCPListener.AcceptTCP",
+-  "netFD", "ListenConfig", "KeepAliveConfig", "mptcpStatusListen",
++  "netFD", "ListenConfig", "ListenConfig.Listen", "KeepAliveConfig", "mptcpStatusListen",
+   # (grpc-model M2, 2026-12-02) the type `Dialer` (not its methods: `DialContext` stays names only),
+   # which grpc's dial path builds (`(&net.Dialer{}).DialContext`, `models/grpc/model_clientconn.go`
+   # `dialAddr`), so that it is translated, not axiomatized (G0's gate, notes/grpc-model-proof-plan.md §8)
+@@ -82,7 +82,7 @@ replaces = ["netFD.Read", "netFD.Write", "netFD.Close", "netFD.closeWrite",
+   "setReadBuffer", "setWriteBuffer", "setKeepAlive", "setLinger", "setNoDelay",
+   "setKeepAliveIdle",
+   "TCPListener.accept", "TCPListener.close",
+-  "Listen", "Dial", "DialTimeout", "TCPAddr.String",
++  "Listen", "ListenConfig.Listen", "Dial", "DialTimeout", "TCPAddr.String",
+   "sysListener.listenUDP", "UDPConn.readFrom", "UDPConn.writeTo", "UDPAddr.String"]
+ 
+ # `net`'s other package variables (the DNS configuration, the error values, the address constants,
+diff --git a/Net/Proof/net/ListenConfig__Listen.lean b/Net/Proof/net/ListenConfig__Listen.lean
+new file mode 100644
+index 00000000000..7f966e5d3eb
+--- /dev/null
++++ b/Net/Proof/net/ListenConfig__Listen.lean
+@@ -0,0 +1,53 @@
++/-
++The proof of `Net/Spec/net/ListenConfig__Listen.lean`: `net.Listen`'s spec.
++-/
++module
++
++public import Net.Spec.net.ListenConfig__Listen
++public import Net.Spec.net.Listen
++
++@[expose] public section
++
++set_option linter.iris.style.nameCheck false
++
++noncomputable section
++
++namespace Perennial
++
++open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
++
++namespace net
++
++section proof
++variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
++variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
++variable [sem : go.Semantics]
++variable [package_sem' : net.Assumptions]
++variable [go.BasicIntoValInj]
++
++theorem ListenConfig.Listen.wp_proof (hListen : _root_.Perennial.net.Listen.spec (GF := GF) (hG := hG)) :
++    ListenConfig.Listen.spec (GF := GF) (hG := hG) := by
++  intro lc v dq ctx nw hv hnw a
++  wp_start as ⟨Hlc, %Hla, Htok⟩
++  wp_auto
++  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hlc
++  iStructNamed Hlc
++  wp_auto
++  rw [hv]
++  wp_auto
++  wp_apply (hListen nw hnw a) $$ [Htok] as %li %err Hpost
++  · iframe #
++    iframe Htok
++    ipureintro; exact Hla
++  iapply HΦ
++  isplitl [Control KeepAlive KeepAliveConfig mptcpStatus]
++  · rw [← hv]
++    iapply typedPointsto_combine _ _ _ Hnn
++    simp only [TypedPointsto.typedPointstoDef]
++    iframe
++  · iexact Hpost
++
++end proof
++
++end net
++end Perennial
+diff --git a/Net/Spec/net/ListenConfig__Listen.lean b/Net/Spec/net/ListenConfig__Listen.lean
+new file mode 100644
+index 00000000000..d7c427942e9
+--- /dev/null
++++ b/Net/Spec/net/ListenConfig__Listen.lean
+@@ -0,0 +1,42 @@
++/-
++`(*net.ListenConfig).Listen(ctx, nw, a)` over the net extension: with no `Control` function, as `net.Listen(nw, a)`
++(`Net/Spec/net/Listen.lean`, whose header explains the premises), whatever the context and the other fields.
++-/
++module
++
++public import Net.Proof.net.Base
++
++@[expose] public section
++
++noncomputable section
++
++namespace Perennial
++
++open Iris Iris.BI Net
++
++namespace net
++
++section spec
++variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
++variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
++variable [sem : go.Semantics]
++variable [package_sem' : net.Assumptions]
++
++/-- See the file header. -/
++abbrev ListenConfig.Listen.spec : Prop :=
++  ∀ (lc : Loc) (v : net.ListenConfig) (dq : DFrac) (ctx : GoInterface) (nw : GoString), v.Control' = func.nil → tcpNet nw →
++    ∀ (a : GoString),
++  {{ isPkgInit (PROP := IProp GF) pkg_id.net ∗ lc ↦{dq} v ∗ ⌜listenOk a = true⌝ ∗
++      (|={⊤,∅}=> lisToks (extGlobalGS netExt (G := hG.goose_globalGS)) a ∗
++        (lisToks (extGlobalGS netExt (G := hG.goose_globalGS)) a ={∅,⊤}=∗ True)) }}
++    (App (App (App (Val (lc @!! go.GoType.PointerType ListenConfig.ty @!! go!"Listen")) (Val #ctx)) (Val #nw)) (Val #a))
++  {{ (li : GoInterface) (err : GoInterface), RET (PairV #li #err);
++      lc ↦{dq} v ∗
++      ((⌜err = interface.nil⌝ ∗ ∃ l, isListener li l ∗ netLis (extLocalGS netExt (L := hG.goose_localGS)) l a true ∗
++        netLisOn (extLocalGS netExt (L := hG.goose_localGS)) l a) ∨
++      (∃ x, netAddr x ∗ resErr (some .sys) go!"listen" interface.nil x none (fun _ => True) err)) }}
++
++end spec
++
++end net
++end Perennial
+diff --git a/models/net/model.go b/models/net/model.go
+index bdc8f3a9136..9af5f63a5b6 100644
+--- a/models/net/model.go
++++ b/models/net/model.go
+@@ -216,6 +216,20 @@ func Listen(network, address string) (Listener, error) {
+ 		Err: codeKindErr(code, extAnyString())}
+ }
+ 
++// MODEL: ListenConfig.Listen (dial.go) of a configuration with no Control function: Listen's model, of
++// which Go's body is this method on the zero ListenConfig. The other fields change nothing the model
++// says: KeepAlive and KeepAliveConfig are options set on the accepted connections (D24), mptcpStatus
++// chooses the socket's protocol, and the listener is a *TCPListener either way. A Control function would run
++// between socket(2) and bind(2): not modelled (stuck). The context is read only to look a host name up
++// (lookupIPAddr returns before it for an IP literal), and the extension's Listen has no step but at an
++// address of a literal or empty host. A nil lc panics; Go returns a bad address's error first.
++func (lc *ListenConfig) Listen(ctx context.Context, network, address string) (Listener, error) {
++	if lc.Control != nil {
++		stuck()
++	}
++	return Listen(network, address)
++}
++
+ // MODEL: Dial (dial.go: Dialer.Dial with the zero Dialer: the address resolved, socket(2),
+ // connect(2) and the handshake's wait): for "tcp" and "tcp4" (D23), the extension's Dial (D8,
+ // D16); the connection's addresses arbitrary (D18); an error is Go's `&OpError{Op: "dial", Net:
+@@ -411,13 +425,21 @@ func codeErr(code uint64, name string) error {
+ 
+ // ---- primitive stubs (trusted; Go bodies for gc builds only) ----
+ 
+-// extListen: the extension's Listen of the address (the listener's id, the result's code).
++// extListen: the extension's Listen of the address (the listener's id, the result's code). Go's
++// ListenConfig.Listen, which the model replaces, written out for "tcp" and the zero configuration (without
++// Multipath TCP).
+ func extListen(address string) (int, uint64) {
+-	l, err := (&ListenConfig{}).Listen(context.Background(), "tcp", address)
++	ctx := context.Background()
++	addrs, err := DefaultResolver.resolveAddrList(ctx, "listen", "tcp", address, nil)
++	if err != nil {
++		return 0, 3
++	}
++	sl := &sysListener{network: "tcp", address: address}
++	l, err := sl.listenTCP(ctx, addrs.first(isIPv4).(*TCPAddr))
+ 	if err != nil {
+ 		return 0, 3
+ 	}
+-	return detach(l.(*TCPListener).fd)
++	return detach(l.fd)
+ }
+ 
+ // extDial: the extension's Dial of the address (the end's id, the code).
