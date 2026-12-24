@@ -225,12 +225,47 @@ the extra table facts, run the remaining imports with their ordinary
 proofs, and restore the stronger table with the same evidence. Both
 conversions preserve the list of pending registration rights.
 
-For integration, generate the variants in `etc/gen-init.py`, reuse the
-existing package table proof for unaffected imports and pass the result
-through member startup to the server constructors. In the distributed
-crash proof, `ThmA.lean` currently discards the initializer's table.
-Use `wp_server_fresh` there and include the observation in `Rg`, the
-resources passed to the current run of MainLogger. Give it to
-`hLaws.newServer` with the package fact. This keeps it out of the
-generation slot and the crash handler. Those calls still need to be
-connected in the production proof.
+## Checking a member across crashes
+
+From the repository root on the VM, run
+
+```
+bash notes/axiom-review/probe-worker/check_member.sh
+```
+
+This builds the imports, checks the initializer and server links in
+parallel, then uses both in the general member proof from `ThmA.lean`.
+The Lean sources and outputs are in `.lake/MemberReview/`. The script
+also builds the ordinary distributed `MainDeployment`,
+`MainDeploymentLogger`, `MainLogger` and `NewServerDist` proofs with the
+registry fact as a startup resource.
+
+In the crash proof, `wp_server_fresh` obtains the fact from each process's
+own empty package state. The run passes it in `Rg` to MainLogger and
+supplies it with the package fact to `hLaws.newServer`. The scratch
+module reuses the original crash handler verbatim. The disk predicate,
+generation slot and next process's starting resources are unchanged.
+
+The result is conditional. `member_boot.py` adds the three probe contracts
+for each local execution and gives the implementation of the NewServer
+law the extra read-only evidence. The ordinary and lent start proofs use
+those contracts. The law still needs concrete proofs for first boot and
+restart. In particular, the guarded implementations in
+`FreshLawGuardedLinked.lean` and `RestartLawGuardedLinked.lean` need to
+pass the observation to the corresponding constructors alongside `Hnet`.
+
+For the comparison on `244a2f5791a`, import
+`Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA`
+in a built checkout and run
+
+```lean
+#print axioms Perennial.EtcdGrove.etcd_dist.member_crash_boot_R_any_at_input
+```
+
+The printed set falls from 92 to 91. Only
+`rafthttp.addPeerToProber.implOk` disappears. The separate responder
+assumption `probing.NewHandler.implOk` remains. The count excludes the
+method premises and the disk interface laws. This check stops at one
+member. Production integration still requires the reviewed contracts,
+the concrete laws, the generated initialization and link changes, and
+the cluster theorem checks.
