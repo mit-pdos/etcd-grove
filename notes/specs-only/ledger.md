@@ -29,6 +29,11 @@ One entry per defect, newest first, in this format:
   `newServer.lawE`, at one state of the member's disk (`.fresh`: a first start). The two old laws and `nsStepB` keep their text and are derived. The restart variants (`…Err`) take the bounds they
   use of the id and the member's URLs, and nothing of the map and the token; the statements before them keep their text.
 - **Decision.** The start-up proof's lead asks for it (statements beside the old ones). No axiom's text changes.
+- **Done.** `X04.newServer_lawE_readable` (`m1/NewServerLawReadableLinked.lean`): `newServer.lawE` at `errReadable`, at a first start and on any
+  disk image, from `transport.NewTimeoutTransport.specReadable`. Its parts: `X04.fresh_callE`, `X04.fresh_callNoMapE` (the first start with no
+  map: `bootstrap.wp_proofFreshWalkNoMapErr`, `VerifyBootstrap.specNoMapErr` and its callers' `NoMapErr` variants), `X04.restart_lawE`. The old laws'
+  proofs go through them. `bootContractRCQPreHErr` and `imgRestartPreH.lawErr` no longer have `bootCfgRO` and `restartWalkCfg` (`restartCfgOk` instead).
+  The restart law quantifies over the disk image and the configuration separately: nothing on the disk records which start code left it.
 
 ## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
 
