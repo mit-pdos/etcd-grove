@@ -5,7 +5,7 @@ function's own spec, gives it at Go's values (`bootGo`) for the raft names it co
 what an example still has to show to replace the premise by the spec: pure facts about its URLs (the
 peers, contexts, directory and id it names are Go's, `bootGo.*` at the configuration's token and
 name), and the package's initialization (`isPkgInit`, which `bootstrap.spec`'s precondition carries and
-`bootstrapContract`'s does not: callers have it persistently, `iPkgInit`).
+`bootstrapContract`'s does too since 2026-12-22, #102 item 11; the derivation uses the context's).
 
 A defs module: it takes `bootstrap.spec` as a hypothesis (the linking module passes
 `bootstrap.wp_proof`'s result) and imports no proof.
@@ -199,7 +199,7 @@ theorem bootstrapContract_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF
   iunfold bootstrapContract
   imodintro
   iintro %Lk %Ir %rd %Φ !> Hpre HΦ
-  icases Hpre with ⟨%Hpure, Hrest⟩
+  icases Hpre with ⟨-, %Hpure, Hrest⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
   iapply (hb cfg U γ N Lk Ir rd hnf hidr hune hplain hfips hiok hvs hbl hmem)
