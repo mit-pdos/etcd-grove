@@ -21,7 +21,8 @@ transaction's pending changes are named; the state is `applyChanges r s` of them
 no nested transaction (`opsFlat`); they differ otherwise (`nonissues/etcd-txn-nested-compare-
 snapshot.md`).
 
-**The premises of a run** (`OpsOk`): every get reads the transaction's state (revision `0`), with
+**The premises of a run** (`OpsOk`), of a writing transaction (a read-only one's gets may name revisions, `logRes`):
+every get reads the transaction's state (revision `0`), with
 a valid sort target and, if it sorts, a small selection
 (`sortSmall`, `sortRangeResults`' premise); every put that needs the previous key-value
 (`IgnoreValue`/`IgnoreLease`) finds it at the state it runs at, unless (`weak`) it was already
@@ -493,13 +494,12 @@ theorem txnServedLocally_false {t : TxnModel} (h : txnSerializable t = false) : 
   rw [txnServedLocally, h, Bool.and_false]
 
 /-- **The gets of a transaction are within the model** (pure; the premise of `Txn` at a reader,
-the server's read-only transaction: 2026-10-12, the request path's unit 3b): every get of either
-branch reads the transaction's revision (`0`: the model's gets in a transaction are the client's
-`txnOpOf`), and its sort target is valid (what the gRPC layer's
-`checkRangeRequest` checks). The apply thread's `Txn` has the same premises through `TxnPreA`. -/
+the server's read-only transaction: 2026-10-12, the request path's unit 3b): the sort target of every get of
+either branch is valid (what the gRPC layer's `checkRangeRequest` checks). (Until 2026-12-24 also: it reads the
+transaction's revision, `0`; now a read-only transaction's gets may name revisions, `logRes`.) The apply thread's
+`Txn` has its premises through `TxnPreA`. -/
 def txnGetsOk (t : TxnModel) : Prop :=
-  ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps →
-    o.base.rev = W64 0 ∧ validSortTarget o
+  ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → validSortTarget o
 
 theorem opIsSerGet_linearizable (op : TxnOp) : opIsSerGet op = !op.linearizable := by
   cases op <;> simp [opIsSerGet, TxnOp.linearizable]
@@ -555,6 +555,21 @@ def logRes (log : Log) (t : TxnModel) : List TxnOpResult :=
 def getsRevLe (n : Int) (ops : List TxnOp) : Prop :=
   ∀ o : OpFull, TxnOp.get o ∈ ops → sint.Z o.base.rev ≤ n
 
+/-- **Every get of `ops` reads a revision the store has** (what `checkTxn` checks, `checkRange`): at most the
+current one, `n`, and one it names not below the compaction revision `crev`. -/
+def getsRevIn (crev n : Int) (ops : List TxnOp) : Prop :=
+  ∀ o : OpFull, TxnOp.get o ∈ ops →
+    sint.Z o.base.rev ≤ n ∧ (0 < sint.Z o.base.rev → crev ≤ sint.Z o.base.rev)
+
+/-- **The results `executeTxn` leaves** for `ops`: over the read-only wrapper (`ro`) each get at its own revision
+(`H`), over a write transaction the run's (`srvOps`). -/
+def execRes (ro : Bool) (H : w64 → List EtcdKv) (s0 : List EtcdKv) (r : w64) (s : List EtcdKv)
+    (ops : List TxnOp) : List TxnOpResult :=
+  if ro then ops.map (getRes H) else (srvOps s0 r s ops).2
+
+theorem execRes_false (H : w64 → List EtcdKv) (s0 : List EtcdKv) (r : w64) (s : List EtcdKv)
+    (ops : List TxnOp) : execRes false H s0 r s ops = (srvOps s0 r s ops).2 := rfl
+
 /-- Gets run at `s` read `s`, whatever revisions they name. -/
 theorem srvOps_gets_res (s0 : List EtcdKv) (r : w64) (s : List EtcdKv) :
     ∀ ops : List TxnOp, (∀ op ∈ ops, opIsGet op = true) →
@@ -599,6 +614,17 @@ theorem runRes_congr (H H' : w64 → List EtcdKv) (r : w64) (s : List EtcdKv) (t
     | get o => simp only [getRes]; rw [h o hop]
     | _ => rfl
   · rfl
+
+/-- The gets of a run within its premises (`OpsOk`) name no revision and have valid sort targets. -/
+theorem opsOk_gets_latest (w : Bool) (s0 : List EtcdKv) (r : w64) :
+    ∀ (s : List EtcdKv) (ops : List TxnOp), OpsOk w s0 r s ops →
+      ∀ o : OpFull, TxnOp.get o ∈ ops → o.base.rev = W64 0 ∧ validSortTarget o
+  | _, [], _, _, ho => by cases ho
+  | s, op :: ops, h, o, ho => by
+    simp only [OpsOk] at h
+    rcases List.mem_cons.1 ho with rfl | ho
+    · simpa only [OpOk, GetOk] using h.1
+    · exact opsOk_gets_latest w s0 r _ ops h.2 o ho
 
 theorem logRes_latest (log : Log) (t : TxnModel)
     (h : txnReadonly t = true → getsRevLe 0 (t.branch (txnOk (stateAfter log) t))) :

@@ -314,7 +314,7 @@ theorem deleteRange_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_DeleteRange p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
+    first | exact (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl) | exact ⟨fun _ => rfl, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ
@@ -370,7 +370,7 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_Range p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩
+    first | exact (kvDepPreML_of_M _ _ _ _ _ Hpre trivial) | exact ⟨fun _ => rfl, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ
@@ -416,7 +416,7 @@ theorem txn_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqHidden r cs ts es ∗ txnReqWire r ts es ∗
-        ⌜txnAllCheck (sint.Z n) cs ts es = none → txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜txnAllCheck (sint.Z n) cs ts es = none → kvDepPreML ρ.kv.au ρ.kv.lm wl d (.txn cs ts es)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl }}
@@ -445,14 +445,14 @@ theorem txn_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
                     ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝) else
                 iprop(txnErrOk E ρ F t e ∗ txnErrDesc t (opDepQ d) err))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, #Hw, %Hin, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, #Hw, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_Txn p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n
     ctx r cs ts es) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    exact fun h => ⟨Hin h, Hpre h⟩
+    exact Hpre
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ
@@ -506,7 +506,7 @@ theorem txn_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqHidden r cs ts es ∗ txnReqWire r ts es ∗
-        ⌜txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.txn cs ts es)⌝ ∗
+        kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.txn cs ts es)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.txn cs ts es)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Txn")) (Val #ctx))
@@ -534,11 +534,11 @@ theorem txn_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
                     ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝) else
                 iprop(txnErrOk E ρ F t e ∗ txnErrDesc t (opDepQ d) err))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, #Hw, %Hin, Hdep, %Hpre, #HtokC, #Hpin, %Hwl⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrH, #Hw, Hdep, %Hpre, #HtokC, #Hpin, %Hwl⟩ HΦ
   iapply (txn_end_to_endML p s E ρ γr wl c cid mid n ctx tok r cs ts es F d na) $$ [Hc Hc0 Hdep] HΦ
   iframe #
   iframe Hc Hc0 Hdep
-  ipureintro; first | exact fun _ => kvDepPreML_of_M _ _ _ _ _ Hpre Hwl | exact ⟨Hany, fun _ => kvDepPreML_of_M _ _ _ _ _ Hpre Hwl⟩ | exact ⟨fun _ => Hin, fun _ => kvDepPreML_of_M _ _ _ _ _ Hpre Hwl⟩ | exact ⟨Hany, fun _ => Hin, fun _ => kvDepPreML_of_M _ _ _ _ _ Hpre Hwl⟩
+  ipureintro; first | exact fun _ => kvDepPreML_of_M _ _ _ _ _ Hpre Hwl | exact ⟨Hany, fun _ => kvDepPreML_of_M _ _ _ _ _ Hpre Hwl⟩
 
 /-- **What a successful gRPC `Put` applied** (pure; with `put_end_to_end`'s `putAppliedOk`):
 through the uber-applier's chain `alarmChain on ns cr`, the put was applied by the client model:
@@ -2604,20 +2604,21 @@ theorem etcdState_of_range (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Read
 
 /-- **What a successful read-only `Txn` gives the clients' model** (`txn_end_to_end`'s
 `txnReadAns`): as `etcdState_of_range`, the response the server's run of the transaction at the
-log's last revision. -/
+log's last revision, each get at the revision it names (`logRes`). -/
 theorem etcdState_of_txnRead (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) (pfx : GoString)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
     isServerReadM on s E γr ∗ txnReadAns E γr c F t Q resp r ⊢
       |={⊤}=> ∃ log : Log, ⌜r = W64 ((log.length : Int) - 1) ∧ 2 ≤ log.length ∧
-          log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
+          log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧
+          txn.getsRevLe ((log.length : Int) - 1) (t.branch (txn.txnOk (stateAfter log) t))⌝ ∗
         □ etcdState (self := etcdModelOfServer E γr false) r pfx (underPfx pfx (stateAfter log)) ∗
         ⌜EtcdStateWf pfx (underPfx pfx (stateAfter log))⌝ ∗
         etcdReached (EM := etcdModelOfServer E γr false) r ∗
         (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
         txn.txnResponseIs false (W64 (log.length : Int)) (stateAfter log) resp (W64 ((log.length : Int) - 1)) t
           (txn.srvRunTxn (W64 (log.length : Int)) (stateAfter log) t).1
-          (txn.srvRunTxn (W64 (log.length : Int)) (stateAfter log) t).2.2 := by
+          (txn.logRes log t) := by
   iintro ⟨#Hsrd, Hok⟩
   iunfold txnReadAns at Hok
   iunfold txnReadAnsM at Hok

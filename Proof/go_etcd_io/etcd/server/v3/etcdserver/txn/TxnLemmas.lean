@@ -51,6 +51,17 @@ theorem srvOps_take_succ (s0 : List EtcdKv) (r : w64) (s : List EtcdKv) (ops : L
   have hl : ops.take (i + 1) = ops.take i ++ [op] := by rw [List.take_add_one, h]; rfl
   rw [hl, srvOps_append, srvOps_single]
 
+/-- `executeTxn`'s results after one more operation. -/
+theorem execRes_take_succ (ro : Bool) (H : w64 → List EtcdKv) (s0 : List EtcdKv) (r : w64) (s : List EtcdKv)
+    (ops : List TxnOp) (i : Nat) (op : TxnOp) (h : ops[i]? = some op) :
+    execRes ro H s0 r s (ops.take (i + 1)) = execRes ro H s0 r s (ops.take i) ++
+      [if ro then getRes H op
+        else (srvOp s0 r (mvcc.applyChanges r s (srvOps s0 r s (ops.take i)).1) op).2] := by
+  unfold execRes
+  cases ro
+  · simp only [Bool.false_eq_true, ↓reduceIte]; rw [srvOps_take_succ s0 r s ops i op h]
+  · simp only [↓reduceIte]; rw [List.take_add_one, h]; simp
+
 theorem opsOk_append (w : Bool) (s0 : List EtcdKv) (r : w64) :
     ∀ (s : List EtcdKv) (a b : List TxnOp),
       OpsOk w s0 r s (a ++ b) ↔
@@ -254,41 +265,36 @@ theorem leasesKnown_delete (L : List w64) (r : w64) (s : List EtcdKv) (o : OpFul
   intro v hv
   exact (List.mem_filter.1 hv).1
 
-/-- **A range of a transaction at its own revision** (revision `0`) at a context never canceled:
+/-- **A range of a transaction at a revision the store has** (at most the current, `hle`) at a context never canceled:
 no error, the response the client's `rangeKvsOk` of the selection (up to `leaseZ`), the count
 the range's. -/
 theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64) (crev : Int)
     (o : OpFull)
-    (hrev0 : o.base.rev = W64 0) (h0 : 0 ≤ sint.Z rev)
+    (hle : sint.Z o.base.rev ≤ sint.Z rev)
     (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
     (herr : err = GoInterface.nil ∨ sint.Z rev < sint.Z o.base.rev) :
     rangeResult (GF := GF) resp err log rev crev o true ⊢ ⌜err = GoInterface.nil⌝ ∗
       ∃ (kvs : List EtcdKv) (more : Bool),
         rangeResponseIs resp rev kvs more
-          (W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int)) ∗
-        ⌜(∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
+          (W64 ((rangeIn (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o).length : Int)) ∗
+        ⌜(∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o) kvs' ∧
           kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
           (sint.Z o.base.limit < 2 ^ 63 - 1 → more =
-            (!o.base.countOnly && srvMore o (rangeSel (mvcc.stateAt log (sint.nat rev)) o)))⌝ := by
-  have h00 : sint.Z (W64 0 : w64) = 0 := by decide
-  have hRR : mvcc.rangeRev rev o.base.rev = rev := by
-    unfold mvcc.rangeRev; rw [hrev0, h00]; simp
+            (!o.base.countOnly && srvMore o (rangeSel (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o)))⌝ := by
   have herr' : err = GoInterface.nil := by
     rcases herr with h | h
     · exact h
-    · rw [hrev0, h00] at h; omega
+    · omega
   unfold rangeResult
   iintro (⟨%H, -⟩ | ⟨%H, #He⟩ | ⟨%H, %kvs, %more, #Hresp, %Hok⟩ | ⟨%H, %ec, -, %He⟩)
-  · rw [hrev0, h00] at H; omega
+  · omega
   · ihave %Hne := mvcc.rangeKeysErr_ne_nil err $$ He
     exact absurd herr' Hne
-  · rw [hRR] at Hok
-    rw [hRR]
-    obtain ⟨kvs', h1, h2, h3⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok
+  · obtain ⟨kvs', h1, h2, h3⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok
     isplitl []; · ipureintro; exact herr'
     iexists kvs, more
-    have hc : srvCount o (mvcc.stateAt log (sint.nat rev)) true =
-        W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int) := by
+    have hc : srvCount o (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) true =
+        W64 ((rangeIn (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o).length : Int) := by
       unfold srvCount; split <;> simp [mvcc.totalOf]
     rw [hc]
     iframe Hresp
