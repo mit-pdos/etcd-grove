@@ -121,6 +121,19 @@ theorem bootSt_facts (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64
   · rw [kvStateOf_kvs]; rfl
   · rw [kvStateOf_rev]; rfl
 
+/-- **The boot state is built from its log**, with no lease (the clients' adapter's start). -/
+theorem bootSt_kmOk (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
+    (hb : srvBootLogOk ps bl) : client.KMStateOk (kvModelSt γk (bootEntries bl)) := by
+  have h : kvModel γk (bootEntries bl) = [[], []] := by
+    rw [kvModel_bootE _ ps bl hb, hlog]
+  have hl : (kvModelSt γk (bootEntries bl)).leases = [] := congrArg Prod.snd (kvFold_boot γk ps bl hb)
+  have e : kvModelSt γk (bootEntries bl) = kvStateOf [[], []] := by
+    have e' : kvModelSt γk (bootEntries bl) =
+        kvStateOf (kvModel γk (bootEntries bl)) (kvModelSt γk (bootEntries bl)).leases := rfl
+    rw [e', h, hl]
+  rw [e]
+  exact client.kmStateOk_of _ rfl
+
 /-- **The boot state's pinned fields** (the cache's `BootForm`) and its model state (`gSt0`). -/
 theorem bootSt_cache (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
     (hb : srvBootLogOk ps bl) :
@@ -407,7 +420,7 @@ theorem budUnits_one [ρ : RemoteGS] (a : GoString) : budUnits (Gg := Gg) a 1 �
 /-- **The watch (or cache) workload's start** (§24.3, §29.4): the KV half whole at a state with no change after
 the boot's, the writers' slot map with one call per writer machine, and every writer machine's address set to the
 writer service at the view: the health workload's read update, the orchestrator's `watchShare writersShare eps ns`, every writer address's `svcAddr`. -/
-theorem watch_start (Γ : DistView) (σ₀ : KVState) (hσ : σ₀.changes = [[]]) (hauth : Γ.auth = false)
+theorem watch_start (Γ : DistView) (σ₀ : KVState) (hσ : σ₀.changes = [[]] ∧ client.KMStateOk σ₀) (hauth : Γ.auth = false)
     (eps ns : List GoString) (hnd : ns.Nodup) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ ns, addrUnset (Gg := Gg) a) -∗ membersAt (Gg := Gg) eps Γ -∗
       etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
@@ -985,7 +998,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         · iexact Ha
     · rcases hk12 with hk1 | hk2
       · -- watch: the KV half whole, the writers' service
-        have hws := watch_start (Gg := Gg) c.view _ hch rfl eps ns hnsnd
+        have hws := watch_start (Gg := Gg) c.view _ ⟨hch, bootSt_kmOk c.γk hlog (distPs d) _ hbl⟩ rfl eps ns hnsnd
         rw [show c.view.kv = c.γk from rfl] at hws
         imod hws $$ Hreg Hn Hmem Hetcd with ⟨%ρ, #Hru, Hw, #Ha⟩
         imodintro
