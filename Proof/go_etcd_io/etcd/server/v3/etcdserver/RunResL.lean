@@ -305,6 +305,17 @@ theorem runRevokeLaw_default :
     runRevokeLaw (GF := GF) (hG := hG) hookSpec (fun cl _ => @metaTMR _ _ _ _ _ cl) :=
   runRevokeLaw_any _ _
 
+/-- The snapshot job also knows that the receiver and the elected sender
+are distinct. Only the pure premise of the job changes. The loop, the
+batch job, and the stop handler still use the original mode. -/
+def SrvLent.forInstall (L : SrvLent GF) : SrvLent GF :=
+  { L with Mem := fun s γr nid c0 => L.Mem s γr nid c0 ∧
+      ∀ id, γr.raft.raft.cl.leaderIds ≠ GMap.listToSet [id] }
+
+def SrvLent.forInstallOpt : Option (SrvLent GF) → Option (SrvLent GF)
+  | none => none
+  | some L => some L.forInstall
+
 /-- **`applyAll.specSnapM lent`'s arms as one statement** (see the file header; `specSnapU_of_M`). -/
 abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
@@ -329,6 +340,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
     (sa : auth.AuthState)
     (g : w64) (r0 : apply.RestM) (rtm : w64),
     SrvLent.memAt lent s γr nid γn.commit0 →
+    (∀ id, γr.raft.raft.cl.leaderIds ≠ GMap.listToSet [id]) →
     γn.commit0 < uint.nat sv.Metadata'.Index' →
   rtMax rtm rt ≠ W64 0 →
   E.authMode ≠ .any →
@@ -412,8 +424,8 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
           A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
           lastTermIs A' sv.Metadata'.Term'⌝ }}
 
-/-- `applyAll.specSnapM lent` gives its uniform reading. -/
-theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
+/-- Jobs that do not need the Raft fact can ignore it. -/
+theorem EtcdServer.applyAll.specSnapM_forInstall (lent : Option (SrvLent GF))
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (qo : Option Qp := none)
@@ -423,17 +435,36 @@ theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
     {be : Loc → apply.AEnv GF → GName → IProp GF} {Chan : ApplyNames → GName → apply.KChan GF}
     {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
     (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan TMht) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (SrvLent.forInstallOpt lent)
+      links prs qo CIPc HkS TMt tag0 RtC be Chan TMht := by
+  cases lent with
+  | none => exact h
+  | some L =>
+    intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm hm
+    exact h s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm hm.1
+
+/-- Read the job at the strengthened member premise uniformly in both modes. -/
+theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none)
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
+    {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat} {RtC : Cluster → w64 → w64 → IProp GF}
+    {be : Loc → apply.AEnv GF → GName → IProp GF} {Chan : ApplyNames → GName → apply.KChan GF}
+    {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
+    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (SrvLent.forInstallOpt lent) links prs qo CIPc HkS TMt tag0 RtC be Chan TMht) :
     EtcdServer.applyAll.specSnapU (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan TMht := by
   cases lent with
   | none =>
     intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
-      _ _
+      _ _ _
     exact h s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
   | some L =>
     intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
-      hm hc
+      hm hremote hc
     exact h s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
-      hm hc
+      ⟨hm, hremote⟩ hc
 
 end defs
 

@@ -1,6 +1,7 @@
 /- Restart binds the snapshot ticket to the actual recovered writer before
 publishing the backend for concurrent defrag. -/
 module
+public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.ObserveOneVoterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublishModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornDefragSupply
 
@@ -45,11 +46,12 @@ open Iris.Std Fs backend storage
 theorem memberRestart_publishMode (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (dd : GoString) (hdd : dd = (memberDataNU c d bl i).dd)
     (δ : ApplyNames) (ρw p : GName) (s : Loc) (k : Nat) (b : mvcc.KBReal)
-    (I J : Ino) (idx : w64) (γbe γlv : GName) :
+    (I J : Ino) (idx : w64) (γbe γlv : GName) (qd : Qp)
+    (hqd : (¬ ∃ id, c.γ.cl.leaderIds = GMap.listToSet [id]) → qd = (1 : Qp).half.half) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ ghostVar p (1 : Qp).half ρw ∗ applyRegd δ ∗
       (memberRestartSeam c d bl i π a L γw γd γf δ ρw).TkS s k b.γB I J idx ∗
-      bootDf L γf (memberDataNU c d bl i).dd ∗ dghostVar γbe (.own (1 : Qp).half.half) (bkKey b) ∗
+      bootDf L γf (memberDataNU c d bl i).dd ∗ dghostVar γbe (.own qd) (bkKey b) ∗
       srvBeDf b (config.backendPathOf dd) true ∗ bPathQ b.γB.db (config.backendPathOf dd) srvRowShare J -∗
       |NC={⊤}=> ∃ key : GName,
         (memberPinSeamFor c d bl i π a L γw γd γf (some ρw) δ p (some key)).TkS s k b.γB I J idx ∗
@@ -58,7 +60,7 @@ theorem memberRestart_publishMode (π : NetProtoGS) (a : Inputs) (L : GooseLocal
   subst dd
   iintro ⟨Hp, #Hreg, Htk, Hdf, Hg, Hbe, Hpath⟩
   ihave Htk := (memberRestartPinned_seed c d bl i π a L γw γd γf δ ρw p s k b.γB I J idx) $$ [$Hp $Hreg $Htk]
-  iapply memberPin_publishMode c d bl i π a L γw γd γf (some ρw) δ p s k b I J idx γbe γlv
+  iapply memberPin_publishMode c d bl i π a L γw γd γf (some ρw) δ p s k b I J idx γbe γlv qd hqd
   iunfold bootDf at Hdf
   icases Hdf with ⟨Hpermit, Htmp⟩
   iframe Hg Hbe Hpath Hpermit

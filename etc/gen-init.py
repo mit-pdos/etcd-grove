@@ -175,6 +175,7 @@ ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
 # Standalone snapshot library proofs (#102 item 2).
 ROOTS.append('go_etcd_io.etcd.client.v3.snapshot')
 ROOTS.append('go_etcd_io.etcd.etcdutl.v3.snapshot')
+ROOTS.append('github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
@@ -7785,6 +7786,9 @@ PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.server'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/PkgTable.lean'
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.client'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/PkgTable.lean'
+# The standalone backup client initializes its own imports, including snapshot.
+PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup'] = \
+    'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/backup/PkgTable.lean'
 # (2026-11-24) putgetK_safe's package (every machine's boot program runs its initializer), for its
 # distributed theorem (notes/putget-dist-plan.md §13)
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk'] = \

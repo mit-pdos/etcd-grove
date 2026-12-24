@@ -355,6 +355,31 @@ theorem storage.RecoverSnapshotBackend.wp_proofPrInGH
     hdd hmo (fun ss js J => hOSB G cfg ss sn mp hk dq dq' md o P D W Pk Pkh K γd R' c1 s1 js F c2 s2 J
       bm Qc Qo Qr Pr Hk hrel hdd hmo hc1 hc2)
 
+/-- Forward the inode-specific commit handoff on the replacement path. -/
+theorem storage.RecoverSnapshotBackend.wp_proofPrInGHWith
+    (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
+    (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (hNew : snap.New.spec (GF := GF) (hG := hG))
+    (hOSB : storage.OpenSnapshotBackend.specInGHWith (GF := GF) (hG := hG)) :
+    storage.RecoverSnapshotBackend.specPrInGHWith (GF := GF) (hG := hG) := by
+  intro _ _ G cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk Pkh K γd R' Kr Rh
+    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk hrel hdd hmo hc1 hc2
+  exact storage.RecoverSnapshotBackend.wp_proofPrAt hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew
+    cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk γd R' Kr Rh
+    c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0
+    iprop(∀ is : Fs.Ino, ∃ K0 : BNames → IProp GF,
+      ⌜handsOffCommit P W Pk Pkh K0 K (bm is) D Pr Hk⌝ ∗
+      openPreRGH G cfg (interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) P D W Pk Pkh K0 (bm is) Pr Hk)
+    (fun is b γ i0 => newPostKMGInH G γ P W Pk Pkh K b D ((bm is).at i0).tagOf Pr Hk)
+    (fun is γ i0 => openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
+    hdd hmo (fun ss js J => hOSB G cfg ss sn mp hk dq dq' md o P D W Pk Pkh K γd R' c1 s1 js F c2 s2 J
+      bm Qc Qo Qr Pr Hk hrel hdd hmo hc1 hc2)
+
 theorem storage.RecoverSnapshotBackend.wp_proof
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))

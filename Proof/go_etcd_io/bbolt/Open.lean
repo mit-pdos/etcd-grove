@@ -18,6 +18,7 @@ from the protocol `Open/PoolNew.dpProt` against its caller's lease (U11j).
 module
 
 public import Spec.go_etcd_io.bbolt.Open
+public import Proof.go_etcd_io.bbolt.ViewPrivate
 public import Spec.go_etcd_io.bbolt.Options__String
 public import Spec.go_etcd_io.bbolt.DB__Begin
 public import Spec.go_etcd_io.bbolt.DB__Close
@@ -281,7 +282,7 @@ macro "open_ret" : tactic => `(tactic| (
   isplitr
   · ipureintro; exact ⟨rfl, hBl, hl, rfl⟩
   iframe Hst' Hclo
-  unfold isBolt boltIno boltWr
+  unfold isBolt boltIno boltWrM
   rw [bnsOf_mkGs]
   iframe Hbwr
   isplitr
@@ -452,7 +453,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
               ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i ∧ γ.path = path⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ boltState γ 1 D ∗
-              boltCloser γ ∗ boltWr γ 1 false ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
+              boltCloser γ ∗ boltWrM γ 1 false true ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
   ihave %Hoptnn := optsAt_nonnull _ _ _ $$ Hopts
@@ -2025,6 +2026,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   rw [hWC, hWfl, hWfli] at hOW
   imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
   · iframe; iframe #
+  ihave Hbwr := boltWrDef_unmap B 1 false true $$ Hbwr
   -- success: `db` written under the page pool's protocol, the client's half of the committed data
   ihave Hst' : boltState (GF := GF) ⟨mkGs B, N, B.lvl, p.path⟩ (1 : Qp).half D $$ [Hcst]
   · unfold boltState; rw [bnsOf_mkGs, ← hCD]; iexact Hcst
@@ -2588,7 +2590,7 @@ set_option maxHeartbeats 4000000 in
   witness half of `optsAtSyncs`'s points-to (its `optsNoErr` fields, and `NoSync`/`NoGrowSync` off), the
   file opened by the name's entry: an existing file (`openFileDbC_shared`, at the caller's split `qo`), or,
   the name absent (so `qo = some q`, `osCrSplit`), the created one (`openFileDbCN_shared`). -/
-theorem Open.wp_proof [sync.Assumptions]
+theorem Open.wp_proofPrivate [sync.Assumptions]
     (hCS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       os.OpenFile.specCreateSnc (GF := GF) (hG := hG))
     (hCD : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.OpenFile.specCreateDirS (GF := GF) (hG := hG))
@@ -2617,11 +2619,11 @@ theorem Open.wp_proof [sync.Assumptions]
     (hPzC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
     (hInitC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.init.specC (GF := GF) (hG := hG)) :
-    Open.spec (GF := GF) (hG := hG) := by
+    Open.spec_private (GF := GF) (hG := hG) := by
   intro _ _ _ _ _ hd N l R d b dq j qc h mode opts dqo o D hb hpm hprem
   cases hd with
   | caller sy =>
-  dsimp only [openHold, openOpts, openOut, openGot, openFits]
+  dsimp only [openHold, openOpts, openOut, openGotM, openGot, openFits]
   iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hn, Hnh⟩, Hopts, %Hok, Hlgr⟩ HΦ
   icases optsAtNoErrS_elim' opts dqo o sy $$ Hopts with ⟨%v, Hv, %hvs⟩
   have hv : optsVal v o ∧ optsNoErr v := ⟨hvs.1, hvs.2.1⟩
@@ -2670,7 +2672,7 @@ theorem Open.wp_proof [sync.Assumptions]
   · iright; ipureintro; exact He
   | inv Nb qo r Q =>
   obtain ⟨hfs, hN, hnd, hsp⟩ := hprem
-  dsimp only [openHold, openOpts, openOut, openGot, openFits]
+  dsimp only [openHold, openOpts, openOut, openGotM, openGot, openFits]
   -- the file opened by the name's entry: existing (any split), or absent (the caller's share `q`)
   have hOF : openFileDbC.spec (GF := GF) (hG := hG) (X := Option (Nat × Nat × Ino)) (¬ PathFits (child d b))
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗
@@ -2734,7 +2736,7 @@ theorem Open.wp_proof [sync.Assumptions]
   -- (#92 2a-bis) the caller's own file: `Open.wp_proofG` at the caller's `Ek`, the options' `OpenFile` the caller's
   -- closure (`ofFn` of the model with the actual `OpenFile`), the file opened by it (`openFileDb_file`)
   obtain ⟨hcur, hfd⟩ := hprem
-  dsimp only [openHold, openOpts, openOut, openGot, openFits]
+  dsimp only [openHold, openOpts, openOut, openGotM, openGot, openFits]
   iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hf, Hfdo, Hfh⟩, ⟨%v, Hv, %hvs, #Hof⟩, %Hok, Hlgr⟩ HΦ
   have hv : optsVal v { o with openFile := v.OpenFile' } ∧ optsNoErr v := ⟨hvs.1, hvs.2.1⟩
   icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
@@ -2780,9 +2782,39 @@ theorem Open.wp_proof [sync.Assumptions]
     isplitr
     · ipureintro; exact Hne
     iexists γ, i'
+    ihave Hw := boltWrM_boltWr γ 1 false true $$ Hw
     iframe Hb Hi Hs Hc Hw Hy
     ipureintro; exact ⟨Hg.1, Hg.2.1, by show h.cur !! b = some (.file i'); rw [Hg.2.2.1]; exact hcur, trivial, Hg.2.2.2⟩
   · iright; ipureintro; exact He
+
+omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
+/-- The public Open guarantee forgets the flag on the writer right. -/
+theorem Open.wp_proof (hOpen : Open.spec_private (GF := GF) (hG := hG)) :
+    Open.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ _ _ hd N l R d b dq j qc h mode opts dqo o D hb hpm hprem
+  iintro %Φ Hpre HΦ
+  iapply hOpen hd N l R d b dq j qc h mode opts dqo o D hb hpm hprem $$ Hpre
+  inext
+  iintro %db %err ⟨Hopts, Hp, Hperm, %oc, Ho, Hr⟩
+  iapply HΦ
+  iframe Hopts Hp Hperm
+  iexists oc
+  iframe Ho
+  icases Hr with (⟨%he, %γ, %i, %hg, Hb, Hi, Hgot⟩ | %he)
+  · ileft
+    iframe %he
+    iexists γ, i
+    iframe %hg Hb Hi
+    cases hd with
+    | caller sy =>
+      isimp only [openGotM] at Hgot
+      icases Hgot with ⟨Hs, Hc, Hwr, Hy⟩
+      isimp only [openGot]
+      iframe Hs Hc Hy
+      iapply boltWrM_boltWr γ 1 false true $$ Hwr
+    | inv Nb qo r Q => isimp only [openGotM] at Hgot; iexact Hgot
+    | file sy tf fd i => isimp only [openGotM] at Hgot; iexact Hgot
+  · iright; ipureintro; exact he
 
 end canonC
 
