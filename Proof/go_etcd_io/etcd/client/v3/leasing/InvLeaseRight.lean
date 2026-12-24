@@ -75,6 +75,52 @@ theorem serverTxn_free {pfx k : GoString} (u : TxnModel) (gs : List CmpModel) (f
 
 end shapes
 
+/-! ## Did the transaction write? -/
+
+section wrote
+variable [GooseExts]
+
+mutual
+/-- An operation changed nothing exactly if its result says so, nested transactions included. -/
+theorem srvOp_wrote (s₀ : List EtcdKv) (r : w64) :
+    ∀ (s : List EtcdKv) (op : TxnOp), (srvOp s₀ r s op).1 = [] ↔ (srvOp s₀ r s op).2.wrote = false
+  | s, .get o => by simp [srvOp, TxnOpResult.wrote]
+  | s, .put k v l => by simp [srvOp, TxnOpResult.wrote]
+  | s, .putKeep k v => by simp [srvOp, TxnOpResult.wrote]
+  | s, .putIgnVal k l => by simp [srvOp, TxnOpResult.wrote]
+  | s, .delete o => by simp [srvOp, TxnOpResult.wrote]
+  | s, .txn cs ts es => by
+    simp only [srvOp]
+    split
+    · have h := srvOps_wrote s₀ r s ts
+      rw [txnWrote, ← TxnOpResult.wroteL_eq] at h
+      simpa only [TxnOpResult.wrote] using h
+    · have h := srvOps_wrote s₀ r s es
+      rw [txnWrote, ← TxnOpResult.wroteL_eq] at h
+      simpa only [TxnOpResult.wrote] using h
+
+theorem srvOps_wrote (s₀ : List EtcdKv) (r : w64) :
+    ∀ (s : List EtcdKv) (ops : List TxnOp), (srvOps s₀ r s ops).1 = [] ↔ txnWrote (srvOps s₀ r s ops).2 = false
+  | s, [] => by simp [srvOps, txnWrote]
+  | s, op :: ops => by
+    have h1 := srvOp_wrote s₀ r s op
+    have h2 := srvOps_wrote s₀ r (applyChanges r s (srvOp s₀ r s op).1) ops
+    rw [srvOps_cons]
+    simp only [List.append_eq_nil_iff, h1, h2, txnWrote, List.any_cons, Bool.or_eq_false_iff]
+end
+
+/-- **A committed transaction makes a revision exactly if its results say it wrote** (`leaseHeld_of`'s `hw`). -/
+theorem commit_rev_wrote (σ : KVState) (r : w64) (t : TxnModel) :
+    (σ.commit (srvRunTxn r σ.kvs t).2.1).rev = if txnWrote (srvRunTxn r σ.kvs t).2.2 then σ.rev + 1 else σ.rev := by
+  have h : (srvRunTxn r σ.kvs t).2.1 = [] ↔ txnWrote (srvRunTxn r σ.kvs t).2.2 = false :=
+    srvOps_wrote σ.kvs r σ.kvs (t.branch (txnOk σ.kvs t))
+  by_cases hw : txnWrote (srvRunTxn r σ.kvs t).2.2 = true
+  · rw [if_pos hw]
+    exact KVState.commit_rev σ _ (fun e => absurd hw (by rw [h.1 e]; exact Bool.false_ne_true))
+  · rw [if_neg hw, h.2 (Bool.eq_false_iff.2 hw), KVState.commit_nil]
+
+end wrote
+
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
@@ -133,6 +179,26 @@ theorem leaseHolder_quiet (γ : KMNames) (ℓ : LeaseLedger) (k : GoString) (n :
   have hlaw := leaseQuiet_of_log (GF := GF) γ ℓ.pfx k n (sint.Z m).toNat L (by omega) (by omega) Hq.2
   rw [← hm] at hlaw
   iapply hlaw $$ HL
+
+/-- **A leased value is stable.** The holder of `k`, whose own last change is at or before `a`, reads etcd at `a` and at
+`b ≥ a`. If at `b` there is a lease record of `k` created by `a`, then it was there at `a` too, and `k`'s record at `b` is
+the one at `a`. For the holder's cache: an entry exact at `a` is etcd's record at every later revision until its lease
+record is deleted, as long as the holder does not change `k`. -/
+theorem leaseHolder_stable (γ : KMNames) (ℓ : LeaseLedger) (k : GoString) (n : Nat) (a b : w64)
+    (sa sb : List EtcdKv) (lb : EtcdKv) (hna : (n : Int) ≤ sint.Z a) (hab : sint.Z a ≤ sint.Z b)
+    (hlb : kvOf sb (ℓ.pfx ++ k) = some lb) (hc : sint.Z lb.createRev ≤ sint.Z a) :
+    kmInvR γ (leaseR ℓ) ∗ leaseHolder (GF := GF) ℓ k n ∗ (etcdModelOfKV γ).etcdState a [] sa ∗
+        (etcdModelOfKV γ).etcdState b [] sb ⊢
+      |={⊤}=> (leaseHolder ℓ k n ∗ ⌜(∃ la, kvOf sa (ℓ.pfx ++ k) = some la) ∧ kvOf sb k = kvOf sa k⌝) := by
+  haveI : Persistent ((etcdModelOfKV (GF := GF) γ).etcdState b [] sb) := by
+    rw [etcdModelOfKV_etcdState]; unfold kmEtcdState; infer_instance
+  iintro ⟨#Hinv, Hh, Ha, #Hb⟩
+  imod (leaseHolder_quiet γ ℓ k n b sb (by omega)) $$ [$Hinv $Hh $Hb] with ⟨Hh, #Hq⟩
+  imodintro
+  iframe Hh
+  ihave #Hq := leaseQuiet_mono (EM := etcdModelOfKV γ) ℓ.pfx k (W64 (n : Int)) b a b (by word) (Int.le_refl _) $$ Hq
+  iapply (leaseQuiet_stable (EM := etcdModelOfKV γ) ℓ.pfx k a b sa sb lb hab hlb hc)
+  iframe Hq Ha Hb
 
 /-! ## The right to commit -/
 
