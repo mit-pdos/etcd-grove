@@ -18,6 +18,7 @@ buckets' idle part (split off the whole, `rbOwnIn_split_compl`) and one of the c
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRows
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
@@ -52,21 +53,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- `bootstrappedCluster.Finalize.specPr`: at the batch lock's `Pr` and the hook's `Hk` (`SetBackend.specFresh` and
-`Recover.specFolded` at `Pr d.γB`; the caller's update spent by `SetBackend`). -/
-theorem bootstrappedCluster.Finalize.wp_proofPr
+/-- `wp_proofPr` for any `Er` (`ErrAny`). -/
+theorem bootstrappedCluster.Finalize.wp_proofPrErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
     (hID : membership.RaftCluster.ID.specO (GF := GF) (hG := hG))
     (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG))
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
     (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
     (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
-    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.specErr Er (GF := GF) (hG := hG))
     (hIIR : membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG))
     (hRows : bootClusterRows.spec (GF := GF) (hG := hG))
     (hRec : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG))
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
-    bootstrappedCluster.Finalize.specPr (GF := GF) (hG := hG) := by
+    bootstrappedCluster.Finalize.specPrErr Er (GF := GF) (hG := hG) := by
   intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' Ur tg Pr Hk Hf Hr Hbe Hm Hmr Hcl
   cases Hhw : bw.haveWAL'
   · -- a first start
@@ -210,7 +210,7 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
     wp_apply (membership.RaftCluster.Members.spec_static hMembers bc.cl') $$ [$Hmpkg $Hrc]
       as %sl ⟨%mls, Hmls⟩
     (try wp_auto)
-    wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err -
+    wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err ⟨-, #Herr⟩
     (try wp_auto)
     ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
     · iapply typedPointsto_combine _ _ _ Hcnn
@@ -322,7 +322,7 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
       · iexact HclBe
       iexact HcM
     · ileft
-      ipureintro; exact herr
+      iapply errOrNil_ne Er _ herr $$ Herr
   · -- a restart
     obtain ⟨Hbx, Himg, HUr, HUid, Hloc, Hvot⟩ := Hr Hhw
     have hRecO := hRec false
@@ -495,7 +495,7 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
     wp_apply (membership.RaftCluster.Members.spec_static hMembers bc.cl') $$ [$Hmpkg $Hrc]
       as %sl ⟨%mls, Hmls⟩
     (try wp_auto)
-    wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err -
+    wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err ⟨-, #Herr⟩
     (try wp_auto)
     ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
     · iapply typedPointsto_combine _ _ _ Hcnn
@@ -582,7 +582,24 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
       · iunfold membership.clusterMem; iexists ms'; iexact HmemA
       ipureintro; exact Hclnn0
     · ileft
-      ipureintro; exact herr
+      iapply errOrNil_ne Er _ herr $$ Herr
+
+/-- `bootstrappedCluster.Finalize.specPr`: at the batch lock's `Pr` and the hook's `Hk` (`SetBackend.specFresh` and
+`Recover.specFolded` at `Pr d.γB`; the caller's update spent by `SetBackend`). -/
+theorem bootstrappedCluster.Finalize.wp_proofPr
+    (hID : membership.RaftCluster.ID.specO (GF := GF) (hG := hG))
+    (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG))
+    (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
+    (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
+    (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hIIR : membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG))
+    (hRows : bootClusterRows.spec (GF := GF) (hG := hG))
+    (hRec : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG))
+    (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
+    (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
+    bootstrappedCluster.Finalize.specPr (GF := GF) (hG := hG) :=
+  bootstrappedCluster.Finalize.wp_proofPrErr errNe hID hSetID hNMB hSB hMembers (membership.ValidateMaxLearnerConfig.specErr_errNe hVMLC) hIIR hRows hRec hV hDFM
 
 /-- `bootstrappedCluster.Finalize.spec`, `wp_proofPr` at `Pr := True`, `Hk := True`. -/
 theorem bootstrappedCluster.Finalize.wp_proof

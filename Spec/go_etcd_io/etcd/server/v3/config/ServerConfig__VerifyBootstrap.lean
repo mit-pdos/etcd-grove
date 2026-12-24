@@ -69,6 +69,16 @@ abbrev config.ServerConfig.VerifyBootstrap.specErr (Er : GoInterface → IProp G
   {{ (err : GoInterface), RET #err;
       Er err ∨ ⌜err = GoInterface.nil ∧ (m.lookup cfg.Name').isSome⌝ }}
 
+theorem config.ServerConfig.VerifyBootstrap.specErr_errNe (h : config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG)) :
+    config.ServerConfig.VerifyBootstrap.specErr errNe (GF := GF) (hG := hG) := by
+  intro p cfg m urls peer h1 h2 h3 h4
+  iintro %Φ Hpre HΦ
+  wp_apply (h p cfg m urls peer h1 h2 h3 h4) $$ Hpre as %err %H
+  iapply HΦ
+  rcases H with H | H
+  · ileft; ipureintro; exact H
+  · iright; ipureintro; exact H
+
 end spec
 
 end EtcdGrove

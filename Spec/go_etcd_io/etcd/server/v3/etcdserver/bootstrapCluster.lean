@@ -10,6 +10,7 @@ the first.
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 
@@ -110,6 +111,21 @@ theorem bootstrapCluster.spec_fresh (h : bootstrapCluster.spec (GF := GF) (hG :=
     (fun _ => ⟨Hfresh, HU, Hfips, HiOk⟩) (fun hn => absurd rfl hn)
   simp only [↓reduceIte] at h'
   exact h'
+
+/-- `spec_fresh`'s statement with `Er` of the error (`Spec/errors/ErrOf.lean`; p2-su-err). -/
+abbrev bootstrapCluster.specFreshErr (Er : GoInterface → IProp GF) : Prop :=
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (H : http.HttpNet GF)
+      (prt : GoInterface),
+    bootCfgFresh cfg U → bootGo.bootURLsPlain U →
+    crypto.fips140.GodebugFips140Off → bootGo.initMapOk U cfg.InitialClusterToken' →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U }}
+      (App (App (App (Val (@! bootstrapCluster)) (Val #cfg)) (Val #(null : Loc))) (Val #prt))
+    {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
+        Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+        ∃ bc : bootstrappedCluster, c ↦ bc ∗
+          ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
+          clusterBuilt bc.cl' U cfg }}
 
 /-- I-B. Restart mode of `bootstrapCluster`, carrying the same handle as its WAL callee. -/
 abbrev clusterRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=

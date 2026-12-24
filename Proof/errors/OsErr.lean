@@ -57,6 +57,36 @@ instance osErr_fmtErrorOk [syscall.Assumptions] [io.fs.Assumptions] : OsErr (fmt
 
 variable (E : GoInterface → IProp GF) [hE : OsErr E]
 
+/-- **Every predicate of the OS's errors holds of `err`** (`OsErr`): what a model that only passes an error of the OS on
+keeps of it (`os.peOk`, `os.RemoveAll`'s error pointer). -/
+def osErrAll (err : GoInterface) : IProp GF :=
+  iprop(□ ∀ E : GoInterface → IProp GF, ⌜OsErr E⌝ -∗ E err)
+
+instance osErrAll_persistent (err : GoInterface) : Persistent (osErrAll (GF := GF) err) := by
+  unfold osErrAll; infer_instance
+
+theorem osErrAll_elim (err : GoInterface) : osErrAll (GF := GF) err ⊢ E err := by
+  unfold osErrAll
+  iintro #H
+  iapply H $$ %E %hE
+
+instance osErr_osErrAll [syscall.Assumptions] [io.fs.Assumptions] : OsErr (osErrAll (GF := GF) (hG := hG)) where
+  pers := inferInstance
+  fmt := fun e => osErrAll_elim (fmtErrorOk (GF := GF) (hG := hG)) e
+  errno := fun e he => by
+    unfold osErrAll
+    iintro #Hsys
+    imodintro
+    iintro %E' %h'
+    iapply (h'.errno e he) $$ Hsys
+  pathErr := fun pe op path err => by
+    unfold osErrAll
+    iintro #Op #Path #Err #H
+    imodintro
+    iintro %E' %h'
+    iapply (h'.pathErr pe op path err) $$ Op Path Err
+    iapply H $$ %E' %h'
+
 theorem errnoPathErr_osErr (err : GoInterface) (e : w64) (he : e ≠ 0) :
     syscall.errnoOk (GF := GF) ⊢ os.errnoPathErr (GF := GF) err e -∗ E err := by
   unfold os.errnoPathErr

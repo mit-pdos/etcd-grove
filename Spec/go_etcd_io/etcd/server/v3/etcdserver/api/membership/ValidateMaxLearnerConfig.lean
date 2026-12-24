@@ -41,6 +41,16 @@ abbrev membership.ValidateMaxLearnerConfig.specErr (Er : GoInterface → IProp G
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.membership.ValidateMaxLearnerConfig)) (Val #ml)) (Val #sl)) (Val #scale))
   {{ (err : GoInterface), RET #err; membership.membersAt sl ms ∗ errOrNil Er err }}
 
+theorem membership.ValidateMaxLearnerConfig.specErr_errNe
+    (h : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG)) :
+    membership.ValidateMaxLearnerConfig.specErr errNe (GF := GF) (hG := hG) := by
+  intro ml sl ms scale
+  iintro %Φ Hpre HΦ
+  wp_apply (h ml sl ms scale) $$ Hpre as %err H
+  iapply HΦ
+  iframe H
+  iapply errOrNil_errNe
+
 end spec
 
 end EtcdGrove
