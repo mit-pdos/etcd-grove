@@ -56,7 +56,7 @@ theorem zap.newEncoder.wp_proofJSON : zap.newEncoder.specJSON (GF := GF) (hG := 
     rw [Hf]
     simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
     try wp_auto
-    wp_apply Hfs as %e -
+    wp_apply Hfs as %e #Hje
     try wp_auto
     iapply wp_fupd
     wp_apply sync.RWMutex.wp_RUnlock _ (fun _ => iprop(True)) $$ [Hrl] as Hrw
@@ -69,7 +69,7 @@ theorem zap.newEncoder.wp_proofJSON : zap.newEncoder.specJSON (GF := GF) (hG := 
     try imodintro
     try wp_auto
     iapply HΦ
-    iframe
+    iframe; iframe #
 
 end proof
 

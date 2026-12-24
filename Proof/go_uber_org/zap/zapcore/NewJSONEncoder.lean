@@ -30,10 +30,10 @@ theorem zapcore.NewJSONEncoder.wp_proof
   intro cfg
   wp_start
   try wp_auto
-  wp_apply wp_new as %e -
+  wp_apply wp_new as %e ⟨-, #He⟩
   try wp_auto
   iapply HΦ
-  itrivial
+  iexact He
 
 end proof
 

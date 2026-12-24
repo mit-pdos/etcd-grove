@@ -31,8 +31,8 @@ theorem zap.Logger.Error.wp_proof
     (wp_check : zap.Logger.check.spec (GF := GF) (hG := hG))
     (wp_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG)) :
     zap.Logger.Error.spec (GF := GF) (hG := hG) := by
-  intro l msg fields
-  wp_start as #Hl
+  intro l msg fields fs dq R
+  wp_start as ⟨#Hl, Hfs⟩
   wp_auto
   wp_apply wp_check as %ce Hce
   · iframe Hl
@@ -42,15 +42,15 @@ theorem zap.Logger.Error.wp_proof
     subst hce
     wp_auto
     iapply HΦ
-    itrivial
+    iexact Hfs
   · icases Hce with (%Hnull | Hce)
     · exact absurd Hnull hce
     rw [decide_eq_false hce]
     wp_auto
-    wp_apply wp_Write $$ [Hce]
-    · iexact Hce
+    wp_apply wp_Write $$ [Hce Hfs] as Hfs
+    · iframe
     iapply HΦ
-    itrivial
+    iexact Hfs
 
 end proof
 

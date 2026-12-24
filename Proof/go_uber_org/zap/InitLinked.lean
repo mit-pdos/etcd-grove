@@ -167,10 +167,10 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       iintro !> %cfg !> %Ψ - HΨ
       wp_auto
       wp_apply (EtcdGrove.zapcore.NewJSONEncoder.wp_proof (GF := GF) (hG := hG)
-        EtcdGrove.zapcore.newJSONEncoder.wp_proof) as %e -
+        EtcdGrove.zapcore.newJSONEncoder.wp_proof) as %e #Hje
       try wp_auto
       iapply HΨ
-      itrivial
+      iexact Hje
     · imodintro
       iintro !> %h
       exact absurd h hb

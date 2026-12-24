@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_uber_org.zap.PkgInit
+public import Spec.go_uber_org.zap.zapcore.CoreOk
 
 @[expose] public section
 
@@ -28,7 +29,7 @@ abbrev zapcore.NewJSONEncoder.spec : Prop :=
   ∀ (cfg : zap.zapcore.EncoderConfig),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.internal.bufferpool }}
       (App (Val (@! zap.zapcore.NewJSONEncoder)) (Val #cfg))
-    {{ (e : GoInterface), RET #e; True }}
+    {{ (e : GoInterface), RET #e; zapcore.isJSONEncoder cfg e }}
 
 end spec
 

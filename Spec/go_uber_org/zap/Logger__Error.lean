@@ -22,12 +22,14 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- `l.Error(msg, fields...)` (a zap logger, `zapLoggerOk l`; premise fixes 6: a zero `&zap.Logger{}` panics) returns: logging has no effect here. -/
+/-- `l.Error(msg, fields...)` (a zap logger, `zapLoggerOk l`; premise fixes 6: a zero `&zap.Logger{}` panics) returns: logging has no effect here. The
+fields are encoded when the logger's core writes, so each must be `fieldOk` (`zapcore.fieldsOk`, given back). -/
 abbrev zap.Logger.Error.spec : Prop :=
-  ∀ (l : Loc) (msg : GoString) (fields : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l }}
+  ∀ (l : Loc) (msg : GoString) (fields : GoSlice) (fs : List zap.zapcore.Field) (dq : DFrac) (R : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l ∗
+      zapcore.fieldsOk R dq fields fs }}
     (App (App (Val (l @!! go.GoType.PointerType zap.Logger.ty @!! go!"Error")) (Val #msg)) (Val #fields))
-  {{ RET #(); True }}
+  {{ RET #(); zapcore.fieldsOk R dq fields fs }}
 
 end spec
 

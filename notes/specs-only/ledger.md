@@ -67724,3 +67724,8 @@ The two production deployment statements are unchanged.
   `DPanicLevel` (`specAny`: `Panic`, `Fatal`), and the old one. `_stackPool` and `bufferpool.Get` have facts.
 - **Decision**: open. The new meaning reaches 17 trust-boundary axioms, and `SugaredLogger.Errorf` formats its arguments at `ErrorLevel`,
   so its spec needs a premise on them. Not for landing until both are decided.
+- **Second defect** (axiom review p2-su-review2, 2026-12-24, five Go programs that panic): a core that writes encodes the fields and calls
+  the configuration's encoding functions, and neither was a premise, so a zero `Field{}`, a nil `EncodeCaller` or a caller's own sink was
+  admitted. **Change**: `Logger.Error`/`Panic`/`Fatal` and `CheckedEntry.Write` take `zapcore.fieldsOk`; `NewCore` takes `encoderOk` and
+  `errSinkOk`; `Config.Build` takes `encCfgOk`; the sink law is about the `"stderr"` sink only, and zap's `lockedWriteSyncer` is proved.
+  The field constructors' specs say what they return. `keyIndex.get` and `newPlan` are converted; the other callers are not, so they fail.

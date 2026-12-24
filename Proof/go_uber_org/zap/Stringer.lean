@@ -29,7 +29,7 @@ theorem zap.Stringer.wp_proof : zap.Stringer.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
   iapply HΦ
-  itrivial
+  ipureintro; exact ⟨rfl, rfl⟩
 
 end proof
 

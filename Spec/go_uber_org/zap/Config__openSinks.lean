@@ -1,7 +1,6 @@
 /-
-`zap.Config.openSinks` (`config.go`) of a configuration that writes to `"stderr"` and reports to `"stderr"`. That the
-error output can be reported to (`zapcore.errSinkOk` of a new `lockedWriteSyncer`) is a hypothesis, `lockedSinkLaw`:
-its `Write` reaches `os.Stderr`, which no spec covers. p2-su-zap, 2026-12-24.
+`zap.Config.openSinks` (`config.go`) of a configuration that writes to `"stderr"` and reports to `"stderr"`. That what
+`"stderr"` opens can be written to is a hypothesis, `stderrSinkLaw`; the lock around it is zap's, proved. p2-su-zap, 2026-12-24.
 -/
 module
 
@@ -26,11 +25,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.Assumptions]
 
-/-- A new `lockedWriteSyncer` is a sink zap can report to. -/
-abbrev zap.lockedSinkLaw : Prop :=
-  ∀ (l : Loc) (v : zap.zapcore.lockedWriteSyncer), v.Mutex' = zero_val _ →
-    isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore ∗ l ↦ v ⊢
-      |={⊤}=> zapcore.errSinkOk (interface.mkOk (go.GoType.PointerType zap.zapcore.lockedWriteSyncer.ty) #l)
+/-- **What `"stderr"` opens is a sink** (`zapcore.errSinkOk`): writing to it returns. Not proved over the real code: its
+`Write` is `(*os.File).Write` of `os.Stderr`, which no spec covers. (v2: of that sink only; until then of every
+`lockedWriteSyncer`, whatever it wraps, which is false.) -/
+abbrev zap.stderrSinkLaw : Prop :=
+  ∀ s : GoInterfaceOk, zap.stderrSink s →
+    isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ⊢ zapcore.errSinkOk (GoInterface.ok s)
 
 /-- `cfg.openSinks()` for `OutputPaths` and `ErrorOutputPaths` both `["stderr"]`. -/
 abbrev zap.Config.openSinks.specStderr : Prop :=
@@ -39,7 +39,7 @@ abbrev zap.Config.openSinks.specStderr : Prop :=
         cfg.OutputPaths' ↦*{dq} [go!"stderr"] ∗ cfg.ErrorOutputPaths' ↦*{dq'} [go!"stderr"] }}
       (App (Val (cfg @!! zap.Config.ty @!! go!"openSinks")) (Val #()))
     {{ (ws es : GoInterface), RET (PairV (PairV #ws #es) #interface.nil);
-        zapcore.errSinkOk es ∗ cfg.OutputPaths' ↦*{dq} [go!"stderr"] ∗ cfg.ErrorOutputPaths' ↦*{dq'} [go!"stderr"] }}
+        zapcore.errSinkOk ws ∗ zapcore.errSinkOk es ∗ cfg.OutputPaths' ↦*{dq} [go!"stderr"] ∗ cfg.ErrorOutputPaths' ↦*{dq'} [go!"stderr"] }}
 
 end spec
 

@@ -114,17 +114,17 @@ theorem schema.newPlan.wp_proof
   · -- different majors: logged, and an error
     wp_apply hStr
     (try wp_auto)
-    wp_apply hZStr as %f1 -
+    wp_apply hZStr as %f1 %hf1
     wp_apply hStr
     (try wp_auto)
-    wp_apply hZStr as %f2 -
-    wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field)
+    wp_apply hZStr as %f2 %hf2
+    wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
     isplitr
     · ipureintro; rfl
     iintro %fs ⟨Hfs, -⟩
     (try wp_auto)
-    wp_apply hZErr $$ []
-    · iframe #
+    wp_apply hZErr $$ [Hfs] as -
+    · iframe #; zap_fields Hfs
     (try wp_auto)
     wp_apply hErrorf _ _ _ DFrac.discard $$ [] as %e -
     · iframe #

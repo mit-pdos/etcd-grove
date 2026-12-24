@@ -29,7 +29,7 @@ theorem zap.ByteString.wp_proof : zap.ByteString.spec (GF := GF) (hG := hG) := b
   wp_start
   wp_auto
   iapply HΦ
-  itrivial
+  ipureintro; exact ⟨rfl, rfl⟩
 
 end proof
 

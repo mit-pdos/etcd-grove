@@ -34,8 +34,8 @@ theorem zap.Logger.Fatal.wp_proof
     (wp_check : zap.Logger.check.specAny (GF := GF) (hG := hG))
     (wp_Exit : os.Exit.spec (GF := GF) (hG := hG)) :
     zap.Logger.Fatal.spec (GF := GF) (hG := hG) := by
-  intro l msg fields
-  wp_start as #Hok
+  intro l msg fields fs dq R
+  wp_start as ⟨#Hok, Hfs⟩
   unfold zapLoggerOk zapLoggerAt
   icases Hok with ⟨%Hln, #Hl⟩
   wp_auto
@@ -117,7 +117,7 @@ theorem zap.Logger.Fatal.wp_proof
     icases Hw0 with ⟨%wi, %hwi, #Hw⟩
     subst hwi
     (try wp_auto)
-    wp_apply Hw as %werr #Hwerr
+    wp_apply Hw $$ Hfs as %werr ⟨Hfs, #Hwerr⟩
     (try wp_auto)
     wp_func_call
     wp_call

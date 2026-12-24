@@ -1,10 +1,11 @@
 /-
 `zapcore.newJSONEncoder` (`zapcore/json_encoder.go`): the encoder `Config.Encoding = "json"` names. A new
-encoder; nothing is claimed of it (no core contract mentions its encoder). p2-su-zap, 2026-12-24.
+encoder holding the configuration (`isJSONEncoder`). p2-su-zap, 2026-12-24.
 -/
 module
 
 public import Proof.go_uber_org.zap.PkgInit
+public import Spec.go_uber_org.zap.zapcore.CoreOk
 
 @[expose] public section
 
@@ -29,7 +30,8 @@ abbrev zapcore.newJSONEncoder.spec : Prop :=
   ∀ (cfg : zap.zapcore.EncoderConfig) (spaced : Bool),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.internal.bufferpool }}
       (App (App (Val (@! zap.zapcore.newJSONEncoder)) (Val #cfg)) (Val #spaced))
-    {{ (e : Loc), RET #e; True }}
+    {{ (e : Loc), RET #e; ⌜e ≠ null⌝ ∗
+        zapcore.isJSONEncoder cfg (interface.mkOk (go.GoType.PointerType zap.zapcore.jsonEncoder.ty) #e) }}
 
 end spec
 

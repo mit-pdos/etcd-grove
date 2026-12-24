@@ -46,7 +46,7 @@ theorem zap.Open.wp_proofStderr
   try wp_auto
   iapply HΦ
   iframe
-  ipureintro; rfl
+  ipureintro; exact ⟨rfl, w, rfl, Hw⟩
 
 end proof
 

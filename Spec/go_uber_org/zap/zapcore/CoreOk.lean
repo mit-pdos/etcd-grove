@@ -1,13 +1,15 @@
 /-
 The contract of a zapcore `Core` (p2-su-zap, 2026-12-24; `notes/real-startup-plan.md`, piece C): what
 zap's `Logger` needs of the core it logs through, met by `nopCore` (`zap.NewNop`), by `ioCore` (the core
-of every logger `zap.Config.Build` builds) and by the sampler around it.
+of every logger `zap.Config.Build` builds) and by the sampler around it. (v2, after p2-su-review2) A core that writes
+encodes its fields and calls its encoder configuration's functions, so both are in the contract.
 -/
 module
 
 public import GeneratedProof.go_uber_org.zap
 public import Spec.fmt.ErrorOk
 public import Perennial.Proof.fmt.Args
+public import Spec.go_uber_org.zap.buffer.Defs
 
 @[expose] public section
 
@@ -24,25 +26,141 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **`core.Write` needs nothing of the entry or the fields** (persistent): it returns nil or an error
-`fmt` can print. True of `nopCore`, and of `ioCore` as far as its `Write` is modelled without encoding the
-fields; a `Write` that encodes them needs its fields readable, and this is the place to say so. -/
+/-! ### The fields of an entry (p2-su-zap v2, 2026-12-24)
+
+A core that writes encodes the fields it is given: `Field.AddTo` (`zapcore/field.go`) panics on a field of unknown
+type (a zero `Field{}`) and on one whose `Interface` is not of its type's kind, calls `Error()` and `String()` of the
+values in it, and reads the bytes it points to. So a caller that logs at an enabled level owes `fieldOk` of each field.
+zap's constructors give it: `plainField` of a value field, `errorField`/`stringerField`/`bytesField` of the others. -/
+
+/-- The field types `AddTo` encodes from `Integer` and `String` alone: `BoolType`, `DurationType`, the floats, the
+integers, `StringType`, `NamespaceType` and `SkipType`. -/
+def zapcore.plainTypes : List w8 :=
+  [W8 4, W8 8, W8 9, W8 10, W8 11, W8 12, W8 13, W8 14, W8 15, W8 18, W8 19, W8 20, W8 21, W8 22, W8 24, W8 27]
+
+/-- `f` holds its value itself: encoding it calls no method and reads no memory of the caller's. -/
+def zapcore.plainField (f : zap.zapcore.Field) : Prop := f.Type' ∈ zapcore.plainTypes
+
+/-- **An error zap can encode** (persistent; `zapcore/error.go`, `encodeError`): not nil; `Error()` returns a string;
+its type has no `Format` method (`encodeError` would print it with `%+v`) and no `Errors() []error` (it would encode each). -/
+def zapcore.errEncodable (err : GoInterface) : IProp GF :=
+  iprop(fmtErrorOk err ∗ ⌜∀ ii, err = GoInterface.ok ii →
+    methodSet ii.ty !! go!"Errors" ≠ some (go.Signature [] false [go.GoType.SliceType go.error])⌝)
+
+instance zapcore.errEncodable_persistent (err : GoInterface) :
+    Persistent (zapcore.errEncodable (GF := GF) err) := by
+  unfold zapcore.errEncodable; infer_instance
+
+/-- **`f` can be encoded, given the resources `R`** (persistent), lent for the call: a plain field; an error field whose error is
+`errEncodable`; a `Stringer` field whose `String()` returns given `R`; a `ByteString`/`Binary` field whose bytes `R`
+lends. No other field: not `Any` of a value zap reflects on, an object or array marshaler, a complex number, a `Time`, or an
+unknown type. -/
+def zapcore.fieldOk (R : IProp GF) (f : zap.zapcore.Field) : IProp GF :=
+  iprop(⌜zapcore.plainField f⌝ ∨
+    (⌜f.Type' = W8 26⌝ ∗ zapcore.errEncodable f.Interface') ∨
+    (⌜f.Type' = W8 25⌝ ∗ ∃ ii : GoInterfaceOk, ⌜f.Interface' = GoInterface.ok ii ∧
+        methodSet ii.ty !! go!"String" = some fmt.noArgStringSig⌝ ∗
+      □ ∀ Φ : val → IProp GF, R -∗ ▷ (∀ s : GoString, R -∗ Φ #s) -∗
+        WP (App (Val #(methods ii.ty go!"String" ii.v)) (Val #())) {{ Φ }}) ∨
+    (⌜f.Type' = W8 3 ∨ f.Type' = W8 5⌝ ∗ ∃ (sl : GoSlice) (bs : List w8),
+      ⌜f.Interface' = interface.mkOk (go.GoType.SliceType go.byte) #sl⌝ ∗
+      □ (R -∗ ∃ dq : DFrac, sl ↦*{dq} bs ∗ (sl ↦*{dq} bs -∗ R))))
+
+instance zapcore.fieldOk_persistent (R : IProp GF) (f : zap.zapcore.Field) :
+    Persistent (zapcore.fieldOk (GF := GF) R f) := by
+  unfold zapcore.fieldOk; infer_instance
+
+/-- **The argument slice `fields` of a logging call**: it holds `fs`, each of them `fieldOk` given `R`, and `R` is lent. -/
+def zapcore.fieldsOk (R : IProp GF) (dq : DFrac) (fields : GoSlice) (fs : List zap.zapcore.Field) : IProp GF :=
+  iprop(fields ↦*{dq} fs ∗ R ∗ [∗list] f ∈ fs, zapcore.fieldOk R f)
+
+/-- What `zap.Error(err)` makes: `Skip()` of a nil error. -/
+def zapcore.errorField (key : GoString) (err : GoInterface) : zap.zapcore.Field :=
+  match err with
+  | .nil => zap.zapcore.Field.mk go!"" (W8 27) (W64 0) go!"" GoInterface.nil
+  | .ok ii => zap.zapcore.Field.mk key (W8 26) (W64 0) go!"" (GoInterface.ok ii)
+
+theorem zapcore.fieldOk_plain (R : IProp GF) (f : zap.zapcore.Field) (h : zapcore.plainField f) :
+    ⊢ zapcore.fieldOk (GF := GF) R f := by
+  unfold zapcore.fieldOk; ileft; ipureintro; exact h
+
+theorem zapcore.fieldOk_error_nil (R : IProp GF) (key : GoString) :
+    ⊢ zapcore.fieldOk (GF := GF) R (zapcore.errorField key GoInterface.nil) :=
+  zapcore.fieldOk_plain R _ (by simp [zapcore.plainField, zapcore.errorField, zapcore.plainTypes])
+
+theorem zapcore.fieldOk_error (R : IProp GF) (key : GoString) (err : GoInterface) :
+    zapcore.errEncodable err ⊢ zapcore.fieldOk (GF := GF) R (zapcore.errorField key err) := by
+  cases err with
+  | nil => iintro -; iapply zapcore.fieldOk_error_nil
+  | ok ii =>
+    iintro #H
+    unfold zapcore.fieldOk
+    iright; ileft
+    isplitr
+    · ipureintro; rfl
+    · unfold zapcore.errorField; iexact H
+
+/-- A call without fields. -/
+theorem zapcore.fieldsOk_nil : ⊢ zapcore.fieldsOk (GF := GF) iprop(True) (DFrac.own 1) slice.nil [] := by
+  unfold zapcore.fieldsOk
+  isplitl []
+  · iapply ownSlice_nil
+  isplitl []
+  · itrivial
+  iapply BigSepL.bigSepL_nil.2
+  itrivial
+
+/-- A call whose fields need nothing of the caller. -/
+theorem zapcore.fieldsOk_lit (sl : GoSlice) (dq : DFrac) (fs : List zap.zapcore.Field) :
+    sl ↦*{dq} fs ∗ ([∗list] f ∈ fs, zapcore.fieldOk (GF := GF) iprop(True) f) ⊢ zapcore.fieldsOk iprop(True) dq sl fs := by
+  unfold zapcore.fieldsOk
+  iintro ⟨Hs, Hf⟩
+  iframe
+
+theorem zapcore.fieldsLit_nil : ⊢ [∗list] f ∈ ([] : List zap.zapcore.Field), zapcore.fieldOk (GF := GF) iprop(True) f := by
+  iapply BigSepL.bigSepL_nil.2
+  itrivial
+
+theorem zapcore.fieldsLit_cons (f : zap.zapcore.Field) (fs : List zap.zapcore.Field) :
+    zapcore.fieldOk (GF := GF) iprop(True) f ∗ ([∗list] f ∈ fs, zapcore.fieldOk (GF := GF) iprop(True) f) ⊢
+      [∗list] f ∈ f :: fs, zapcore.fieldOk (GF := GF) iprop(True) f :=
+  (BigSepL.bigSepL_cons (Φ := fun _ f => zapcore.fieldOk (GF := GF) iprop(True) f)).2
+
+/-- `zap_fields H` proves the `fieldsOk` of a call from the slice `H` of its field literal: a field whose constructor's spec gave
+`plainField f`, one `zap.Error(err)` made of an `err` known `errEncodable`, or one the context has `fieldOk` of. -/
+syntax "zap_fields " ident : tactic
+macro_rules
+  | `(tactic| zap_fields $h) => `(tactic|
+      (iapply zapcore.fieldsOk_lit
+       isplitl [$h]
+       · iexact $h
+       repeat (iapply zapcore.fieldsLit_cons
+               isplitr
+               · first
+                 | (iapply zapcore.fieldOk_plain; assumption)
+                 | (iapply zapcore.fieldOk_error_nil)
+                 | (iapply zapcore.fieldOk_error; iframe #; done)
+                 | (iframe #; done))
+       iapply zapcore.fieldsLit_nil))
+
+/-- **`core.Write` encodes and writes an entry whose fields are `fieldsOk`** (persistent): it gives them back and returns nil or
+an error `fmt` can print. -/
 def zapcore.coreWrites (core : GoInterface) : IProp GF :=
   iprop(∃ ci : GoInterfaceOk, ⌜core = GoInterface.ok ci⌝ ∗
-    ∀ (ent : zap.zapcore.Entry) (fields : GoSlice),
-      {{ True }}
+    ∀ (ent : zap.zapcore.Entry) (fields : GoSlice) (fs : List zap.zapcore.Field) (dq : DFrac) (R : IProp GF),
+      {{ zapcore.fieldsOk R dq fields fs }}
         (App (App (Val #(methods ci.ty go!"Write" ci.v)) (Val #ent)) (Val #fields))
-      {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err }})
+      {{ (err : GoInterface), RET #err; zapcore.fieldsOk R dq fields fs ∗ fmtErrorOkOrNil err }})
 
 instance zapcore.coreWrites_persistent (core : GoInterface) :
     Persistent (zapcore.coreWrites (GF := GF) core) := by
   unfold zapcore.coreWrites; infer_instance
 
-/-- **`e` is where zap reports its own failures** (persistent; a logger's `ErrorOutput`): `Write` and
-`Sync` need nothing of the caller and return. -/
+/-- **`e` is a sink zap writes to** (persistent; a core's output, a logger's `ErrorOutput`): `Write` reads the bytes it is
+given, and returns nil or an error `fmt` can print; `Sync` returns. -/
 def zapcore.errSinkOk (e : GoInterface) : IProp GF :=
   iprop(∃ ei : GoInterfaceOk, ⌜e = GoInterface.ok ei⌝ ∗
-    □ fmt.writeSpec ei iprop(True) (fun _ _ _ => iprop(True)) ∗
+    □ fmt.writeSpec ei iprop(True) (fun _ _ err => fmtErrorOkOrNil err) ∗
     {{ True }} (App (Val #(methods ei.ty go!"Sync" ei.v)) (Val #()))
     {{ (err : GoInterface), RET #err; True }})
 
@@ -59,6 +177,82 @@ theorem zapcore.errSink_Sync {ei : GoInterfaceOk} :
   injection he with he'
   subst he'
   iexact H
+
+theorem zapcore.errSink_Write {ei : GoInterfaceOk} :
+    zapcore.errSinkOk (GF := GF) (GoInterface.ok ei) ⊢
+      □ fmt.writeSpec ei iprop(True) (fun _ _ err => fmtErrorOkOrNil err) := by
+  unfold zapcore.errSinkOk
+  iintro ⟨%ei', %he, #H, -⟩
+  injection he with he'
+  subst he'
+  iexact H
+
+theorem zapcore.errSinkOk_intro (ei : GoInterfaceOk) :
+    □ fmt.writeSpec ei iprop(True) (fun _ _ err => fmtErrorOkOrNil err) ∗
+      {{ True }} (App (Val #(methods ei.ty go!"Sync" ei.v)) (Val #())) {{ (err : GoInterface), RET #err; True }} ⊢
+      zapcore.errSinkOk (GF := GF) (GoInterface.ok ei) := by
+  unfold zapcore.errSinkOk
+  iintro ⟨#H, #H2⟩
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe #
+
+/-! ### The encoder -/
+
+/-- `enc.AppendString`, all that etcd's encoding functions call, keeps `I` (persistent). -/
+def zapcore.appendsTo (I : IProp GF) (enc : GoInterface) : IProp GF :=
+  iprop(∃ ei : GoInterfaceOk, ⌜enc = GoInterface.ok ei⌝ ∗
+    ∀ s : GoString, {{ I }} (App (Val #(methods ei.ty go!"AppendString" ei.v)) (Val #s)) {{ RET #(); I }})
+
+/-- **The encoding function `f` is safe on `x`** (persistent; an `EncoderConfig`'s `EncodeLevel`, `EncodeCaller`, ...): called with
+any encoder whose `AppendString` works, it returns. A nil function is not. -/
+def zapcore.encFnOk (f : GoFunc) (x : val) : IProp GF :=
+  iprop(□ ∀ (I : IProp GF) (enc : GoInterface), zapcore.appendsTo I enc -∗
+    {{ I }} (App (App (Val #f) (Val x)) (Val #enc)) {{ RET #(); I }})
+
+/-- **An encoder configuration every entry can be encoded with** (persistent): the functions `EncodeEntry` calls are safe.
+`EncodeCaller` is called whenever `CallerKey` is set, nil or not (`zapcore/json_encoder.go`); a nil `EncodeLevel`, `EncodeName` or
+`EncodeDuration` has a fallback; `EncodeTime` is called when `TimeKey` is set, and `newEncoder` refuses a nil one then. -/
+def zapcore.encCfgOk (cfg : zap.zapcore.EncoderConfig) : IProp GF :=
+  iprop((⌜cfg.LevelKey' = go!"" ∨ cfg.EncodeLevel' = func.nil⌝ ∨ ∀ x : w8, zapcore.encFnOk cfg.EncodeLevel' #x) ∗
+    (⌜cfg.TimeKey' = go!""⌝ ∨ ⌜cfg.EncodeTime' ≠ func.nil⌝ ∗ ∀ x : time.Time, zapcore.encFnOk cfg.EncodeTime' #x) ∗
+    (⌜cfg.NameKey' = go!"" ∨ cfg.EncodeName' = func.nil⌝ ∨ ∀ x : GoString, zapcore.encFnOk cfg.EncodeName' #x) ∗
+    (⌜cfg.CallerKey' = go!""⌝ ∨ ∀ x : zap.zapcore.EntryCaller, zapcore.encFnOk cfg.EncodeCaller' #x) ∗
+    (⌜cfg.EncodeDuration' = func.nil⌝ ∨ ∀ x : time.Duration, zapcore.encFnOk cfg.EncodeDuration' #x))
+
+/-- **`enc` encodes every entry whose fields are `fieldsOk`** (persistent): `EncodeEntry` gives the fields back, and returns a buffer
+or an error `fmt` can print. -/
+def zapcore.encoderOk (enc : GoInterface) : IProp GF :=
+  iprop(∃ ei : GoInterfaceOk, ⌜enc = GoInterface.ok ei⌝ ∗
+    ∀ (ent : zap.zapcore.Entry) (fields : GoSlice) (fs : List zap.zapcore.Field) (dq : DFrac) (R : IProp GF),
+      {{ zapcore.fieldsOk R dq fields fs }}
+        (App (App (Val #(methods ei.ty go!"EncodeEntry" ei.v)) (Val #ent)) (Val #fields))
+      {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); zapcore.fieldsOk R dq fields fs ∗
+          ((⌜err = GoInterface.nil⌝ ∗ zap.ownBuffer b) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err)) }})
+
+/-- **`enc` is the encoder `newJSONEncoder` made of `cfg`** (persistent), never written: a `*jsonEncoder` that holds `cfg`, its
+line ending and reflection encoder filled in, and a buffer. -/
+def zapcore.isJSONEncoder (cfg : zap.zapcore.EncoderConfig) (enc : GoInterface) : IProp GF :=
+  iprop(∃ (l b : Loc) (cfg' : zap.zapcore.EncoderConfig) (v : zap.buffer.Buffer) (bs : List w8),
+    ⌜enc = interface.mkOk (go.GoType.PointerType zap.zapcore.jsonEncoder.ty) #l ∧ l ≠ null ∧
+      cfg' = { cfg with LineEnding' := cfg'.LineEnding', NewReflectedEncoder' := cfg'.NewReflectedEncoder' }⌝ ∗
+    (∃ c : Loc, l.[zap.zapcore.jsonEncoder, go!"EncoderConfig"] ↦□ c ∗ c ↦□ cfg') ∗
+    (∃ sp : Bool, l.[zap.zapcore.jsonEncoder, go!"spaced"] ↦□ sp) ∗
+    l.[zap.zapcore.jsonEncoder, go!"openNamespaces"] ↦□ (0 : w64) ∗
+    l.[zap.zapcore.jsonEncoder, go!"buf"] ↦□ b ∗ b ↦□ v ∗ v.bs' ↦*□ bs)
+
+instance zapcore.appendsTo_persistent (I : IProp GF) (enc : GoInterface) : Persistent (zapcore.appendsTo (GF := GF) I enc) := by
+  unfold zapcore.appendsTo; infer_instance
+instance zapcore.encFnOk_persistent (f : GoFunc) (x : val) : Persistent (zapcore.encFnOk (GF := GF) f x) := by
+  unfold zapcore.encFnOk; infer_instance
+instance zapcore.encCfgOk_persistent (cfg : zap.zapcore.EncoderConfig) : Persistent (zapcore.encCfgOk (GF := GF) cfg) := by
+  unfold zapcore.encCfgOk; infer_instance
+instance zapcore.encoderOk_persistent (enc : GoInterface) : Persistent (zapcore.encoderOk (GF := GF) enc) := by
+  unfold zapcore.encoderOk; infer_instance
+instance zapcore.isJSONEncoder_persistent (cfg : zap.zapcore.EncoderConfig) (enc : GoInterface) :
+    Persistent (zapcore.isJSONEncoder (GF := GF) cfg enc) := by
+  unfold zapcore.isJSONEncoder; infer_instance
 
 /-- **An entry a core agreed to log** (exclusive): not yet written, with no hooks and at most one core,
 whose `Write` meets its contract. At most one: etcd's loggers have one core (no `zapcore.NewTee`), and two

@@ -4,6 +4,7 @@
 module
 
 public import GeneratedProof.go_uber_org.zap
+public import Spec.go_uber_org.zap.zapcore.CoreOk
 public import Proof.go_uber_org.zap.PkgInit
 
 @[expose] public section
@@ -26,7 +27,7 @@ abbrev zap.Int64.spec : Prop :=
   ∀ (k : GoString) (v : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
     (App (App (Val (@! zap.Int64)) (Val #k)) (Val #v))
-  {{ (f : zap.zapcore.Field), RET #f; True }}
+  {{ (f : zap.zapcore.Field), RET #f; ⌜zapcore.plainField f⌝ }}
 
 end spec
 

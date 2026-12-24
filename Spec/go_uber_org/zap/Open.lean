@@ -31,7 +31,7 @@ abbrev zap.Open.specStderr : Prop :=
       (App (Val (@! zap.Open)) (Val #ps))
     {{ (l : Loc) (close : GoFunc) (v : zap.zapcore.lockedWriteSyncer),
         RET (PairV (PairV #(interface.mkOk (go.GoType.PointerType zap.zapcore.lockedWriteSyncer.ty) #l) #close) #interface.nil);
-        l ↦ v ∗ ⌜v.Mutex' = zero_val _⌝ ∗ ps ↦*{dq} [go!"stderr"] }}
+        l ↦ v ∗ ⌜v.Mutex' = zero_val _ ∧ ∃ w, v.ws' = GoInterface.ok w ∧ zap.stderrSink w⌝ ∗ ps ↦*{dq} [go!"stderr"] }}
 
 end spec
 

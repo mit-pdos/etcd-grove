@@ -50,15 +50,15 @@ theorem mvcc.keyIndex.get.wp_proof
     icases Hkey with ⟨%ks, #Hks, #Hk⟩
     wp_load
     wp_apply wp_bytes_to_string ks k DFrac.discard $$ [$Hk] as -
-    wp_apply hZS _ _ as %f1 -
+    wp_apply hZS _ _ as %f1 %hf1
     (try wp_auto)
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
     isplitr
     · ipureintro; rfl
-    iintro %fsl ⟨-, -⟩
+    iintro %fsl ⟨Hfs, -⟩
     (try wp_auto)
-    wp_apply hPanic lg _ _ $$ [] as %r %Hr
-    · iexact Hlg
+    wp_apply hPanic lg _ _ $$ [Hfs] as %r %Hr
+    · iframe Hlg; zap_fields Hfs
     subst Hr
     wp_auto
     iapply HΦ

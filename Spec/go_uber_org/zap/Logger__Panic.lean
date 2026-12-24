@@ -28,10 +28,11 @@ variable [sem : go.Semantics]
 too: `Panic`/`Fatal` entries are always written). The premise is `zapLoggerOk l`, not `l ≠ null`
 (2026-11-17, `notes/specs-only/ledger.md`): a zero `&zap.Logger{}` panics with a nil-dereference
 runtime error instead of the message, and a logger with a custom `WithPanicHook` that returns makes
-`Panic` return. -/
+`Panic` return. The fields must be `fieldOk`: encoding a bad one panics first, with zap's value, not the message. -/
 abbrev zap.Logger.Panic.spec : Prop :=
-  ∀ (l : Loc) (msg : GoString) (fields : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l }}
+  ∀ (l : Loc) (msg : GoString) (fields : GoSlice) (fs : List zap.zapcore.Field) (dq : DFrac) (R : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l ∗
+      zapcore.fieldsOk R dq fields fs }}
     (App (App (Val (l @!! go.GoType.PointerType zap.Logger.ty @!! go!"Panic")) (Val #msg)) (Val #fields))
   {{ (r : val), RET r; ⌜r = PanicV #(interface.mkOk go.string #msg)⌝ }}
 

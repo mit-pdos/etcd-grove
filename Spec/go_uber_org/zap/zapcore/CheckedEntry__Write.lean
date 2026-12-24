@@ -26,17 +26,18 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- `ce.Write(fields...)` (an entry `Check` returned non-nil, not yet written: `zapcore.zapEntry`,
-consumed) returns: logging has no effect here.
+consumed) returns: logging has no effect here. Its core encodes the fields, so each must be `fieldOk`.
 
 (Sweep repairs 1, R1-2, 2026-11-07; the Scope's L1) Until then any non-nil entry was admitted: an
 entry at `PanicLevel` (`Check(PanicLevel)` of `zap.NewNop()`) panics in `Write`, as does one at
 `DPanicLevel` under `Development()`, a second `Write` of one entry writes to its `ErrorOutput`, and
 a hand-built entry may carry any. `Check.spec` gives `zapEntry` only below `DPanicLevel`. -/
 abbrev zapcore.CheckedEntry.Write.spec : Prop :=
-  ∀ (ce : Loc) (fields : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore ∗ zapcore.zapEntry ce }}
+  ∀ (ce : Loc) (fields : GoSlice) (fs : List zap.zapcore.Field) (dq : DFrac) (R : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore ∗ zapcore.zapEntry ce ∗
+      zapcore.fieldsOk R dq fields fs }}
     (App (Val (ce @!! go.GoType.PointerType zap.zapcore.CheckedEntry.ty @!! go!"Write")) (Val #fields))
-  {{ RET #(); True }}
+  {{ RET #(); zapcore.fieldsOk R dq fields fs }}
 
 end spec
 

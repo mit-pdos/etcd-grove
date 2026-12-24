@@ -36,11 +36,11 @@ theorem zap.Error.wp_proof : zap.Error.spec (GF := GF) (hG := hG) := by
     wp_func_call; wp_call
     wp_auto
     iapply HΦ
-    itrivial
+    ipureintro; simp [zapcore.errorField]
   | ok i =>
     wp_auto
     iapply HΦ
-    itrivial
+    ipureintro; simp [zapcore.errorField]
 
 end proof
 

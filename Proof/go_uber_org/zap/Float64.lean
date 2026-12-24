@@ -35,7 +35,7 @@ theorem zap.Float64.wp_proof
   wp_auto
   wp_apply wp_Float64bits v $$ [$Hmath]
   iapply HΦ
-  itrivial
+  ipureintro; simp [zapcore.plainField, zapcore.plainTypes]
 
 end proof
 

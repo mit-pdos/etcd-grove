@@ -1,7 +1,8 @@
 /-
-`zap.Config.Build` of a JSON configuration writing to `"stderr"`, linked (p2-su-zap, 2026-12-24). Three things are left as
-hypotheses: `strings.LastIndexByte`'s spec (`url.URL.Port`'s callee; Perennial does not translate it), what a
-`lockedWriteSyncer` over `os.Stderr` does (`zap.lockedSinkLaw`), and `ioCore.Write`'s spec (names only).
+`zap.Config.Build` of a JSON configuration writing to `"stderr"`, linked (p2-su-zap, 2026-12-24). Four things are left as
+hypotheses: `strings.LastIndexByte`'s spec (`url.URL.Port`'s callee; Perennial does not translate it), what the sink
+`"stderr"` opens does (`zap.stderrSinkLaw`), `ioCore.Write`'s spec (names only), and that zap's JSON encoder encodes
+(`zapcore.jsonEncoder.EncodeEntry.law`, names only).
 -/
 module
 
@@ -53,10 +54,10 @@ variable [package_sem : go_uber_org.zap.Assumptions]
 theorem zap.Config.wp_buildEncoder : zap.Config.buildEncoder.specJSON (GF := GF) (hG := hG) :=
   zap.Config.buildEncoder.wp_proofJSON zap.newEncoder.wp_proofJSON
 
-/-- `openSinks` of `"stderr"`, given `strings.LastIndexByte` and the error sink. -/
+/-- `openSinks` of `"stderr"`, given `strings.LastIndexByte` and the `"stderr"` sink. -/
 theorem zap.Config.wp_openSinks
     (hLast : strings.LastIndexByte.spec (GF := GF) (hG := hG))
-    (sink : zap.lockedSinkLaw (GF := GF) (hG := hG)) :
+    (sink : zap.stderrSinkLaw (GF := GF) (hG := hG)) :
     zap.Config.openSinks.specStderr (GF := GF) (hG := hG) :=
   have hSplit := _root_.Perennial.net.url.splitHostPort.wp_proof (GF := GF) (hG := hG) hLast
     _root_.Perennial.net.url.validOptionalPort.wp _root_.Perennial.strings.wp_HasPrefix
@@ -71,20 +72,21 @@ theorem zap.Config.wp_openSinks
           (filepath.IsAbs.wp_proof (filepathlite.IsAbs.wp_proof
             _root_.Perennial.internal.stringslite.wp_HasPrefix)) hURL))
       (zap.CombineWriteSyncers.wp_proofOne zapcore.Lock.wp_proof zapcore.NewMultiWriteSyncer.wp_proofOne))
-    sink
+    sync.Mutex.wp_Lock sync.Mutex.wp_Unlock sink
 
-/-- `Config.Build` of etcd's kind of configuration, given those two and the core's `Write`. -/
+/-- `Config.Build` of etcd's kind of configuration, given those two, the core's `Write` and the encoder. -/
 theorem zap.Config.wp_Build
     (hLast : strings.LastIndexByte.spec (GF := GF) (hG := hG))
-    (sink : zap.lockedSinkLaw (GF := GF) (hG := hG))
-    (wp_Write : zapcore.ioCore.Write.spec (GF := GF) (hG := hG)) :
+    (sink : zap.stderrSinkLaw (GF := GF) (hG := hG))
+    (wp_Write : zapcore.ioCore.Write.spec (GF := GF) (hG := hG))
+    (encodes : zapcore.jsonEncoder.EncodeEntry.law (GF := GF) (hG := hG)) :
     zap.Config.Build.specJSON (GF := GF) (hG := hG) :=
   zap.Config.Build.wp_proofJSON
     (zapcore.NewCore.wp_proofOk zap.internal.pool.Pool.Get.wp_proof wp_Write)
     sync.atomic.Int32.wp_Load
     (zapcore.NewSamplerWithOptions.wp_proofOk sync.atomic.Int64.wp_Load sync.atomic.Int64.wp_CompareAndSwap
       sync.atomic.Uint64.wp_Add sync.atomic.Uint64.wp_Store time.Time.wp_UnixNano time.Duration.wp_Nanoseconds)
-    zap.Config.wp_buildEncoder (zap.Config.wp_openSinks hLast sink)
+    zap.Config.wp_buildEncoder (zap.Config.wp_openSinks hLast sink) encodes
 
 end link
 

@@ -23,10 +23,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.zapcore.Assumptions]
 
-/-- `NewCore(enc, ws, enab)` is a core at `enab`'s level, whatever the encoder and the sink. -/
+/-- `NewCore(enc, ws, enab)` is a core at `enab`'s level, over an encoder and a sink that meet their contracts. -/
 abbrev zapcore.NewCore.specOk : Prop :=
   ∀ (m : Int) (enc ws enab : GoInterface),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore ∗ zapcore.enablerOk m enab }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore ∗ zapcore.enablerOk m enab ∗
+        zapcore.encoderOk enc ∗ zapcore.errSinkOk ws }}
       (App (App (App (Val (@! zap.zapcore.NewCore)) (Val #enc)) (Val #ws)) (Val #enab))
     {{ (core : GoInterface), RET #core; zapcore.coreOk m core }}
 

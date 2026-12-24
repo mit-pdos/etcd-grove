@@ -30,7 +30,7 @@ theorem zap.Bool.wp_proof : zap.Bool.spec (GF := GF) (hG := hG) := by
   · wp_start
     wp_auto
     iapply HΦ
-    itrivial
+    ipureintro; simp [zapcore.plainField, zapcore.plainTypes]
 
 end proof
 

@@ -4,6 +4,7 @@
 module
 
 public import GeneratedProof.go_uber_org.zap
+public import Spec.go_uber_org.zap.zapcore.CoreOk
 public import Proof.go_uber_org.zap.PkgInit
 
 @[expose] public section
@@ -26,7 +27,7 @@ abbrev zap.Error.spec : Prop :=
   ∀ (err : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
     (App (Val (@! zap.Error)) (Val #err))
-  {{ (f : zap.zapcore.Field), RET #f; True }}
+  {{ (f : zap.zapcore.Field), RET #f; ⌜f = zapcore.errorField go!"error" err⌝ }}
 
 end spec
 

@@ -7,6 +7,7 @@ p2-su-zap, 2026-12-24.
 module
 
 public import GeneratedProof.go_uber_org.zap
+public import Spec.go_uber_org.zap.zapcore.CoreOk
 public import Perennial.Proof.sync
 public import Perennial.Proof.ThreadPool
 public import Perennial.Proof.sync.RWMutexGuard
@@ -35,7 +36,7 @@ variable [package_sem : go_uber_org.zap.Assumptions]
 /-- The namespace of the encoder registry's pool of reader slots. -/
 def zap.encPoolN : Namespace := nroot.@"zap.encoders"
 
-/-- **The encoder registry** (persistent): `"json"` names a constructor that returns an encoder and no error, and
+/-- **The encoder registry** (persistent): `"json"` names a constructor that returns a JSON encoder of its configuration and no error, and
 `_encoderMutex` guards nothing (the map is never written). Its reader slots are a thread pool's: a reader borrows
 one with its thread token. -/
 def zap.encodersOk : IProp GF :=
@@ -43,7 +44,7 @@ def zap.encodersOk : IProp GF :=
     typedPointsto (globalAddr zap._encoderNameToConstructor) mref DFrac.discard ∗ mref ↦$□ m ∗
     ⌜m !! go!"json" = some f⌝ ∗
     □ (∀ cfg : zap.zapcore.EncoderConfig, {{ True }} (App (Val #f) (Val #cfg))
-        {{ (e : GoInterface), RET (PairV #e #interface.nil); True }}) ∗
+        {{ (e : GoInterface), RET (PairV #e #interface.nil); zapcore.isJSONEncoder cfg e }}) ∗
     ∃ γ : GName, threadPool.isThreadPool zap.encPoolN γ
         (sync.ownRWMutex (globalAddr zap._encoderMutex) (fun _ => iprop(True))))
 

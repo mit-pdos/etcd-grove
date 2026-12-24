@@ -3,6 +3,7 @@
 -/
 module
 
+public import Spec.go_uber_org.zap.zapcore.jsonEncoder__EncodeEntryLaw
 public import Spec.go_uber_org.zap.BuildOk
 public import Spec.go_uber_org.zap.Config__Build
 public import Spec.go_uber_org.zap.Config__buildEncoder
@@ -459,17 +460,23 @@ theorem zap.Config.Build.wp_proofJSON
     (wp_Load : sync.atomic.Int32.Load.spec (GF := GF) (hG := hG))
     (sampler : zapcore.NewSamplerWithOptions.specOk (GF := GF) (hG := hG))
     (wp_enc : zap.Config.buildEncoder.specJSON (GF := GF) (hG := hG))
-    (wp_sinks : zap.Config.openSinks.specStderr (GF := GF) (hG := hG)) :
+    (wp_sinks : zap.Config.openSinks.specStderr (GF := GF) (hG := hG))
+    (encodes : zapcore.jsonEncoder.EncodeEntry.law (GF := GF) (hG := hG)) :
     zap.Config.Build.specJSON (GF := GF) (hG := hG) := by
-  intro cfg p v i t m dq dq' hdev hfs hdc hds hlv hm hj ht
-  wp_start as ⟨#Henc, Htok, #Hp, %Hpn, #Hsam, Ho, He⟩
+  intro cfg p v i t m dq dq' hdev hfs hdc hds hlv hm hj
+  wp_start as ⟨#Henc, Htok, #Hcfg, #Hp, %Hpn, #Hsam, Ho, He⟩
   wp_auto
   ihave #Hso : zap.sinksOk $$ []
   · iapply zap.sinksOk_access $$ Hpkg
-  wp_apply wp_enc cfg hj ht $$ [Htok] as %enc Htok
+  ihave %ht : (iprop(⌜cfg.EncoderConfig'.TimeKey' = go!"" ∨ cfg.EncoderConfig'.EncodeTime' ≠ func.nil⌝) : IProp GF) $$ []
+  · unfold zapcore.encCfgOk
+    icases Hcfg with ⟨-, (%h | ⟨%h, -⟩), -⟩
+    · ipureintro; exact Or.inl h
+    · ipureintro; exact Or.inr h
+  wp_apply wp_enc cfg hj ht $$ [Htok] as %enc ⟨Htok, #Hje⟩
   · iframe; iframe #; try iPkgInit
   try wp_auto
-  wp_apply wp_sinks cfg dq dq' $$ [Ho He] as %ws %es ⟨#Hes, Ho, He⟩
+  wp_apply wp_sinks cfg dq dq' $$ [Ho He] as %ws %es ⟨#Hws, #Hes, Ho, He⟩
   · iframe; try iframe #
   try wp_auto
   have hlp : cfg.Level'.l' = p := by rw [hlv]
@@ -483,7 +490,8 @@ theorem zap.Config.Build.wp_proofJSON
     iPkgInit
   ihave #Hzc : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore $$ []
   · iPkgInit
-  wp_apply wp_NewCore m enc ws _ $$ [$Hen] as %core #Hcore
+  ihave #Heok := encodes _ enc $$ [$Hzc $Hje $Hcfg]
+  wp_apply wp_NewCore m enc ws _ $$ [$Hen $Heok $Hws] as %core #Hcore
   try wp_auto
   wp_apply zap.Config.buildOptions.wp_proofOk m cfg es sampler hdev hfs hdc hds i t $$ [$Hes $Hsam] as %so %os ⟨Hso, #Hos⟩
   try wp_auto

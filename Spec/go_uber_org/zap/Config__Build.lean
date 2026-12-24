@@ -26,15 +26,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.Assumptions]
 
 /-- **`cfg.Build()` gives a logger that writes nothing below `m`, and no error**, for a configuration at level `v ≥ m`,
-not in development mode, with JSON encoding, sampling, no initial fields, and output and error output
-`["stderr"]`. The thread token pays for the encoder registry's reader slot. -/
+not in development mode, with JSON encoding, encoding functions that are safe to call (`encCfgOk`), sampling, no
+initial fields, and output and error output `["stderr"]`. The thread token pays for the encoder registry's reader slot. -/
 abbrev zap.Config.Build.specJSON : Prop :=
   ∀ (cfg : zap.Config) (p : Loc) (v : w32) (i t : w64) (m : Int) (dq dq' : DFrac),
     cfg.Development' = false → cfg.InitialFields' = map.nil → cfg.DisableCaller' = false →
     cfg.DisableStacktrace' = false → cfg.Level' = zap.AtomicLevel.mk p → m ≤ sint.Z (W8 (sint.Z v)) →
     cfg.Encoding' = go!"json" →
-    (cfg.EncoderConfig'.TimeKey' = go!"" ∨ cfg.EncoderConfig'.EncodeTime' ≠ func.nil) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zap.encodersOk ∗ threadTok ∗
+        zapcore.encCfgOk cfg.EncoderConfig' ∗
         sync.atomic.ownInt32 p DFrac.discard v ∗ ⌜p ≠ null⌝ ∗
         cfg.Sampling' ↦□ (zap.SamplingConfig.mk i t func.nil) ∗
         cfg.OutputPaths' ↦*{dq} [go!"stderr"] ∗ cfg.ErrorOutputPaths' ↦*{dq'} [go!"stderr"] }}

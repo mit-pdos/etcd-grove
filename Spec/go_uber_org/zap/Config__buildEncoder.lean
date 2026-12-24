@@ -30,7 +30,7 @@ abbrev zap.Config.buildEncoder.specJSON : Prop :=
     (cfg.EncoderConfig'.TimeKey' = go!"" ∨ cfg.EncoderConfig'.EncodeTime' ≠ func.nil) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ zap.encodersOk ∗ threadTok }}
       (App (Val (cfg @!! zap.Config.ty @!! go!"buildEncoder")) (Val #()))
-    {{ (e : GoInterface), RET (PairV #e #interface.nil); threadTok }}
+    {{ (e : GoInterface), RET (PairV #e #interface.nil); threadTok ∗ zapcore.isJSONEncoder cfg.EncoderConfig' e }}
 
 end spec
 

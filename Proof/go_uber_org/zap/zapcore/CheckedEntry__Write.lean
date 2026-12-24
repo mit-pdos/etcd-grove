@@ -31,8 +31,8 @@ theorem zapcore.CheckedEntry.Write.wp_proof
     (report : zapcore.writeReport.law (GF := GF) (hG := hG))
     (wp_Put : zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG)) :
     zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) := by
-  intro ce fields
-  wp_start as Hce
+  intro ce fields fs dq R
+  wp_start as ⟨Hce, Hfs⟩
   ihave #Hzc := _root_.Perennial.go_uber_org.zap.zapcore.isInit_access $$ Hpkg
   icases Hzc with ⟨-, ⟨%pce, #Hpce, #Hpool⟩⟩
   unfold zapcore.zapEntry zapcore.loggedEntry
@@ -102,7 +102,7 @@ theorem zapcore.CheckedEntry.Write.wp_proof
     icases Hw0 with ⟨%wi, %hwi, #Hw⟩
     subst hwi
     (try wp_auto)
-    wp_apply Hw as %werr #Hwerr
+    wp_apply Hw $$ Hfs as %werr ⟨Hfs, #Hwerr⟩
     (try wp_auto)
     wp_func_call
     wp_call
@@ -136,7 +136,7 @@ theorem zapcore.CheckedEntry.Write.wp_proof
       isimp only
       iframe
     iapply HΦ
-    itrivial
+    iexact Hfs
   | ok ei =>
     wp_auto
     icases Hsink with (%hnil | #Hs)
@@ -157,7 +157,7 @@ theorem zapcore.CheckedEntry.Write.wp_proof
         isimp only
         iframe
       iapply HΦ
-      itrivial
+      iexact Hfs
     ihave %He : (iprop(⌜∃ e' : GoInterfaceOk, v.ErrorOutput' = GoInterface.ok e'⌝) : IProp GF) $$ []
     · unfold zapcore.errSinkOk
       icases Hs with ⟨%e', %he', -⟩
@@ -190,7 +190,7 @@ theorem zapcore.CheckedEntry.Write.wp_proof
         isimp only
         iframe
       iapply HΦ
-      itrivial
+      iexact Hfs
 
 end proof
 

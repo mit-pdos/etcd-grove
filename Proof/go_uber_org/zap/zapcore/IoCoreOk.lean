@@ -25,13 +25,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.zapcore.Assumptions]
 
-/-- `NewCore(enc, ws, enab)` is a core at `enab`'s level, whatever the encoder and the sink. -/
+/-- `NewCore(enc, ws, enab)` is a core at `enab`'s level. -/
 theorem zapcore.NewCore.wp_proofOk
     (wp_Get : zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG))
     (wp_Write : zapcore.ioCore.Write.spec (GF := GF) (hG := hG)) :
     zapcore.NewCore.specOk (GF := GF) (hG := hG) := by
   intro m enc ws enab
-  wp_start as #He
+  wp_start as ⟨#He, #Henc, #Hws⟩
   iapply wp_fupd
   wp_auto
   wp_alloc c as Hc
@@ -39,6 +39,8 @@ theorem zapcore.NewCore.wp_proofOk
   wp_auto
   iStructNamed Hc
   ipersist LevelEnabler
+  ipersist enc
+  ipersist out
   imodintro
   iapply HΦ
   ihave %Hei : (iprop(⌜∃ ei : GoInterfaceOk, enab = GoInterface.ok ei⌝) : IProp GF) $$ []
@@ -76,12 +78,12 @@ theorem zapcore.NewCore.wp_proofOk
         iexists _
         isplitr
         · ipureintro; rfl
-        iintro %ent' %fields !> %Φ' - HΦ
-        wp_apply wp_Write _ ent' fields $$ [] as %err Herr
-        · iframe #
+        iintro %ent' %fields %fs %dq %R !> %Φ' Hfs HΦ
+        wp_apply wp_Write _ enc ws ent' fields fs dq R $$ [Hfs] as %err ⟨Hfs, Herr⟩
+        · iframe; iframe #
           ipureintro; exact Hnn
         iapply HΦ
-        iexact Herr
+        iframe
       iapply HΦ
       iright
       iframe

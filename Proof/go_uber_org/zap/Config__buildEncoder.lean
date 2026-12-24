@@ -31,11 +31,11 @@ theorem zap.Config.buildEncoder.wp_proofJSON
   wp_start as ⟨#Henc, Htok⟩
   try wp_auto
   rw [he]
-  wp_apply wp_new _ hc $$ [Htok] as %e Htok
+  wp_apply wp_new _ hc $$ [Htok] as %e ⟨Htok, #Hje⟩
   · iframe; try iframe #
   try wp_auto
   iapply HΦ
-  iframe
+  iframe; iframe #
 
 end proof
 
