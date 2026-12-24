@@ -9,6 +9,10 @@ module
 public import Proof.go_uber_org.zap.internal.bufferpool.Init
 public import Proof.go_uber_org.zap.buffer.Init
 public import Proof.go_uber_org.zap.internal.pool.New
+public import Proof.go_uber_org.zap.internal.pool.Pool__Get
+public import Proof.go_uber_org.zap.buffer.NewPool
+public import Proof.go_uber_org.zap.buffer.Pool__Get
+public import Proof.go_uber_org.zap.buffer.Buffer__Reset
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -48,21 +52,30 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoFunc) Get _ as HGet
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.go_uber_org.zap.buffer.Pool) _pool _ as H_pool
   wp_apply (_root_.Perennial.go_uber_org.zap.buffer.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of _pool))
   try wp_auto
-  wp_func_call
-  wp_call
-  try wp_auto
-  rw [recv_eq_func_mk BAnon BAnon]
-  wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pbuf -
+  wp_apply (EtcdGrove.zap.buffer.NewPool.wp_proof (GF := GF) (hG := hG) EtcdGrove.zap.internal.pool.New.wp_proof) as %pbuf #Hpbuf
   try wp_auto
   -- translated initializer of Get))
   -- translated initializer of _pool))
+  ipersist HGet
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  unfold EtcdGrove.zap.internal.pool.fnSpec
+  iintro !> !> %Ψ - HΨ
+  wp_apply (EtcdGrove.zap.buffer.Pool.Get.wp_proof (GF := GF) (hG := hG) EtcdGrove.zap.internal.pool.Pool.Get.wp_proof EtcdGrove.zap.buffer.Buffer.Reset.wp_proof) $$ [] as %b Hb
+  · iframe Hpbuf
+  try wp_auto
+  iapply HΨ
+  iexact Hb
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

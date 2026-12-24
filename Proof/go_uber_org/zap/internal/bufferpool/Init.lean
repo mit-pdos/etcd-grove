@@ -4,9 +4,9 @@ Package initialization of `go_uber_org.zap.internal.bufferpool`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer allocates its variables, initializes `buffer` and runs their
-translated initializers (zap-z1, 2026-11-23: zap's `Logger.check` reads `Get`): `_pool = buffer.NewPool()`
-(`pool.New` of a function literal, proved) and `Get = _pool.Get` (a method value, not called).
+Its fact: `Get` holds a fixed function that gives a text buffer (p2-su-zap, 2026-12-24; until then `True`). Its
+initializer allocates its variables, initializes `buffer` and runs their translated initializers (zap-z1, 2026-11-23:
+zap's `Logger.check` reads `Get`): `_pool = buffer.NewPool()` (proved) and `Get = _pool.Get` (a method value, proved).
 -/
 module
 

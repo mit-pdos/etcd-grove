@@ -83,7 +83,6 @@ public import Proof.go_etcd_io.etcd.client.v3.concurrency.lockerMutex__Unlock
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.mkSTM
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64orLeaseID
-public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.readSet__add
@@ -117,8 +116,7 @@ public import Proof.go_etcd_io.etcd.client.v3.concurrency.writeSet__cmps
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.writeSet__get
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.writeSet__puts
 public import Proof.go_uber_org.zap.Int64
-public import Proof.go_uber_org.zap.Logger__check
-public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
+public import Proof.go_uber_org.zap.Logger__checkDisabled
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 
 @[expose] public section
@@ -275,21 +273,13 @@ theorem v3.wp_LeaseValue :
     EtcdGrove.LeaseValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.LeaseValue.wp_proof
 
-theorem zap.Logger.wp_check :
-    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.check.wp_proof
-
-theorem zap.internal.pool.Pool.wp_Put :
-    EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Put.wp_proof
-
-theorem zapcore.CheckedEntry.wp_Write :
-    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+theorem zap.Logger.wp_checkDisabled :
+    EtcdGrove.zap.Logger.check.specDisabled (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proofDisabled
 
 theorem zap.Logger.wp_Warn :
     EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_checkDisabled
 
 theorem v3.wp_ModRevision :
     EtcdGrove.ModRevision.spec (GF := GF) (hG := hG) :=

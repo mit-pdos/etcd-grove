@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_uber_org/zap/Logger__Named.lean` over zap's code (v1.28.0 `logger.go:154-165`; i85-zapnamed,
 2026-12-10, ledger 2026-12-10): `s == ""` returns the logger itself; otherwise `clone()` (`clone := *log;
-return &clone`: the struct loaded whole from the persistent field points-tos of `zap.nopLoggerB`) and the
+return &clone`: the struct loaded whole from the persistent field points-tos of `zap.loggerB`) and the
 clone's `name` written, `s` when the name is empty, else `strings.Join([]string{name, s}, ".")`, whose
 output is shorter than `2^61` bytes (the name shorter than `2^40`, `s` than `2^20`). The clone's fields are
 then made persistent: a `zapLoggerN`.
@@ -38,13 +38,13 @@ theorem zap.Logger.Named.wp_proofEmpty (l : Loc) (s : GoString) (hs : s.length <
     {{ (l' : Loc), RET #l'; zapLoggerOk l' ∗ l'.[go_uber_org.zap.Logger, go!"name"] ↦□ s }} := by
   wp_start as ⟨#Hok, #Hempty⟩
   ihave #Horig := Hok
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
-  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
+  unfold zapLoggerOk zapLoggerAt zap.loggerB
+  icases Hok with ⟨%Hnn, #⟨⟨%co, %mc, #Hcore, #Hcok, %Hmc, #Hwr⟩, #Hdev, ⟨%ac, #Hac⟩, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
     ⟨%eo, #Heo⟩, ⟨%ast, #Hast⟩, ⟨%k, #Hk⟩⟩⟩
   icombine Hname Hempty gives %hn
   ihave #Hl : (typedPointsto l (go_uber_org.zap.Logger.mk
-      (interface.mkOk go_uber_org.zap.zapcore.nopCore.ty #go_uber_org.zap.zapcore.nopCore.mk)
-      false false GoInterface.nil GoInterface.nil nm eo ast k
+      co
+      false ac GoInterface.nil GoInterface.nil nm eo ast k
       (interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c)) DFrac.discard : IProp GF) $$ []
   · iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
@@ -68,6 +68,7 @@ theorem zap.Logger.Named.wp_proofEmpty (l : Loc) (s : GoString) (hs : s.length <
   ipersist clockC
   ipersist errorOutputC
   ipersist addStackC
+  ihave #HwrC := zap.writerOk_clone _ l clone_ptr eo ast $$ [$Heo $Hast $errorOutputC $addStackC $Hwr]
   ipersist callerSkipC
   iapply wp_fupd
   wp_if_destruct
@@ -80,7 +81,7 @@ theorem zap.Logger.Named.wp_proofEmpty (l : Loc) (s : GoString) (hs : s.length <
   imodintro
   iframe #
   ipureintro
-  exact ⟨hs, c, trivial⟩
+  exact ⟨Hmc, hs, c, trivial⟩
   exact absurd hn Hif
 
 theorem zap.Logger.Named.wp_proof
@@ -89,14 +90,14 @@ theorem zap.Logger.Named.wp_proof
   intro l s
   wp_start as ⟨#Hok, %Hs⟩
   ihave #HokN := zapLoggerOk_N l $$ Hok
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
-  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
+  unfold zapLoggerOk zapLoggerAt zap.loggerB
+  icases Hok with ⟨%Hnn, #⟨⟨%co, %mc, #Hcore, #Hcok, %Hmc, #Hwr⟩, #Hdev, ⟨%ac, #Hac⟩, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
     ⟨%eo, #Heo⟩, ⟨%ast, #Hast⟩, ⟨%k, #Hk⟩⟩⟩
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
   ihave #Hl : (typedPointsto l (go_uber_org.zap.Logger.mk
-      (interface.mkOk go_uber_org.zap.zapcore.nopCore.ty #go_uber_org.zap.zapcore.nopCore.mk)
-      false false GoInterface.nil GoInterface.nil nm eo ast k
+      co
+      false ac GoInterface.nil GoInterface.nil nm eo ast k
       (interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c)) DFrac.discard : IProp GF) $$ []
   · iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
@@ -120,6 +121,7 @@ theorem zap.Logger.Named.wp_proof
   ipersist clockC
   ipersist errorOutputC
   ipersist addStackC
+  ihave #HwrC := zap.writerOk_clone _ l clone_ptr eo ast $$ [$Heo $Hast $errorOutputC $addStackC $Hwr]
   ipersist callerSkipC
   iapply wp_fupd
   wp_if_destruct
@@ -127,13 +129,13 @@ theorem zap.Logger.Named.wp_proof
     ipersist nameC
     imodintro
     iapply HΦ
-    unfold zapLoggerN zap.nopLoggerB
+    unfold zapLoggerN zap.loggerB
     isplitr
     · ipureintro; exact HnnC
     imodintro
     iframe #
     ipureintro
-    exact ⟨by omega, c, trivial⟩
+    exact ⟨Hmc, by omega, c, trivial⟩
   · -- `strings.Join([]string{name, s}, ".")`
     wp_apply (wp_slice_literal [nm, s])
     isplitr
@@ -150,7 +152,7 @@ theorem zap.Logger.Named.wp_proof
     ipersist nameC
     imodintro
     iapply HΦ
-    unfold zapLoggerN zap.nopLoggerB
+    unfold zapLoggerN zap.loggerB
     isplitr
     · ipureintro; exact HnnC
     imodintro
@@ -158,7 +160,7 @@ theorem zap.Logger.Named.wp_proof
     ipureintro
     simp only [List.intercalate_cons_cons, List.intercalate_singleton, List.length_append]
     have : (go!".").length = 1 := rfl
-    exact ⟨by omega, c, trivial⟩
+    exact ⟨Hmc, by omega, c, trivial⟩
 
 end proof
 

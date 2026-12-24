@@ -5,6 +5,7 @@ public import Perennial.Code.fmt
 public import Perennial.Code.time
 public import Code.go_uber_org.zap.zapcore
 public import Perennial.Code.errors
+public import Perennial.Code.sort
 public import Perennial.Code.sync
 public import Code.go_uber_org.zap.internal.pool
 public import Perennial.Code.math
@@ -16,6 +17,8 @@ public import Code.go_uber_org.zap.internal
 public import Perennial.Code.strings
 public import Code.go_uber_org.zap.internal.bufferpool
 public import Code.net.url
+public import Code.path.filepath
+public import Code.go_uber_org.multierr
 public import Code.go_uber_org.zap.buffer
 public import Perennial.Golang.Defn
 public import TrustedCode.go_uber_org.zap
@@ -760,6 +763,517 @@ noncomputable def Strings.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Field.ty))) (Var "$res0"))))))
 
+/-- Build constructs a logger from the Config and Options.
+
+    go: config.go:239:19 -/
+noncomputable def Config.Build.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cfg"
+  (Lam "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc Config.ty))) (Var "cfg"))
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve Config.ty go!"buildEncoder"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "cfg"))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "enc" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve Config.ty go!"openSinks"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "cfg"))) (Val #()))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "errSink" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (Let "sink" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Var "enc"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "sink"))
+  (Let "$a2" (App (Val (GoInstruction (Convert AtomicLevel.ty _root_.Perennial.go_uber_org.zap.zapcore.LevelEnabler.ty))) (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Level"))) (Var "cfg"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.NewCore []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "errSink"))
+  (App (App (Val (GoInstruction (MethodResolve Config.ty go!"buildOptions"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "cfg"))) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve New []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Option.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"WithOptions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "log") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "log") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals AtomicLevel.ty))) (Pair (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Level"))) (Var "cfg"))) (App (Val (GoInstruction (CompositeLiteral AtomicLevel.ty))) (LiteralValue [])))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Logger.ty)))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"missing Level"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Logger.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "errSink") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "sink") (Var "$r0"))))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Logger.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Pair (Var "enc") (Var "$r0")))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: config.go:264:19 -/
+noncomputable def Config.buildOptions.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cfg"
+  (Lam "errSink"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Option.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Option.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc Config.ty))) (Var "cfg"))
+  (Let "errSink" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "errSink"))
+  (Let "$r0" (Let "$v0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "errSink"))
+  (App (App (Val (GoInstruction (FuncResolve ErrorOutput []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Option.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Option.ty (Var "$v0")))])))
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Option.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Option.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val ErrorLevel)
+  (Let "stackLevel" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Option.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialFields"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType go.string (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType Field.ty)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialFields"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType go.string (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))))
+  (Let "fs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Field.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.string)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialFields"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType go.string (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))))
+  (Let "keys" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fs"))
+  (App (App (Val (GoInstruction (FuncResolve Fields []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Option.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Option.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Option.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Option.ty)))) (Pair (Var "opts") (Var "$r0")))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fs"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (Let "$a1" (App (App (Val (map.lookup1 go.string (go.GoType.InterfaceType []))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialFields"))) (Var "cfg")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))
+  (App (App (App (Val (GoInstruction (FuncResolve Any []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Field.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "fs") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sort.Strings []))) (Val #())) (Var "$a0")))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.InterfaceType []))))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialFields"))) (Var "cfg")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.InterfaceType []))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "keys"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "keys") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "keys") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "fs") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SamplingConfig.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Sampling"))) (Var "cfg")))
+  (Let "scfg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SamplingConfig.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType SamplingConfig.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType SamplingConfig.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SamplingConfig.ty)))) (Var "scfg")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType SamplingConfig.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Lam "core"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "core" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Var "core"))
+  (Let "samplerOpts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Var "core"))
+  (Let "$a1" (Val #(W64 1000000000))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef SamplingConfig.ty go!"Initial"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SamplingConfig.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Sampling"))) (Var "cfg")))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef SamplingConfig.ty go!"Thereafter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SamplingConfig.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Sampling"))) (Var "cfg")))))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty)))) (Var "samplerOpts"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.NewSamplerWithOptions []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Entry.ty, _root_.Perennial.go_uber_org.zap.zapcore.SamplingDecision.ty] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Entry.ty, _root_.Perennial.go_uber_org.zap.zapcore.SamplingDecision.ty] false []))))) (App (Val (GoInstruction (StructFieldRef SamplingConfig.ty go!"Hook"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SamplingConfig.ty)))) (Var "scfg")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Entry.ty, _root_.Perennial.go_uber_org.zap.zapcore.SamplingDecision.ty] false []))))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty)))) (Var "samplerOpts"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Entry.ty, _root_.Perennial.go_uber_org.zap.zapcore.SamplingDecision.ty] false []))))) (App (Val (GoInstruction (StructFieldRef SamplingConfig.ty go!"Hook"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SamplingConfig.ty)))) (Var "scfg"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.SamplerHook []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.SamplerOption.ty)))) (Pair (Var "samplerOpts") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Var "$res0")))))
+  (App (App (Val (GoInstruction (FuncResolve WrapCore []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Option.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Option.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Option.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Option.ty)))) (Pair (Var "opts") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType SamplingConfig.ty)))) (Pair (Var "scfg") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"DisableStacktrace"))) (Var "cfg"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_uber_org.zap.zapcore.Level.ty _root_.Perennial.go_uber_org.zap.zapcore.LevelEnabler.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "stackLevel")))
+  (App (App (Val (GoInstruction (FuncResolve AddStacktrace []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Option.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Option.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Option.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Option.ty)))) (Pair (Var "opts") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Development"))) (Var "cfg")))
+  (Let "$r0" (Val WarnLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Pair (Var "stackLevel") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Pair (Var "stackLevel") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"DisableCaller"))) (Var "cfg"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "$a1" (Let "$sl0" (App (App (Val (GoInstruction (FuncResolve AddCaller []))) (Val #())) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Option.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Option.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Option.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Option.ty)))) (Pair (Var "opts") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Development"))) (Var "cfg")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "opts"))
+  (Let "$a1" (Let "$sl0" (App (App (Val (GoInstruction (FuncResolve Development []))) (Val #())) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Option.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Option.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Option.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Option.ty)))) (Pair (Var "opts") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Option.ty)))) (Pair (Var "opts") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "$res0"))))))
+
+/-- go: config.go:315:19 -/
+noncomputable def Config.openSinks.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cfg"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (Let "$res2" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc Config.ty))) (Var "cfg"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"OutputPaths"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (FuncResolve Open []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "closeOut" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Let "sink" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"ErrorOutputPaths"))) (Var "cfg")))
+  (App (App (Val (GoInstruction (FuncResolve Open []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "errSink" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "sink"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "errSink"))
+  (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val UntypedNil))
+  (Let "$r2" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "closeOut")) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r2")))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "errSink") (Var "$r0")))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val UntypedNil))
+  (Let "$r2" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "closeOut") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "sink") (Var "$r0")))))))))))))))))
+  (Pair (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2")))))))))
+
+/-- go: config.go:328:19 -/
+noncomputable def Config.buildEncoder.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cfg"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc Config.ty))) (Var "cfg"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"Encoding"))) (Var "cfg")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"EncoderConfig"))) (Var "cfg")))
+  (App (App (App (Val (GoInstruction (FuncResolve newEncoder []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: encoder.go:64:6 -/
+noncomputable def newEncoder.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "name"
+  (Lam "encoderConfig"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "encoderConfig" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty))) (Var "encoderConfig"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (map.lookup2 go.string (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error])))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error])))))) (App (Val (GoInstruction (GlobalVarAddr _encoderNameToConstructor))) (Val #())))) (App (Val (GoInstruction (GoLoad go.string))) (Var "name")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "constructor" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty))) (Var "encoderConfig"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))))) (Var "constructor")) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"no encoder registered for name %q"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "name")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))))) (Pair (Var "constructor") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "name")) (Val #(go!"")))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errNoEncoderNameSpecified))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (GlobalVarAddr _encoderMutex))) (Val #())))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (GlobalVarAddr _encoderMutex))) (Val #()))) (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty go!"TimeKey"))) (Var "encoderConfig"))) (Val #(go!""))))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_uber_org.zap.zapcore.TimeEncoder.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.TimeEncoder.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty go!"EncodeTime"))) (Var "encoderConfig"))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.TimeEncoder.ty))) (Val UntypedNil)))) (Val #false)))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"missing EncodeTime in EncoderConfig"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
 /-- Error is shorthand for the common idiom NamedError("error", err).
 
     go: error.go:33:6 -/
@@ -1135,6 +1649,47 @@ noncomputable def Duration.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Field.ty))) (Var "$res0"))))))
 
+/-- ReplaceGlobals replaces the global Logger and SugaredLogger, and returns a
+    function to restore the original values. It's safe for concurrent use.
+
+    go: global.go:66:6 -/
+noncomputable def ReplaceGlobals.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "logger"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "logger" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "logger"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GlobalVarAddr _globalL))) (Val #())))
+  (Let "prev" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "logger"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"Sugar"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "logger"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "prev"))
+  (App (App (Val (GoInstruction (FuncResolve ReplaceGlobals []))) (Val #())) (Var "$a0")))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GlobalVarAddr _globalMu))) (Val #()))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType SugaredLogger.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr _globalS))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr _globalL))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "prev") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (GlobalVarAddr _globalMu))) (Val #()))) (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "$res0")))))
+
 /-- NewAtomicLevel creates an AtomicLevel with InfoLevel and above logging
     enabled.
 
@@ -1187,6 +1742,43 @@ noncomputable def NewAtomicLevelAt.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore AtomicLevel.ty))) (Pair (Var "a") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$res0")))))
 
+/-- Enabled implements the zapcore.LevelEnabler interface, which allows the
+    AtomicLevel to be used in place of traditional static levels.
+
+    go: level.go:112:24 -/
+noncomputable def AtomicLevel.Enabled.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lvl"
+  (Lam "l"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "lvl" (App (Val (GoInstruction (GoAlloc AtomicLevel.ty))) (Var "lvl"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.Level.ty go!"Enabled"))) (App (App (Val (GoInstruction (MethodResolve AtomicLevel.ty go!"Level"))) (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "lvl"))) (Val #()))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- Level returns the minimum enabled log level.
+
+    go: level.go:117:24 -/
+noncomputable def AtomicLevel.Level.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lvl"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "lvl" (App (Val (GoInstruction (GoAlloc AtomicLevel.ty))) (Var "lvl"))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int32 go.int8))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) go!"Load"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty)))) (App (Val (GoInstruction (StructFieldRef AtomicLevel.ty go!"l"))) (Var "lvl")))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "$res0"))))))
+
 /-- SetLevel alters the logging level.
 
     go: level.go:122:24 -/
@@ -1200,6 +1792,54 @@ noncomputable def AtomicLevel.SetLevel.impl [GooseExts] [GoGlobalContext] : val 
   (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_uber_org.zap.zapcore.Level.ty go.int32))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l")))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) go!"Store"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty)))) (App (Val (GoInstruction (StructFieldRef AtomicLevel.ty go!"l"))) (Var "lvl")))) (Var "$a0")))))))
   (Val #()))))
+
+/-- New constructs a new Logger from the provided zapcore.Core and Options. If
+    the passed zapcore.Core is nil, it falls back to using a no-op
+    implementation.
+
+    This is the most flexible way to construct a Logger, but also the most
+    verbose. For typical use cases, the highly-opinionated presets
+    (NewProduction, NewDevelopment, and NewExample) or the Config struct are
+    more convenient.
+
+    For sample code, see the package-level AdvancedConfiguration example.
+
+    go: logger.go:69:6 -/
+noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "core"
+  (Lam "options"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "options" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Option.ty)))) (Var "options"))
+  (Let "core" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Var "core"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Logger.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Var "core"))
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.os.File.ty) _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.os.Stderr))) (Val #()))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.Lock []))) (Val #())) (Var "$a0")))
+  (Let "$v2" (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Pair (Val #(W8 5)) (Val #(W8 1))))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.systemClock.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_uber_org.zap.zapcore.DefaultClock))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral Logger.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"core")) (ElementExpression _root_.Perennial.go_uber_org.zap.zapcore.Core.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"errorOutput")) (ElementExpression _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"addStack")) (ElementExpression _root_.Perennial.go_uber_org.zap.zapcore.Level.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"clock")) (ElementExpression _root_.Perennial.go_uber_org.zap.zapcore.systemClock.ty (Var "$v3")))])))))))
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Option.ty)))) (Var "options"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"WithOptions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "log") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Var "core")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve NewNop []))) (Val #())) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "$res0"))))))
 
 /-- NewNop returns a no-op Logger. It never writes out logs or internal errors,
     and it never runs user-defined hooks.
@@ -1531,6 +2171,24 @@ noncomputable def Logger.Fatal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Pair (Var "ce") (Var "$r0")))))))))))
   (Val #())))))
 
+/-- Sync calls the underlying Core's Sync method, flushing any buffered log
+    entries. Applications should take care to call Sync before exiting.
+
+    go: logger.go:302:20 -/
+noncomputable def Logger.Sync.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "log"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.Core.ty go!"Sync"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- Core returns the Logger's underlying zapcore.Core.
 
     go: logger.go:307:20 -/
@@ -1838,6 +2496,143 @@ noncomputable def optionFunc.apply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (GoLoad optionFunc.ty))) (Var "f")) (Var "$a0")))))))
   (Val #()))))
 
+/-- WrapCore wraps or replaces the Logger's underlying zapcore.Core.
+
+    go: options.go:42:6 -/
+noncomputable def WrapCore.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Core.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Core.ty]))))) (Var "f"))
+  (Let "$r0" (App (Val (GoInstruction (Convert optionFunc.ty Option.ty))) (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Core.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Core.ty]))))) (Var "f")) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$r0")))))))
+  (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- Fields adds fields to the Logger.
+
+    go: options.go:62:6 -/
+noncomputable def Fields.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fs"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "fs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (Var "fs"))
+  (Let "$r0" (App (Val (GoInstruction (Convert optionFunc.ty Option.ty))) (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fs"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.Core.ty go!"With"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))))) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$r0")))))))
+  (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- ErrorOutput sets the destination for errors generated by the Logger. Note
+    that this option only affects internal errors; for sample code that sends
+    error-level logs to a different location from info- and debug-level logs,
+    see the package-level AdvancedConfiguration example.
+
+    The supplied WriteSyncer must be safe for concurrent use. The Open and
+    zapcore.Lock functions are the simplest ways to protect files with a mutex.
+
+    go: options.go:75:6 -/
+noncomputable def ErrorOutput.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "w"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "w" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "w"))
+  (Let "$r0" (App (Val (GoInstruction (Convert optionFunc.ty Option.ty))) (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "w"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"errorOutput"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$r0")))))))
+  (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- Development puts the logger in development mode, which makes DPanic-level
+    logs panic instead of simply logging an error.
+
+    go: options.go:83:6 -/
+noncomputable def Development.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (Convert optionFunc.ty Option.ty))) (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"development"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$r0")))))))
+  (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- AddCaller configures the Logger to annotate each message with the filename,
+    line number, and function name of zap's caller. See also WithCaller.
+
+    go: options.go:91:6 -/
+noncomputable def AddCaller.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$a0" (Val #true)
+  (App (App (Val (GoInstruction (FuncResolve WithCaller []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- WithCaller configures the Logger to annotate each message with the filename,
+    line number, and function name of zap's caller, or not, depending on the
+    value of enabled. This is a generalized form of AddCaller.
+
+    go: options.go:98:6 -/
+noncomputable def WithCaller.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "enabled"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "enabled" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "enabled"))
+  (Let "$r0" (App (Val (GoInstruction (Convert optionFunc.ty Option.ty))) (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "enabled"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"addCaller"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$r0")))))))
+  (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
 /-- AddCallerSkip increases the number of callers skipped by caller annotation
     (as enabled by the AddCaller option). When building wrappers around the
     Logger and SugaredLogger, supplying this Option prevents zap from always
@@ -1862,6 +2657,61 @@ noncomputable def AddCallerSkip.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- AddStacktrace configures the Logger to record a stack trace for all messages at
+    or above a given level.
+
+    go: options.go:116:6 -/
+noncomputable def AddStacktrace.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lvl"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Option.ty))) (App (Val (GoInstruction (GoZeroVal Option.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "lvl" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.LevelEnabler.ty))) (Var "lvl"))
+  (Let "$r0" (App (Val (GoInstruction (Convert optionFunc.ty Option.ty))) (Lam "log"
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.LevelEnabler.ty))) (Var "lvl"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.LevelEnabler.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"addStack"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))) (Var "$r0")))))))
+  (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Option.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Option.ty))) (Var "$res0")))))
+
+/-- go: sink.go:50:27 -/
+noncomputable def errSinkNotFound.Error.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType errSinkNotFound.ty)))) (Var "e"))
+  (Let "$r0" (Let "$a0" (Val #(go!"no sink found for scheme %q"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef errSinkNotFound.ty go!"scheme"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType errSinkNotFound.ty)))) (Var "e")))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- go: sink.go:56:22 -/
+noncomputable def nopCloserSink.Close.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- go: sink.go:64:6 -/
 noncomputable def newSinkRegistry.impl [GooseExts] [GoGlobalContext] : val :=
@@ -1987,6 +2837,293 @@ noncomputable def sinkRegistry.RegisterSink.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef sinkRegistry.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
+
+/-- go: sink.go:93:25 -/
+noncomputable def sinkRegistry.newSink.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sr"
+  (Lam "rawURL"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Sink.ty))) (App (Val (GoInstruction (GoZeroVal Sink.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "sr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr"))
+  (Let "rawURL" (App (Val (GoInstruction (GoAlloc go.string))) (Var "rawURL"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.url.Parse []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "u" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (map.lookup2 go.string (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error])))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error])))))) (App (Val (GoInstruction (StructFieldRef sinkRegistry.ty go!"factories"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Scheme"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "factory" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error]))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error]))))) (Var "factory")) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Sink.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType errSinkNotFound.ty) go.error))) (App (Val (GoInstruction (GoAlloc errSinkNotFound.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Scheme"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u"))))
+  (App (Val (GoInstruction (CompositeLiteral errSinkNotFound.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef sinkRegistry.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error]))))) (Pair (Var "factory") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef sinkRegistry.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr")))) (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Scheme"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))) (Val #(go!"")))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val schemeFile))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Scheme"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Sink.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"can't parse %q as a URL: %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Pair (Var "u") (Var "$r0"))))))))))))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.path.filepath.IsAbs []))) (Val #())) (Var "$a0")))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "rawURL"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType sinkRegistry.ty) go!"newFileSinkFromPath"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad Sink.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: sink.go:130:25 -/
+noncomputable def sinkRegistry.newFileSinkFromURL.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sr"
+  (Lam "u"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Sink.ty))) (App (Val (GoInstruction (GoZeroVal Sink.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "sr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr"))
+  (Let "u" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Path"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType sinkRegistry.ty) go!"newFileSinkFromPath"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr"))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go!"Hostname"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u"))) (Val #()))
+  (Let "hn" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "hn")) (Val #(go!""))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "hn")) (Val #(go!"localhost"))))) (Val #false)))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Sink.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"file URLs must leave host empty or use localhost: got %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "hn") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go!"Port"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u"))) (Val #())) (Val #(go!""))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Sink.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"ports not allowed with file URLs: got %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"RawQuery"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))) (Val #(go!""))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Sink.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"query parameters not allowed with file URLs: got %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"Fragment"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))) (Val #(go!""))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Sink.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"fragments not allowed with file URLs: got %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.net.url.Userinfo.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.Userinfo.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.url.URL.ty go!"User"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.net.url.Userinfo.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Sink.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"user and password not allowed with file URLs: got %v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.net.url.URL.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.url.URL.ty)))) (Var "u")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad Sink.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: sink.go:151:25 -/
+noncomputable def sinkRegistry.newFileSinkFromPath.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sr"
+  (Lam "path"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Sink.ty))) (App (Val (GoInstruction (GoZeroVal Sink.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "sr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr"))
+  (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (Var "path"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoOr go.int))) (Pair (App (Val (GoInstruction (GoOp GoOr go.int))) (Pair (Val #(W64 1)) (Val #(W64 1024)))) (Val #(W64 64))))
+  (Let "$a2" (Val #(W32 438))
+  (App (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.int, _root_.Perennial.os.FileMode.ty] false [(go.GoType.PointerType _root_.Perennial.os.File.ty), go.error]))))) (App (Val (GoInstruction (StructFieldRef sinkRegistry.ty go!"openFile"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (Var "sr")))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.os.File.ty) Sink.ty))) (Var "$ret0"))
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (Let "$sw" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"stdout"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert nopCloserSink.ty Sink.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.os.Stdout))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral nopCloserSink.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.os.File.ty) (Var "$v0")))]))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"stderr"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert nopCloserSink.ty Sink.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.os.Stderr))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral nopCloserSink.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.os.File.ty) (Var "$v0")))]))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))))
+  (Pair (App (Val (GoInstruction (GoLoad Sink.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
 /-- go: sink.go:161:6 -/
 noncomputable def normalizeScheme.impl [GooseExts] [GoGlobalContext] : val :=
@@ -2197,13 +3334,535 @@ noncomputable def SugaredLogger.log.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))))
   (Val #())))))))
 
+/-- getMessage format with Sprint, Sprintf, or neither.
+
+    go: sugar.go:372:6 -/
+noncomputable def getMessage.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "template"
+  (Lam "fmtArgs"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "fmtArgs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs"))
+  (Let "template" (App (Val (GoInstruction (GoAlloc go.string))) (Var "template"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprint []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs")) (Val #(W64 0))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "str" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "str"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "str") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "template")) (Val #(go!""))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "template"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "fmtArgs"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "template"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- go: sugar.go:395:25 -/
+noncomputable def SugaredLogger.sweetenFields.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "args"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Field.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "seenError" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "invalid" (App (Val (GoInstruction (GoAlloc invalidPairs.ty))) (App (Val (GoInstruction (GoZeroVal invalidPairs.ty))) (Val #())))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType Field.ty)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))))
+  (Let "fields" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Field.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad invalidPairs.ty))) (Var "invalid"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [invalidPairs.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val _nonStringKeyErrMsg))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"invalid"))
+  (Let "$a1" (App (Val (GoInstruction (Convert invalidPairs.ty _root_.Perennial.go_uber_org.zap.zapcore.ArrayMarshaler.ty))) (App (Val (GoInstruction (GoLoad invalidPairs.ty))) (Var "invalid")))
+  (App (App (App (Val (GoInstruction (FuncResolve Array []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"Error"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (StructFieldRef SugaredLogger.ty go!"base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))
+  (Let "val" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
+  (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 2)))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "key")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "keyStr" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad invalidPairs.ty))) (Var "invalid"))
+  (Let "$a1" (Let "$sl0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "key"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "val"))
+  (App (Val (GoInstruction (CompositeLiteral invalidPair.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$v1"))), (KeyedElement none (ElementExpression (go.GoType.InterfaceType []) (Var "$v2")))])))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType invalidPair.ty)))) (LiteralValue [(KeyedElement none (ElementExpression invalidPair.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [invalidPairs.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore invalidPairs.ty))) (Pair (Var "invalid") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad invalidPairs.ty))) (Var "invalid"))
+  (App (App (Val (GoInstruction (FuncResolve go.cap [invalidPairs.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [invalidPairs.ty]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (GoOp GoDiv go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 2)))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore invalidPairs.ty))) (Pair (Var "invalid") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "keyStr"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "val"))
+  (App (App (App (Val (GoInstruction (FuncResolve Any []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Field.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "fields") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "keyStr") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "val") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "key") (Var "$r0")))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doBreak) (Val #()))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val _oddNumberErrMsg))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"ignored"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (App (App (Val (GoInstruction (FuncResolve Any []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"Error"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (StructFieldRef SugaredLogger.ty go!"base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.error))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doContinue) (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "seenError")))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Field.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "fields") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "seenError") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val _multipleErrMsg))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"Error"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (StructFieldRef SugaredLogger.ty go!"base"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SugaredLogger.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 Field.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "f" (App (Val (GoInstruction (GoAlloc Field.ty))) (App (Val (GoInstruction (GoZeroVal Field.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad Field.ty))) (Var "f"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Field.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doContinue) (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "fields") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "f") (Var "$r0")))))))))))))))
+  (Lam BAnon
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "fields") (Var "$r0")))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType Field.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Field.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "$res0"))))))
+
+/-- Open is a high-level wrapper that takes a variadic number of URLs, opens or
+    creates each of the specified resources, and combines them into a locked
+    WriteSyncer. It also returns any error encountered and a function to close
+    any opened files.
+
+    Passing no URLs returns a no-op WriteSyncer. Zap handles URLs without a
+    scheme and URLs with the "file" scheme. Third-party code may register
+    factories for other schemes using RegisterSink.
+
+    URLs with the "file" scheme must use absolute paths on the local
+    filesystem. No user, password, port, fragments, or query parameters are
+    allowed, and the hostname must be empty or "localhost".
+
+    Since it's common to write logs to the local filesystem, URLs without a
+    scheme (e.g., "/var/log/foo.log") are treated as local file paths. Without
+    a scheme, the special paths "stdout" and "stderr" are interpreted as
+    os.Stdout and os.Stderr. When specified without a scheme, relative file
+    paths also work.
+
+    go: writer.go:50:6 -/
+noncomputable def Open.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "paths"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Let "$res2" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "paths" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "paths"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "paths"))
+  (App (App (Val (GoInstruction (FuncResolve «open» []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "closeAll" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Let "writers" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Var "writers"))
+  (App (App (Val (GoInstruction (FuncResolve CombineWriteSyncers []))) (Val #())) (Var "$a0")))
+  (Let "writer" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "writer"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "closeAll"))
+  (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "writer") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
+  (Let "$r2" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "closeAll") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Pair (Var "writers") (Var "$r0")))))))))))))))))
+  (Pair (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2"))))))))
+
+/-- go: writer.go:60:6 -/
+noncomputable def «open».impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "paths"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Let "$res2" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "paths" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "paths"))
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "paths"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))
+  (Let "writers" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType _root_.Perennial.io.Closer.ty)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "paths"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))
+  (Let "closers" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.io.Closer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.io.Closer.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.io.Closer.ty)))) (Var "closers"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Closer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.Closer.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.io.Closer.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Closer.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Closer.ty))) (Var "c"))) (Val #()))
+  (App (Val doExecute)
+  (Var "$r0")))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Closer.ty))) (Pair (Var "c") (Var "$value")))))))))))
+  (Val #())))
+  (Let "closeAll" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "openErr" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Var "writers"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "closeAll"))
+  (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "openErr")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val UntypedNil))
+  (Let "$r2" (App (Val (GoInstruction (GoLoad go.error))) (Var "openErr"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "closeAll")) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "paths"))
+  (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType sinkRegistry.ty) go!"newSink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sinkRegistry.ty)))) (App (Val (GoInstruction (GlobalVarAddr _sinkRegistry))) (Val #())))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "sink" (App (Val (GoInstruction (GoAlloc Sink.ty))) (App (Val (GoInstruction (GoZeroVal Sink.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Var "writers"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Sink.ty _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoLoad Sink.ty))) (Var "sink")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.io.Closer.ty)))) (Var "closers"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert Sink.ty _root_.Perennial.io.Closer.ty))) (App (Val (GoInstruction (GoLoad Sink.ty))) (Var "sink")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.io.Closer.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.io.Closer.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.io.Closer.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.io.Closer.ty)))) (Pair (Var "closers") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Pair (Var "writers") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "openErr"))
+  (Let "$a1" (Let "$a0" (Val #(go!"open sink %q: %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "path")))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.multierr.Append []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doContinue) (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "openErr") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Sink.ty))) (Pair (Var "sink") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "path") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "closeAll") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.io.Closer.ty)))) (Pair (Var "closers") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Pair (Var "writers") (Var "$r0")))))))))
+  (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2"))))))))
+
+/-- CombineWriteSyncers is a utility that combines multiple WriteSyncers into a
+    single, locked WriteSyncer. If no inputs are supplied, it returns a no-op
+    WriteSyncer.
+
+    It's provided purely as a convenience; the result is no different from
+    using zapcore.NewMultiWriteSyncer and zapcore.Lock individually.
+
+    go: writer.go:93:6 -/
+noncomputable def CombineWriteSyncers.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "writers"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "writers" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Var "writers"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Var "writers"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.NewMultiWriteSyncer []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.Lock []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)))) (Var "writers"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.Discard))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.zapcore.AddSync []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (Var "$res0")))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap where
-  pkgImportedPkgs := [pkg_id.fmt, pkg_id.time, pkg_id.go_uber_org.zap.zapcore, pkg_id.errors, pkg_id.sync, pkg_id.go_uber_org.zap.internal.pool, pkg_id.math, pkg_id.go_uber_org.zap.internal.stacktrace, pkg_id.os, pkg_id.io, pkg_id.sync.atomic, pkg_id.go_uber_org.zap.internal, pkg_id.strings, pkg_id.go_uber_org.zap.internal.bufferpool, pkg_id.net.url]
+  pkgImportedPkgs := [pkg_id.fmt, pkg_id.time, pkg_id.go_uber_org.zap.zapcore, pkg_id.errors, pkg_id.sort, pkg_id.sync, pkg_id.go_uber_org.zap.internal.pool, pkg_id.math, pkg_id.go_uber_org.zap.internal.stacktrace, pkg_id.os, pkg_id.io, pkg_id.sync.atomic, pkg_id.go_uber_org.zap.internal, pkg_id.strings, pkg_id.go_uber_org.zap.internal.bufferpool, pkg_id.net.url, pkg_id.path.filepath, pkg_id.go_uber_org.multierr]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_uber_org.zap)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2319,6 +3978,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.sort.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.internal.pool.initialize') (Val #()))))))
@@ -2341,15 +4002,23 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.url.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.path.filepath.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_uber_org.multierr.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc errNoEncoderNameSpecified go.error)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _encoderNameToConstructor (go.GoType.MapType go.string (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.EncoderConfig.ty] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc _encoderMutex _root_.Perennial.sync.RWMutex.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _errArrayElemPool (go.GoType.PointerType (_root_.Perennial.go_uber_org.zap.internal.pool.Pool.ty (go.GoType.PointerType errArrayElem.ty))))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _minTimeInt64 _root_.Perennial.time.Time.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _maxTimeInt64 _root_.Perennial.time.Time.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc _globalMu _root_.Perennial.sync.RWMutex.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _globalL (go.GoType.PointerType Logger.ty))) (Val #()))))))
   (App (Val doExecute)
@@ -2767,7 +4436,13 @@ class AtomicLevel.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_l : ∀ (x : AtomicLevel) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet AtomicLevel.underlying go!"l") (PairV #x #y) (Val #(({ x with l' := y } : AtomicLevel)))
   method_set : go.MethodSetIs AtomicLevel.ty [(go!"Enabled", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false [go.bool]))), (go!"Level", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ServeHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"SetLevel", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.uber.org/zap.serveHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType AtomicLevel.ty) [(go!"Enabled", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false [go.bool]))), (go!"Level", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ServeHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"SetLevel", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"go.uber.org/zap.serveHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.error])))]
+  Enabled_unfold : MethodUnfold AtomicLevel.ty go!"Enabled" AtomicLevel.Enabled.impl
+  Level_unfold : MethodUnfold AtomicLevel.ty go!"Level" AtomicLevel.Level.impl
   SetLevel_unfold : MethodUnfold AtomicLevel.ty go!"SetLevel" AtomicLevel.SetLevel.impl
+  ptr_Enabled_unfold : MethodUnfold (go.GoType.PointerType AtomicLevel.ty) go!"Enabled" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve AtomicLevel.ty go!"Enabled"))) (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$r"))))
+  ptr_Level_unfold : MethodUnfold (go.GoType.PointerType AtomicLevel.ty) go!"Level" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve AtomicLevel.ty go!"Level"))) (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$r"))))
   ptr_SetLevel_unfold : MethodUnfold (go.GoType.PointerType AtomicLevel.ty) go!"SetLevel" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve AtomicLevel.ty go!"SetLevel"))) (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$r"))))
 
@@ -2777,7 +4452,11 @@ attribute [instance] AtomicLevel.TypeAssumptions.type_repr
   AtomicLevel.TypeAssumptions.set_l
   AtomicLevel.TypeAssumptions.method_set
   AtomicLevel.TypeAssumptions.ptr_method_set
+  AtomicLevel.TypeAssumptions.Enabled_unfold
+  AtomicLevel.TypeAssumptions.Level_unfold
   AtomicLevel.TypeAssumptions.SetLevel_unfold
+  AtomicLevel.TypeAssumptions.ptr_Enabled_unfold
+  AtomicLevel.TypeAssumptions.ptr_Level_unfold
   AtomicLevel.TypeAssumptions.ptr_SetLevel_unfold
 
 structure Config [GooseExts] where
@@ -2843,6 +4522,18 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_InitialFields : ∀ (x : Config) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"InitialFields") (PairV #x #y) (Val #(({ x with InitialFields' := y } : Config)))
   method_set : go.MethodSetIs Config.ty [(go!"Build", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [(go.GoType.PointerType Logger.ty), go.error]))), (go!"go.uber.org/zap.buildEncoder", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))), (go!"go.uber.org/zap.buildOptions", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty] false [(go.GoType.SliceType Option.ty)]))), (go!"go.uber.org/zap.openSinks", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Config.ty) [(go!"Build", (some (go.signature.Signature [(go.GoType.SliceType Option.ty)] true [(go.GoType.PointerType Logger.ty), go.error]))), (go!"go.uber.org/zap.buildEncoder", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Encoder.ty, go.error]))), (go!"go.uber.org/zap.buildOptions", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty] false [(go.GoType.SliceType Option.ty)]))), (go!"go.uber.org/zap.openSinks", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty, go.error])))]
+  Build_unfold : MethodUnfold Config.ty go!"Build" Config.Build.impl
+  buildEncoder_unfold : MethodUnfold Config.ty go!"buildEncoder" Config.buildEncoder.impl
+  buildOptions_unfold : MethodUnfold Config.ty go!"buildOptions" Config.buildOptions.impl
+  openSinks_unfold : MethodUnfold Config.ty go!"openSinks" Config.openSinks.impl
+  ptr_Build_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"Build" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Config.ty go!"Build"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "$r"))))
+  ptr_buildEncoder_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"buildEncoder" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Config.ty go!"buildEncoder"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "$r"))))
+  ptr_buildOptions_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"buildOptions" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Config.ty go!"buildOptions"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "$r"))))
+  ptr_openSinks_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"openSinks" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Config.ty go!"openSinks"))) (App (Val (GoInstruction (GoLoad Config.ty))) (Var "$r"))))
 
 attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.underlying
@@ -2868,6 +4559,14 @@ attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.set_InitialFields
   Config.TypeAssumptions.method_set
   Config.TypeAssumptions.ptr_method_set
+  Config.TypeAssumptions.Build_unfold
+  Config.TypeAssumptions.buildEncoder_unfold
+  Config.TypeAssumptions.buildOptions_unfold
+  Config.TypeAssumptions.openSinks_unfold
+  Config.TypeAssumptions.ptr_Build_unfold
+  Config.TypeAssumptions.ptr_buildEncoder_unfold
+  Config.TypeAssumptions.ptr_buildOptions_unfold
+  Config.TypeAssumptions.ptr_openSinks_unfold
 
 abbrev errArray [GooseExts] : Type := GoSlice
 
@@ -3067,6 +4766,7 @@ class Logger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Named_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Named" Logger.Named.impl
   ptr_Panic_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Panic" Logger.Panic.impl
   ptr_Sugar_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Sugar" Logger.Sugar.impl
+  ptr_Sync_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Sync" Logger.Sync.impl
   ptr_Warn_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Warn" Logger.Warn.impl
   ptr_WithOptions_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"WithOptions" Logger.WithOptions.impl
   ptr_check_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"check" Logger.check.impl
@@ -3105,6 +4805,7 @@ attribute [instance] Logger.TypeAssumptions.type_repr
   Logger.TypeAssumptions.ptr_Named_unfold
   Logger.TypeAssumptions.ptr_Panic_unfold
   Logger.TypeAssumptions.ptr_Sugar_unfold
+  Logger.TypeAssumptions.ptr_Sync_unfold
   Logger.TypeAssumptions.ptr_Warn_unfold
   Logger.TypeAssumptions.ptr_WithOptions_unfold
   Logger.TypeAssumptions.ptr_check_unfold
@@ -3184,6 +4885,7 @@ class errSinkNotFound.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_scheme : ∀ (x : errSinkNotFound) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet errSinkNotFound.underlying go!"scheme") (PairV #x #y) (Val #(({ x with scheme' := y } : errSinkNotFound)))
   method_set : go.MethodSetIs errSinkNotFound.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType errSinkNotFound.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string])))]
+  ptr_Error_unfold : MethodUnfold (go.GoType.PointerType errSinkNotFound.ty) go!"Error" errSinkNotFound.Error.impl
 
 attribute [instance] errSinkNotFound.TypeAssumptions.type_repr
   errSinkNotFound.TypeAssumptions.underlying
@@ -3191,6 +4893,7 @@ attribute [instance] errSinkNotFound.TypeAssumptions.type_repr
   errSinkNotFound.TypeAssumptions.set_scheme
   errSinkNotFound.TypeAssumptions.method_set
   errSinkNotFound.TypeAssumptions.ptr_method_set
+  errSinkNotFound.TypeAssumptions.ptr_Error_unfold
 
 structure nopCloserSink [GooseExts] where
   mk ::
@@ -3219,6 +4922,17 @@ class nopCloserSink.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_WriteSyncer : ∀ (x : nopCloserSink) (y : _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer), go.IsGoStepPureDetTagged under (StructFieldSet nopCloserSink.underlying go!"WriteSyncer") (PairV #x #y) (Val #(({ x with WriteSyncer' := y } : nopCloserSink)))
   method_set : go.MethodSetIs nopCloserSink.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType nopCloserSink.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  Close_unfold : MethodUnfold nopCloserSink.ty go!"Close" nopCloserSink.Close.impl
+  Sync_unfold : MethodUnfold nopCloserSink.ty go!"Sync" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty go!"Sync"))) (App (Val (GoInstruction (StructFieldGet nopCloserSink.ty go!"WriteSyncer"))) (Var "$r"))))
+  Write_unfold : MethodUnfold nopCloserSink.ty go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty go!"Write"))) (App (Val (GoInstruction (StructFieldGet nopCloserSink.ty go!"WriteSyncer"))) (Var "$r"))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType nopCloserSink.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve nopCloserSink.ty go!"Close"))) (App (Val (GoInstruction (GoLoad nopCloserSink.ty))) (Var "$r"))))
+  ptr_Sync_unfold : MethodUnfold (go.GoType.PointerType nopCloserSink.ty) go!"Sync" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty go!"Sync"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (StructFieldRef nopCloserSink.ty go!"WriteSyncer"))) (Var "$r")))))
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType nopCloserSink.ty) go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.WriteSyncer.ty))) (App (Val (GoInstruction (StructFieldRef nopCloserSink.ty go!"WriteSyncer"))) (Var "$r")))))
 
 attribute [instance] nopCloserSink.TypeAssumptions.type_repr
   nopCloserSink.TypeAssumptions.underlying
@@ -3226,6 +4940,12 @@ attribute [instance] nopCloserSink.TypeAssumptions.type_repr
   nopCloserSink.TypeAssumptions.set_WriteSyncer
   nopCloserSink.TypeAssumptions.method_set
   nopCloserSink.TypeAssumptions.ptr_method_set
+  nopCloserSink.TypeAssumptions.Close_unfold
+  nopCloserSink.TypeAssumptions.Sync_unfold
+  nopCloserSink.TypeAssumptions.Write_unfold
+  nopCloserSink.TypeAssumptions.ptr_Close_unfold
+  nopCloserSink.TypeAssumptions.ptr_Sync_unfold
+  nopCloserSink.TypeAssumptions.ptr_Write_unfold
 
 structure sinkRegistry [GooseExts] where
   mk ::
@@ -3263,6 +4983,9 @@ class sinkRegistry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   method_set : go.MethodSetIs sinkRegistry.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType sinkRegistry.ty) [(go!"RegisterSink", (some (go.signature.Signature [go.string, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error]))] false [go.error]))), (go!"go.uber.org/zap.newFileSinkFromPath", (some (go.signature.Signature [go.string] false [Sink.ty, go.error]))), (go!"go.uber.org/zap.newFileSinkFromURL", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty)] false [Sink.ty, go.error]))), (go!"go.uber.org/zap.newSink", (some (go.signature.Signature [go.string] false [Sink.ty, go.error])))]
   ptr_RegisterSink_unfold : MethodUnfold (go.GoType.PointerType sinkRegistry.ty) go!"RegisterSink" sinkRegistry.RegisterSink.impl
+  ptr_newFileSinkFromPath_unfold : MethodUnfold (go.GoType.PointerType sinkRegistry.ty) go!"newFileSinkFromPath" sinkRegistry.newFileSinkFromPath.impl
+  ptr_newFileSinkFromURL_unfold : MethodUnfold (go.GoType.PointerType sinkRegistry.ty) go!"newFileSinkFromURL" sinkRegistry.newFileSinkFromURL.impl
+  ptr_newSink_unfold : MethodUnfold (go.GoType.PointerType sinkRegistry.ty) go!"newSink" sinkRegistry.newSink.impl
 
 attribute [instance] sinkRegistry.TypeAssumptions.type_repr
   sinkRegistry.TypeAssumptions.underlying
@@ -3275,6 +4998,9 @@ attribute [instance] sinkRegistry.TypeAssumptions.type_repr
   sinkRegistry.TypeAssumptions.method_set
   sinkRegistry.TypeAssumptions.ptr_method_set
   sinkRegistry.TypeAssumptions.ptr_RegisterSink_unfold
+  sinkRegistry.TypeAssumptions.ptr_newFileSinkFromPath_unfold
+  sinkRegistry.TypeAssumptions.ptr_newFileSinkFromURL_unfold
+  sinkRegistry.TypeAssumptions.ptr_newSink_unfold
 
 structure SugaredLogger [GooseExts] where
   mk ::
@@ -3308,6 +5034,7 @@ class SugaredLogger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   ptr_Infof_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"Infof" SugaredLogger.Infof.impl
   ptr_Warnf_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"Warnf" SugaredLogger.Warnf.impl
   ptr_log_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"log" SugaredLogger.log.impl
+  ptr_sweetenFields_unfold : MethodUnfold (go.GoType.PointerType SugaredLogger.ty) go!"sweetenFields" SugaredLogger.sweetenFields.impl
 
 attribute [instance] SugaredLogger.TypeAssumptions.type_repr
   SugaredLogger.TypeAssumptions.underlying
@@ -3320,6 +5047,7 @@ attribute [instance] SugaredLogger.TypeAssumptions.type_repr
   SugaredLogger.TypeAssumptions.ptr_Infof_unfold
   SugaredLogger.TypeAssumptions.ptr_Warnf_unfold
   SugaredLogger.TypeAssumptions.ptr_log_unfold
+  SugaredLogger.TypeAssumptions.ptr_sweetenFields_unfold
 
 structure invalidPair [GooseExts] where
   mk ::
@@ -3428,6 +5156,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   invalidPairs_instance : invalidPairs.TypeAssumptions
   Array_unfold : FuncUnfold Array [] Array.impl
   Strings_unfold : FuncUnfold Strings [] Strings.impl
+  newEncoder_unfold : FuncUnfold newEncoder [] newEncoder.impl
   Error_unfold : FuncUnfold Error [] Error.impl
   NamedError_unfold : FuncUnfold NamedError [] NamedError.impl
   Skip_unfold : FuncUnfold Skip [] Skip.impl
@@ -3445,17 +5174,31 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Time_unfold : FuncUnfold Time [] Time.impl
   Stack_unfold : FuncUnfold Stack [] Stack.impl
   Duration_unfold : FuncUnfold Duration [] Duration.impl
+  ReplaceGlobals_unfold : FuncUnfold ReplaceGlobals [] ReplaceGlobals.impl
   NewAtomicLevel_unfold : FuncUnfold NewAtomicLevel [] NewAtomicLevel.impl
   NewAtomicLevelAt_unfold : FuncUnfold NewAtomicLevelAt [] NewAtomicLevelAt.impl
+  New_unfold : FuncUnfold New [] New.impl
   NewNop_unfold : FuncUnfold NewNop [] NewNop.impl
   terminalHookOverride_unfold : FuncUnfold terminalHookOverride [] terminalHookOverride.impl
+  WrapCore_unfold : FuncUnfold WrapCore [] WrapCore.impl
+  Fields_unfold : FuncUnfold Fields [] Fields.impl
+  ErrorOutput_unfold : FuncUnfold ErrorOutput [] ErrorOutput.impl
+  Development_unfold : FuncUnfold Development [] Development.impl
+  AddCaller_unfold : FuncUnfold AddCaller [] AddCaller.impl
+  WithCaller_unfold : FuncUnfold WithCaller [] WithCaller.impl
   AddCallerSkip_unfold : FuncUnfold AddCallerSkip [] AddCallerSkip.impl
+  AddStacktrace_unfold : FuncUnfold AddStacktrace [] AddStacktrace.impl
   newSinkRegistry_unfold : FuncUnfold newSinkRegistry [] newSinkRegistry.impl
   normalizeScheme_unfold : FuncUnfold normalizeScheme [] normalizeScheme.impl
+  getMessage_unfold : FuncUnfold getMessage [] getMessage.impl
+  Open_unfold : FuncUnfold Open [] Open.impl
+  open_unfold : FuncUnfold «open» [] «open».impl
+  CombineWriteSyncers_unfold : FuncUnfold CombineWriteSyncers [] CombineWriteSyncers.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_zapcore_Assumption : _root_.Perennial.go_uber_org.zap.zapcore.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_pool_Assumption : _root_.Perennial.go_uber_org.zap.internal.pool.Assumptions
   import_math_Assumption : _root_.Perennial.math.Assumptions
@@ -3467,6 +5210,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_bufferpool_Assumption : _root_.Perennial.go_uber_org.zap.internal.bufferpool.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
+  import_filepath_Assumption : _root_.Perennial.path.filepath.Assumptions
+  import_multierr_Assumption : _root_.Perennial.go_uber_org.multierr.Assumptions
   import_buffer_Assumption : _root_.Perennial.go_uber_org.zap.buffer.Assumptions
 
 attribute [instance] Assumptions.objects_instance
@@ -3514,6 +5259,7 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.invalidPairs_instance
   Assumptions.Array_unfold
   Assumptions.Strings_unfold
+  Assumptions.newEncoder_unfold
   Assumptions.Error_unfold
   Assumptions.NamedError_unfold
   Assumptions.Skip_unfold
@@ -3531,17 +5277,31 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.Time_unfold
   Assumptions.Stack_unfold
   Assumptions.Duration_unfold
+  Assumptions.ReplaceGlobals_unfold
   Assumptions.NewAtomicLevel_unfold
   Assumptions.NewAtomicLevelAt_unfold
+  Assumptions.New_unfold
   Assumptions.NewNop_unfold
   Assumptions.terminalHookOverride_unfold
+  Assumptions.WrapCore_unfold
+  Assumptions.Fields_unfold
+  Assumptions.ErrorOutput_unfold
+  Assumptions.Development_unfold
+  Assumptions.AddCaller_unfold
+  Assumptions.WithCaller_unfold
   Assumptions.AddCallerSkip_unfold
+  Assumptions.AddStacktrace_unfold
   Assumptions.newSinkRegistry_unfold
   Assumptions.normalizeScheme_unfold
+  Assumptions.getMessage_unfold
+  Assumptions.Open_unfold
+  Assumptions.open_unfold
+  Assumptions.CombineWriteSyncers_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_zapcore_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_sort_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_pool_Assumption
   Assumptions.import_math_Assumption
@@ -3553,6 +5313,8 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.import_strings_Assumption
   Assumptions.import_bufferpool_Assumption
   Assumptions.import_url_Assumption
+  Assumptions.import_filepath_Assumption
+  Assumptions.import_multierr_Assumption
   Assumptions.import_buffer_Assumption
 
 end go_uber_org.zap

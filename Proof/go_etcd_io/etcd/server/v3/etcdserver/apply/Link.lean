@@ -93,7 +93,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.newAuthApplierV3
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.newQuotaApplierV3
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.noSideEffect
 public import Proof.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessage
-public import Proof.go_uber_org.zap.internal.pool.Pool__Get
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Proof.google_golang_org.protobuf.proto.UnmarshalIRR
@@ -124,6 +123,7 @@ public import Proof.go_uber_org.zap.Logger__Debug
 public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__Panic
 public import Proof.go_uber_org.zap.Logger__check
+public import Proof.go_uber_org.zap.Logger__checkDisabled
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Stringer
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
@@ -131,6 +131,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
+public import Proof.go_uber_org.zap.CheckLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 
@@ -159,21 +160,13 @@ theorem zap.wp_Stringer :
     EtcdGrove.zap.Stringer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Stringer.wp_proof
 
-theorem zap.Logger.wp_check :
-    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.check.wp_proof
-
-theorem zap.internal.pool.Pool.wp_Put :
-    EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Put.wp_proof
-
-theorem zapcore.CheckedEntry.wp_Write :
-    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+theorem zap.Logger.wp_checkDisabled :
+    EtcdGrove.zap.Logger.check.specDisabled (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proofDisabled
 
 theorem zap.Logger.wp_Debug :
     EtcdGrove.zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Debug.wp_proof zap.Logger.wp_checkDisabled
 
 theorem lease.Lease.wp_Keys :
     EtcdGrove.lease.Lease.Keys.spec (GF := GF) (hG := hG) :=
@@ -257,7 +250,7 @@ theorem zap.wp_String :
 
 theorem zap.Logger.wp_Info :
     EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_checkDisabled
 
 theorem traceutil.wp_TODO :
     EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
@@ -291,9 +284,9 @@ theorem errors.wp_Is :
     EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.Is.wp_proof
 
-theorem zap.internal.pool.Pool.wp_Get :
-    EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
+theorem zap.internal.pool.Pool.wp_Put :
+    EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.internal.pool.Pool.Put.wp_proof
 
 theorem storage.passthroughQuota.wp_Available :
     EtcdGrove.storage.passthroughQuota.Available.spec (GF := GF) (hG := hG) :=
@@ -313,7 +306,15 @@ theorem txn.wp_WarnOfFailedRequest :
 
 theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
+  EtcdGrove.zap.Logger.Panic.wp_proof EtcdGrove.zapcore.writeReport.law_holds (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
+
+theorem zap.Logger.wp_check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proof (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
+
+theorem zapcore.CheckedEntry.wp_Write :
+    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof EtcdGrove.zapcore.writeReport.law_holds zap.internal.pool.Pool.wp_Put
 
 end links
 

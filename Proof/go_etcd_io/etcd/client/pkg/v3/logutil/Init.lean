@@ -15,6 +15,8 @@ called).
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.slices.Link
 public import Perennial.Proof.time.Link
 public import Proof.go_uber_org.zap.Init
 public import Proof.go_uber_org.zap.zapcore.Init

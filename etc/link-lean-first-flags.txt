@@ -33,11 +33,15 @@ uint32Value__String:
 verifyEnv: =EtcdGrove.os.Environ.wp_linked =_root_.Perennial.strings.wp_SplitN =_root_.Perennial.strings.wp_HasPrefix zap_String zap_Logger__Warn zap_Logger__Fatal
 # zap, as `verifyEnv` calls it
 zap_String:
-zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write
-zap_Logger__check:
-zapcore_CheckedEntry__Write: pool_Pool__Put
+zap_Logger__Warn: zap_Logger__check+Disabled
+# (p2-su-zap, 2026-12-24) `Debug`, `Info` and `Warn` need `check` only below the logger's threshold (`check.specDisabled`)
+zap_Logger__check+Disabled:
+# (p2-su-zap, 2026-12-24) at Error level and above the logger writes: `check` at every level, and the two reports zap
+# makes with `fmt.Fprintf(errorOutput, ..., time)`, not proved yet (`zapcore.writeReport.law_holds`, `zap.callerReport.law_holds`
+# do not exist: notes/perennial-changes.md)
+zap_Logger__check: =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
+zapcore_CheckedEntry__Write: =EtcdGrove.zapcore.writeReport.law_holds pool_Pool__Put
 pool_Pool__Put:
-zap_Logger__Fatal: pool_Pool__Get os_Exit
-pool_Pool__Get:
+zap_Logger__Fatal: =EtcdGrove.zapcore.writeReport.law_holds =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds) os_Exit
 os_Exit: syscall_Exit
 syscall_Exit:

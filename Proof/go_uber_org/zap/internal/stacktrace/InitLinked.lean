@@ -50,6 +50,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := Loc) _stackPool _ as H_stackPool
   wp_apply (_root_.Perennial.go_uber_org.zap.internal.pool.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (_root_.Perennial.go_uber_org.zap.buffer.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
@@ -57,9 +58,30 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   -- translated initializer of _stackPool))
   try wp_auto
   rw [recv_eq_func_mk BAnon BAnon]
-  wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pst -
+  wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pst Hpst
+  imod (EtcdGrove.zap.internal.pool.ownPool_init _ pst _ EtcdGrove.zap.stacktrace.pooledStack ⊤) $$ [$Hpst] with #Hpst
+  · unfold EtcdGrove.zap.internal.pool.fnSpec
+    imodintro
+    iintro %Φ - HΦ
+    wp_auto
+    wp_apply wp_slice_make2 (V := w64) as %sc ⟨Hsc, -⟩
+    · ipureintro
+      word
+    try wp_auto
+    iapply HΦ
+    unfold EtcdGrove.zap.stacktrace.pooledStack
+    iexists _, _
+    iframe
+    ipureintro
+    rw [List.length_replicate]
+    decide
   try wp_auto
+  ipersist H_stackPool
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/

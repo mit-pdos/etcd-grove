@@ -1223,6 +1223,9 @@ EXTRA_IMPORTS["--mvccfull"] = ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api
                                "Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
 EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]\n"
                             "variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]\n")
+# (p2-su-zap, 2026-12-24) zap's `Logger.check` at every level, over its linked stack traces and buffers
+for _m in ["--client", "--flags", "--apply", "--v3rpc", "--backend", "--mvcc", "--txn", "--server"]:
+    EXTRA_IMPORTS[_m] = EXTRA_IMPORTS.get(_m, []) + ["Proof.go_uber_org.zap.CheckLinked"]
 # (prom-registry, route (b), 2026-11-22) prometheus's `Register` is proved over the real registry's
 # `(*Registry).Register` (`=` callee of v3rpc's `prometheus_Register`)
 EXTRA_IMPORTS.setdefault("--v3rpc", []).append(

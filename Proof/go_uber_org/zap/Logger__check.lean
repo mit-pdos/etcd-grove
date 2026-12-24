@@ -1,14 +1,11 @@
 /-
-Proof of `Spec/go_uber_org/zap/Logger__check.lean` over zap's code (zap-z1, 2026-11-23; until then the
-trust-boundary axiom of zap's leveled logging, and before 2026-11-20 the five exported methods over it):
-zap v1.28.0 `logger.go:322-343`, `if lvl < zapcore.DPanicLevel && !log.core.Enabled(lvl) { return nil }`.
-A `zapLoggerOk` logger's core is zapcore's `nopCore`, whose `Enabled` is `false` (`zapcore/core.go:51`),
-and the level is below `DPanicLevel`: `check` returns `nil` there, before the rest of its body (the
-clock, the core's `Check`, the terminal hooks, the caller and stack annotation).
+Proof of `Spec/go_uber_org/zap/Logger__check.lean` (zap-z1, 2026-11-23; until then the trust-boundary axiom of zap's leveled
+logging): the case of `Logger.check.specAny` below `DPanicLevel` on a `zapLoggerOk` logger (p2-su-zap, 2026-12-24).
 -/
 module
 
 public import Spec.go_uber_org.zap.Logger__check
+public import Spec.go_uber_org.zap.Logger__checkAny
 
 @[expose] public section
 
@@ -28,26 +25,26 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.Assumptions]
 
-theorem zap.Logger.check.wp_proof : zap.Logger.check.spec (GF := GF) (hG := hG) := by
+theorem zap.Logger.check.wp_proof
+    (wp_check : zap.Logger.check.specAny (GF := GF) (hG := hG)) :
+    zap.Logger.check.spec (GF := GF) (hG := hG) := by
   intro l lvl msg
-  wp_start as ⟨#Hok, %Hlvl⟩
+  iintro %Φ ⟨#Hpkg, #Hok, %Hlvl⟩ HΦ
   obtain ⟨w, rfl, hw⟩ := Hlvl
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
-  icases Hok with ⟨%Hnn, #⟨#Hcore, -, -, -, -, -, -, -, -, -⟩⟩
-  wp_auto
-  wp_bind (App (Val wrapDefer) _)
-  wp_apply wp_with_defer as %defer defer
-  try wp_auto
-  have hlt : sint.Z w < sint.Z (W8 3) := by word
-  rw [decide_eq_true hlt]
-  wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
+  unfold zapLoggerOk zapLoggerAt
+  icases Hok with ⟨%Hnn, #Hl⟩
+  wp_apply wp_check 2 (2 ^ 40) l w msg (Or.inl hw) $$ [] as %ce Hce
+  · iframe #
+    ipureintro; exact Hnn
   iapply HΦ
-  ileft
-  ipureintro
-  rfl
+  icases Hce with (%h | ⟨-, Hce⟩)
+  · ileft; ipureintro; exact h.1
+  iright
+  unfold zapcore.zapEntry
+  iexists msg
+  rw [zap.levelHook, ite_eq_right (by rintro rfl; revert hw; decide),
+    ite_eq_right (by rintro rfl; revert hw; decide)]
+  iexact Hce
 
 end proof
 

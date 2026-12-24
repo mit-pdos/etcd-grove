@@ -28,9 +28,12 @@ public import Perennial.Proof.math
 public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.sync.atomic.Base
 public import Proof.os.PkgInit
+public import Proof.path.filepath.PkgInit
 public import Proof.net.url.PkgInit
 public import Spec.go_uber_org.zap.Defs
 public import Spec.go_uber_org.zap.internal.pool.Defs
+public import Spec.go_uber_org.zap.buffer.Defs
+public import Spec.go_uber_org.zap.internal.stacktrace.Defs
 
 @[expose] public section
 
@@ -79,11 +82,14 @@ instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.za
 end go_uber_org.zap.buffer
 
 -- `Logger.check` names its stack capture (zap-z1, 2026-11-23); its package variable `_stackPool`, skipped until
--- pinC zap (2026-12-16), is translated: a pool no proof reads, so its fact is `True`
+-- pinC zap (2026-12-16), is translated
 namespace go_uber_org.zap.internal.stacktrace
 
+/-- `_stackPool` holds a fixed pool of stacks (p2-su-zap, 2026-12-24; until then `True`). -/
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init iprop(∃ p : Loc, typedPointsto (globalAddr go_uber_org.zap.internal.stacktrace._stackPool) p DFrac.discard ∗
+    EtcdGrove.zap.internal.pool.isPool (go.GoType.PointerType go_uber_org.zap.internal.stacktrace.Stack.ty) p
+      EtcdGrove.zap.stacktrace.pooledStack)
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.zap.internal.stacktrace :=
   build_get_is_pkg_init_wf
 
@@ -92,8 +98,10 @@ end go_uber_org.zap.internal.stacktrace
 -- `Logger.check` reads its `Get`; its variables hold a buffer pool and its `Get` method value (zap-z1, 2026-11-23)
 namespace go_uber_org.zap.internal.bufferpool
 
+/-- `Get` holds a fixed function that gives a buffer (p2-su-zap, 2026-12-24; until then `True`). -/
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_uber_org.zap.internal.bufferpool :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init iprop(∃ f : GoFunc, typedPointsto (globalAddr go_uber_org.zap.internal.bufferpool.Get) f DFrac.discard ∗
+    EtcdGrove.zap.internal.pool.fnSpec f EtcdGrove.zap.ownBuffer)
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.zap.internal.bufferpool :=
   build_get_is_pkg_init_wf
 

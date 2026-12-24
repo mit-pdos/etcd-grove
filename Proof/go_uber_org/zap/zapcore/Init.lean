@@ -21,8 +21,11 @@ public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.sync.Link
+public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
 public import Proof.go_uber_org.multierr.Init
+public import Proof.go_uber_org.zap.buffer.Init
+public import Proof.go_uber_org.zap.internal.bufferpool.Init
 public import Proof.go_uber_org.zap.internal.color.Init
 public import Proof.go_uber_org.zap.internal.exit.Init
 public import Proof.go_uber_org.zap.internal.pool.Init

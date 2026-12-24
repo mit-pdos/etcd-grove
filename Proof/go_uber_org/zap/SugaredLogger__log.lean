@@ -28,8 +28,13 @@ variable [package_sem : _root_.Perennial.go_uber_org.zap.Assumptions]
 theorem zap.SugaredLogger.log.wp_proof : zap.SugaredLogger.log.spec (GF := GF) (hG := hG) := by
   intro s lvl template fmtArgs context hlvl
   wp_start as #Hs
-  unfold zap.sugarOk zap.nopLoggerB
-  icases Hs with ⟨%b, #Hbase, %Hbnn, #⟨#Hcore, -, -, -, -, -, -, -, -, -⟩⟩
+  unfold zap.sugarOk zap.loggerB
+  icases Hs with ⟨%b, #Hbase, %Hbnn, #⟨⟨%co, %m, #Hcore, #Hcok, %Hm, -⟩, -⟩⟩
+  ihave %Hci : (iprop(⌜∃ ci : GoInterfaceOk, co = GoInterface.ok ci⌝) : IProp GF) $$ []
+  · unfold zapcore.coreOk
+    icases Hcok with ⟨%ci, %hci, -⟩
+    ipureintro; exact ⟨ci, hci⟩
+  obtain ⟨ci, rfl⟩ := Hci
   wp_auto
   have hlt : sint.Z lvl < sint.Z (W8 3) := by word
   rw [decide_eq_true hlt]
@@ -37,11 +42,15 @@ theorem zap.SugaredLogger.log.wp_proof : zap.SugaredLogger.log.spec (GF := GF) (
   wp_method_call
   wp_call
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
-  iapply HΦ
-  itrivial
+  icases zapcore.core_wp $$ Hcok with ⟨#HE, -⟩
+  wp_apply HE as %en %hen
+  cases en
+  · wp_auto
+    iapply HΦ
+    itrivial
+  · exfalso
+    have := hen rfl
+    omega
 
 end proof
 

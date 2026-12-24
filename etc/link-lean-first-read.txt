@@ -20,10 +20,10 @@ zap_Error:
 zap_Uint64:
 zap_Duration:
 # (2026-11-20) zap's leveled methods are proved over the unexported `Logger.check` (the trust boundary)
-zap_Logger__check:
-zapcore_CheckedEntry__Write: pool_Pool__Put
-zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write
-zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
+# (p2-su-zap, 2026-12-24) `Debug`, `Info` and `Warn` need `check` only below the logger's threshold (`check.specDisabled`)
+zap_Logger__check+Disabled:
+zap_Logger__Warn: zap_Logger__check+Disabled
+zap_Logger__Info: zap_Logger__check+Disabled
 # The read package (read.go, util.go).
 read_uint64ToBigEndianBytes:
 read_isStopped: errors_Is
@@ -54,4 +54,3 @@ traceutil_Trace__LogWithStepThreshold: traceutil_Trace__logInfo zap_Logger__Info
 context_WithValue:
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
-pool_Pool__Put:

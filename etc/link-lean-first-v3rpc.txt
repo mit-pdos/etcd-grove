@@ -171,10 +171,15 @@ attribute_Int64:
 attribute_Bool:
 zap_Error:
 # (2026-11-20) zap's leveled methods are proved over the unexported `Logger.check` (the trust boundary)
-zap_Logger__check:
-zapcore_CheckedEntry__Write: pool_Pool__Put
-zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write
-zap_Logger__Debug: zap_Logger__check zapcore_CheckedEntry__Write
+# (p2-su-zap, 2026-12-24) `Debug`, `Info` and `Warn` need `check` only below the logger's threshold (`check.specDisabled`)
+zap_Logger__check+Disabled:
+# (p2-su-zap, 2026-12-24) at Error level and above the logger writes: `check` at every level, and the two reports zap
+# makes with `fmt.Fprintf(errorOutput, ..., time)`, not proved yet (`zapcore.writeReport.law_holds`, `zap.callerReport.law_holds`
+# do not exist: notes/perennial-changes.md)
+zap_Logger__check: =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
+zapcore_CheckedEntry__Write: =EtcdGrove.zapcore.writeReport.law_holds pool_Pool__Put
+zap_Logger__Warn: zap_Logger__check+Disabled
+zap_Logger__Debug: zap_Logger__check+Disabled
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 zap_NewNop:
 zap_Duration:
@@ -265,7 +270,7 @@ prometheus_ServerMetrics__StreamServerInterceptor:
 prometheus_ServerMetrics__InitializeMetrics:
 prometheus_Register: =EtcdGrove.prometheus.Registry.Register.wp_proof
 zap_String:
-zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
+zap_Logger__Info: zap_Logger__check+Disabled
 RegisterKVServer: grpc_Server__RegisterService
 RegisterWatchServer: grpc_Server__RegisterService
 RegisterLeaseServer: grpc_Server__RegisterService

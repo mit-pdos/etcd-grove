@@ -30,8 +30,21 @@ translate = ["!*", "DebugLevel", "InfoLevel", "WarnLevel", "ErrorLevel",
   "WriteThenNoop", "WriteThenGoexit", "WriteThenPanic", "WriteThenFatal",
   # (prove-logutil, 2026-11-28) what logutil's `ConvertToZapLevel` calls (`Level.Set` over
   # `UnmarshalText`)
-  "Level.Set", "Level.UnmarshalText", "Level.unmarshalText"]
-imports = ["!*", "time", "io", "errors", "fmt", "sync", "go.uber.org/zap/internal/pool",
+  "Level.Set", "Level.UnmarshalText", "Level.unmarshalText",
+  # (p2-su-zap, 2026-12-24: a real logger, etcdmain's start) the core `zap.Config.Build` makes
+  # (`NewCore`: `ioCore`, whose `Check` adds it to a checked entry, `AddCore`), the sampler around it
+  # with its counters, and the writers' constructors. `ioCore.Write` stays names only.
+  # (Enabled, Write and Sync below are promoted from an embedded interface.)
+  "NewCore", "ioCore.Enabled", "ioCore.Check", "ioCore.Sync", "CheckedEntry.AddCore",
+  "sampler.Enabled", "sampler.Write", "sampler.Sync", "lockedWriteSyncer.Sync", "lockedWriteSyncer.Write",
+  "NewSamplerWithOptions", "nopSamplingHook", "newCounters", "counters.get", "fnv32a",
+  "counter.IncCheckReset", "sampler.Check", "_minLevel", "_maxLevel", "_numLevels",
+  "_countersPerLevel", "LogDropped", "LogSampled",
+  "Lock", "NewMultiWriteSyncer", "writerWrapper.Sync",
+  "NewJSONEncoder", "newJSONEncoder", "DefaultLineEnding"]
+imports = ["!*", "time", "io", "errors", "fmt", "sync", "sync/atomic",
+  "go.uber.org/zap/internal/bufferpool", "go.uber.org/zap/buffer",  # `Encoder`'s and `jsonEncoder`'s types name `buffer.Buffer`
+  "go.uber.org/zap/internal/pool",
   "go.uber.org/zap/internal/color",
   # (zap-z2) what `CheckedEntry.Write` and `CheckWriteAction.OnWrite` call: `multierr.Append` (names
   # only, on the cores' errors: no core here), `runtime.Goexit` (`WriteThenGoexit`), zap's

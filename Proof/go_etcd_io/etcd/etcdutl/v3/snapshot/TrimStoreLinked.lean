@@ -55,7 +55,7 @@ theorem wp_trimStore (γ : BNames) (b mb lg : Loc) (D : Data) (id : w64) (v : Go
       (batchTx.UnsafeDelete.wp_proofG bbolt.Tx.wp_Bucket backend.zap.wp_Stringer backend.zap.wp_Stack
         backend.zap.Logger.wp_Fatal bbolt.Bucket.wp_Delete backend.zap.wp_Error))
     batchTxBuffered.wp_UnsafeForEach backend.zap.Logger.wp_Info
-    (zap.Logger.Debug.wp_proof backend.zap.Logger.wp_check backend.zapcore.CheckedEntry.wp_Write)
+    (zap.Logger.Debug.wp_proof backend.zap.Logger.wp_checkDisabled)
     backend.zap.wp_Stringer
     (schema.mustParseMemberIDFromBytes.wp_proof (snapshotmeta.MustParseMemberID.wp_proof
       (types.IDFromString.wp_proof _root_.Perennial.strconv.wp_ParseUint

@@ -67712,3 +67712,15 @@ The two production deployment statements are unchanged.
 - **Change**: a get is exact and linearizable (`OpFull.getServed`, a new premise on leasing's gets) and its server answer is
   `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
 - **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".
+
+### 2026-12-24, zap: a logger that can write
+
+- **Specs**: `zapLoggerOk`, `zap.loggerB`, `zap.sugarOk` (`Spec/go_uber_org/zap/Defs.lean`), `zapcore.zapEntry`; the package facts of zap's
+  `internal/stacktrace` and `internal/bufferpool`.
+- **Defect**: `zapLoggerOk` described only the logger `zap.NewNop()` builds; etcdmain builds a JSON logger at `ErrorLevel`, which writes.
+- **Evidence**: `server/embed/config_logging.go` (`setupLogging`); `zap.Config.Build` (`Proof/go_uber_org/zap/BuildOk.lean`).
+- **Change**: a contract on the logger's core with the level below which it writes nothing (`zapcore.coreOk m`); `zapLoggerOk` is `m = 2`
+  (`ErrorLevel`). `Logger.check` has three specs: below the threshold (`specDisabled`: `Debug`, `Info`, `Warn`), at every level but
+  `DPanicLevel` (`specAny`: `Panic`, `Fatal`), and the old one. `_stackPool` and `bufferpool.Get` have facts.
+- **Decision**: open. The new meaning reaches 17 trust-boundary axioms, and `SugaredLogger.Errorf` formats its arguments at `ErrorLevel`,
+  so its spec needs a premise on them. Not for landing until both are decided.

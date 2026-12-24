@@ -5,8 +5,10 @@
 # what `DefaultZapLoggerConfig` calls: `ConvertToZapLevel` (zapcore's `Level.Set`) and zap's
 # `NewAtomicLevelAt`
 translate = ["!*", "JSONLogFormat", "ConsoleLogFormat", "JsonLogFormat",
-  "DefaultLogFormat", "DefaultLogLevel", "DefaultZapLoggerConfig", "ConvertToZapLevel"]
-imports = ["!*", "go.uber.org/zap", "go.uber.org/zap/zapcore", "time"]
+  "DefaultLogFormat", "DefaultLogLevel", "DefaultZapLoggerConfig", "ConvertToZapLevel",
+  # (p2-su-zap, 2026-12-24) what etcdmain's and embed's logger set-up calls
+  "ConvertToZapFormat", "CreateDefaultZapLogger", "MergeOutputPaths", "mergePaths"]
+imports = ["!*", "go.uber.org/zap", "go.uber.org/zap/zapcore", "time", "fmt", "slices"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

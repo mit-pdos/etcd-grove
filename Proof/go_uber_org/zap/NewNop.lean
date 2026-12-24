@@ -10,6 +10,7 @@ module
 
 public import Spec.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.Init
+public import Proof.go_uber_org.zap.zapcore.NopCoreOk
 
 @[expose] public section
 
@@ -60,18 +61,25 @@ theorem zap.NewNop.wp_proofEmpty :
   imodintro
   iapply HΦ
   isplitr
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
+  unfold zapLoggerOk zapLoggerAt zap.loggerB
   isplitr
   · ipureintro
     exact Hnn
   imodintro
   rw [hc, hd, ha, hp, hf, hn, hclk] at *
   isplitl []
-  · iexact core
+  · iexists _, 128
+    iframe core
+    isplitl []
+    · iapply zapcore.nopCore_coreOk
+    isplitl []
+    · ipureintro; decide
+    ileft; ipureintro; exact Int.le_refl _
   isplitl []
   · iexact development
   isplitl []
-  · iexact addCaller
+  · iexists _
+    iexact addCaller
   isplitl []
   · iexact onPanic
   isplitl []

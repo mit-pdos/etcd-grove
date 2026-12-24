@@ -1732,7 +1732,6 @@ Proof.go_etcd_io.raft.v3.stepLeader.Rest Perennial.EtcdGrove.wp_stepLeader_repor
 Proof.go_etcd_io.raft.v3.stepLeader.Rest Perennial.EtcdGrove.wp_stepLeader_rest0 Perennial.EtcdGrove.stepLeader.wp_proofRest0
 Proof.go_etcd_io.raft.v3.stepLeader.Rest Perennial.EtcdGrove.wp_stepLeader_transfer Perennial.EtcdGrove.stepLeader.wp_proofTransfer
 Proof.go_etcd_io.raft.v3.tracker.Inflights__FreeLE Perennial.EtcdGrove.wp_Inflights_FreeLE_internal Perennial.EtcdGrove.Inflights.FreeLE.wp_proofInternal
-Proof.go_uber_org.zap.CheckTerminal Perennial.EtcdGrove.zap.wp_check_terminal Perennial.EtcdGrove.zap.Logger.check.wp_proofTerminal
 Proof.google_golang_org.grpc.internal.mem.LenZero Perennial.EtcdGrove.grpc.internal.mem.wp_Len64_zero Perennial.EtcdGrove.grpc.internal.mem.bits.Len64.wp_proofZero
 Proof.google_golang_org.grpc.internal.mem.LenZero Perennial.EtcdGrove.grpc.internal.mem.wp_Len_full Perennial.EtcdGrove.grpc.internal.mem.bits.Len.wp_proofFull
 Proof.google_golang_org.grpc.internal.mem.newBinaryTiered Perennial.EtcdGrove.grpc.internal.mem.wp_max_int Perennial.EtcdGrove.grpc.internal.mem.max.wp_proofInt

@@ -1,13 +1,12 @@
 /-
-Proof of `Spec/go_uber_org/zap/Logger__Warn.lean`: `if ce := log.check(WarnLevel, msg); ce != nil {
-ce.Write(fields...) }`, over `check`'s spec (the trust boundary; until 2026-11-20 `Warn` itself was)
-and `zapcore.CheckedEntry.Write`'s. Lean-first.
+Proof of `Spec/go_uber_org/zap/Logger__Warn.lean`: `if ce := log.check(WarnLevel, msg); ce != nil { ce.Write(fields...) }`, over
+`check`'s spec below the threshold (a `zapLoggerOk` logger writes nothing below `ErrorLevel`): nothing is written.
+Lean-first.
 -/
 module
 
 public import Spec.go_uber_org.zap.Logger__Warn
-public import Spec.go_uber_org.zap.Logger__check
-public import Spec.go_uber_org.zap.zapcore.CheckedEntry__Write
+public import Spec.go_uber_org.zap.Logger__checkDisabled
 
 @[expose] public section
 
@@ -28,29 +27,20 @@ variable [sem : go.Semantics]
 variable [package_sem : go_uber_org.zap.Assumptions]
 
 theorem zap.Logger.Warn.wp_proof
-    (wp_check : zap.Logger.check.spec (GF := GF) (hG := hG))
-    (wp_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG)) :
+    (wp_check : zap.Logger.check.specDisabled (GF := GF) (hG := hG)) :
     zap.Logger.Warn.spec (GF := GF) (hG := hG) := by
   intro l msg fields
   wp_start as #Hl
+  unfold zapLoggerOk zapLoggerAt
+  icases Hl with ⟨%Hln, #Hl⟩
   wp_auto
-  wp_apply wp_check as %ce Hce
-  · iframe Hl
-    ipureintro; exact ⟨_, rfl, by decide⟩
-  by_cases hce : ce = null
-  · -- not enabled: nothing to write
-    subst hce
-    wp_auto
-    iapply HΦ
-    itrivial
-  · icases Hce with (%Hnull | Hce)
-    · exact absurd Hnull hce
-    rw [decide_eq_false hce]
-    wp_auto
-    wp_apply wp_Write $$ [Hce]
-    · iexact Hce
-    iapply HΦ
-    itrivial
+  wp_apply wp_check 2 (2 ^ 40) l _ msg (by decide) (by decide) $$ []
+  · iframe #
+    ipureintro; exact Hln
+  -- not enabled: nothing to write
+  try wp_auto
+  iapply HΦ
+  itrivial
 
 end proof
 

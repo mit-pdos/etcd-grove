@@ -1,6 +1,6 @@
 /-
 zap's `(*SugaredLogger).Errorf(template, args...)` (zap v1.28.0 `sugar.go:215`: `s.log(ErrorLevel, template, args,
-nil)`): of a sugared logger over a `nopCore` logger (`zap.sugarOk`), it returns at once (pinS boot,
+nil)`): of a sugared logger that writes nothing below `ErrorLevel` (`zap.sugarOk`), it returns (pinS boot,
 2026-12-16, etcd-grove#94; the formatting methods of etcd's raft logger and bbolt logger forward to it).
 Lean-first.
 -/

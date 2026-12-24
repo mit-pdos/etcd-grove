@@ -49,7 +49,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.kvSort__Len
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.kvSort__Swap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.mkGteRange
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.newTxnResp
-public import Proof.go_uber_org.zap.internal.pool.Pool__Get
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.pruneKVs
@@ -87,10 +86,12 @@ public import Proof.go_uber_org.zap.Logger__Error
 public import Proof.go_uber_org.zap.Logger__Panic
 public import Proof.go_uber_org.zap.Logger__Warn
 public import Proof.go_uber_org.zap.Logger__check
+public import Proof.go_uber_org.zap.Logger__checkDisabled
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplyLentLinked
+public import Proof.go_uber_org.zap.CheckLinked
 
 @[expose] public section
 
@@ -249,9 +250,9 @@ theorem zap.wp_Error :
     EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Error.wp_proof
 
-theorem zap.Logger.wp_check :
+theorem zap.Logger.wp_check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.check.wp_proof
+  EtcdGrove.zap.Logger.check.wp_proof (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
 
 theorem zap.internal.pool.Pool.wp_Put :
     EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
@@ -259,9 +260,9 @@ theorem zap.internal.pool.Pool.wp_Put :
 
 theorem zapcore.CheckedEntry.wp_Write :
     EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof EtcdGrove.zapcore.writeReport.law_holds zap.internal.pool.Pool.wp_Put
 
-theorem zap.Logger.wp_Error :
+theorem zap.Logger.wp_Error [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
@@ -277,9 +278,13 @@ theorem zap.wp_String :
     EtcdGrove.zap.String.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.String.wp_proof
 
+theorem zap.Logger.wp_checkDisabled :
+    EtcdGrove.zap.Logger.check.specDisabled (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proofDisabled
+
 theorem zap.Logger.wp_Warn :
     EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_checkDisabled
 
 theorem wp_warnOfExpensiveGenericRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG) :=
@@ -305,10 +310,6 @@ theorem wp_WarnOfExpensiveReadOnlyTxnRequest [ExtSemantics clockExt] [ClockSemOk
     EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof wp_NewLoggableTxnRequest wp_isNil ResponseOp.wp_GetResponseRange RangeResponse.wp_GetKvs wp_warnOfExpensiveGenericRequest
 
-theorem zap.internal.pool.Pool.wp_Get :
-    EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
-
 theorem prometheus.HistogramVec.wp_WithLabelValues :
     EtcdGrove.prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
   EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof
@@ -331,7 +332,7 @@ theorem zap.wp_Int32 :
 
 theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
+  EtcdGrove.zap.Logger.Panic.wp_proof EtcdGrove.zapcore.writeReport.law_holds (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
 
 end links
 

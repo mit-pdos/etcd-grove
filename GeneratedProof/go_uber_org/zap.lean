@@ -5,6 +5,7 @@ public import Perennial.Proof.ProofPrelude
 public import ManualProof.go_uber_org.zap
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.go_uber_org.multierr
 public import GeneratedProof.go_uber_org.zap.internal
 public import GeneratedProof.go_uber_org.zap.internal.bufferpool
 public import GeneratedProof.go_uber_org.zap.internal.pool
@@ -14,6 +15,8 @@ public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.math
 public import GeneratedProof.net.url
 public import GeneratedProof.os
+public import GeneratedProof.path.filepath
+public import Perennial.GeneratedProof.sort
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic

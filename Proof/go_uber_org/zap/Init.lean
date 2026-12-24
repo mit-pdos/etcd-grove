@@ -23,10 +23,12 @@ public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.math.Link
+public import Perennial.Proof.sort.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
+public import Proof.go_uber_org.multierr.Init
 public import Proof.go_uber_org.zap.internal.Init
 public import Proof.go_uber_org.zap.internal.bufferpool.Init
 public import Proof.go_uber_org.zap.internal.pool.Init
@@ -34,6 +36,7 @@ public import Proof.go_uber_org.zap.internal.stacktrace.Init
 public import Proof.go_uber_org.zap.zapcore.Init
 public import Proof.net.url.Init
 public import Proof.os.Init
+public import Proof.path.filepath.Init
 public import Proof.fmt.SprintfPure
 public import Perennial.Proof.errors.NewVar
 public import Spec.strings.ToLower

@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/go_uber_org/zap/Logger__WithOptions.lean` over zap's code (v1.28.0 `logger.go:169-175`):
-`clone()` (`logger.go:317-320`, the struct loaded whole from `zap.nopLoggerB`'s persistent field
+`clone()` (`logger.go:317-320`, the struct loaded whole from `zap.loggerB`'s persistent field
 points-tos and copied), then the range loop over the options, each `apply` moving the clone's
 `callerSkip` (`zap.callerSkipOpt`); the clone's other fields are made persistent before the loop, its
 `callerSkip` after it.
@@ -34,12 +34,12 @@ private theorem w64_succ (j : Nat) : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) 
 theorem zap.Logger.WithOptions.wp_proof : zap.Logger.WithOptions.spec (GF := GF) (hG := hG) := by
   intro l s os dq
   wp_start as ⟨#Hok, Hs, #Hos⟩
-  unfold zapLoggerN zap.nopLoggerB
-  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
+  unfold zapLoggerN zap.loggerB
+  icases Hok with ⟨%Hnn, #⟨⟨%co, %mc, #Hcore, #Hcok, %Hmc, #Hwr⟩, #Hdev, ⟨%ac, #Hac⟩, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
     ⟨%eo, #Heo⟩, ⟨%ast, #Hast⟩, ⟨%k, #Hk⟩⟩⟩
   ihave #Hl : (typedPointsto l (go_uber_org.zap.Logger.mk
-      (interface.mkOk go_uber_org.zap.zapcore.nopCore.ty #go_uber_org.zap.zapcore.nopCore.mk)
-      false false GoInterface.nil GoInterface.nil nm eo ast k
+      co
+      false ac GoInterface.nil GoInterface.nil nm eo ast k
       (interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c)) DFrac.discard : IProp GF) $$ []
   · iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
@@ -60,6 +60,7 @@ theorem zap.Logger.WithOptions.wp_proof : zap.Logger.WithOptions.spec (GF := GF)
   ipersist clockC
   ipersist errorOutputC
   ipersist addStackC
+  ihave #HwrC := zap.writerOk_clone _ l clone_ptr eo ast $$ [$Heo $Hast $errorOutputC $addStackC $Hwr]
   ihave %Hlen := ownSlice_len _ _ _ $$ Hs
   unfold slice.forRange
   wp_auto
@@ -119,7 +120,7 @@ theorem zap.Logger.WithOptions.wp_proof : zap.Logger.WithOptions.spec (GF := GF)
     imodintro
     iframe #
     ipureintro
-    exact ⟨Hnm, c, trivial⟩
+    exact ⟨Hmc, Hnm, c, trivial⟩
 
 end proof
 

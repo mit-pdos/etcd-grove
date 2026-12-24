@@ -23,7 +23,7 @@ generation__walk:
 # (axioms; `Logger.Fatal` has one too, which no verified function reaches).
 zap_Int64:
 zap_String:
-zap_Logger__Panic: pool_Pool__Get
+zap_Logger__Panic: =EtcdGrove.zapcore.writeReport.law_holds =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
 keyIndex__Less:
 keyIndex__isEmpty: generation__isEmpty
 keyIndex__findGeneration:
@@ -77,8 +77,13 @@ newMetricsTxnWrite:
 proto_Marshal:
 zap_Error:
 # (2026-11-20) zap's leveled methods are proved over the unexported `Logger.check` (the trust boundary)
-zap_Logger__check:
-zapcore_CheckedEntry__Write: pool_Pool__Put
+# (p2-su-zap, 2026-12-24) `Debug`, `Info` and `Warn` need `check` only below the logger's threshold (`check.specDisabled`)
+zap_Logger__check+Disabled:
+# (p2-su-zap, 2026-12-24) at Error level and above the logger writes: `check` at every level, and the two reports zap
+# makes with `fmt.Fprintf(errorOutput, ..., time)`, not proved yet (`zapcore.writeReport.law_holds`, `zap.callerReport.law_holds`
+# do not exist: notes/perennial-changes.md)
+zap_Logger__check: =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
+zapcore_CheckedEntry__Write: =EtcdGrove.zapcore.writeReport.law_holds pool_Pool__Put
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 store__Write: newMetricsTxnWrite
 storeTxnWrite__put: treeIndex__Get traceutil_Trace__Step NewRevBytes RevToBytes proto_Marshal treeIndex__Put zap_Error zap_Logger__Error
@@ -245,8 +250,8 @@ BTree__Clone: @
 BTree__Ascend: @
 BTree__Delete: @
 context_Err: @
-zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
-zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write
+zap_Logger__Info: zap_Logger__check+Disabled
+zap_Logger__Warn: zap_Logger__check+Disabled
 zap_Duration:
 zap_Int:
 zap_Uint32:
@@ -322,5 +327,4 @@ restoreIntoIndex: keyIndex__put keyIndex__tombstone keyIndex__restore keyIndex__
 store__setupMetricsReporter:
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
-pool_Pool__Get:
 pool_Pool__Put:

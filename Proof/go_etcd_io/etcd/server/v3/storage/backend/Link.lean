@@ -110,7 +110,6 @@ public import Proof.os.Exit
 public import Proof.os.File__Name
 public import Proof.os.Getenv
 public import Proof.os.Rename
-public import Proof.go_uber_org.zap.internal.pool.Pool__Get
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.readTx__Lock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.readTx__RLock
@@ -165,6 +164,7 @@ public import Proof.go_uber_org.zap.Logger__Sugar
 public import Proof.go_uber_org.zap.Logger__Warn
 public import Proof.go_uber_org.zap.Logger__WithOptions
 public import Proof.go_uber_org.zap.Logger__check
+public import Proof.go_uber_org.zap.Logger__checkDisabled
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.Stack
 public import Proof.go_uber_org.zap.String
@@ -180,6 +180,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
 public import Proof.os.CreateTempLinked
+public import Proof.go_uber_org.zap.CheckLinked
 public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
@@ -295,13 +296,9 @@ theorem zap.wp_Error :
     EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Error.wp_proof
 
-theorem zap.internal.pool.Pool.wp_Get :
-    EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
-
 theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
+  EtcdGrove.zap.Logger.Panic.wp_proof EtcdGrove.zapcore.writeReport.law_holds (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
 
 theorem syscall.wp_Exit :
     EtcdGrove.syscall.Exit.spec (GF := GF) (hG := hG) :=
@@ -313,7 +310,7 @@ theorem os.wp_Exit :
 
 theorem zap.Logger.wp_Fatal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Fatal.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Fatal.wp_proof zap.internal.pool.Pool.wp_Get os.wp_Exit
+  EtcdGrove.zap.Logger.Fatal.wp_proof EtcdGrove.zapcore.writeReport.law_holds (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds) os.wp_Exit
 
 theorem backend.wp_unsafeBegin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.unsafeBegin.spec (GF := GF) (hG := hG) :=
@@ -467,9 +464,21 @@ theorem go_humanize.wp_Bytes :
     EtcdGrove.go_humanize.Bytes.spec (GF := GF) (hG := hG) :=
   EtcdGrove.go_humanize.Bytes.wp_proof
 
-theorem zap.Logger.wp_check :
+theorem zap.Logger.wp_checkDisabled :
+    EtcdGrove.zap.Logger.check.specDisabled (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proofDisabled
+
+theorem zap.Logger.wp_Info :
+    EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_checkDisabled
+
+theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.defragdb.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt.Tx.wp_Rollback
+
+theorem zap.Logger.wp_check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.check.wp_proof
+  EtcdGrove.zap.Logger.check.wp_proof (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
 
 theorem zap.internal.pool.Pool.wp_Put :
     EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
@@ -477,21 +486,13 @@ theorem zap.internal.pool.Pool.wp_Put :
 
 theorem zapcore.CheckedEntry.wp_Write :
     EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof EtcdGrove.zapcore.writeReport.law_holds zap.internal.pool.Pool.wp_Put
 
-theorem zap.Logger.wp_Info :
-    EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
-
-theorem wp_defragdb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    EtcdGrove.backend.defragdb.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.defragdb.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt.Tx.wp_Rollback
-
-theorem zap.Logger.wp_Error :
+theorem zap.Logger.wp_Error [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
-theorem backend.wp_cleanupTmpDB :
+theorem backend.wp_cleanupTmpDB [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileWith zap.wp_String zap.wp_Error zap.Logger.wp_Error
 
@@ -609,7 +610,7 @@ theorem batchTxBuffered.wp_CommitCnt [ExtSemantics clockExt] [ClockSemOk] [HasEx
 
 theorem zap.Logger.wp_Warn :
     EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_checkDisabled
 
 theorem backend.wp_UnlockForSafeRangeDelete :
     EtcdGrove.backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG) :=

@@ -112,7 +112,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pending__de
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pending__put
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pick
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.pickW
-public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.google_golang_org.protobuf.proto.MarshalLease
 public import Proof.google_golang_org.protobuf.proto.UnmarshalLease
 public import Proof.google_golang_org.protobuf.proto.growcap
@@ -176,9 +175,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.weightsFit
 public import Proof.go_uber_org.zap.Duration
 public import Proof.go_uber_org.zap.Int64
 public import Proof.go_uber_org.zap.Logger__Debug
-public import Proof.go_uber_org.zap.Logger__check
+public import Proof.go_uber_org.zap.Logger__checkDisabled
 public import Proof.go_uber_org.zap.NewNop
-public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Perennial.Proof.sort.Link
 public import Perennial.Proof.time.Link
@@ -572,21 +570,13 @@ theorem schema.wp_MustUnsafePutLease :
     EtcdGrove.schema.MustUnsafePutLease.spec (GF := GF) (hG := hG) :=
   EtcdGrove.schema.MustUnsafePutLease.wp_proof schema.wp_leaseIDToBytes proto.wp_MarshalLease
 
-theorem zap.Logger.wp_check :
-    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.check.wp_proof
-
-theorem zap.internal.pool.Pool.wp_Put :
-    EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Put.wp_proof
-
-theorem zapcore.CheckedEntry.wp_Write :
-    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+theorem zap.Logger.wp_checkDisabled :
+    EtcdGrove.zap.Logger.check.specDisabled (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proofDisabled
 
 theorem zap.Logger.wp_Debug :
     EtcdGrove.zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Debug.wp_proof zap.Logger.wp_checkDisabled
 
 theorem zap.wp_Int64 :
     EtcdGrove.zap.Int64.spec (GF := GF) (hG := hG) :=

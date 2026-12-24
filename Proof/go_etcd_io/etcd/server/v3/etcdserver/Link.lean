@@ -1093,6 +1093,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
+public import Proof.go_uber_org.zap.CheckLinked
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendMetaSnap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
@@ -1519,9 +1520,9 @@ theorem lease.lessor.wp_Leases [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     lease.lessor.Leases.spec (GF := GF) (hG := hG) :=
   lease.lessor.Leases.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap
 
-theorem zap.Logger.wp_Debug [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem zap.Logger.wp_Debug :
     zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
-  zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  zap.Logger.Debug.wp_proof zap.Logger.wp_checkDisabled
 
 theorem zap.wp_Uint64 :
     zap.Uint64.spec (GF := GF) (hG := hG) :=
@@ -2081,7 +2082,7 @@ theorem os.wp_Exit :
 
 theorem zap.Logger.wp_Fatal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     zap.Logger.Fatal.spec (GF := GF) (hG := hG) :=
-  zap.Logger.Fatal.wp_proof zap.internal.pool.Pool.wp_Get os.wp_Exit
+  zap.Logger.Fatal.wp_proof EtcdGrove.zapcore.writeReport.law_holds (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds) os.wp_Exit
 
 theorem auth.authStore.wp_Close :
     auth.authStore.Close.spec (GF := GF) (hG := hG) :=

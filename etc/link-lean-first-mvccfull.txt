@@ -114,9 +114,9 @@ lease_lessor__isPrimary:
 # (pgaps, 2026-11-21) the callees of the lessor's scheduleCheckpointIfNeeded, translated and proved:
 # zap's Debug (over the trust boundary's `Logger.check` and `CheckedEntry.Write`), Int64, Duration,
 # and `time.Duration.Seconds`, as the server's `Link.lean` links them
-zap_Logger__check:
-zapcore_CheckedEntry__Write: pool_Pool__Put
-zap_Logger__Debug: zap_Logger__check zapcore_CheckedEntry__Write
+# (p2-su-zap, 2026-12-24) `Debug`, `Info` and `Warn` need `check` only below the logger's threshold (`check.specDisabled`)
+zap_Logger__check+Disabled:
+zap_Logger__Debug: zap_Logger__check+Disabled
 zap_Int64:
 zap_Duration:
 lease_lessor__scheduleCheckpointIfNeeded: lease_Lease__getRemainingTTL =_root_.Perennial.time.Duration.wp_Seconds lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Push zap_Logger__Debug zap_Int64 zap_Duration =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add
@@ -214,4 +214,3 @@ walkKeys:
 watcher__matches: inRange
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
-pool_Pool__Put:

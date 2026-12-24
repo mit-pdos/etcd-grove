@@ -54,9 +54,9 @@ syscall_envGet:
 strings_ToLower:
 verify_Verify: verify_IsVerificationEnabled
 zap_Error:
-zap_Logger__Fatal: pool_Pool__Get os_Exit
+zap_Logger__Fatal: =EtcdGrove.zapcore.writeReport.law_holds =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds) os_Exit
 zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
-zap_Logger__Panic: pool_Pool__Get
+zap_Logger__Panic: =EtcdGrove.zapcore.writeReport.law_holds =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
 zap_NewNop:
 zap_String:
 zap_Stack:
@@ -178,15 +178,19 @@ snapshot__Size+Exact: =_root_.Perennial.EtcdGrove.bbolt.Tx.wp_SizeExact
 snapshot__Close: bbolt_Tx__Rollback
 zap_Duration:
 zap_Int64:
-zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write
-zap_Logger__check:
-zapcore_CheckedEntry__Write: pool_Pool__Put
+zap_Logger__Warn: zap_Logger__check+Disabled
+# (p2-su-zap, 2026-12-24) `Debug`, `Info` and `Warn` need `check` only below the logger's threshold (`check.specDisabled`)
+zap_Logger__check+Disabled:
+# (p2-su-zap, 2026-12-24) at Error level and above the logger writes: `check` at every level, and the two reports zap
+# makes with `fmt.Fprintf(errorOutput, ..., time)`, not proved yet (`zapcore.writeReport.law_holds`, `zap.callerReport.law_holds`
+# do not exist: notes/perennial-changes.md)
+zap_Logger__check: =(EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
+zapcore_CheckedEntry__Write: =EtcdGrove.zapcore.writeReport.law_holds pool_Pool__Put
 go_humanize_Bytes:
 snapshot__UnsafeRange: bbolt_Tx__Bucket bbolt_Bucket__Cursor unsafeRange
 snapshot__UnsafeForEach: unsafeForEach
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
-pool_Pool__Get:
 os_Exit: syscall_Exit
 syscall_Exit:
 pool_Pool__Put:
@@ -219,7 +223,7 @@ filepath_Dir: filepathlite_Dir
 syncParentDir: filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 defragdb: =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach =_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage =_root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt_Tx__Rollback
 backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileWith zap_String zap_Error zap_Logger__Error
-zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
+zap_Logger__Info: zap_Logger__check+Disabled
 os_Rename:
 # (#92 landing 2a-bis, 2026-12-18) the defragmentation's temporary database (`createDefragTmpDB`): `filepath.Dir`,
 # `os.CreateTemp` (its linked proof, a term: its spec binds the file extension's instances), `os.File.Name`, bbolt's

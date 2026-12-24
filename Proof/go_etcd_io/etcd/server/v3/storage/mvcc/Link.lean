@@ -75,7 +75,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.newWatchableStore
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.newWatcherBatch
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.newWatcherGroup
 public import Proof.os.Getenv
-public import Proof.go_uber_org.zap.internal.pool.Pool__Get
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Add
 public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Sub
@@ -214,10 +213,12 @@ public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__Panic
 public import Proof.go_uber_org.zap.Logger__Warn
 public import Proof.go_uber_org.zap.Logger__check
+public import Proof.go_uber_org.zap.Logger__checkDisabled
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Uint32
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
+public import Proof.go_uber_org.zap.CheckLinked
 public import Proof.context.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Link
@@ -322,13 +323,9 @@ theorem zap.wp_Int64 :
     zap.Int64.spec (GF := GF) (hG := hG) :=
   zap.Int64.wp_proof
 
-theorem zap.internal.pool.Pool.wp_Get :
-    zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
-  zap.internal.pool.Pool.Get.wp_proof
-
 theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
-  zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
+  zap.Logger.Panic.wp_proof EtcdGrove.zapcore.writeReport.law_holds (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
 
 theorem mvcc.keyIndex.wp_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.keyIndex.put.spec (GF := GF) (hG := hG) :=
@@ -394,21 +391,13 @@ theorem zap.wp_Error :
     zap.Error.spec (GF := GF) (hG := hG) :=
   zap.Error.wp_proof
 
-theorem zap.Logger.wp_check :
-    zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  zap.Logger.check.wp_proof
-
-theorem zap.internal.pool.Pool.wp_Put :
-    zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
-  zap.internal.pool.Pool.Put.wp_proof
-
-theorem zapcore.CheckedEntry.wp_Write :
-    zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+theorem zap.Logger.wp_checkDisabled :
+    zap.Logger.check.specDisabled (GF := GF) (hG := hG) :=
+  zap.Logger.check.wp_proofDisabled
 
 theorem zap.Logger.wp_Warn :
     zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
-  zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  zap.Logger.Warn.wp_proof zap.Logger.wp_checkDisabled
 
 theorem proto.wp_Unmarshal :
     proto.Unmarshal.spec (GF := GF) (hG := hG) :=
@@ -416,7 +405,7 @@ theorem proto.wp_Unmarshal :
 
 theorem zap.Logger.wp_Info :
     zap.Logger.Info.spec (GF := GF) (hG := hG) :=
-  zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  zap.Logger.Info.wp_proof zap.Logger.wp_checkDisabled
 
 theorem mvcc.wp_UnsafeSetScheduledCompact :
     mvcc.UnsafeSetScheduledCompact.spec (GF := GF) (hG := hG) :=
@@ -574,7 +563,19 @@ theorem proto.wp_Marshal :
     proto.Marshal.spec (GF := GF) (hG := hG) :=
   proto.Marshal.wp_proof
 
-theorem zap.Logger.wp_Error :
+theorem zap.Logger.wp_check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    zap.Logger.check.spec (GF := GF) (hG := hG) :=
+  zap.Logger.check.wp_proof (EtcdGrove.zap.Logger.wp_checkAny EtcdGrove.zap.callerReport.law_holds)
+
+theorem zap.internal.pool.Pool.wp_Put :
+    zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
+  zap.internal.pool.Pool.Put.wp_proof
+
+theorem zapcore.CheckedEntry.wp_Write :
+    zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
+  zapcore.CheckedEntry.Write.wp_proof EtcdGrove.zapcore.writeReport.law_holds zap.internal.pool.Pool.wp_Put
+
+theorem zap.Logger.wp_Error [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     zap.Logger.Error.spec (GF := GF) (hG := hG) :=
   zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 

@@ -11,7 +11,6 @@ module
 public import Proof.context.WithTimeoutBackground
 public import Proof.context.WithValue
 public import Proof.errors.Is
-public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.math.rand.Int31
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.NewRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadLoop
@@ -42,12 +41,11 @@ public import Proof.go_uber_org.zap.Int
 public import Proof.go_uber_org.zap.Int32
 public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__Warn
-public import Proof.go_uber_org.zap.Logger__check
+public import Proof.go_uber_org.zap.Logger__checkDisabled
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Strings
 public import Proof.go_uber_org.zap.Time
 public import Proof.go_uber_org.zap.Uint64
-public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 
 @[expose] public section
 
@@ -69,10 +67,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions]
 theorem errors.wp_Is :
     EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.Is.wp_proof
-
-theorem zap.internal.pool.Pool.wp_Put :
-    EtcdGrove.zap.internal.pool.Pool.Put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.internal.pool.Pool.Put.wp_proof
 
 theorem rand.wp_Int31 :
     EtcdGrove.rand.Int31.spec (GF := GF) (hG := hG) :=
@@ -98,17 +92,13 @@ theorem zap.wp_Error :
     EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Error.wp_proof
 
-theorem zap.Logger.wp_check :
-    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.check.wp_proof
-
-theorem zapcore.CheckedEntry.wp_Write :
-    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+theorem zap.Logger.wp_checkDisabled :
+    EtcdGrove.zap.Logger.check.specDisabled (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proofDisabled
 
 theorem zap.Logger.wp_Warn :
     EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_checkDisabled
 
 theorem zap.wp_Uint64 :
     EtcdGrove.zap.Uint64.spec (GF := GF) (hG := hG) :=
@@ -120,7 +110,7 @@ theorem zap.wp_Duration :
 
 theorem zap.Logger.wp_Info :
     EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+  EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_checkDisabled
 
 theorem traceutil.Trace.wp_Step [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.traceutil.Trace.Step.spec (GF := GF) (hG := hG) :=

@@ -1,7 +1,7 @@
 /-
 zap's `(*SugaredLogger).log(lvl, template, fmtArgs, context)` (zap v1.28.0 `sugar.go:346-357`): below
-`DPanicLevel` it returns at once when the base logger's core is not enabled at `lvl`, as a `nopCore`
-never is (`zap.sugarOk`), without reading the template or the arguments (pinS boot, 2026-12-16,
+`DPanicLevel` it returns at once when the base logger's core is not enabled at `lvl`, as at every level
+below `ErrorLevel` (`zap.sugarOk`), without reading the template or the arguments (pinS boot, 2026-12-16,
 etcd-grove#94). Lean-first.
 -/
 module
@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 /-- See the file header. -/
 abbrev zap.SugaredLogger.log.spec : Prop :=
   ∀ (s : Loc) (lvl : w8) (template : GoString) (fmtArgs context : GoSlice),
-  sint.Z lvl < 3 →
+  sint.Z lvl < 2 →
   {{ zap.sugarOk (GF := GF) s }}
     (App (App (App (App (Val (s @!! go.GoType.PointerType zap.SugaredLogger.ty @!! go!"log")) (Val #lvl))
       (Val #template)) (Val #fmtArgs)) (Val #context))
