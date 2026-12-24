@@ -1,8 +1,8 @@
 # Types and names only (unit N4, 2026-10-17: rafthttp.Transport's probers).
 # (prove-smallinits, 2026-11-20) the package's variables: `ErrNotFound`, `ErrExist` (`errors.New`) and
 # `α` (a float constant; until then `opaqueInitsOk`).
-translate = ["!*", "ErrNotFound", "ErrExist", "α"]
-imports = ["!*", "time", "errors"]
+translate = ["!*", "ErrNotFound", "ErrExist", "α", "Health.JSONModelScan"]
+imports = ["!*", "time", "errors", "models.lab/jsoncodec"]
 
 # (etcd-grove#94 batch S, 2026-12-16) the functions etcd's axioms speak of and the methods their posts claim,
 # trusted: each an `opaque` body (TrustedCode/github_com/xiang90/probing.lean) to which the `Assumptions` pin

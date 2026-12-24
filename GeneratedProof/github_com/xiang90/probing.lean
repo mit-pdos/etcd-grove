@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.github_com.xiang90.probing
 public import Perennial.GeneratedProof.errors
+public import Net.GeneratedProof.models_lab.jsoncodec
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.xiang90.probing
