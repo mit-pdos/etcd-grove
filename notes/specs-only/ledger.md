@@ -23,6 +23,9 @@ One entry per defect, newest first, in this format:
   `bootstrapBackendRestartAt`, `bootstrapRestartBranch` or `RestartWalOpenLent`, which older theorems use: they get no variant.
 - **Change.** As below: the same specs with `Er err` for `err ≠ nil`, `Er` a parameter; each old statement keeps its text and is derived at `errNe`.
 - **Decision.** The form is the one approved below; restart was named in its scope. The task from the start-up proof's lead asks for it.
+- **Done.** `NewServer.specRCoreGuardedErr`, `bootContractRCQPreHErr`, `imgRestartPreH.lawErr`; at `errReadable`: `X04.newServerRestart_guarded_readable`
+  and `X04.restart_linkedPreH_readable` (`NewServerRestartErrLinked.lean`), from `transport.NewTimeoutTransport.specReadable`. `databaseFileMissing`'s
+  error does not occur on this chain (the backend file was there). No unreadable error was found.
 
 ## 2026-12-24: `NewServer`'s error can be read (`p2-su-err/2026-12-24`)
 
