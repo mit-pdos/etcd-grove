@@ -84,7 +84,7 @@ theorem wal_readAll_wp_filesLentH
   iexact Hr
 
 /-- **`openWALFromSnapshot(cfg, snapshot)` at a hard-stop tail over the lent rows does not return**. -/
-theorem openWALFromSnapshot_wp_hardStopLent
+theorem openWALFromSnapshot.wp_proofHardStopLent
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -356,7 +356,7 @@ theorem openWALFromSnapshot_wp_hardStopLent
   iframe
 
 /-- **`bootstrapWALFromSnapshot(cfg, bp)` at a hard-stop tail over the lent rows does not return**. -/
-theorem bootstrapWALFromSnapshot_wp_hardStopLent
+theorem bootstrapWALFromSnapshot.wp_proofHardStopLent
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -407,7 +407,7 @@ theorem bootstrapWALFromSnapshot_wp_hardStopLent
   icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
-  wp_apply (openWALFromSnapshot_wp_hardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
+  wp_apply (openWALFromSnapshot.wp_proofHardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
       hRepairH Nk Wt RowsT RowsP Sl a iw P o0 hlent hPm hrow hds cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
     $$ [Hsnap Hfh Hw Hheld]
     as %w %hp %esl %sp' %mp Hf
@@ -462,7 +462,7 @@ theorem walU_openHardStop
   · iunfold hardWt
     iframe Hpin Hhd
   icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap, %hsp⟩
-  wp_apply (bootstrapWALFromSnapshot_wp_hardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
+  wp_apply (bootstrapWALFromSnapshot.wp_proofHardStopLent hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
       hRepair hRepairH
       walStoreUN (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP
       iprop(srvFilesLent walStoreUN (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP ∗
