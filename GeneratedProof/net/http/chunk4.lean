@@ -3,12 +3,16 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.net.http
+public import GeneratedProof.container.list
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.io
 public import GeneratedProof.mime.multipart
+public import Net.GeneratedProof.net
 public import GeneratedProof.net.textproto
 public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.net.http
@@ -115,6 +119,148 @@ noncomputable instance Client_access_store_Timeout (l : Loc) (v : net.http.Clien
 
 end def_
 end Client
+
+namespace ClientConn
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance ClientConn_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.ClientConn where
+  typedPointstoDef l v dq := iprop(
+    "cc" ∷ typedPointsto (structFieldRef net.http.ClientConn go!"cc" l) v.cc' dq ∗
+    "stateHookMu" ∷ typedPointsto (structFieldRef net.http.ClientConn go!"stateHookMu" l) v.stateHookMu' dq ∗
+    "userStateHook" ∷ typedPointsto (structFieldRef net.http.ClientConn go!"userStateHook" l) v.userStateHook' dq ∗
+    "stateHookRunning" ∷ typedPointsto (structFieldRef net.http.ClientConn go!"stateHookRunning" l) v.stateHookRunning' dq ∗
+    "lastAvailable" ∷ typedPointsto (structFieldRef net.http.ClientConn go!"lastAvailable" l) v.lastAvailable' dq ∗
+    "lastInFlight" ∷ typedPointsto (structFieldRef net.http.ClientConn go!"lastInFlight" l) v.lastInFlight' dq ∗
+    "lastClosed" ∷ typedPointsto (structFieldRef net.http.ClientConn go!"lastClosed" l) v.lastClosed' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance ClientConn_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.ClientConn net.http.ClientConn.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ClientConn_access_load_cc (l : Loc) (v : net.http.ClientConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"cc" l) v.cc' dq)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"cc" l) v.cc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_store_cc (l : Loc) (v : net.http.ClientConn) (cc' : net.http.genericClientConn) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"cc" l) v.cc' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ClientConn go!"cc" l) cc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cc' := cc' } : net.http.ClientConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_load_stateHookMu (l : Loc) (v : net.http.ClientConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookMu" l) v.stateHookMu' dq)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookMu" l) v.stateHookMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_store_stateHookMu (l : Loc) (v : net.http.ClientConn) (stateHookMu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookMu" l) v.stateHookMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookMu" l) stateHookMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stateHookMu' := stateHookMu' } : net.http.ClientConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_load_userStateHook (l : Loc) (v : net.http.ClientConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"userStateHook" l) v.userStateHook' dq)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"userStateHook" l) v.userStateHook' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_store_userStateHook (l : Loc) (v : net.http.ClientConn) (userStateHook' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"userStateHook" l) v.userStateHook' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ClientConn go!"userStateHook" l) userStateHook' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with userStateHook' := userStateHook' } : net.http.ClientConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_load_stateHookRunning (l : Loc) (v : net.http.ClientConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookRunning" l) v.stateHookRunning' dq)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookRunning" l) v.stateHookRunning' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_store_stateHookRunning (l : Loc) (v : net.http.ClientConn) (stateHookRunning' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookRunning" l) v.stateHookRunning' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ClientConn go!"stateHookRunning" l) stateHookRunning' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stateHookRunning' := stateHookRunning' } : net.http.ClientConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_load_lastAvailable (l : Loc) (v : net.http.ClientConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastAvailable" l) v.lastAvailable' dq)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastAvailable" l) v.lastAvailable' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_store_lastAvailable (l : Loc) (v : net.http.ClientConn) (lastAvailable' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastAvailable" l) v.lastAvailable' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastAvailable" l) lastAvailable' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lastAvailable' := lastAvailable' } : net.http.ClientConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_load_lastInFlight (l : Loc) (v : net.http.ClientConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastInFlight" l) v.lastInFlight' dq)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastInFlight" l) v.lastInFlight' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_store_lastInFlight (l : Loc) (v : net.http.ClientConn) (lastInFlight' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastInFlight" l) v.lastInFlight' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastInFlight" l) lastInFlight' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lastInFlight' := lastInFlight' } : net.http.ClientConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_load_lastClosed (l : Loc) (v : net.http.ClientConn) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastClosed" l) v.lastClosed' dq)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastClosed" l) v.lastClosed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ClientConn_access_store_lastClosed (l : Loc) (v : net.http.ClientConn) (lastClosed' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastClosed" l) v.lastClosed' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.ClientConn go!"lastClosed" l) lastClosed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lastClosed' := lastClosed' } : net.http.ClientConn) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end ClientConn
 
 namespace Cookie
 section def_
@@ -376,6 +522,114 @@ noncomputable instance Cookie_access_store_Unparsed (l : Loc) (v : net.http.Cook
 
 end def_
 end Cookie
+
+namespace routingNode
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance routingNode_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.routingNode where
+  typedPointstoDef l v dq := iprop(
+    "pattern" ∷ typedPointsto (structFieldRef net.http.routingNode go!"pattern" l) v.pattern' dq ∗
+    "handler" ∷ typedPointsto (structFieldRef net.http.routingNode go!"handler" l) v.handler' dq ∗
+    "children" ∷ typedPointsto (structFieldRef net.http.routingNode go!"children" l) v.children' dq ∗
+    "multiChild" ∷ typedPointsto (structFieldRef net.http.routingNode go!"multiChild" l) v.multiChild' dq ∗
+    "emptyChild" ∷ typedPointsto (structFieldRef net.http.routingNode go!"emptyChild" l) v.emptyChild' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance routingNode_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.routingNode net.http.routingNode.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance routingNode_access_load_pattern (l : Loc) (v : net.http.routingNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"pattern" l) v.pattern' dq)
+      (typedPointsto (structFieldRef net.http.routingNode go!"pattern" l) v.pattern' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_store_pattern (l : Loc) (v : net.http.routingNode) (pattern' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"pattern" l) v.pattern' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.routingNode go!"pattern" l) pattern' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pattern' := pattern' } : net.http.routingNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_load_handler (l : Loc) (v : net.http.routingNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"handler" l) v.handler' dq)
+      (typedPointsto (structFieldRef net.http.routingNode go!"handler" l) v.handler' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_store_handler (l : Loc) (v : net.http.routingNode) (handler' : net.http.Handler) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"handler" l) v.handler' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.routingNode go!"handler" l) handler' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with handler' := handler' } : net.http.routingNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_load_children (l : Loc) (v : net.http.routingNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"children" l) v.children' dq)
+      (typedPointsto (structFieldRef net.http.routingNode go!"children" l) v.children' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_store_children (l : Loc) (v : net.http.routingNode) (children' : (net.http.mapping GoString Loc)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"children" l) v.children' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.routingNode go!"children" l) children' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with children' := children' } : net.http.routingNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_load_multiChild (l : Loc) (v : net.http.routingNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"multiChild" l) v.multiChild' dq)
+      (typedPointsto (structFieldRef net.http.routingNode go!"multiChild" l) v.multiChild' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_store_multiChild (l : Loc) (v : net.http.routingNode) (multiChild' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"multiChild" l) v.multiChild' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.routingNode go!"multiChild" l) multiChild' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with multiChild' := multiChild' } : net.http.routingNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_load_emptyChild (l : Loc) (v : net.http.routingNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"emptyChild" l) v.emptyChild' dq)
+      (typedPointsto (structFieldRef net.http.routingNode go!"emptyChild" l) v.emptyChild' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingNode_access_store_emptyChild (l : Loc) (v : net.http.routingNode) (emptyChild' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingNode go!"emptyChild" l) v.emptyChild' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.routingNode go!"emptyChild" l) emptyChild' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with emptyChild' := emptyChild' } : net.http.routingNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end routingNode
 
 namespace fileHandler
 section def_

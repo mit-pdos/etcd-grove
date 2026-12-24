@@ -16,6 +16,320 @@ noncomputable section
 
 namespace net.http
 
+class transportRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying transportRequest.underlying transportRequest
+  underlying : go.UnderlyingDirectedEq transportRequest.ty transportRequest.underlying
+  isUnderlying : go.IsUnderlying transportRequest.underlying transportRequest.underlying
+  method_set : go.MethodSetIs transportRequest.ty [(go!"AddCookie", (some (go.signature.Signature [(go.GoType.PointerType Cookie.ty)] false []))), (go!"BasicAuth", (some (go.signature.Signature [] false [go.string, go.string, go.bool]))), (go!"Clone", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Cookie", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType Cookie.ty), go.error]))), (go!"Cookies", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"CookiesNamed", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"FormFile", (some (go.signature.Signature [go.string] false [_root_.Perennial.mime.multipart.File.ty, (go.GoType.PointerType _root_.Perennial.mime.multipart.FileHeader.ty), go.error]))), (go!"FormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"MultipartReader", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"ParseForm", (some (go.signature.Signature [] false [go.error]))), (go!"ParseMultipartForm", (some (go.signature.Signature [go.int64] false [go.error]))), (go!"PathValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"PostFormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"ProtoAtLeast", (some (go.signature.Signature [go.int, go.int] false [go.bool]))), (go!"Referer", (some (go.signature.Signature [] false [go.string]))), (go!"SetBasicAuth", (some (go.signature.Signature [go.string, go.string] false []))), (go!"SetPathValue", (some (go.signature.Signature [go.string, go.string] false []))), (go!"UserAgent", (some (go.signature.Signature [] false [go.string]))), (go!"WithContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"WriteProxy", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"net/http.closeBody", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.expectsContinue", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.isH2Upgrade", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.isReplayable", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.multipartReader", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"net/http.outgoingLength", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.patIndex", (some (go.signature.Signature [go.string] false [go.int]))), (go!"net/http.requiresHTTP1", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.wantsClose", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.wantsHttp10KeepAlive", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool, Header.ty, (go.GoType.FunctionType (go.signature.Signature [] false [go.bool]))] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType transportRequest.ty) [(go!"AddCookie", (some (go.signature.Signature [(go.GoType.PointerType Cookie.ty)] false []))), (go!"BasicAuth", (some (go.signature.Signature [] false [go.string, go.string, go.bool]))), (go!"Clone", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Cookie", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType Cookie.ty), go.error]))), (go!"Cookies", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"CookiesNamed", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"FormFile", (some (go.signature.Signature [go.string] false [_root_.Perennial.mime.multipart.File.ty, (go.GoType.PointerType _root_.Perennial.mime.multipart.FileHeader.ty), go.error]))), (go!"FormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"MultipartReader", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"ParseForm", (some (go.signature.Signature [] false [go.error]))), (go!"ParseMultipartForm", (some (go.signature.Signature [go.int64] false [go.error]))), (go!"PathValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"PostFormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"ProtoAtLeast", (some (go.signature.Signature [go.int, go.int] false [go.bool]))), (go!"Referer", (some (go.signature.Signature [] false [go.string]))), (go!"SetBasicAuth", (some (go.signature.Signature [go.string, go.string] false []))), (go!"SetPathValue", (some (go.signature.Signature [go.string, go.string] false []))), (go!"UserAgent", (some (go.signature.Signature [] false [go.string]))), (go!"WithContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"WriteProxy", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"net/http.closeBody", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.expectsContinue", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.extraHeaders", (some (go.signature.Signature [] false [Header.ty]))), (go!"net/http.isH2Upgrade", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.isReplayable", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.logf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"net/http.multipartReader", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"net/http.outgoingLength", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.patIndex", (some (go.signature.Signature [go.string] false [go.int]))), (go!"net/http.requiresHTTP1", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.setError", (some (go.signature.Signature [go.error] false []))), (go!"net/http.wantsClose", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.wantsHttp10KeepAlive", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool, Header.ty, (go.GoType.FunctionType (go.signature.Signature [] false [go.bool]))] false [go.error])))]
+  Context_unfold : MethodUnfold transportRequest.ty go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"Context"))) (App (Val (GoInstruction (StructFieldGet transportRequest.ty go!"Request"))) (Var "$r"))))
+  WithContext_unfold : MethodUnfold transportRequest.ty go!"WithContext" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"WithContext"))) (App (Val (GoInstruction (StructFieldGet transportRequest.ty go!"Request"))) (Var "$r"))))
+  ptr_Context_unfold : MethodUnfold (go.GoType.PointerType transportRequest.ty) go!"Context" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"Context"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (StructFieldRef transportRequest.ty go!"Request"))) (Var "$r")))))
+  ptr_WithContext_unfold : MethodUnfold (go.GoType.PointerType transportRequest.ty) go!"WithContext" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"WithContext"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (StructFieldRef transportRequest.ty go!"Request"))) (Var "$r")))))
+
+attribute [instance] transportRequest.TypeAssumptions.type_repr
+  transportRequest.TypeAssumptions.underlying
+  transportRequest.TypeAssumptions.isUnderlying
+  transportRequest.TypeAssumptions.method_set
+  transportRequest.TypeAssumptions.ptr_method_set
+  transportRequest.TypeAssumptions.Context_unfold
+  transportRequest.TypeAssumptions.WithContext_unfold
+  transportRequest.TypeAssumptions.ptr_Context_unfold
+  transportRequest.TypeAssumptions.ptr_WithContext_unfold
+
+class readTrackingBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying readTrackingBody.underlying readTrackingBody
+  underlying : go.UnderlyingDirectedEq readTrackingBody.ty readTrackingBody.underlying
+  get_ReadCloser : ∀ (x : readTrackingBody), go.IsGoStepPureDetTagged under (StructFieldGet readTrackingBody.underlying go!"ReadCloser") #x (Val #(x.ReadCloser'))
+  set_ReadCloser : ∀ (x : readTrackingBody) (y : _root_.Perennial.io.ReadCloser), go.IsGoStepPureDetTagged under (StructFieldSet readTrackingBody.underlying go!"ReadCloser") (PairV #x #y) (Val #(({ x with ReadCloser' := y } : readTrackingBody)))
+  get_didRead : ∀ (x : readTrackingBody), go.IsGoStepPureDetTagged under (StructFieldGet readTrackingBody.underlying go!"didRead") #x (Val #(x.didRead'))
+  set_didRead : ∀ (x : readTrackingBody) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet readTrackingBody.underlying go!"didRead") (PairV #x #y) (Val #(({ x with didRead' := y } : readTrackingBody)))
+  get_didClose : ∀ (x : readTrackingBody), go.IsGoStepPureDetTagged under (StructFieldGet readTrackingBody.underlying go!"didClose") #x (Val #(x.didClose'))
+  set_didClose : ∀ (x : readTrackingBody) (y : _root_.Perennial.sync.atomic.Bool'), go.IsGoStepPureDetTagged under (StructFieldSet readTrackingBody.underlying go!"didClose") (PairV #x #y) (Val #(({ x with didClose' := y } : readTrackingBody)))
+  method_set : go.MethodSetIs readTrackingBody.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType readTrackingBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+
+attribute [instance] readTrackingBody.TypeAssumptions.type_repr
+  readTrackingBody.TypeAssumptions.underlying
+  readTrackingBody.TypeAssumptions.get_ReadCloser
+  readTrackingBody.TypeAssumptions.set_ReadCloser
+  readTrackingBody.TypeAssumptions.get_didRead
+  readTrackingBody.TypeAssumptions.set_didRead
+  readTrackingBody.TypeAssumptions.get_didClose
+  readTrackingBody.TypeAssumptions.set_didClose
+  readTrackingBody.TypeAssumptions.method_set
+  readTrackingBody.TypeAssumptions.ptr_method_set
+
+class transportReadFromServerError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying transportReadFromServerError.underlying transportReadFromServerError
+  underlying : go.UnderlyingDirectedEq transportReadFromServerError.ty transportReadFromServerError.underlying
+  get_err : ∀ (x : transportReadFromServerError), go.IsGoStepPureDetTagged under (StructFieldGet transportReadFromServerError.underlying go!"err") #x (Val #(x.err'))
+  set_err : ∀ (x : transportReadFromServerError) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet transportReadFromServerError.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : transportReadFromServerError)))
+  method_set : go.MethodSetIs transportReadFromServerError.ty [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"Unwrap", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType transportReadFromServerError.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"Unwrap", (some (go.signature.Signature [] false [go.error])))]
+
+attribute [instance] transportReadFromServerError.TypeAssumptions.type_repr
+  transportReadFromServerError.TypeAssumptions.underlying
+  transportReadFromServerError.TypeAssumptions.get_err
+  transportReadFromServerError.TypeAssumptions.set_err
+  transportReadFromServerError.TypeAssumptions.method_set
+  transportReadFromServerError.TypeAssumptions.ptr_method_set
+
+class connectMethod.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying connectMethod.underlying connectMethod
+  underlying : go.UnderlyingDirectedEq connectMethod.ty connectMethod.underlying
+  «get__#0» : ∀ (x : connectMethod), go.IsGoStepPureDetTagged under (StructFieldGet connectMethod.underlying go!"_#0") #x (Val #(x.«_#0'»))
+  «set__#0» : ∀ (x : connectMethod) (y : incomparable), go.IsGoStepPureDetTagged under (StructFieldSet connectMethod.underlying go!"_#0") (PairV #x #y) (Val #(({ x with «_#0'» := y } : connectMethod)))
+  get_proxyURL : ∀ (x : connectMethod), go.IsGoStepPureDetTagged under (StructFieldGet connectMethod.underlying go!"proxyURL") #x (Val #(x.proxyURL'))
+  set_proxyURL : ∀ (x : connectMethod) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet connectMethod.underlying go!"proxyURL") (PairV #x #y) (Val #(({ x with proxyURL' := y } : connectMethod)))
+  get_targetScheme : ∀ (x : connectMethod), go.IsGoStepPureDetTagged under (StructFieldGet connectMethod.underlying go!"targetScheme") #x (Val #(x.targetScheme'))
+  set_targetScheme : ∀ (x : connectMethod) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet connectMethod.underlying go!"targetScheme") (PairV #x #y) (Val #(({ x with targetScheme' := y } : connectMethod)))
+  get_targetAddr : ∀ (x : connectMethod), go.IsGoStepPureDetTagged under (StructFieldGet connectMethod.underlying go!"targetAddr") #x (Val #(x.targetAddr'))
+  set_targetAddr : ∀ (x : connectMethod) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet connectMethod.underlying go!"targetAddr") (PairV #x #y) (Val #(({ x with targetAddr' := y } : connectMethod)))
+  get_onlyH1 : ∀ (x : connectMethod), go.IsGoStepPureDetTagged under (StructFieldGet connectMethod.underlying go!"onlyH1") #x (Val #(x.onlyH1'))
+  set_onlyH1 : ∀ (x : connectMethod) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet connectMethod.underlying go!"onlyH1") (PairV #x #y) (Val #(({ x with onlyH1' := y } : connectMethod)))
+  method_set : go.MethodSetIs connectMethod.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType connectMethod.ty) [(go!"net/http.addr", (some (go.signature.Signature [] false [go.string]))), (go!"net/http.key", (some (go.signature.Signature [] false [connectMethodKey.ty]))), (go!"net/http.proxyAuth", (some (go.signature.Signature [] false [go.string]))), (go!"net/http.scheme", (some (go.signature.Signature [] false [go.string]))), (go!"net/http.tlsHost", (some (go.signature.Signature [] false [go.string])))]
+
+attribute [instance] connectMethod.TypeAssumptions.type_repr
+  connectMethod.TypeAssumptions.underlying
+  connectMethod.TypeAssumptions.«get__#0»
+  connectMethod.TypeAssumptions.«set__#0»
+  connectMethod.TypeAssumptions.get_proxyURL
+  connectMethod.TypeAssumptions.set_proxyURL
+  connectMethod.TypeAssumptions.get_targetScheme
+  connectMethod.TypeAssumptions.set_targetScheme
+  connectMethod.TypeAssumptions.get_targetAddr
+  connectMethod.TypeAssumptions.set_targetAddr
+  connectMethod.TypeAssumptions.get_onlyH1
+  connectMethod.TypeAssumptions.set_onlyH1
+  connectMethod.TypeAssumptions.method_set
+  connectMethod.TypeAssumptions.ptr_method_set
+
+class connectMethodKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying connectMethodKey.underlying connectMethodKey
+  underlying : go.UnderlyingDirectedEq connectMethodKey.ty connectMethodKey.underlying
+  get_proxy : ∀ (x : connectMethodKey), go.IsGoStepPureDetTagged under (StructFieldGet connectMethodKey.underlying go!"proxy") #x (Val #(x.proxy'))
+  set_proxy : ∀ (x : connectMethodKey) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet connectMethodKey.underlying go!"proxy") (PairV #x #y) (Val #(({ x with proxy' := y } : connectMethodKey)))
+  get_scheme : ∀ (x : connectMethodKey), go.IsGoStepPureDetTagged under (StructFieldGet connectMethodKey.underlying go!"scheme") #x (Val #(x.scheme'))
+  set_scheme : ∀ (x : connectMethodKey) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet connectMethodKey.underlying go!"scheme") (PairV #x #y) (Val #(({ x with scheme' := y } : connectMethodKey)))
+  get_addr : ∀ (x : connectMethodKey), go.IsGoStepPureDetTagged under (StructFieldGet connectMethodKey.underlying go!"addr") #x (Val #(x.addr'))
+  set_addr : ∀ (x : connectMethodKey) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet connectMethodKey.underlying go!"addr") (PairV #x #y) (Val #(({ x with addr' := y } : connectMethodKey)))
+  get_onlyH1 : ∀ (x : connectMethodKey), go.IsGoStepPureDetTagged under (StructFieldGet connectMethodKey.underlying go!"onlyH1") #x (Val #(x.onlyH1'))
+  set_onlyH1 : ∀ (x : connectMethodKey) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet connectMethodKey.underlying go!"onlyH1") (PairV #x #y) (Val #(({ x with onlyH1' := y } : connectMethodKey)))
+  method_set : go.MethodSetIs connectMethodKey.ty [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType connectMethodKey.ty) [(go!"String", (some (go.signature.Signature [] false [go.string])))]
+
+attribute [instance] connectMethodKey.TypeAssumptions.type_repr
+  connectMethodKey.TypeAssumptions.underlying
+  connectMethodKey.TypeAssumptions.get_proxy
+  connectMethodKey.TypeAssumptions.set_proxy
+  connectMethodKey.TypeAssumptions.get_scheme
+  connectMethodKey.TypeAssumptions.set_scheme
+  connectMethodKey.TypeAssumptions.get_addr
+  connectMethodKey.TypeAssumptions.set_addr
+  connectMethodKey.TypeAssumptions.get_onlyH1
+  connectMethodKey.TypeAssumptions.set_onlyH1
+  connectMethodKey.TypeAssumptions.method_set
+  connectMethodKey.TypeAssumptions.ptr_method_set
+
+class wantConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying wantConn.underlying wantConn
+  underlying : go.UnderlyingDirectedEq wantConn.ty wantConn.underlying
+  get_cm : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"cm") #x (Val #(x.cm'))
+  set_cm : ∀ (x : wantConn) (y : connectMethod), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"cm") (PairV #x #y) (Val #(({ x with cm' := y } : wantConn)))
+  get_key : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"key") #x (Val #(x.key'))
+  set_key : ∀ (x : wantConn) (y : connectMethodKey), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"key") (PairV #x #y) (Val #(({ x with key' := y } : wantConn)))
+  get_beforeDial : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"beforeDial") #x (Val #(x.beforeDial'))
+  set_beforeDial : ∀ (x : wantConn) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"beforeDial") (PairV #x #y) (Val #(({ x with beforeDial' := y } : wantConn)))
+  get_afterDial : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"afterDial") #x (Val #(x.afterDial'))
+  set_afterDial : ∀ (x : wantConn) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"afterDial") (PairV #x #y) (Val #(({ x with afterDial' := y } : wantConn)))
+  get_mu : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : wantConn) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : wantConn)))
+  get_ctx : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"ctx") #x (Val #(x.ctx'))
+  set_ctx : ∀ (x : wantConn) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"ctx") (PairV #x #y) (Val #(({ x with ctx' := y } : wantConn)))
+  get_cancelCtx : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"cancelCtx") #x (Val #(x.cancelCtx'))
+  set_cancelCtx : ∀ (x : wantConn) (y : _root_.Perennial.context.CancelFunc), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"cancelCtx") (PairV #x #y) (Val #(({ x with cancelCtx' := y } : wantConn)))
+  get_done : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"done") #x (Val #(x.done'))
+  set_done : ∀ (x : wantConn) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"done") (PairV #x #y) (Val #(({ x with done' := y } : wantConn)))
+  get_result : ∀ (x : wantConn), go.IsGoStepPureDetTagged under (StructFieldGet wantConn.underlying go!"result") #x (Val #(x.result'))
+  set_result : ∀ (x : wantConn) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet wantConn.underlying go!"result") (PairV #x #y) (Val #(({ x with result' := y } : wantConn)))
+  method_set : go.MethodSetIs wantConn.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType wantConn.ty) [(go!"net/http.cancel", (some (go.signature.Signature [(go.GoType.PointerType Transport.ty)] false []))), (go!"net/http.getCtxForDial", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"net/http.tryDeliver", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty), go.error, _root_.Perennial.time.Time.ty] false [go.bool]))), (go!"net/http.waiting", (some (go.signature.Signature [] false [go.bool])))]
+
+attribute [instance] wantConn.TypeAssumptions.type_repr
+  wantConn.TypeAssumptions.underlying
+  wantConn.TypeAssumptions.get_cm
+  wantConn.TypeAssumptions.set_cm
+  wantConn.TypeAssumptions.get_key
+  wantConn.TypeAssumptions.set_key
+  wantConn.TypeAssumptions.get_beforeDial
+  wantConn.TypeAssumptions.set_beforeDial
+  wantConn.TypeAssumptions.get_afterDial
+  wantConn.TypeAssumptions.set_afterDial
+  wantConn.TypeAssumptions.get_mu
+  wantConn.TypeAssumptions.set_mu
+  wantConn.TypeAssumptions.get_ctx
+  wantConn.TypeAssumptions.set_ctx
+  wantConn.TypeAssumptions.get_cancelCtx
+  wantConn.TypeAssumptions.set_cancelCtx
+  wantConn.TypeAssumptions.get_done
+  wantConn.TypeAssumptions.set_done
+  wantConn.TypeAssumptions.get_result
+  wantConn.TypeAssumptions.set_result
+  wantConn.TypeAssumptions.method_set
+  wantConn.TypeAssumptions.ptr_method_set
+
+class connOrError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying connOrError.underlying connOrError
+  underlying : go.UnderlyingDirectedEq connOrError.ty connOrError.underlying
+  get_pc : ∀ (x : connOrError), go.IsGoStepPureDetTagged under (StructFieldGet connOrError.underlying go!"pc") #x (Val #(x.pc'))
+  set_pc : ∀ (x : connOrError) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet connOrError.underlying go!"pc") (PairV #x #y) (Val #(({ x with pc' := y } : connOrError)))
+  get_err : ∀ (x : connOrError), go.IsGoStepPureDetTagged under (StructFieldGet connOrError.underlying go!"err") #x (Val #(x.err'))
+  set_err : ∀ (x : connOrError) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet connOrError.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : connOrError)))
+  get_idleAt : ∀ (x : connOrError), go.IsGoStepPureDetTagged under (StructFieldGet connOrError.underlying go!"idleAt") #x (Val #(x.idleAt'))
+  set_idleAt : ∀ (x : connOrError) (y : _root_.Perennial.time.Time), go.IsGoStepPureDetTagged under (StructFieldSet connOrError.underlying go!"idleAt") (PairV #x #y) (Val #(({ x with idleAt' := y } : connOrError)))
+  method_set : go.MethodSetIs connOrError.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType connOrError.ty) []
+
+attribute [instance] connOrError.TypeAssumptions.type_repr
+  connOrError.TypeAssumptions.underlying
+  connOrError.TypeAssumptions.get_pc
+  connOrError.TypeAssumptions.set_pc
+  connOrError.TypeAssumptions.get_err
+  connOrError.TypeAssumptions.set_err
+  connOrError.TypeAssumptions.get_idleAt
+  connOrError.TypeAssumptions.set_idleAt
+  connOrError.TypeAssumptions.method_set
+  connOrError.TypeAssumptions.ptr_method_set
+
+class erringRoundTripper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq erringRoundTripper.ty erringRoundTripper.underlying
+  method_set : go.MethodSetIs erringRoundTripper.ty [(go!"RoundTripErr", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType erringRoundTripper.ty) []
+
+attribute [instance] erringRoundTripper.TypeAssumptions.underlying
+  erringRoundTripper.TypeAssumptions.method_set
+  erringRoundTripper.TypeAssumptions.ptr_method_set
+
+class persistConnWriter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying persistConnWriter.underlying persistConnWriter
+  underlying : go.UnderlyingDirectedEq persistConnWriter.ty persistConnWriter.underlying
+  get_pc : ∀ (x : persistConnWriter), go.IsGoStepPureDetTagged under (StructFieldGet persistConnWriter.underlying go!"pc") #x (Val #(x.pc'))
+  set_pc : ∀ (x : persistConnWriter) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet persistConnWriter.underlying go!"pc") (PairV #x #y) (Val #(({ x with pc' := y } : persistConnWriter)))
+  method_set : go.MethodSetIs persistConnWriter.ty [(go!"ReadFrom", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.int64, go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType persistConnWriter.ty) [(go!"ReadFrom", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [go.int64, go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+
+attribute [instance] persistConnWriter.TypeAssumptions.type_repr
+  persistConnWriter.TypeAssumptions.underlying
+  persistConnWriter.TypeAssumptions.get_pc
+  persistConnWriter.TypeAssumptions.set_pc
+  persistConnWriter.TypeAssumptions.method_set
+  persistConnWriter.TypeAssumptions.ptr_method_set
+
+class persistConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying persistConn.underlying persistConn
+  underlying : go.UnderlyingDirectedEq persistConn.ty persistConn.underlying
+  isUnderlying : go.IsUnderlying persistConn.underlying persistConn.underlying
+  method_set : go.MethodSetIs persistConn.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType persistConn.ty) [(go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.addTLS", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [go.error]))), (go!"net/http.cancelRequest", (some (go.signature.Signature [go.error] false []))), (go!"net/http.canceled", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.close", (some (go.signature.Signature [go.error] false []))), (go!"net/http.closeConnIfStillIdle", (some (go.signature.Signature [] false []))), (go!"net/http.closeLocked", (some (go.signature.Signature [go.error] false []))), (go!"net/http.isBroken", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.isReused", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.mapRoundTripError", (some (go.signature.Signature [(go.GoType.PointerType transportRequest.ty), go.int64, go.error] false [go.error]))), (go!"net/http.markReused", (some (go.signature.Signature [] false []))), (go!"net/http.maxHeaderResponseSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.readLoop", (some (go.signature.Signature [] false []))), (go!"net/http.readLoopPeekFailLocked", (some (go.signature.Signature [go.error] false []))), (go!"net/http.readResponse", (some (go.signature.Signature [requestAndChan.ty, (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [(go.GoType.PointerType Response.ty), go.error]))), (go!"net/http.roundTrip", (some (go.signature.Signature [(go.GoType.PointerType transportRequest.ty)] false [(go.GoType.PointerType Response.ty), go.error]))), (go!"net/http.shouldRetryRequest", (some (go.signature.Signature [(go.GoType.PointerType Request.ty), go.error] false [go.bool]))), (go!"net/http.waitForAvailability", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"net/http.waitForContinue", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false [(go.GoType.FunctionType (go.signature.Signature [] false [go.bool]))]))), (go!"net/http.writeLoop", (some (go.signature.Signature [] false []))), (go!"net/http.wroteRequest", (some (go.signature.Signature [] false [go.bool])))]
+
+attribute [instance] persistConn.TypeAssumptions.type_repr
+  persistConn.TypeAssumptions.underlying
+  persistConn.TypeAssumptions.isUnderlying
+  persistConn.TypeAssumptions.method_set
+  persistConn.TypeAssumptions.ptr_method_set
+
+class readWriteCloserBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying readWriteCloserBody.underlying readWriteCloserBody
+  underlying : go.UnderlyingDirectedEq readWriteCloserBody.ty readWriteCloserBody.underlying
+  isUnderlying : go.IsUnderlying readWriteCloserBody.underlying readWriteCloserBody.underlying
+  method_set : go.MethodSetIs readWriteCloserBody.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType readWriteCloserBody.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+
+attribute [instance] readWriteCloserBody.TypeAssumptions.type_repr
+  readWriteCloserBody.TypeAssumptions.underlying
+  readWriteCloserBody.TypeAssumptions.isUnderlying
+  readWriteCloserBody.TypeAssumptions.method_set
+  readWriteCloserBody.TypeAssumptions.ptr_method_set
+
+class nothingWrittenError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying nothingWrittenError.underlying nothingWrittenError
+  underlying : go.UnderlyingDirectedEq nothingWrittenError.ty nothingWrittenError.underlying
+  get_error : ∀ (x : nothingWrittenError), go.IsGoStepPureDetTagged under (StructFieldGet nothingWrittenError.underlying go!"error") #x (Val #(x.error'))
+  set_error : ∀ (x : nothingWrittenError) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet nothingWrittenError.underlying go!"error") (PairV #x #y) (Val #(({ x with error' := y } : nothingWrittenError)))
+  method_set : go.MethodSetIs nothingWrittenError.ty [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"Unwrap", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType nothingWrittenError.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"Unwrap", (some (go.signature.Signature [] false [go.error])))]
+
+attribute [instance] nothingWrittenError.TypeAssumptions.type_repr
+  nothingWrittenError.TypeAssumptions.underlying
+  nothingWrittenError.TypeAssumptions.get_error
+  nothingWrittenError.TypeAssumptions.set_error
+  nothingWrittenError.TypeAssumptions.method_set
+  nothingWrittenError.TypeAssumptions.ptr_method_set
+
+class responseAndError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying responseAndError.underlying responseAndError
+  underlying : go.UnderlyingDirectedEq responseAndError.ty responseAndError.underlying
+  «get__#0» : ∀ (x : responseAndError), go.IsGoStepPureDetTagged under (StructFieldGet responseAndError.underlying go!"_#0") #x (Val #(x.«_#0'»))
+  «set__#0» : ∀ (x : responseAndError) (y : incomparable), go.IsGoStepPureDetTagged under (StructFieldSet responseAndError.underlying go!"_#0") (PairV #x #y) (Val #(({ x with «_#0'» := y } : responseAndError)))
+  get_res : ∀ (x : responseAndError), go.IsGoStepPureDetTagged under (StructFieldGet responseAndError.underlying go!"res") #x (Val #(x.res'))
+  set_res : ∀ (x : responseAndError) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet responseAndError.underlying go!"res") (PairV #x #y) (Val #(({ x with res' := y } : responseAndError)))
+  get_err : ∀ (x : responseAndError), go.IsGoStepPureDetTagged under (StructFieldGet responseAndError.underlying go!"err") #x (Val #(x.err'))
+  set_err : ∀ (x : responseAndError) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet responseAndError.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : responseAndError)))
+  method_set : go.MethodSetIs responseAndError.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType responseAndError.ty) []
+
+attribute [instance] responseAndError.TypeAssumptions.type_repr
+  responseAndError.TypeAssumptions.underlying
+  responseAndError.TypeAssumptions.«get__#0»
+  responseAndError.TypeAssumptions.«set__#0»
+  responseAndError.TypeAssumptions.get_res
+  responseAndError.TypeAssumptions.set_res
+  responseAndError.TypeAssumptions.get_err
+  responseAndError.TypeAssumptions.set_err
+  responseAndError.TypeAssumptions.method_set
+  responseAndError.TypeAssumptions.ptr_method_set
+
+class requestAndChan.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying requestAndChan.underlying requestAndChan
+  underlying : go.UnderlyingDirectedEq requestAndChan.ty requestAndChan.underlying
+  «get__#0» : ∀ (x : requestAndChan), go.IsGoStepPureDetTagged under (StructFieldGet requestAndChan.underlying go!"_#0") #x (Val #(x.«_#0'»))
+  «set__#0» : ∀ (x : requestAndChan) (y : incomparable), go.IsGoStepPureDetTagged under (StructFieldSet requestAndChan.underlying go!"_#0") (PairV #x #y) (Val #(({ x with «_#0'» := y } : requestAndChan)))
+  get_treq : ∀ (x : requestAndChan), go.IsGoStepPureDetTagged under (StructFieldGet requestAndChan.underlying go!"treq") #x (Val #(x.treq'))
+  set_treq : ∀ (x : requestAndChan) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet requestAndChan.underlying go!"treq") (PairV #x #y) (Val #(({ x with treq' := y } : requestAndChan)))
+  get_ch : ∀ (x : requestAndChan), go.IsGoStepPureDetTagged under (StructFieldGet requestAndChan.underlying go!"ch") #x (Val #(x.ch'))
+  set_ch : ∀ (x : requestAndChan) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet requestAndChan.underlying go!"ch") (PairV #x #y) (Val #(({ x with ch' := y } : requestAndChan)))
+  get_addedGzip : ∀ (x : requestAndChan), go.IsGoStepPureDetTagged under (StructFieldGet requestAndChan.underlying go!"addedGzip") #x (Val #(x.addedGzip'))
+  set_addedGzip : ∀ (x : requestAndChan) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet requestAndChan.underlying go!"addedGzip") (PairV #x #y) (Val #(({ x with addedGzip' := y } : requestAndChan)))
+  get_continueCh : ∀ (x : requestAndChan), go.IsGoStepPureDetTagged under (StructFieldGet requestAndChan.underlying go!"continueCh") #x (Val #(x.continueCh'))
+  set_continueCh : ∀ (x : requestAndChan) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet requestAndChan.underlying go!"continueCh") (PairV #x #y) (Val #(({ x with continueCh' := y } : requestAndChan)))
+  get_callerGone : ∀ (x : requestAndChan), go.IsGoStepPureDetTagged under (StructFieldGet requestAndChan.underlying go!"callerGone") #x (Val #(x.callerGone'))
+  set_callerGone : ∀ (x : requestAndChan) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet requestAndChan.underlying go!"callerGone") (PairV #x #y) (Val #(({ x with callerGone' := y } : requestAndChan)))
+  method_set : go.MethodSetIs requestAndChan.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType requestAndChan.ty) []
+
+attribute [instance] requestAndChan.TypeAssumptions.type_repr
+  requestAndChan.TypeAssumptions.underlying
+  requestAndChan.TypeAssumptions.«get__#0»
+  requestAndChan.TypeAssumptions.«set__#0»
+  requestAndChan.TypeAssumptions.get_treq
+  requestAndChan.TypeAssumptions.set_treq
+  requestAndChan.TypeAssumptions.get_ch
+  requestAndChan.TypeAssumptions.set_ch
+  requestAndChan.TypeAssumptions.get_addedGzip
+  requestAndChan.TypeAssumptions.set_addedGzip
+  requestAndChan.TypeAssumptions.get_continueCh
+  requestAndChan.TypeAssumptions.set_continueCh
+  requestAndChan.TypeAssumptions.get_callerGone
+  requestAndChan.TypeAssumptions.set_callerGone
+  requestAndChan.TypeAssumptions.method_set
+  requestAndChan.TypeAssumptions.ptr_method_set
+
 class writeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying writeRequest.underlying writeRequest
   underlying : go.UnderlyingDirectedEq writeRequest.ty writeRequest.underlying
@@ -68,7 +382,18 @@ attribute [instance] tLogKey.TypeAssumptions.type_repr
 class bodyEOFSignal.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying bodyEOFSignal.underlying bodyEOFSignal
   underlying : go.UnderlyingDirectedEq bodyEOFSignal.ty bodyEOFSignal.underlying
-  isUnderlying : go.IsUnderlying bodyEOFSignal.underlying bodyEOFSignal.underlying
+  get_body : ∀ (x : bodyEOFSignal), go.IsGoStepPureDetTagged under (StructFieldGet bodyEOFSignal.underlying go!"body") #x (Val #(x.body'))
+  set_body : ∀ (x : bodyEOFSignal) (y : _root_.Perennial.io.ReadCloser), go.IsGoStepPureDetTagged under (StructFieldSet bodyEOFSignal.underlying go!"body") (PairV #x #y) (Val #(({ x with body' := y } : bodyEOFSignal)))
+  get_mu : ∀ (x : bodyEOFSignal), go.IsGoStepPureDetTagged under (StructFieldGet bodyEOFSignal.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : bodyEOFSignal) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet bodyEOFSignal.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : bodyEOFSignal)))
+  get_closed : ∀ (x : bodyEOFSignal), go.IsGoStepPureDetTagged under (StructFieldGet bodyEOFSignal.underlying go!"closed") #x (Val #(x.closed'))
+  set_closed : ∀ (x : bodyEOFSignal) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet bodyEOFSignal.underlying go!"closed") (PairV #x #y) (Val #(({ x with closed' := y } : bodyEOFSignal)))
+  get_rerr : ∀ (x : bodyEOFSignal), go.IsGoStepPureDetTagged under (StructFieldGet bodyEOFSignal.underlying go!"rerr") #x (Val #(x.rerr'))
+  set_rerr : ∀ (x : bodyEOFSignal) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet bodyEOFSignal.underlying go!"rerr") (PairV #x #y) (Val #(({ x with rerr' := y } : bodyEOFSignal)))
+  get_fn : ∀ (x : bodyEOFSignal), go.IsGoStepPureDetTagged under (StructFieldGet bodyEOFSignal.underlying go!"fn") #x (Val #(x.fn'))
+  set_fn : ∀ (x : bodyEOFSignal) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet bodyEOFSignal.underlying go!"fn") (PairV #x #y) (Val #(({ x with fn' := y } : bodyEOFSignal)))
+  get_earlyCloseFn : ∀ (x : bodyEOFSignal), go.IsGoStepPureDetTagged under (StructFieldGet bodyEOFSignal.underlying go!"earlyCloseFn") #x (Val #(x.earlyCloseFn'))
+  set_earlyCloseFn : ∀ (x : bodyEOFSignal) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet bodyEOFSignal.underlying go!"earlyCloseFn") (PairV #x #y) (Val #(({ x with earlyCloseFn' := y } : bodyEOFSignal)))
   method_set : go.MethodSetIs bodyEOFSignal.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType bodyEOFSignal.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"net/http.condfn", (some (go.signature.Signature [go.error] false [go.error])))]
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType bodyEOFSignal.ty) go!"Close" bodyEOFSignal.Close.impl
@@ -76,7 +401,18 @@ class bodyEOFSignal.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 
 attribute [instance] bodyEOFSignal.TypeAssumptions.type_repr
   bodyEOFSignal.TypeAssumptions.underlying
-  bodyEOFSignal.TypeAssumptions.isUnderlying
+  bodyEOFSignal.TypeAssumptions.get_body
+  bodyEOFSignal.TypeAssumptions.set_body
+  bodyEOFSignal.TypeAssumptions.get_mu
+  bodyEOFSignal.TypeAssumptions.set_mu
+  bodyEOFSignal.TypeAssumptions.get_closed
+  bodyEOFSignal.TypeAssumptions.set_closed
+  bodyEOFSignal.TypeAssumptions.get_rerr
+  bodyEOFSignal.TypeAssumptions.set_rerr
+  bodyEOFSignal.TypeAssumptions.get_fn
+  bodyEOFSignal.TypeAssumptions.set_fn
+  bodyEOFSignal.TypeAssumptions.get_earlyCloseFn
+  bodyEOFSignal.TypeAssumptions.set_earlyCloseFn
   bodyEOFSignal.TypeAssumptions.method_set
   bodyEOFSignal.TypeAssumptions.ptr_method_set
   bodyEOFSignal.TypeAssumptions.ptr_Close_unfold
@@ -131,19 +467,6 @@ attribute [instance] fakeLocker.TypeAssumptions.type_repr
   fakeLocker.TypeAssumptions.underlying
   fakeLocker.TypeAssumptions.method_set
   fakeLocker.TypeAssumptions.ptr_method_set
-
-class connLRU.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying connLRU.underlying connLRU
-  underlying : go.UnderlyingDirectedEq connLRU.ty connLRU.underlying
-  isUnderlying : go.IsUnderlying connLRU.underlying connLRU.underlying
-  method_set : go.MethodSetIs connLRU.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType connLRU.ty) [(go!"net/http.add", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false []))), (go!"net/http.len", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.remove", (some (go.signature.Signature [(go.GoType.PointerType persistConn.ty)] false []))), (go!"net/http.removeOldest", (some (go.signature.Signature [] false [(go.GoType.PointerType persistConn.ty)])))]
-
-attribute [instance] connLRU.TypeAssumptions.type_repr
-  connLRU.TypeAssumptions.underlying
-  connLRU.TypeAssumptions.isUnderlying
-  connLRU.TypeAssumptions.method_set
-  connLRU.TypeAssumptions.ptr_method_set
 
 end net.http
 

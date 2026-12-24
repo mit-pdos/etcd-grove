@@ -6,7 +6,7 @@ of `HttpPreds GF`, and every definition the trust-boundary axioms reach them thr
 axiom's statement names every opaque it speaks of (the pin gate's G-6 reads a sealed `c` as `c.interp` only where
 the statement names `c`, and unfolds no definition to find it: `etc/PinCheck.lean`, "Witnesses").
 
-Nothing changes for the callers: the definitions of `Boundary.lean` are unchanged, and each `XP httpPredsLit …` is
+The reader field now carries the choice of tracked or untracked reads (#102). Each `XP httpPredsLit …` is
 `X …` by `rfl` (the `XP_lit` theorems below; the specs' old statements, theorems of the axioms in `Axioms.lean`, by
 the same `rfl`).
 -/
@@ -55,7 +55,10 @@ structure HttpPreds [GooseExts] (GF : BundledGFunctors) where
 /-- **The literal record of the real opaques** (etcd-grove#94 pinH H0): a notation, so that a statement written
 with it contains each opaque constant itself (a definition would hide them behind its name). -/
 scoped notation "httpPredsLit" => HttpPreds.mk respWriterOpq respHdrsOpq bodyReaderOpq bodyFailedOpq bodyStreamOpq
-  respReaderOpq respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
+  (respReaderChoice respReaderOpq respReadAnyRaw
+    _root_.Perennial.net.http.body.Read.impl _root_.Perennial.net.http.bodyEOFSignal.Read.impl
+    _root_.Perennial.net.http.gzipReader.Read.impl _root_.Perennial.net.http.cancelTimerBody.Read.impl)
+  respCloserRaw netErrRaw readErrOfRaw respReadAnyRaw reqRestRaw reqCtxRaw reqStreamRaw srvHandedRaw
   srvReqCtxRaw muxOwn transportErrRaw httpCliP httpSrvP urlOf transportOkRaw
 
 section global

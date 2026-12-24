@@ -2,7 +2,7 @@
 Package initialization of `github_com.xiang90.probing`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+Its fact keeps `ErrNotFound` for `Remove`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers: `ErrNotFound`, `ErrExist` (`errors.New` calls) and `α` (a float
 constant) (prove-smallinits, 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`).
 -/
@@ -10,7 +10,9 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
 public import Perennial.Proof.errors.Link
+public import Perennial.Proof.sync.Link
 public import Perennial.Proof.time.Link
+public import Proof.net.http.Init
 public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 
@@ -51,11 +53,15 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := w64) «α» _ as Hα
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrExist _ as HErrExist
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrNotFound _ as HErrNotFound
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
-      EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+      EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync _root_.Perennial.sync.initialize'
+      EtcdGrove.ExternalInit.sync _root_.Perennial.sync.wp_initialize' _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.net.http.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.errors _root_.Perennial.errors.initialize'
       EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of ErrNotFound))
@@ -65,8 +71,18 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrExist ⟨#_, #MErrExist⟩
   -- translated initializer of «α»))
+  ipersist HErrNotFound
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  try (isplitl []; · (imodintro; itrivial))
+  imodintro
+  unfold github_com.xiang90.probing.proberInit
+  iexists _
+  iexact HErrNotFound
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

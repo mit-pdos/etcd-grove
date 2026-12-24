@@ -249,6 +249,13 @@ instantiates them so, and the rows below do not count it. A missing premise on a
 (a nil logger, a malformed key) that every caller meets is recorded as **false (premise gap)**:
 literally false, harmless at every call site, fixed by stating the premise.
 
+### HTTP response drain (Go 1.27.3)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `httputil.GracefulClose.implOk` | removed | Both copy paths and the final close are now proved over translated code. |
+| `http.respReadAny_of_okP` | removed | The response producers offer a consuming switch to untracked reading. The [review](axiom-review/graceful-close.md) checks the five client body types, simultaneous interpretation and concurrent reads under the race detector. No reader gets a prefix guarantee. |
+
 ### Snapshot export and restore (Go 1.27.3)
 
 | axiom | verdict | reason |

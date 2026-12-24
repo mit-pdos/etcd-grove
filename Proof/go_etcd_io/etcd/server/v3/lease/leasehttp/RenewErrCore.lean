@@ -20,7 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 public import Proof.net.http.Boundary
-public import Proof.net.http.Preds
+public import Proof.net.http.TransportErrPreds
 
 @[expose] public section
 
@@ -88,12 +88,12 @@ Checked in Go: `examples/axiomcx/leasehttpclientdo` (`errors.Is` of every error 
 return, against `lease.ErrLeaseNotFound` and a fresh sentinel). A per-target law: it is replaced by a
 general one (no foreign value but the cause in a `transportErr` tree) once Perennial has per-allocation
 provenance for error values (`notes/perennial-changes.md`).
-(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpPredsLit`), so that
+(etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpTransportErrLit`), so that
 the statement names each opaque it speaks of (pin gate G-6); the old statement is the theorem `leasehttp.transportErr_notLeaseNotFound`. -/
 axiom leasehttp.transportErr_notLeaseNotFoundP (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
     EtcdGrove.errVarCell (GF := GF) go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound go!"lease not found" ∗
-    v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErrP (httpPredsLit : http.HttpPreds GF) ctx err ⊢
+    v3rpc.ctxDoneErr ctx cd ∗ v3rpc.ctxCauseOk ctx ∗ http.transportErrP (httpTransportErrLit : http.HttpPreds GF) ctx err ⊢
       leasehttp.notLeaseNotFound err
 
 /-- `leasehttp.transportErr_notLeaseNotFoundP` at its old statement (`rfl` of the predicates). -/

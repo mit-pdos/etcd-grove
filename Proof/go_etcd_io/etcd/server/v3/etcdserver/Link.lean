@@ -470,6 +470,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Generator__Next
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.lowbit
+public import Proof.io.CopyDrain
 public import Proof.io.MultiReader
 public import Proof.io.Pipe
 public import Proof.io.PipeWriter__CloseWithError
@@ -1537,6 +1538,10 @@ theorem membership.RaftCluster.wp_Member :
 theorem bytes.wp_NewReader :
     bytes.NewReader.spec (GF := GF) (hG := hG) :=
   bytes.NewReader.wp_proof
+
+theorem io.wp_CopyDrain :
+    io.Copy.specDrain (GF := GF) (hG := hG) :=
+  io.Copy.wp_proofDrain
 
 theorem LeaseRevokeRequest.wp_GetID :
     LeaseRevokeRequest.GetID.spec (GF := GF) (hG := hG) :=
@@ -3164,7 +3169,7 @@ theorem leasehttp.wp_ClientDo :
 
 theorem httputil.wp_GracefulClose :
     httputil.GracefulClose.spec (GF := GF) (hG := hG) :=
-  httputil.GracefulClose.wp_proof
+  httputil.GracefulClose.wp_proof io.wp_CopyDrain http.RespCloseAny_ok
 
 theorem leasehttp.wp_readResponse :
     leasehttp.readResponse.spec (GF := GF) (hG := hG) :=

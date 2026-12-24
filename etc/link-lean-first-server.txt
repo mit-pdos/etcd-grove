@@ -1715,7 +1715,8 @@ rate_NewLimiter:
 path_Dir: path_Split path_Clean
 path_Base: =_root_.Perennial.internal.bytealg.wp_LastIndexByteString
 path_Join: path_Clean
-httputil_GracefulClose:
+io_Copy+Drain:
+httputil_GracefulClose: io_Copy+Drain =http.RespCloseAny_ok
 transport_IsClosedConnError: strings_Contains
 strings_Contains:
 transport_NewTimeoutTransport:

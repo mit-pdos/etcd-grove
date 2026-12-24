@@ -88,7 +88,7 @@ theorem leasehttp.readResponse.wp_proof
     (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG)) :
     leasehttp.readResponse.spec (GF := GF) (hG := hG) := by
   intro H resp st rd Hd R γk hhead hconn
-  wp_start as ⟨#Hat, Hrr⟩
+  wp_start as ⟨#Hat, Hrr, #Hrc⟩
   ihave #Hat0 := Hat
   iunfold http.respAt at Hat
   icases Hat with ⟨#Hst, -, #Hbody, %Hrdnn⟩
@@ -167,9 +167,8 @@ theorem leasehttp.readResponse.wp_proof
       iframe Hc HM
       ipureintro; exact ⟨rfl, Hpfx⟩
     · -- within the limit: the body closed, the bytes the whole response
-      wp_apply hGC resp st (GoInterface.ok ri) Hd $$ [Hrr]
-      · iframe Hat0
-        iapply (hAny H (GoInterface.ok ri) R γk st ys) $$ Hrr
+      imod hAny H (GoInterface.ok ri) R γk st ys $$ Hrr with ⟨-, #Hrd⟩
+      wp_apply hGC resp st (GoInterface.ok ri) Hd $$ [$Hat0 $Hrc $Hrd]
       try wp_auto
       iapply HΦ
       ileft
@@ -196,9 +195,8 @@ theorem leasehttp.readResponse.wp_proof
     | nil => exact absurd rfl hnil
     | ok ei =>
     try wp_auto
-    · wp_apply hGC resp st (GoInterface.ok ri) Hd $$ [Hrr]
-      · iframe Hat0
-        iapply (hAny H (GoInterface.ok ri) R γk st ys) $$ Hrr
+    · imod hAny H (GoInterface.ok ri) R γk st ys $$ Hrr with ⟨-, #Hrd⟩
+      wp_apply hGC resp st (GoInterface.ok ri) Hd $$ [$Hat0 $Hrc $Hrd]
       try wp_auto
       iapply HΦ
       iright; ileft
