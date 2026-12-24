@@ -110,6 +110,30 @@ theorem length_mem_intercalate (sep : GoString) (l : List GoString) (x : GoStrin
           · have := ih (List.mem_cons_of_mem _ h) h; omega
       omega
 
+/-- Two sorted versions of a list are the same. -/
+theorem sortedOf_unique {l0 l l' : List GoString} (h : sortedOf l0 l) (h' : sortedOf l0 l') : l = l' := by
+  have hp : ∀ {m : List GoString}, sortedOf l0 m → m.Pairwise go.GoStringLe := fun {m} hm =>
+    List.pairwise_iff_getElem.2 fun i j hi hj hij =>
+      hm.2 i j _ _ (List.getElem?_eq_getElem hi) (List.getElem?_eq_getElem hj) hij
+  exact List.Perm.eq_of_pairwise (fun _ _ _ _ h1 h2 => go.goStringLe_antisymm h1 h2) (hp h) (hp h')
+    (h.1.symm.trans h'.1)
+
+open Classical in
+/-- Every list has a sorted version. -/
+theorem sortedOf_exists (l0 : List GoString) : ∃ l, sortedOf l0 l := by
+  let le := fun a b : GoString => decide (go.GoStringLe a b)
+  have h := List.pairwise_mergeSort (le := le)
+    (fun a b c h1 h2 => decide_eq_true (go.goStringLe_trans (of_decide_eq_true h1) (of_decide_eq_true h2)))
+    (fun a b => by
+      rcases go.goStringLe_total a b with h | h
+      · simp [le, h]
+      · simp [le, h]) l0
+  refine ⟨l0.mergeSort le, (List.mergeSort_perm l0 le).symm, ?_⟩
+  intro i j x y hx hy hij
+  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.1 hx
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.1 hy
+  exact of_decide_eq_true (List.pairwise_iff_getElem.1 h i j hi hj hij)
+
 /-! ### `Set`'s parsing -/
 
 /-- `SplitN(s, "=", 2)` returns one piece or two. -/

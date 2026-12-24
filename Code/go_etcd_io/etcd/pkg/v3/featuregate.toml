@@ -10,8 +10,8 @@
 # server's `featureGate`'s; (p2-su-gate, 2026-12-24) the flag's methods, which etcd's own main reaches
 # through `--feature-gates`: `featureGate.Set` (`strings.Split`/`SplitN`/`TrimSpace`,
 # `strconv.ParseBool`), `SetFromMap` with the special features' functions (`setUnsetAlphaGates`,
-# `setUnsetBetaGates`), `String` and `KnownFeatures` (`sort.Strings`, `strings.Join`). `AddFlag`
-# (`flag.FlagSet.Var`), `DeepCopy` and `Type` stay names only.
+# `setUnsetBetaGates`), `String` and `KnownFeatures` (`sort.Strings`, `strings.Join`), and
+# `AddFlag` (`flag.FlagSet.Var`). `DeepCopy` and `Type` stay names only.
 translate = ["!*", "Alpha", "Beta", "GA", "Deprecated", "allAlphaGate", "allBetaGate",
   "defaultFeatures", "specialFeatures", "New", "featureGate.Add", "featureGate.Enabled",
   "featureGate.GetAll",
@@ -19,7 +19,7 @@ translate = ["!*", "Alpha", "Beta", "GA", "Deprecated", "allAlphaGate", "allBeta
   "featureGate.OverrideDefault",
   # (p2-su-gate, 2026-12-24) the flag's methods
   "setUnsetAlphaGates", "setUnsetBetaGates", "featureGate.Set", "featureGate.SetFromMap",
-  "featureGate.String", "featureGate.KnownFeatures"]
+  "featureGate.String", "featureGate.KnownFeatures", "defaultFlagName", "featureGate.AddFlag"]
 imports = ["!*", "flag", "fmt", "maps", "sort", "strconv", "strings", "sync", "sync/atomic", "go.uber.org/zap"]
 
 # translate the definitions of all type declarations goose supports

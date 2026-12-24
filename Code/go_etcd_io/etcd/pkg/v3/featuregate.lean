@@ -59,7 +59,8 @@ noncomputable def featureGate.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] featureGate.ty
 
-opaque defaultFlagName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def defaultFlagName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"feature-gates")
 
 @[reducible] noncomputable def allAlphaGate [GooseExts] [GoGlobalContext] : val :=
   #(go!"AllAlpha")
@@ -885,6 +886,48 @@ noncomputable def featureGate.Enabled.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "v") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- AddFlag adds a flag for setting global feature gates to the specified FlagSet.
+
+    go: feature_gate.go:346:23 -/
+noncomputable def featureGate.AddFlag.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam "fs"
+  (Lam "flagName"
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType featureGate.ty)))) (Var "f"))
+  (Let "flagName" (App (Val (GoInstruction (GoAlloc go.string))) (Var "flagName"))
+  (Let "fs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty)))) (Var "fs"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType featureGate.ty) go!"KnownFeatures"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))) (Val #()))
+  (Let "known" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType featureGate.ty) _root_.Perennial.flag.Value.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "flagName"))
+  (Let "$a2" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"A set of key=value pairs that describe feature gates for alpha/experimental features. Options are:\n")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "known"))
+  (Let "$a1" (Val #(go!"\n"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Join []))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty) go!"Var"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty)))) (Var "fs"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "known") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"closed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef featureGate.ty go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType featureGate.ty)))) (Var "f")))) (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "flagName")) (Val #(go!"")))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val defaultFlagName))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "flagName") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Val #())))))
+
 /-- KnownFeatures returns a slice of strings describing the FeatureGate's known features.
     Deprecated and GA features are hidden from the list.
 
@@ -1160,6 +1203,7 @@ class featureGate.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   method_set : go.MethodSetIs featureGate.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType featureGate.ty) [(go!"Add", (some (go.signature.Signature [(go.GoType.MapType Feature.ty FeatureSpec.ty)] false [go.error]))), (go!"AddFlag", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty), go.string] false []))), (go!"DeepCopy", (some (go.signature.Signature [] false [MutableFeatureGate.ty]))), (go!"Enabled", (some (go.signature.Signature [Feature.ty] false [go.bool]))), (go!"GetAll", (some (go.signature.Signature [] false [(go.GoType.MapType Feature.ty FeatureSpec.ty)]))), (go!"KnownFeatures", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"OverrideDefault", (some (go.signature.Signature [Feature.ty, go.bool] false [go.error]))), (go!"Set", (some (go.signature.Signature [go.string] false [go.error]))), (go!"SetFromMap", (some (go.signature.Signature [(go.GoType.MapType go.string go.bool)] false [go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Type", (some (go.signature.Signature [] false [go.string])))]
   ptr_Add_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"Add" featureGate.Add.impl
+  ptr_AddFlag_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"AddFlag" featureGate.AddFlag.impl
   ptr_Enabled_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"Enabled" featureGate.Enabled.impl
   ptr_GetAll_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"GetAll" featureGate.GetAll.impl
   ptr_KnownFeatures_unfold : MethodUnfold (go.GoType.PointerType featureGate.ty) go!"KnownFeatures" featureGate.KnownFeatures.impl
@@ -1187,6 +1231,7 @@ attribute [instance] featureGate.TypeAssumptions.type_repr
   featureGate.TypeAssumptions.method_set
   featureGate.TypeAssumptions.ptr_method_set
   featureGate.TypeAssumptions.ptr_Add_unfold
+  featureGate.TypeAssumptions.ptr_AddFlag_unfold
   featureGate.TypeAssumptions.ptr_Enabled_unfold
   featureGate.TypeAssumptions.ptr_GetAll_unfold
   featureGate.TypeAssumptions.ptr_KnownFeatures_unfold
