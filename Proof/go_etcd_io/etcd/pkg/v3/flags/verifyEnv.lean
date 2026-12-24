@@ -4,6 +4,7 @@
 module
 
 public import Spec.go_etcd_io.etcd.pkg.v3.flags.verifyEnv
+public import Spec.os.Environ
 public import Perennial.Spec.strings.SplitN
 public import Perennial.Spec.strings.HasPrefix
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.EnvLemmas
@@ -31,17 +32,20 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.pkg.v3.flags.Assumptions]
 
 theorem flags.verifyEnv.wp_proof
+    (wp_Environ : os.Environ.spec (GF := GF) (hG := hG))
     (wp_SplitN : _root_.Perennial.strings.SplitN.spec (GF := GF) (hG := hG))
     (wp_HasPrefix : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_Fatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
     flags.verifyEnv.spec (GF := GF) (hG := hG) := by
-  intro env lg pre used set mu ms ⟨hshort, wp_Environ⟩
+  intro _ _ _ lg pre used set mu ms
+  have hE := @wp_Environ ‹_› ‹_› ‹_›
+  generalize envList (Fs.fsEnviron (L := hG.goose_localGS)) = env at hE
   wp_start as ⟨#Hlg, Hu, Hs⟩
   ihave %hlg := zapLoggerOk_ne_null lg $$ Hlg
   wp_auto
-  wp_apply wp_Environ as %sl Hsl
+  wp_apply hE as %sl ⟨Hsl, -, %hshort⟩
   ihave %Hsl := ownSlice_len _ _ _ $$ Hsl
   irename : (prefix_ptr ↦ pre : IProp GF) => Hpre
   ihave HI : ∃ (i : w64) (e0 : GoString),
@@ -65,7 +69,10 @@ theorem flags.verifyEnv.wp_proof
   wp_apply wp_load_slice_index sl (sint.Z i) env _ x (by omega) $$ [Hsl] as Hsl
   · iframe Hsl
     ipureintro; exact hx
-  wp_apply wp_SplitN x go!"=" (W64 2) (fun _ _ => hshort x (List.mem_of_getElem? hx)) as %kv ⟨Hkv, -, -⟩
+  wp_apply wp_SplitN x go!"=" (W64 2) (fun _ _ => by
+    have := hshort x (List.mem_of_getElem? hx)
+    simp only [maxAddr] at this
+    omega) as %kv ⟨Hkv, -, -⟩
   obtain ⟨k0, kr, hkv⟩ := flags.splitN_cons x
   rw [show sint.Z (W64 2) = 2 from by decide, hkv]
   ihave %Hkl := ownSlice_len _ _ _ $$ Hkv

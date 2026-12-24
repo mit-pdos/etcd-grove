@@ -45,6 +45,7 @@ public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sort.Link
 public import Proof.flag.Link
+public import Proof.os.EnvironLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked
 public import Proof.net.url.Results
 
@@ -199,7 +200,7 @@ theorem zap.Logger.wp_Fatal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 
 theorem wp_verifyEnv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.flags.verifyEnv.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.flags.verifyEnv.wp_proof _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_HasPrefix zap.wp_String zap.Logger.wp_Warn zap.Logger.wp_Fatal
+  EtcdGrove.flags.verifyEnv.wp_proof EtcdGrove.os.Environ.wp_linked _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_HasPrefix zap.wp_String zap.Logger.wp_Warn zap.Logger.wp_Fatal
 
 end links
 

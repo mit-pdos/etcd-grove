@@ -1093,7 +1093,7 @@ EXTRA_IMPORTS["--flag"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.math
 LEAN_FIRST["--flags"] = ("link-lean-first-flags.txt", "go_etcd_io.etcd.pkg.v3.flags", "go_etcd_io.etcd.pkg.v3.flags.Assumptions",
                          "The proofs of etcd's flag values (`pkg/v3/flags`)", [""])
 NAMESPACED["--flags"] = "flags"
-EXTRA_IMPORTS["--flags"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link", "Proof.flag.Link",
+EXTRA_IMPORTS["--flags"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link", "Proof.flag.Link", "Proof.os.EnvironLinked",
                             "Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked", "Proof.net.url.Results"]
 # (2026-12-24, the etcd program's startup) `client/pkg/v3/transport`'s listeners over the net extension
 # (`Proof/net/ListenerOk.lean`)

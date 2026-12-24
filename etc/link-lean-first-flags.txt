@@ -30,7 +30,7 @@ UniqueURLsMapFromFlag: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Lookup
 UniqueURLs__Set: =_root_.Perennial.strings.wp_Split =EtcdGrove.types.NewURLs.wp_linked =_root_.Perennial.net.url.URL.String.wp
 UniqueURLs__String: =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
 uint32Value__String:
-verifyEnv: =_root_.Perennial.strings.wp_SplitN =_root_.Perennial.strings.wp_HasPrefix zap_String zap_Logger__Warn zap_Logger__Fatal
+verifyEnv: =EtcdGrove.os.Environ.wp_linked =_root_.Perennial.strings.wp_SplitN =_root_.Perennial.strings.wp_HasPrefix zap_String zap_Logger__Warn zap_Logger__Fatal
 # zap, as `verifyEnv` calls it
 zap_String:
 zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write

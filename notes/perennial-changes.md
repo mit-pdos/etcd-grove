@@ -30,6 +30,7 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
+
 ### `syscall.Environ` over a primitive `envAt` (2026-12-24; prepared, not proposed yet)
 
 - **Gap.** Perennial's `syscall` models `Getenv` over `envGet` (the operation `Getenv` of the extension named `os`) but not `Environ`;

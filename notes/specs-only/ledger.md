@@ -8,6 +8,18 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
+
+- **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).
+- **Defect.** Both took a premise `flags.environIs env`: a triple of `os.Environ`, and that its entries are short enough for
+  `strings.SplitN`. It was there because `os.Environ` had no spec, and it tied `env` to nothing `os.Getenv` reads.
+- **Evidence.** `os.Environ.spec` is proved (`Proof/os/EnvironLinked.lean`): it returns `envList` of the machine's environment, each entry
+  no longer than the address space.
+- **Change.** `os.Environ.spec` is a callee of `verifyEnv`'s proof; the premise, `env` and the definition `environIs` go. `verifyEnv.spec`
+  is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
+  is empty stays, and the posts are unchanged.
+- **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
+
 ## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
 
 - **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'
