@@ -27,8 +27,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
 theorem stm.commit.wp_proof (hPuts : writeSet.puts.spec (GF := GF) (hG := hG)) :
     stm.commit.spec (GF := GF) (hG := hG) := by
-  intro lvl b pfx st lo
-  wp_start as ⟨Hlt, #Henv, Hrs, Hws, #Hcf, #Hlo, %Hsz⟩
+  intro V lvl b pfx st lo Pre Post
+  wp_start as ⟨Hlt, #Henv, Hrs, Hws, #Hcf, #Hlo, %Hsz, HPre, #Hupd⟩
   iunfold stmEnv at Henv
   icases Henv with ⟨%c, %ctx, %cs, #Hc, #Hcl, #Hctx, #Hcs⟩
   iunfold isEtcdSTMClient at Hcl
@@ -47,10 +47,10 @@ theorem stm.commit.wp_proof (hPuts : writeSet.puts.spec (GF := GF) (hG := hG)) :
   · iunfold stmWsetOwn; iexists wm, wsMap; iframe; iframe Hwrites
   iunfold conflictsSpec at Hfs
   wp_apply Hfs $$ %st.reads %st.writes [$Hrs $Hws] as %csl ⟨Hrs, Hws, %ms, #Hms, %Hms⟩
-  iunfold isEtcdTxnKV at HTxn
+  iunfold isEtcdTxnKVU at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hcs] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpec at HBs
-  icases HBs with ⟨#HIf, #HThen, -, #HCommit, -⟩
+  iunfold txnBuilderSpecU at HBs
+  icases HBs with ⟨#HIf, #HThen, -, #HCommit⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %csl %ms [$HB]
   · iframe Hms; ipureintro; simp [TxnBuild.empty]
   inext
@@ -65,14 +65,18 @@ theorem stm.commit.wp_proof (hPuts : writeSet.puts.spec (GF := GF) (hG := hG)) :
   ihave #Hfacts := readsAt_readFacts pfx rsMap st.reads $$ Hreads
   ihave %Hru := readFacts_under pfx st.reads $$ Hfacts
   ihave %Hwu := writesAt_under pfx wsMap st.writes $$ Hwrites
-  wp_apply HCommit $$ %({ model := { cmps := ms, thenOps := ops, elseOps := [] }, cif := true, cthen := true, celse := false } : TxnBuild) %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
+  ihave #Hupd' := stmStep_txnStep V pfx lvl lo st ms ops [] Hms Hops.2 Pre Post $$ [Hfacts Hupd]
+  · isplitr
+    · iexact Hfacts
+    · iexact Hupd
+  rw [List.map_nil]
+  wp_apply HCommit $$ %({ model := { cmps := ms, thenOps := ops, elseOps := [] }, cif := true, cthen := true, celse := false } : TxnBuild) %lo %Pre %Post [$Hlt $HB $Hlo $HPre $Hupd'] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
     exact ⟨stmTxn_under pfx lvl Hru Hwu Hms Hops.2 (by simp),
-      stmCommit_size Hsz Hms Hops.2 (.inl rfl)⟩
-  ihave #Hres := txnCommitResultTok_result _ _ _ _ _ $$ Hres
-  iunfold txnCommitResult at Hres
-  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts⟩)
+      stmCommit_size Hsz Hms Hops.2 (.inl rfl), stmTxn_getsOk Hops.2 []⟩
+  iunfold txnCommitResultU at Hres
+  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Hpost⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
       cases err with
       | nil => exact absurd rfl Hne
@@ -86,35 +90,36 @@ theorem stm.commit.wp_proof (hPuts : writeSet.puts.spec (GF := GF) (hG := hG)) :
   have hm : ({ model := { cmps := ms, thenOps := ops, elseOps := [] }, cif := true, cthen := true, celse := false } : TxnBuild).model =
       ({ cmps := ms, thenOps := ops, elseOps := [] } : TxnModel) := rfl
   rw [hm]
-  obtain ⟨Hlin, Hr0, Hrmax, Hwf0⟩ := Hrr
   ihave #Hresp' := Hresp
   iunfold txnRespAt at Hresp'
-  icases Hresp' with ⟨%hdr, %rsl, %ps, -, -, -, #HSucc, -⟩
+  icases Hresp' with ⟨%hdr, %rsl, %ps, -, -, -, #HSucc, -, -, %Hlens, -⟩
   (try wp_auto)
-  cases hok : (runTxn r s0 { cmps := ms, thenOps := ops, elseOps := [] }).1
-  · have hok' : ms.all (cmpHolds s0) = false := hok
-    rw [hok']
+  cases hok : ms.all (cmpHolds s0)
+  · have hrun := runTxn_fail (r := r) ops [] hok
+    simp only [List.map_nil] at hrun
+    rw [hrun]
+    simp only [txnWrote, List.any_nil, Bool.false_eq_true, ↓reduceIte]
     (try wp_auto)
     iapply HΦ
     iframe Hlt
     iapply stmRet_ret
     iframe
-    ileft; ipureintro; rfl
-  · have hok' : ms.all (cmpHolds s0) = true := hok
-    rw [hok']
+    ileft
+    iframe Hpost
+    ipureintro; rfl
+  · have Hnn := Hlens.2.2
+    have hbr : ({ cmps := ms, thenOps := ops, elseOps := [] } : TxnModel).branch true = ops := rfl
+    rw [runTxn_ok (r := r) ops _ hok, hbr]
     (try wp_auto)
     iapply HΦ
     iframe Hlt
     iapply stmRet_ret
     iframe
-    by_cases hnull : resp = null
-    · ileft; ipureintro; exact hnull
     iright
     isplitr
-    · ipureintro; exact hnull
-    iapply stmCommit_outcome pfx lvl lo st resp ms ops [] r s0 hok Hms Hops.2 Hlin Hr0 Hrmax Hwf0
-    rw [hok]
-    iframe Hfacts Hr Hts Hresp
+    · ipureintro; exact Hnn
+    iapply stmCommit_outcome pfx lvl lo st resp ms ops _ r s0 hok Hms Hops.2 Hrr Pre Post
+    iframe Hfacts Hr Hts Hresp Hpost
 
 end proof
 

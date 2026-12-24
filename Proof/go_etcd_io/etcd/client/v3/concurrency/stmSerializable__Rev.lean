@@ -30,10 +30,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 theorem stmSerializable.Rev.wp_proof (hGet : stmSerializable.Get.spec (GF := GF) (hG := hG))
     (hRev : stm.Rev.spec (GF := GF) (hG := hG)) :
     stmSerializable.Rev.spec (GF := GF) (hG := hG) := by
-  intro lvl p pfx st k
+  intro V lvl p pfx st k
   wp_start as ⟨Hlt, Hst, %Hsp, %Hc⟩
   obtain ⟨Hser, Hpk⟩ := Hsp
-  ihave ⟨Hst, %Hsz⟩ := stmState_sizeOk lvl pfx p st $$ Hst
+  ihave ⟨Hst, %Hsz⟩ := stmState_sizeOk V lvl pfx p st $$ Hst
   wp_auto
   wp_apply wp_slice_literal (l := [k])
   isplitr
@@ -41,7 +41,7 @@ theorem stmSerializable.Rev.wp_proof (hGet : stmSerializable.Get.spec (GF := GF)
   iintro %ksl ⟨Hksl, -⟩
   ipersist Hksl
   wp_auto
-  wp_apply hGet lvl p pfx st _ [k] $$ [$Hpkg $Hlt $Hst $Hksl] as %r ⟨Hlt, Hr⟩
+  wp_apply hGet V lvl p pfx st _ [k] $$ [$Hpkg $Hlt $Hst $Hksl] as %r ⟨Hlt, Hr⟩
   · ipureintro; refine ⟨⟨Hser, ?_⟩, Hc⟩; simpa using Hpk
   iunfold stmRet at Hr
   icases Hr with (⟨%v, %Hrv, %st1, Hst, %Hgp⟩ | %Hab)
@@ -64,7 +64,7 @@ theorem stmSerializable.Rev.wp_proof (hGet : stmSerializable.Get.spec (GF := GF)
     rcases Hgs with h | ⟨S, h⟩
     · exact Or.inl h
     · exact Or.inr (Or.inr ⟨S, h⟩)
-  wp_apply hRev (structFieldRef stmSerializable go!"stm" p) pfx st1.reads gs k $$ [$Hpkg $Hlt $Henv $Hrs $Hopts] as %r' ⟨Hlt, Hr⟩
+  wp_apply hRev V (structFieldRef stmSerializable go!"stm" p) pfx st1.reads gs k $$ [$Hpkg $Hlt $Henv $Hrs $Hopts] as %r' ⟨Hlt, Hr⟩
   · ipureintro; exact ⟨Hgs', Hpk, Hc.2.1 k (List.mem_singleton_self _)⟩
   iunfold stmRet at Hr
   icases Hr with (⟨%r, %Hr', %reads', Hrs, Hopts, %Hrv⟩ | %Hab)

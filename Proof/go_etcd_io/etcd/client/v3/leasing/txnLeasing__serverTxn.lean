@@ -333,7 +333,7 @@ theorem txnLeasing.serverTxn.wp_proof
             · rw [← Hhm]; iexact Hrev
             iexists hdr, tsl2, tps
             iframe #
-            ipureintro; exact ⟨Hhnn, Hlen⟩
+            ipureintro; exact ⟨Hhnn, Hlen.1, Hlen.2, Htrnn⟩
           ipureintro
           exact ⟨fun _ => Hlo' hlin, Hr0, Hr1, Hwf⟩
 

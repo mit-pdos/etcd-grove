@@ -15,6 +15,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.ServerKVGet
 public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
+public import Proof.go_etcd_io.etcd.client.v3.KMRes
 
 @[expose] public section
 
@@ -39,15 +40,16 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **A `*kv`'s linearizable exact get at the adapter's model** (see the file header). -/
-theorem kv_get_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString) (hpfx : pfx ≠ [])
+/-- **A `*kv`'s linearizable exact get at the adapter's model** (see the file header), from what
+reading needs (`kmReads`: `kmInv γ`, or `kmInvR γ R` for an application with a resource). -/
+theorem kv_get_reads [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString) (hpfx : pfx ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (lo : w64)
     (Hnp : ¬ opGetPanics gs) (Ht : (opGetModel key gs).t = W64 1)
     (Hx : (opGetModel key gs).getExact)
     (Hlin : (opGetModel key gs).base.serializable = false) (Hsz : opSizeOk (opGetModel key gs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isKv api γ.kv dup ∗
-        kmInv γ ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗ ctxOk ci cd ∗
+        kmReads γ ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗ ctxOk ci cd ∗
         ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗ etcdReached (EM := etcdModelOfKV γ) lo }}
       (App (App (App (Val #(methods (kvIfaceOf api).ty go!"Get" (kvIfaceOf api).v))
         (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
@@ -60,7 +62,7 @@ theorem kv_get_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt
     rw [(wire_fields _).2.2.2.2.2.2.1]; exact Hlin
   -- the floor: changes the client saw, `lo` of them or more, and the read update after them
   imod km_reached_lb γ lo $$ Hlo with ⟨%l0, #Hl0, %Hll⟩
-  ihave #Hau := km_read_au γ l0 $$ [$Hinv $Hl0]
+  ihave #Hau := kmReads_seen γ l0 $$ [$Hinv $Hl0]
   iapply (v3.kv.wp_Get api γ.kv dup ci cd key sl gs R (kmSeenQ γ l0)) $$ [Hlt HR]
   · iframe #
     iframe Hlt
@@ -196,6 +198,27 @@ theorem kv_get_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt
     · itrivial
   rw [Herr]
   iapply statusErrOk_nil
+
+/-- **A `*kv`'s linearizable exact get at the adapter's model** (`kv_get_reads`'s) from `kmInv`. -/
+theorem kv_get_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString) (hpfx : pfx ≠ [])
+    (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
+    (gs : List (OpFull → OpFull)) (R : IProp GF) (lo : w64)
+    (Hnp : ¬ opGetPanics gs) (Ht : (opGetModel key gs).t = W64 1)
+    (Hx : (opGetModel key gs).getExact)
+    (Hlin : (opGetModel key gs).base.serializable = false) (Hsz : opSizeOk (opGetModel key gs)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isKv api γ.kv dup ∗
+        kmInv γ ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗ ctxOk ci cd ∗
+        ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗ etcdReached (EM := etcdModelOfKV γ) lo }}
+      (App (App (App (Val #(methods (kvIfaceOf api).ty go!"Get" (kvIfaceOf api).v))
+        (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
+        R ∗ kvGetResultC (EM := etcdModelOfKV γ) pfx lo (opGetModel key gs) resp err ∗
+        getRespMore (EM := etcdModelOfKV γ) pfx (opGetModel key gs) resp err ∗
+        statusErrOk err) }} := by
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hinv, Hrest⟩ HΦ
+  ihave #Hr := kmReads_of_km γ $$ Hinv
+  iapply (kv_get_reads api γ dup pfx hpfx ci cd key sl gs R lo Hnp Ht Hx Hlin Hsz) $$ [Hlt Hrest] HΦ
+  iframe Pc Hlt Hkv Hr Hrest
 
 /-- **A client of etcd's KV meets the recipes' get contract** (`isEtcdKVTodo`) at the adapter's
 model, for a non-empty prefix: `kv_get_km` at `context.TODO()` (`todo_ctx`, given that
