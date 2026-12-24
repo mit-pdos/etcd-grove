@@ -25,6 +25,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.transport
 public import SpecPlan.Spec.PkgInit.github_com.anishathalye.porcupine
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.concurrency
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.leasing
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.mvccpb
