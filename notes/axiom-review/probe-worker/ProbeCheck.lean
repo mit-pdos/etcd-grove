@@ -11,6 +11,7 @@ import Proof.net.http.Proved
 import Proof.net.http.AxiomsCore
 import Proof.encoding.json.Codec.Decoder__fetch_conn
 import Proof.encoding.json.Codec.Decoder__badStart_reader
+import Proof.encoding.json.ScanFirst
 import Proof.encoding.json.Codec.isSpace
 import Proof.encoding.json.Codec.skipSpace
 import Proof.fmt.Link
@@ -316,4 +317,5 @@ theorem badStartOfRead (rd : GoInterfaceOk)
   exact ⟨(by intro h; cases h), He⟩
 
 #print axioms badStartOfRead
+#print axioms encoding.json.firstValue_slice
 end Perennial.EtcdGrove.probing

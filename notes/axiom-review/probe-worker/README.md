@@ -69,6 +69,12 @@ whole buffer before each fetch. A read error ends the loop with a JSON syntax
 error. `badStartOfRead` checks this path with the HTTP reader and proves the
 caller can use the resulting error for diagnostics.
 
+`ScanFirst.lean` proves that on Done the signed indices in the first
+readValue select one nonempty valid JSON value, even before EOF. The
+proof skips the leading whitespace, shifts the scan to offset zero, and
+cuts off anything after the value. Connecting the call to Scan and the
+rest of the readValue loop to these lemmas remains open.
+
 ## Establishing an empty registry
 
 `RegistryBoot.lean` checks the first call to the actual JSON initializer.
