@@ -10,6 +10,7 @@ module
 
 public import Spec.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.Init
+public import Proof.go_uber_org.zap.zapcore.NopCoreOk
 
 @[expose] public section
 
@@ -60,38 +61,31 @@ theorem zap.NewNop.wp_proofEmpty :
   imodintro
   iapply HΦ
   isplitr
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
+  unfold zapLoggerOk zap.loggerB
   isplitr
   · ipureintro
     exact Hnn
   imodintro
   rw [hc, hd, ha, hp, hf, hn, hclk] at *
+  iexists _, false, v.errorOutput', v.addStack'
   isplitl []
-  · iexact core
+  · unfold zap.loggerFields
+    iframe core development addCaller onPanic onFatal errorOutput addStack
+    isplitl []
+    · iexists _
+      iframe name
+      ipureintro
+      decide
+    isplitl []
+    · iexists c
+      iexact clock
+    · iexists _
+      iexact callerSkip
   isplitl []
-  · iexact development
-  isplitl []
-  · iexact addCaller
-  isplitl []
-  · iexact onPanic
-  isplitl []
-  · iexact onFatal
-  isplitl []
-  · iexists _
-    iframe name
-    ipureintro
-    decide
-  isplitl []
-  · iexists c
-    iexact clock
-  isplitl []
-  · iexists _
-    iexact errorOutput
-  isplitl []
-  · iexists _
-    iexact addStack
-  iexists _
-  iexact callerSkip
+  · unfold zapcore.fatalOnly
+    iintro %w -
+    iapply zapcore.nopCore_silentAt
+  · ileft; ipureintro; rfl
   rw [hn] at *; iexact name
 
 theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by

@@ -25,10 +25,11 @@ variable [sem : go.Semantics]
 
 /-- `l.Fatal(msg, fields...)` (a zap logger, `zapLoggerOk l`; premise fixes 6: a zero `&zap.Logger{}` panics) logs, then exits the process (`os.Exit(1)`):
 it never returns. As Perennial models an exit (`AngelicExit`), the call diverges: any
-postcondition. No verified function reaches it (the protobuf axioms never fail). -/
+postcondition. It is the one method that writes, so each field must be `fieldOk` (`zapcore.fieldsOk`): encoding a bad one panics
+in place of the exit (p2-su-zapfatal, 2026-12-24). -/
 abbrev zap.Logger.Fatal.spec : Prop :=
-  ∀ (l : Loc) (msg : GoString) (fields : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l }}
+  ∀ (l : Loc) (msg : GoString) (fields : GoSlice) (fs : List zap.zapcore.Field) (dq : DFrac) (R : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l ∗ zapcore.fieldsOk R dq fields fs }}
     (App (App (Val (l @!! go.GoType.PointerType zap.Logger.ty @!! go!"Fatal")) (Val #msg)) (Val #fields))
   {{ (r : val), RET r; False }}
 

@@ -1,7 +1,7 @@
 /-
-`zap.Logger.check` at `PanicLevel` and `FatalLevel` on a `NewNop` logger (zap-z2, 2026-11-23), what
-`Logger.Panic` and `Logger.Fatal` run: the level test is skipped (`lvl ≥ DPanicLevel`), the entry is
-built (`log.name`, `log.clock.Now()`), the no-op core's `Check` returns `nil`, and `After` takes a fresh
+`zap.Logger.check` at `PanicLevel` and `FatalLevel` on a logger whose core logs nothing there (`zapcore.silentAt`; zap-z2,
+2026-11-23, until p2-su-zapfatal on a `NewNop` logger), what `Logger.Panic` and a no-op logger's `Logger.Fatal` run: the level test is skipped (`lvl ≥ DPanicLevel`), the entry is
+built (`log.name`, `log.clock.Now()`), the core's `Check` returns `nil`, and `After` takes a fresh
 entry from zapcore's `_cePool` (`getCheckedEntry`, `reset`) with the terminal hook (`WriteThenPanic` or
 `WriteThenFatal`: the logger's `onPanic`/`onFatal` are `nil`). Not a spec of `check` (whose spec stops below
 `DPanicLevel`): a lemma over its body and its callees' specs, for the two proofs.
@@ -52,14 +52,18 @@ theorem zap.ownSlice_cap_nonneg {V : Type} [ZeroVal V] [TypedPointsto (GF := GF)
 
 theorem zap.Logger.check.wp_proofTerminal
     (wp_Get : zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG))
+    (co : GoInterface) (ac : Bool) (eo ast : GoInterface) (B : Nat)
     (l : Loc) (lvl act : w8) (msg : GoString) (hlvl : (lvl = W8 4 ∧ act = W8 2) ∨ (lvl = W8 5 ∧ act = W8 3)) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ ⌜l ≠ null⌝ ∗ zap.loggerFields co ac eo ast B l ∗
+        zapcore.silentAt lvl co }}
       (App (App (Val (l @!! go.GoType.PointerType go_uber_org.zap.Logger.ty @!! go!"check")) (Val #lvl)) (Val #msg))
     {{ (ce : Loc), RET #ce; zap.terminalEntry ce msg act }} := by
-  wp_start as #Hok
+  wp_start as ⟨%Hnn, #Hok, #Hsil⟩
   imod machineClockLb_min with #Hmclk
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
-  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, -⟩, ⟨%c, #Hclk⟩, -, -, -⟩⟩
+  unfold zap.loggerFields
+  icases Hok with ⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, -⟩, ⟨%c, #Hclk⟩, -, -, -⟩
+  ihave %Hci := zapcore.silentAt_ok _ _ $$ Hsil
+  obtain ⟨ci, rfl⟩ := Hci
   ihave #Hzc : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore $$ []
   · iPkgInit
   ihave #Hzci := _root_.Perennial.go_uber_org.zap.zapcore.isInit_access $$ Hzc
@@ -78,10 +82,12 @@ theorem zap.Logger.check.wp_proofTerminal
   wp_auto
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
   try wp_auto
-  -- the no-op core's `Check` returns its `nil` entry
-  wp_method_call
-  wp_call
-  wp_auto
+  -- the core's `Check` returns the `nil` entry
+  icases zapcore.silentAt_wp $$ Hsil with ⟨-, #HC⟩
+  wp_apply HC
+  · ipureintro; rfl
+  iclear HC
+  try wp_auto
   rcases hlvl with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   all_goals
     try wp_auto

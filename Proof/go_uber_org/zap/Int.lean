@@ -32,7 +32,7 @@ theorem zap.Int'.wp_proof : zap.Int'.spec (GF := GF) (hG := hG) := by
   wp_func_call; wp_call
   wp_auto
   iapply HΦ
-  itrivial
+  ipureintro; simp [zapcore.plainField, zapcore.plainTypes]
 
 end proof
 

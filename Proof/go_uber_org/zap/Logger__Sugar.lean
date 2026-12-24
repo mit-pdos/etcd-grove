@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/go_uber_org/zap/Logger__Sugar.lean` over zap's code (v1.28.0 `logger.go:146-150`): `clone()`
-(the struct loaded whole from `zap.nopLoggerB`'s field points-tos), its `callerSkip` moved by `2`, and a
+(the struct loaded whole from `zap.loggerB`'s field points-tos), its `callerSkip` moved by `2`, and a
 fresh `SugaredLogger` holding the clone; every field made persistent.
 -/
 module
@@ -28,12 +28,11 @@ variable [package_sem : _root_.Perennial.go_uber_org.zap.Assumptions]
 theorem zap.Logger.Sugar.wp_proof : zap.Logger.Sugar.spec (GF := GF) (hG := hG) := by
   intro l
   wp_start as #Hok
-  unfold zapLoggerN zap.nopLoggerB
-  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
-    ⟨%eo, #Heo⟩, ⟨%ast, #Hast⟩, ⟨%k, #Hk⟩⟩⟩
+  unfold zapLoggerN zap.loggerB zap.loggerFields
+  icases Hok with ⟨%Hnn, #⟨%co, %ac, %eo, %ast, ⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, %Hnm⟩, ⟨%c, #Hclk⟩,
+    #Heo, #Hast, ⟨%k, #Hk⟩⟩, #HF, #HE⟩⟩
   ihave #Hl : (typedPointsto l (go_uber_org.zap.Logger.mk
-      (interface.mkOk go_uber_org.zap.zapcore.nopCore.ty #go_uber_org.zap.zapcore.nopCore.mk)
-      false false GoInterface.nil GoInterface.nil nm eo ast k
+      co false ac GoInterface.nil GoInterface.nil nm eo ast k
       (interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c)) DFrac.discard : IProp GF) $$ []
   · iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
@@ -65,7 +64,7 @@ theorem zap.Logger.Sugar.wp_proof : zap.Logger.Sugar.spec (GF := GF) (hG := hG) 
   iframe #
   isplitr
   · ipureintro; exact HnnC
-  unfold zap.nopLoggerB
+  unfold zap.loggerB zap.loggerFields
   iframe #
   ipureintro
   exact ⟨Hnm, c, trivial⟩

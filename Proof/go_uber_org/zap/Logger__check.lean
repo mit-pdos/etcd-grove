@@ -32,8 +32,11 @@ theorem zap.Logger.check.wp_proof : zap.Logger.check.spec (GF := GF) (hG := hG) 
   intro l lvl msg
   wp_start as ⟨#Hok, %Hlvl⟩
   obtain ⟨w, rfl, hw⟩ := Hlvl
-  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
-  icases Hok with ⟨%Hnn, #⟨#Hcore, -, -, -, -, -, -, -, -, -⟩⟩
+  unfold zapLoggerOk zap.loggerB zap.loggerFields zapcore.fatalOnly
+  icases Hok with ⟨%Hnn, #⟨%co, %ac, %eo, %ast, ⟨#Hcore, -⟩, #HF, -⟩⟩
+  ihave #Hsil := HF $$ %w %(by word)
+  ihave %Hci := zapcore.silentAt_ok _ _ $$ Hsil
+  obtain ⟨ci, rfl⟩ := Hci
   wp_auto
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
@@ -41,9 +44,9 @@ theorem zap.Logger.check.wp_proof : zap.Logger.check.spec (GF := GF) (hG := hG) 
   have hlt : sint.Z w < sint.Z (W8 3) := by word
   rw [decide_eq_true hlt]
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
+  icases zapcore.silentAt_wp $$ Hsil with ⟨#HE, -⟩
+  wp_apply HE
+  try wp_auto
   iapply HΦ
   ileft
   ipureintro

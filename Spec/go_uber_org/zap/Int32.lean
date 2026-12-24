@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import GeneratedProof.go_uber_org.zap
+public import Spec.go_uber_org.zap.zapcore.CoreOk
 
 @[expose] public section
 
@@ -28,7 +29,7 @@ abbrev zap.Int32.spec : Prop :=
   ∀ (k : GoString) (v : w32),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
     (App (App (Val (@! zap.Int32)) (Val #k)) (Val #v))
-  {{ (f : zap.zapcore.Field), RET #f; True }}
+  {{ (f : zap.zapcore.Field), RET #f; ⌜zapcore.plainField f⌝ }}
 
 end spec
 

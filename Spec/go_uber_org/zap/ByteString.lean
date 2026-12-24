@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import GeneratedProof.go_uber_org.zap
+public import Spec.go_uber_org.zap.zapcore.CoreOk
 
 @[expose] public section
 
@@ -28,7 +29,7 @@ abbrev zap.ByteString.spec : Prop :=
   ∀ (k : GoString) (v : GoSlice),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
     (App (App (Val (@! zap.ByteString)) (Val #k)) (Val #v))
-  {{ (f : zap.zapcore.Field), RET #f; True }}
+  {{ (f : zap.zapcore.Field), RET #f; ⌜f.Type' = W8 5 ∧ f.Interface' = interface.mkOk (go.GoType.SliceType go.byte) #v⌝ }}
 
 end spec
 

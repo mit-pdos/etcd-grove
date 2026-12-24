@@ -31,8 +31,13 @@ theorem zap.Logger.Panic.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     : zap.Logger.Panic.spec (GF := GF) (hG := hG) := by
   intro l msg fields
   wp_start as #Hok
+  unfold zapLoggerOk zap.loggerB zapcore.fatalOnly
+  icases Hok with ⟨%Hln, #⟨%co, %ac, %eo, %ast, #Hf, #HF, -⟩⟩
+  ihave #Hsil := HF $$ %(W8 4) %(by decide)
   wp_auto
-  wp_apply zap.Logger.check.wp_proofTerminal wp_Get l (W8 4) (W8 2) msg (Or.inl ⟨rfl, rfl⟩) $$ [$Hok] as %ce Hce
+  wp_apply zap.Logger.check.wp_proofTerminal wp_Get co ac eo ast _ l (W8 4) (W8 2) msg (Or.inl ⟨rfl, rfl⟩) $$ [] as %ce Hce
+  · iframe #
+    ipureintro; exact Hln
   unfold zap.terminalEntry
   icases Hce with ⟨%v, Hv, %hv⟩
   obtain ⟨Hnn, hdirty, hmsg, hafter, hb0, hc0⟩ := hv
