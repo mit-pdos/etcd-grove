@@ -241,7 +241,7 @@ theorem driver_zeroOk (wp_SetZero : runtime.SetZeroValue.spec (GF := GF) (hG := 
   icases Hx with ⟨%p, %n, %Hxp, Hp⟩
   obtain ⟨rfl, hp, -⟩ := Hxp
   wp_apply wp_SetZero objTyD p github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj _
-    objTyD_notLayoutModelled objTyD_kind $$ [$Hp]
+    objTyD_notLayoutModelled objTyD_kind objTyD_directIface (Or.inl objTyD_identByName) $$ [$Hp]
     as Hp
   · iframe #
     ipureintro; exact hp

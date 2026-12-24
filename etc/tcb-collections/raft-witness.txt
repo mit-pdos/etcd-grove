@@ -16,7 +16,7 @@
 # axiom; no `sorry`.
 roots ^RaftWitness/Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
 roots ^RaftWitness/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/(Link|Results)\.lean$
-axiom DescribeConfChange.wp_proof 3282229995787236858
+axiom DescribeConfChange.wp_proof 6636944059994422109
 axiom proto.CloneConfState.wp_proof 5079230418568117489
 axiom proto.CloneEntry.wp_proof 3230757213854152364
 axiom proto.CloneSnapshot.wp_proof 14614305231050326704

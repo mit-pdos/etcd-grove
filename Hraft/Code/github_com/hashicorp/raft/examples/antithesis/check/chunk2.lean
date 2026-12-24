@@ -888,6 +888,7 @@ noncomputable def Checker.Next.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType State.ty) go!"GCDue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s"))) (Val #())))) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType State.ty) go!"GC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s"))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Checker.ty go!"GCs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s"))
   (App (App (Val (GoInstruction (FuncResolve violated []))) (Val #())) (Var "$a0")))
@@ -916,7 +917,7 @@ noncomputable def Checker.Next.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "v") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Checker.ty go!"GCs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Checker.ty go!"GCs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType State.ty)))) (Pair (Var "s") (Var "$r0"))))))))
   (Lam BAnon
@@ -962,6 +963,7 @@ noncomputable def Checker.End.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType State.ty) go!"GCDue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (App (Val (GoInstruction (StructFieldRef Checker.ty go!"State"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c"))))) (Val #())))) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType State.ty) go!"GC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (App (Val (GoInstruction (StructFieldRef Checker.ty go!"State"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c"))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Checker.ty go!"GCs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (App (Val (GoInstruction (StructFieldRef Checker.ty go!"State"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c"))))
   (App (App (Val (GoInstruction (FuncResolve violated []))) (Val #())) (Var "$a0")))
@@ -990,7 +992,7 @@ noncomputable def Checker.End.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "v") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Checker.ty go!"GCs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Checker.ty go!"GCs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType State.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Checker.ty go!"State"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Checker.ty)))) (Var "c"))) (Var "$r0"))))))))
   (Lam BAnon

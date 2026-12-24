@@ -159,6 +159,7 @@ noncomputable def List.insert.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType List'.ty)))) (Var "l"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef List'.ty go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType List'.ty)))) (Var "l")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Element.ty)))) (Var "e"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -167,7 +168,7 @@ noncomputable def List.insert.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Element.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef List'.ty go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType List'.ty)))) (Var "l"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef List'.ty go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType List'.ty)))) (Var "l")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType List'.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Element.ty go!"list"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Element.ty)))) (Var "e"))) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -222,8 +223,9 @@ noncomputable def List.remove.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType List'.ty)))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef List'.ty go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType List'.ty)))) (Var "l")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef List'.ty go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType List'.ty)))) (Var "l"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef List'.ty go!"len"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType List'.ty)))) (Var "l")))) (Val #(W64 1)))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType List'.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Element.ty go!"list"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Element.ty)))) (Var "e"))) (Var "$r0"))))))))
   (App (Val doExecute)

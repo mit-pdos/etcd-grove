@@ -292,8 +292,9 @@ noncomputable def Virtual.Tick.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam BAnon
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Virtual.ty)))) (Var "s"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"ticks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"ticks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"ticks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"factor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s")))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"factor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s"))))))))))))
   (Val #()))))
 
 /-- go: virtual.go:34:19 -/
@@ -306,8 +307,9 @@ noncomputable def Virtual.TickBy.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoOp GoDiv go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "units")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"factor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s"))))))
   (Let "adjusted" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"ticks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"ticks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Virtual.ty go!"ticks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Virtual.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "adjusted")))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "adjusted"))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "adjusted") (Var "$r0"))))))))))
   (Val #()))))

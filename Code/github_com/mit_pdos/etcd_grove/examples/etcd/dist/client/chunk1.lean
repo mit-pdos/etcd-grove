@@ -5806,11 +5806,12 @@ noncomputable def freshCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"fresh"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))) (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"fresh"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"fresh"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "after")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "before")))))
@@ -5876,11 +5877,12 @@ noncomputable def localCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"local"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))) (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"local"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"local"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef healthCount.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthCount.ty)))) (Var "cnt")))) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "st")) (Val #(W64 503)))))
