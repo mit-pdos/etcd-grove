@@ -1,0 +1,5 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# no package variable, no `init`; the TCP proxy (`etcd gateway`) names only.
+translate = ["!*"]
+imports = ["!*", "fmt", "io", "math/rand", "net", "sync", "time", "go.uber.org/zap"]
+translate_types = true

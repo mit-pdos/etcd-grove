@@ -199,6 +199,14 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi')
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
 # The forwarding proxy and its cache (#102 item 1).
 ROOTS.append('go_etcd_io.etcd.server.v3.proxy.grpcproxy')
+# (real start-up, 2026-12-24, notes/real-startup-plan.md) packages of etcdmain's Go import closure, in the model
+# for their initializers only
+ROOTS += ['go_etcd_io.etcd.client.v3.leasing', 'go_etcd_io.etcd.client.v3.«namespace»',
+          'go_etcd_io.etcd.client.v3.naming.endpoints',
+          'go_etcd_io.etcd.client.pkg.v3.systemd', 'go_etcd_io.etcd.server.v3.proxy.tcpproxy',
+          'github_com.coreos.go_systemd.v22.journal', 'github_com.google.uuid', 'golang_org.x.net.context',
+          'github_com.gorilla.websocket', 'github_com.sirupsen.logrus', 'sigs_k8s_io.yaml',
+          'runtime.trace', 'internal.profile']
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
 # "Item 8: package initialization"); see also `ASSUMED`.
 NOT_YET = set()
@@ -6538,6 +6546,135 @@ registry is not frozen yet; #81 grpc registry, 2026-12-03).""",
 )
 
 
+
+# (real start-up, 2026-12-24, notes/real-startup-plan.md) Packages of etcdmain's Go import closure whose initializers
+# the model did not run: translated for their initializers only, their facts `True` (`Base.lean`; nothing translated
+# reads their variables) but `leasing`'s.
+SPECIAL['go_etcd_io.etcd.client.v3.leasing'] = dict(
+    doc="""Its fact (`leasingInit`, `Base.lean`): `closedCh` holds a fixed channel, for good. Its initializer allocates
+`closedCh`, initializes its imports and runs its translated `init()` (`cache.go`: `closedCh = make(chan struct{});
+close(closedCh)`).""",
+    alloc_types={'closedCh': 'GoChan'},
+    after={'init.«0»': [
+        'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩',
+        'wp_apply_core chan.wp_close (V := Unit) ch γ $$ His_ch',
+        'iintro -', 'unfold closeAu', 'iapply ncfupd_of_fupd', 'iapply fupd_mask_intro Std.LawfulSet.empty_subset',
+        'iintro Hmask', 'inext', 'iexists .Idle', 'iframe Hch', 'dsimp only', 'iintro Hch',
+        'imod Hmask with -', 'imodintro', 'wp_auto']},
+    finish=['ipersist HclosedCh'] + FIN_PRE[:6] + ['imodintro', 'unfold leasingInit', 'iexists _', 'iexact HclosedCh'])
+_START_DOC = """Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs their
+translated initializers"""
+SPECIAL['github_com.coreos.go_systemd.v22.journal'] = dict(
+    doc=_START_DOC + """ (`journal_unix.go`: `journalSocket`, a string constant).""", alloc_types=_ALLOC_ANY)
+SPECIAL['sigs_k8s_io.yaml'] = dict(
+    doc="""Its fact is `True`. Its initializer initializes its imports and allocates its variable `fieldCache`, zero.""",
+    alloc_types=_ALLOC_ANY)
+SPECIAL['golang_org.x.net.context'] = dict(
+    doc=_START_DOC + """ (`context.go`: `Canceled =
+context.Canceled` and `DeadlineExceeded = context.DeadlineExceeded`, read off `context`'s fact).""",
+    alloc_types=_ALLOC_ANY,
+    before={'DeadlineExceeded': [
+        'ihave #Hcti : (_root_.Perennial.context.isInit : IProp GF) $$ []',
+        '· iapply _root_.Perennial.context.isInit_access $$ {Hd:context}',
+        'icases Hcti with ⟨-, -, -, -, -, ⟨%xcc, #Hxcc, -⟩, #Hxdl, -⟩', 'try wp_auto']})
+
+
+FLIT_STEPS = ['try wp_auto', 'wp_func_lits', 'try wp_auto']
+
+
+def slice_lit_steps2(x):
+    """`slice_lit_steps`, for a literal with an element that takes a step (an untyped `nil`, a conversion)."""
+    return ['try wp_auto', 'wp_apply (wp_slice_literal (l := _))', 'wp_func_lits', 'wp_auto', 'isplitr',
+            '· ipureintro; rfl', f'iintro %s{x} ⟨S{x}, -⟩', 'try wp_auto']
+
+
+SPECIAL['github_com.google.uuid'] = dict(
+    doc=_START_DOC + """: the array literals `Max` and
+`xvalues`, `jsonNull` (`[]byte("null")`), `timeNow = time.Now`, `rander = rand.Reader`, `ifname`, `poolEnabled`,
+`poolPos`. The four name-space UUIDs (`NameSpaceDNS`, ...; `hash.go:15-18`) are goose `[[skip]]`s.""",
+    alloc_types=_ALLOC_ANY,
+    before={'jsonNull': ['wp_apply wp_string_to_bytes go!"null" as %sn -', 'try wp_auto'],
+            'rander': ['ihave #HcrR := _root_.Perennial.crypto.rand.isInitialized_access $$ {Hd:crypto.rand}',
+                       'iunfold _root_.Perennial.crypto.rand.isInitialized at HcrR', 'try wp_auto']},
+    rec_depth=100000, heavy=True)
+SPECIAL['runtime.trace'] = newvars_cfg(dict(
+    doc=_START_DOC + """ (`annotation.go`, `batch.go`:
+constants, the pointer `noopRegion = &Region{}`, two `errors.New` errors).""",
+    before={}), ['errOverflow', 'errEOB'])
+SPECIAL['runtime.trace']['alloc_types'] = _ALLOC_ANY
+_PROF_TBL = ['profileDecoder', 'valueTypeDecoder', 'sampleDecoder', 'labelDecoder', 'mappingDecoder', 'locationDecoder',
+             'lineDecoder', 'functionDecoder']
+SPECIAL['internal.profile'] = newvars_cfg(dict(
+    doc=_START_DOC + """: the decoders' tables (slice literals
+of function literals, built and not called) and two `fmt.Errorf` errors without verbs.""",
+    before={x: slice_lit_steps2(x) for x in _PROF_TBL}), ['errMalformed', 'ErrNoData'],
+    errorf={'errMalformed': 'malformed profile format', 'ErrNoData': 'empty input file'})
+SPECIAL['internal.profile']['alloc_types'] = _ALLOC_ANY
+_WS_ERRS = ['ErrBadHandshake', 'errInvalidCompression', 'errMalformedURL', 'ErrCloseSent', 'ErrReadLimit',
+            'errBadWriteOpCode', 'errWriteClosed', 'errInvalidControlFrame']
+SPECIAL['github_com.gorilla.websocket'] = newvars_cfg(dict(
+    doc=_START_DOC + """ (eight `errors.New`
+errors; the pointers `DefaultDialer`, `errWriteTimeout`, `errUnexpectedEOF` (which calls `io.ErrUnexpectedEOF.Error()`)
+and the proxy's two; `validReceivedCloseCodes`' map literal; `keyGUID`; `isTokenOctet`'s array literal;
+`proxy_socks5Errors`), then its translated `init()` (`proxy.go`: `proxy_RegisterDialerType("http", f)`, which makes the
+map of proxy dialers and stores `f`, not called). `flateReaderPool` (`compression.go:23`) is a goose `[[skip]]`.""",
+    before={'DefaultDialer': ['try wp_auto'], 'errWriteTimeout': ['try wp_auto'],
+            'errUnexpectedEOF': ['ihave #Hio := _root_.Perennial.io.isInit_access $$ {Hd:io}',
+                                 'iunfold _root_.Perennial.io.isInit at Hio', 'iNamed Hio',
+                                 'iunfold _root_.Perennial.errors.newVar at HErrUnexpectedEOF',
+                                 'icases HErrUnexpectedEOF with ⟨%xeof, #Heof, -, #Meof⟩',
+                                 'try wp_auto', 'wp_apply Meof'] + ['try wp_auto'],
+            'validReceivedCloseCodes': map_lit_steps('Hvr', 'w64', 'Bool', 'go.int', 'go.bool', 14),
+            'keyGUID': ['wp_apply wp_string_to_bytes go!"258EAFA5-E914-47DA-95CA-C5AB0DC85B11" as %skg -', 'try wp_auto'],
+            'proxy_allProxyEnv': slice_lit_steps('pa'),
+            'proxy_noProxyEnv': slice_lit_steps('pn'),
+            'proxy_socks5Errors': slice_lit_steps('px')},
+    after={'init.«0»': ['wp_func_lits', 'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
+                        'wp_apply (wp_map_make1 (K := GoString) (V := GoFunc) go.string _) as %mps Hmps', 'try wp_auto',
+                        'wp_apply (wp_mapInsert (K := GoString) (V := GoFunc) go.string) $$ Hmps as Hmps', 'try wp_auto']},
+    rec_depth=100000, heavy=True), _WS_ERRS)
+SPECIAL['github_com.gorilla.websocket']['alloc_types'] = _ALLOC_ANY
+SPECIAL['github_com.sirupsen.logrus'] = dict(
+    doc=_START_DOC + """ (`handlers`, `bufferPool`,
+`minimumCallerDepth`, `ErrorKey`, `std = New()`, `AllLevels`, `levelPrefixOnce = sync.OnceValues(f)`, `baseTimestamp =
+time.Now()`; the interface checks `var _ I = (*T)(nil)`).""",
+    before={'handlers': slice_lit_steps('hd'), 'bufferPool': FLIT_STEPS + ['wp_alloc_anon', 'try wp_auto'],
+            'std': ['ihave #Hstderr : (∃ f : Loc, typedPointsto (globalAddr _root_.Perennial.os.Stderr) f DFrac.discard : IProp GF) $$ []',
+                    '· iapply (show isPkgInit (PROP := IProp GF) pkg_id.os ⊢ ∃ f : Loc, typedPointsto (globalAddr _root_.Perennial.os.Stderr) f DFrac.discard from by',
+                    '    with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.os).trans sep_elim_left) $$ {Hd:os}',
+                    'icases Hstderr with ⟨%fse, #Hse⟩',
+                    'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
+                    'wp_apply (wp_map_make1 (K := w32) (V := GoSlice) github_com.sirupsen.logrus.Level.ty (go.GoType.SliceType github_com.sirupsen.logrus.Hook.ty)) as %mlh -',
+                    'try wp_auto'],
+            'AllLevels': slice_lit_steps('al'),
+            'levelPrefixOnce': ['try wp_auto', 'wp_func_lits', 'try wp_auto', 'wp_apply _root_.Perennial.sync.wp_OnceValues as %lpo -', 'try wp_auto'],
+            'baseTimestamp': ['try wp_auto', 'imod machineClockLb_min with #Hmclk',
+                              'wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -', 'try wp_auto']},
+    alloc_types=_ALLOC_ANY, heavy=True)
+SPECIAL['go_yaml_in.yaml.v2'] = dict(
+    doc=_START_DOC + """ (`reflect.TypeOf`s, slice
+literals, two maps), then its translated `init()` (`resolve.go`), which fills `resolveTable` and `resolveMap`.
+`base60float` (`encode.go:298`) and `yamlStyleFloat` (`resolve.go:84`), `regexp.MustCompile` of constant patterns, are
+goose `[[skip]]`s.""",
+    before={x: ['try wp_auto', 'wp_apply _root_.Perennial.reflect.wp_TypeOf.1', 'try wp_auto']
+            for x in ['mapItemType', 'durationType', 'timeType']} | {
+        'ptrTimeType': ['try wp_auto', 'wp_alloc_anon', 'try wp_auto', 'wp_apply _root_.Perennial.reflect.wp_TypeOf.1', 'try wp_auto'],
+        'defaultMapType': ['try wp_auto', 'wp_apply (wp_map_make1 (K := GoInterface) (V := GoInterface) (go.GoType.InterfaceType []) (go.GoType.InterfaceType [])) as %mdm -',
+                           'try wp_auto', 'wp_apply _root_.Perennial.reflect.wp_TypeOf.1', 'try wp_auto'],
+        'ifaceType': ['try wp_auto', 'simp only [go.tok]', 'wp_apply (_root_.Perennial.reflect.rtype.wp_Elem (T := go.GoType.MapType (go.GoType.InterfaceType []) (go.GoType.InterfaceType [])) (go.GoType.InterfaceType []) null (by simp [go.typeQuery, go.is_underlying, go.NotLayoutModelled.not_layout_modelled]))',
+                      'try wp_auto'],
+        'default_tag_directives': ['try wp_auto'] + [y for i, t in enumerate(['!', '!', '!!', 'tag:yaml.org,2002:']) for y in
+                                   [f'wp_apply wp_string_to_bytes go!"{t}" as %sd{i} -', 'try wp_auto']] + slice_lit_steps('dt'),
+        'resolveTable': ['try wp_auto', 'wp_apply (wp_slice_make2 (V := w8)) as %srt ⟨Hsrt, -⟩', '· ipureintro; word', 'try wp_auto'],
+        'resolveMap': ['try wp_auto', 'wp_apply (wp_map_make1 (K := GoString) (V := go_yaml_in.yaml.v2.resolveMapItem) go.string go_yaml_in.yaml.v2.resolveMapItem.ty) as %mrm Hmrm', 'try wp_auto'],
+        'allowedTimestampFormats': slice_lit_steps('tf'),
+        'structMap': ['try wp_auto', 'wp_apply (wp_map_make1 (K := GoInterface) (V := Loc) _root_.Perennial.reflect.Type\'.ty (go.GoType.PointerType go_yaml_in.yaml.v2.structInfo.ty)) as %msm -', 'try wp_auto'],
+        'eventStrings': slice_lit_steps('es')},
+    imports=['Proof.go_yaml_in.yaml.v2.Resolve'],
+    initfn_apply={'init.«0»': ['wp_apply (EtcdGrove.yaml.wp_init_resolve srt mrm) $$ [HresolveTable Hsrt HresolveMap Hmrm]',
+                               '· iframe', 'try wp_auto']},
+    alloc_types=_ALLOC_ANY, heavy=True)
+
 def plain(ns):
     return ns.replace('«', '').replace('»', '')
 
@@ -9455,6 +9592,8 @@ PLAIN_PARTS = [
               'crypto.tls', 'os.signal', 'encoding.gob'] + GODS,
         main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal', 'encoding.gob'] + GODS,
         special=swift_special,
+        # (real start-up, 2026-12-24) its own google/uuid (v1.3.1): the main tree translates etcd's (v1.6.0) too
+        own=('github_com.google.uuid',),
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # rabia (notes/rabia-plain-plan.md): its own part `Rabia/` (etc/goose.py's project rabia): Rabia's

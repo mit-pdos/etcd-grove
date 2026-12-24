@@ -1220,6 +1220,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_bcrypt_Assumption : _root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
+  import_yaml_Assumption : _root_.Perennial.sigs_k8s_io.yaml.Assumptions
   import_bbolt_Assumption : _root_.Perennial.go_etcd_io.bbolt.Assumptions
   import_logutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
   import_srv_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.srv.Assumptions
@@ -1242,6 +1243,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_grpclog_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.Assumptions
   import_lumberjack_Assumption : _root_.Perennial.gopkg_in.natefinch.lumberjack_v2.Assumptions
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
+  import_journal_Assumption : _root_.Perennial.github_com.coreos.go_systemd.v22.journal.Assumptions
+  import_systemd_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.systemd.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_otelgrpc_Assumption : _root_.Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Assumptions
   import_trace_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.trace.Assumptions
@@ -1332,6 +1335,7 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_zap_Assumption
   Assumptions.import_bcrypt_Assumption
   Assumptions.import_grpc_Assumption
+  Assumptions.import_yaml_Assumption
   Assumptions.import_bbolt_Assumption
   Assumptions.import_logutil_Assumption
   Assumptions.import_srv_Assumption
@@ -1354,6 +1358,8 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_grpclog_Assumption
   Assumptions.import_lumberjack_Assumption
   Assumptions.import_bytes_Assumption
+  Assumptions.import_journal_Assumption
+  Assumptions.import_systemd_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_otelgrpc_Assumption
   Assumptions.import_trace_Assumption

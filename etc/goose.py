@@ -799,6 +799,9 @@ PROJECTS = [
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
+                    # (real start-up, initializers) p2-su-initmisc's packages
+                    "github.com/google=", "github.com/gorilla=", "github.com/sirupsen=", "go.yaml.in=", "sigs.k8s.io=",
+                    "golang.org/x/net=", "runtime/trace=", "internal/profile=", "io/ioutil=",
                     "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
@@ -1220,8 +1223,25 @@ PROJECTS = [
             "go.opentelemetry.io/otel/sdk/trace",
             "crypto/x509", "crypto/x509/pkix", "gopkg.in/natefinch/lumberjack.v2",
             "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors",
+            # (real start-up, 2026-12-24) for their package initializers (each .toml): what etcdmain's import
+            # closure has and the model did not initialize (runtime/trace is project k8s-apiserver's)
+            "go.etcd.io/etcd/client/pkg/v3/systemd",
+            "go.etcd.io/etcd/server/v3/proxy/tcpproxy",
+            "github.com/coreos/go-systemd/v22/journal",
+            "github.com/google/uuid",
+            "github.com/gorilla/websocket",
+            "github.com/sirupsen/logrus",
+            "go.yaml.in/yaml/v2",
+            "sigs.k8s.io/yaml",
+            "golang.org/x/net/context",
+            "internal/profile",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
+               # (real start-up, 2026-12-24) the initializers' packages
+               os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "gorilla"),
+               os.path.join("github_com", "sirupsen"), "go_yaml_in", "sigs_k8s_io",
+               os.path.join("golang_org", "x", "net"),
+               os.path.join("internal", "profile"),
                # (real start-up, 2026-12-24)
                os.path.join("github_com", "soheilhy"), os.path.join("github_com", "coreos"),
                os.path.join("github_com", "tmc"), os.path.join("github_com", "spf13", "cobra"),

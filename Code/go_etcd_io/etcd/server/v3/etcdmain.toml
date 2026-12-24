@@ -10,5 +10,7 @@ imports = ["!*", "errors", "flag", "fmt", "math", "io", "strconv", "net/url", "g
   "go.etcd.io/etcd/api/v3/version", "go.etcd.io/etcd/client/pkg/v3/fileutil", "go.etcd.io/etcd/client/pkg/v3/logutil",
   "go.etcd.io/etcd/client/pkg/v3/types", "go.etcd.io/etcd/pkg/v3/flags", "go.etcd.io/etcd/pkg/v3/osutil",
   "go.etcd.io/etcd/server/v3/embed", "go.etcd.io/etcd/server/v3/etcdserver/errors", "go.etcd.io/etcd/server/v3/features",
-  "golang.org/x/crypto/bcrypt", "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/proxy/grpcproxy"]
+  "golang.org/x/crypto/bcrypt", "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
+  "go.etcd.io/etcd/client/v3/leasing", "go.etcd.io/etcd/client/v3/namespace", "go.etcd.io/etcd/client/v3/ordering",
+  "go.etcd.io/etcd/server/v3/proxy/tcpproxy"]
 translate_types = true
