@@ -50,6 +50,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.crypto.internal.sysrand, isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.sysrand),
    (pkg_id.crypto.rand, isPkgInit (PROP := IProp GF) pkg_id.crypto.rand),
    (pkg_id.crypto.sha1, isPkgInit (PROP := IProp GF) pkg_id.crypto.sha1),
+   (pkg_id.crypto.sha256, isPkgInit (PROP := IProp GF) pkg_id.crypto.sha256),
    (pkg_id.crypto.tls, isPkgInit (PROP := IProp GF) pkg_id.crypto.tls),
    (pkg_id.encoding.base64, isPkgInit (PROP := IProp GF) pkg_id.encoding.base64),
    (pkg_id.encoding.binary, isPkgInit (PROP := IProp GF) pkg_id.encoding.binary),
@@ -1218,27 +1219,31 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h62, h79, h232, h80, h78, h11, h233, True.intro⟩
-  have h235 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h62, h147, h182, h229, h64, h47, h11, h231, h171, h83, h57, h142, h234, h232, h152, h226, h205, h25, h23, h81, h107, h148, h61, h194, h189, h98, h109, h173, h225, h6, h12, h214, h162, h204, h163, h209, h172, h216, h190, h52, h158, h70, h76, h146, h167, h159, h212, True.intro⟩
-  have h236 : GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive (getIsPkgInit (GF := GF)) := by
+  have h235 : GetIsPkgInitProp pkg_id.crypto.sha256 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h237 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart (getIsPkgInit (GF := GF)) := by
+  have h236 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h63, h68, h57, h61, h162, h229, h205, h25, h142, h110, h159, h235, h24, h62, h11, h236, h146, True.intro⟩
-  have h238 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget (getIsPkgInit (GF := GF)) := by
+    exact ⟨h62, h147, h182, h229, h64, h47, h11, h231, h171, h83, h57, h142, h234, h232, h152, h226, h205, h25, h23, h81, h107, h148, h61, h194, h189, h98, h109, h173, h225, h6, h12, h214, h235, h162, h204, h163, h209, h172, h216, h190, h52, h158, h70, h76, h146, h167, h159, h212, True.intro⟩
+  have h237 : GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h62, h25, h57, h237, True.intro⟩
-  have h239 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk (getIsPkgInit (GF := GF)) := by
+    exact True.intro
+  have h238 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h19, h24, h25, h57, h61, h238, h237, True.intro⟩
-  exact h239
+    exact ⟨h63, h68, h57, h61, h162, h229, h205, h25, h142, h110, h159, h236, h24, h62, h11, h237, h146, True.intro⟩
+  have h239 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h62, h25, h57, h238, True.intro⟩
+  have h240 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h19, h24, h25, h57, h61, h239, h238, True.intro⟩
+  exact h240
 
 end table
 
