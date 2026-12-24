@@ -91,8 +91,12 @@ theorem leaseCache.LockWriteOps.wp_proof
       wp_apply hRange $$ [$Hbase] as %esl #He
       wp_apply wp_bytes_to_string esl o.base.rangeEnd DFrac.discard $$ [$He] as -
       wp_if_destruct
-      · wp_apply (hLock lc γ pfx X (fun _ => iprop(True)) o.key) $$ [$Hlc $Hpeek $Hstep]
-          as %wc %r ⟨%st, -, -, -, Hres⟩
+      · wp_apply (hLock lc γ pfx X (fun _ => iprop(True)) o.key (fun _ => iprop(True))) $$ [$Hlc $Hpeek]
+          as %wc %r ⟨%st, -, -, -, -, Hres⟩
+        · iintro %st %st' %hw HX
+          unfold lcWaitcStep
+          imod Hstep $$ %st %st' %hw HX with HX
+          imodintro; iframe
         wp_if_destruct
         · wp_for_post
           iframe

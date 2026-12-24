@@ -27,22 +27,25 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 key gs`). The context must be cancelable; the thread's token is kept (a reader slot
 borrowed with it from the leasing KV's pool and given back). The operation's key and range end are at most `2 ^ 27`
 bytes and its value `2 ^ 28` (`OpShape`: leasing's own requests carry it with the prefixed key;
-"Leasing's sizes"). The KV's transactions
-are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits deleting the range
-(`admitsDelete`). -/
+"Leasing's sizes"). The caller has the
+right to the transactions the delete sends (`deleteWrites`), at the guards its tokens tell (`tokGuard`). -/
 abbrev leasingKV.Delete.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
-    (gs : List (OpFull → OpFull)) (lo : w64),
+    (gs : List (OpFull → OpFull)) (lo : w64) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ threadTok ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
       optsAt sl gs ∗ etcdReached lo ∗
+      lkvSends lkv (deleteWrites pfx (opDeleteModel key gs) (tokGuard γ K F)) ∗ leasingToks γ K F ∗
+      ⌜∀ k ∈ γ.keys, inRange (opDeleteModel key gs).key (opDeleteModel key gs).base.rangeEnd k = true →
+        K k = true⌝ ∗
       ⌜¬ opDeletePanics key gs ∧ (opDeleteModel key gs).t = W64 3 ∧
-        OpShape opKeyMax opKeyMax opValMax (opDeleteModel key gs) ∧
-        admitsDelete γ.adm (opDeleteModel key gs).key (opDeleteModel key gs).base.rangeEnd⌝ }}
+        OpShape opKeyMax opKeyMax opValMax (opDeleteModel key gs)⌝ }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Delete")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
   {{ (dr : Loc) (err : GoInterface), RET (PairV #dr #err); threadTok ∗
-      (⌜err ≠ GoInterface.nil ∧ dr = null⌝ ∨
-       (⌜err = GoInterface.nil⌝ ∗ deleteCommitted lo (opDeleteModel key gs) dr)) }}
+      ∃ F' : GoString → Option LeaseVal, leasingToks γ K F' ∗
+      (⌜err ≠ GoInterface.nil ∧ dr = null ∧ ToksKept γ K F F'⌝ ∨
+       (⌜err = GoInterface.nil⌝ ∗ deleteCommitted γ pfx K F F' lo (opDeleteModel key gs) dr)) }}
 
 end spec
 

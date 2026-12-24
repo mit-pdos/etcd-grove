@@ -57,9 +57,9 @@ theorem txnLeasing.serverTxn.wp_proof
     (hGRT : EtcdGrove.ResponseOp.GetResponseTxn.spec (GF := GF) (hG := hG))
     (hrfb : txnLeasing.revokeFallback.spec (GF := GF) (hG := hG)) :
     txnLeasing.serverTxn.spec (GF := GF) (hG := hG) := by
-  intro txn lkv γ pfx ctx cs b lo
-  wp_start as ⟨Hlt, Htxn, Hrd, #Hcc, #Hlo, %Hsz0⟩
-  obtain ⟨Hsz, Hadm⟩ := Hsz0
+  intro txn lkv γ pfx ctx cs b lo K F I Q
+  wp_start as ⟨Hlt, ⟨Htxn, Hrd, #Hcc, #Hlo, HR, %Hsz0⟩, HT, %Hcov⟩
+  obtain ⟨Hsz, Hputs⟩ := Hsz0
   unfold ownTxnLeasing
   icases Htxn with ⟨%t0, %B0, %csl, %tsl, %esl, %tops, %eops, -, -, -, Hl, #Hlkv, Hc, #Hctx, #HctxC,
     Hcs, Hcso, Hts, Htso, Hes, Heso, %Hops⟩
@@ -83,8 +83,8 @@ theorem txnLeasing.serverTxn.wp_proof
       iexists tops, eops
       isplitr
       · ipureintro; exact ⟨Ht, He⟩
-      unfold txnCommitResult
-      ileft; ipureintro; simp
+      unfold serverOutcome
+      ileft; ipureintro; exact ⟨by simp, rfl⟩
   subst Herr
   wp_auto
   wp_apply (wp_slice_append_persistent tsl tvs esl evs DFrac.discard) $$ [$Htv $Htcap $Hev] as %us ⟨#Hus, -, -⟩
@@ -115,15 +115,21 @@ theorem txnLeasing.serverTxn.wp_proof
   ihave #Hcache := isLeasingKV_cache $$ Hlkv
   ihave #Hwaitc := leasingX_waitc (GF := GF) lkv γ
   wp_apply hlwo $$ [$Hcache $Hwaitc $Huopsat] as %wsl ⟨%wcs, Hwsl, Hwcap, Hwcs⟩
-  ihave ⟨%kv, #Hkvf, #HTxn, #Hpfxf, %Hpfx⟩ := isLeasingKV_kv $$ Hlkv
+  ihave ⟨%kv0, -, -, #Hpfxf, %Hpfx⟩ := isLeasingKV_kv $$ Hlkv
+  iunfold commitRight at HR
+  icases HR with ⟨%R, #Hcom, HI, #HIR⟩
+  iunfold lkvCommits at Hcom
+  icases Hcom with ⟨%kv, #Hkvf, #HTxn⟩
   ihave IH : iprop("Hl" ∷ structFieldRef txnLeasing go!"lkv" txn ↦ lkv ∗
       "Hc" ∷ structFieldRef txnLeasing go!"ctx" txn ↦ GoInterface.ok ctx ∗
-      "Hrd" ∷ lkvReader lkv γ pfx ∗ "Hlt" ∷ levelTok 0) $$ [Hl Hc Hrd Hlt]
+      "Hrd" ∷ lkvReader lkv γ pfx ∗ "Hlt" ∷ levelTok 0 ∗ "HT" ∷ leasingToks γ K F ∗ "HI" ∷ I)
+      $$ [Hl Hc Hrd Hlt HT HI]
   · simp only [named]; iframe
   wp_for IH
-  wp_apply hguard $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Huopsat] as %cmps %gerr ⟨Hlt, Hl, Hc, Hrd, Hg⟩
+  wp_apply hguard $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Huopsat $HT] as %cmps %gerr
+    ⟨Hlt, HT, Hl, Hc, Hrd, Hg⟩
   · ipureintro; exact LTxnBuild.sizeOk_ops Hsz
-  icases Hg with (%Hgerr | ⟨%Hgerr, %ms, #Hms, %Hmsg0⟩)
+  icases Hg with (%Hgerr | ⟨%Hgerr, %ms, #Hms, %Hmsg, %Hgd⟩)
   · cases gerr with
     | nil => exact absurd rfl Hgerr
     | ok e =>
@@ -136,12 +142,11 @@ theorem txnLeasing.serverTxn.wp_proof
       iexists tops, eops
       isplitr
       · ipureintro; exact ⟨Ht, He⟩
-      unfold txnCommitResult
-      ileft; ipureintro; simp
+      unfold serverOutcome
+      ileft; ipureintro; exact ⟨by simp, rfl⟩
   · subst Hgerr
-    have Hmsg := And.intro Hmsg0.1 Hmsg0.2.1
     wp_auto
-    iunfold isEtcdTxnKVOn at HTxn
+    iunfold isEtcdTxnKVR at HTxn
     wp_apply wp_slice_literal (l := [uv])
     isplitr
     · ipureintro; rfl
@@ -149,7 +154,8 @@ theorem txnLeasing.serverTxn.wp_proof
     ipersist Husl
     wp_auto
     wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-    iunfold txnBuilderSpecOn at HBs
+    iunfold txnBuilderSpecR at HBs
+    iunfold txnBuilderSpecFor at HBs
     icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
     wp_apply_raw HIf $$ %TxnBuild.empty %cmps %ms [$HB]
     · isplitl
@@ -183,19 +189,20 @@ theorem txnLeasing.serverTxn.wp_proof
     inext
     iintro HB
     wp_auto
-    wp_apply_raw HCommit $$ %_ %lo [$Hlt $HB $Hlo]
+    ihave HB := txnBuild_conv B _ (TxnBuild.mk (TxnModel.mk ms [TxnOp.txn b.cmps tops eops] (fos.map TxnOp.get)) true true true)
+      (by simp [TxnBuild.empty, TxnModel.empty]) $$ HB
+    ihave HRt := HIR $$ %tops %eops %(TxnModel.mk ms [TxnOp.txn b.cmps tops eops] (fos.map TxnOp.get)) [] HI
     · ipureintro
-      refine ⟨TxnModel.under_nil _, ?_, by
-        have h := leasingTxn.user (pfx := pfx) (U := γ.adm) (b.model tops eops) ms fos
-          (Hadm.2 tops eops Ht He)
-          (guardsTxn_of pfx ms b.cmps b.thenOs b.elseOs tops eops Ht He Hadm.1 Hmsg0.2.2) Hfosk
-        simpa [TxnBuild.empty, TxnModel.empty, LTxnBuild.model] using h⟩
-      simpa [TxnBuild.empty, TxnModel.empty] using
+      exact ⟨Ht, He, ms, fos, rfl,
+        guardsTxn_of pfx _ ms b.cmps b.thenOs b.elseOs tops eops Ht He Hputs Hgd, Hfosk⟩
+    wp_apply_raw HCommit $$ %_ %lo %_ [$Hlt $HB $Hlo $HRt]
+    · ipureintro
+      refine ⟨TxnModel.under_nil _, ?_⟩
+      exact
         serverTxn_sizeOk pfx b tops eops ms fos Hsz Ht He Hmsg ⟨Hfosl, Hfosg⟩
     inext
     iintro %resp %cerr ⟨Hlt, Hcr⟩
-    simp only [TxnBuild.empty, TxnModel.empty, List.nil_append]
-    unfold txnCommitResultO
+    unfold txnCommitResultOWith
     icases Hcr with (⟨%Hcerr, -⟩ | ⟨%Hcerr, Hok⟩)
     · cases cerr with
       | nil => exact absurd rfl Hcerr
@@ -234,7 +241,8 @@ theorem txnLeasing.serverTxn.wp_proof
           wp_apply (hevict (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ)
               (strings.trimPrefix m.key pfx) (fun _ => iprop(True))) $$ [$Hcache $Hpeek] as %rv -
           · iintro %st %tt HX
-            imod leasingX_step lkv γ st (st.evict (strings.trimPrefix m.key pfx) tt) $$ HX with ⟨HX, -⟩
+            imod leasingX_step lkv γ st (st.evict (strings.trimPrefix m.key pfx) tt)
+              (keepKeys_evict _ tt st) $$ HX with ⟨HX, -⟩
             iframe
           wp_for_post
           iframe
@@ -250,16 +258,18 @@ theorem txnLeasing.serverTxn.wp_proof
           iexists tops, eops
           isplitr
           · ipureintro; exact ⟨Ht, He⟩
-          unfold txnCommitResult
-          ileft; ipureintro; simp
+          unfold serverOutcome
+          ileft; ipureintro; exact ⟨by simp, rfl⟩
     · subst Hcerr
-      iunfold txnCommitOk at Hok
-      icases Hok with ⟨%r, %s, %hm, %Hhm, Hresp, #Hreach, %Hfacts, #Hst⟩
+      iunfold txnCommitOkWith at Hok
+      icases Hok with ⟨%r, %s, %hm, ⟨%Hhm, Hresp, #Hreach, %Hfacts, #Hst⟩, HQ⟩
       iunfold txnRespOwn at Hresp
       icases Hresp with ⟨%hdr, %rsl, %ps, #Hhdr, #Hhm, Hsucc, #Hrsl, #Hps, Hops⟩
       generalize hok : (runTxn r s ({ cmps := ms, thenOps := [TxnOp.txn b.cmps tops eops], elseOps := List.map TxnOp.get fos } : TxnModel)).1 = ok
       cases ok with
       | true =>
+        ihave HQ : Q r s $$ [HQ]
+        · simp only [hok, ↓reduceIte]; iexact HQ
         have ho := runTxn_outer r s (b.model tops eops) ms (fos.map TxnOp.get) hok
         simp only [LTxnBuild.model] at ho
         obtain ⟨ho1, ho2, ho3⟩ := ho
@@ -300,8 +310,13 @@ theorem txnLeasing.serverTxn.wp_proof
             iframe #
             ipureintro; exact Htrnn
           wp_auto
-          wp_apply hctc $$ [$Hl $Hlkv $Hhdr $Hhm $Hrsl $Hps $Hn $Htree] as Hl
+          wp_apply hctc $$ [$Hl $Hlkv $Hhdr $Hhm $Hrsl $Hps $Hn $Htree $HT] as ⟨Hl, %F', HT, %HF'⟩
           · ipureintro
+            refine ⟨?_, fun k hk o ho ht => Hcov k hk o ?_ ht⟩
+            rotate_left
+            · rw [userTxn_chosen r s b.cmps b.thenOs b.elseOs tops eops Ht He] at ho
+              split at ho <;>
+                first | exact List.mem_append_left _ ho | exact List.mem_append_right _ ho
             have h := userTxn_txnOps b.cmps b.thenOs b.elseOs tops eops Ht He
             simp only [OpT.txnOps] at h
             revert h; split <;> simp_all
@@ -319,17 +334,22 @@ theorem txnLeasing.serverTxn.wp_proof
           iapply HΦ
           iframe Hlt
           iframe Hrd
+          iexists F'
+          iframe HT
           iexists tops, eops
           isplitr
           · ipureintro; exact ⟨Ht, He⟩
-          unfold txnCommitResult
+          unfold serverOutcome
           iright
           isplitr
           · ipureintro; rfl
-          iexists r, s
+          rw [userTxn_chosen r s b.cmps b.thenOs b.elseOs tops eops Ht He] at HF'
+          have Hguard := toksNamed_of Hgd hok
+          iexists r, s, hm
           rw [hmodel, hok2]
+          rw [hok2] at HF'
           simp only [TxnModel.branch, Bool.false_eq_true, ↓reduceIte]
-          iframe Hreach Hst
+          iframe Hreach Hst HQ
           isplitr
           · unfold txnRespAt
             ihave ⟨%Hlen, #Hall⟩ := txnOpsRespN_flat _ _ _ (by assumption) $$ Hbr
@@ -341,9 +361,16 @@ theorem txnLeasing.serverTxn.wp_proof
             iframe #
             ipureintro; exact ⟨Hhnn, Hlen⟩
           ipureintro
-          exact ⟨fun _ => Hlo' hlin, Hr0, Hr1, Hwf⟩
+          refine ⟨⟨fun _ => Hlo' hlin, Hr0, Hr1, Hwf⟩, Hhm, fun k hk hKk => ⟨?_, fun o ho hn => ?_⟩⟩
+          · simpa using HF' k hk hKk
+          · refine Hguard k hk hKk o ?_ hn
+            first
+              | exact List.mem_append_left _ (by simpa using ho)
+              | exact List.mem_append_right _ (by simpa using ho)
 
       | false =>
+        ihave HI : I $$ [HQ]
+        · simp only [hok, Bool.false_eq_true, ↓reduceIte]; iexact HQ
         simp only [TxnModel.branch, Bool.false_eq_true, ↓reduceIte]
         ihave %Hks : ⌜∀ w ∈ s, w.key.length ≤ etcdKeyMax⌝ $$ [Hst]
         · unfold txnStates
@@ -372,8 +399,8 @@ theorem txnLeasing.serverTxn.wp_proof
           iexists tops, eops
           isplitr
           · ipureintro; exact ⟨Ht, He⟩
-          unfold txnCommitResult
-          ileft; ipureintro; simp
+          unfold serverOutcome
+          ileft; ipureintro; exact ⟨by simp, rfl⟩
         | nil =>
           wp_auto
           wp_for_post

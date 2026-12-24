@@ -180,6 +180,7 @@ theorem leasingKV.acquire.wp_proof
   iunfold isEtcdTxnKVOn at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
   iunfold txnBuilderSpecOn at HBs
+  iunfold txnBuilderSpecFor at HBs
   icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   have hlk : key ≠ pfx ++ key := by
     intro h

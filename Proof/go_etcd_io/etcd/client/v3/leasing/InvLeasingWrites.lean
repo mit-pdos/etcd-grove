@@ -7,7 +7,7 @@ invariant `γ.W` (`KMNames`, `EtcdModelKV.lean`): which facts such a KV needs to
   user's admitted by `U` (as `ContenderWrites` for the lock and election recipes). True for a KV that
   accepts everything (`of_writable`) and, for a real invariant, `of_onePut`: each revision puts at most
   one key of a set `P`, if the user's transactions do.
-* `leasingTxn_mode`, `leasingTxn_commitMode`: each is a writing transaction in one of the two classes
+* `leasingTxn_mode` (`leasingTxn_commitMode` in `CommitModeLinked.lean`): each is a writing transaction in one of the two classes
   the deployed `Commit` serves (`kmCommitMode`): only `acquire` names a lease, so if the user's
   transactions name none, every other one is plain but for puts that keep the key's lease
   (`txnPlainK`), and `acquire` needs a KV that grants leases.
@@ -16,7 +16,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingShapes
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.FenceHistory
-public import Proof.go_etcd_io.etcd.client.v3.KMTxn
+public import Proof.go_etcd_io.etcd.client.v3.ServerKVGetDefs
 
 @[expose] public section
 
@@ -147,29 +147,6 @@ theorem leasingTxn_mode {pfx : GoString} {U : TxnModel → Prop}
     · refine opsPlainK_gets fs fun f hf' => ?_
       obtain ⟨k, e, rfl⟩ := hf f hf'
       simp [leaseKeysGet, op_simps]
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-/-- `leasingTxn_mode` as the deployed `Commit`'s premise (`kv_txn_commit_km_mode`), at a KV that
-grants leases. -/
-theorem leasingTxn_commitMode (api : Loc) (γ : KMNames) (hl : γ.kv.lm = .revocable)
-    {pfx : GoString} {U : TxnModel → Prop} (hU : ∀ t, U t → txn.txnPlainK (txnWireOf t))
-    {t : TxnModel} (ht : leasingTxn pfx U t) :
-    isKvL (GF := GF) api γ.kv none false ⊢ kmCommitMode api γ t := by
-  obtain ⟨hro, hm⟩ := leasingTxn_mode hU ht
-  iintro #Hw
-  unfold kmCommitMode
-  iright
-  isplitl []
-  · ipureintro; exact hro
-  rcases hm with h | h
-  · ileft; ipureintro; exact h
-  · iright
-    iframe Hw
-    ipureintro; exact ⟨hl, h⟩
 
 end leasing
 end EtcdGrove

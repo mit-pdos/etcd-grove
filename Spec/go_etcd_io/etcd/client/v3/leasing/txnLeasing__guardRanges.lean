@@ -40,7 +40,7 @@ abbrev txnLeasing.guardRanges.spec : Prop :=
       (⌜err ≠ GoInterface.nil ∧ cmps = slice.nil⌝ ∨
        (⌜err = GoInterface.nil⌝ ∗ ∃ ms : List CmpModel, cmpsAt cmps ms ∗
         ⌜ms.length ≤ 2 * os.length ∧ (∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val) ∧
-          ∀ o ∈ os, o.base.rangeEnd ≠ [] → guardsOp pfx ms o⌝))) }}
+          ∀ o ∈ os, o.base.rangeEnd ≠ [] → guardsOp pfx (fun _ _ => True) ms o⌝))) }}
 
 end spec
 
