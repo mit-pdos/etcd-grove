@@ -200,16 +200,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 8000000 in
-/-- **`t.Start()`** on a transport the caller owns whole (`NewServer`'s literal, its mutex fresh),
-its logger and stats set, of a member `tv.ID` of the network `γn` (with peer URLs), its URLs'
-slice read-only, its `Raft` the member's (`netRaftOk`, borrowing `R`), its snapshotter and
-directory, the network's HTTP side ready, the ids `L` a remote may be started for (D43 M5c), and
-(J8a-6, 2026-11-01; until then four `R`s for each id of `L`) the pool of `R`s its peers' receiving
-goroutines borrow from (`raftPool`): an error, or the transport live with no peer or remote yet, and
-all its lock's reader tokens. -/
-theorem rafthttp.Transport.Start_full
-    (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+/-- `rafthttp.Transport.Start_full` for any predicate of the error (p2-su-err). -/
+theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
     (γn : NetNames GF) (t : Loc) (tv : rafthttp.Transport) (R : IProp GF) (γd : GName)
@@ -228,7 +222,7 @@ theorem rafthttp.Transport.Start_full
         raftPool R }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Start")) (Val #()))
     {{ (err : GoInterface), RET #err;
-        ⌜err ≠ GoInterface.nil⌝ ∨
+        Er err ∨
         ⌜err = GoInterface.nil⌝ ∗ ∃ c : TrN GF, ⌜c.lid = tv.ID' ∧ c.γd = γd ∧ c.R = R ∧ c.L = L⌝ ∗
           trLive γn t c [] ∗
           [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), transportTok γn t c }} := by
@@ -236,18 +230,18 @@ theorem rafthttp.Transport.Start_full
   iStructNamed Ht
   obtain ⟨Hssnn, Hlsnn, Hmu0, Hmem, HLnd, Hturls, Htls⟩ := Hpre
   iapply wp_fupd
-  wp_apply (rafthttp.Transport.Start_core hNSRT hNRT hNewProber hEvery (raftHttpNet (netRh γn)) t
+  wp_apply (rafthttp.Transport.Start_coreErr Er hNSRT hNRT hNewProber hEvery (raftHttpNet (netRh γn)) t
       tv.TLSInfo' tv.DialTimeout' (DFrac.own 1) (DFrac.own 1) tv.streamRt' tv.pipelineRt'
       tv.pipelineProber' tv.streamProber' tv.peers' tv.remotes' tv.DialRetryFrequency' Htls)
     $$ [TLSInfo DialTimeout streamRt pipelineRt peers remotes pipelineProber streamProber
       DialRetryFrequency]
     as %err ⟨TLSInfo, DialTimeout, Hres⟩
   · iframe
-  icases Hres with (⟨%Hne, -⟩ | ⟨%Heq, %srt, %prt, %pp, %sp, %pm, %rm, %drf, Hsrt, #Hsrtok, Hprt,
+  icases Hres with (⟨He, -⟩ | ⟨%Heq, %srt, %prt, %pp, %sp, %pm, %rm, %drf, Hsrt, #Hsrtok, Hprt,
     #Hprtok, Hpm, Hpmm, Hrm, Hrmm, Hpp, #Hppok, Hsp, #Hspok, Hdrf⟩)
   · imodintro
     iapply HΦ
-    ileft; ipureintro; exact Hne
+    ileft; iexact He
   subst Heq
   ihave %Hpmnn := ownMap_not_nil pm _ _ $$ Hpmm
   ihave %Hrmnn := ownMap_not_nil rm _ _ $$ Hrmm
@@ -334,6 +328,40 @@ theorem rafthttp.Transport.Start_full
     · iunfold trStopInv; iexact Hstop
     iframe #
   iapply trToks_mk $$ Htoks
+
+/-- **`t.Start()`** on a transport the caller owns whole (`NewServer`'s literal, its mutex fresh),
+its logger and stats set, of a member `tv.ID` of the network `γn` (with peer URLs), its URLs'
+slice read-only, its `Raft` the member's (`netRaftOk`, borrowing `R`), its snapshotter and
+directory, the network's HTTP side ready, the ids `L` a remote may be started for (D43 M5c), and
+(J8a-6, 2026-11-01; until then four `R`s for each id of `L`) the pool of `R`s its peers' receiving
+goroutines borrow from (`raftPool`): an error, or the transport live with no peer or remote yet, and
+all its lock's reader tokens. -/
+theorem rafthttp.Transport.Start_full
+    (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+    (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
+    (hEvery : rate.Every.spec (GF := GF) (hG := hG))
+    (γn : NetNames GF) (t : Loc) (tv : rafthttp.Transport) (R : IProp GF) (γd : GName)
+    (Rm : w64 → IProp GF) (sd : GoString) (uvs : List net.url.URL) (L : List w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
+        t ↦ tv ∗
+        zapLoggerOk tv.Logger' ∗
+        ⌜tv.ServerStats' ≠ null ∧ tv.LeaderStats' ≠ null ∧
+          tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
+        trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
+        tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
+        snap.isSnapshotter tv.Snapshotter' sd ∗
+        snapDirInvH sd γd γn.N.img Rm ∗ netHttpOk γn tv.ID' ∗
+        v2stats.isLeaderStats tv.LeaderStats' ∗ v2stats.lsFollowers tv.LeaderStats' 1 ∗
+        v2stats.isServerStats tv.ServerStats' ∗
+        raftPool R }}
+      (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Start")) (Val #()))
+    {{ (err : GoInterface), RET #err;
+        ⌜err ≠ GoInterface.nil⌝ ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ c : TrN GF, ⌜c.lid = tv.ID' ∧ c.γd = γd ∧ c.R = R ∧ c.L = L⌝ ∗
+          trLive γn t c [] ∗
+          [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), transportTok γn t c }} :=
+  rafthttp.Transport.Start_fullErr errNe hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L
 
 end proof
 

@@ -6,6 +6,8 @@ call (rafthttpfix, 2026-11-20: until then each was an axiom of its own). Lean-fi
 -/
 module
 
+public import Spec.errors.ErrReadable
+public import Spec.errors.ErrOf
 public import Proof.net.http.Boundary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.transport
@@ -62,6 +64,25 @@ abbrev transport.NewTimeoutTransport.spec : Prop :=
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         □ ∀ H : http.HttpNet GF,
           http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
+abbrev transport.NewTimeoutTransport.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
+  transport.tlsEmpty info →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
+    (App (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport))
+      (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
+  {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
+      Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+        □ ∀ H : http.HttpNet GF,
+          http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
+
+/-- **The row not settled** (p2-su-err; `notes/specs-only/ledger.md`, 2026-12-24, "NewServer's error can be read"):
+`NewTimeoutTransport`'s error can be read (`errReadable`), where the axiom `transport.NewTimeoutTransport.implOk` says only
+that it is not `nil`. The specs that say `NewServer`'s error can be read take it as a hypothesis, under this name and no
+other. Go's errors here are `info.ClientConfig()`'s: at `transport.tlsEmpty` it reads no certificate file. -/
+abbrev transport.NewTimeoutTransport.specReadable : Prop :=
+  transport.NewTimeoutTransport.specErr errReadable (GF := GF) (hG := hG)
 
 end spec
 
