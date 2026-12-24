@@ -217,6 +217,9 @@ noncomputable def skipSpace [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def valid [GooseExts] [GoGlobalContext] : GoString :=
   go!"encoding/json.valid"
 
+noncomputable def decoderCodec [GooseExts] [GoGlobalContext] : GoString :=
+  go!"encoding/json.decoderCodec"
+
 noncomputable def Unmarshal [GooseExts] [GoGlobalContext] : GoString :=
   go!"encoding/json.Unmarshal"
 
@@ -1657,6 +1660,128 @@ noncomputable def valid.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "st") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- decoderCodec uses a registered scanner for Decoder.readValue when present.
+    Without a registration a generated *T supplies its own scanner. On that
+    path Decode uses the returned Codec only for Scan, then dispatches to
+    the same type's JSONModelUnmarshal after reading a complete value.
+
+    Use a typed nil *T to scan. The generated method ignores the receiver,
+    including when v itself is a typed nil. A promoted method, in contrast,
+    would need to dereference the nil pointer to reach an embedded field.
+    Stop there without inspecting the destination or calling user code. The
+    guard covers only the generated scanner, never Read or unmarshaling.
+
+    go: model.go:513:6 -/
+noncomputable def decoderCodec.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Codec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Codec.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.any))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Codec.ty)))) (App (Val (GoInstruction (GlobalVarAddr codec))) (Val #())))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Codec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Codec.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.reflect.ValueOf []))) (Val #())) (Var "$a0")))
+  (Let "rv" (App (Val (GoInstruction (GoAlloc _root_.Perennial.reflect.Value.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.reflect.Value.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert modelElem.ty))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Interface"))) (Let "$a0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Type"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "rv"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.reflect.Zero []))) (Val #())) (Var "$a0")))) (Val #())))
+  (Let "m" (App (Val (GoInstruction (GoAlloc modelElem.ty))) (App (Val (GoInstruction (GoZeroVal modelElem.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Codec.ty))) (Let "$v0" (Lam "b"
+  (Lam "eof"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val wrapDeferRecover)
+  (Lam "$defer"
+  (Lam "$panic"
+  (Let "eof" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "eof"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "eof"))
+  (App (App (App (Val (GoInstruction (MethodResolve modelElem.ty go!"JSONModelScan"))) (App (Val (GoInstruction (GoLoad modelElem.ty))) (Var "m"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.InterfaceType [])))) (Pair (App (Val recoverPanic)
+  (Var "$panic")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.InterfaceType [])))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))
+  (Val #())))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #())))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1"))))))))
+  (App (Val (GoInstruction (CompositeLiteral Codec.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Scan")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [go.uint64, go.uint64])) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Codec.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore modelElem.ty))) (Pair (Var "m") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.reflect.Kind.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.reflect.Value.ty go!"Kind"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.reflect.Value.ty))) (Var "rv"))) (Val #())) (Val #(W64 22))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.reflect.Value.ty))) (Pair (Var "rv") (Var "$r0")))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 modelElem.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "v")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Codec.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Codec.ty)))) (Var "c")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Codec.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Codec.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Codec.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GlobalVarAddr codecMu))) (Val #()))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Codec.ty)))) (Pair (Var "c") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GlobalVarAddr codecMu))) (Val #()))) (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Codec.ty)))) (Var "$res0")))))
+
 /-- Unmarshal parses the JSON-encoded data and stores the result
     in the value pointed to by v. If v is nil or not a pointer,
     Unmarshal returns an [InvalidUnmarshalError].
@@ -2079,7 +2204,8 @@ noncomputable def Decoder.Decode.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "dec" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Decoder.ty)))) (Var "dec"))
   (Let "v" (App (Val (GoInstruction (GoAlloc go.any))) (Var "v"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve getCodec []))) (Val #())) (Val #()))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.any))) (Var "v"))
+  (App (App (Val (GoInstruction (FuncResolve decoderCodec []))) (Val #())) (Var "$a0")))
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Codec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Codec.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Codec.ty)))) (Var "c"))
@@ -3594,6 +3720,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   isSpace_unfold : FuncUnfold isSpace [] isSpace.impl
   skipSpace_unfold : FuncUnfold skipSpace [] skipSpace.impl
   valid_unfold : FuncUnfold valid [] valid.impl
+  decoderCodec_unfold : FuncUnfold decoderCodec [] decoderCodec.impl
   Unmarshal_unfold : FuncUnfold Unmarshal [] Unmarshal.impl
   Marshal_unfold : FuncUnfold Marshal [] Marshal.impl
   NewDecoder_unfold : FuncUnfold NewDecoder [] NewDecoder.impl
@@ -3645,6 +3772,7 @@ attribute [instance] Assumptions.Codec_instance
   Assumptions.isSpace_unfold
   Assumptions.skipSpace_unfold
   Assumptions.valid_unfold
+  Assumptions.decoderCodec_unfold
   Assumptions.Unmarshal_unfold
   Assumptions.Marshal_unfold
   Assumptions.NewDecoder_unfold
