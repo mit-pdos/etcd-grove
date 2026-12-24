@@ -8,9 +8,10 @@ import "os"
 //
 // Decision: every start of the program after the first is launched with the
 // environment of the first: whatever restarts the program relaunches it with
-// its launch environment (a supervisor with a fixed unit; etcd-grove's
-// robustness harness passes the same cmd.Env to every start,
-// examples/lib/robust/run.go). A crash keeps the list of its entries, so what
+// its launch environment (etcd-grove's robustness harness passes the same
+// cmd.Env to every start, examples/lib/robust/run.go). A supervisor that gives
+// each start variables of its own is outside the assumption, even with a fixed
+// unit: systemd sets INVOCATION_ID to a new value at every start. A crash keeps the list of its entries, so what
 // Getenv and Environ read.
 //
 // Lean: MachineCrash's last conjunct `st'.environ = st.environ`
