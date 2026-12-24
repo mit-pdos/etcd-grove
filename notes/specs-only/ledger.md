@@ -67307,3 +67307,25 @@ The client step assumes the registered Snapshot address, explicit digest
 bindings and a stable client. It says nothing about the freshness of the
 image relative to concurrent writes. It does not start the restored
 member or add the client to a top-level deployment.
+
+### 2026-12-24, #102 item 2, checking every successful Save (review branch)
+
+The checker at `096262e47f59` supersedes the proposal above. Save can
+fail. On success, a failed copy, malformed length, unreadable history,
+Restore error, missing output or unequal history would panic. The proof
+of `wp_backupRun` rules these out under the stated filesystem and
+deployment assumptions. This is a safety result. A call can still block.
+
+The stream includes a nonempty image and its checksum. Restore uses
+`io.ReadFull` at etcd revision `4fdcfabf5d6e` because an ordinary read
+can return a short prefix. The only change to the comparison contract
+is that equal 32-byte slices compare true (coordinator-E, #102 comment
+8023813352). No collision assumption is needed. The fixed numeric peer
+passes bootstrap validation. Exclusive access to each private bbolt
+handle keeps the mapping valid and prevents closure during View. The
+proof checks the restored file's presence before opening it.
+
+The scope remains a single auth-off voter with a fresh private workspace,
+a stable client, explicit SHA-256 bindings and the no-error filesystem
+assumption. The checked histories are those of this downloaded image.
+The two production deployment statements are unchanged.
