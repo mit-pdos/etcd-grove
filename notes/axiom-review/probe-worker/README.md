@@ -4,6 +4,7 @@ Run from this branch with the libraries built.
 
 ```
 lake env lean notes/axiom-review/probe-worker/ProbeCheck.lean
+lake env lean notes/axiom-review/probe-worker/RegistryBoot.lean
 GOTOOLCHAIN=go1.27.3 go test -race -count 20 notes/axiom-review/probe-worker/probe_test.go
 ```
 
@@ -28,6 +29,20 @@ discharge before this proof can replace the axiom in the linked server.
   registered codec cannot be applied here. A working scanner also
   needs bounds on buffer growth, the reader's behavior after EOF and
   a decoder for Health including its time field.
+
+## Establishing an empty registry
+
+`RegistryBoot.lean` checks the first call to the actual JSON initializer.
+The lock owns half of the registry cell. A server that will never register a
+codec can make the other half permanently read-only at nil. Each worker can
+then prove that the value read while holding the lock is nil and give the
+lock its half back. A process that registers a codec needs the writable
+half for `SetCodec` and must keep its existing initialization proof.
+
+This proves the local ownership step. The caller still has to establish
+that the package has yet to initialize, then pass the persistent fact from
+that point to the probe worker. The proposed scanner change in #102 and
+its unregistered branch proof are separate from this initialization step.
 
 ## Why close alone on a failed probe
 
