@@ -46048,6 +46048,22 @@ guards on lease keys that the code sends, so a KV may rely on them. `adm` is the
 writes: a parameter of `NewKV`, kept in `LeasingNames.adm`, and a pure premise of each writing method.
 The specs hold for every `adm`, so they mention no workload.
 
+**A right beside the shape** (same day, after the leasing-protocol design). A condition on a transaction
+cannot say who sends it or how often. The guard `create(pfx k) < g` is a legal shape for anyone at any
+`g`, so a KV whose invariant says "one writer per leased key" cannot commit it on its shape alone. So
+`isEtcdTxnKVR kv pfx R` takes a resource: `R t Φ` (`TxnRight`) lets `t` be sent once and gives `Φ r s` if
+it is answered at `r` on the state `s`; an error gives nothing back, since the transaction may still
+commit. `isEtcdTxnKVOn` is the case `shapeRight P` (`isEtcdTxnKVOn_right`; back by `isEtcdTxnKVR_on`).
+`NewKV` takes `R` with the fact that anyone has it for `leasingTxn pfx adm`, which leasing's own
+transactions and `Put`/`Delete` use. `Commit`, `serverTxn` and `Do` of a transaction take `commitRight
+lkv pfx b I Q`: `I` gives the right to whatever `serverTxn` sends for `b`; if the guards hold, `Q r s`
+comes back, and if they do not, `I` does, for the next attempt. A transaction `adm` admits needs nothing
+(`commitRight_admitted`). `commitRight` is stated without `R`, so `LeasingNames` does not carry it.
+
+`Put` and `Delete` still take only `adm`. `put` sends its write twice if the first reply is an error
+(`tryModifyOp`, then `revoke`; `issues/leasing-put-retried-after-error.md`, branch `zp3-scw14/2026-12-24`), so a right that an error
+uses up cannot serve it.
+
 As `ContenderWrites` for the lock and election recipes, `LeasingWrites γ pfx U` (`InvLeasingWrites.lean`)
 says that every shape keeps `γ.W`. It holds for a KV that accepts everything (`of_writable`), and for
 "each revision puts at most one key of `P`" if the user's transactions put at most one (`of_onePut`).

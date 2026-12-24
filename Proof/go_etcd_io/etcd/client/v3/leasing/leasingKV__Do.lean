@@ -66,7 +66,7 @@ theorem leasingKV.Do.wp_proof
     (hCommit : txnLeasing.Commit.spec (GF := GF) (hG := hG))
     (hTOR : EtcdGrove.TxnResponse.OpResponse.spec (GF := GF) (hG := hG)) :
     leasingKV.Do.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs opv o lo q
+  intro lkv γ pfx ctx cs opv o lo q I Q
   wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, Hopen, Htok, %Hpre, Htxn⟩
   obtain ⟨Hput, Hdel, Hshp⟩ := Hpre
   wp_auto
@@ -150,7 +150,7 @@ theorem leasingKV.Do.wp_proof
     ihave Htxn := Htxn $$ []
     · ipureintro; exact h4
     iunfold doTxnPre at Htxn
-    icases Htxn with ⟨%ms, %tos, %eos, %tops, %eops, #Hcmps, #Htos, #Heos, %Hops⟩
+    icases Htxn with ⟨%ms, %tos, %eos, %tops, %eops, #Hcmps, #Htos, #Heos, HR, %Hops⟩
     try wp_auto
     wp_apply hOpTxn $$ [$Hcv]
     try wp_auto
@@ -168,8 +168,8 @@ theorem leasingKV.Do.wp_proof
     ihave Ht := ownTxnLeasing_conv txn lkv γ pfx ctx cs
       (LTxnBuild.mk ([] ++ ms) ([] ++ tos) ([] ++ eos) true true true)
       (LTxnBuild.mk ms tos eos true true true) rfl $$ Ht
-    wp_apply hCommit txn lkv γ pfx ctx cs (LTxnBuild.mk ms tos eos true true true) lo
-      $$ [$Hpkg $Ht $Htok $Hcc $Hlo] as %resp %err ⟨Htok, Hout⟩
+    wp_apply hCommit txn lkv γ pfx ctx cs (LTxnBuild.mk ms tos eos true true true) lo I Q
+      $$ [$Hpkg $Ht $Htok $Hcc $Hlo $HR] as %resp %err ⟨Htok, Hout⟩
     · ipureintro; exact Hops.2.2
     try wp_auto
     wp_apply hTOR $$ [$Hcv]

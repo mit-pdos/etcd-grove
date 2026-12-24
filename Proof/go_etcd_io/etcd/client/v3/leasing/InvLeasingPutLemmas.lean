@@ -91,7 +91,7 @@ theorem txnCommitOk_guarded (lo : w64) (cs : List CmpModel) (top : TxnOp) (els :
         structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦ ok ∗
         (if ok then (structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦ true -∗
           opCommitted lo top resp) else iprop(True)) := by
-  unfold txnCommitOk txnRespOwn
+  unfold txnCommitOk txnCommitAt txnRespOwn
   iintro ⟨%r, %s, %hm, %Hhm, ⟨%hdr, %sl, %ps, #HH, #Hhf, HS, #HR, #Hps, Hops⟩, #Hr, %Hf, #Hts⟩
   cases hok : (runTxn r s ⟨cs, [top], els⟩).1
   · iexists false, hdr, hm

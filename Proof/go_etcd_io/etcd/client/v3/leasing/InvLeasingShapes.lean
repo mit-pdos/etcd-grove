@@ -162,6 +162,18 @@ inductive leasingTxn (pfx : GoString) (U : TxnModel → Prop) : TxnModel → Pro
       leasingTxn pfx U { cmps := gs, thenOps := [.txn t.cmps t.thenOps t.elseOps],
                          elseOps := fs.map .get }
 
+/-- `t` is what `serverTxn` sends for the user's transaction `u`: nested, every write guarded, else
+gets of lease keys (`leasingTxn.user`'s shape). The guards' revisions are the cache's. -/
+def isServerTxnOf (pfx : GoString) (u t : TxnModel) : Prop :=
+  ∃ (gs : List CmpModel) (fs : List OpFull),
+    t = { cmps := gs, thenOps := [.txn u.cmps u.thenOps u.elseOps], elseOps := fs.map .get } ∧
+    guardsTxn pfx gs u ∧ ∀ f ∈ fs, ∃ k e, f = leaseKeysGet pfx k e
+
+theorem isServerTxnOf.leasing {pfx : GoString} {U : TxnModel → Prop} {u t : TxnModel}
+    (h : isServerTxnOf pfx u t) (hU : U u) : leasingTxn pfx U t := by
+  obtain ⟨gs, fs, rfl, hg, hf⟩ := h
+  exact .user u gs fs hU hg hf
+
 /-- Admitting more user writes admits more transactions. -/
 theorem leasingTxn_mono {pfx : GoString} {U V : TxnModel → Prop} (h : ∀ t, U t → V t) {t : TxnModel}
     (ht : leasingTxn pfx U t) : leasingTxn pfx V t := by

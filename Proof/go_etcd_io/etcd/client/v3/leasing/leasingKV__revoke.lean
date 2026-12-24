@@ -75,6 +75,7 @@ theorem leasingKV.revoke.wp_proof
   iunfold isEtcdTxnKVOn at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
   iunfold txnBuilderSpecOn at HBs
+  iunfold txnBuilderSpecFor at HBs
   icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %_ %([compareM (cmpKeyM .create (pfx ++ key)) .lt (.num (rv + W64 1))] : List CmpModel) [$HB]
   · isplitl

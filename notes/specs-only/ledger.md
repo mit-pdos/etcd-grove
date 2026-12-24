@@ -67562,6 +67562,9 @@ The two production deployment statements are unchanged.
 - *Change:* `isEtcdTxnKVOn kv pfx P` (transactions satisfying `P`; `isEtcdTxnKVO` is `P := True`),
   at `P := leasingTxn pfx adm`: the six shapes leasing sends, the user's writes among them those `adm`
   admits, which the methods' preconditions ask for. `adm := fun _ => True` admits every user write.
+- *Change, second part:* a shape cannot say who writes, so the premise at `NewKV` is `isEtcdTxnKVR kv [] R`,
+  a resource `R t Φ` per transaction that gives `Φ` back on success, with `R` free for `leasingTxn pfx adm`;
+  `Commit`, `serverTxn` and `Do` of a transaction take `commitRight` in place of `adm` of the transaction.
 - *Also:* `deleteRangeRPC` takes a non-empty range end. With `end = ""` its guard is on the empty range
   `[pfx ++ key, pfx)`, so the old spec allowed an unguarded delete; its caller never passes one.
 - *Open:* the deployed KV still does not meet the premise, for another reason: `decisions.md`, "Leasing:

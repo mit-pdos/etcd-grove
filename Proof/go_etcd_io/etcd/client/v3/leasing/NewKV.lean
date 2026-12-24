@@ -36,7 +36,7 @@ theorem NewKV.wp_proof
     (hClose : leasingKV.Close.spec (GF := GF) (hG := hG))
     (hWS : leasingKV.waitSession.spec (GF := GF) (hG := hG)) :
     NewKV.spec (GF := GF) (hG := hG) := by
-  intro _ cl pfx osl adm
+  intro _ cl pfx osl adm R
   wp_start as ⟨#Hcci, #Hcl, %Hpre0⟩
   have Hpre : pfx ≠ [] ∧ pfx.length ≤ 2 ^ 26 ∧ threadBound GF ≤ 2 ^ 30 - 1 :=
     ⟨Hpre0.1, Hpre0.2, by have := ThreadBoundLe.le (GF := GF) (2 ^ 29); omega⟩
@@ -48,7 +48,7 @@ theorem NewKV.wp_proof
   · iPkgInit
   ihave #Hcl' := Hcl
   iunfold isLeasingEtcdClient at Hcl'
-  icases Hcl' with ⟨%kv, %cctx, %ccs, #HKV, #HDo, #HTxn, #HLC, #Hcctxf, #Hcctx, #Hccc, #HcctxC⟩
+  icases Hcl' with ⟨%kv, %cctx, %ccs, #HKV, #HDo, #HTxnR, #HadmR, #HLC, #Hcctxf, #Hcctx, #Hccc, #HcctxC⟩
   ihave #HLC' := HLC
   iunfold isLeasingClient at HLC'
   icases HLC' with ⟨#HKVf, -⟩
@@ -143,7 +143,7 @@ theorem NewKV.wp_proof
   ipersist lkv
   ipersist cctx
   ihave #HTxn' : isEtcdTxnKVOn (GF := GF) kv [] (leasingTxn pfx γ.adm) $$ []
-  · rw [hadm]; iexact HTxn
+  · rw [hadm]; iapply isEtcdTxnKVR_on kv [] R $$ [$HTxnR $HadmR]
   ihave #Hlkv : isLeasingKV «$r0_ptr» γ pfx $$ []
   · unfold isLeasingKV
     iexists cl, kv, ictx, _, cancel, osl
@@ -210,6 +210,10 @@ theorem NewKV.wp_proof
   isplitr
   · ipureintro; exact hadm
   iframe Hlkv
+  isplitr
+  · unfold lkvCommits
+    iexists kv
+    iframe #
   iframe Hop
   isplitr
   · unfold leasingCloseFn

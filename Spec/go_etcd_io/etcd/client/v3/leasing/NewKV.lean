@@ -25,8 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 /-- **`NewKV(cl, pfx, opts...)`**, for a client of etcd (`isLeasingEtcdClient`: its `KV`'s gets
-and `Do`s over the whole keyspace, the transactions a leasing KV of `pfx` sends, the user's own writes
-among them those `adm` admits, its watcher and leases, a session client whose
+and `Do`s over the whole keyspace, its transactions with the right `R` to each, which anyone has to
+those a leasing KV of `pfx` sends, the user's own writes among them those `adm` admits, its watcher and leases, a session client whose
 session options `opts` give a cancelable context; its own context cancelable), a non-empty prefix,
 and at most `2^29` live threads (`ThreadBoundLe GF (2 ^ 29)`: the pool of the cache's reader slots
 needs one for each, `notes/bounds-plan.md`, B2): the `KV` interface value of a leasing KV (`isLeasingKV`, its pool
@@ -37,12 +37,12 @@ package's ghost fact that `closedCh` is closed (`init` closes it; as the cache's
 own requests carry it with the user's key; 2026-10-30, `notes/decisions.md`, "Leasing's sizes"). -/
 abbrev NewKV.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] (cl : Loc) (pfx : GoString) (osl : GoSlice)
-    (adm : TxnModel → Prop),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ closedChInit ∗ isLeasingEtcdClient cl osl pfx adm ∗
+    (adm : TxnModel → Prop) (R : TxnRight GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ closedChInit ∗ isLeasingEtcdClient cl osl pfx adm R ∗
       ⌜pfx ≠ [] ∧ pfx.length ≤ leasingPfxMax⌝ }}
     (App (App (App (Val (@! go_etcd_io.etcd.client.v3.leasing.NewKV)) (Val #cl)) (Val #pfx)) (Val #osl))
   {{ (kv : GoInterface) (cf : GoFunc) (err : GoInterface), RET (PairV (PairV #kv #cf) #err);
-      newKVResult pfx adm kv cf err }}
+      newKVResult pfx adm R kv cf err }}
 
 end spec
 

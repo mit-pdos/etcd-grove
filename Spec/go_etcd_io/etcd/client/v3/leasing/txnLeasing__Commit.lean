@@ -27,18 +27,20 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 `commitOutcome`. The context must be cancelable; the thread's token is kept (a reader slot
 borrowed with it from the leasing KV's pool and given back). The transaction is within `LTxnBuild.sizeOk`, so
 that the server transaction it sends (the user's nested, with guards and fallback gets) fits a gRPC
-message ("Leasing's sizes"). The KV's transactions
-are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits the user's operations as
-one transaction (`LTxnBuild.admitted`). -/
+message ("Leasing's sizes"). The caller
+gives the right to commit the transaction (`commitRight`): nothing if `γ.adm` admits it
+(`commitRight_admitted`), a resource if the KV asks for one, which comes back as `Q r s`. -/
 abbrev txnLeasing.Commit.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
-    (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64),
+    (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64)
+    (I : IProp GF) (Q : w64 → List EtcdKv → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ ownTxnLeasing txn lkv γ pfx ctx cs b ∗ threadTok ∗ context.isCancelCtxCtx ctx cs ∗ etcdReached lo ∗
+      commitRight lkv pfx b I Q ∗
       ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx ∧
-        b.admitted γ.adm⌝ }}
+        b.putsOk⌝ }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"Commit")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); threadTok ∗
-      commitOutcome γ lo b resp err }}
+      commitOutcome γ lo b I Q resp err }}
 
 end spec
 

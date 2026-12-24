@@ -57,9 +57,9 @@ theorem txnLeasing.serverTxn.wp_proof
     (hGRT : EtcdGrove.ResponseOp.GetResponseTxn.spec (GF := GF) (hG := hG))
     (hrfb : txnLeasing.revokeFallback.spec (GF := GF) (hG := hG)) :
     txnLeasing.serverTxn.spec (GF := GF) (hG := hG) := by
-  intro txn lkv γ pfx ctx cs b lo
-  wp_start as ⟨Hlt, Htxn, Hrd, #Hcc, #Hlo, %Hsz0⟩
-  obtain ⟨Hsz, Hadm⟩ := Hsz0
+  intro txn lkv γ pfx ctx cs b lo I Q
+  wp_start as ⟨Hlt, Htxn, Hrd, #Hcc, #Hlo, HR, %Hsz0⟩
+  obtain ⟨Hsz, Hputs⟩ := Hsz0
   unfold ownTxnLeasing
   icases Htxn with ⟨%t0, %B0, %csl, %tsl, %esl, %tops, %eops, -, -, -, Hl, #Hlkv, Hc, #Hctx, #HctxC,
     Hcs, Hcso, Hts, Htso, Hes, Heso, %Hops⟩
@@ -83,7 +83,7 @@ theorem txnLeasing.serverTxn.wp_proof
       iexists tops, eops
       isplitr
       · ipureintro; exact ⟨Ht, He⟩
-      unfold txnCommitResult
+      unfold txnCommitResultWith
       ileft; ipureintro; simp
   subst Herr
   wp_auto
@@ -115,10 +115,14 @@ theorem txnLeasing.serverTxn.wp_proof
   ihave #Hcache := isLeasingKV_cache $$ Hlkv
   ihave #Hwaitc := leasingX_waitc (GF := GF) lkv γ
   wp_apply hlwo $$ [$Hcache $Hwaitc $Huopsat] as %wsl ⟨%wcs, Hwsl, Hwcap, Hwcs⟩
-  ihave ⟨%kv, #Hkvf, #HTxn, #Hpfxf, %Hpfx⟩ := isLeasingKV_kv $$ Hlkv
+  ihave ⟨%kv0, -, -, #Hpfxf, %Hpfx⟩ := isLeasingKV_kv $$ Hlkv
+  iunfold commitRight at HR
+  icases HR with ⟨%R, #Hcom, HI, #HIR⟩
+  iunfold lkvCommits at Hcom
+  icases Hcom with ⟨%kv, #Hkvf, #HTxn⟩
   ihave IH : iprop("Hl" ∷ structFieldRef txnLeasing go!"lkv" txn ↦ lkv ∗
       "Hc" ∷ structFieldRef txnLeasing go!"ctx" txn ↦ GoInterface.ok ctx ∗
-      "Hrd" ∷ lkvReader lkv γ pfx ∗ "Hlt" ∷ levelTok 0) $$ [Hl Hc Hrd Hlt]
+      "Hrd" ∷ lkvReader lkv γ pfx ∗ "Hlt" ∷ levelTok 0 ∗ "HI" ∷ I) $$ [Hl Hc Hrd Hlt HI]
   · simp only [named]; iframe
   wp_for IH
   wp_apply hguard $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Huopsat] as %cmps %gerr ⟨Hlt, Hl, Hc, Hrd, Hg⟩
@@ -136,12 +140,12 @@ theorem txnLeasing.serverTxn.wp_proof
       iexists tops, eops
       isplitr
       · ipureintro; exact ⟨Ht, He⟩
-      unfold txnCommitResult
+      unfold txnCommitResultWith
       ileft; ipureintro; simp
   · subst Hgerr
     have Hmsg := And.intro Hmsg0.1 Hmsg0.2.1
     wp_auto
-    iunfold isEtcdTxnKVOn at HTxn
+    iunfold isEtcdTxnKVR at HTxn
     wp_apply wp_slice_literal (l := [uv])
     isplitr
     · ipureintro; rfl
@@ -149,7 +153,8 @@ theorem txnLeasing.serverTxn.wp_proof
     ipersist Husl
     wp_auto
     wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-    iunfold txnBuilderSpecOn at HBs
+    iunfold txnBuilderSpecR at HBs
+    iunfold txnBuilderSpecFor at HBs
     icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
     wp_apply_raw HIf $$ %TxnBuild.empty %cmps %ms [$HB]
     · isplitl
@@ -183,19 +188,20 @@ theorem txnLeasing.serverTxn.wp_proof
     inext
     iintro HB
     wp_auto
-    wp_apply_raw HCommit $$ %_ %lo [$Hlt $HB $Hlo]
+    ihave HB := txnBuild_conv B _ (TxnBuild.mk (TxnModel.mk ms [TxnOp.txn b.cmps tops eops] (fos.map TxnOp.get)) true true true)
+      (by simp [TxnBuild.empty, TxnModel.empty]) $$ HB
+    ihave HRt := HIR $$ %tops %eops %(TxnModel.mk ms [TxnOp.txn b.cmps tops eops] (fos.map TxnOp.get)) [] HI
     · ipureintro
-      refine ⟨TxnModel.under_nil _, ?_, by
-        have h := leasingTxn.user (pfx := pfx) (U := γ.adm) (b.model tops eops) ms fos
-          (Hadm.2 tops eops Ht He)
-          (guardsTxn_of pfx ms b.cmps b.thenOs b.elseOs tops eops Ht He Hadm.1 Hmsg0.2.2) Hfosk
-        simpa [TxnBuild.empty, TxnModel.empty, LTxnBuild.model] using h⟩
-      simpa [TxnBuild.empty, TxnModel.empty] using
+      exact ⟨Ht, He, ms, fos, rfl,
+        guardsTxn_of pfx ms b.cmps b.thenOs b.elseOs tops eops Ht He Hputs Hmsg0.2.2, Hfosk⟩
+    wp_apply_raw HCommit $$ %_ %lo %_ [$Hlt $HB $Hlo $HRt]
+    · ipureintro
+      refine ⟨TxnModel.under_nil _, ?_⟩
+      exact
         serverTxn_sizeOk pfx b tops eops ms fos Hsz Ht He Hmsg ⟨Hfosl, Hfosg⟩
     inext
     iintro %resp %cerr ⟨Hlt, Hcr⟩
-    simp only [TxnBuild.empty, TxnModel.empty, List.nil_append]
-    unfold txnCommitResultO
+    unfold txnCommitResultOWith
     icases Hcr with (⟨%Hcerr, -⟩ | ⟨%Hcerr, Hok⟩)
     · cases cerr with
       | nil => exact absurd rfl Hcerr
@@ -250,16 +256,18 @@ theorem txnLeasing.serverTxn.wp_proof
           iexists tops, eops
           isplitr
           · ipureintro; exact ⟨Ht, He⟩
-          unfold txnCommitResult
+          unfold txnCommitResultWith
           ileft; ipureintro; simp
     · subst Hcerr
-      iunfold txnCommitOk at Hok
-      icases Hok with ⟨%r, %s, %hm, %Hhm, Hresp, #Hreach, %Hfacts, #Hst⟩
+      iunfold txnCommitOkWith at Hok
+      icases Hok with ⟨%r, %s, %hm, ⟨%Hhm, Hresp, #Hreach, %Hfacts, #Hst⟩, HQ⟩
       iunfold txnRespOwn at Hresp
       icases Hresp with ⟨%hdr, %rsl, %ps, #Hhdr, #Hhm, Hsucc, #Hrsl, #Hps, Hops⟩
       generalize hok : (runTxn r s ({ cmps := ms, thenOps := [TxnOp.txn b.cmps tops eops], elseOps := List.map TxnOp.get fos } : TxnModel)).1 = ok
       cases ok with
       | true =>
+        ihave HQ : Q r s $$ [HQ]
+        · simp only [hok, ↓reduceIte]; iexact HQ
         have ho := runTxn_outer r s (b.model tops eops) ms (fos.map TxnOp.get) hok
         simp only [LTxnBuild.model] at ho
         obtain ⟨ho1, ho2, ho3⟩ := ho
@@ -322,14 +330,14 @@ theorem txnLeasing.serverTxn.wp_proof
           iexists tops, eops
           isplitr
           · ipureintro; exact ⟨Ht, He⟩
-          unfold txnCommitResult
+          unfold txnCommitResultWith
           iright
           isplitr
           · ipureintro; rfl
           iexists r, s
           rw [hmodel, hok2]
           simp only [TxnModel.branch, Bool.false_eq_true, ↓reduceIte]
-          iframe Hreach Hst
+          iframe Hreach Hst HQ
           isplitr
           · unfold txnRespAt
             ihave ⟨%Hlen, #Hall⟩ := txnOpsRespN_flat _ _ _ (by assumption) $$ Hbr
@@ -344,6 +352,8 @@ theorem txnLeasing.serverTxn.wp_proof
           exact ⟨fun _ => Hlo' hlin, Hr0, Hr1, Hwf⟩
 
       | false =>
+        ihave HI : I $$ [HQ]
+        · simp only [hok, Bool.false_eq_true, ↓reduceIte]; iexact HQ
         simp only [TxnModel.branch, Bool.false_eq_true, ↓reduceIte]
         ihave %Hks : ⌜∀ w ∈ s, w.key.length ≤ etcdKeyMax⌝ $$ [Hst]
         · unfold txnStates
@@ -372,7 +382,7 @@ theorem txnLeasing.serverTxn.wp_proof
           iexists tops, eops
           isplitr
           · ipureintro; exact ⟨Ht, He⟩
-          unfold txnCommitResult
+          unfold txnCommitResultWith
           ileft; ipureintro; simp
         | nil =>
           wp_auto

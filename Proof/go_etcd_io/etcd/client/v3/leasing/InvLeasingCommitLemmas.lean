@@ -371,6 +371,29 @@ theorem isLeasingKV_kv (lkv : Loc) (γ : LeasingNames) (pfx : GoString) :
   iframe #
   ipureintro; exact Hp
 
+/-- **A transaction the KV admits needs no resource.** -/
+theorem commitRight_admitted (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (b : LTxnBuild)
+    (h : b.admitted γ.adm) :
+    isLeasingKV (GF := GF) lkv γ pfx ⊢
+      commitRight lkv pfx b iprop(True) (fun _ _ => iprop(True)) := by
+  iintro #H
+  ihave ⟨%kv, #Hkv, #Htxn, -⟩ := isLeasingKV_kv $$ H
+  unfold commitRight
+  iexists shapeRight (leasing.leasingTxn pfx γ.adm)
+  isplitl
+  · unfold lkvCommits
+    iexists kv
+    iframe Hkv
+    iapply isEtcdTxnKVOn_right $$ Htxn
+  isplitl
+  · itrivial
+  iintro !> %tops %eops %t %ht -
+  unfold shapeRight
+  isplitl
+  · ipureintro; exact ht.2.2.leasing (h tops eops ht.1 ht.2.1)
+  iintro %r %s
+  split <;> itrivial
+
 /-- A plain operation's response, nested or not, is `txnOpRespAt`'s. -/
 theorem txnOpRespN_flat1 (p : Loc) (op : TxnOp) (res : TxnOpResult)
     (h : ∀ cs ts es, op ≠ .txn cs ts es) :

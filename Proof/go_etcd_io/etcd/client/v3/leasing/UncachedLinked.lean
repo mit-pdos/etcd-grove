@@ -127,12 +127,14 @@ theorem needsServer.not_eval (st : LeaseCacheSt) {os : List OpFull} (h : needsSe
 branch needs the server. With no comparisons only the then-branch matters,
 in particular for single-op put and delete transactions. -/
 theorem commitOutcome_uncached
-    (γ : LeasingNames) (lo : w64) (b : LTxnBuild) (resp : Loc) (err : GoInterface)
+    (γ : LeasingNames) (lo : w64) (b : LTxnBuild) (I : IProp GF)
+    (Q : w64 → List EtcdKv → IProp GF) (resp : Loc) (err : GoInterface)
     (ht : needsServer b.thenOs) (he : b.cmps = [] ∨ needsServer b.elseOs)
     {tops eops : List TxnOp} (htops : b.thenOps = some tops) (heops : b.elseOps = some eops) :
-    commitOutcome (GF := GF) γ lo b resp err ⊢ txnCommitResult [] lo (b.model tops eops) resp err := by
+    commitOutcome (GF := GF) γ lo b I Q resp err ⊢
+      txnCommitResultWith [] lo (b.model tops eops) Q resp err := by
   unfold commitOutcome evalResult
-  iintro (⟨-, %st, %ok, %hdr, %rsl, %ps, -, %h, -⟩ | ⟨%ts, %es, %h, Hres⟩)
+  iintro (⟨-, ⟨%st, %ok, %hdr, %rsl, %ps, -, %h, -⟩, -⟩ | ⟨%ts, %es, %h, Hres⟩)
   · obtain ⟨hc, -, hop, -⟩ := h
     cases ok with
     | true => exact absurd hop (ht.not_eval st)
@@ -149,22 +151,23 @@ the original user operations. This holds even if other clients acquire keys. -/
 theorem txnLeasing.wp_Commit_uncached [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64)
+    (I : IProp GF) (Q : w64 → List EtcdKv → IProp GF)
     (ht : needsServer b.thenOs) (he : b.cmps = [] ∨ needsServer b.elseOs)
     {tops eops : List TxnOp} (htops : b.thenOps = some tops) (heops : b.elseOps = some eops) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗
       ownTxnLeasing txn lkv γ pfx ctx cs b ∗ threadTok ∗ context.isCancelCtxCtx ctx cs ∗
-      etcdReached lo ∗ ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx ∧
-        b.admitted γ.adm⌝ }}
+      etcdReached lo ∗ commitRight lkv pfx b I Q ∗ ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx ∧
+        b.putsOk⌝ }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"Commit")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-      threadTok ∗ txnCommitResult [] lo (b.model tops eops) resp err }} := by
+      threadTok ∗ txnCommitResultWith [] lo (b.model tops eops) Q resp err }} := by
   iintro %Φ H HΦ
-  iapply txnLeasing.wp_Commit txn lkv γ pfx ctx cs b lo $$ H
+  iapply txnLeasing.wp_Commit txn lkv γ pfx ctx cs b lo I Q $$ H
   inext
   iintro %resp %err ⟨Htok, Hres⟩
   iapply HΦ
   iframe
-  iapply commitOutcome_uncached γ lo b resp err ht he htops heops $$ Hres
+  iapply commitOutcome_uncached γ lo b I Q resp err ht he htops heops $$ Hres
 
 end proof
 
