@@ -13,7 +13,8 @@ kind, their callees' proofs linked:
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
   authd interim contracts, the `Lease_*On_dist` ones among them), authAdmin `wp_RunAuthAdmin` (#101 item 6,
   `RunAuthAdminLinked`: `RunAuthAdmin` over the admin calls' `.specO`), Maintenance
-  `wp_RunMaint` at the shared member addresses, and health `wp_RunHealth` (#102 item 9, `HealthLinked`).
+  `wp_RunMaint` at the shared member addresses, and health `wp_RunHealth` (#102 item 9, `HealthLinked`), and leasing `wp_RunLeasing`
+  (#102 item 14, `RunLeasingLinked`).
   Locks uses `wp_RunLocks` with cleanup via the revocable service table.
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
@@ -26,6 +27,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.HealthLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeasingLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusServe
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
@@ -121,7 +123,9 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           · iapply (statusRpcs_of_addr ep Γ none mid H fl ha) $$ Ha
           · iapply (moveLeaderService_of_addr _ Γ none mid H fl ha) $$ Ha)
         -- health (#102 item 9): `HealthLinked`
-        wp_RunHealth))
+        wp_RunHealth
+        -- leasing (#102 item 14): `RunLeasingLinked`
+        wp_RunLeasing))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=

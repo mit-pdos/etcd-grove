@@ -342,7 +342,7 @@ theorem leasingRound.wp_proof
   · iframe Htok Hopen Ht
     iframe #
     ipureintro
-    exact ⟨⟨concurrency.keyOp_not_panics, by simp [op_simps],
+    exact ⟨⟨concurrency.keyOp_not_panics, by simp [op_simps], opGet_served key,
       by simp [OpShape, op_simps, opKeyMax]; omega⟩, fun _ => by simp [lwOnly, op_simps]⟩
   iapply fupd_wp
   imod lwOwns_get γ ℓ γ1 key n1 F v' ret err hpfx hW hk hin1 hn hF $$ [Hh Ht Hout] with ⟨%n2, Hh, Hown, Hres⟩

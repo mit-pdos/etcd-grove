@@ -110,7 +110,7 @@ theorem RunLeasing.wp_proof
     (wp_ended : ended.spec (GF := GF) (hG := hG))
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG))
     (hNewKV : ∀ [EtcdModel GF], NewKV.spec (GF := GF) (hG := hG))
-    (hTTL : concurrency.WithTTL.spec (GF := GF) (hG := hG))
+    (hTTL : ∀ [EtcdModel GF], concurrency.WithTTL.spec (GF := GF) (hG := hG))
     (hRound : leasingRound.spec (GF := GF) (hG := hG))
     (wp_Itoa : EtcdGrove.strconv.Itoa.spec (GF := GF) (hG := hG))
     (wp_Add : sync.WaitGroup.Add.spec (GF := GF) (hG := hG))

@@ -306,17 +306,15 @@ theorem lwOwns_get (γ : KMNames) (ℓ : LeaseLedger) (γo : LeasingNames) (k : 
     ipureintro; exact ⟨hn, hF⟩
   icases Hout with (Hg | ⟨%Herr, Hg⟩ | ⟨%Herr, Hg⟩ | %Herr)
   · -- the client's own get
-    iunfold kvGetResult at Hg
-    icases Hg with (%Herr | ⟨%Herr, %r, %m, #Hrr, -, #Hrd, -, %Hb, Hkvs⟩)
+    iunfold kvGetAnswer at Hg
+    icases Hg with (%Herr | ⟨%Herr, %r, #Hrr, #Hrd, -, %Hb, Hkvs⟩)
     · imodintro
       iexists n
       iframe Hh Hown
       ileft; ipureintro; exact Herr
-    have hip : (opGetModel k []).isPrefixGet [] = false := concurrency.keyOp_isPrefixGet [] k
     have hkr : (opGetModel k []).base.rev = W64 0 ∧
         KeyRangeUnder [] (opGetModel k []).key (opGetModel k []).base.rangeEnd :=
       ⟨by simp [op_simps], fun _ _ => List.nil_prefix⟩
-    simp only [hip, Bool.false_eq_true, ↓reduceIte]
     iunfold getRespRange at Hkvs
     simp only [hkr, _root_.and_self, ↓reduceIte]
     icases Hkvs with ⟨%s, %sl, %ps, %kvs, #Hs, %Hwf, #Hkf, #Hsl, #Hps, %Hok⟩
