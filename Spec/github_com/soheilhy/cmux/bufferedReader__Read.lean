@@ -31,7 +31,7 @@ abbrev cmux.bufferedReader.Read.spec : Prop :=
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
         p ↦* (ys ++ xs.drop ys.length) ∗ cmux.sniffRd b Rd sn (R ++ ys) ∗
-        (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ netErrOk err) }}
+        (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ connErrOk err) }}
 
 end spec
 

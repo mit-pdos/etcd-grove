@@ -47,7 +47,8 @@ Connection:
   `Read` (http's `abortPendingRead`, grpc's drain).
 * `LocalAddr()`, `RemoteAddr()`, their `String()`, `Network()`: `netAddrOk`; always the same value.
 * A read's error: `err == io.EOF` (`io.ptrTyped`), `err.(net.Error)` and `Timeout()`, `err.(*net.OpError)` and its
-  field `Op`: `netErrOk`.
+  field `Op`: `netErrOk`. http gives a handler the error of a read of the body and of a write as it is, and the handler may
+  ask `errors.Is`/`errors.As` of it: `connErrOk`.
 * Optional methods, by type assertion (`connOptOk`): `closeWriter` (`CloseWrite() error`, http): absent, or it
   returns and may be called at any time; `io.ReaderFrom` (http's `response.ReadFrom`), `io.WriterTo` (`io.Copy`),
   `syscall.Conn` (grpc's socket options): absent, or the `*net.TCPConn`'s own, promoted (they have no model here,
@@ -109,6 +110,31 @@ def netErrOrNil (e : GoInterface) : IProp GF := iprop(⌜e = interface.nil⌝ �
 instance netErrOrNil_persistent (e : GoInterface) : Persistent (netErrOrNil (GF := GF) e) := by
   unfold netErrOrNil; infer_instance
 
+/-- **The errors `e` wraps can be walked** (`errors.Is`, `errors.As`): `e` wraps nothing (its type has none of `Unwrap`,
+`Is` and `As`), or it is an `*net.OpError` holding one of net's own errors (`net.opErrOk`). -/
+def netErrTree (e : GoInterface) : IProp GF :=
+  iprop((∃ ii : GoInterfaceOk, ⌜e = GoInterface.ok ii ∧ methodSet ii.ty !! go!"Unwrap" = none ∧
+      methodSet ii.ty !! go!"Is" = none ∧ methodSet ii.ty !! go!"As" = none⌝) ∨
+    ∃ (pe : Loc) (v : net.OpError), ⌜e = interface.mkOk (go.GoType.PointerType net.OpError.ty) #pe⌝ ∗ pe ↦□ v ∗
+      net.opErrOk v)
+
+instance netErrTree_persistent (e : GoInterface) : Persistent (netErrTree (GF := GF) e) := by
+  unfold netErrTree; infer_instance
+
+/-- **`e` is an error of a connection's `Read`, `Write` or deadline method**: `netErrOk`, and what it wraps can be walked.
+net/http gives a handler such an error as it is (`(*body).Read`, `(*response).Write`), and a handler may ask `errors.Is` or
+`errors.As` of it, which call the `Unwrap`, `Is` and `As` methods of the errors it wraps. -/
+def connErrOk (e : GoInterface) : IProp GF := iprop(netErrOk e ∗ netErrTree e)
+
+instance connErrOk_persistent (e : GoInterface) : Persistent (connErrOk (GF := GF) e) := by
+  unfold connErrOk; infer_instance
+
+/-- `nil`, or an error of a connection (`connErrOk`). -/
+def connErrOrNil (e : GoInterface) : IProp GF := iprop(⌜e = interface.nil⌝ ∨ connErrOk e)
+
+instance connErrOrNil_persistent (e : GoInterface) : Persistent (connErrOrNil (GF := GF) e) := by
+  unfold connErrOrNil; infer_instance
+
 /-- **`x` is an address** (a `net.Addr`, not `nil`): `String()` and `Network()` return, needing nothing, and `fmt`
 formats it by its `String()` (it is no `error`, `Formatter`, and so on). -/
 def netAddrOk (x : GoInterface) : IProp GF :=
@@ -130,7 +156,7 @@ def connReadOk (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) : IProp GF :=
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
           p ↦* (ys ++ xs.drop ys.length) ∗ Rd (R ++ ys) ∗
-          (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ netErrOk err) }})
+          (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ connErrOk err) }})
 
 instance connReadOk_persistent (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) :
     Persistent (connReadOk ii Rd) := by
@@ -145,7 +171,7 @@ def connWriteOk (ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) : IProp GF :=
       (App (Val #(methods ii.ty go!"Write" ii.v)) (Val #p))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         ∃ w : List w8, sendTok (Gg := hG.goose_globalGS) cn true Q (W ++ w) ∗ p ↦*{dq} xs ∗
-          ⌜w <+: xs ∧ n = W64 w.length ∧ (err = interface.nil → w = xs)⌝ ∗ netErrOrNil err }})
+          ⌜w <+: xs ∧ n = W64 w.length ∧ (err = interface.nil → w = xs)⌝ ∗ connErrOrNil err }})
 
 instance connWriteOk_persistent (ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) :
     Persistent (connWriteOk ii cn Q) := by
@@ -163,7 +189,7 @@ instance errMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) (R : IProp G
 /-- The method `m(t time.Time) error` of `ii` (a deadline's) returns `nil` or an error, needing nothing. -/
 def deadlineMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
   iprop(□ ∀ tm : time.Time, {{ (True : IProp GF) }} (App (Val #(methods ii.ty m ii.v)) (Val #tm))
-    {{ (err : GoInterface), RET #err; netErrOrNil err }})
+    {{ (err : GoInterface), RET #err; connErrOrNil err }})
 
 instance deadlineMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) :
     Persistent (deadlineMethodOk (GF := GF) ii m) := by
@@ -417,6 +443,11 @@ theorem lisServe_mono (l : GoInterface) (C C' : GoInterface → IProp GF) :
     iframe HA
     iright; iexact He
 
+theorem connErrOk_netErrOk (e : GoInterface) : connErrOk (GF := GF) e ⊢ netErrOk e := by
+  unfold connErrOk
+  iintro ⟨#H, -⟩
+  iexact H
+
 /-- `Read` by the generic contract of an `io.Reader` (`bufio.NewReader`, `io.LimitedReader`). -/
 theorem connReadOk_readerOk (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) :
     connReadOk ii Rd ⊢ io.readerOk ii (fun _ m => 0 < m) Rd (fun _ e => netErrOk e) := by
@@ -434,7 +465,8 @@ theorem connReadOk_readerOk (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) :
   · isplit
     · ileft; ipureintro; exact he.1
     · ipureintro; rw [he.1]; exact io.ptrTyped_nil
-  · isplit
+  · ihave #He := connErrOk_netErrOk _ $$ He
+    isplit
     · iright; imodintro; iexact He
     · iapply netErrOk_ptrTyped $$ He
 

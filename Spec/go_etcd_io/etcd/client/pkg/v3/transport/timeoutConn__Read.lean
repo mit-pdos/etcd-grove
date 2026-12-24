@@ -31,7 +31,7 @@ abbrev transport.timeoutConn.Read.spec : Prop :=
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
         p ↦* (ys ++ xs.drop ys.length) ∗ Rd (R ++ ys) ∗
-        (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ netErrOk err) }}
+        (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ connErrOk err) }}
 
 end spec
 

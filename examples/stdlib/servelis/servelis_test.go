@@ -1,11 +1,14 @@
-// Package servelis: what `(*grpc.Server).Serve` asks of the listener and the connections it is given beyond the methods
-// of net.Listener and net.Conn. A type with a panicking (or nil-returning) method of the right name makes the real
-// server panic, so the contract of a served listener (Proof/net/ListenerOk.lean, lisSharedOk and connOptOk) excludes
-// these methods unless they are the TCP listener's or connection's own.
+// Package servelis: what `(*grpc.Server).Serve` and `(*http.Server).Serve` ask of the listener and the connections they
+// are given beyond the methods of net.Listener and net.Conn. A type with a panicking (or nil-returning) method of the
+// right name makes the real server, or a handler, panic, so the contract of a served listener
+// (Proof/net/ListenerOk.lean: lisSharedOk, connOptOk, netErrTree) excludes it.
 package servelis
 
 import (
+	"errors"
+	"io"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"strings"
@@ -71,5 +74,60 @@ func TestConnReadOnReady(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "panic: ReadOnReady") {
 		t.Fatalf("the server did not panic: %v\n%s", err, out)
+	}
+}
+
+// net/http gives a handler the error of the connection's Read as it is, so errors.Is of a body's error calls that error's
+// Unwrap.
+type badErr struct{}
+
+func (badErr) Error() string { return "bad" }
+func (badErr) Unwrap() error { panic("Unwrap") }
+
+type badErrConn struct{ net.Conn }
+
+func (c badErrConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if err != nil {
+		return n, badErr{}
+	}
+	return n, nil
+}
+
+type badErrLis struct{ net.Listener }
+
+func (l badErrLis) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return badErrConn{c}, nil
+}
+
+func TestBodyErrorUnwrap(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	res := make(chan any, 1)
+	go http.Serve(badErrLis{l}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() { res <- recover() }()
+		_, err := io.ReadAll(r.Body)
+		errors.Is(err, http.ErrHandlerTimeout)
+	}))
+	c, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write([]byte("POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\nabc"))
+	c.Close()
+	select {
+	case p := <-res:
+		if p != "Unwrap" {
+			t.Fatalf("the handler did not panic in Unwrap: %v", p)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no handler ran")
 	}
 }

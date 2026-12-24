@@ -143,6 +143,7 @@ theorem cmux.hasHTTP2Preface.wp_proof :
         ipureintro
         exact ⟨fun h => (Bool.false_ne_true h).elim, fun h => absurd (hfull h) hne⟩
   · subst hy
+    ihave #He := connErrOk_netErrOk _ $$ He
     iunfold netErrOk at He
     icases He with ⟨%ei, %h, -⟩
     obtain ⟨rfl, -⟩ := h

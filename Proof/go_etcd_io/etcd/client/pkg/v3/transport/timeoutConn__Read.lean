@@ -38,7 +38,7 @@ theorem transport.timeoutConn.Read.wp_proof
     iapply HD $$ %tm' []
     · itrivial
     iintro !> %e #He
-    iunfold netErrOrNil at He
+    iunfold connErrOrNil at He
     icases He with (%h | #He)
     · subst h
       wp_auto
@@ -49,7 +49,8 @@ theorem transport.timeoutConn.Read.wp_proof
       iintro !> %n %err H
       wp_auto
       iapply HΦ $$ H
-    · ihave %hne := netErrOk_ne_nil _ $$ He
+    · ihave #He' := connErrOk_netErrOk _ $$ He
+      ihave %hne := netErrOk_ne_nil _ $$ He'
       obtain ⟨ei, rfl⟩ : ∃ ei, e = GoInterface.ok ei := by
         cases e with
         | nil => exact absurd rfl hne

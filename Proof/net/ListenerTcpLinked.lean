@@ -179,6 +179,33 @@ theorem resErr_netErrOrNil (res : Option NetErr) (op : GoString) (src addr : GoI
   | none => ileft; iunfold net.resErr at HE; iexact HE
   | some k => iright; iapply resErr_netErrOk k op src addr ed nm err hed $$ [$Hsys $HE]
 
+/-- A failure's `*OpError` meets `connErrOk`. -/
+theorem resErr_connErrOk (k : NetErr) (op : GoString) (src addr : GoInterface) (ed : Option GoInterface)
+    (nm : GoString → Prop) (err : GoInterface) (hed : net.edTyped ed) :
+    syscall.errnoOk (GF := GF) ∗ net.resErr (some k) op src addr ed nm err ⊢ connErrOk (GF := GF) err := by
+  iintro ⟨#Hsys, #HE⟩
+  unfold connErrOk
+  isplit
+  · iapply resErr_netErrOk k op src addr ed nm err hed $$ [$Hsys $HE]
+  iunfold net.resErr at HE
+  icases HE with ⟨%e, #Hop, #Hk, -, #Hsrc, #Haddr⟩
+  ihave #Hown := net.kindErr_netOwnErr _ _ _ _ hed $$ Hk
+  icases net.opErr_opErrOk _ _ _ _ _ $$ [$Hop $Hown $Hsrc $Haddr] with ⟨%pe, %v, %Herr, #Hpe, #Hok⟩
+  unfold netErrTree
+  iright
+  iexists pe, v
+  iframe Hpe Hok
+  ipureintro; exact Herr
+
+theorem resErr_connErrOrNil (res : Option NetErr) (op : GoString) (src addr : GoInterface) (ed : Option GoInterface)
+    (nm : GoString → Prop) (err : GoInterface) (hed : net.edTyped ed) :
+    syscall.errnoOk (GF := GF) ∗ net.resErr res op src addr ed nm err ⊢ connErrOrNil (GF := GF) err := by
+  iintro ⟨#Hsys, #HE⟩
+  unfold connErrOrNil
+  cases res with
+  | none => ileft; iunfold net.resErr at HE; iexact HE
+  | some k => iright; iapply resErr_connErrOk k op src addr ed nm err hed $$ [$Hsys $HE]
+
 /-- `io.EOF` meets `netErrOk`. -/
 theorem eof_netErrOk (eof : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.io ∗ globalAddr io.EOF ↦□ eof ⊢ netErrOk (GF := GF) eof := by
@@ -243,6 +270,27 @@ theorem netAddr_netAddrOk (x : GoInterface) : net.netAddr (GF := GF) x ⊢ netAd
     · itrivial
     iintro !> -
     iapply HΦ
+
+/-- `io.EOF` meets `connErrOk`. -/
+theorem eof_connErrOk (eof : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.io ∗ globalAddr io.EOF ↦□ eof ⊢ connErrOk (GF := GF) eof := by
+  iintro ⟨#Hio, #He⟩
+  unfold connErrOk
+  isplit
+  · iapply eof_netErrOk $$ [$Hio $He]
+  ihave #Hv := io.eof_of_init $$ Hio
+  iunfold errors.newVar at Hv
+  icases Hv with ⟨%x, #Hx, -, -⟩
+  icombine He Hx gives %Heq
+  subst Heq
+  unfold netErrTree
+  ileft
+  iexists ⟨go.GoType.PointerType errors.errorString.ty, #x⟩
+  ipureintro
+  refine ⟨rfl, ?_, ?_, ?_⟩
+  · method_set (go.GoType.PointerType errors.errorString.ty) go!"Unwrap"
+  · method_set (go.GoType.PointerType errors.errorString.ty) go!"Is"
+  · method_set (go.GoType.PointerType errors.errorString.ty) go!"As"
 
 /-- **A `*net.TCPConn` that is the acceptor's end of `cn` has the methods of a connection**, its reader's state
 `recvTokL`. -/
@@ -329,7 +377,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
       iright
       isplitr
       · ipureintro; trivial
-      iapply eof_netErrOk $$ [$Hio $Heof]
+      iapply eof_connErrOk $$ [$Hio $Heof]
     | err e =>
       obtain ⟨rfl, rfl⟩ := Hout
       simp only [net.ReadErr]
@@ -343,7 +391,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
       iright
       isplitr
       · ipureintro; trivial
-      iapply resErr_netErrOk _ _ _ _ _ _ _ hed $$ [$Hsys $HE]
+      iapply resErr_connErrOk _ _ _ _ _ _ _ hed $$ [$Hsys $HE]
   isplitr
   · -- what was read
     unfold connReadLaw
@@ -377,7 +425,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
       rcases res with _ | k
       · exact hnone rfl
       · exact absurd h (net.netErr_ne_nil (Hne.2 (by simp)))
-    iapply resErr_netErrOrNil _ _ _ _ _ _ _ hed $$ [$Hsys $HE]
+    iapply resErr_connErrOrNil _ _ _ _ _ _ _ hed $$ [$Hsys $HE]
   isplitr
   · -- Close
     unfold errMethodOk
@@ -403,7 +451,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
       iapply deadline_shared_au $$ Hrdl
     iintro !> %err ⟨%res, -, #HE⟩
     iapply HΦ
-    iapply resErr_netErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+    iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
   isplitr
   · unfold deadlineMethodOk
     iintro !> %tm !> %Φ - HΦ
@@ -412,7 +460,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
       iapply deadline_shared_au $$ Hrdl
     iintro !> %err ⟨%res, -, #HE⟩
     iapply HΦ
-    iapply resErr_netErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+    iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
   isplitr
   · unfold deadlineMethodOk
     iintro !> %tm !> %Φ - HΦ
@@ -421,7 +469,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
       iapply deadline_shared_au $$ Hrdl
     iintro !> %err ⟨%res, -, #HE⟩
     iapply HΦ
-    iapply resErr_netErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+    iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
   isplitr
   · unfold addrMethodOk
     iexists la
