@@ -436,10 +436,29 @@ def keyGuarded (pfx k : GoString) (v : Option LeaseVal) (s : List EtcdKv) : Prop
     ∃ w, v = some w ∧ sint.Z lv.createRev ≤ sint.Z w.rev
 
 
-/-- The comparison the guards make, `CreateRevision(pfx ++ k) < Rev(k) + 1`, read back. -/
-theorem keyGuarded_of_cmp {pfx k : GoString} {st : LeaseCacheSt} {v : Option LeaseVal}
-    {s : List EtcdKv} (hk : KeyOk st k v)
-    (h : cmpHolds s (compareM (cmpKeyM .create (pfx ++ k)) .lt (.num (st.revOf k + W64 1))) = true) :
+/-- **The revision `g` of a guard `CreateRevision(pfx ++ k) < g`**, for a writer whose entry for `k` is
+`v`: at most `1` with no entry (it holds only if there is no lease record), and at most one more than
+the entry's revision. -/
+def guardRev (v : Option LeaseVal) (g : w64) : Prop :=
+  sint.Z g ≤ 1 ∨ ∃ w, v = some w ∧ sint.Z g ≤ sint.Z w.rev + 1
+
+/-- The guard on a key with no entry (such a write needs no right to change a leased key). -/
+theorem guardRev_none {g : w64} (h : guardRev none g) : sint.Z g ≤ 1 := by
+  rcases h with h | ⟨w, hw, -⟩
+  · exact h
+  · cases hw
+
+/-- The guards' revision, `Rev(k) + 1`, with `k`'s token. -/
+theorem KeyOk.guardRev {st : LeaseCacheSt} {k : GoString} {v : Option LeaseVal}
+    (h : KeyOk st k v) : guardRev v (st.revOf k + W64 1) := by
+  rcases h.revOf with h0 | ⟨w, hw, hr⟩
+  · left; rw [h0]; decide
+  · right; exact ⟨w, hw, by rw [hr]; word⟩
+
+/-- A guard that held, read back. -/
+theorem keyGuarded_of_guard {pfx k : GoString} {v : Option LeaseVal} {g : w64} {s : List EtcdKv}
+    (hg : guardRev v g)
+    (h : cmpHolds s (compareM (cmpKeyM .create (pfx ++ k)) .lt (.num g)) = true) :
     keyGuarded pfx k v s := by
   intro lv hlv
   have hmem := List.mem_of_find?_eq_some hlv
@@ -448,16 +467,21 @@ theorem keyGuarded_of_cmp {pfx k : GoString} {st : LeaseCacheSt} {v : Option Lea
   have hsel : lv ∈ s.filter (fun v => inRange (pfx ++ k) [] v.key) := by
     refine List.mem_filter.2 ⟨hmem, ?_⟩
     simp [inRange, hkey]
-  have hc : sint.Z lv.createRev < sint.Z (st.revOf k + W64 1) := by
+  have hc : sint.Z lv.createRev < sint.Z g := by
     have hne : s.filter (fun v => inRange (pfx ++ k) [] v.key) ≠ [] := List.ne_nil_of_mem hsel
     simp only [cmpHolds, compareM, cmpKeyM, hne, ↓reduceIte] at h
     have := List.all_eq_true.1 h lv hsel
     simp only [cmpKv, CmpOp.holds, int64Cmp, cmpSign] at this
     grind
-  have hle : sint.Z lv.createRev ≤ sint.Z (st.revOf k) := by word
-  rcases hk.revOf with h0 | ⟨w, hw, hr⟩
-  · left; rw [h0] at hle; simpa using hle
-  · right; exact ⟨w, hw, by rw [← hr]; exact hle⟩
+  rcases hg with hg | ⟨w, hw, hg⟩
+  · left; omega
+  · right; exact ⟨w, hw, by omega⟩
+
+/-- The comparison the guards make, `CreateRevision(pfx ++ k) < Rev(k) + 1`, read back. -/
+theorem keyGuarded_of_cmp {pfx k : GoString} {st : LeaseCacheSt} {v : Option LeaseVal}
+    {s : List EtcdKv} (hk : KeyOk st k v)
+    (h : cmpHolds s (compareM (cmpKeyM .create (pfx ++ k)) .lt (.num (st.revOf k + W64 1))) = true) :
+    keyGuarded pfx k v s := keyGuarded_of_guard hk.guardRev h
 
 theorem opTouches_put {k : GoString} {o : OpFull} (h : o.t = W64 2) : opTouches k o ↔ o.key = k := by
   unfold opTouches

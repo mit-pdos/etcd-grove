@@ -92,6 +92,7 @@ theorem leasingKV.delete.wp_proof
       simp only [List.length_nil] at h1
       omega
     ihave #Hs1 := lkvSends_mono lkv
+      (T := deleteWrites pfx o (tokGuard γ K F))
       (T' := fun t => ∃ m, t = drpcTxn pfx o.key o.base.rangeEnd m)
       (fun t h => Or.inr ⟨Hene, h⟩) $$ Hsend
     wp_apply (hDR lkv γ pfx ctx cs opv o lo K F) $$ [$Hlt $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Hop $Hlo $Hs1 $Ht]
@@ -112,7 +113,8 @@ theorem leasingKV.delete.wp_proof
     rw [h0] at Hif
     exact List.length_eq_zero_iff.1 (by omega)
   have HKk : o.key ∈ γ.keys → K o.key = true := fun h => HK _ h (by simp [inRange, Hend])
-  ihave #Hsw := lkvSends_mono lkv (T' := keyWrites pfx o.key (.delete o) (tokGuard γ K F))
+  ihave #Hsw := lkvSends_mono lkv (T := deleteWrites pfx o (tokGuard γ K F))
+      (T' := keyWrites pfx o.key (.delete o) (tokGuard γ K F))
     (fun t h => Or.inl ⟨Hend, h⟩) $$ Hsend
   wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
   wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -

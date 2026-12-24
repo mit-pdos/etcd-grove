@@ -211,8 +211,6 @@ theorem NewKV.wp_proof
   iexists «$r0_ptr», γ
   isplitr
   · ipureintro; rfl
-  isplitr
-  · ipureintro; exact hadm
   iframe Hlkv
   isplitr
   · unfold lkvCommits

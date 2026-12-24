@@ -407,6 +407,17 @@ def tokGuard (γ : LeasingNames) (K : GoString → Bool) (F : GoString → Optio
     (k : GoString) (g : w64) : Prop :=
   k ∈ γ.keys → K k = true → guardRev (F k) g
 
+/-- **The guards held: what they say of the state** (the guards of `guard`, `guardKeys`). -/
+theorem toksNamed_of {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool} {os : List OpFull}
+    {F : GoString → Option LeaseVal} {ms : List CmpModel}
+    (h : ∀ o ∈ os, leasing.guardsOp pfx (tokGuard γ K F) ms o) {s : List EtcdKv}
+    (hs : ms.all (cmpHolds s) = true) : ToksNamed γ pfx K os F s := by
+  intro k hk hK o ho hn
+  obtain ⟨ht, he, rfl⟩ := hn
+  obtain ⟨g, hg, hr⟩ := h o ho ht
+  rw [he, leasing.leaseGuard_key] at hg
+  exact keyGuarded_of_guard (hr he hk hK) (List.all_eq_true.1 hs _ hg)
+
 /-- An evicted entry's guard is one the entry allows. -/
 theorem tokGuard_set {γ : LeasingNames} {K : GoString → Bool} {F : GoString → Option LeaseVal}
     {k : GoString} {v : Option LeaseVal} {g : w64} (hv : v = F k ∨ v = none)
