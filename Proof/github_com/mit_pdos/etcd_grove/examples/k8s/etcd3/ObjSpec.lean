@@ -111,6 +111,27 @@ theorem objTyD_kind : ∃ k : Nat, go.kindOf (underlying objTyD) = some k :=
 theorem objTyD_notLayoutModelled : go.layoutModelled objTyD = false := by
   unfold objTyD github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty; decide
 
+/-- `Obj` is a defined type without type arguments. -/
+theorem objTyD_identByName : go.identByName objTyD = true := by
+  unfold objTyD github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty; rfl
+
+/-- `isDirectIface(Obj)` has an answer: false, the last field of `Obj` is a `bool`. -/
+theorem objTyD_directIface : ∃ n b, _root_.Perennial.reflect.directIfaceN n objTyD = some b := by
+  haveI : go.NotLayoutModelled objTyD := ⟨objTyD_notLayoutModelled⟩
+  haveI : objTyD ↓u go.StructType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.fields :=
+    ⟨go.is_underlying (t := objTyD)⟩
+  refine ⟨2, false, _root_.Perennial.reflect.directIfaceN_struct_last (u := go.bool) (k := 1)
+    (f := go.FieldDecl go!"Annotated" go.bool) 0 ?_ ?_ ?_ ?_ ?_ (by decide) (by decide) (by decide)⟩
+  · unfold github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.fields
+    simp only [github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.fieldsUnsealed, List.length_cons, List.length_nil]
+    omega
+  · unfold github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.fields; rfl
+  · show underlying go.bool = go.bool
+    exact go.is_underlying
+  · show go.layoutModelled go.bool = false
+    unfold go.bool; decide
+  · simp [go.kindOf, go.bool]
+
 theorem objAtD_new (p : Loc) :
     reflectM.reflNew (GF := GF) objTyD p ⊢
       |==> objAtD (interface.mkOk (go.GoType.PointerType objTyD) #p) dzero [] := by
