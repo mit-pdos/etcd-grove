@@ -63,7 +63,7 @@ theorem txnLeasing.guardRanges.wp_proof
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG)) :
     txnLeasing.guardRanges.spec (GF := GF) (hG := hG) := by
   intro txn lkv γ pfx ctx cs dq sl os
-  wp_start as ⟨Hlt, Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hops, %Hos⟩
+  wp_start as ⟨Hlt, Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hops, %Hos⟩
   ihave #HLKV' := HLKV
   iunfold isLeasingKV at HLKV'
   icases HLKV' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, -, #Hkvf, #Hpfxf, -, -, -,
@@ -157,7 +157,7 @@ theorem txnLeasing.guardRanges.wp_proof
         wp_apply wp_bytes_to_string esl2 o.base.rangeEnd DFrac.discard $$ [$He2] as -
         (try wp_auto)
         have Hob := Hos o (List.mem_of_getElem? Hoi)
-        wp_apply (hRR lkv γ pfx ctx cs o.key o.base.rangeEnd) $$ [$Hlt $HLKV $Hrd $Hsr $Hctx $HctxC $Hcc]
+        wp_apply (hRR lkv γ pfx ctx cs o.key o.base.rangeEnd) $$ [$Hlt $HLKV $Hrd $Hsr $Hctx $HctxC]
           as %maxRev %err ⟨Hlt, Hrd⟩
         · (try iframe Hlt)
           ipureintro; exact Hob

@@ -46207,3 +46207,17 @@ theorems beside the new: their premise is met by nobody.
 **What is left.** The proof that the deployed client's `Commit` takes `ledgerRight`: `ledgerRight_write_au` is the write's
 update and `leaseHeld_of` (with `commit_rev_wrote`) what comes back; it needs `Commit` for nested transactions and a reply
 the caller owns ("Leasing: the KV premise by transaction shape, and a right to send").
+
+## Leasing takes any context (2026-12-24 · #102 item 14, branch `zp3-leasectx/2026-12-24`)
+
+**Problem.** Every leasing spec that may reach `waitRescind` asked for `context.isCancelCtxCtx ctx cs`: the context is a
+`*cancelCtx` made by `WithCancel`. A `context.WithTimeout`'s is a `*timerCtx`, so no caller with a request timeout, the usual
+one, could use `Put`, `Delete`, `Do` or `Commit`. The premise dates from when Perennial's `WithCancel` had only that triple.
+
+**Now** they ask for `context.isContext` alone. The one use, `waitRescind`'s `WithCancel(ctx)`, is by Perennial's proved
+`wp_WithCancel_ctx`, for any `isContext` parent: a `*timerCtx` is one (`isContext_timerCtx_of`), and a parent already done
+cancels the child at once (`propagateCancel`). `NewKV` drops it of the client's own context the same way. Every premise is
+weaker, so the callers stay.
+
+**Kept.** The session options' context (`isLeasingClient`): `concurrency.NewSession.spec` asks it. That spec,
+`Election.Observe`'s and `lockerMutex.Lock`'s could drop it the same way.

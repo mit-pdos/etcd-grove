@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 /-- **`NewKV(cl, pfx, opts...)`**, for a client of etcd (`isLeasingEtcdClient`: its `KV`'s gets
 and `Do`s over the whole keyspace, its transactions with the right `R` to each, which anyone has to
 those leasing sends of its own (`leasingOwn`; a user's write takes its right from the call), its watcher and leases, a session client whose
-session options `opts` give a cancelable context; its own context cancelable), a non-empty prefix,
+session options `opts` give a cancelable context), a non-empty prefix,
 and at most `2^29` live threads (`ThreadBoundLe GF (2 ^ 29)`: the pool of the cache's reader slots
 needs one for each, `notes/bounds-plan.md`, B2): the `KV` interface value of a leasing KV (`isLeasingKV`, its pool
 holding the reader slots), the close function (`lkv.Close`, `leasingCloseFn`), and `waitSession`'s error

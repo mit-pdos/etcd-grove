@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 /-- **`lkv.Put(ctx, key, val, opts...)`**: `put` of `OpPut(key, val, opts...)` (`o := opPutModel key
-val gs`, a put a transaction can run: `top`). The context must be cancelable; the thread's token is kept (a reader slot
+val gs`, a put a transaction can run: `top`). The thread's token is kept (a reader slot
 borrowed with it from the leasing KV's pool and given back). The operation's key
 and range end are at most `2 ^ 27` bytes and its value `2 ^ 28` (`OpShape`: leasing's own requests
 carry it with the prefixed key; "Leasing's sizes"). The caller has the
@@ -35,7 +35,7 @@ abbrev leasingKV.Put.spec : Prop :=
     (cs : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (top : TxnOp) (lo : w64) (K : GoString → Bool)
     (F : GoString → Option LeaseVal),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ threadTok ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ threadTok ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       optsAt sl gs ∗ etcdReached lo ∗
       lkvSends lkv (keyWrites pfx (opPutModel key val gs).key top (tokGuard γ K F)) ∗ leasingToks γ K F ∗
       ⌜(opPutModel key val gs).key ∈ γ.keys → K (opPutModel key val gs).key = true⌝ ∗

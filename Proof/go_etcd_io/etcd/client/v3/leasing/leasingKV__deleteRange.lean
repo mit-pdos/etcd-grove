@@ -41,7 +41,7 @@ theorem leasingKV.deleteRange.wp_proof
     (hCA : closeAll.spec (GF := GF) (hG := hG)) :
     leasingKV.deleteRange.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs opv o lo K F
-  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hsh⟩, #Hsend, Ht, %HK⟩
+  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hsr, #Hctx, #HctxC, #Hop, #Hlo, %Hsh⟩, #Hsend, Ht, %HK⟩
   obtain ⟨Hene, Hsk, Hse, -⟩ := Hsh
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
@@ -86,7 +86,7 @@ theorem leasingKV.deleteRange.wp_proof
   (try wp_auto)
   simp only [goose_wp_simp_extra, ↓reduceIte]
   (try wp_auto)
-  wp_apply (hRR lkv γ pfx ctx cs o.key o.base.rangeEnd) $$ [$Hlt $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc]
+  wp_apply (hRR lkv γ pfx ctx cs o.key o.base.rangeEnd) $$ [$Hlt $Hlkv $Hrd $Hsr $Hctx $HctxC]
     as %maxRev %err1 ⟨Hlt, Hrd⟩
   · ipureintro; exact ⟨Hsk, Hse⟩
   (try wp_auto)

@@ -67,7 +67,7 @@ theorem leasingKV.Do.wp_proof
     (hTOR : EtcdGrove.TxnResponse.OpResponse.spec (GF := GF) (hG := hG)) :
     leasingKV.Do.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs opv o lo q K F I Q
-  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, Hopen, Htok, %Hshp, Hput, Hdel, Htxn, HT, %HK⟩
+  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hop, #Hlo, Hopen, Htok, %Hshp, Hput, Hdel, Htxn, HT, %HK⟩
   wp_auto
   ipersist lkv
   ipersist op
@@ -107,7 +107,7 @@ theorem leasingKV.Do.wp_proof
     ihave Hput := Hput $$ []
     · ipureintro; exact h2
     icases Hput with ⟨%top, %htop, #Hsend⟩
-    wp_apply hput lkv γ pfx ctx cs opv o top lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hsend $HT]
+    wp_apply hput lkv γ pfx ctx cs opv o top lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hsend $HT]
       as %pr %err ⟨Hlt, Hrd, %F', HT, Hout⟩
     · ipureintro; exact ⟨⟨h2, htop, Hshp (fun h => absurd (h2.symm.trans h) (by decide))⟩, HK.1 (Or.inr h2)⟩
     try wp_auto
@@ -142,7 +142,7 @@ theorem leasingKV.Do.wp_proof
     wp_auto
     ihave #Hsend := Hdel $$ []
     · ipureintro; exact h3
-    wp_apply hdel lkv γ pfx ctx cs opv o lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hsend $HT]
+    wp_apply hdel lkv γ pfx ctx cs opv o lo K F $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hsend $HT]
       as %dr %err ⟨Hlt, Hrd, %F', HT, Hout⟩
     · ipureintro; exact ⟨⟨h3, Hshp (fun h => absurd (h3.symm.trans h) (by decide))⟩, HK.2 h3⟩
     try wp_auto
@@ -184,7 +184,7 @@ theorem leasingKV.Do.wp_proof
       (LTxnBuild.mk ([] ++ ms) ([] ++ tos) ([] ++ eos) true true true)
       (LTxnBuild.mk ms tos eos true true true) rfl $$ Ht
     wp_apply hCommit txn lkv γ pfx ctx cs (LTxnBuild.mk ms tos eos true true true) lo K F I Q
-      $$ [$Hpkg $Ht $Htok $Hcc $Hlo $HR $HT] as %resp %err ⟨Htok, %F', HT, Hout⟩
+      $$ [$Hpkg $Ht $Htok $Hlo $HR $HT] as %resp %err ⟨Htok, %F', HT, Hout⟩
     · ipureintro; exact ⟨⟨Hops.2.2.1, Hops.2.2.2.1, Hops.2.2.2.2.1⟩, Hops.2.2.2.2.2⟩
     try wp_auto
     wp_apply hTOR $$ [$Hcv]

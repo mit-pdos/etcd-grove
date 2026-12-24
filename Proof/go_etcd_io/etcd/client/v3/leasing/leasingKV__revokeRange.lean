@@ -31,7 +31,7 @@ theorem leasingKV.revokeRange.wp_proof
     (hRLK : leasingKV.revokeLeaseKvs.spec (GF := GF) (hG := hG)) :
     leasingKV.revokeRange.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs b e
-  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, %Hbe⟩
+  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hsr, #Hctx, #HctxC, %Hbe⟩
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hcl, #Hkv, #Hp, -, -, -, #HKV, -⟩
@@ -109,7 +109,7 @@ theorem leasingKV.revokeRange.wp_proof
   icases Hgr with ⟨%s', %gsl, %gps, %gkvs, #Hs', -, #Hgsl, #Hgps, #Hgkvs, %Hgok⟩
   ihave %Hks := etcdState_keys _ _ s' $$ Hs'
   wp_auto
-  wp_apply hRLK lkv γ pfx ctx cs gsl gps gkvs $$ [$Hlt $Hpkg $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Hgps $Hgkvs]
+  wp_apply hRLK lkv γ pfx ctx cs gsl gps gkvs $$ [$Hlt $Hpkg $Hlkv $Hrd $Hsr $Hctx $HctxC $Hgps $Hgkvs]
     as %m %err ⟨Hlt, Hrd, -⟩
   · ipureintro
     exact rangeKvsOk_keys Hgok (fun w hw =>

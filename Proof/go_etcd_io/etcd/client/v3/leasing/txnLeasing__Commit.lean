@@ -31,7 +31,7 @@ theorem txnLeasing.Commit.wp_proof (heval : txnLeasing.eval.spec (GF := GF) (hG 
     (hsrv : txnLeasing.serverTxn.spec (GF := GF) (hG := hG)) :
     txnLeasing.Commit.spec (GF := GF) (hG := hG) := by
   intro txn lkv γ pfx ctx cs b lo K F I Q
-  wp_start as ⟨Htxn, Htok, #Hcc, #Hlo, HR, %Hbnd, HT, %Hcov⟩
+  wp_start as ⟨Htxn, Htok, #Hlo, HR, %Hbnd, HT, %Hcov⟩
   icases ownTxnLeasing_lkv txn lkv γ pfx ctx cs b $$ Htxn with ⟨Htxn, #Hlkv⟩
   iapply fupd_wp
   imod lkv_borrow lkv γ pfx $$ [Hlkv Htok] with ⟨Hrd, Hloan, Hlt, Hrest⟩
@@ -46,7 +46,7 @@ theorem txnLeasing.Commit.wp_proof (heval : txnLeasing.eval.spec (GF := GF) (hG 
     cases err with
     | nil =>
       wp_auto
-      wp_apply hsrv $$ [$Hlt $Htxn $Hrd $Hcc $Hlo $HR $HT] as %resp %err
+      wp_apply hsrv $$ [$Hlt $Htxn $Hrd $Hlo $HR $HT] as %resp %err
         ⟨Hlt, Hrd, %F', HT, %tops, %eops, %Hops, Hres⟩
       · ipureintro; exact ⟨Hbnd.2, Hcov⟩
       imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok

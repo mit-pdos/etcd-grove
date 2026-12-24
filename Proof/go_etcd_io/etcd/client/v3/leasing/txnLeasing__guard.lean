@@ -32,11 +32,11 @@ theorem txnLeasing.guard.wp_proof
     (hGR : txnLeasing.guardRanges.spec (GF := GF) (hG := hG)) :
     txnLeasing.guard.spec (GF := GF) (hG := hG) := by
   intro txn lkv γ pfx ctx cs dq sl os K F
-  wp_start as ⟨Hlt, ⟨Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hops, %Hos⟩, HT⟩
+  wp_start as ⟨Hlt, ⟨Hlkvf, Hctxf, #HLKV, Hrd, #Hsr, #Hctx, #HctxC, #Hops, %Hos⟩, HT⟩
   wp_auto
   wp_apply hGK $$ [$Hlkvf $HLKV $Hrd $Hops $HT] as %c1 ⟨Hlkvf, Hrd, HT, %ms1, #Hc1, Hcap1, %Hg1, %Hn1⟩
   (try wp_auto)
-  wp_apply hGR $$ [$Hlt $Hlkvf $Hctxf $HLKV $Hrd $Hsr $Hctx $HctxC $Hcc $Hops] as %c2 %err
+  wp_apply hGR $$ [$Hlt $Hlkvf $Hctxf $HLKV $Hrd $Hsr $Hctx $HctxC $Hops] as %c2 %err
     ⟨Hlt, Hlkvf, Hctxf, Hrd, Hres⟩
   · ipureintro; exact Hos
   ihave #Hc1' := (cmpsAt_listRel _ _).1 $$ Hc1
