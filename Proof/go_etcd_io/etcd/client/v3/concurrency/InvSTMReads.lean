@@ -40,9 +40,11 @@ theorem readOp_not_panics (gs : List (OpFull → OpFull)) (h : ReadOptsOk gs) :
 theorem readOp_ok (pfx k : GoString) (gs : List (OpFull → OpFull)) (h : ReadOptsOk gs)
     (hk : pfx <+: k) : readOpOk pfx (opGetModel k gs) := by
   obtain ⟨ht, hkey, he, -⟩ := readOp_fields k gs h
-  refine ⟨ht, ?_⟩
-  rw [hkey, he]
-  exact keyRangeUnder_key pfx k hk
+  refine ⟨ht, ?_, ?_⟩
+  · rw [hkey, he]
+    exact keyRangeUnder_key pfx k hk
+  · unfold OpFull.getExact
+    rcases h with rfl | rfl | ⟨S, rfl⟩ <;> simp [op_simps] <;> decide
 
 /-- In a state with sorted keys, the key-values of `k` are its `kvAt`. -/
 theorem filter_key_kvAt (s : List EtcdKv) (hs : (s.map EtcdKv.key).Pairwise go.GoStringLt)
