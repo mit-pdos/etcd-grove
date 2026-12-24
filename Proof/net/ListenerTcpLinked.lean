@@ -19,6 +19,7 @@ public import Net.Proof.net.ConnIo
 public import Net.Proof.net.OpErrorMsg
 public import Net.Proof.net.OpError__Timeout
 public import Net.Proof.net.OpError__Temporary
+public import Net.Proof.net.TCPAddr__Network
 public import Net.Proof.net.TCPAddr__String
 public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
@@ -213,16 +214,6 @@ theorem eof_netErrOk (eof : GoInterface) :
   unfold errors.errorString.ty net.OpError.ty at h
   cases h
 
-/-- `a.Network()` on a `*TCPAddr`: `"tcp"`. -/
-theorem wp_TCPAddr_Network (p : Loc) (Φ : val → IProp GF) :
-    ▷ Φ #(go!"tcp") -∗
-    WP (App (Val #(methods (go.GoType.PointerType net.TCPAddr.ty) go!"Network" #p)) (Val #())) {{ Φ }} := by
-  iintro HΦ
-  wp_method_call
-  unfold net.TCPAddr.Network.impl
-  wp_auto
-  iapply HΦ
-
 theorem netAddr_netAddrOk (x : GoInterface) : net.netAddr (GF := GF) x ⊢ netAddrOk (GF := GF) x := by
   unfold net.netAddr netAddrOk
   iintro ⟨%p, %v, %h, -⟩
@@ -243,8 +234,9 @@ theorem netAddr_netAddrOk (x : GoInterface) : net.netAddr (GF := GF) x ⊢ netAd
     iapply HΦ
   · rw [fmt.stringMethodSpec_unfold]
     iintro !> %Φ HΦ
-    iapply wp_TCPAddr_Network
-    inext
+    iapply net.TCPAddr.Network.wp_proof p $$ []
+    · itrivial
+    iintro !> -
     iapply HΦ
 
 /-- **A `*net.TCPConn` that is the acceptor's end of `cn` has the methods of a connection**, its reader's state
