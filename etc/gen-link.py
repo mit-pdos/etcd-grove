@@ -25,6 +25,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --ordering > Proof/go_etcd_io/etcd/client/v3/ordering/Link.lean
        etc/gen-link.py --naming > Proof/go_etcd_io/etcd/client/v3/naming/Link.lean
        etc/gen-link.py --mirror > Proof/go_etcd_io/etcd/client/v3/mirror/Link.lean
+       etc/gen-link.py --transport > Proof/go_etcd_io/etcd/client/pkg/v3/transport/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -114,6 +115,9 @@ package's assumptions; its results are in the namespace `«namespace»`, a clien
 etc/link-lean-first-naming.txt, as `--namespace`; its results are in the namespace `naming`.
 `--ordering` links the proofs of `client/v3/ordering` (the revision-ordering wrapper, #101 item 8) from
 etc/link-lean-first-ordering.txt, as `--namespace`; its results are in the namespace `ordering`.
+`--transport` links the proofs of the listeners of `client/pkg/v3/transport` (keep-alive, limited,
+timeout, `NewListenerWithOpts`) over the net extension, from etc/link-lean-first-transport.txt; its
+results are in the namespace `transport`.
 `--mirror` links the proofs of `client/v3/mirror` (the prefix syncer, #102 item 8) from
 etc/link-lean-first-mirror.txt, as `--ordering`; its results are in the namespace `mirror`.
 
@@ -1075,6 +1079,17 @@ NAMESPACED["--k8s-authz"] = "k8s_authz"
 EXTRA_IMPORTS["--k8s-authz"] = ["Perennial.Proof.errors.Link", "Perennial.Proof.context.Link",
                                 "Perennial.Proof.strings.Link", "Perennial.Proof.fmt.Link",
                                 "Perennial.Proof.slices.Link"]
+# (2026-12-24, the etcd program's startup) `client/pkg/v3/transport`'s listeners over the net extension
+# (`Proof/net/ListenerOk.lean`)
+LEAN_FIRST["--transport"] = ("link-lean-first-transport.txt", "go_etcd_io.etcd.client.pkg.v3.transport",
+                             "go_etcd_io.etcd.client.pkg.v3.transport.Assumptions",
+                             "The proofs of the listeners of etcd's `client/pkg/v3/transport`", [""])
+NAMESPACED["--transport"] = "transport"
+EXTS["--transport"] = "[HasExt Net.netExt]"
+PKG_ASMS["--transport"] = "[π : Net.NetProtoGS]"
+EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
+                                "Net.Proof.net.TCPConn__SetKeepAlivePeriod", "Perennial.Proof.time.Link",
+                                "Proof.fmt.ErrorfWraps", "Proof.net.ListenerTcpLinked", "Proof.time.NowLoc"]
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")

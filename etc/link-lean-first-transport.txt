@@ -1,0 +1,38 @@
+# The functions linked in `Proof/go_etcd_io/etcd/client/pkg/v3/transport/Link.lean` (all Lean-first:
+# no Rocq counterpart), read by `etc/gen-link.py --transport`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
+# `transport` (`transport.wp_NewListenerWithOpts`). The listeners of `client/pkg/v3/transport` over
+# the contract of `Proof/net/ListenerOk.lean`; `NewTimeoutTransport` and `IsClosedConnError` are
+# linked by the server's Link.
+#
+# The keep-alive listener.
+createKeepaliveConn:
+keepAliveConn__SetKeepAlive: =_root_.Perennial.net.TCPConn.SetKeepAlive.wp_proof =_root_.Perennial.EtcdGrove.resErr_netErrOrNil
+keepAliveConn__SetKeepAlivePeriod: =_root_.Perennial.net.TCPConn.SetKeepAlivePeriod.wp_proof =_root_.Perennial.EtcdGrove.resErr_netErrOrNil
+keepaliveListener__Accept: createKeepaliveConn keepAliveConn__SetKeepAlive keepAliveConn__SetKeepAlivePeriod =fmt.ErrorfWraps.wp_proof
+NewKeepAliveListener: keepaliveListener__Accept
+# The limited listener.
+limitListener__acquire:
+limitListener__release:
+limitListenerConn__Close:
+limitListener__Accept: limitListener__acquire limitListener__release limitListenerConn__Close
+LimitListener: limitListener__Accept
+# The timeout listener.
+timeoutConn__Read: =(time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
+timeoutConn__Write: =(time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
+rwTimeoutListener__Accept: timeoutConn__Read timeoutConn__Write
+# The options and `NewListenerWithOpts`.
+WithTimeout:
+WithSocketOpts:
+WithTLSInfo:
+WithSkipTLSInfoCheck:
+TLSInfo__Empty:
+ListenerOptions__IsTimeout:
+ListenerOptions__IsSocketOpts:
+ListenerOptions__IsTLS: TLSInfo__Empty
+ListenerOptions__applyOpts:
+newListenOpts: ListenerOptions__applyOpts
+newKeepAliveListener: =_root_.Perennial.net.Listen.wp_proof NewKeepAliveListener =_root_.Perennial.EtcdGrove.netListenerOpenOn_lisServe =_root_.Perennial.EtcdGrove.resErr_netErrOrNil
+wrapTLS:
+newListener: newListenOpts newKeepAliveListener wrapTLS ListenerOptions__IsTimeout ListenerOptions__IsSocketOpts ListenerOptions__IsTLS
+NewListenerWithOpts: newListener
