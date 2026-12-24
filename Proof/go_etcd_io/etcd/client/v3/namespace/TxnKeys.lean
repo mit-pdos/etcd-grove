@@ -232,6 +232,46 @@ theorem txnResp_keysPfx (P : GoString) (r : w64) (s : List EtcdKv) (W : TxnModel
   · exact hW.1
   · exact hW.2
 
+/-- `opRespsRel_keysPfx` of gets, each read in its own key-values (`txn.getRes`: a read-only transaction's gets at the
+revisions they name). -/
+theorem getRes_keysPfx (P : GoString) (H : w64 → List EtcdKv) :
+    ∀ (ops : List TxnOp) (ms : List OpRespM), (∀ op ∈ ops, txn.opIsGet op = true) → TxnOp.underL P ops →
+      opRespsRel false ops (ops.map (txn.getRes H)) ms → OpRespM.keysPfxL P ms
+  | [], ms, _, _, h => by
+    cases ms with
+    | nil => simp only [OpRespM.keysPfxL]
+    | cons m ms => simp [opRespsRel] at h
+  | op :: ops, ms, hg, hu, h => by
+    simp only [TxnOp.underL] at hu
+    cases ms with
+    | nil => simp [opRespsRel] at h
+    | cons m ms =>
+      simp only [List.map_cons, opRespsRel] at h
+      simp only [OpRespM.keysPfxL]
+      refine ⟨?_, getRes_keysPfx P H ops ms (fun o ho => hg o (List.mem_cons_of_mem _ ho)) hu.2 h.2⟩
+      have hop := hg op List.mem_cons_self
+      cases op with
+      | get o => exact opRespRel_keysPfx P (H o.base.rev) (W64 0) (.get o) (H o.base.rev) m hu.1 h.1
+      | _ => simp [txn.opIsGet] at hop
+
+/-- **`txnResp_keysPfx` at a state** (`txnOutV`'s `txnRespsAt`). -/
+theorem txnRespsAt_keysPfx (P : GoString) (σ : KVState) (W : TxnModel)
+    (hW : TxnOp.underL P W.thenOps ∧ TxnOp.underL P W.elseOps) (ok : Bool) (ms : List OpRespM)
+    (hok : ok = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).1)
+    (h : txnRespsAt σ W ok ms) : OpRespM.keysPfxL P ms := by
+  cases hro : txn.txnReadonly W with
+  | false => exact txnResp_keysPfx P _ σ.kvs W hW ok ms hok (h.run fun h' => by rw [hro] at h'; cases h')
+  | true =>
+    have h1 := h.1
+    have hb : ok = txn.txnOk σ.kvs W := hok
+    unfold txnRunRes txn.runRes at h1
+    rw [if_pos hro, ← hb] at h1
+    refine getRes_keysPfx P _ _ ms (txn.readonly_branch W hro ok) ?_ h1
+    unfold TxnModel.branch
+    split
+    · exact hW.1
+    · exact hW.2
+
 mutual
 /-- **A response with keys under `p ++ q`, stripped of `p`, has keys at least `q` long.** -/
 theorem OpRespM.keysGe_unpfx (p q : GoString) :

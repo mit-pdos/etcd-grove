@@ -11,8 +11,8 @@ Rocq counterpart); plan: `notes/decisions.md`, "The request path".
 
 **`srvKVAns s E ρ γr c`**: what a call needs (`srvCall`: the request's context, one id credit, a
 reader slot of `s.leadTimeMu`; `srvRdCall`: the store's reader slots, the logger's, the committed
-index `c` the caller knew of), what a request must satisfy beyond its check (`pre`: a read-only
-transaction's gets within the txn package's model, `txnInModel`), what a successful answer is
+index `c` the caller knew of), what a request must satisfy beyond its check (`pre`; a read-only
+transaction's gets may name revisions, 2026-12-24), what a successful answer is
 (`putAppliedOk`, `deleteAppliedOk`: applied by the apply thread at the log the entry met;
 `rangeAnsOk`: the txn package's range at a certified log, after the read index unless
 serializable; `txnReadAns`/`txnAppliedAns`: a read-only transaction run at a certified log, or a
@@ -178,14 +178,6 @@ theorem txnModelOf_ops {cs : List CmpModel} {ts es : List ReqOp} {t : TxnModel}
     exact ⟨h1, h2⟩
   · cases h
 
-/-- **A transaction request within the txn package's model** (`srvKVAns`' `pre`, a premise):
-if read-only, each of its gets reads the transaction's revision (`0`): `txn.txnGetsOk` but for the
-sort target, which `checkRangeRequest` gives. A writing transaction's premises are the apply
-thread's (`TxnPre`, on the committed entries). -/
-def txnInModel (cs : List CmpModel) (ts es : List ReqOp) : Prop :=
-  ∀ t, txnModelOf cs ts es = some t → txn.txnReadonly t = true →
-    ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0
-
 /-- **A successful `Range` of `o`, at the handler's level, in the auth mode `on`**
 (`rangeReadOk` but the header's fields, which `hdrW` takes): the txn package's answer at a certified
 log of at least two revisions, the header's revision `r` its last, after the read index unless
@@ -214,14 +206,15 @@ def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ r = W64 ((log.length : Int) - 1) ∧
-      F <+: log⌝ ∗
+      F <+: log ∧
+        txn.getsRevLe ((log.length : Int) - 1) (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ ∗
     (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnServedLocally t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
         ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
-      (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
+      (txn.logRes log t) ∗
     txn.txnRespRt resp)
 
 /-- **A successful `Range` of `o`, at the handler's level** (`rangeAnsOkM` with auth off: the log
@@ -330,9 +323,7 @@ def srvKVAns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl
     (F : mvcc.Log) (d : KVDep GF) : KVAns GF where
   call ctx := iprop(srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwn ρ γr d ∗ srvApi.kvLogLb E.γs F ∗
     kvWlIs ρ.kv wl)
-  pre q := (match q with
-    | .txn cs ts es => txnInModel cs ts es
-    | _ => True) ∧ kvDepPre d q ∧ kvReqInWO wl q
+  pre q := kvDepPre d q ∧ kvReqInWO wl q
   ok q resp _h r := iprop(srvRdCall s E γr c ∗ match q with
     | .put o => putAppliedOk s E ρ.rd F o (opDepQ d) resp r
     | .deleteRange o => deleteAppliedOk s E ρ.rd F o (opDepQ d) resp r
@@ -465,13 +456,11 @@ theorem toTxnOps_get_mem : ∀ (us : List ReqOp) (ts : List TxnOp),
     · cases h
 end
 
-/-- **A checked read-only transaction within the model has its gets within the txn package's
-model** (`txn.txnGetsOk`): the sort target from the check. -/
+/-- **A checked transaction has its gets within the txn package's model** (`txn.txnGetsOk`): the sort targets from
+the check. -/
 theorem txnGetsOk_of_check (n : Int) (cs : List CmpModel) (ts es : List ReqOp) (t : TxnModel)
-    (hck : txnReqOk n cs ts es) (hm : txnModelOf cs ts es = some t)
-    (hin : txnInModel cs ts es) : txn.txnReadonly t = true → txn.txnGetsOk t := by
-  intro hro o ho
-  refine ⟨hin t hm hro o ho, ?_⟩
+    (hck : txnReqOk n cs ts es) (hm : txnModelOf cs ts es = some t) : txn.txnGetsOk t := by
+  intro o ho
   have hok := (txnCheck_ok_iff n cs ts es).1 hck
   unfold txnModelOf at hm
   split at hm

@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: a read-only transaction's gets at the revisions they name (#102 item 13; zeldovich-proving-3, branch `zp3-stmrev/2026-12-24`)
+
+- **Specs.** `txn.Commit.spec`, `txn.Commit.specO`, `txn.Commit.specM`/`specMW`, `kv.Do.spec`'s transaction arm, the views' (`txnOutV`),
+  the auth-off Txn rows (`txnReplied`, `txnStOk`, `txnStOkV`, `etcdTxnSpec*`), the member's (`srvKVAns*`, `txnReadAnsM`),
+  `EtcdServer.Txn.spec`, and the txn package's `Txn`, `txn`, `checkTxn`, `executeTxn`.
+- **Defect.** They took of a read-only transaction that no get names a revision (`txnModelIn`), which etcd does not ask: each get of it
+  is a `Range` of the store at the revision it names (`executeRange`), after `checkRange`. (A writing one's gets do read the
+  transaction's own state, or are outside the model: `txnShape`, unchanged.)
+- **Evidence.** `txn.go`; `concurrency`'s STM at `SerializableSnapshot` and `Serializable` reads its later keys with `WithRev`.
+- **Change.** The premise goes (what remains is `txnDepthOk`). The results are `txnRunRes σ t` (`txn.logRes` of the member's log):
+  a read-only `t`'s get reads `σ.at (σ.readRev rev)`, a writing one's results are `srvRunTxn`'s as before. The success post
+  (`client.txnRespsAt`) also says that each revision named by a get of the branch taken is at most `σ.rev` and read at or above
+  `σ.compacted`, as `rangeStOk`. The previous post is `txnRespsAt.run`, for a transaction whose gets name no revision. The server's run
+  (`srvOp`, `srvRunTxn`, `kvOpStep`) is unchanged. With auth on, `Txn_CommitOn_dist.spec` and `etcdTxnSpecVOn` keep the premise.
+- **Decision.** Ours: a weaker premise and a stronger post of proved specs; no axiom's text changes.
+
 ## 2026-12-24: a serializable read-only transaction answers with a past state of the cluster's KV (#102 item 13, gap 1; zeldovich-proving-3, branch `zp3-txnpast/2026-12-24`)
 
 - **Specs.** `txn.Commit.spec`, `txn.Commit.specO`, `kv.Do.spec`'s transaction arm (`doTxnOut`), the views' (`namespace`'s and
@@ -21,9 +37,7 @@ One entry per defect, newest first, in this format:
 - **Change.** Where the reply's facts had `if txnServedLocally then True`, they have `client.kvPast γ σ` (`kvPastLog γr.kv log` in
   `txnReplied`), as a range's do, from the member's witness of the log read (`kvPastLog_of_readM`). The preconditions are unchanged.
   With auth on, `Txn_CommitOn_dist.spec` still admits a linearizable read-only transaction only, as `Get`'s does.
-- **Left open.** `txnModelIn` (a premise of the same specs): every get of a read-only transaction is at revision 0. The STM's
-  `SerializableSnapshot` and `Serializable` levels read later keys with `WithRev`, so their fetches do not meet it. Lifting it means a
-  get's result at the revision asked in `txn.srvOp`/`txn.GetOk`, as `rangeStOk` has with `KVState.readRev`.
+- **Left open.** `txnModelIn` (a premise of the same specs): lifted by the entry above.
 - **Decision.** Ours: a strengthened post of proved specs; no axiom's text changes.
 
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
