@@ -49,7 +49,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseEval
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingShapes
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseVal
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvSession
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.SessionStart
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.go_etcd_io.etcd.client.v3.CursorWatcher
 public import Perennial.Proof.sync
@@ -288,19 +288,18 @@ def leasingWgRunningOwed (γ : LeasingNames) : IProp GF := ownToks γ.wo 1
 /-! ## The client and the leasing KV -/
 
 /-- **What the monitors (unit 5) use of the client** `cl` (persistent): its `KV` field is `kv`, its
-`Watcher` a range watcher of the whole keyspace that tells its position (`client.isCursorWatcher`), its `Lease` a lease client, and it is a session
-client whose session options (`sessionOpts` `osl`) give a cancelable context.
+`Watcher` a range watcher of the whole keyspace that tells its position (`client.isCursorWatcher`), and it starts sessions
+(`sessionStartClient`; `sessionRevokeReady`, for a session's `Close`) with the session options (`sessionOpts` `osl`).
 The session options' context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
 def isLeasingClient (cl : Loc) (kv : GoInterfaceOk) (osl : GoSlice) : IProp GF :=
   iprop(structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok kv ∗
     (∃ w : GoInterfaceOk, structFieldRef go_etcd_io.etcd.client.v3.Client go!"Watcher" cl ↦□
       GoInterface.ok w ∗ client.isCursorWatcher w []) ∗
-    isEtcdLeaseClient cl ∗
     ∃ (cctx : GoInterface) (gs : List (concurrency.SessionOpts → concurrency.SessionOpts))
       (pctx : GoInterfaceOk) (pcs : context.ContextDesc (IProp GF)),
-      concurrency.isEtcdSessionClient cl cctx ∗ concurrency.sessOptsAt osl gs ∗
+      concurrency.sessionStartClient cl cctx ∗ concurrency.sessionRevokeReady cl ∗ concurrency.sessOptsAt osl gs ∗
       ⌜(concurrency.sessOptsFold gs (concurrency.SessionOpts.init cctx)).ctx = GoInterface.ok pctx⌝ ∗
-      context.isContext pctx pcs ∗ context.isCancelCtxCtx pctx pcs ∗ metadata.outgoingCtxOkC pctx)
+      context.isContext pctx pcs ∗ metadata.outgoingCtxOkC pctx)
 
 instance isLeasingClient_persistent (cl : Loc) (kv : GoInterfaceOk) (osl : GoSlice) :
     Persistent (isLeasingClient (GF := GF) cl kv osl) := by
@@ -330,7 +329,7 @@ def isLeasingKV (lkv : Loc) (γ : LeasingNames) (pfx : GoString) : IProp GF :=
     structFieldRef leasingKV go!"ctx" lkv ↦□ GoInterface.ok ctx ∗
     structFieldRef leasingKV go!"cancel" lkv ↦□ cancel ∗
     structFieldRef leasingKV go!"sessionOpts" lkv ↦□ osl ∗
-    isEtcdKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVOn kv [] (leasing.leasingOwn pfx) ∗
+    isEtcdGetKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVOn kv [] (leasing.leasingOwn pfx) ∗
     isLeasingClient cl kv osl ∗
     context.isContext ctx cs ∗ context.isCancelCtxCtx ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
     lkvCache lkv γ pfx ∗
@@ -459,7 +458,7 @@ The client's context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
 def isLeasingEtcdClient (cl : Loc) (osl : GoSlice) (pfx : GoString) (R : TxnRight GF) :
     IProp GF :=
   iprop(∃ (kv : GoInterfaceOk) (cctx : GoInterfaceOk) (ccs : context.ContextDesc (IProp GF)),
-    isEtcdKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVR kv [] R ∗
+    isEtcdGetKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVR kv [] R ∗
     □ (∀ t, ⌜leasing.leasingOwn pfx t⌝ -∗ R t (fun _ _ => iprop(True))) ∗
     isLeasingClient cl kv osl ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" cl ↦□ GoInterface.ok cctx ∗
@@ -606,14 +605,14 @@ def getNotAcquired (key : GoString) (lo : w64) (ret : Loc) : IProp GF :=
     rangeBodyOwn ret (OpFull.getInit key) (rangeSel s (OpFull.getInit key)) n)
 
 /-- **What `get` returns** for the get `o` (called knowing that etcd reached `lo`): the client's
-answer (`kvGetResult`: the session is not ready, the cache does not serve `o`, `o` is serializable,
+answer (`kvGetAnswer`: the session is not ready, the cache does not serve `o`, `o` is serializable,
 or the key was revoked recently), the cache's (`getCached`), an acquisition's (`getAcquired`: a
 lease monitor was started, with a reader slot of its own), a failed acquisition's
 (`getNotAcquired`), or the acquisition's error. The key's token had `v` and has `v'`: only an acquisition changes it. -/
 def getOutcome (γ : LeasingNames) (pfx : GoString) (lo : w64) (v v' : Option LeaseVal) (o : OpFull)
     (ret : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ getAcquired pfx o.key lo v' o ret) ∨
-    (⌜v' = v⌝ ∗ (kvGetResult [] lo o ret err ∨
+    (⌜v' = v⌝ ∗ (kvGetAnswer [] lo o ret err ∨
       (⌜err = GoInterface.nil⌝ ∗ getCached γ pfx o.key v o ret) ∨
       (⌜err = GoInterface.nil⌝ ∗ getNotAcquired o.key lo ret) ∨
       ⌜err ≠ GoInterface.nil ∧ ret = null⌝)))

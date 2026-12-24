@@ -74,20 +74,21 @@ theorem leasingKV.revokeRange.wp_proof
     · simp only [List.getElem?_cons_zero, Option.some.injEq] at Hf' Hg; subst Hf' Hg; iexact Hf
     · simp at Hf'
   (try wp_auto)
-  iunfold isEtcdKV at HKV
+  iunfold isEtcdGetKV at HKV
   ihave #H0 := etcdReached_zero (GF := GF)
   ihave #HG := HKV $$ %ctx %cs %(pfx ++ b) %_ %([withRangeM L] : List (OpFull → OpFull)) %(W64 0)
   wp_apply HG $$ [Hlt] as %gresp %gerr ⟨Hlt, #Hgres⟩
   · (try iframe Hlt)
     iframe Hctx HctxC Hopts H0
     ipureintro
-    refine ⟨by simp [opGetPanics, op_simps], by simp [op_simps], ?_⟩
+    refine ⟨by simp [opGetPanics, op_simps], by simp [op_simps],
+      ⟨by simp [OpFull.getExact, op_simps] <;> word, by simp [op_simps]⟩, ?_⟩
     apply opSizeOk_opGetModel (K := 2 ^ 27 + 2 ^ 26) (E := 2 ^ 27 + 2 ^ 26) (V := 0)
     · exact optsKeep_cons (withRangeM_keep (e := L) (by word)) (optsKeep_nil _ _ _)
     · simp only [List.length_append]; word
     · decide
-  iunfold kvGetResult at Hgres
-  icases Hgres with (%Hgne | ⟨%Hgnil, %R, %gm, -, -, -, -, -, Hgr⟩)
+  iunfold kvGetAnswer at Hgres
+  icases Hgres with (%Hgne | ⟨%Hgnil, %R, -, -, -, -, Hgr⟩)
   · obtain ⟨g, rfl⟩ : ∃ g, gerr = GoInterface.ok g := by
       cases gerr with
       | nil => exact absurd rfl Hgne
@@ -95,11 +96,6 @@ theorem leasingKV.revokeRange.wp_proof
     wp_auto
     iapply HΦ; iframe Hlt Hrd
   subst Hgnil
-  have HoP : (opGetModel (pfx ++ b) [withRangeM L]).isPrefixGet [] = false := by
-    simp [OpFull.isPrefixGet, op_simps]
-    intros; exact HL.1
-  rw [ite_eq_right (c := (opGetModel (pfx ++ b) [withRangeM L]).isPrefixGet [] = true)
-    (by rw [HoP]; simp)]
   unfold getRespRange
   rw [ite_eq_left (show (opGetModel (pfx ++ b) [withRangeM L]).base.rev = W64 0 ∧
       KeyRangeUnder [] (opGetModel (pfx ++ b) [withRangeM L]).key

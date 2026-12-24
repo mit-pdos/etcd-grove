@@ -28,8 +28,8 @@ a range response. The response header carries all five fields (`hdrFull`, read-o
 **The builder with nested operations** (`isEtcdTxnKVOn`; `isEtcdTxnKVO` admits every transaction): as `isEtcdTxnKV`, but `Then`/`Else` take
 operation trees (`opsTAt`, with `OpT.txnOps`) and `Commit` returns `txnCommitResultO`.
 
-**`Do`** (`isEtcdDoKV`): `kv.Do(ctx, op)` of a get answers as `kv.Get` does (`kvGetResult`), in
-the `OpResponse`'s `get` field.
+**`Get`, `Do`** (`isEtcdGetKV`, `isEtcdDoKV`): `kv.Get(ctx, key, opts...)`, and `kv.Do(ctx, op)` of a get (in the
+`OpResponse`'s `get` field), for the gets etcd answers as the model says (`OpFull.getServed`): `kvGetAnswer`.
 -/
 module
 
@@ -823,19 +823,53 @@ theorem isEtcdTxnKVOn_right (kv : GoInterfaceOk) (pfx : GoString) (P : TxnModel 
   · iexact Hat
   · iapply HQ
 
-/-! ## `Do` -/
+/-! ## `Get`, `Do` -/
+
+omit EM in
+/-- **A get that a client of etcd answers as the model says**: exact (`getExact`: not keys-only, whose leases etcd clears)
+and linearizable (a serializable read may be a lagging member's). -/
+def OpFull.getServed (o : OpFull) : Prop := o.getExact ∧ o.base.serializable = false
+
+/-- **What a get returns**: an error, or a response at a revision `r` that etcd has reached, at least `lo` (what the
+caller knew) for a linearizable get, with etcd's selection at `r` (`getRespRange`). Unlike `kvGetResult`, nothing of the
+keys outside the selection: a client has no record of those. -/
+def kvGetAnswer (pfx : GoString) (lo : w64) (o : OpFull) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil⌝ ∨
+    (⌜err = GoInterface.nil⌝ ∗ ∃ r : w64, getRespRev resp r ∗ etcdReached r ∗ etcdReadAt r ∗
+      ⌜(o.base.serializable = false → sint.Z lo ≤ sint.Z r) ∧ sint.Z r < 2 ^ 63 - 1⌝ ∗ getRespRange pfx r o resp))
+
+instance kvGetAnswer_persistent (pfx : GoString) (lo : w64) (o : OpFull) (resp : Loc) (err : GoInterface) :
+    Persistent (kvGetAnswer (GF := GF) pfx lo o resp err) := by
+  unfold kvGetAnswer; infer_instance
+
+/-- **The client's `Get`** (a definition, the assumption a caller makes of `client.KV`): `isEtcdKV` for the gets a client
+answers as the model says (`getServed`), with `kvGetAnswer`. -/
+def isEtcdGetKV (kv : GoInterfaceOk) (pfx : GoString) : IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (key : GoString)
+      (sl : GoSlice) (gs : List (OpFull → OpFull)) (lo : w64),
+    {{ levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ optsAt sl gs ∗ etcdReached lo ∗
+        ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1 ∧ (opGetModel key gs).getServed ∧
+          opSizeOk (opGetModel key gs)⌝ }}
+      (App (App (App (Val #(methods kv.ty go!"Get" kv.v)) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+        kvGetAnswer pfx lo (opGetModel key gs) resp err }})
+
+instance isEtcdGetKV_persistent (kv : GoInterfaceOk) (pfx : GoString) :
+    Persistent (isEtcdGetKV (GF := GF) kv pfx) := by
+  unfold isEtcdGetKV; infer_instance
+
 
 /-- **The client's `Do` of a get** (`clientv3.KV`'s `Do(ctx, op)`; a definition, the assumption a
-caller makes of `client.KV`): for a get `op` (modelled by `o`), the `OpResponse`'s `get` field and
-the error are what `Get` returns (`kvGetResult`). The request fits a gRPC message (`opSizeOk` of the get; 2026-10-30, `notes/decisions.md`, "The
+caller makes of `client.KV`): for a get `op` (modelled by `o`) of those `Get` takes (`getServed`), the `OpResponse`'s
+`get` field and the error are what `Get` returns (`kvGetAnswer`). The request fits a gRPC message (`opSizeOk` of the get; 2026-10-30, `notes/decisions.md`, "The
 encoded-size bound at grpc's send side"). -/
 def isEtcdDoKV (kv : GoInterfaceOk) (pfx : GoString) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF))
       (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (lo : w64),
     {{ levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ opFullAt opv o ∗ etcdReached lo ∗
-        ⌜o.t = W64 1 ∧ opSizeOk o⌝ }}
+        ⌜o.t = W64 1 ∧ o.getServed ∧ opSizeOk o⌝ }}
       (App (App (Val #(methods kv.ty go!"Do" kv.v)) (Val #(GoInterface.ok ctx))) (Val #opv))
-    {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ (kvGetResult pfx lo o r.get' err) }})
+    {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ (kvGetAnswer pfx lo o r.get' err) }})
 
 instance isEtcdDoKV_persistent (kv : GoInterfaceOk) (pfx : GoString) :
     Persistent (isEtcdDoKV (GF := GF) kv pfx) := by

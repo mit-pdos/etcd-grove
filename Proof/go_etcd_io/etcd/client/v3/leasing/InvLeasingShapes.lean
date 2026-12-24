@@ -18,7 +18,7 @@ range's lease keys (the range end `"\x00"` of `WithFromKey` becomes `pfx ++ "\x0
 -/
 module
 
-public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxn
+public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 
 @[expose] public section
 
@@ -239,6 +239,10 @@ theorem leasingTxn_mono {pfx : GoString} {U V : TxnModel → Prop} (h : ∀ t, U
 theorem latestGet_opGet (k : GoString) : latestGet k (opGetModel k []) := by
   refine ⟨by simp [op_simps], by simp [op_simps], by simp [op_simps], ?_⟩
   simp [OpFull.getExact, op_simps] <;> word
+
+/-- `OpGet(k)` is one etcd answers as the model says. -/
+theorem opGet_served (k : GoString) : (opGetModel k []).getServed :=
+  ⟨(latestGet_opGet k).2.2.2, by simp [op_simps]⟩
 
 /-- A put a transaction can run writes its key alone. -/
 theorem writesKey_put {o : OpFull} {top : TxnOp} (h : txnOpOf o = some top) (ht : o.t = W64 2) :

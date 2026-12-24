@@ -40,8 +40,8 @@ def doTxnPre (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (K : GoString → 
 `OpResponse`'s `get`), a put as `put`, a delete as `delete`, a transaction as `Txn(ctx).If(...)
 .Then(...).Else(...).Commit()` (`commitOutcome`); anything else, an empty `OpResponse` and `nil`.
 The thread's token is kept (a reader slot borrowed with it from the leasing KV's pool and given
-back). A
-get, put or delete takes `OpShape opKeyMax opKeyMax opValMax`, a transaction `LTxnBuild.sizeOk`
+back). A get is one etcd answers
+as the model says (`getServed`). A get, put or delete takes `OpShape opKeyMax opKeyMax opValMax`, a transaction `LTxnBuild.sizeOk`
 ("Leasing's sizes"). The caller has the right to what a
 put or delete sends (`keyWrites`, `deleteWrites`); a transaction comes with its `commitRight`. -/
 abbrev leasingKV.Do.spec : Prop :=
@@ -51,7 +51,7 @@ abbrev leasingKV.Do.spec : Prop :=
     (F : GoString → Option LeaseVal) (I : IProp GF) (Q : w64 → List EtcdKv → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       opFullAt opv o ∗ etcdReached lo ∗ leasingOpen γ q ∗ threadTok ∗
-      ⌜(o.t ≠ W64 4 → OpShape opKeyMax opKeyMax opValMax o)⌝ ∗
+      ⌜(o.t ≠ W64 4 → OpShape opKeyMax opKeyMax opValMax o) ∧ (o.t = W64 1 → o.getServed)⌝ ∗
       (⌜o.t = W64 2⌝ -∗ ∃ top, ⌜txnOpOf o = some top⌝ ∗ lkvSends lkv (keyWrites pfx o.key top (tokGuard γ K F))) ∗
       (⌜o.t = W64 3⌝ -∗ lkvSends lkv (deleteWrites pfx o (tokGuard γ K F))) ∗
       (⌜o.t = W64 4⌝ -∗ doTxnPre lkv γ pfx K F opv I Q) ∗

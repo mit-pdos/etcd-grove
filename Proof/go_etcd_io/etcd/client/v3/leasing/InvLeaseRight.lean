@@ -17,6 +17,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseLedger
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseQuiet
+public import Proof.go_etcd_io.etcd.client.v3.TxnServed
 
 @[expose] public section
 noncomputable section
@@ -74,52 +75,6 @@ theorem serverTxn_free {pfx k : GoString} (u : TxnModel) (gs : List CmpModel) (f
   ⟨opsSkip_gets k fs, Or.inl ⟨⟨ht, he⟩, trivial⟩⟩
 
 end shapes
-
-/-! ## Did the transaction write? -/
-
-section wrote
-variable [GooseExts]
-
-mutual
-/-- An operation changed nothing exactly if its result says so, nested transactions included. -/
-theorem srvOp_wrote (s₀ : List EtcdKv) (r : w64) :
-    ∀ (s : List EtcdKv) (op : TxnOp), (srvOp s₀ r s op).1 = [] ↔ (srvOp s₀ r s op).2.wrote = false
-  | s, .get o => by simp [srvOp, TxnOpResult.wrote]
-  | s, .put k v l => by simp [srvOp, TxnOpResult.wrote]
-  | s, .putKeep k v => by simp [srvOp, TxnOpResult.wrote]
-  | s, .putIgnVal k l => by simp [srvOp, TxnOpResult.wrote]
-  | s, .delete o => by simp [srvOp, TxnOpResult.wrote]
-  | s, .txn cs ts es => by
-    simp only [srvOp]
-    split
-    · have h := srvOps_wrote s₀ r s ts
-      rw [txnWrote, ← TxnOpResult.wroteL_eq] at h
-      simpa only [TxnOpResult.wrote] using h
-    · have h := srvOps_wrote s₀ r s es
-      rw [txnWrote, ← TxnOpResult.wroteL_eq] at h
-      simpa only [TxnOpResult.wrote] using h
-
-theorem srvOps_wrote (s₀ : List EtcdKv) (r : w64) :
-    ∀ (s : List EtcdKv) (ops : List TxnOp), (srvOps s₀ r s ops).1 = [] ↔ txnWrote (srvOps s₀ r s ops).2 = false
-  | s, [] => by simp [srvOps, txnWrote]
-  | s, op :: ops => by
-    have h1 := srvOp_wrote s₀ r s op
-    have h2 := srvOps_wrote s₀ r (applyChanges r s (srvOp s₀ r s op).1) ops
-    rw [srvOps_cons]
-    simp only [List.append_eq_nil_iff, h1, h2, txnWrote, List.any_cons, Bool.or_eq_false_iff]
-end
-
-/-- **A committed transaction makes a revision exactly if its results say it wrote** (`leaseHeld_of`'s `hw`). -/
-theorem commit_rev_wrote (σ : KVState) (r : w64) (t : TxnModel) :
-    (σ.commit (srvRunTxn r σ.kvs t).2.1).rev = if txnWrote (srvRunTxn r σ.kvs t).2.2 then σ.rev + 1 else σ.rev := by
-  have h : (srvRunTxn r σ.kvs t).2.1 = [] ↔ txnWrote (srvRunTxn r σ.kvs t).2.2 = false :=
-    srvOps_wrote σ.kvs r σ.kvs (t.branch (txnOk σ.kvs t))
-  by_cases hw : txnWrote (srvRunTxn r σ.kvs t).2.2 = true
-  · rw [if_pos hw]
-    exact KVState.commit_rev σ _ (fun e => absurd hw (by rw [h.1 e]; exact Bool.false_ne_true))
-  · rw [if_neg hw, h.2 (Bool.eq_false_iff.2 hw), KVState.commit_nil]
-
-end wrote
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]

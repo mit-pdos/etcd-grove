@@ -38,6 +38,9 @@ theorem lastRevOp_facts (key e : GoString) :
   by_cases hk : key = [] <;>
   simp [opGetPanics, op_simps, lastRevGs, OpFull.isPrefixGet, hk]
 
+theorem lastRevOp_served (key e : GoString) : (opGetModel key (lastRevGs e)).getServed := by
+  by_cases hk : key = [] <;> simp [OpFull.getServed, OpFull.getExact, op_simps, lastRevGs, hk] <;> word
+
 theorem lastRevOp_size (key e : GoString) (hk : key.length ≤ 2 ^ 27) (he : e.length ≤ 2 ^ 27) :
     opSizeOk (opGetModel key (lastRevGs e)) := by
   by_cases hk' : key = [] <;> simp [opSizeOk, op_simps, lastRevGs, hk'] <;> omega
@@ -208,16 +211,16 @@ theorem txnLeasing.guardRanges.wp_proof
                 cases Hf'
           (try wp_auto)
           ihave #HKV' := HKV
-          iunfold isEtcdKV at HKV'
+          iunfold isEtcdGetKV at HKV'
           ihave #HG := HKV' $$ %ctx %cs %o.key %gsl %(lastRevGs o.base.rangeEnd) %(W64 0)
           ihave #H0 := etcdReached_zero (GF := GF)
           obtain ⟨Hnp, Ht1, HnP, Hrev0⟩ := lastRevOp_facts o.key o.base.rangeEnd
           wp_apply HG $$ [Hlt] as %gresp %gerr ⟨Hlt, #Hgres⟩
           · (try iframe Hlt)
             iframe Hctx HctxC Hopts H0
-            ipureintro; exact ⟨Hnp, Ht1, lastRevOp_size _ _ Hob.1 Hob.2⟩
-          iunfold kvGetResult at Hgres
-          icases Hgres with (%Hgne | ⟨%Hgnil, %R, %gm, -, -, -, -, -, Hgr⟩)
+            ipureintro; exact ⟨Hnp, Ht1, lastRevOp_served _ _, lastRevOp_size _ _ Hob.1 Hob.2⟩
+          iunfold kvGetAnswer at Hgres
+          icases Hgres with (%Hgne | ⟨%Hgnil, %R, -, -, -, -, Hgr⟩)
           · obtain ⟨ge, rfl⟩ : ∃ ge, gerr = GoInterface.ok ge := by
               cases gerr with
               | nil => exact absurd rfl Hgne
@@ -229,8 +232,6 @@ theorem txnLeasing.guardRanges.wp_proof
             iframe
             ileft; ipureintro; exact ⟨by simp, rfl⟩
           subst Hgnil
-          rw [ite_eq_right (c := (opGetModel o.key (lastRevGs o.base.rangeEnd)).isPrefixGet [] = true)
-            (by rw [HnP]; simp)]
           unfold getRespRange
           rw [ite_eq_left (show (opGetModel o.key (lastRevGs o.base.rangeEnd)).base.rev = W64 0 ∧
             KeyRangeUnder [] (opGetModel o.key (lastRevGs o.base.rangeEnd)).key

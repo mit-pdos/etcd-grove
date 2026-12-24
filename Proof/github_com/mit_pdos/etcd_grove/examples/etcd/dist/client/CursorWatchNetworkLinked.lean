@@ -31,7 +31,7 @@ theorem cursorWatcher_of_new [π : NetProtoGS]
     (pfx : GoString) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isNewClient cl eps (tableWEnv Γ eps t V) ∗ clientNoProxy cl ∗
-      membersAt (Gg := hG.goose_globalGS) eps Γ ∗ auth.modeTag t auth.AuthMode.off ∗ kmInv γ ⊢
+      membersAt (Gg := hG.goose_globalGS) eps Γ ∗ auth.modeTag t auth.AuthMode.off ∗ kmReads γ ⊢
       ∃ w : GoInterfaceOk, clientWatcherAddr cl ↦□ GoInterface.ok w ∗
         isCursorWatcher (EM := etcdModelOfKV γ) w pfx := by
   have wp_Watch : Watch_dist.spec (GF := GF) (hG := hG) :=
@@ -47,7 +47,7 @@ theorem cursorWatcher_of_new [π : NetProtoGS]
   icases Hw with ⟨-, -, #Hwf, -⟩
   iexists watcherIfaceOf w
   iframe Hwf
-  iapply isCursorWatcher_of_km w γ hnd pfx $$ [$Hinv]
+  iapply isCursorWatcher_of_reads w γ hnd pfx $$ [$Hinv]
   rw [hγ]
   iexact Hwatch
 
