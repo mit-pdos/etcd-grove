@@ -4,6 +4,7 @@ configuration's fields are read through `p`, read-only (`↦□`), as the other 
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.config.Defs
 public import GeneratedProof.go_etcd_io.etcd.server.v3.config
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
@@ -48,6 +49,25 @@ abbrev config.ServerConfig.VerifyBootstrap.spec : Prop :=
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.config.ServerConfig.ty @!! go!"VerifyBootstrap")) (Val #()))
   {{ (err : GoInterface), RET #err;
       ⌜err ≠ GoInterface.nil ∨ err = GoInterface.nil ∧ (m.lookup cfg.Name').isSome⌝ }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`; p2-su-err): at `errNe` it is
+`spec`, at `errReadable` its error is one a program can read. -/
+abbrev config.ServerConfig.VerifyBootstrap.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (p : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : GMap GoString GoSlice)
+    (urls : GoString → List _root_.Perennial.net.url.URL) (peer : List _root_.Perennial.net.url.URL),
+  (m.domList.map (fun k => (urls k).length)).sum ≤ 2 ^ 62 →
+  (∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u) → types.urlsMapStrLen m urls < 2 ^ 61 →
+  -- (m1-adv, 2026-12-11, ledger "advertiseMatchesCluster: unprovable over the real code") the member advertises
+  -- exactly its entry, one plain `http://host:port` URL (`config.advOk`: `advertiseMatchesCluster`'s premise; until
+  -- that day every entry sorted, `config.urlsSorted`, which left its DNS path open)
+  ((m.lookup cfg.Name').isSome → config.advOk peer (urls cfg.Name')) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Name" p ↦□ cfg.Name' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"InitialPeerURLsMap" p ↦□ cfg.InitialPeerURLsMap' ∗
+      structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"PeerURLs" p ↦□ cfg.PeerURLs' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Logger" p ↦□ cfg.Logger' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"DiscoveryCfg" p ↦□ cfg.DiscoveryCfg' ∗
+      cfg.InitialPeerURLsMap' ↦$□ m ∗ ([∗map] k ↦ sl ∈ m, sl ↦*□ urls k) ∗ cfg.PeerURLs' ↦*□ peer ∗
+      zapLoggerOk cfg.Logger' }}
+    (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.config.ServerConfig.ty @!! go!"VerifyBootstrap")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      Er err ∨ ⌜err = GoInterface.nil ∧ (m.lookup cfg.Name').isSome⌝ }}
 
 end spec
 

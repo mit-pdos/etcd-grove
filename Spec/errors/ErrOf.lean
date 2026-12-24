@@ -64,6 +64,11 @@ instance errWraps_errNe : ErrWraps (fmtErrorOk (GF := GF) (hG := hG)) errNe wher
     | ok ii => iintro -; ipureintro; intro h; cases h
   wraps := by intro w c; iintro -; ipureintro; intro h; cases h
 
+theorem errOrNil_errNe (err : GoInterface) : ⊢ errOrNil (errNe (GF := GF)) err := by
+  cases err with
+  | nil => iapply errOrNil_nil
+  | ok ii => iapply errOrNil_of; ipureintro; intro h; cases h
+
 end defs
 
 end EtcdGrove

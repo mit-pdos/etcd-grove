@@ -4,6 +4,7 @@ claim #34, stage 2, 2026-11-25: translated with its body). Lean-first.
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Build
 
 @[expose] public section
@@ -31,6 +32,14 @@ abbrev membership.ValidateMaxLearnerConfig.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ membership.membersAt sl ms }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.membership.ValidateMaxLearnerConfig)) (Val #ml)) (Val #sl)) (Val #scale))
   {{ (err : GoInterface), RET #err; membership.membersAt sl ms }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`; p2-su-err): at `errNe` it is
+`spec`, at `errReadable` its error is one a program can read. -/
+abbrev membership.ValidateMaxLearnerConfig.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (ml : w64) (sl : GoSlice) (ms : List Loc) (scale : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ membership.membersAt sl ms }}
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.membership.ValidateMaxLearnerConfig)) (Val #ml)) (Val #sl)) (Val #scale))
+  {{ (err : GoInterface), RET #err; membership.membersAt sl ms ∗ errOrNil Er err }}
 
 end spec
 

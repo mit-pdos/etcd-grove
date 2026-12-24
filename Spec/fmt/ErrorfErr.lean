@@ -7,6 +7,8 @@ module
 
 public import Spec.errors.ErrOf
 public import Spec.fmt.ErrorfPlain
+public import Spec.fmt.ErrorfWrap
+public import Spec.fmt.Errorf
 
 @[expose] public section
 
@@ -39,6 +41,24 @@ abbrev fmt.Errorf.specErr (Er : GoInterface → IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗ args_sl ↦*{dq} xs ∗ fmt.argsOk fmt.errorfVerbs format xs }}
     (App (App (Val (@! _root_.Perennial.fmt.Errorf)) (Val #format)) (Val #args_sl))
   {{ (err : GoInterfaceOk), RET #(interface.ok err); args_sl ↦*{dq} xs ∗ Er (GoInterface.ok err) }}
+
+/-- At `errNe`, from the specs of `Errorf` that the callers of the older specs take. -/
+theorem fmt.ErrorfWrap.specErr_errNe (h : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
+    fmt.ErrorfWrap.specErr fmtErrorOk errNe (GF := GF) (hG := hG) := by
+  intro pre args_sl inner hpre _
+  iintro %Φ Hpre HΦ
+  wp_apply (h pre args_sl inner (DFrac.own 1) hpre) $$ Hpre as %err -
+  iapply HΦ
+  ipureintro; intro h; cases h
+
+theorem fmt.Errorf.specErr_errNe (h : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    fmt.Errorf.specErr errNe (GF := GF) (hG := hG) := by
+  intro format args_sl xs dq _
+  iintro %Φ Hpre HΦ
+  wp_apply (h format args_sl xs dq) $$ Hpre as %err ⟨Hsl, -⟩
+  iapply HΦ
+  iframe Hsl
+  ipureintro; intro h; cases h
 
 end spec
 

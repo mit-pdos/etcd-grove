@@ -15,6 +15,7 @@ public import Proof.errors.ErrTree
 public import Proof.errors.ErrKnown
 public import Proof.errors.ErrorStringOk
 public import Proof.errors.OsErr
+public import Proof.errors.NewVar
 
 @[expose] public section
 
@@ -172,6 +173,18 @@ theorem errReadable_newVar (X msg : GoString) (v : GoInterface) :
   iintro ⟨#H, #Hv⟩
   iunfold _root_.Perennial.errors.newVar at H
   icases H with ⟨%x, #Hx, -, #He⟩
+  icombine Hv Hx gives %h
+  subst h
+  iapply errReadable_errorString x
+  iapply errorString_fmtErrorOk x msg
+  iexact He
+
+/-- As `errReadable_newVar`, from this repository's `errorsNewVar`. -/
+theorem errReadable_errorsNewVar (X msg : GoString) (v : GoInterface) :
+    errorsNewVar (GF := GF) X msg ∗ globalAddr X ↦□ v ⊢ errReadable v := by
+  iintro ⟨#H, #Hv⟩
+  iunfold errorsNewVar at H
+  icases H with ⟨%x, #Hx, #He⟩
   icombine Hv Hx gives %h
   subst h
   iapply errReadable_errorString x
