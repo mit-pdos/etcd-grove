@@ -17,6 +17,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `fmt`: a `time.Time` argument under `%v`; `runtime.Callers` returning 0 (2026-12-24, real start-up, zap)
+
+- **`fmt.argOk` refuses every type with a method named `Format`** (`methodSet ii.ty !! "Format" = none`, `Perennial/Proof/fmt/Args.lean`).
+  Go's `handleMethods` calls it only for a `Formatter`, by signature (`Format(fmt.State, rune)`); `time.Time` has `Format(string) string`,
+  is a `Stringer`, and so is refused. General fix: ask that the method set's `Format` is not `Formatter`'s signature. Who needs it: zap's
+  reports of its own failures, `fmt.Fprintf(errorOutput, "%v write error: %v\n", ce.Time, err)` (`CheckedEntry.Write`) and
+  `"%v Logger.check error: failed to get caller\n"` (`Logger.check`). No workaround.
+- **`time.Time.String` is not translated**, and calls `Time.Format`. The same two reports need it.
+- **`runtime.Callers.spec` allows 0** whatever the stack and the skip count, so `Logger.check`'s "failed to get caller" branch is reachable
+  in the model though it is not in a program whose caller exists. General fix, if any: a law that a skip below the stack's depth gives at
+  least one frame, which the model, not knowing the stack, cannot state today.
+
 ### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
 
 - **`slices.SortFunc` over a comparison right only on the slice's elements.** Perennial's spec asks the comparison to be right on every value
