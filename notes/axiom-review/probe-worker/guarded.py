@@ -175,14 +175,15 @@ def baseline():
     print(text.replace(" hTransport", ""))
 
 
-mode = sys.argv[1]
-if mode in ("Interface", "Review"):
-    interface(mode == "Review")
-elif mode in ("Fresh", "Restart"):
-    constructor(mode)
-elif mode == "Before":
-    baseline()
-elif mode == "Laws":
-    laws()
-else:
-    raise SystemExit("unknown check " + mode)
+if __name__ == "__main__":
+    mode = sys.argv[1]
+    if mode in ("Interface", "Review"):
+        interface(mode == "Review")
+    elif mode in ("Fresh", "Restart"):
+        constructor(mode)
+    elif mode == "Before":
+        baseline()
+    elif mode == "Laws":
+        laws()
+    else:
+        raise SystemExit("unknown check " + mode)

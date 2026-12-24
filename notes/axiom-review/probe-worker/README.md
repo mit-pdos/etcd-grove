@@ -306,6 +306,64 @@ The baseline `GuardBefore` combines the original two laws at the same
 inputs. Its 50 printed axiom names compare with 43 for the guarded laws
 and 26 for the transport proof. Their union has 49 names. Only
 `rafthttp.addPeerToProber.implOk` drops out. The union is a diagnostic
-across two builds. Hypotheses do not appear in the counts. A single Lean
-build still needs to connect the updated transport predicates, guarded
-laws and member theorem before the full cluster check.
+across two builds. Hypotheses do not appear in the counts. The cluster check below consumes the guarded laws and checks the
+running writer as well.
+
+## Checking the cluster and the top-level crash theorem
+
+Use the same two checkouts as above. Build the original results in
+`244a2f5791a` if needed.
+
+```bash
+m1=Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1
+lake build "+$m1.Results" "+$m1.MaintRobustLinked"
+```
+
+In the review checkout after `check_member.sh` and `check_guarded.sh`, run
+
+```bash
+bash notes/axiom-review/probe-worker/check_cluster.sh /path/to/built-base
+```
+
+**Why startup alone misses a dependency.** The guarded `start_guarded`
+proof accepts generic start proofs but builds the running server from
+the pinned writer instead. That writer can add peers after startup via
+conf changes and snapshot installation. Changing only the constructors
+and the generic start proofs left `addPeerToProber.implOk` in the cluster
+theorem.
+
+The check writes its generated sources and Lean logs to
+`.lake/GuardReview/`. It uses the following proof steps.
+
+1. `GuardWriter` replays the running apply, batch, snapshot and start
+   proofs with explicit AddPeer, applyEntries, applySnapshot and
+   applyConfChange premises. Both pinned starts consume these premises.
+2. `GuardDisk` supplies the guarded starts and the joint NewServer proof
+   to the image laws. `GuardBoot` rechecks initialization against the
+   base checkout's import order and package table.
+3. `GuardCluster` instantiates the member crash proof with these laws
+   and checks the Maintenance cluster. `GuardSafe` checks the ordinary
+   deployment modes, malformed deployment branch, Maintenance clients
+   and direct client programs. Its main result is
+   `guardSafe (hAPI : guardAvailable) : etcd_robust.spec`.
+4. `GuardMethods` checks the same `guardAvailable` formula on the review
+   tree using `ProbeLink`. This proof needs literal GET construction,
+   RoundTrip and the time parser for each process. These remain hypotheses.
+
+The script compares fully qualified names printed by Lean. The methods
+proof prints 41 names. The last column takes the union of those names
+and the corresponding conditional proof's names.
+
+| Original theorem | Base | Conditional proof | Union with methods |
+| --- | ---: | ---: | ---: |
+| `clusterStartDCC_maint` | 155 | 151 | 154 |
+| `etcd_safe` | 198 | 194 | 197 |
+| `etcd_robust_clientList` | 160 | 156 | 159 |
+| `etcd_robust_mixed` | 160 | 156 | 159 |
+
+Each union loses only `rafthttp.addPeerToProber.implOk`. The responder
+`probing.NewHandler.implOk` remains. The comparison excludes hypotheses.
+The two builds share the source of the method contracts but their
+imported predicates and package tables can differ. Production still
+needs a single build with the approved HTTP, time and JSON behavior,
+generated initializers and server links, and a fresh trust audit.
