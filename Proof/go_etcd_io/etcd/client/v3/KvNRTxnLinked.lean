@@ -416,6 +416,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         have : ∀ l, Persistent (E.Nx l) := Hew.1
         icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres, #Hrt⟩
         imod readM_keys ρ.kv.au s E γr log $$ Hsrd Hcok with %Hkeys
+        imod kvPastLog_of_readM ρ.kv.au s E γr log $$ Hsrd Hcok with #Hpast
         have hdq : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q := by
           rcases HdQ with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
@@ -448,6 +449,11 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         ihave #Hsc : srvLogCert E log $$ []
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
         ihave #HQl2 := HQl'
+        ihave #Hrl2 : (if txn.txnServedLocally t then kvPastLog γr.kv log else readLogOk γr c log) $$ []
+        · cases hsr : txn.txnServedLocally t
+          · isimp only [hsr, Bool.false_eq_true, ↓reduceIte] at Hrl
+            simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hrl
+          · simp only [↓reduceIte]; iexact Hpast
         iexists log
         iframe #
         isplitr
