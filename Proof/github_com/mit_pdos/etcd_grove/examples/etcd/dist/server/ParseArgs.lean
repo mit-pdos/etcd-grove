@@ -18,7 +18,9 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode
 
-namespace EtcdServerApp
+namespace etcd_dist
+
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist etcdstart
 
 section law
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -68,7 +70,7 @@ theorem parseArgs_of (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Confi
 
 end law
 
-end EtcdServerApp
+end etcd_dist
 
 end EtcdGrove
 end Perennial
