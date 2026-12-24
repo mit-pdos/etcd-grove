@@ -1,0 +1,38 @@
+# The functions linked in `Proof/go_etcd_io/etcd/server/v3/embed/Link.lean` (the methods of etcd's `embed.Config` that
+# only compute; all Lean-first), read by `etc/gen-link.py --embed`: `<fn>: <callees in the order of <fn>.wp_proof's
+# hypotheses>`. The results are in the namespace `embed_config`.
+#
+# Proved but not linked, a callee having no proof yet: `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
+# (`checkBindURLs`, `Config.setupLogging`), `parseCompactionRetention` (`time.ParseDuration`, names only),
+# `Config.UpdateDefaultClusterFromName` (`URL.Hostname` and `URL.Port`, over `strings.LastIndexByte`, not translated).
+#
+# the feature gate (as `etc/link-lean-first-common.txt`)
+zap_NewNop:
+maps_Copy:
+featuregate_New: zap_NewNop
+featureGate__Add: maps_Copy
+featureGate__Enabled:
+featureGate__GetAll: maps_Copy
+features_NewDefaultServerFeatureGate: featuregate_New featureGate__Add featureGate__Enabled featureGate__GetAll
+# the configuration
+embed_Config__IsNewCluster:
+embed_Config__ElectionTicks:
+embed_Config__GetLogger:
+embed_Config__InferLocalAddr: featureGate__Enabled
+embed_Config__InitialClusterFromName: =http.URLStringAny_ok
+embed_Config__PeerURLsMapAndToken: types_NewURLsMap
+embed_Config__defaultPeerHost: =http.URLStringAny_ok
+embed_Config__defaultClientHost: =http.URLStringAny_ok
+embed_Config__getAdvertisePeerURLs: =http.URLStringAny_ok
+embed_Config__getAdvertiseClientURLs: =http.URLStringAny_ok
+embed_Config__getListenPeerURLs: =http.URLStringAny_ok
+embed_Config__getListenClientURLs: =http.URLStringAny_ok
+embed_Config__getMetricsURLs: =http.URLStringAny_ok
+embed_NewConfig: =_root_.Perennial.net.url.Parse.wp features_NewDefaultServerFeatureGate embed_Config__InitialClusterFromName
+embed_checkHostURLs: =_root_.Perennial.net.SplitHostPort.wp_linked
+embed_parseBackendFreelistType:
+embed_resolveURL:
+embed_updateCipherSuites:
+embed_updateMinMaxVersions: tlsutil_GetTLSVersion
+types_NewURLsMap: @
+tlsutil_GetTLSVersion: @

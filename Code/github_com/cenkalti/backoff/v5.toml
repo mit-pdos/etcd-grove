@@ -1,0 +1,5 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) Names and types only: no variable, no `init`.
+translate = ["!*"]
+imports = ["!*", "context", "errors", "fmt", "sync", "time"]
+translate_types = true
+# (math/rand/v2 is not imported: it is not translated, and the model leaves it out already)

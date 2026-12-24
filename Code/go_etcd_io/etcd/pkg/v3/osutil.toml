@@ -1,0 +1,2 @@
+imports = ["!*", "os", "os/signal", "sync", "syscall", "go.uber.org/zap", "go.etcd.io/etcd/client/pkg/v3/verify"]
+translate_types = true

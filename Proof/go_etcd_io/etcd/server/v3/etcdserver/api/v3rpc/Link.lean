@@ -234,6 +234,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanc
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseCodecOkLinked
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
+public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link

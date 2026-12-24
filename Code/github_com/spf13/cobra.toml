@@ -1,0 +1,25 @@
+# (real start-up, 2026-12-24) names only but for its variables, whose initializers etcdmain's import closure runs
+# (notes/real-startup-plan.md)
+translate = ["!*", "_", "initializers", "finalizers", "defaultPrefixMatching", "defaultCommandSorting", "defaultCaseInsensitive", "defaultTraverseRunHooks",
+  "EnablePrefixMatching", "EnableCommandSorting", "EnableCaseInsensitive", "EnableTraverseRunHooks", "MousetrapHelpText", "MousetrapDisplayDuration", "flagCompletionFunctions", "flagCompletionMutex"]
+imports = ["!*", "bytes", "context", "errors", "fmt", "io", "os", "path/filepath", "reflect", "regexp", "sort", "strconv", "strings", "sync", "time", "github.com/spf13/pflag"]
+translate_types = true
+
+[[skip]]
+names = ["configEnvVarPrefixSubstRegexp"]
+reason = """
+Left out of the model (trusted): `regexp.MustCompile` of a constant (completions.go:997): regexp's compiler
+(`regexp/syntax`, 2301 lines reached) is not translated. It panics only on a pattern that does not parse, the same at
+every start; no effect beyond its variable. Read only by `configEnvVar`, in cobra's shell completion, which etcd's main
+reaches only through `rootCmd.Execute`, called when the first argument is `gateway` or `grpc-proxy`."""
+
+[[skip]]
+names = ["templateFuncs"]
+reason = """
+Left out of the model (trusted): a map literal of seven function values, taken and not called (cobra.go:32), so its
+initializer cannot panic and has no effect beyond its variable. Its type is `text/template.FuncMap`, and text/template is not
+translated (2898 lines, and 2569 of `text/template/parse`, which it imports; names only, it would need an axiom over its
+25 variables' initializers, or skips of them). The variable is read only by the function `tmpl` returns (cobra.go:184),
+which only `SetUsageTemplate`, `SetHelpTemplate` and `SetVersionTemplate` make, and written by `AddTemplateFunc(s)`:
+no package in etcd's main calls any of these (`etcdutl`, another program, does), so etcd's main cannot reach a use of
+it."""

@@ -54,6 +54,8 @@ type analysis struct {
 	prog  *ssa.Program
 	fns   map[*ssa.Function]bool
 	graph *callgraph.Graph
+	// functions that reach does not enter
+	cut map[*ssa.Function]bool
 	// closure -> where it is made
 	made  map[*ssa.Function][]*ssa.MakeClosure
 	plain bool
@@ -69,6 +71,9 @@ func main() {
 	tags := flag.String("tags", "", "build tags")
 	except := flag.String("except", "", "functions whose loads do not count for a root (they are printed)")
 	field := flag.String("field", "", "instead of -vars: an interface-typed field, pkg/path.Struct.Field (field.go)")
+	calls := flag.String("calls", "", "instead of -vars, functions no root may reach (names.go)")
+	stores := flag.String("stores", "", "with -calls: fields no root may write, pkg/path.Struct.Field (names.go)")
+	cut := flag.String("cut", "", "functions a root is not followed into (they are printed): say why in the script that names them")
 	plain := flag.Bool("plain", false, "VTA's edges for calls of func parameters")
 	flag.Parse()
 	cfg := &packages.Config{Mode: packages.LoadAllSyntax, Dir: *dir, BuildFlags: []string{"-tags=" + *tags}}
@@ -81,7 +86,7 @@ func main() {
 		fmt.Println("package errors:", n)
 		os.Exit(2)
 	}
-	os.Exit(run(pkgs, split(*vars), split(*roots), split(*controls), *plain, *field, split(*except)))
+	os.Exit(run(pkgs, split(*vars), split(*roots), split(*controls), *plain, *field, split(*except), split(*calls), split(*stores), split(*cut)))
 }
 
 func split(s string) []string {
@@ -91,7 +96,7 @@ func split(s string) []string {
 	return strings.Split(s, ",")
 }
 
-func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, field string, except []string) int {
+func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, field string, except []string, names ...[]string) int {
 	prog, _ := ssautil.AllPackages(pkgs, ssa.InstantiateGenerics)
 	prog.Build()
 	a := &analysis{prog: prog, fns: ssautil.AllFunctions(prog), made: map[*ssa.Function][]*ssa.MakeClosure{}, plain: plain}
@@ -111,6 +116,13 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, f
 	fmt.Printf("program: %d functions; func parameters: %s\n", len(a.fns), map[bool]string{true: "VTA only", false: "by caller"}[plain])
 	if field != "" {
 		return a.runFields(byName, field, roots, controls)
+	}
+	if len(names) > 1 && len(names[0])+len(names[1]) > 0 {
+		var cut []string
+		if len(names) > 2 {
+			cut = names[2]
+		}
+		return a.runNames(byName, names[0], names[1], roots, controls, except, cut)
 	}
 	reads, ok := a.readers(vars)
 	if !ok {
@@ -323,6 +335,9 @@ func (a *analysis) reach(root *ssa.Function) (map[*ssa.Function]*ssa.Function, [
 			f := work[0]
 			work = work[1:]
 			add := func(g *ssa.Function) {
+				if a.cut[g] {
+					return
+				}
 				if _, ok := parent[g]; !ok {
 					parent[g] = f
 					work = append(work, g)

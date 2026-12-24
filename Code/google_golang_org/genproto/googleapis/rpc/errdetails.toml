@@ -1,0 +1,20 @@
+# (real start-up, 2026-12-24) genproto's error details (`google.rpc.ErrorInfo`, ...), types and names only but its package
+# initializer: the variables with initializers, but those skipped below.
+translate = ["!*", "_"]
+imports = ["!*", "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/runtime/protoimpl"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# The `init` function (error_details.pb.go:1279-1280, the file descriptor's registration) trusted: a model that does nothing
+# (TrustedCode/google_golang_org/genproto/googleapis/rpc/errdetails.lean), as wrapperspb's and etcdserverpb's (etcd-grove#32; the gap etcd-grove#57 records).
+trusted = ["init.0"]
+
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`, mit-pdos/etcd-grove#23).
+# goose refuses a reference to one from translated code, so no verified code reads them.
+[[skip]]
+names = ["file_google_rpc_error_details_proto_msgTypes", "file_google_rpc_error_details_proto_goTypes", "file_google_rpc_error_details_proto_depIdxs", "file_google_rpc_error_details_proto_rawDesc", "file_google_rpc_error_details_proto_rawDescData"]
+reason = """
+Literals: composite literals and allocations of constants, with no call. Each terminates, cannot panic
+and has no effect beyond its variable. The package's `init`, whose model does nothing, writes each of them
+(it sets the raw descriptor to nil once read, whose value `_rawDescData` copies, and the tables to nil or fills them), so a translated variable would hold a value Go's does not."""

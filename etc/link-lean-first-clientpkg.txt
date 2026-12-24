@@ -1,0 +1,7 @@
+# The functions linked in `Proof/go_etcd_io/etcd/client/pkg/v3/Link.lean` (etcd's `client/pkg/v3/types` and
+# `client/pkg/v3/tlsutil` as its server's start-up uses them, `server/v3/embed`; all Lean-first), read by
+# `etc/gen-link.py --clientpkg`: `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the
+# namespace `clientpkg`.
+types_parse: =_root_.Perennial.strings.wp_IndexAny =_root_.Perennial.strings.wp_Index
+types_NewURLsMap: types_parse =types.NewURLs.wp_linked
+tlsutil_GetTLSVersion: =(_root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof _root_.Perennial.EtcdGrove.fs.FileMode.String.wp_proof)

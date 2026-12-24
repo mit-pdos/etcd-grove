@@ -25,10 +25,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom AlarmMember.String.implOk 15783529964891505652
-axiom EtcdServer.leaseTimeToLive.implOk 4747581789479389858
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 3390550375062320302
-axiom EtcdServer.monitorClusterVersions.implOk 5116591426273509504
-axiom EtcdServer.monitorStorageVersion.implOk 8009860648965044912
+axiom EtcdServer.leaseTimeToLive.implOk 193657149625632810
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 12843284939884407678
+axiom EtcdServer.monitorClusterVersions.implOk 6337268026997700240
+axiom EtcdServer.monitorStorageVersion.implOk 474350377116055540
 axiom RangeRequest.String.implOk 5980989481163292013
 axiom auth.authStore.AuthInfoFromTLS.implOk 15075413939308232766
 axiom auth.newTokenProviderJWT.implOk 6500512556382501624
@@ -90,7 +90,7 @@ axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 4124667897807829865
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 10983135503051515531
 axiom snap.Snapshotter.SaveDBFrom.implOk 1849912207444266159
-axiom storage.NewBackendQuota.wp_proof 11000365787169227698
+axiom storage.NewBackendQuota.wp_proof 11561677301911437554
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 11137816158578094010

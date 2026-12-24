@@ -1390,7 +1390,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h269 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h113, h126, h5, h10, h51, h253, h66, h268, h255, h166, h216, True.intro⟩
+    exact ⟨h12, h113, h126, h5, h10, h51, h260, h253, h66, h268, h255, h166, h216, True.intro⟩
   have h270 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readproxy (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

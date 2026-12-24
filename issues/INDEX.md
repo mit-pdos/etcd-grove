@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (131)
+## Not reported (132)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -24,6 +24,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a deposed leader reports a just-granted lease as not found](etcd-lease-timetolive-stale-leader-not-found.md) | yes | etcd-io/etcd#15247 issue closed |
 | [etcdserver: a leader that steps down while saving a Ready can send a follower a snapshot of a term above the follower's term](etcd-merged-snapshot-stale-term.md) | yes | etcd-io/etcd#7470 issue closed; etcd-io/etcd#7513 pr merged; etcd-io/raft#47 pr open; etcd-io/raft#108 issue open |
 | [mvcc: after a compaction at revision 0, HashKV of the latest revision returns the hash of revision 0, and the corruption check raises a false CORRUPT alarm](etcd-mvcc-hashbyrev-zero-stored.md) | yes |  |
+| [peer listener: a request that stalls for 5s inside its header is handled with the rest of the header missing](etcd-peer-read-timeout-truncated-header.md) | yes | etcd-io/etcd@f85a0b355; etcd-io/etcd#22639 pr merged; etcd-io/etcd#22745 issue open; golang/go#56390 issue open; golang/go#53858 issue open; golang/go#83535 pr open |
 | [etcdserver: a member that catches up by a snapshot rejects writes with "database space exceeded" while its db is under its quota](etcd-quota-stale-backend-after-snapshot.md) | yes | etcd-io/etcd#20553 pr merged |
 | [rafthttp: a raft message the member rejects makes the peer handler panic and answer 500 instead of 403](etcd-rafthttp-pipeline-process-error-panic.md) | yes | etcd-io/etcd#10569 issue closed; etcd-io/etcd#17078 pr merged; etcd-io/etcd#3579 pr merged |
 | [mvcc: a member that crashes during a compaction at revision 0 restarts with compact revision -1; its data can then diverge, and the corruption check alarms](etcd-restore-scheduled-compact-zero.md) | yes | etcd-io/etcd#17780 issue closed |
