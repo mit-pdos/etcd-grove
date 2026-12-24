@@ -53,18 +53,22 @@ type Sizes struct {
 	MoveRounds         int // and rounds per loop
 	HealthLoops        int // the health workload's concurrent loops
 	HealthRounds       int // and rounds per loop
+	LeasingLoops       int // the leasing workload's concurrent loops
+	LeasingRounds      int // and rounds per loop
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
 	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40,
-		MaintLoops: 2, MaintRounds: 30, MoveLoops: 1, MoveRounds: 20, HealthLoops: 2, HealthRounds: 60}
+		MaintLoops: 2, MaintRounds: 30, MoveLoops: 1, MoveRounds: 20, HealthLoops: 2, HealthRounds: 60,
+		LeasingLoops: 3, LeasingRounds: 20}
 	// 50 operations per client for kv and cache (200 and 100 until 2026-12-23): their linearizability
 	// checks grow fast with the calls a fault leaves without an outcome. At the old sizes about half of
 	// the fault rounds ran out of time or memory in porcupine; at 50, all 8 kv rounds and 7 of 8 cache
 	// rounds finished, the slowest in 4 s (#102 item 10).
 	FullSizes = Sizes{KVClients: 4, KVOps: 50, Writers: 4, WriterOps: 200, CacheOps: 50, DurablePuts: 256,
-		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100, HealthLoops: 3, HealthRounds: 400}
+		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100, HealthLoops: 3, HealthRounds: 400,
+		LeasingLoops: 4, LeasingRounds: 40}
 )
 
 // pick is a random element of xs.
@@ -72,11 +76,12 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
 // watch or cache) or some of compact, putget, durable, naming and mirror, each perhaps with leaseRead; or auth,
-// authLease or authAdmin alone; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry.
+// authLease or authAdmin alone; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry; or leasing, perhaps
+// with leaseRead.
 // Any mix except auth, authLease or authAdmin may also run maint, moveLeader and health.
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
-	switch rand.IntN(10) {
+	switch rand.IntN(11) {
 	case 0, 1:
 		ws = append(ws, Workload{Kind: deployment.KV, Clients: sz.KVClients, Ops: sz.KVOps})
 	case 2:
@@ -120,6 +125,8 @@ func RandomWorkloads(sz Sizes) []Workload {
 			}
 		}
 		return withMaint(ws, sz)
+	case 10:
+		ws = append(ws, Workload{Kind: deployment.Leasing, Clients: sz.LeasingLoops, Ops: sz.LeasingRounds})
 	}
 	if rand.IntN(2) == 0 {
 		ws = append(ws, Workload{Kind: deployment.LeaseRead})

@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 17 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 17", len(kinds))
+	if len(kinds) != 18 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 18", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -450,6 +450,44 @@ func TestWellFormedMirror(t *testing.T) {
 	}
 }
 
+// TestWellFormedLeasing: the leasing workload writes keys and grants leases: it runs beside the workloads
+// that write no key and grant none, and beside no other.
+func TestWellFormedLeasing(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("127.0.0.1:%d", 20000+2*i), fmt.Sprintf("127.0.0.1:%d", 20001+2*i)
+	}
+	m := Workload{Kind: deployment.Leasing, Clients: 2, Ops: 3}
+	for _, c := range []struct {
+		w  Workload
+		ok bool
+	}{
+		{Workload{Kind: deployment.LeaseRead}, true}, {Workload{Kind: deployment.Maint, Clients: 1, Ops: 1}, true},
+		{Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 1}, true}, {Workload{Kind: deployment.Health, Clients: 1, Ops: 1}, true},
+		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.PutGet}, false},
+		{Workload{Kind: deployment.Naming}, false}, {Workload{Kind: deployment.LeaseCatchup}, false},
+		{Workload{Kind: deployment.LeaseExpiry}, false}, {Workload{Kind: deployment.Auth}, false}, {m, false},
+	} {
+		ws := []Workload{c.w, m}
+		if _, err := RandomDeployment("wfg", 3, addr, ws, testNodes(ws)); (err == nil) != c.ok {
+			t.Errorf("leasing beside %v: %v", c.w.Kind, err)
+		}
+	}
+	ws := []Workload{m}
+	d, err := RandomDeployment("wfg", 3, addr, ws, testNodes(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []Workload{{Kind: deployment.Leasing, Clients: -1}, {Kind: deployment.Leasing, Ops: -1}, {Kind: deployment.Leasing + 1}} {
+		d.Workloads = []Workload{w}
+		if WellFormed(d) == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if deployment.Leasing.String() != "leasing" || (deployment.Leasing+1).String() != "unknown" {
+		t.Error("leasing's name")
+	}
+}
+
 // TestWellFormedMaxMembers: a deployment of deployment.MaxMembers members passes WellFormed (their
 // peer ports chosen so that the member ids' 16 and 15 low bits are distinct and nonzero, condition 3:
 // an id hashes the peer URLs and the token, not the name),
@@ -590,6 +628,7 @@ func TestMainBootOnly(t *testing.T) {
 			ServerCfg{CompactorMode: deployment.CompactorRevision, Retention: 10, SnapCount: 100, CatchUp: 5}},
 		{"leaseCatchup", []Workload{{Kind: deployment.LeaseCatchup}}, in},
 		{"leaseExpiry", []Workload{{Kind: deployment.LeaseExpiry}}, in},
+		{"leasing", []Workload{{Kind: deployment.Leasing, Clients: 1, Ops: 1}}, in},
 	}
 	for k, c := range out {
 		t.Run("out/"+c.name, func(t *testing.T) {
@@ -735,6 +774,9 @@ func deployRoundOf(t *testing.T, round int, netns bool, crash string, sz Sizes, 
 		}
 		if err := healthNonVacuous(l); err != nil {
 			t.Errorf("round %d: %v", round, err)
+		}
+		if strings.HasPrefix(l, "leasing: checked (") && strings.HasSuffix(l, ", from the cache 0)") {
+			t.Errorf("round %d: leasing checked no reply from the cache: %q", round, l)
 		}
 	}
 	os.RemoveAll(work)
