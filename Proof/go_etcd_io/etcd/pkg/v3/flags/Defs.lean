@@ -47,6 +47,9 @@ def envByte (c : w8) : w8 :=
 /-- **The environment variable of the flag `name`** (`FlagToEnv`). -/
 def envName (pre name : GoString) : GoString := pre ++ (go!"_" ++ name.map envByte)
 
+/-- A name whose environment variable the specs give: ASCII, and shorter than `strings.Builder` can grow. -/
+def envNameOk (name : GoString) : Prop := (∀ c ∈ name, c.toNat < 128) ∧ name.length < 2 ^ 61
+
 /-- The state of a `UniqueURLs`. -/
 structure URLsSt [GooseExts] where
   /-- the texts set (Go's `Values`), sorted -/
@@ -91,6 +94,14 @@ def ownUniqueStrings (p : Loc) (l : List GoString) : IProp GF :=
 def ownUniqueURLs (p : Loc) (st : URLsSt) : IProp GF :=
   iprop(∃ (r : Loc) (s : GoSlice) (a : Loc), p ↦ (go_etcd_io.etcd.pkg.v3.flags.UniqueURLs.mk r s a) ∗
     ownKeys r st.texts ∗ s ↦* st.urls ∗ ownKeys a st.allowed ∗ ⌜st.texts.Pairwise go.GoStringLt⌝)
+
+/-- **`os.Environ()` returns the entries `env`**, each short enough for `strings.SplitN`: what the package needs of
+the environment, as an explicit premise (`os.Environ` has no spec in this repository yet). -/
+def environIs (env : List GoString) : Prop :=
+  (∀ e ∈ env, e.length < 2 ^ 63 - 1) ∧
+  {{ (True : IProp GF) }}
+    (App (Val (@! os.Environ)) (Val #()))
+  {{ (sl : GoSlice), RET #sl; sl ↦* env }}
 
 end defs
 

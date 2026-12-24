@@ -36,7 +36,6 @@ theorem flags.UniqueStringsValue.stringSlice.wp_proof
   wp_auto
   wp_apply wp_map_len_lt $$ Hr as ⟨Hr, %Hsz⟩
   wp_apply wp_slice_make3 (V := GoString) (W64 0) (W64 (GMap.size m)) (by word) as %s0 ⟨Hs0, Hcap0, -⟩
-  wp_auto
   wp_apply (wp_map_for_range (K := GoString) (V := Unit) (fun keys (j : Int) => iprop(
       ∃ (sl : GoSlice) (k0 : GoString), ss_ptr ↦ sl ∗ v_ptr ↦ k0 ∗ sl ↦* keys.take j.toNat ∗
         ownSliceCap GoString sl (DFrac.own 1) ∗ ⌜0 ≤ j⌝))) $$ Hr

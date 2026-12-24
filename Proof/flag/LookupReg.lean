@@ -25,6 +25,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.flag.Assumptions]
 
+theorem flag.ownFlagSet_wf (f : Loc) (st : flag.FlagSetSt) :
+    flag.ownFlagSet (GF := GF) f st ⊢ ⌜st.wf⌝ := by
+  unfold flag.ownFlagSet
+  iintro ⟨%v, %fm, %am, H⟩
+  iNamed H
+  ipureintro
+  exact Hv.2.2
+
 theorem flag.ownFlagSet_find (f : Loc) (st : flag.FlagSetSt) (fl : _root_.Perennial.flag.Flag) (hfl : fl ∈ st.flags) :
     flag.ownFlagSet (GF := GF) f st ⊢ ⌜st.flags.find? (fun g => decide (g.Name' = fl.Name')) = some fl⌝ := by
   unfold flag.ownFlagSet
