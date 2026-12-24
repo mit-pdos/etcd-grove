@@ -28,3 +28,28 @@ formatting one of `main`'s flag values. By reading, none has one; that is not a 
 
 **Not seen by the tool:** loads and calls through reflection, `unsafe`, assembly and `linkname`. The reached functions that make calls by
 reflection are listed in the outputs, under each function; what those calls run is not followed.
+
+## Which axioms reach the changed facts, and at which sign
+
+`etc/polwalk.py startCell startInv startOver rafthttpInit transportInit zapLoggerOk`, with the tool of `d4-polwalk/2026-12-24` at `de6701fc0e8` (not yet
+on `lean`; to be run again when it is), over `p2-su-next`'s 324 axioms (built 2026-12-24), its self-test passing (16 cases). 18 axioms reach one of them.
+`-`: received (a precondition); `+`: claimed; `±inv-`: in the body of an invariant that the axiom receives, so that it may be opened and must then be restored;
+`±inv+`: the same of an invariant it provides. `zapLoggerOk` is not changed on this branch; its column is for the review of the zap change.
+
+| axioms | `rafthttpInit`, `startCell` | `startInv` | `startOver` | `transportInit` | `zapLoggerOk` |
+|---|---|---|---|---|---|
+| `leaseTimeToLive.implOk`, `implOk_peerProto` | - | ±inv- | -, ±inv- | - | +, -, ±inv-, ±inv+ |
+| `monitorClusterVersions.implOk` | - | ±inv- | -, ±inv- | - | +, - |
+| `monitorStorageVersion.implOk` | - | ±inv- | -, ±inv- | - | +, -, ±inv- |
+| `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist` | - | ±inv- | ±inv- | +, - | +, -, ±inv+ |
+| `addPeerToProber.implOk`, `logUnaryRequestStats.implOk` | - | ±inv- | ±inv- | - | - |
+| `NewBackendQuota.wp_proof` | | | | - | - |
+| `NewTimeoutTransport.implOk` | | | | - | |
+| `AuthInfoFromTLS`, `newTokenProviderJWT`, `ReleaseSnapDBs`, `SaveDBFrom`, `WarnOfExpensiveRequest`, `WarnOfFailedRequest` (`.implOk`) | | | | | - |
+
+**Does an axiom that receives `startInv` restore it?** The question is for the ten axioms of this note, about six functions. The invariant holds the two variables'
+points-to, so a body breaks it only by storing one of them, and uses it only to load one. Loads: above. Stores, by a text search of etcd's and the
+examples' Go code, tests excluded: `etcdmain`'s `config.parse` assigns both (`config.go:181`, `:185`), and `embed`'s `AddFlags` gives their addresses to package
+`flag` (`config.go:631-632`). Neither is in today's programs, which therefore have no store. With etcd's own main, `config.parse` also loads both
+(`:180`, `:184`), so the tool would report it if one of the six functions reached it: it is reached from none (`etcdmain.txt`). What is left is a store
+through a `*flag.durationValue`, as for the load above: open in the same way.
