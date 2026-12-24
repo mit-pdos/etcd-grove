@@ -67581,3 +67581,29 @@ The two production deployment statements are unchanged.
   commit's update runs when etcd runs it".
 - **Decision.** Not reviewed yet. No axiom's statement names these definitions.
 
+### 2026-12-24, #102 item 14 (C), leasing's KV premise accepts every transaction
+
+- *Spec:* every spec of `client/v3/leasing` through `isLeasingKV`/`isLeasingEtcdClient`
+  (`Spec/.../client/v3/leasing/`), by `isEtcdTxnKVO` (`cache/v3/InvEtcdTxnOwn.lean`).
+- *Defect:* the premise asks for a KV whose `Commit` accepts any transaction in the size bounds. A
+  deployed KV keeps an invariant of its history (`KMNames.W`), which some transactions break, so no
+  deployed KV with a nontrivial `W` meets it.
+- *Evidence:* `kv_txn_commit_km_mode` (`client/v3/KMTxn.lean`) requires that the transaction keep `γ.W`.
+- *Change:* the premise is `isEtcdTxnKVR kv [] R`: a resource `R t Φ` per transaction, which gives `Φ` on
+  success (`isEtcdTxnKVO` is the case where it is free). `NewKV` asks that `R` be free for what leasing
+  sends of its own (`leasingOwn`). A method that writes takes its caller's right to what it sends, with
+  guards at the revisions its tokens tell (`tokGuard`: at most `1` if the token has no entry): `Put` and
+  `Delete` a persistent one (`lkvSends`), `Commit` one that comes back with the answer (`commitRight`).
+- *Also:* `deleteRangeRPC` takes a non-empty range end. With `end = ""` its guard is on the empty range
+  `[pfx ++ key, pfx)`, so the old spec allowed an unguarded delete; its caller never passes one.
+- *Open:* the deployed KV still does not meet the premise, for another reason: `decisions.md`, "Leasing:
+  the KV premise by transaction shape, and a right to send", "What is left".
+### 2026-12-24, #102 item 14, the leasing cache (A, B)
+
+- **Specs**: `leasingKV.Get.spec`, `txnLeasing.commitToCache.spec` and the specs between them (`Spec/go_etcd_io/etcd/client/v3/leasing/`).
+- **Defect**: `getCached` allowed the value of any entry ever in the cache; `commitToCache` promised nothing of the cache. A caller could
+  not learn that its own write is what its next cached `Get` returns.
+- **Evidence**: the requirement of the leasing workload (a `Get` after the owner's transaction, checked against etcd) was not provable.
+- **Change**: a token per key in the pre and post of each function (`leasingToks`), the step of each key's entry in the post
+  (`ToksWrote`, `ToksDeleted`), and the laws of `InvLeaseExact.lean`. `notes/decisions.md`, "Leasing: a token per key".
+- **Decision**: made; untrusted specs, no axiom changes.
