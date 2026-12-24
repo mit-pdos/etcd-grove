@@ -78,7 +78,9 @@ change measured the rows on nil configurations, host names, bad addresses, other
 Measured on lean `059f5df185e` (full build passes; `etc/gates.sh` fails only at `tcb` and 31 collections): **71 axioms change fingerprint, none is added or removed, and no axiom's own text changes.** For each
 of them the only definition that enters is `ListenConfig.Listen.impl`, through `net`'s class of assumptions, which now holds the method's body; nothing leaves.
 
-`etcd_robust`, `etcd_robust_nocrash` and `k8s_robust`: no statement reaches the new body; 52, 52 and 53 of the axioms they rest on (197, 197, 215) do.
+**The top-level theorems.** The statements of `etcd_robust`, `etcd_robust_nocrash` and `k8s_robust` all reach the new body: they take the programs' classes of assumptions, which hold `net`'s, which holds it
+(`Closure.lean` beside this file walks every constant of a statement and prints the path). So do 52, 52 and 53 of the axioms they rest on (197, 197, 215). No program of the three calls the method today, by
+the text of the translations: its only caller is transport's `newKeepAliveListener`. (The first version of this file, `c315775cdae`, said that no statement reaches it. That was wrong.)
 
 | axiom | old | new |
 |---|---|---|
