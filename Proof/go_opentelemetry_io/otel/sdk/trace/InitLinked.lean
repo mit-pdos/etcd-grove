@@ -101,10 +101,14 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of errNegativeTraceIDRatio))
   try wp_auto
+  repeat (wp_alloc_anon; try wp_auto)
+  try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrNegativeTraceIDRatio ⟨#_, #MerrNegativeTraceIDRatio⟩
   -- translated initializer of errGreaterThanOneTraceIDRatio))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrGreaterThanOneTraceIDRatio ⟨#_, #MerrGreaterThanOneTraceIDRatio⟩
+  try wp_auto
+  repeat (wp_alloc_anon; try wp_auto)
   iframe Hown
   is_pkg_init_finish
 

@@ -96,7 +96,8 @@ INIT_CALL = re.compile(r'\(App \(App \(App \(Val \(GoInstruction \(FuncResolve _
 # `(Let "$a0" (Val #(go!"<format>")) (Let "$a1" ...) (App ... (FuncResolve ... fmt.Errorf [])))`
 INIT_FMT = re.compile(r'\(Let "\$a0" \(Val #\(go!"((?:[^"\\]|\\.)*)"\)\)\s*\(Let "\$a1" [^\n]*\n\s*'
                       r'\(App \(App \(App \(Val \(GoInstruction \(FuncResolve _root_\.Perennial\.fmt\.Errorf\b')
-INIT_STEP = re.compile(r'\bwp_func_call\b|Perennial\.fmt\.wp_')
+# (2026-12-24) not `fmt.wp_initialize'`, the initialization of the import `fmt`, which every such proof calls
+INIT_STEP = re.compile(r"\bwp_func_call\b|Perennial\.fmt\.wp_(?!initialize')")
 
 
 def init_errors():

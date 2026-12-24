@@ -5614,8 +5614,12 @@ SPECIAL[f'{_OT}.sdk.trace'] = newvars_cfg(dict(
     doc=_OTDOC + 'two `errors.New`\nerrors and the interface assertions; two counters stay at zero.',
     alloc_types={x: '_root_.Perennial.sync.atomic.Int64' for x in re.findall(
         r'\(go\.GlobalAlloc (\S+) _root_\.Perennial\.sync\.atomic\.Int64\.ty\)',
-        read_translation(f'Code/go_opentelemetry_io/otel/sdk/trace.lean'))}),
+        read_translation('Code/go_opentelemetry_io/otel/sdk/trace.lean'))},
+    # the assertions `var _ I = &T{}` allocate
+    before={'$end': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)']}),
     ['errNegativeTraceIDRatio', 'errGreaterThanOneTraceIDRatio'])
+SPECIAL[f'{_OT}.sdk.trace']['before']['errNegativeTraceIDRatio'][:0] = [
+    'try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)']
 
 def _otelconv_cfg():
     """`semconv/v1.43.0/otelconv`: string constants held in variables, and the option slices

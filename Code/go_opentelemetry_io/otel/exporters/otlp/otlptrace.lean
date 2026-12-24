@@ -36,8 +36,6 @@ noncomputable def Exporter.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Exporter.ty
 
-opaque Client.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 noncomputable def errAlreadyStarted [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/exporters/otlp/otlptrace.errAlreadyStarted"
 
@@ -87,22 +85,17 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc errAlreadyStarted go.error)) (Val #()))))))))
 
-opaque Client.nonempty_type : NonemptyType.{0}
-def Client : Type := Client.nonempty_type.type
-instance Client.nonempty : Nonempty Client := Client.nonempty_type.property
-opaque Client.zero_val : ZeroVal Client := ⟨Classical.ofNonempty⟩
-attribute [instance] Client.zero_val
+abbrev Client [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def Client.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Start" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"Stop" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"UploadTraces" (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType (go.GoType.Named go!"go.opentelemetry.io/proto/otlp/trace/v1.ResourceSpans" [])))] false [go.error]))])
 
 class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying Client.underlying Client
   underlying : go.UnderlyingDirectedEq Client.ty Client.underlying
-  isUnderlying : go.IsUnderlying Client.underlying Client.underlying
   method_set : go.MethodSetIs Client.ty [(go!"Start", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"Stop", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"UploadTraces", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType (go.GoType.Named go!"go.opentelemetry.io/proto/otlp/trace/v1.ResourceSpans" [])))] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Client.ty) []
 
-attribute [instance] Client.TypeAssumptions.type_repr
-  Client.TypeAssumptions.underlying
-  Client.TypeAssumptions.isUnderlying
+attribute [instance] Client.TypeAssumptions.underlying
   Client.TypeAssumptions.method_set
   Client.TypeAssumptions.ptr_method_set
 

@@ -1,5 +1,5 @@
 # (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The variables with their initializers.
-translate = ["!*", "_", "errAlreadyStarted"]
+translate = ["!*", "_", "errAlreadyStarted", "Client"]
 imports = ["!*", "context", "errors", "fmt", "go.opentelemetry.io/otel/exporters/otlp/otlptrace/internal/tracetransform",
   "go.opentelemetry.io/otel/sdk/trace", "sync"]
 translate_types = true

@@ -22,25 +22,6 @@ open Iris Iris.BI
 noncomputable section
 namespace go_opentelemetry_io.otel.exporters.otlp.otlptrace
 
-namespace Client
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.exporters.otlp.otlptrace.Assumptions]
-
-noncomputable instance Client_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.exporters.otlp.otlptrace.Client :=
-  sorry -- axiomatized type
-
-noncomputable instance Client_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.exporters.otlp.otlptrace.Client go_opentelemetry_io.otel.exporters.otlp.otlptrace.Client.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Client
-
 namespace Exporter
 section def_
 
