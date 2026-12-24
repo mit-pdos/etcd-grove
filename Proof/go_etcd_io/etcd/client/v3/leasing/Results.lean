@@ -1,5 +1,5 @@
 /-
-The results of `client/v3/leasing` so far (units 1 and 2: the protocol premise and the lease
+The results of `client/v3/leasing` so far (units 1 and 2: the protocol and the lease
 cache), restated at top level, with the trust base of each printed in the build log
 (`#print axioms`). Every function of `cache.go`, and of `util.go` but `gatherOps` and
 `gatherResponseOps` (nested transactions: unit 5), has a `Spec`/`Proof` pair and a linked result
@@ -22,8 +22,8 @@ Units 3, 4 and 5 (`txn.go`, `kv.go`): every function has a `Spec`/`Proof` pair a
 unconditional linked result (unit 5 proved the monitors, `NewKV` and `Close`, whose specs the
 results of units 3 and 4 had taken as hypotheses).
 
-* **Theorem 1, cached reads** (`leasing_get`, `getCached`; `leasing_getResult_acq`): a `Get` served from the cache returns the cached answer of an entry
-  with its facts (etcd's record of the key at the entry's revision, the lease key with the
+* **Theorem 1, cached reads** (`leasing_get`, `getCached`; `leasing_getResult_acq`): a `Get` served
+  from the cache returns the cached answer of an entry with its facts (etcd's record of the key at the entry's revision, the lease key with the
   holder's lease); by `leasing_leased_value_stable`, while that lease record lives and the holder does not
   change the key, that record is etcd's (if the entry's cached key-value is still its
   acquisition's: this client's own writes change it, theorem 3).
