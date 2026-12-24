@@ -59,11 +59,11 @@ type Sizes struct {
 var (
 	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40,
 		MaintLoops: 2, MaintRounds: 30, MoveLoops: 1, MoveRounds: 20, HealthLoops: 2, HealthRounds: 60}
-	// The cache workload's 100 (not 200): its linearizability check (porcupine over txnwork.Model)
-	// grows with the Puts a cache Get blocked by a fault spans and with the store's size; at 200 a
-	// fault-heavy round took 6 minutes and 58 GB (2026-12-06, cacheoom), at 100 every round of 8
-	// checked in seconds under 400 MB, every one non-vacuous (found 33 to 122).
-	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256,
+	// 50 operations per client for kv and cache (200 and 100 until 2026-12-23): their linearizability
+	// checks grow fast with the calls a fault leaves without an outcome. At the old sizes about half of
+	// the fault rounds ran out of time or memory in porcupine; at 50, all 8 kv rounds and 7 of 8 cache
+	// rounds finished, the slowest in 4 s (#102 item 10).
+	FullSizes = Sizes{KVClients: 4, KVOps: 50, Writers: 4, WriterOps: 200, CacheOps: 50, DurablePuts: 256,
 		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100, HealthLoops: 3, HealthRounds: 400}
 )
 

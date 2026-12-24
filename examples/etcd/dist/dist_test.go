@@ -784,7 +784,7 @@ func healthNonVacuous(l string) error {
 // client machines of their own, while members crash (kills, and power losses where the device
 // mapper is available) and, on network namespaces, the network fails. It runs only with DIST_RUN
 // set (minutes per deployment); -short runs one small deployment, otherwise DIST_ROUNDS (default
-// 4) larger ones. The faults start once every workload's set-up is done (client.MainReady), or,
+// 8: a round at FullSizes is short and may meet few faults) larger ones. The faults start once every workload's set-up is done (client.MainReady), or,
 // with DIST_FAULTS=start, from the start; DIST_WANT=kind,... keeps only random deployments with a
 // workload of those kinds; DIST_OPS=n sets the kv clients', the writers' and the cache's operations to n each.
 // For a checked leaseCatchup run, TestDist also requires a listing that omits
@@ -809,7 +809,7 @@ func TestDist(t *testing.T) {
 		deployRound(t, 1, netns, crash, ShortSizes, 5*time.Minute)
 		return
 	}
-	rounds := 4
+	rounds := 8
 	if s := os.Getenv("DIST_ROUNDS"); s != "" {
 		if r, err := strconv.Atoi(s); err == nil && r > 0 {
 			rounds = r
