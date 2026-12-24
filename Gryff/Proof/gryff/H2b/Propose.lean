@@ -227,7 +227,6 @@ theorem EPaxosRMWHandler.handlePropose.wp_proof (γ : GryffNames GF) (ρ : Repl2
   · ipureintro; rw [hkw]; exact hcq
   rw [ite_eq_left hb2]
   wp_auto
-  rw [ite_eq_left hb2]
   wp_apply wp_load_slice_index (t := go.int32) crtS _ _ _ (s.crt s.id) (by rw [hkw]; omega)
     $$ [$Hcrt] as Hcrt
   · ipureintro; rw [hkw]; exact hcq
