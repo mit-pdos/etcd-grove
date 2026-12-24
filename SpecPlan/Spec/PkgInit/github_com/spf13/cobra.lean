@@ -3,6 +3,21 @@ module
 
 public import GeneratedProof.github_com.spf13.cobra
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.fmt.Base
+public import SpecPlan.Spec.PkgInit.os
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Proof.sort.Base
+public import SpecPlan.Spec.PkgInit.github_com.spf13.pflag
+public import Perennial.Proof.reflect.Base
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.time.Base
+public import Perennial.Proof.context.Base
+public import Perennial.Proof.errors.Base
+public import SpecPlan.Spec.PkgInit.path.filepath
+public import SpecPlan.Spec.PkgInit.regexp
+public import Perennial.Proof.sync.Base
 
 @[expose] public section
 noncomputable section

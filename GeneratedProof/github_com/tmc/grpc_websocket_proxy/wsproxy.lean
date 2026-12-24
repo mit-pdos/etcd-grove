@@ -2,9 +2,15 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.bufio
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.gorilla.websocket
 public import GeneratedProof.github_com.sirupsen.logrus
 public import GeneratedProof.golang_org.x.net.context
+public import Perennial.GeneratedProof.io
+public import GeneratedProof.net.http
+public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.tmc.grpc_websocket_proxy.wsproxy
 
@@ -19,25 +25,6 @@ open Iris Iris.BI
 noncomputable section
 namespace github_com.tmc.grpc_websocket_proxy.wsproxy
 
-namespace RequestMutatorFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.tmc.grpc_websocket_proxy.wsproxy.Assumptions]
-
-noncomputable instance RequestMutatorFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.RequestMutatorFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance RequestMutatorFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.RequestMutatorFunc github_com.tmc.grpc_websocket_proxy.wsproxy.RequestMutatorFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end RequestMutatorFunc
-
 namespace Proxy
 section def_
 
@@ -47,53 +34,189 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.tmc.grpc_websocket_proxy.wsproxy.Assumptions]
 
 noncomputable instance Proxy_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy where
+  typedPointstoDef l v dq := iprop(
+    "h" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"h" l) v.h' dq ∗
+    "logger" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"logger" l) v.logger' dq ∗
+    "maxRespBodyBufferBytes" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"maxRespBodyBufferBytes" l) v.maxRespBodyBufferBytes' dq ∗
+    "methodOverrideParam" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"methodOverrideParam" l) v.methodOverrideParam' dq ∗
+    "tokenCookieName" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"tokenCookieName" l) v.tokenCookieName' dq ∗
+    "requestMutator" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"requestMutator" l) v.requestMutator' dq ∗
+    "headerForwarder" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"headerForwarder" l) v.headerForwarder' dq ∗
+    "pingInterval" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingInterval" l) v.pingInterval' dq ∗
+    "pingWait" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingWait" l) v.pingWait' dq ∗
+    "pongWait" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pongWait" l) v.pongWait' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Proxy_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Proxy_access_load_h (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"h" l) v.h' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"h" l) v.h' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_h (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (h' : _root_.Perennial.net.http.Handler) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"h" l) v.h' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"h" l) h' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with h' := h' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_logger (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"logger" l) v.logger' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"logger" l) v.logger' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_logger (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (logger' : github_com.tmc.grpc_websocket_proxy.wsproxy.Logger) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"logger" l) v.logger' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"logger" l) logger' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with logger' := logger' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_maxRespBodyBufferBytes (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"maxRespBodyBufferBytes" l) v.maxRespBodyBufferBytes' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"maxRespBodyBufferBytes" l) v.maxRespBodyBufferBytes' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_maxRespBodyBufferBytes (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (maxRespBodyBufferBytes' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"maxRespBodyBufferBytes" l) v.maxRespBodyBufferBytes' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"maxRespBodyBufferBytes" l) maxRespBodyBufferBytes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxRespBodyBufferBytes' := maxRespBodyBufferBytes' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_methodOverrideParam (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"methodOverrideParam" l) v.methodOverrideParam' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"methodOverrideParam" l) v.methodOverrideParam' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_methodOverrideParam (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (methodOverrideParam' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"methodOverrideParam" l) v.methodOverrideParam' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"methodOverrideParam" l) methodOverrideParam' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with methodOverrideParam' := methodOverrideParam' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_tokenCookieName (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"tokenCookieName" l) v.tokenCookieName' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"tokenCookieName" l) v.tokenCookieName' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_tokenCookieName (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (tokenCookieName' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"tokenCookieName" l) v.tokenCookieName' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"tokenCookieName" l) tokenCookieName' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tokenCookieName' := tokenCookieName' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_requestMutator (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"requestMutator" l) v.requestMutator' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"requestMutator" l) v.requestMutator' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_requestMutator (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (requestMutator' : github_com.tmc.grpc_websocket_proxy.wsproxy.RequestMutatorFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"requestMutator" l) v.requestMutator' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"requestMutator" l) requestMutator' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with requestMutator' := requestMutator' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_headerForwarder (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"headerForwarder" l) v.headerForwarder' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"headerForwarder" l) v.headerForwarder' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_headerForwarder (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (headerForwarder' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"headerForwarder" l) v.headerForwarder' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"headerForwarder" l) headerForwarder' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with headerForwarder' := headerForwarder' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_pingInterval (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingInterval" l) v.pingInterval' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingInterval" l) v.pingInterval' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_pingInterval (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (pingInterval' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingInterval" l) v.pingInterval' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingInterval" l) pingInterval' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pingInterval' := pingInterval' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_pingWait (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingWait" l) v.pingWait' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingWait" l) v.pingWait' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_pingWait (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (pingWait' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingWait" l) v.pingWait' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pingWait" l) pingWait' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pingWait' := pingWait' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_load_pongWait (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pongWait" l) v.pongWait' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pongWait" l) v.pongWait' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Proxy_access_store_pongWait (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (pongWait' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pongWait" l) v.pongWait' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy go!"pongWait" l) pongWait' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pongWait' := pongWait' } : github_com.tmc.grpc_websocket_proxy.wsproxy.Proxy) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Proxy
-
-namespace Logger
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.tmc.grpc_websocket_proxy.wsproxy.Assumptions]
-
-noncomputable instance Logger_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Logger :=
-  sorry -- axiomatized type
-
-noncomputable instance Logger_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Logger github_com.tmc.grpc_websocket_proxy.wsproxy.Logger.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Logger
-
-namespace Option
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.tmc.grpc_websocket_proxy.wsproxy.Assumptions]
-
-noncomputable instance Option_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Option :=
-  sorry -- axiomatized type
-
-noncomputable instance Option_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.Option github_com.tmc.grpc_websocket_proxy.wsproxy.Option.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Option
 
 namespace inMemoryResponseWriter
 section def_
@@ -104,12 +227,84 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.tmc.grpc_websocket_proxy.wsproxy.Assumptions]
 
 noncomputable instance inMemoryResponseWriter_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter where
+  typedPointstoDef l v dq := iprop(
+    "Writer" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"Writer" l) v.Writer' dq ∗
+    "header" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"header" l) v.header' dq ∗
+    "code" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"code" l) v.code' dq ∗
+    "closed" ∷ typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"closed" l) v.closed' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance inMemoryResponseWriter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance inMemoryResponseWriter_access_load_Writer (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"Writer" l) v.Writer' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"Writer" l) v.Writer' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance inMemoryResponseWriter_access_store_Writer (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (Writer' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"Writer" l) v.Writer' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"Writer" l) Writer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Writer' := Writer' } : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance inMemoryResponseWriter_access_load_header (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"header" l) v.header' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"header" l) v.header' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance inMemoryResponseWriter_access_store_header (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (header' : _root_.Perennial.net.http.Header) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"header" l) v.header' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"header" l) header' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with header' := header' } : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance inMemoryResponseWriter_access_load_code (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"code" l) v.code' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"code" l) v.code' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance inMemoryResponseWriter_access_store_code (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (code' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"code" l) v.code' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"code" l) code' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with code' := code' } : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance inMemoryResponseWriter_access_load_closed (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"closed" l) v.closed' dq)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"closed" l) v.closed' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance inMemoryResponseWriter_access_store_closed (l : Loc) (v : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (closed' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"closed" l) v.closed' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter go!"closed" l) closed' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with closed' := closed' } : github_com.tmc.grpc_websocket_proxy.wsproxy.inMemoryResponseWriter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end inMemoryResponseWriter

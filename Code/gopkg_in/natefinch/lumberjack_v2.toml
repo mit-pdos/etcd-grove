@@ -1,3 +1,5 @@
-# (real start-up, 2026-12-24) names only: types that `embed` and `etcdmain` name (notes/real-startup-plan.md)
-translate = ["!*"]
-imports = ["!*"]
+# (real start-up, 2026-12-24) names only but for its variables, whose initializers etcdmain's import closure runs
+# (notes/real-startup-plan.md)
+translate = ["!*", "_", "osChown", "currentTime", "osStat", "megabyte"]
+imports = ["!*", "errors", "fmt", "io", "os", "path/filepath", "sort", "strings", "sync", "syscall", "time"]
+translate_types = true

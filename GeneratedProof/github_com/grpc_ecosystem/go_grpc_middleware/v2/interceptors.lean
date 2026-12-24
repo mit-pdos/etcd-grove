@@ -2,6 +2,11 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.google_golang_org.grpc
+public import GeneratedProof.google_golang_org.grpc.codes
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors
 
@@ -25,12 +30,101 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
 
 noncomputable instance CallMeta_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta where
+  typedPointstoDef l v dq := iprop(
+    "ReqOrNil" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"ReqOrNil" l) v.ReqOrNil' dq ∗
+    "Typ" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Typ" l) v.Typ' dq ∗
+    "Service" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Service" l) v.Service' dq ∗
+    "Method" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Method" l) v.Method' dq ∗
+    "IsClient" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"IsClient" l) v.IsClient' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance CallMeta_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance CallMeta_access_load_ReqOrNil (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"ReqOrNil" l) v.ReqOrNil' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"ReqOrNil" l) v.ReqOrNil' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_store_ReqOrNil (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (ReqOrNil' : GoInterface) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"ReqOrNil" l) v.ReqOrNil' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"ReqOrNil" l) ReqOrNil' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ReqOrNil' := ReqOrNil' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_load_Typ (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Typ" l) v.Typ' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Typ" l) v.Typ' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_store_Typ (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (Typ' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.GRPCType) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Typ" l) v.Typ' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Typ" l) Typ' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Typ' := Typ' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_load_Service (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Service" l) v.Service' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Service" l) v.Service' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_store_Service (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (Service' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Service" l) v.Service' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Service" l) Service' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Service' := Service' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_load_Method (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Method" l) v.Method' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Method" l) v.Method' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_store_Method (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (Method' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Method" l) v.Method' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"Method" l) Method' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Method' := Method' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_load_IsClient (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"IsClient" l) v.IsClient' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"IsClient" l) v.IsClient' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CallMeta_access_store_IsClient (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (IsClient' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"IsClient" l) v.IsClient' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta go!"IsClient" l) IsClient' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with IsClient' := IsClient' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end CallMeta
@@ -44,110 +138,87 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
 
 noncomputable instance monitoredClientStream_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream where
+  typedPointstoDef l v dq := iprop(
+    "ClientStream" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"ClientStream" l) v.ClientStream' dq ∗
+    "startTime" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"startTime" l) v.startTime' dq ∗
+    "hasServerStream" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"hasServerStream" l) v.hasServerStream' dq ∗
+    "reporter" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"reporter" l) v.reporter' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance monitoredClientStream_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance monitoredClientStream_access_load_ClientStream (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"ClientStream" l) v.ClientStream' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"ClientStream" l) v.ClientStream' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredClientStream_access_store_ClientStream (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (ClientStream' : _root_.Perennial.google_golang_org.grpc.ClientStream) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"ClientStream" l) v.ClientStream' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"ClientStream" l) ClientStream' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ClientStream' := ClientStream' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredClientStream_access_load_startTime (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"startTime" l) v.startTime' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"startTime" l) v.startTime' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredClientStream_access_store_startTime (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (startTime' : _root_.Perennial.time.Time) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"startTime" l) v.startTime' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"startTime" l) startTime' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with startTime' := startTime' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredClientStream_access_load_hasServerStream (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"hasServerStream" l) v.hasServerStream' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"hasServerStream" l) v.hasServerStream' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredClientStream_access_store_hasServerStream (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (hasServerStream' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"hasServerStream" l) v.hasServerStream' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"hasServerStream" l) hasServerStream' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with hasServerStream' := hasServerStream' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredClientStream_access_load_reporter (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"reporter" l) v.reporter' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"reporter" l) v.reporter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredClientStream_access_store_reporter (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (reporter' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Reporter) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"reporter" l) v.reporter' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream go!"reporter" l) reporter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with reporter' := reporter' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredClientStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end monitoredClientStream
-
-namespace GRPCType
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
-
-noncomputable instance GRPCType_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.GRPCType :=
-  sorry -- axiomatized type
-
-noncomputable instance GRPCType_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.GRPCType github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.GRPCType.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end GRPCType
-
-namespace ClientReportable
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
-
-noncomputable instance ClientReportable_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.ClientReportable :=
-  sorry -- axiomatized type
-
-noncomputable instance ClientReportable_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.ClientReportable github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.ClientReportable.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ClientReportable
-
-namespace ServerReportable
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
-
-noncomputable instance ServerReportable_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.ServerReportable :=
-  sorry -- axiomatized type
-
-noncomputable instance ServerReportable_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.ServerReportable github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.ServerReportable.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ServerReportable
-
-namespace CommonReportableFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
-
-noncomputable instance CommonReportableFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CommonReportableFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance CommonReportableFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CommonReportableFunc github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CommonReportableFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end CommonReportableFunc
-
-namespace Reporter
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
-
-noncomputable instance Reporter_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Reporter :=
-  sorry -- axiomatized type
-
-noncomputable instance Reporter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Reporter github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Reporter.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Reporter
 
 namespace NoopReporter
 section def_
@@ -158,12 +229,16 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
 
 noncomputable instance NoopReporter_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.NoopReporter :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.NoopReporter where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance NoopReporter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.NoopReporter github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.NoopReporter.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.NoopReporter github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.NoopReporter.underlying := by
+  solve_into_val_typed_struct
 
 end def_
 end NoopReporter
@@ -177,12 +252,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
 
 noncomputable instance report_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report where
+  typedPointstoDef l v dq := iprop(
+    "callMeta" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"callMeta" l) v.callMeta' dq ∗
+    "startTime" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"startTime" l) v.startTime' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance report_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance report_access_load_callMeta (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"callMeta" l) v.callMeta' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"callMeta" l) v.callMeta' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance report_access_store_callMeta (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report) (callMeta' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.CallMeta) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"callMeta" l) v.callMeta' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"callMeta" l) callMeta' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with callMeta' := callMeta' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance report_access_load_startTime (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"startTime" l) v.startTime' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"startTime" l) v.startTime' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance report_access_store_startTime (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report) (startTime' : _root_.Perennial.time.Time) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"startTime" l) v.startTime' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report go!"startTime" l) startTime' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with startTime' := startTime' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.report) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end report
@@ -196,12 +309,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Assumptions]
 
 noncomputable instance monitoredServerStream_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream where
+  typedPointstoDef l v dq := iprop(
+    "ServerStream" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"ServerStream" l) v.ServerStream' dq ∗
+    "newCtx" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"newCtx" l) v.newCtx' dq ∗
+    "reporter" ∷ typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"reporter" l) v.reporter' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance monitoredServerStream_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance monitoredServerStream_access_load_ServerStream (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"ServerStream" l) v.ServerStream' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"ServerStream" l) v.ServerStream' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredServerStream_access_store_ServerStream (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (ServerStream' : _root_.Perennial.google_golang_org.grpc.ServerStream) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"ServerStream" l) v.ServerStream' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"ServerStream" l) ServerStream' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ServerStream' := ServerStream' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredServerStream_access_load_newCtx (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"newCtx" l) v.newCtx' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"newCtx" l) v.newCtx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredServerStream_access_store_newCtx (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (newCtx' : _root_.Perennial.context.Context) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"newCtx" l) v.newCtx' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"newCtx" l) newCtx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with newCtx' := newCtx' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredServerStream_access_load_reporter (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"reporter" l) v.reporter' dq)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"reporter" l) v.reporter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance monitoredServerStream_access_store_reporter (l : Loc) (v : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (reporter' : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.Reporter) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"reporter" l) v.reporter' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream go!"reporter" l) reporter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with reporter' := reporter' } : github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors.monitoredServerStream) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end monitoredServerStream

@@ -1,3 +1,5 @@
-translate = ["!*"]
-# (real start-up, 2026-12-24) imported for their package initializers (notes/real-startup-plan.md)
-imports = ["!*", "github.com/gorilla/websocket", "github.com/sirupsen/logrus", "golang.org/x/net/context"]
+# (real start-up, 2026-12-24) names only but for its variables, whose initializers etcdmain's import closure runs
+# (notes/real-startup-plan.md)
+translate = ["!*", "_", "MethodOverrideParam", "TokenCookieName", "defaultHeadersToForward", "upgrader"]
+imports = ["!*", "bufio", "fmt", "io", "net/http", "strings", "time", "github.com/gorilla/websocket", "github.com/sirupsen/logrus", "golang.org/x/net/context"]
+translate_types = true

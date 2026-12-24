@@ -3,6 +3,11 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.srv
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.fmt.Base
+public import SpecPlan.Spec.PkgInit.net
+public import SpecPlan.Spec.PkgInit.net.url
+public import Perennial.Proof.strings.Base
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.types
 
 @[expose] public section
 noncomputable section

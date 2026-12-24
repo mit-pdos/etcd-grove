@@ -2,6 +2,21 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.bytes
+public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.github_com.spf13.pflag
+public import Perennial.GeneratedProof.io
+public import GeneratedProof.os
+public import GeneratedProof.path.filepath
+public import Perennial.GeneratedProof.reflect
+public import GeneratedProof.regexp
+public import Perennial.GeneratedProof.sort
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.spf13.cobra
 
@@ -16,44 +31,6 @@ open Iris Iris.BI
 noncomputable section
 namespace github_com.spf13.cobra
 
-namespace PositionalArgs
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.cobra.Assumptions]
-
-noncomputable instance PositionalArgs_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.PositionalArgs :=
-  sorry -- axiomatized type
-
-noncomputable instance PositionalArgs_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.PositionalArgs github_com.spf13.cobra.PositionalArgs.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end PositionalArgs
-
-namespace FParseErrWhitelist
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.cobra.Assumptions]
-
-noncomputable instance FParseErrWhitelist_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.FParseErrWhitelist :=
-  sorry -- axiomatized type
-
-noncomputable instance FParseErrWhitelist_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.FParseErrWhitelist github_com.spf13.cobra.FParseErrWhitelist.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end FParseErrWhitelist
-
 namespace Group
 section def_
 
@@ -63,110 +40,53 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.spf13.cobra.Assumptions]
 
 noncomputable instance Group_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.Group :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.spf13.cobra.Group where
+  typedPointstoDef l v dq := iprop(
+    "ID" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"ID" l) v.ID' dq ∗
+    "Title" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"Title" l) v.Title' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance Group_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.Group github_com.spf13.cobra.Group.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.Group github_com.spf13.cobra.Group.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Group_access_load_ID (l : Loc) (v : github_com.spf13.cobra.Group) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"ID" l) v.ID' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"ID" l) v.ID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Group_access_store_ID (l : Loc) (v : github_com.spf13.cobra.Group) (ID' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"ID" l) v.ID' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"ID" l) ID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ID' := ID' } : github_com.spf13.cobra.Group) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Group_access_load_Title (l : Loc) (v : github_com.spf13.cobra.Group) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"Title" l) v.Title' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"Title" l) v.Title' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Group_access_store_Title (l : Loc) (v : github_com.spf13.cobra.Group) (Title' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"Title" l) v.Title' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Group go!"Title" l) Title' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Title' := Title' } : github_com.spf13.cobra.Group) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end Group
-
-namespace Command
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.cobra.Assumptions]
-
-noncomputable instance Command_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.Command :=
-  sorry -- axiomatized type
-
-noncomputable instance Command_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.Command github_com.spf13.cobra.Command.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Command
-
-namespace commandSorterByName
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.cobra.Assumptions]
-
-noncomputable instance commandSorterByName_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.commandSorterByName :=
-  sorry -- axiomatized type
-
-noncomputable instance commandSorterByName_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.commandSorterByName github_com.spf13.cobra.commandSorterByName.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end commandSorterByName
-
-namespace tmplFunc
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.cobra.Assumptions]
-
-noncomputable instance tmplFunc_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.tmplFunc :=
-  sorry -- axiomatized type
-
-noncomputable instance tmplFunc_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.tmplFunc github_com.spf13.cobra.tmplFunc.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end tmplFunc
-
-namespace ShellCompDirective
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.cobra.Assumptions]
-
-noncomputable instance ShellCompDirective_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.ShellCompDirective :=
-  sorry -- axiomatized type
-
-noncomputable instance ShellCompDirective_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.ShellCompDirective github_com.spf13.cobra.ShellCompDirective.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ShellCompDirective
-
-namespace flagCompError
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.spf13.cobra.Assumptions]
-
-noncomputable instance flagCompError_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.flagCompError :=
-  sorry -- axiomatized type
-
-noncomputable instance flagCompError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.flagCompError github_com.spf13.cobra.flagCompError.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end flagCompError
 
 namespace CompletionOptions
 section def_
@@ -177,17 +97,106 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.spf13.cobra.Assumptions]
 
 noncomputable instance CompletionOptions_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.CompletionOptions :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.spf13.cobra.CompletionOptions where
+  typedPointstoDef l v dq := iprop(
+    "DisableDefaultCmd" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDefaultCmd" l) v.DisableDefaultCmd' dq ∗
+    "DisableNoDescFlag" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableNoDescFlag" l) v.DisableNoDescFlag' dq ∗
+    "DisableDescriptions" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDescriptions" l) v.DisableDescriptions' dq ∗
+    "HiddenDefaultCmd" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"HiddenDefaultCmd" l) v.HiddenDefaultCmd' dq ∗
+    "DefaultShellCompDirective" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DefaultShellCompDirective" l) v.DefaultShellCompDirective' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance CompletionOptions_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.CompletionOptions github_com.spf13.cobra.CompletionOptions.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.CompletionOptions github_com.spf13.cobra.CompletionOptions.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance CompletionOptions_access_load_DisableDefaultCmd (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDefaultCmd" l) v.DisableDefaultCmd' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDefaultCmd" l) v.DisableDefaultCmd' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_store_DisableDefaultCmd (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (DisableDefaultCmd' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDefaultCmd" l) v.DisableDefaultCmd' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDefaultCmd" l) DisableDefaultCmd' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableDefaultCmd' := DisableDefaultCmd' } : github_com.spf13.cobra.CompletionOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_load_DisableNoDescFlag (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableNoDescFlag" l) v.DisableNoDescFlag' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableNoDescFlag" l) v.DisableNoDescFlag' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_store_DisableNoDescFlag (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (DisableNoDescFlag' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableNoDescFlag" l) v.DisableNoDescFlag' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableNoDescFlag" l) DisableNoDescFlag' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableNoDescFlag' := DisableNoDescFlag' } : github_com.spf13.cobra.CompletionOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_load_DisableDescriptions (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDescriptions" l) v.DisableDescriptions' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDescriptions" l) v.DisableDescriptions' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_store_DisableDescriptions (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (DisableDescriptions' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDescriptions" l) v.DisableDescriptions' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DisableDescriptions" l) DisableDescriptions' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableDescriptions' := DisableDescriptions' } : github_com.spf13.cobra.CompletionOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_load_HiddenDefaultCmd (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"HiddenDefaultCmd" l) v.HiddenDefaultCmd' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"HiddenDefaultCmd" l) v.HiddenDefaultCmd' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_store_HiddenDefaultCmd (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (HiddenDefaultCmd' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"HiddenDefaultCmd" l) v.HiddenDefaultCmd' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"HiddenDefaultCmd" l) HiddenDefaultCmd' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HiddenDefaultCmd' := HiddenDefaultCmd' } : github_com.spf13.cobra.CompletionOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_load_DefaultShellCompDirective (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DefaultShellCompDirective" l) v.DefaultShellCompDirective' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DefaultShellCompDirective" l) v.DefaultShellCompDirective' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance CompletionOptions_access_store_DefaultShellCompDirective (l : Loc) (v : github_com.spf13.cobra.CompletionOptions) (DefaultShellCompDirective' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DefaultShellCompDirective" l) v.DefaultShellCompDirective' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.CompletionOptions go!"DefaultShellCompDirective" l) DefaultShellCompDirective' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DefaultShellCompDirective' := DefaultShellCompDirective' } : github_com.spf13.cobra.CompletionOptions) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end CompletionOptions
 
-namespace SliceValue
+namespace «struct#eb3cbe2d»
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -195,16 +204,1316 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.spf13.cobra.Assumptions]
 
-noncomputable instance SliceValue_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.spf13.cobra.SliceValue :=
-  sorry -- axiomatized type
+noncomputable instance «struct#eb3cbe2d_typed_pointsto» :
+    TypedPointsto (GF := GF) github_com.spf13.cobra.«struct#eb3cbe2d» where
+  typedPointstoDef l v dq := iprop(
+    "name" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"name" l) v.name' dq ∗
+    "called" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"called" l) v.called' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance SliceValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.SliceValue github_com.spf13.cobra.SliceValue.underlying :=
-  sorry -- axiomatized type
+noncomputable instance «struct#eb3cbe2d_into_val_typed» :
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.«struct#eb3cbe2d» github_com.spf13.cobra.«struct#eb3cbe2d».underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance «struct#eb3cbe2d_access_load_name» (l : Loc) (v : github_com.spf13.cobra.«struct#eb3cbe2d») (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"name" l) v.name' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"name" l) v.name' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance «struct#eb3cbe2d_access_store_name» (l : Loc) (v : github_com.spf13.cobra.«struct#eb3cbe2d») (name' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"name" l) v.name' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"name" l) name' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with name' := name' } : github_com.spf13.cobra.«struct#eb3cbe2d») (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance «struct#eb3cbe2d_access_load_called» (l : Loc) (v : github_com.spf13.cobra.«struct#eb3cbe2d») (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"called" l) v.called' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"called" l) v.called' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance «struct#eb3cbe2d_access_store_called» (l : Loc) (v : github_com.spf13.cobra.«struct#eb3cbe2d») (called' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"called" l) v.called' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.«struct#eb3cbe2d» go!"called" l) called' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with called' := called' } : github_com.spf13.cobra.«struct#eb3cbe2d») (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
-end SliceValue
+end «struct#eb3cbe2d»
+
+namespace Command
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.spf13.cobra.Assumptions]
+
+-- many fields: the instance search for the points-to's DFractional/Timeless is large
+set_option synthInstance.maxSize 1024 in
+set_option synthInstance.maxHeartbeats 200000 in
+noncomputable instance Command_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.spf13.cobra.Command where
+  typedPointstoDef l v dq := iprop(
+    "Use" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Use" l) v.Use' dq ∗
+    "Aliases" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Aliases" l) v.Aliases' dq ∗
+    "SuggestFor" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestFor" l) v.SuggestFor' dq ∗
+    "Short" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Short" l) v.Short' dq ∗
+    "GroupID" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"GroupID" l) v.GroupID' dq ∗
+    "Long" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Long" l) v.Long' dq ∗
+    "Example" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Example" l) v.Example' dq ∗
+    "ValidArgs" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgs" l) v.ValidArgs' dq ∗
+    "ValidArgsFunction" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgsFunction" l) v.ValidArgsFunction' dq ∗
+    "Args" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Args" l) v.Args' dq ∗
+    "ArgAliases" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ArgAliases" l) v.ArgAliases' dq ∗
+    "BashCompletionFunction" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"BashCompletionFunction" l) v.BashCompletionFunction' dq ∗
+    "Deprecated" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Deprecated" l) v.Deprecated' dq ∗
+    "Annotations" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Annotations" l) v.Annotations' dq ∗
+    "Version" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Version" l) v.Version' dq ∗
+    "PersistentPreRun" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRun" l) v.PersistentPreRun' dq ∗
+    "PersistentPreRunE" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRunE" l) v.PersistentPreRunE' dq ∗
+    "PreRun" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRun" l) v.PreRun' dq ∗
+    "PreRunE" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRunE" l) v.PreRunE' dq ∗
+    "Run" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Run" l) v.Run' dq ∗
+    "RunE" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"RunE" l) v.RunE' dq ∗
+    "PostRun" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRun" l) v.PostRun' dq ∗
+    "PostRunE" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRunE" l) v.PostRunE' dq ∗
+    "PersistentPostRun" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRun" l) v.PersistentPostRun' dq ∗
+    "PersistentPostRunE" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRunE" l) v.PersistentPostRunE' dq ∗
+    "commandgroups" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandgroups" l) v.commandgroups' dq ∗
+    "args" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"args" l) v.args' dq ∗
+    "flagErrorBuf" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorBuf" l) v.flagErrorBuf' dq ∗
+    "flags" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flags" l) v.flags' dq ∗
+    "pflags" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"pflags" l) v.pflags' dq ∗
+    "lflags" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"lflags" l) v.lflags' dq ∗
+    "iflags" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"iflags" l) v.iflags' dq ∗
+    "parentsPflags" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parentsPflags" l) v.parentsPflags' dq ∗
+    "globNormFunc" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"globNormFunc" l) v.globNormFunc' dq ∗
+    "usageFunc" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageFunc" l) v.usageFunc' dq ∗
+    "usageTemplate" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageTemplate" l) v.usageTemplate' dq ∗
+    "flagErrorFunc" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorFunc" l) v.flagErrorFunc' dq ∗
+    "helpTemplate" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpTemplate" l) v.helpTemplate' dq ∗
+    "helpFunc" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpFunc" l) v.helpFunc' dq ∗
+    "helpCommand" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommand" l) v.helpCommand' dq ∗
+    "helpCommandGroupID" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommandGroupID" l) v.helpCommandGroupID' dq ∗
+    "completionCommandGroupID" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"completionCommandGroupID" l) v.completionCommandGroupID' dq ∗
+    "versionTemplate" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"versionTemplate" l) v.versionTemplate' dq ∗
+    "errPrefix" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errPrefix" l) v.errPrefix' dq ∗
+    "inReader" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"inReader" l) v.inReader' dq ∗
+    "outWriter" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"outWriter" l) v.outWriter' dq ∗
+    "errWriter" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errWriter" l) v.errWriter' dq ∗
+    "FParseErrWhitelist" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"FParseErrWhitelist" l) v.FParseErrWhitelist' dq ∗
+    "CompletionOptions" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"CompletionOptions" l) v.CompletionOptions' dq ∗
+    "commandsAreSorted" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsAreSorted" l) v.commandsAreSorted' dq ∗
+    "commandCalledAs" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandCalledAs" l) v.commandCalledAs' dq ∗
+    "ctx" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ctx" l) v.ctx' dq ∗
+    "commands" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commands" l) v.commands' dq ∗
+    "parent" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parent" l) v.parent' dq ∗
+    "commandsMaxUseLen" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxUseLen" l) v.commandsMaxUseLen' dq ∗
+    "commandsMaxCommandPathLen" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxCommandPathLen" l) v.commandsMaxCommandPathLen' dq ∗
+    "commandsMaxNameLen" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxNameLen" l) v.commandsMaxNameLen' dq ∗
+    "TraverseChildren" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"TraverseChildren" l) v.TraverseChildren' dq ∗
+    "Hidden" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Hidden" l) v.Hidden' dq ∗
+    "SilenceErrors" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceErrors" l) v.SilenceErrors' dq ∗
+    "SilenceUsage" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceUsage" l) v.SilenceUsage' dq ∗
+    "DisableFlagParsing" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagParsing" l) v.DisableFlagParsing' dq ∗
+    "DisableAutoGenTag" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableAutoGenTag" l) v.DisableAutoGenTag' dq ∗
+    "DisableFlagsInUseLine" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagsInUseLine" l) v.DisableFlagsInUseLine' dq ∗
+    "DisableSuggestions" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableSuggestions" l) v.DisableSuggestions' dq ∗
+    "SuggestionsMinimumDistance" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestionsMinimumDistance" l) v.SuggestionsMinimumDistance' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Command_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.Command github_com.spf13.cobra.Command.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Command_access_load_Use (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Use" l) v.Use' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Use" l) v.Use' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Use (l : Loc) (v : github_com.spf13.cobra.Command) (Use' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Use" l) v.Use' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Use" l) Use' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Use' := Use' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Aliases (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Aliases" l) v.Aliases' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Aliases" l) v.Aliases' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Aliases (l : Loc) (v : github_com.spf13.cobra.Command) (Aliases' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Aliases" l) v.Aliases' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Aliases" l) Aliases' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Aliases' := Aliases' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_SuggestFor (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestFor" l) v.SuggestFor' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestFor" l) v.SuggestFor' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_SuggestFor (l : Loc) (v : github_com.spf13.cobra.Command) (SuggestFor' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestFor" l) v.SuggestFor' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestFor" l) SuggestFor' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SuggestFor' := SuggestFor' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Short (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Short" l) v.Short' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Short" l) v.Short' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Short (l : Loc) (v : github_com.spf13.cobra.Command) (Short' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Short" l) v.Short' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Short" l) Short' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Short' := Short' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_GroupID (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"GroupID" l) v.GroupID' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"GroupID" l) v.GroupID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_GroupID (l : Loc) (v : github_com.spf13.cobra.Command) (GroupID' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"GroupID" l) v.GroupID' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"GroupID" l) GroupID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with GroupID' := GroupID' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Long (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Long" l) v.Long' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Long" l) v.Long' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Long (l : Loc) (v : github_com.spf13.cobra.Command) (Long' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Long" l) v.Long' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Long" l) Long' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Long' := Long' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Example (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Example" l) v.Example' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Example" l) v.Example' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Example (l : Loc) (v : github_com.spf13.cobra.Command) (Example' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Example" l) v.Example' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Example" l) Example' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Example' := Example' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_ValidArgs (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgs" l) v.ValidArgs' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgs" l) v.ValidArgs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_ValidArgs (l : Loc) (v : github_com.spf13.cobra.Command) (ValidArgs' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgs" l) v.ValidArgs' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgs" l) ValidArgs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ValidArgs' := ValidArgs' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_ValidArgsFunction (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgsFunction" l) v.ValidArgsFunction' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgsFunction" l) v.ValidArgsFunction' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_ValidArgsFunction (l : Loc) (v : github_com.spf13.cobra.Command) (ValidArgsFunction' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgsFunction" l) v.ValidArgsFunction' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ValidArgsFunction" l) ValidArgsFunction' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ValidArgsFunction' := ValidArgsFunction' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Args (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Args" l) v.Args' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Args" l) v.Args' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Args (l : Loc) (v : github_com.spf13.cobra.Command) (Args' : github_com.spf13.cobra.PositionalArgs) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Args" l) v.Args' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Args" l) Args' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Args' := Args' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_ArgAliases (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ArgAliases" l) v.ArgAliases' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ArgAliases" l) v.ArgAliases' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_ArgAliases (l : Loc) (v : github_com.spf13.cobra.Command) (ArgAliases' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ArgAliases" l) v.ArgAliases' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ArgAliases" l) ArgAliases' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ArgAliases' := ArgAliases' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_BashCompletionFunction (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"BashCompletionFunction" l) v.BashCompletionFunction' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"BashCompletionFunction" l) v.BashCompletionFunction' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_BashCompletionFunction (l : Loc) (v : github_com.spf13.cobra.Command) (BashCompletionFunction' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"BashCompletionFunction" l) v.BashCompletionFunction' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"BashCompletionFunction" l) BashCompletionFunction' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BashCompletionFunction' := BashCompletionFunction' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Deprecated (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Deprecated" l) v.Deprecated' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Deprecated" l) v.Deprecated' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Deprecated (l : Loc) (v : github_com.spf13.cobra.Command) (Deprecated' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Deprecated" l) v.Deprecated' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Deprecated" l) Deprecated' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Deprecated' := Deprecated' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Annotations (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Annotations" l) v.Annotations' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Annotations" l) v.Annotations' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Annotations (l : Loc) (v : github_com.spf13.cobra.Command) (Annotations' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Annotations" l) v.Annotations' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Annotations" l) Annotations' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Annotations' := Annotations' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Version (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Version" l) v.Version' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Version" l) v.Version' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Version (l : Loc) (v : github_com.spf13.cobra.Command) (Version' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Version" l) v.Version' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Version" l) Version' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Version' := Version' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PersistentPreRun (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRun" l) v.PersistentPreRun' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRun" l) v.PersistentPreRun' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PersistentPreRun (l : Loc) (v : github_com.spf13.cobra.Command) (PersistentPreRun' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRun" l) v.PersistentPreRun' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRun" l) PersistentPreRun' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PersistentPreRun' := PersistentPreRun' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PersistentPreRunE (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRunE" l) v.PersistentPreRunE' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRunE" l) v.PersistentPreRunE' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PersistentPreRunE (l : Loc) (v : github_com.spf13.cobra.Command) (PersistentPreRunE' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRunE" l) v.PersistentPreRunE' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPreRunE" l) PersistentPreRunE' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PersistentPreRunE' := PersistentPreRunE' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PreRun (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRun" l) v.PreRun' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRun" l) v.PreRun' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PreRun (l : Loc) (v : github_com.spf13.cobra.Command) (PreRun' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRun" l) v.PreRun' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRun" l) PreRun' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PreRun' := PreRun' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PreRunE (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRunE" l) v.PreRunE' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRunE" l) v.PreRunE' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PreRunE (l : Loc) (v : github_com.spf13.cobra.Command) (PreRunE' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRunE" l) v.PreRunE' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PreRunE" l) PreRunE' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PreRunE' := PreRunE' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Run (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Run" l) v.Run' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Run" l) v.Run' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Run (l : Loc) (v : github_com.spf13.cobra.Command) (Run' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Run" l) v.Run' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Run" l) Run' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Run' := Run' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_RunE (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"RunE" l) v.RunE' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"RunE" l) v.RunE' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_RunE (l : Loc) (v : github_com.spf13.cobra.Command) (RunE' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"RunE" l) v.RunE' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"RunE" l) RunE' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with RunE' := RunE' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PostRun (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRun" l) v.PostRun' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRun" l) v.PostRun' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PostRun (l : Loc) (v : github_com.spf13.cobra.Command) (PostRun' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRun" l) v.PostRun' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRun" l) PostRun' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PostRun' := PostRun' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PostRunE (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRunE" l) v.PostRunE' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRunE" l) v.PostRunE' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PostRunE (l : Loc) (v : github_com.spf13.cobra.Command) (PostRunE' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRunE" l) v.PostRunE' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PostRunE" l) PostRunE' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PostRunE' := PostRunE' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PersistentPostRun (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRun" l) v.PersistentPostRun' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRun" l) v.PersistentPostRun' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PersistentPostRun (l : Loc) (v : github_com.spf13.cobra.Command) (PersistentPostRun' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRun" l) v.PersistentPostRun' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRun" l) PersistentPostRun' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PersistentPostRun' := PersistentPostRun' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_PersistentPostRunE (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRunE" l) v.PersistentPostRunE' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRunE" l) v.PersistentPostRunE' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_PersistentPostRunE (l : Loc) (v : github_com.spf13.cobra.Command) (PersistentPostRunE' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRunE" l) v.PersistentPostRunE' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"PersistentPostRunE" l) PersistentPostRunE' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with PersistentPostRunE' := PersistentPostRunE' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_commandgroups (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandgroups" l) v.commandgroups' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandgroups" l) v.commandgroups' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_commandgroups (l : Loc) (v : github_com.spf13.cobra.Command) (commandgroups' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandgroups" l) v.commandgroups' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandgroups" l) commandgroups' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commandgroups' := commandgroups' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_args (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"args" l) v.args' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"args" l) v.args' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_args (l : Loc) (v : github_com.spf13.cobra.Command) (args' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"args" l) v.args' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"args" l) args' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with args' := args' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_flagErrorBuf (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorBuf" l) v.flagErrorBuf' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorBuf" l) v.flagErrorBuf' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_flagErrorBuf (l : Loc) (v : github_com.spf13.cobra.Command) (flagErrorBuf' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorBuf" l) v.flagErrorBuf' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorBuf" l) flagErrorBuf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with flagErrorBuf' := flagErrorBuf' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_flags (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flags" l) v.flags' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flags" l) v.flags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_flags (l : Loc) (v : github_com.spf13.cobra.Command) (flags' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flags" l) v.flags' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flags" l) flags' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with flags' := flags' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_pflags (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"pflags" l) v.pflags' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"pflags" l) v.pflags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_pflags (l : Loc) (v : github_com.spf13.cobra.Command) (pflags' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"pflags" l) v.pflags' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"pflags" l) pflags' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pflags' := pflags' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_lflags (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"lflags" l) v.lflags' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"lflags" l) v.lflags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_lflags (l : Loc) (v : github_com.spf13.cobra.Command) (lflags' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"lflags" l) v.lflags' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"lflags" l) lflags' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lflags' := lflags' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_iflags (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"iflags" l) v.iflags' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"iflags" l) v.iflags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_iflags (l : Loc) (v : github_com.spf13.cobra.Command) (iflags' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"iflags" l) v.iflags' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"iflags" l) iflags' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with iflags' := iflags' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_parentsPflags (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parentsPflags" l) v.parentsPflags' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parentsPflags" l) v.parentsPflags' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_parentsPflags (l : Loc) (v : github_com.spf13.cobra.Command) (parentsPflags' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parentsPflags" l) v.parentsPflags' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parentsPflags" l) parentsPflags' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with parentsPflags' := parentsPflags' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_globNormFunc (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"globNormFunc" l) v.globNormFunc' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"globNormFunc" l) v.globNormFunc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_globNormFunc (l : Loc) (v : github_com.spf13.cobra.Command) (globNormFunc' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"globNormFunc" l) v.globNormFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"globNormFunc" l) globNormFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with globNormFunc' := globNormFunc' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_usageFunc (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageFunc" l) v.usageFunc' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageFunc" l) v.usageFunc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_usageFunc (l : Loc) (v : github_com.spf13.cobra.Command) (usageFunc' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageFunc" l) v.usageFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageFunc" l) usageFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with usageFunc' := usageFunc' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_usageTemplate (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageTemplate" l) v.usageTemplate' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageTemplate" l) v.usageTemplate' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_usageTemplate (l : Loc) (v : github_com.spf13.cobra.Command) (usageTemplate' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageTemplate" l) v.usageTemplate' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"usageTemplate" l) usageTemplate' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with usageTemplate' := usageTemplate' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_flagErrorFunc (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorFunc" l) v.flagErrorFunc' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorFunc" l) v.flagErrorFunc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_flagErrorFunc (l : Loc) (v : github_com.spf13.cobra.Command) (flagErrorFunc' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorFunc" l) v.flagErrorFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"flagErrorFunc" l) flagErrorFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with flagErrorFunc' := flagErrorFunc' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_helpTemplate (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpTemplate" l) v.helpTemplate' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpTemplate" l) v.helpTemplate' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_helpTemplate (l : Loc) (v : github_com.spf13.cobra.Command) (helpTemplate' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpTemplate" l) v.helpTemplate' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpTemplate" l) helpTemplate' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with helpTemplate' := helpTemplate' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_helpFunc (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpFunc" l) v.helpFunc' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpFunc" l) v.helpFunc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_helpFunc (l : Loc) (v : github_com.spf13.cobra.Command) (helpFunc' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpFunc" l) v.helpFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpFunc" l) helpFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with helpFunc' := helpFunc' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_helpCommand (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommand" l) v.helpCommand' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommand" l) v.helpCommand' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_helpCommand (l : Loc) (v : github_com.spf13.cobra.Command) (helpCommand' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommand" l) v.helpCommand' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommand" l) helpCommand' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with helpCommand' := helpCommand' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_helpCommandGroupID (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommandGroupID" l) v.helpCommandGroupID' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommandGroupID" l) v.helpCommandGroupID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_helpCommandGroupID (l : Loc) (v : github_com.spf13.cobra.Command) (helpCommandGroupID' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommandGroupID" l) v.helpCommandGroupID' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"helpCommandGroupID" l) helpCommandGroupID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with helpCommandGroupID' := helpCommandGroupID' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_completionCommandGroupID (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"completionCommandGroupID" l) v.completionCommandGroupID' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"completionCommandGroupID" l) v.completionCommandGroupID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_completionCommandGroupID (l : Loc) (v : github_com.spf13.cobra.Command) (completionCommandGroupID' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"completionCommandGroupID" l) v.completionCommandGroupID' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"completionCommandGroupID" l) completionCommandGroupID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with completionCommandGroupID' := completionCommandGroupID' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_versionTemplate (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"versionTemplate" l) v.versionTemplate' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"versionTemplate" l) v.versionTemplate' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_versionTemplate (l : Loc) (v : github_com.spf13.cobra.Command) (versionTemplate' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"versionTemplate" l) v.versionTemplate' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"versionTemplate" l) versionTemplate' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with versionTemplate' := versionTemplate' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_errPrefix (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errPrefix" l) v.errPrefix' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errPrefix" l) v.errPrefix' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_errPrefix (l : Loc) (v : github_com.spf13.cobra.Command) (errPrefix' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errPrefix" l) v.errPrefix' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errPrefix" l) errPrefix' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with errPrefix' := errPrefix' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_inReader (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"inReader" l) v.inReader' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"inReader" l) v.inReader' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_inReader (l : Loc) (v : github_com.spf13.cobra.Command) (inReader' : _root_.Perennial.io.Reader) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"inReader" l) v.inReader' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"inReader" l) inReader' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with inReader' := inReader' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_outWriter (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"outWriter" l) v.outWriter' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"outWriter" l) v.outWriter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_outWriter (l : Loc) (v : github_com.spf13.cobra.Command) (outWriter' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"outWriter" l) v.outWriter' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"outWriter" l) outWriter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with outWriter' := outWriter' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_errWriter (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errWriter" l) v.errWriter' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errWriter" l) v.errWriter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_errWriter (l : Loc) (v : github_com.spf13.cobra.Command) (errWriter' : _root_.Perennial.io.Writer) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errWriter" l) v.errWriter' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"errWriter" l) errWriter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with errWriter' := errWriter' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_FParseErrWhitelist (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"FParseErrWhitelist" l) v.FParseErrWhitelist' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"FParseErrWhitelist" l) v.FParseErrWhitelist' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_FParseErrWhitelist (l : Loc) (v : github_com.spf13.cobra.Command) (FParseErrWhitelist' : github_com.spf13.cobra.FParseErrWhitelist) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"FParseErrWhitelist" l) v.FParseErrWhitelist' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"FParseErrWhitelist" l) FParseErrWhitelist' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with FParseErrWhitelist' := FParseErrWhitelist' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_CompletionOptions (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"CompletionOptions" l) v.CompletionOptions' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"CompletionOptions" l) v.CompletionOptions' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_CompletionOptions (l : Loc) (v : github_com.spf13.cobra.Command) (CompletionOptions' : github_com.spf13.cobra.CompletionOptions) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"CompletionOptions" l) v.CompletionOptions' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"CompletionOptions" l) CompletionOptions' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CompletionOptions' := CompletionOptions' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_commandsAreSorted (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsAreSorted" l) v.commandsAreSorted' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsAreSorted" l) v.commandsAreSorted' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_commandsAreSorted (l : Loc) (v : github_com.spf13.cobra.Command) (commandsAreSorted' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsAreSorted" l) v.commandsAreSorted' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsAreSorted" l) commandsAreSorted' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commandsAreSorted' := commandsAreSorted' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_commandCalledAs (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandCalledAs" l) v.commandCalledAs' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandCalledAs" l) v.commandCalledAs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_commandCalledAs (l : Loc) (v : github_com.spf13.cobra.Command) (commandCalledAs' : github_com.spf13.cobra.«struct#eb3cbe2d») :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandCalledAs" l) v.commandCalledAs' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandCalledAs" l) commandCalledAs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commandCalledAs' := commandCalledAs' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_ctx (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ctx" l) v.ctx' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ctx" l) v.ctx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_ctx (l : Loc) (v : github_com.spf13.cobra.Command) (ctx' : _root_.Perennial.context.Context) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ctx" l) v.ctx' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"ctx" l) ctx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ctx' := ctx' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_commands (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commands" l) v.commands' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commands" l) v.commands' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_commands (l : Loc) (v : github_com.spf13.cobra.Command) (commands' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commands" l) v.commands' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commands" l) commands' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commands' := commands' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_parent (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parent" l) v.parent' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parent" l) v.parent' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_parent (l : Loc) (v : github_com.spf13.cobra.Command) (parent' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parent" l) v.parent' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"parent" l) parent' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with parent' := parent' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_commandsMaxUseLen (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxUseLen" l) v.commandsMaxUseLen' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxUseLen" l) v.commandsMaxUseLen' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_commandsMaxUseLen (l : Loc) (v : github_com.spf13.cobra.Command) (commandsMaxUseLen' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxUseLen" l) v.commandsMaxUseLen' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxUseLen" l) commandsMaxUseLen' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commandsMaxUseLen' := commandsMaxUseLen' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_commandsMaxCommandPathLen (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxCommandPathLen" l) v.commandsMaxCommandPathLen' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxCommandPathLen" l) v.commandsMaxCommandPathLen' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_commandsMaxCommandPathLen (l : Loc) (v : github_com.spf13.cobra.Command) (commandsMaxCommandPathLen' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxCommandPathLen" l) v.commandsMaxCommandPathLen' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxCommandPathLen" l) commandsMaxCommandPathLen' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commandsMaxCommandPathLen' := commandsMaxCommandPathLen' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_commandsMaxNameLen (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxNameLen" l) v.commandsMaxNameLen' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxNameLen" l) v.commandsMaxNameLen' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_commandsMaxNameLen (l : Loc) (v : github_com.spf13.cobra.Command) (commandsMaxNameLen' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxNameLen" l) v.commandsMaxNameLen' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"commandsMaxNameLen" l) commandsMaxNameLen' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commandsMaxNameLen' := commandsMaxNameLen' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_TraverseChildren (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"TraverseChildren" l) v.TraverseChildren' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"TraverseChildren" l) v.TraverseChildren' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_TraverseChildren (l : Loc) (v : github_com.spf13.cobra.Command) (TraverseChildren' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"TraverseChildren" l) v.TraverseChildren' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"TraverseChildren" l) TraverseChildren' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with TraverseChildren' := TraverseChildren' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_Hidden (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Hidden" l) v.Hidden' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Hidden" l) v.Hidden' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_Hidden (l : Loc) (v : github_com.spf13.cobra.Command) (Hidden' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Hidden" l) v.Hidden' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"Hidden" l) Hidden' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Hidden' := Hidden' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_SilenceErrors (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceErrors" l) v.SilenceErrors' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceErrors" l) v.SilenceErrors' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_SilenceErrors (l : Loc) (v : github_com.spf13.cobra.Command) (SilenceErrors' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceErrors" l) v.SilenceErrors' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceErrors" l) SilenceErrors' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SilenceErrors' := SilenceErrors' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_SilenceUsage (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceUsage" l) v.SilenceUsage' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceUsage" l) v.SilenceUsage' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_SilenceUsage (l : Loc) (v : github_com.spf13.cobra.Command) (SilenceUsage' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceUsage" l) v.SilenceUsage' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SilenceUsage" l) SilenceUsage' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SilenceUsage' := SilenceUsage' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_DisableFlagParsing (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagParsing" l) v.DisableFlagParsing' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagParsing" l) v.DisableFlagParsing' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_DisableFlagParsing (l : Loc) (v : github_com.spf13.cobra.Command) (DisableFlagParsing' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagParsing" l) v.DisableFlagParsing' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagParsing" l) DisableFlagParsing' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableFlagParsing' := DisableFlagParsing' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_DisableAutoGenTag (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableAutoGenTag" l) v.DisableAutoGenTag' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableAutoGenTag" l) v.DisableAutoGenTag' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_DisableAutoGenTag (l : Loc) (v : github_com.spf13.cobra.Command) (DisableAutoGenTag' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableAutoGenTag" l) v.DisableAutoGenTag' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableAutoGenTag" l) DisableAutoGenTag' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableAutoGenTag' := DisableAutoGenTag' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_DisableFlagsInUseLine (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagsInUseLine" l) v.DisableFlagsInUseLine' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagsInUseLine" l) v.DisableFlagsInUseLine' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_DisableFlagsInUseLine (l : Loc) (v : github_com.spf13.cobra.Command) (DisableFlagsInUseLine' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagsInUseLine" l) v.DisableFlagsInUseLine' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableFlagsInUseLine" l) DisableFlagsInUseLine' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableFlagsInUseLine' := DisableFlagsInUseLine' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_DisableSuggestions (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableSuggestions" l) v.DisableSuggestions' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableSuggestions" l) v.DisableSuggestions' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_DisableSuggestions (l : Loc) (v : github_com.spf13.cobra.Command) (DisableSuggestions' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableSuggestions" l) v.DisableSuggestions' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"DisableSuggestions" l) DisableSuggestions' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DisableSuggestions' := DisableSuggestions' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_load_SuggestionsMinimumDistance (l : Loc) (v : github_com.spf13.cobra.Command) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestionsMinimumDistance" l) v.SuggestionsMinimumDistance' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestionsMinimumDistance" l) v.SuggestionsMinimumDistance' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Command_access_store_SuggestionsMinimumDistance (l : Loc) (v : github_com.spf13.cobra.Command) (SuggestionsMinimumDistance' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestionsMinimumDistance" l) v.SuggestionsMinimumDistance' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.Command go!"SuggestionsMinimumDistance" l) SuggestionsMinimumDistance' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SuggestionsMinimumDistance' := SuggestionsMinimumDistance' } : github_com.spf13.cobra.Command) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Command
+
+namespace tmplFunc
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.spf13.cobra.Assumptions]
+
+noncomputable instance tmplFunc_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.spf13.cobra.tmplFunc where
+  typedPointstoDef l v dq := iprop(
+    "tmpl" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"tmpl" l) v.tmpl' dq ∗
+    "fn" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"fn" l) v.fn' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance tmplFunc_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.tmplFunc github_com.spf13.cobra.tmplFunc.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance tmplFunc_access_load_tmpl (l : Loc) (v : github_com.spf13.cobra.tmplFunc) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"tmpl" l) v.tmpl' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"tmpl" l) v.tmpl' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tmplFunc_access_store_tmpl (l : Loc) (v : github_com.spf13.cobra.tmplFunc) (tmpl' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"tmpl" l) v.tmpl' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"tmpl" l) tmpl' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tmpl' := tmpl' } : github_com.spf13.cobra.tmplFunc) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tmplFunc_access_load_fn (l : Loc) (v : github_com.spf13.cobra.tmplFunc) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"fn" l) v.fn' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"fn" l) v.fn' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance tmplFunc_access_store_fn (l : Loc) (v : github_com.spf13.cobra.tmplFunc) (fn' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"fn" l) v.fn' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.tmplFunc go!"fn" l) fn' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with fn' := fn' } : github_com.spf13.cobra.tmplFunc) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end tmplFunc
+
+namespace flagCompError
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.spf13.cobra.Assumptions]
+
+noncomputable instance flagCompError_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.spf13.cobra.flagCompError where
+  typedPointstoDef l v dq := iprop(
+    "subCommand" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"subCommand" l) v.subCommand' dq ∗
+    "flagName" ∷ typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"flagName" l) v.flagName' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance flagCompError_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.spf13.cobra.flagCompError github_com.spf13.cobra.flagCompError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance flagCompError_access_load_subCommand (l : Loc) (v : github_com.spf13.cobra.flagCompError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"subCommand" l) v.subCommand' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"subCommand" l) v.subCommand' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flagCompError_access_store_subCommand (l : Loc) (v : github_com.spf13.cobra.flagCompError) (subCommand' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"subCommand" l) v.subCommand' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"subCommand" l) subCommand' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with subCommand' := subCommand' } : github_com.spf13.cobra.flagCompError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flagCompError_access_load_flagName (l : Loc) (v : github_com.spf13.cobra.flagCompError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"flagName" l) v.flagName' dq)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"flagName" l) v.flagName' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flagCompError_access_store_flagName (l : Loc) (v : github_com.spf13.cobra.flagCompError) (flagName' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"flagName" l) v.flagName' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.spf13.cobra.flagCompError go!"flagName" l) flagName' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with flagName' := flagName' } : github_com.spf13.cobra.flagCompError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end flagCompError
 
 end github_com.spf13.cobra
 end

@@ -3,6 +3,16 @@ module
 
 public import GeneratedProof.gopkg_in.natefinch.lumberjack_v2
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.os
+public import SpecPlan.Spec.PkgInit.syscall
+public import Perennial.Proof.errors.Base
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.io.Base
+public import SpecPlan.Spec.PkgInit.path.filepath
+public import Perennial.Proof.sort.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.sync.Base
+public import Perennial.Proof.time.Base
 
 @[expose] public section
 noncomputable section

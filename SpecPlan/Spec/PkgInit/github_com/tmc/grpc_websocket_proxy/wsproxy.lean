@@ -3,6 +3,12 @@ module
 
 public import GeneratedProof.github_com.tmc.grpc_websocket_proxy.wsproxy
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.bufio
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.io.Base
+public import SpecPlan.Spec.PkgInit.net.http
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.time.Base
 public import SpecPlan.Spec.PkgInit.github_com.gorilla.websocket
 public import SpecPlan.Spec.PkgInit.github_com.sirupsen.logrus
 public import SpecPlan.Spec.PkgInit.golang_org.x.net.context

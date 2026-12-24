@@ -29,6 +29,7 @@ mvcc's.
 module
 
 -- (claim #34 stage 2) `config` imports `fmt` (`VerifyBootstrap`)
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.PkgInit
 public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Perennial.Proof.fmt.Base
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.apply
@@ -1047,14 +1048,8 @@ end go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
 -- `crypto/tls` (names only: the types `transport.TLSInfo`'s fields name; unit N4, 2026-10-17): its
 -- instance is in `Proof/crypto/tls/PkgInit.lean` (L1, 2026-11-24)
 
-namespace go_etcd_io.etcd.client.pkg.v3.transport
-
-instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport :=
-  define_is_pkg_init iprop(True)
-instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport :=
-  build_get_is_pkg_init_wf
-
-end go_etcd_io.etcd.client.pkg.v3.transport
+-- `transport`'s instance: `Proof/go_etcd_io/etcd/client/pkg/v3/transport/PkgInit.lean` (real start-up, 2026-12-24:
+-- its fact is no longer `True`)
 
 -- `featuregate`'s instance: `Proof/go_etcd_io/etcd/pkg/v3/featuregate/PkgInit.lean` (featuregate-3,
 -- 2026-11-23: its fact, `featuregateInit`, is no longer `True`)

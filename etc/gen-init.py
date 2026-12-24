@@ -143,6 +143,8 @@ ROOTS = OTEL_ROOTS + ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'github_com.mit_pdos.etcd_grove.examples.etcd.auth3',
          # authN (2026-11-15, notes/authN-plan.md): auth3 with any number of members
          'github_com.mit_pdos.etcd_grove.examples.etcd.authN',
+         # (real start-up, 2026-12-24) the multiplexer of `embed`'s ports
+         'github_com.soheilhy.cmux',
          # auth-lease S4 (2026-11-17, notes/auth-lease-s4-draft.md): authN's start with the lease rows
          'github_com.mit_pdos.etcd_grove.examples.etcd.authlease',
          # (2026-11-03) GetAny's logically atomic spec over a prophecy patch
@@ -1927,9 +1929,22 @@ newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTP
 # (prove-errinits, 2026-11-19) packages whose fact is `True`, with their `errors.New` / `fmt.Errorf`
 # variables translated (until then `opaqueInitsOk`)
 SPECIAL['go_etcd_io.etcd.client.pkg.v3.transport'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its one variable,
-`ErrNotTCP`, and runs its translated initializer (`limit_listen.go`: an `errors.New` call; until
-2026-11-19 untranslated, `opaqueInitsOk`).'''), ['ErrNotTCP'])
+    doc='''Its fact (`transportInit`, `transport/PkgInit.lean`; real start-up, 2026-12-24, `True` until then): `ErrNotTCP`
+holds its `errors.New` error. Its initializer initializes its imports, allocates its one variable, `ErrNotTCP`, and
+runs its translated initializer (`limit_listen.go`: an `errors.New` call; until 2026-11-19 untranslated,
+`opaqueInitsOk`).''',
+    finish=['ipersist HErrNotTCP'] + FIN_PRE[:6] + [
+            'imodintro', 'unfold transportInit EtcdGrove.errorsNewVar', 'iexists _', 'iframe HErrNotTCP', 'iexact MErrNotTCP']), ['ErrNotTCP'])
+# (real start-up, 2026-12-24) cmux (`Code/github_com/soheilhy/cmux.toml`): its variables' values
+SPECIAL['github_com.soheilhy.cmux'] = newvars_cfg(dict(
+    doc='''Its fact (`cmuxInit`, `cmux/PkgInit.lean`): `ErrListenerClosed`, `ErrServerClosed` and `noTimeout` hold
+their values. Its initializer initializes its imports, allocates its variables and runs their translated
+initializers.''',
+    alloc_types={'ErrListenerClosed': 'GoString', 'noTimeout': 'w64', 'defaultHTTPMethods': 'GoSlice'},
+    before={'defaultHTTPMethods': ['try wp_auto', 'wp_apply (wp_slice_literal (V := GoString) (l := _)); isplitr; (· ipureintro; rfl); iintro %sMethods -', 'try wp_auto']},
+    finish=['ipersist HErrListenerClosed', 'ipersist HErrServerClosed', 'ipersist HnoTimeout'] + FIN_PRE[:6] + [
+            'imodintro', 'unfold cmuxInit EtcdGrove.errorsNewVar', 'iframe HErrListenerClosed', 'isplitl []',
+            '· iexists _; iframe HErrServerClosed; iexact MErrServerClosed', '· rw [show zero_val w64 = W64 0 from rfl]; iexact HnoTimeout']), ['ErrServerClosed'])
 # (#101 item 8, 2026-12-21) the ordering KV: its one variable translated (`errors.New`), its fact `True`
 SPECIAL['go_etcd_io.etcd.client.v3.ordering'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates its one variable,
@@ -6779,6 +6794,58 @@ SPECIAL['github_com.google.uuid'] = dict(
             'rander': ['ihave #HcrR := _root_.Perennial.crypto.rand.isInitialized_access $$ {Hd:crypto.rand}',
                        'iunfold _root_.Perennial.crypto.rand.isInitialized at HcrR', 'try wp_auto']},
     rec_depth=100000, heavy=True)
+# (real start-up, 2026-12-24) the rest of etcd's `main` closure: the packages cobra's commands, the grpc proxy
+# and embed's logger import
+SPECIAL['github_com.tmc.grpc_websocket_proxy.wsproxy'] = dict(
+    doc=_START_DOC + """: two strings, the map
+literal `defaultHeadersToForward` and `upgrader`, a struct literal with a function literal (built, not called).""",
+    alloc_types=_ALLOC_ANY,
+    before={'defaultHeadersToForward': map_lit_steps('Hhf', 'GoString', 'Bool', 'go.string', 'go.bool', 4),
+            'upgrader': FLIT_STEPS})
+SPECIAL['github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors'] = dict(
+    doc=_START_DOC + """: the slice literal
+`AllCodes` of the 17 status codes; `var _ Reporter = NoopReporter{}` runs a conversion only.""",
+    alloc_types=_ALLOC_ANY, before={'AllCodes': slice_lit_steps('ac')})
+SPECIAL['go_etcd_io.etcd.client.pkg.v3.srv'] = dict(
+    doc=_START_DOC + """: the function values
+`lookupSRV = net.LookupSRV` and `resolveTCPAddr = net.ResolveTCPAddr` (taken, not called).""",
+    alloc_types=_ALLOC_ANY)
+SPECIAL['gopkg_in.natefinch.lumberjack_v2'] = dict(
+    doc=_START_DOC + """: the function values
+`osChown = os.Chown`, `currentTime = time.Now` and `osStat = os.Stat` (taken, not called) and `megabyte`.""",
+    alloc_types=_ALLOC_ANY)
+SPECIAL['go_etcd_io.etcd.pkg.v3.osutil'] = dict(
+    doc=_START_DOC + """: the function value
+`setDflSignal = dflSignal` (not called); the two mutexes and `interruptHandlers` are zero.""",
+    alloc_types=_ALLOC_ANY)
+SPECIAL['go_etcd_io.etcd.server.v3.proxy.grpcproxy.adapter'] = newvars_cfg(dict(
+    doc=_START_DOC + """ (`errAlreadySentHeader`,
+an `errors.New` error)."""), ['errAlreadySentHeader'])
+SPECIAL['go_uber_org.zap.zapgrpc'] = dict(
+    doc=_START_DOC + """ (`_grpcToZapLevel`, a map
+literal of four levels).""",
+    alloc_types=_ALLOC_ANY,
+    before={'_grpcToZapLevel': map_lit_steps('Hgz', 'w64', 'w8', 'go.int', '_root_.Perennial.go_uber_org.zap.zapcore.Level.ty', 4)})
+_EMB_ERRF = {
+    'ErrConflictBootstrapFlags': 'multiple discovery or bootstrap flags are set. Choose one of "initial-cluster", '
+                                 '"discovery-endpoints" or "discovery-srv"',
+    'ErrUnsetAdvertiseClientURLsFlag': '--advertise-client-urls is required when --listen-client-urls is set explicitly',
+    'ErrLogRotationInvalidLogOutput': '--log-outputs requires a single file path when --log-rotate-config-json is defined'}
+_EMB_VARS = ['CompactorModePeriodic', 'CompactorModeRevision', 'DefaultInitialAdvertisePeerURLs', 'DefaultAdvertiseClientURLs',
+             'defaultHostname', 'defaultHostStatus']
+SPECIAL['go_etcd_io.etcd.server.v3.embed'] = newvars_cfg(dict(
+    doc="""Its fact (`embedInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised URLs and the
+machine's default host hold their values for good. Its initializer initializes its imports, runs its variables'
+translated initializers (`config.go`) and its `init()`, `defaultHostname, defaultHostStatus =
+netutil.GetDefaultHost()`, whose spec is a hypothesis nobody has proved (`hhost`,
+`Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).""",
+    imports=['Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost'],
+    after={'init.«0»': ['wp_apply hhost $$ {Hd:go_etcd_io.etcd.pkg.v3.netutil} as %hHost %eHost -', 'try wp_auto']},
+    finish=[f'ipersist H{x}' for x in _EMB_VARS] + FIN_PRE[:6] + [
+        'imodintro', 'unfold embedInit'] + [f'iframe H{x}' for x in _EMB_VARS[:4]] + [
+        'isplitl []', '· iexists _; iexact HdefaultHostname', '· iexists _; iexact HdefaultHostStatus']),
+    [*_EMB_ERRF, 'ErrMissingClientTLSInfoForMetricsURL'], errorf=_EMB_ERRF)
+SPECIAL['go_etcd_io.etcd.server.v3.embed']['alloc_types'] = _ALLOC_ANY
 SPECIAL['runtime.trace'] = newvars_cfg(dict(
     doc=_START_DOC + """ (`annotation.go`, `batch.go`:
 constants, the pointer `noopRegion = &Region{}`, two `errors.New` errors).""",
@@ -7387,11 +7454,34 @@ def binlog_fix(p, txt):
     return txt
 
 
+# (real start-up, 2026-12-24) `embed`'s `init()` calls `netutil.GetDefaultHost`, whose body reads the kernel's routes
+# over netlink (not modelled): nobody has proved its spec, and it is no axiom. The initialization theorems of `embed`
+# and of every package whose closure holds it take the spec as the explicit hypothesis `hhost` (after `hfips` and
+# `hbinlog`) and pass it on, as `binlog_fix` does `hbinlog`.
+HOST_PKG = 'go_etcd_io.etcd.server.v3.embed'
+HOST_COND = 'EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG)'
+
+
+def host_fix(p, txt):
+    """`txt` (a generated file of `p`) with the hypothesis `hhost` when `p`'s closure holds `embed` (`HOST_PKG`)."""
+    if p not in inv or HOST_PKG not in closure(p):
+        return txt
+    txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*(?:\n    \(h(?:fips|binlog) : [^\n]*\))*)(\n    | )(?=\(get_is_pkg_init)",
+                     lambda m: m.group(1) + f'\n    (hhost : {HOST_COND})\n    ', txt)
+    if not k:
+        return txt
+    txt = re.sub(r"_root_\.Perennial\.([\w.«»]+)\.wp_initialize'(_lb|_res|) ((?:hfips )?(?:hbinlog )?)_ ",
+                 lambda m: m.group(0) if m.group(1) not in inv or HOST_PKG not in closure(m.group(1))
+                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} {m.group(3)}hhost _ ", txt)
+    return re.sub(r"\((wp_initialize'(?:_res|_lb)?) ((?:hfips )?(?:hbinlog )?)get_is_pkg_init",
+                  r"(\1 \2hhost get_is_pkg_init", txt)
+
+
 def gen(p, cfg=None):
     """`_gen`'s files, each that names a non-Perennial external initializer importing the tree's
     registrations (`EXT_LOCAL_MOD`) beside the shared ones."""
     _EXT_CALL.clear()
-    outs = [(path, binlog_fix(p, rand_fips_fix(p, txt))) for path, txt in _gen(p, cfg)]
+    outs = [(path, host_fix(p, binlog_fix(p, rand_fips_fix(p, txt)))) for path, txt in _gen(p, cfg)]
     base = 'public import Proof.runtime.PkgInitExt\n'
     res = []
     for path, txt in outs:
@@ -10073,6 +10163,13 @@ ROOTS += [*_GWS, _OTLPC, 'google_golang_org.genproto.googleapis.api.httpbody',
           'google_golang_org.genproto.googleapis.rpc.errdetails', 'github_com.golang.protobuf.jsonpb',
           'github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule',
           *(f'google_golang_org.protobuf.types.known.{x}' for x in ('emptypb', 'fieldmaskpb', 'wrapperspb'))]
+# (real start-up, 2026-12-24) the smaller packages `embed` and `etcdmain` import
+ROOTS += ['github_com.coreos.go_systemd.v22.daemon', 'github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors',
+          'github_com.tmc.grpc_websocket_proxy.wsproxy', 'go_etcd_io.etcd.client.pkg.v3.srv',
+          'go_etcd_io.etcd.client.pkg.v3.tlsutil', 'go_etcd_io.etcd.pkg.v3.debugutil', 'go_etcd_io.etcd.pkg.v3.flags',
+          'go_etcd_io.etcd.pkg.v3.osutil', 'go_etcd_io.etcd.server.v3.etcdserver.api.v3client',
+          'go_etcd_io.etcd.server.v3.proxy.grpcproxy.adapter', 'go_uber_org.zap.zapgrpc',
+          'gopkg_in.natefinch.lumberjack_v2', 'go_etcd_io.etcd.server.v3.embed']
 
 
 def gw_pattern_steps(p):

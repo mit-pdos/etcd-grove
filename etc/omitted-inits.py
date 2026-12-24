@@ -165,6 +165,7 @@ HEADER = """\
 # unobservable. The columns, the classes and how each line is checked: etc/omitted-inits.py (`--check`).
 # `OTHER` marks a line whose reason is neither of the two accepted ones ("Goose cannot translate it", "it pulls in a large
 # untranslated dependency"); `old` a package already left out of the deployment's earlier main (examples/etcd/dist/server).
+# Being on this list is not an approval, of an `OTHER` or an `old` line least of all: nobody has approved those.
 # "Can call N lines": the lines of the functions of packages on this list that the initializer reaches by static calls
 # (not through interfaces or stored function values), measured once at the pin, by hand, not checked by the script.
 # class | kind | package | item | source | since | reason
