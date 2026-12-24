@@ -32,7 +32,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 abbrev RunLeasing.spec : Prop :=
   ∀ [_π : NetProtoGS] (eps : GoSlice) (addrs : List GoString) (loops rounds : w64),
-  Nonempty (WEnv GF) → threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
+  Nonempty (WEnv GF) → threadBound GF ≤ 2 ^ 29 → plainEndpoints addrs →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
      levelTok 0 ∗ eps ↦*□ addrs ∗ locksShare (Gg := hG.goose_globalGS) addrs }}

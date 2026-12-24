@@ -135,6 +135,7 @@ theorem MainReady.wp_proof
     rw [wlShareH_health hk17]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, #Hsh⟩
     obtain ⟨-, hpl, hV, htb, -, -⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
     wp_if_destruct
@@ -162,6 +163,7 @@ theorem MainReady.wp_proof
     wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
     obtain ⟨-, hpl, hV, htb, -, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     wp_apply (hKv w eps nodes heps epsL ns hepsL ready) $$ [Hsh Hlt] as %r -
     · iframe #
       isplitr [Hsh Hlt]
@@ -236,6 +238,7 @@ theorem MainReady.wp_proof
     rw [wlShare_watch hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -263,6 +266,7 @@ theorem MainReady.wp_proof
     rw [wlShare_cache hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -290,6 +294,7 @@ theorem MainReady.wp_proof
     rw [wlShare_compact hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -311,6 +316,7 @@ theorem MainReady.wp_proof
     rw [wlShare_putget hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -344,6 +350,7 @@ theorem MainReady.wp_proof
     rw [wlShare_authLease hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
     wp_if_destruct
@@ -371,6 +378,7 @@ theorem MainReady.wp_proof
     unfold leaseShare
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -397,6 +405,7 @@ theorem MainReady.wp_proof
     unfold leaseGrantShare
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -425,6 +434,7 @@ theorem MainReady.wp_proof
     unfold leaseGrantShare
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -450,6 +460,7 @@ theorem MainReady.wp_proof
     rw [wlShare_durable hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -475,6 +486,7 @@ theorem MainReady.wp_proof
     rw [wlShare_maint (Or.inl hk)]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -507,6 +519,7 @@ theorem MainReady.wp_proof
     rw [wlShare_authAdmin hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
     wp_if_destruct
@@ -533,6 +546,7 @@ theorem MainReady.wp_proof
     rw [wlShare_locks hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -557,6 +571,7 @@ theorem MainReady.wp_proof
     rw [wlShare_maint (Or.inr hk)]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -589,6 +604,7 @@ theorem MainReady.wp_proof
     rw [wlShare_naming hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -612,6 +628,7 @@ theorem MainReady.wp_proof
     rw [wlShare_mirror hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -635,6 +652,7 @@ theorem MainReady.wp_proof
     rw [wlShare_recipes hk]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    replace htb := Nat.le_trans htb (show 2 ^ 29 ≤ 2 ^ 30 by decide)
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
