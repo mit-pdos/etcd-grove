@@ -6,8 +6,7 @@ unchanged, and it returns `nil`. Lean-first (#99 option A, 2026-12-19: the dist 
 turns the corruption checks on so).
 
 Not specified (no verified caller does it): an unregistered or locked feature (an error), a closed gate
-(an error), a GA or deprecated feature (its `Warn` line formats the named `Feature` with `%s`, which
-Perennial's `fmt` leaves stuck, `pp.printValue`).
+(an error), a GA or deprecated feature (it logs a `Warn` line first).
 -/
 module
 
