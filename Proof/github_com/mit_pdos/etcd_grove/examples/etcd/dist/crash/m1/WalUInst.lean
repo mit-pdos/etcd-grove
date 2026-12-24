@@ -62,6 +62,18 @@ theorem walU_unsaved_spec
   intro γw
   exact walU_unsaved (hG := ⟨G, atCtx L1⟩) (hUn L1) ℓ cfg.DedicatedWALDir' hdir cfg.Logger' γw
 
+/-- `walU_dirWHard_spec` for any predicate of the error (p2-su-err). -/
+theorem walU_dirWHard_specErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)]
+    (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
+    (hW : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specErr E (GF := GF))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdir : cfg.DedicatedWALDir' = ℓ.dir) :
+    walU.dirWHard.specErr E (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
+  obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtx L1 := ⟨L, by cases L; subst hL; rfl⟩
+  intro γw bkl
+  exact walU_dirWHardErr E (hG := ⟨G, atCtx L1⟩) hW ℓ cfg.DedicatedWALDir' hdir γw bkl
+
 /-- (G1, ledger W45 Addendum 9) `IsDirWriteable` at a torn first `Save`, at the skeleton's statement
 (`walU_dirWHard`). `backendHard` (the data side's) and `openHard` are open laws (`BornOps.bh`, `BornOps.oh`). -/
 theorem walU_dirWHard_spec
@@ -70,10 +82,20 @@ theorem walU_dirWHard_spec
       go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF))
     (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdir : cfg.DedicatedWALDir' = ℓ.dir) :
-    walU.dirWHard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
+    walU.dirWHard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg :=
+  walU_dirWHard_specErr (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; fmtErrorOk) ℓ L hL (hW L) cfg hdir
+
+/-- `walU_discard_spec` for any predicate of the error (p2-su-err). -/
+theorem walU_discard_specErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)]
+    (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
+    (hDis : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Discard.specErr E (GF := GF) walSrvMr)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdir : cfg.DedicatedWALDir' = ℓ.dir) :
+    walU.Discard.specErr E (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtx L1 := ⟨L, by cases L; subst hL; rfl⟩
-  intro γw bkl
-  exact walU_dirWHard (hG := ⟨G, atCtx L1⟩) (hW L1) ℓ cfg.DedicatedWALDir' hdir γw bkl
+  intro γw Q
+  exact walU_discardErr E (hG := ⟨G, atCtx L1⟩) hDis ℓ cfg.DedicatedWALDir' hdir cfg.Logger' γw Q
 
 /-- C4 at the skeleton's statement. -/
 theorem walU_discard_spec
@@ -82,10 +104,8 @@ theorem walU_discard_spec
       wal.Discard.spec (GF := GF) walSrvMr)
     (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdir : cfg.DedicatedWALDir' = ℓ.dir) :
-    walU.Discard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
-  obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtx L1 := ⟨L, by cases L; subst hL; rfl⟩
-  intro γw Q
-  exact walU_discard (hG := ⟨G, atCtx L1⟩) (hDis L1) ℓ cfg.DedicatedWALDir' hdir cfg.Logger' γw Q
+    walU.Discard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg :=
+  walU_discard_specErr (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; fmtErrorOk) ℓ L hL (hDis L) cfg hdir
 
 /-- C5 at the skeleton's statement. -/
 theorem walU_create_spec

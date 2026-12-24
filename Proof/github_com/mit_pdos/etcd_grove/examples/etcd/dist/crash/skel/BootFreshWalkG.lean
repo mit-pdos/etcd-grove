@@ -679,6 +679,40 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   mD : (↑memberUN : CoPset) ⊆ (R.FD L).M
   wh : ∀ γw, (R.FW L).walHandedU γw = R.WH L γw
 
+/-- `walkF.hyps` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err). -/
+structure walkF.hypsErr (E Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
+  callees : ∀ reg : GName,
+    letI : MemStorReg GF := ⟨reg⟩; walkF.calleesErr E Er (GF := GF) (hG := ⟨G, atCtx L⟩)
+  ex : ∀ cfg, R.cfgOk cfg → walU.Exist.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  un : ∀ cfg, R.cfgOk cfg → walU.Unsaved.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  dis : ∀ cfg, R.cfgOk cfg → walU.Discard.specErr E (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  cr : ∀ cfg, R.cfgOk cfg → walU.Create.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  /-- the `haveWAL` path at a torn first `Save` (ledger 2026-12-11) -/
+  bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.specErr Er (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
+  dwh : ∀ cfg, R.cfgOk cfg → walU.dirWHard.specErr E (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  rm : ∀ cfg, R.cfgOk cfg → dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.specErr Er (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  td : ∀ cfg, R.cfgOk cfg → dataU.touchData.specErr E (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  tm : ∀ cfg, R.cfgOk cfg → dataU.touchMember.specErr E (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  fin : ∀ cfg, R.cfgOk cfg → dataU.Finalize.specErr Er (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  close : dataU.backendClose.spec (hG := ⟨G, atCtx L⟩) (R.FD L)
+  snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  em : IF_removed.law R.K
+  di : IF_discard.law R.K
+  op : IF_open.law R.K
+  /-- I-F, D3-13: arm `U` at no WAL gives `bootstrapBackend`'s pre-`Create` fact (K1 through the maps). -/
+  pi : IF_preImage.law R.K
+  /-- I-F, D3-13: the WAL store's examined handle is at no WAL (the WAL store's realization), at the data update's
+  mask inside the member invariant. -/
+  wn : walU.isNone.law (hG := ⟨G, atCtx L⟩) (R.FW L) ((R.FD L).M \ ↑memberUN)
+  cert : bootCert.law (R.FD L)
+  cmk : IF_createMOk.law R.K
+  mW : (↑memberUN : CoPset) ⊆ (R.FW L).M
+  mD : (↑memberUN : CoPset) ⊆ (R.FD L).M
+  wh : ∀ γw, (R.FW L).walHandedU γw = R.WH L γw
+
 /-- **G2's `bootstrap.specFresh` from the walk** (row G1 at the realization): `bootstrap.wp_proofFreshWalk` at `R`'s
 families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
 theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
@@ -689,6 +723,21 @@ theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
   exact bootstrap.wp_proofFreshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
+    γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg)
+    (h.bh cfg hcfg) (h.dwh cfg hcfg) (h.oh cfg hcfg) (h.rm cfg hcfg)
+    (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl
+    Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
+
+/-- `bootstrap.specFresh_holds` for any predicates of the errors (p2-su-err). -/
+theorem bootstrap.specFreshErr_holds (R : ImgR GF) (L : GooseLocalGS GF)
+    (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (hA : ErrAny (hG := ⟨G, atCtx L⟩) Er)
+    (h : walkF.hypsErr E Er R L) : bootstrap.specFreshErr Er R L := by
+  intro _ _ cfg U γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
+  obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
+  have hw := h.wh γw
+  rw [← hw]
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  exact bootstrap.wp_proofFreshWalkErr (hG := ⟨G, atCtx L⟩) E Er (hA := hA) (h.callees γ.reg) cfg U γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg)
     (h.bh cfg hcfg) (h.dwh cfg hcfg) (h.oh cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl
