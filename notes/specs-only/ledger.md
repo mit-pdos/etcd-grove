@@ -8,6 +8,24 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: the variables a program sets at its start (`p2-su-own/2026-12-24`)
+
+- **Specs.** `rafthttp.newStreamRoundTripper.spec`, `rafthttp.startStreamWriter.spec`, `rafthttp.streamWriter.run.spec`; the predicates
+  `netHttpOk`, `trFixed`, `rafthttp.isTransporter`, `etcdstart.memberStartRes`, `etcd_dist.noProxyEnv`; the package facts `rafthttpInit`
+  (`ConnReadTimeout`, `ConnWriteTimeout`) and `grpcInit` (`EnableTracing`).
+- **Defect.** The package facts say `ConnReadTimeout ↦□ 5s`, `ConnWriteTimeout ↦□ 5s` and `EnableTracing ↦□ false`. etcd's `main` stores in the
+  three variables after its imports are initialized and before it starts a goroutine, so with those facts its code has no proof.
+- **Evidence.** Read: `server/etcdmain/etcd.go:44` (`grpc.EnableTracing = false`) and `embed`'s start (rafthttp's two timeouts);
+  `notes/real-startup-plan.md`, section 9 (branch `p2-startup`).
+- **Change.** The three clauses become `startCell (globalAddr X) v` (`Proof/runtime/StartCell.lean`): the holder of the package state may store
+  `v`, and once the start is over (`startOver`, persistent) the variable is read-only for good. The three stream specs gain the premise
+  `startOver`. `netHttpOk`, `trFixed` and `isTransporter` carry it, so `Transport.Start`, every `NewServer` variant and `adjustTicks` keep their
+  text. A program has it from `memberStartRes` (one process) or `noProxyEnv` (a member's machine, whose three `Main` specs gain the
+  premise); the adequacy proofs supply it where they drop the package state. No top-level statement changes.
+- **Effect on axioms.** No axiom's text changes. An axiom whose statement holds `isPkgInit` of a package that imports grpc or rafthttp assumes a
+  weaker fact than before, so it claims slightly more: the variable still always holds the same value, but may be stored again before the start is over.
+- **Decision.** the design, by the start-up proof's lead, 2026-12-24; the changed fact under the axioms is open, for coordinator-E.
+
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 
 - **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
