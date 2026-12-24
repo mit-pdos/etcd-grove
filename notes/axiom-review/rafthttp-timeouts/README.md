@@ -42,8 +42,8 @@ reflection are listed in the outputs, under each function; what those calls run 
 
 ## Which axioms reach the changed facts, and at which sign
 
-`etc/polwalk.py startCell startInv startOver rafthttpInit transportInit zapLoggerOk`, with the tool of `d4-polwalk/2026-12-24` at `de6701fc0e8` (not yet
-on `lean`; to be run again when it is), over `p2-su-next`'s 324 axioms (built 2026-12-24), its self-test passing (16 cases). 18 axioms reach one of them.
+`etc/polwalk.py startCell startInv startOver rafthttpInit transportInit zapLoggerOk`, run twice with the same table: over `p2-su-next`'s 324 axioms, and over
+`p2-su-part2/2026-12-24` on lean `ef9dc630cb3` (2026-12-24), its self-test passing (16 cases). 18 axioms reach one of them.
 `-`: received (a precondition); `+`: claimed; `±inv-`: in the body of an invariant that the axiom receives, so that it may be opened and must then be restored;
 `±inv+`: the same of an invariant it provides. `zapLoggerOk` is not changed on this branch; its column is for the review of the zap change.
 
