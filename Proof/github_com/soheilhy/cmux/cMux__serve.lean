@@ -73,7 +73,7 @@ theorem cmux.muxConn_connOk (hRead : cmux.MuxConn.Read.spec (GF := GF) (hG := hG
   · iapply connOptOk_none
     · intro m hm
       simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
-      rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · method_set (go.GoType.PointerType cmux.MuxConn.ty) go!"CloseWrite"
       · method_set (go.GoType.PointerType cmux.MuxConn.ty) go!"ReadFrom"
       · method_set (go.GoType.PointerType cmux.MuxConn.ty) go!"WriteTo"
@@ -81,6 +81,7 @@ theorem cmux.muxConn_connOk (hRead : cmux.MuxConn.Read.spec (GF := GF) (hG := hG
       · method_set (go.GoType.PointerType cmux.MuxConn.ty) go!"ConnectionState"
       · method_set (go.GoType.PointerType cmux.MuxConn.ty) go!"HandshakeContext"
       · method_set (go.GoType.PointerType cmux.MuxConn.ty) go!"ReadOnReady"
+      · method_set (go.GoType.PointerType cmux.MuxConn.ty) go!"PassServerTransport"
     · intro h
       unfold cmux.MuxConn.ty crypto.tls.Conn.ty at h
       cases h

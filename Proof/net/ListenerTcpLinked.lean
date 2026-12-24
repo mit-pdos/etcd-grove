@@ -634,10 +634,11 @@ theorem connAt_connMethodsOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInte
   isplitr
   · iapply Hprom
   ipureintro
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · method_set (go.GoType.PointerType net.TCPConn.ty) go!"ConnectionState"
   · method_set (go.GoType.PointerType net.TCPConn.ty) go!"HandshakeContext"
   · method_set (go.GoType.PointerType net.TCPConn.ty) go!"ReadOnReady"
+  · method_set (go.GoType.PointerType net.TCPConn.ty) go!"PassServerTransport"
   · unfold net.TCPConn.ty crypto.tls.Conn.ty
     intro h; cases h
 

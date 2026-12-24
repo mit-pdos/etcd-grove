@@ -2,8 +2,9 @@ package servelis
 
 // What the two servers do after an error of a connection's Read or Write that is of a kind, or at a moment, that no
 // *net.TCPConn's is. Each connection here loses and adds no byte, and each makes the real server do what its contract with a
-// handler or a client says it does not. So the contract (Proof/net/ListenerOk.lean) has: io.EOF is final (connReadOk), any
-// other error is an *net.OpError (connErrOk), and a promoted ReadFrom comes with the promoted Write (connOptOk).
+// handler or a client says it does not. So the contract (Proof/net/ListenerOk.lean) has: io.EOF is final (connReadOk), and any
+// other error is an *net.OpError (connErrOk). It also asks that a promoted ReadFrom comes with the promoted Write (connOptOk),
+// which excludes failOnceConn but not the connections of readfrom_test.go.
 
 import (
 	"bufio"

@@ -61,20 +61,21 @@ Connection:
 * After an error of `Read` other than `io.EOF` bytes may follow (a timeout of a `*net.TCPConn` too): the body's count is
   exact (`io.LimitedReader`), the chunked reader keeps its error, and `(*body).Close` then ends the connection.
 * After an error of `Write` later ones may succeed: http's `bufio.Writer` and grpc's `bufWriter` keep the first error and
-  write no more, and http does not reuse the connection (`checkConnErrorWriter`). The exception is `ReadFrom` (below).
+  write no more, and http does not reuse the connection (`checkConnErrorWriter`). **The exception is `ReadFrom`, and this
+  contract does not exclude it** (`connOptOk`'s limit).
 * The errors of `Close` and of the deadline methods: both servers ignore them.
 * Optional methods, by type assertion (`connOptOk`): `closeWriter` (`CloseWrite() error`, http): absent, or it
   returns and may be called at any time; `io.ReaderFrom` (http's `response.ReadFrom`), `io.WriterTo` (`io.Copy`),
   `syscall.Conn` (grpc's socket options): absent, or the `*net.TCPConn`'s own, promoted (they have no model here,
-  so nothing more can be said of them). With `ReadFrom`, `Write` is the `*net.TCPConn`'s too: `(*response).ReadFrom` ignores
-  the error of its flush and then calls the connection's `ReadFrom`, so if a `Write` of the type's own failed, the client
-  would read a body without its header. cmux's `*MuxConn` and etcd's `timeoutConn` have none of the four;
+  so nothing more can be said of them). With `ReadFrom`, `Write` is the `*net.TCPConn`'s too (`connOptOk` says what that does
+  and does not exclude). cmux's `*MuxConn` and etcd's `timeoutConn` have none of the four;
   etcd's `*keepAliveConn` has all.
 * `connectionStater`, `handshakeContexter`, `*tls.Conn` (http): the assertions fail: not a TLS connection.
 * `ReadOnReady` (grpc's `readyreader.Reader`, v1.84.0 `internal/transport/http_util.go:432`, by default; the interface is
   internal, but any type can have the method): absent. grpc then reads a `*net.TCPConn` through its `SyscallConn`, any other
   type by `Read`.
-* `PassServerTransport` (grpc, `server.go:1014`): no type outside grpc has it: its parameter's type is of an internal package.
+* `PassServerTransport` (grpc, v1.84.0 `server.go:1014`): absent. grpc hands the server transport to a raw connection that has
+  it, before it handles streams. Only a type inside grpc can name its parameter's type.
 -/
 module
 
@@ -244,15 +245,24 @@ instance connPromoted_persistent (ii : GoInterfaceOk) (cn : Nat) (m : GoString) 
     Persistent (connPromoted (GF := GF) ii cn m) := by
   unfold connPromoted; infer_instance
 
-/-- **What a server finds by type assertion on a connection** (the file header). `ReadFrom` comes with `Write`, both the
-`*net.TCPConn`'s: http's `(*response).ReadFrom` ignores the error of the flush before it, so after a `Write` of the type's own
-that failed, the bytes `ReadFrom` sends would be read as the response. -/
+/-- **What a server finds by type assertion on a connection** (the file header).
+
+**Limit: http's `(*response).ReadFrom`** (go1.27.3 `server.go:609`) ignores the error of the flush that writes the header, then
+calls the connection's `ReadFrom`. If the header's `Write` fails and the `ReadFrom` succeeds, the client reads the body's bytes as
+the response. A connection that meets this contract can do that, a plain `*net.TCPConn` too: its write deadline has passed when
+the header is written, and another goroutine clears it before `ReadFrom` (`deadlineMethodOk`: any thread, any time); or a wrapper's
+`Write` sets a past deadline and forwards, and its `ReadFrom` clears it (`examples/stdlib/servelis/readfrom_test.go`). So the
+contract is not enough for a handler that reaches `(*response).ReadFrom` (`io.Copy` to its response writer, `http.ServeContent`):
+a spec of that method, or of a copy to a response writer, must revisit it.
+
+That `ReadFrom` comes with the `*net.TCPConn`'s `Write` excludes only a `Write` of the type's own that fails by itself. -/
 def connOptOk (ii : GoInterfaceOk) (cn : Nat) : IProp GF :=
   iprop((⌜methodSet ii.ty !! go!"CloseWrite" = none⌝ ∨ errMethodOk ii go!"CloseWrite" iprop(True)) ∗
     connPromoted ii cn go!"ReadFrom" ∗ (⌜methodSet ii.ty !! go!"ReadFrom" = none⌝ ∨ connPromoted ii cn go!"Write") ∗
     connPromoted ii cn go!"WriteTo" ∗ connPromoted ii cn go!"SyscallConn" ∗
     ⌜methodSet ii.ty !! go!"ConnectionState" = none ∧ methodSet ii.ty !! go!"HandshakeContext" = none ∧
-      methodSet ii.ty !! go!"ReadOnReady" = none ∧ ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty⌝)
+      methodSet ii.ty !! go!"ReadOnReady" = none ∧ methodSet ii.ty !! go!"PassServerTransport" = none ∧
+      ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty⌝)
 
 instance connOptOk_persistent (ii : GoInterfaceOk) (cn : Nat) : Persistent (connOptOk (GF := GF) ii cn) := by
   unfold connOptOk; infer_instance

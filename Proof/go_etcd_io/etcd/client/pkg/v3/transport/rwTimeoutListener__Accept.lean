@@ -75,7 +75,7 @@ theorem transport.timeoutConn_connOk
   iapply connOptOk_none
   · intro m hm
     simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · method_set (transport.timeoutConn.ty) go!"CloseWrite"
     · method_set (transport.timeoutConn.ty) go!"ReadFrom"
     · method_set (transport.timeoutConn.ty) go!"WriteTo"
@@ -83,6 +83,7 @@ theorem transport.timeoutConn_connOk
     · method_set (transport.timeoutConn.ty) go!"ConnectionState"
     · method_set (transport.timeoutConn.ty) go!"HandshakeContext"
     · method_set (transport.timeoutConn.ty) go!"ReadOnReady"
+    · method_set (transport.timeoutConn.ty) go!"PassServerTransport"
   · unfold transport.timeoutConn.ty crypto.tls.Conn.ty
     intro h; cases h
 

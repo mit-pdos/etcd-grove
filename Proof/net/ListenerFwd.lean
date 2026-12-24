@@ -121,7 +121,7 @@ theorem connPromoted_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (m : GoString)
 /-- A connection of a type with none of the optional methods. -/
 theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
     (h : ∀ m ∈ [go!"CloseWrite", go!"ReadFrom", go!"WriteTo", go!"SyscallConn", go!"ConnectionState",
-      go!"HandshakeContext", go!"ReadOnReady"], methodSet ii.ty !! m = none)
+      go!"HandshakeContext", go!"ReadOnReady", go!"PassServerTransport"], methodSet ii.ty !! m = none)
     (ht : ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty) :
     ⊢ connOptOk (GF := GF) ii cn := by
   unfold connOptOk connPromoted
@@ -136,7 +136,7 @@ theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
   isplit
   · ileft; ipureintro; exact h _ (by simp)
   ipureintro
-  exact ⟨h _ (by simp), h _ (by simp), h _ (by simp), ht⟩
+  exact ⟨h _ (by simp), h _ (by simp), h _ (by simp), h _ (by simp), ht⟩
 
 /-- What the methods a `net.Conn` wrapper always promotes give: all of the contract but `Read`, `Write`, `Close` and the
 optional methods. -/

@@ -67,7 +67,7 @@ theorem transport.limitConn_connOk
   iapply connOptOk_none
   · intro m hm
     simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"CloseWrite"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"ReadFrom"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"WriteTo"
@@ -75,6 +75,7 @@ theorem transport.limitConn_connOk
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"ConnectionState"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"HandshakeContext"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"ReadOnReady"
+    · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"PassServerTransport"
   · unfold transport.limitListenerConn.ty crypto.tls.Conn.ty
     intro h; cases h
 
