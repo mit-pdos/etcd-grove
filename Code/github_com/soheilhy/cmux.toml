@@ -1,0 +1,6 @@
+# (real start-up, 2026-12-24) cmux v0.1.5 with bodies, but for the matchers `embed` does not use (header fields,
+# TLS, the prefix trees), which name `golang.org/x/net/http2` and `hpack`
+translate = ["*", "!matchHTTP2Field", "!matchHTTP1Field", "!HTTP2HeaderField*", "!HTTP2MatchHeaderField*", "!HTTP1HeaderField*",
+  "!PrefixMatcher", "!HTTP1Fast", "!TLS", "!patricia*", "!newPatricia*", "!prefixByteMatcher", "!newNode", "!ptNode*", "!split*"]
+imports = ["*", "!golang.org/x/net/http2", "!golang.org/x/net/http2/hpack", "!io/ioutil"]
+translate_types = true

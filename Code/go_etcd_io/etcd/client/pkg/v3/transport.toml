@@ -3,9 +3,23 @@ translate = ["!*",
   # (prove-errinits, 2026-11-19) `ErrNotTCP` (`errors.New`) translated
   "ErrNotTCP",
   # (prove-etcdapi, 2026-11-20) `IsClosedConnError`, proved over `strings.Contains`'s spec
-  "IsClosedConnError"]
+  "IsClosedConnError",
+  # (real start-up, 2026-12-24: notes/real-startup-plan.md, piece E) the listeners `embed` serves on: with
+  # their bodies the options, the keep-alive, limiting and timeout listeners and their connections, and
+  # `newListener`. Names only below them: the unix and TLS listeners (`NewUnixListener`, `NewTLSListener`,
+  # `newTLSListener`), whose schemes `embed`'s http URLs exclude, and the socket options' `getControls`.
+  "NewListener", "NewListenerWithOpts", "newListener", "newListenOpts", "newKeepAliveListener", "wrapTLS",
+  "newListenConfig",
+  "WithTimeout", "WithSocketOpts", "WithTLSInfo", "WithSkipTLSInfoCheck",
+  "ListenerOptions.applyOpts", "ListenerOptions.IsTimeout", "ListenerOptions.IsSocketOpts", "ListenerOptions.IsTLS",
+  "TLSInfo.Empty", "SocketOpts.Empty",
+  "NewKeepAliveListener", "keepaliveListener.Accept", "createKeepaliveConn",
+  "keepAliveConn.SetKeepAlive", "keepAliveConn.SetKeepAlivePeriod", "newTLSKeepaliveListener",
+  "LimitListener", "limitListener.acquire", "limitListener.release", "limitListener.Accept",
+  "limitListenerConn.Close", "limitListenerConn.SetKeepAlive", "limitListenerConn.SetKeepAlivePeriod",
+  "NewTimeoutListener", "rwTimeoutListener.Accept", "timeoutConn.Read", "timeoutConn.Write"]
 # (unit N4, 2026-10-17: `crypto/tls` and zap, so that `TLSInfo` is translated)
-imports = ["!*", "crypto/tls", "errors", "go.uber.org/zap", "strings"]
+imports = ["!*", "context", "crypto/tls", "errors", "fmt", "go.uber.org/zap", "net", "strings", "sync", "time"]
 
 # (etcd-grove#94 batch S, 2026-12-16) `NewTimeoutTransport` (timeout_transport.go:27) trusted: an `opaque`
 # body (TrustedCode/go_etcd_io/etcd/client/pkg/v3/transport.lean) to which the `Assumptions` pin the table

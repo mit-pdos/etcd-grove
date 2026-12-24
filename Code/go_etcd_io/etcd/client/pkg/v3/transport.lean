@@ -3,6 +3,11 @@ module
 
 public import Code.crypto.tls
 public import Perennial.Code.errors
+public import Perennial.Code.fmt
+public import Net.Code.net
+public import Perennial.Code.time
+public import Perennial.Code.sync
+public import Perennial.Code.context
 public import Perennial.Code.strings
 public import Code.go_uber_org.zap
 public import Perennial.Golang.Defn
@@ -110,33 +115,9 @@ noncomputable def unixListener.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] unixListener.ty
 
-opaque keepaliveListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque keepAliveConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque tlsKeepaliveListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque limitListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque limitListenerConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque ListenerOptions.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque tlsListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque tlsCheckFunc.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque Controls.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque timeoutConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque rwTimeoutDialer.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque rwTimeoutListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque unixTransport.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque unixListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque tlsHandshakeTimeout [GooseExts] [GoGlobalContext] : val
 
@@ -236,6 +217,992 @@ noncomputable def NewTransport [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewUnixListener [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.NewUnixListener"
 
+/-- NewKeepAliveListener returns a listener that listens on the given address.
+    Be careful when wrap around KeepAliveListener with another Listener if TLSInfo is not nil.
+    Some pkgs (like go/http) might expect Listener to return TLSConn type to start TLS handshake.
+    http://tldp.org/HOWTO/TCP-Keepalive-HOWTO/overview.html
+
+    Note(ahrtr):
+    only `net.TCPConn` supports `SetKeepAlive` and `SetKeepAlivePeriod`
+    by default, so if you want to wrap multiple layers of net.Listener,
+    the `keepaliveListener` should be the one which is closest to the
+    original `net.Listener` implementation, namely `TCPListener`.
+
+    go: keepalive_listener.go:35:6 -/
+noncomputable def NewKeepAliveListener.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "scheme"
+  (Lam "tlscfg"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "tlscfg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Var "tlscfg"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc keepaliveListener.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (App (Val (GoInstruction (CompositeLiteral keepaliveListener.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Listener")) (ElementExpression _root_.Perennial.net.Listener.ty (Var "$v0")))]))))
+  (Let "kal" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keepaliveListener.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType keepaliveListener.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType keepaliveListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepaliveListener.ty)))) (Var "kal")))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"https")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType keepaliveListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepaliveListener.ty)))) (Var "kal")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Var "tlscfg"))
+  (App (App (App (Val (GoInstruction (FuncResolve newTLSKeepaliveListener []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Var "tlscfg")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Listener.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"cannot listen on TLS for given listener: KeyFile and CertFile are not presented"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType keepaliveListener.ty)))) (Pair (Var "kal") (Var "$r0")))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
+/-- go: keepalive_listener.go:52:31 -/
+noncomputable def keepaliveListener.Accept.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "kln"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "kln" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keepaliveListener.ty)))) (Var "kln"))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Accept"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef keepaliveListener.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepaliveListener.ty)))) (Var "kln"))))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "c" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "c"))
+  (App (App (Val (GoInstruction (FuncResolve createKeepaliveConn []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "kac" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keepAliveConn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType keepAliveConn.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType keepAliveConn.ty) _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepAliveConn.ty)))) (Var "kac")))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 30)) (Val #(W64 1000000000))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType keepAliveConn.ty) go!"SetKeepAlivePeriod"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepAliveConn.ty)))) (Var "kac"))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Conn.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"SetKeepAlivePeriod failed, %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (Let "$r0" (Let "$a0" (Val #true)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType keepAliveConn.ty) go!"SetKeepAlive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepAliveConn.ty)))) (Var "kac"))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Conn.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"SetKeepAlive failed, %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Conn.ty))) (Val UntypedNil))
+  (Let "$r1" (Let "$a0" (Val #(go!"create keepalive connection failed, %w"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType keepAliveConn.ty)))) (Pair (Var "kac") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Conn.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "c") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: keepalive_listener.go:74:6 -/
+noncomputable def createKeepaliveConn.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keepAliveConn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType keepAliveConn.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (Var "c"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "c")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "tcpc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc keepAliveConn.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Var "tcpc"))
+  (App (Val (GoInstruction (CompositeLiteral keepAliveConn.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) (Var "$v0")))]))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType keepAliveConn.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType keepAliveConn.ty)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNotTCP))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType keepAliveConn.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Pair (Var "tcpc") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepAliveConn.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
+
+/-- SetKeepAlive sets keepalive
+
+    go: keepalive_listener.go:87:25 -/
+noncomputable def keepAliveConn.SetKeepAlive.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "doKeepAlive"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keepAliveConn.ty)))) (Var "l"))
+  (Let "doKeepAlive" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "doKeepAlive"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "doKeepAlive"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetKeepAlive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepAliveConn.ty)))) (Var "l"))))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- newTLSKeepaliveListener creates a Listener which accepts connections from an inner
+    Listener and wraps each connection with Server.
+    The configuration config must be non-nil and must have
+    at least one certificate.
+
+    go: keepalive_listener.go:113:6 -/
+noncomputable def newTLSKeepaliveListener.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "inner"
+  (Lam "config"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "config" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Var "config"))
+  (Let "inner" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (Var "inner"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc tlsKeepaliveListener.ty))) (App (Val (GoInstruction (CompositeLiteral tlsKeepaliveListener.ty))) (LiteralValue [])))
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType tlsKeepaliveListener.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType tlsKeepaliveListener.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "inner"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Var "config"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType tlsKeepaliveListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tlsKeepaliveListener.ty)))) (Var "l")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef tlsKeepaliveListener.ty go!"config"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tlsKeepaliveListener.ty)))) (Var "l"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (App (Val (GoInstruction (StructFieldRef tlsKeepaliveListener.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tlsKeepaliveListener.ty)))) (Var "l"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType tlsKeepaliveListener.ty)))) (Pair (Var "l") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0"))))))
+
+/-- SetKeepAlivePeriod sets keepalive period
+
+    go: keepalive_listener_unix.go:22:25 -/
+noncomputable def keepAliveConn.SetKeepAlivePeriod.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "d"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keepAliveConn.ty)))) (Var "l"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetKeepAlivePeriod"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepAliveConn.ty)))) (Var "l"))))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- LimitListener returns a Listener that accepts at most n simultaneous
+    connections from the provided Listener.
+
+    go: limit_listen.go:30:6 -/
+noncomputable def LimitListener.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "n"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (Var "n"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType limitListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoAlloc limitListener.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "$v1" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))
+  (App (Val (GoInstruction (CompositeLiteral limitListener.ty))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.net.Listener.ty (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v1")))]))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0"))))))
+
+/-- go: limit_listen.go:39:25 -/
+noncomputable def limitListener.acquire.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType limitListener.ty)))) (Var "l"))
+  (App (Val doExecute)
+  (Let "$chan" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef limitListener.ty go!"sem"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListener.ty)))) (Var "l"))))
+  (Let "$v" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
+  (App (App (Val (chan.send (go.GoType.StructType []))) (Var "$chan")) (Var "$v")))))))
+  (Val #()))))
+
+/-- go: limit_listen.go:40:25 -/
+noncomputable def limitListener.release.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType limitListener.ty)))) (Var "l"))
+  (App (Val doExecute)
+  (Fst (App (Val (chan.receive (go.GoType.StructType []))) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef limitListener.ty go!"sem"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListener.ty)))) (Var "l")))))))))
+  (Val #()))))
+
+/-- go: limit_listen.go:42:25 -/
+noncomputable def limitListener.Accept.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType limitListener.ty)))) (Var "l"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Accept"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef limitListener.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListener.ty)))) (Var "l"))))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "c" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType limitListenerConn.ty) _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoAlloc limitListenerConn.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "c"))
+  (Let "$v1" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType limitListener.ty) go!"release"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListener.ty)))) (Var "l")))
+  (App (Val (GoInstruction (CompositeLiteral limitListenerConn.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Conn")) (ElementExpression _root_.Perennial.net.Conn.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"release")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [] false [])) (Var "$v1")))]))))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Conn.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType limitListener.ty) go!"release"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListener.ty)))) (Var "l"))) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "c") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType limitListener.ty) go!"acquire"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListener.ty)))) (Var "l"))) (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: limit_listen.go:58:29 -/
+noncomputable def limitListenerConn.Close.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType limitListenerConn.ty)))) (Var "l"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListenerConn.ty)))) (Var "l"))))) (Val #()))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"release"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListenerConn.ty)))) (Var "l"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Once.ty) go!"Do"))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"releaseOnce"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListenerConn.ty)))) (Var "l")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- SetKeepAlive sets keepalive
+
+    Deprecated: use (*keepAliveConn) SetKeepAlive instead.
+
+    go: limit_listen.go:67:29 -/
+noncomputable def limitListenerConn.SetKeepAlive.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "doKeepAlive"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType limitListenerConn.ty)))) (Var "l"))
+  (Let "doKeepAlive" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "doKeepAlive"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListenerConn.ty)))) (Var "l")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "tcpc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "doKeepAlive"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetKeepAlive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Var "tcpc"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNotTCP))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Pair (Var "tcpc") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- SetKeepAlivePeriod sets keepalive period
+
+    Deprecated: use (*keepAliveConn) SetKeepAlivePeriod instead.
+
+    go: limit_listen.go:78:29 -/
+noncomputable def limitListenerConn.SetKeepAlivePeriod.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "d"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType limitListenerConn.ty)))) (Var "l"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType limitListenerConn.ty)))) (Var "l")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "tcpc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetKeepAlivePeriod"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Var "tcpc"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNotTCP))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Pair (Var "tcpc") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- NewListener creates a new listener.
+
+    go: listener.go:43:6 -/
+noncomputable def NewListener.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "addr"
+  (Lam "scheme"
+  (Lam "tlsinfo"
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "$res0" (Var "l")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res1" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "tlsinfo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme"))
+  (Let "$a2" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo"))
+  (App (App (Val (GoInstruction (FuncResolve WithTLSInfo []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType ListenerOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression ListenerOption.ty (Var "$sl0")))])))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newListener []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))
+
+/-- NewListenerWithOpts creates a new listener which accepts listener options.
+
+    go: listener.go:48:6 -/
+noncomputable def NewListenerWithOpts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "addr"
+  (Lam "scheme"
+  (Lam "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newListener []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
+/-- go: listener.go:52:6 -/
+noncomputable def newListener.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "addr"
+  (Lam "scheme"
+  (Lam "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (App (App (Val (GoInstruction (FuncResolve newListenOpts []))) (Val #())) (Var "$a0")))
+  (Let "lnOpts" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType ListenerOptions.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"tlsInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve wrapTLS []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"skipTLSInfoCheck"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts")))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenerOptions.ty) go!"IsTLS"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Val #()))) (Val #false))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$sw" (Val #true)
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenerOptions.ty) go!"IsSocketOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"ListenConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (App (Val (GoInstruction (FuncResolve newKeepAliveListener []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "ln" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType rwTimeoutListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoAlloc rwTimeoutListener.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "ln"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (App (Val (GoInstruction (CompositeLiteral rwTimeoutListener.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Listener")) (ElementExpression _root_.Perennial.net.Listener.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"readTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"writeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2")))])))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Listener.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0"))))))))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"socketOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (App (App (Val (GoInstruction (FuncResolve newListenConfig []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.ListenConfig.ty))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"ListenConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Var "$r0"))))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenerOptions.ty) go!"IsSocketOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Val #())))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenerOptions.ty) go!"IsTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Val #())))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"ListenConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (App (Val (GoInstruction (FuncResolve newKeepAliveListener []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "ln" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType rwTimeoutListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoAlloc rwTimeoutListener.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "ln"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (App (Val (GoInstruction (CompositeLiteral rwTimeoutListener.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Listener")) (ElementExpression _root_.Perennial.net.Listener.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"readTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"writeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2")))])))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Listener.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenerOptions.ty) go!"IsTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Val #()))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty)))) (Val UntypedNil))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (App (Val (GoInstruction (FuncResolve newKeepAliveListener []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "ln" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType rwTimeoutListener.ty) _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoAlloc rwTimeoutListener.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "ln"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))))
+  (App (Val (GoInstruction (CompositeLiteral rwTimeoutListener.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Listener")) (ElementExpression _root_.Perennial.net.Listener.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"readTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"writeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2")))])))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Listener.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0"))))))))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty)))) (Val UntypedNil))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (App (Val (GoInstruction (FuncResolve newKeepAliveListener []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "ln" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "ln"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Listener.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0")))))))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType ListenerOptions.ty)))) (Pair (Var "lnOpts") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"unix")))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"unixs"))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (Val (GoInstruction (FuncResolve NewUnixListener []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
+/-- go: listener.go:102:6 -/
+noncomputable def newKeepAliveListener.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cfg"
+  (Lam "addr"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty)))) (Var "cfg"))
+  (Let "ln" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "ln"))
+  (Let "$a1" (Val #(go!"tcp"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)))) (Val UntypedNil))
+  (App (App (App (App (Val (GoInstruction (FuncResolve NewKeepAliveListener []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Listener.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty)))) (Var "cfg")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty)))) (Val UntypedNil))))))
+  (Let "__p" (Let "$a0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.TODO []))) (Val #())) (Val #()))
+  (Let "$a1" (Val #(go!"tcp"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty) go!"Listen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.ListenConfig.ty)))) (Var "cfg"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0"))))))))))
+  (Let "__p" (Let "$a0" (Val #(go!"tcp"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.Listen []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "ln") (Var "$r0")))))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: listener.go:118:6 -/
+noncomputable def wrapTLS.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "scheme"
+  (Lam "tlsinfo"
+  (Lam "l"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "tlsinfo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo"))
+  (Let "$a2" (App (Val (GoInstruction (FuncResolve checkSAN []))) (Val #()))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newTLSListener []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType TLSInfo.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType TLSInfo.ty)))) (Val UntypedNil))))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef TLSInfo.ty go!"SkipClientSANVerify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo")))) (Val #false))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo"))
+  (App (App (App (Val (GoInstruction (FuncResolve NewTLSListener []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"https"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme")) (Val #(go!"unixs"))))) (Val #false)))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "l"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
+/-- go: listener.go:128:6 -/
+noncomputable def newListenConfig.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sopts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.ListenConfig.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.ListenConfig.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "sopts" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SocketOpts.ty)))) (Var "sopts"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.ListenConfig.ty))) (LiteralValue []))
+  (Let "lc" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.ListenConfig.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.ListenConfig.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.ListenConfig.ty))) (Var "lc"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.ListenConfig.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType SocketOpts.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (Var "sopts")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType SocketOpts.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (Var "sopts"))
+  (App (App (Val (GoInstruction (FuncResolve getControls []))) (Val #())) (Var "$a0")))
+  (Let "ctls" (App (Val (GoInstruction (GoAlloc Controls.ty))) (App (Val (GoInstruction (GoZeroVal Controls.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad Controls.ty))) (Var "ctls"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [Controls.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (MethodResolve Controls.ty go!"Control"))) (App (Val (GoInstruction (GoLoad Controls.ty))) (Var "ctls")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.string, go.string, _root_.Perennial.syscall.RawConn.ty] false [go.error]))))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.ListenConfig.ty go!"Control"))) (Var "lc")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Controls.ty))) (Pair (Var "ctls") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.ListenConfig.ty))) (Pair (Var "lc") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.net.ListenConfig.ty))) (Var "$res0")))))
+
+/-- go: listener.go:216:21 -/
+noncomputable def TLSInfo.Empty.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "info"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "info" (App (Val (GoInstruction (GoAlloc TLSInfo.ty))) (Var "info"))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef TLSInfo.ty go!"CertFile"))) (Var "info"))) (Val #(go!"")))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef TLSInfo.ty go!"KeyFile"))) (Var "info"))) (Val #(go!"")))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- IsClosedConnError returns true if the error is from closing listener, cmux.
     copied from golang.org/x/net/http2/http2.go
 
@@ -255,8 +1222,430 @@ noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
+/-- go: listener_opts.go:33:6 -/
+noncomputable def newListenOpts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType ListenerOptions.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc ListenerOptions.ty))) (App (Val (GoInstruction (CompositeLiteral ListenerOptions.ty))) (LiteralValue [])))
+  (Let "lnOpts" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType ListenerOptions.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType ListenerOptions.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ListenerOptions.ty) go!"applyOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lnOpts"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType ListenerOptions.ty)))) (Pair (Var "lnOpts") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "$res0")))))
+
+/-- go: listener_opts.go:39:28 -/
+noncomputable def ListenerOptions.applyOpts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lo"
+  (Lam "opts"
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ListenerOption.ty)))) (Var "opts"))
+  (Let "opt" (App (Val (GoInstruction (GoAlloc ListenerOption.ty))) (App (Val (GoInstruction (GoZeroVal ListenerOption.ty))) (Val #())))
+  (App (App (Val (slice.forRange ListenerOption.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (App (App (Val (GoInstruction (GoLoad ListenerOption.ty))) (Var "opt")) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ListenerOption.ty))) (Pair (Var "opt") (Var "$value")))))))))))))
+  (Val #()))))
+
+/-- IsTimeout returns true if the listener has a read/write timeout defined.
+
+    go: listener_opts.go:46:28 -/
+noncomputable def ListenerOptions.IsTimeout.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lo"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (Let "$r0" (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo")))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo")))) (Val #(W64 0))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- IsSocketOpts returns true if the listener options includes socket options.
+
+    go: listener_opts.go:49:28 -/
+noncomputable def ListenerOptions.IsSocketOpts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lo"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef SocketOpts.ty go!"ReusePort"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"socketOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo")))))) (Val #true) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef SocketOpts.ty go!"ReuseAddress"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"socketOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo")))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType SocketOpts.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"socketOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType SocketOpts.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- IsTLS returns true if listener options includes TLSInfo.
+
+    go: listener_opts.go:57:28 -/
+noncomputable def ListenerOptions.IsTLS.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lo"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve TLSInfo.ty go!"Empty"))) (App (Val (GoInstruction (GoLoad TLSInfo.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"tlsInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo")))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType TLSInfo.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"tlsInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType TLSInfo.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- WithTimeout allows for a read or write timeout to be applied to the listener.
+
+    go: listener_opts.go:68:6 -/
+noncomputable def WithTimeout.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "read"
+  (Lam "write"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc ListenerOption.ty))) (App (Val (GoInstruction (GoZeroVal ListenerOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "write" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "write"))
+  (Let "read" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "read"))
+  (Let "$r0" (Lam "lo"
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "write"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "read"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))) (Var "$r0"))))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ListenerOption.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad ListenerOption.ty))) (Var "$res0"))))))
+
+/-- WithSocketOpts defines socket options that will be applied to the listener.
+
+    go: listener_opts.go:76:6 -/
+noncomputable def WithSocketOpts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc ListenerOption.ty))) (App (Val (GoInstruction (GoZeroVal ListenerOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SocketOpts.ty)))) (Var "s"))
+  (Let "$r0" (Lam "lo"
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (Var "s"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType SocketOpts.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"socketOpts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ListenerOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad ListenerOption.ty))) (Var "$res0")))))
+
+/-- WithTLSInfo adds TLS credentials to the listener.
+
+    go: listener_opts.go:81:6 -/
+noncomputable def WithTLSInfo.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc ListenerOption.ty))) (App (Val (GoInstruction (GoZeroVal ListenerOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TLSInfo.ty)))) (Var "t"))
+  (Let "$r0" (Lam "lo"
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (Var "t"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType TLSInfo.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"tlsInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ListenerOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad ListenerOption.ty))) (Var "$res0")))))
+
+/-- WithSkipTLSInfoCheck when true a transport can be created with an https scheme
+    without passing TLSInfo, circumventing not presented error. Skipping this check
+    also requires that TLSInfo is not passed.
+
+    go: listener_opts.go:88:6 -/
+noncomputable def WithSkipTLSInfoCheck.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "skip"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc ListenerOption.ty))) (App (Val (GoInstruction (GoZeroVal ListenerOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "skip" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "skip"))
+  (Let "$r0" (Lam "lo"
+  (Seq (App (Val exceptionDo)
+  (Let "lo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "skip"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef ListenerOptions.ty go!"skipTLSInfoCheck"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ListenerOptions.ty)))) (Var "lo"))) (Var "$r0")))))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ListenerOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad ListenerOption.ty))) (Var "$res0")))))
+
+/-- go: sockopt.go:57:26 -/
+noncomputable def SocketOpts.Empty.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sopts"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "sopts" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType SocketOpts.ty)))) (Var "sopts"))
+  (Let "$r0" (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef SocketOpts.ty go!"ReuseAddress"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (Var "sopts"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef SocketOpts.ty go!"ReusePort"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType SocketOpts.ty)))) (Var "sopts"))))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- go: timeout_conn.go:28:22 -/
+noncomputable def timeoutConn.Write.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "b"
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res0" (Var "n")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res1" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc timeoutConn.ty))) (Var "c"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"writeTimeout"))) (Var "c"))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"writeTimeout"))) (Var "c")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
+/-- go: timeout_conn.go:37:22 -/
+noncomputable def timeoutConn.Read.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "b"
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res0" (Var "n")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res1" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc timeoutConn.ty))) (Var "c"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readTimeout"))) (Var "c"))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readTimeout"))) (Var "c")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
+/-- NewTimeoutListener returns a listener that listens on the given address.
+    If read/write on the accepted connection blocks longer than its time limit,
+    it will return timeout error.
+
+    go: timeout_listener.go:25:6 -/
+noncomputable def NewTimeoutListener.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "addr"
+  (Lam "scheme"
+  (Lam "tlsinfo"
+  (Lam "readTimeout"
+  (Lam "writeTimeout"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "writeTimeout" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "writeTimeout"))
+  (Let "readTimeout" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "readTimeout"))
+  (Let "tlsinfo" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo"))
+  (Let "scheme" (App (Val (GoInstruction (GoAlloc go.string))) (Var "scheme"))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "scheme"))
+  (Let "$a2" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "readTimeout"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "writeTimeout"))
+  (App (App (App (Val (GoInstruction (FuncResolve WithTimeout []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TLSInfo.ty)))) (Var "tlsinfo"))
+  (App (App (Val (GoInstruction (FuncResolve WithTLSInfo []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType ListenerOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression ListenerOption.ty (Var "$sl0"))), (KeyedElement none (ElementExpression ListenerOption.ty (Var "$sl1")))]))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newListener []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))
+
+/-- go: timeout_listener.go:35:32 -/
+noncomputable def rwTimeoutListener.Accept.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "rwln"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "rwln" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType rwTimeoutListener.ty)))) (Var "rwln"))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Accept"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef rwTimeoutListener.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType rwTimeoutListener.ty)))) (Var "rwln"))))) (Val #()))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "c" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Conn.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert timeoutConn.ty _root_.Perennial.net.Conn.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "c"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef rwTimeoutListener.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType rwTimeoutListener.ty)))) (Var "rwln"))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef rwTimeoutListener.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType rwTimeoutListener.ty)))) (Var "rwln"))))
+  (App (Val (GoInstruction (CompositeLiteral timeoutConn.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Conn")) (ElementExpression _root_.Perennial.net.Conn.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"writeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"readTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2")))]))))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Conn.ty))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (Var "c") (Var "$r0"))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.client.pkg.v3.transport where
-  pkgImportedPkgs := [pkg_id.crypto.tls, pkg_id.errors, pkg_id.strings, pkg_id.go_uber_org.zap]
+  pkgImportedPkgs := [pkg_id.crypto.tls, pkg_id.errors, pkg_id.fmt, pkg_id.net, pkg_id.time, pkg_id.sync, pkg_id.context, pkg_id.strings, pkg_id.go_uber_org.zap]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -264,6 +1653,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.client.pkg.v3.transport)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -278,106 +1672,238 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.net.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.time.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.context.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc ErrNotTCP go.error)) (Val #()))))))))
 
-opaque keepaliveListener.nonempty_type : NonemptyType.{0}
-def keepaliveListener : Type := keepaliveListener.nonempty_type.type
-instance keepaliveListener.nonempty : Nonempty keepaliveListener := keepaliveListener.nonempty_type.property
-opaque keepaliveListener.zero_val : ZeroVal keepaliveListener := ⟨Classical.ofNonempty⟩
-attribute [instance] keepaliveListener.zero_val
+structure keepaliveListener [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+
+noncomputable instance keepaliveListener.zero_val [GooseExts] : ZeroVal keepaliveListener :=
+  ⟨keepaliveListener.mk zeroValDef⟩
+
+@[reducible] noncomputable def keepaliveListener.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Listener" _root_.Perennial.net.Listener.ty)]
+
+@[irreducible] noncomputable def keepaliveListener.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  keepaliveListener.fieldsUnsealed
+
+noncomputable instance equals_unfold_keepaliveListener [GooseExts] [GoGlobalContext] :
+    EqualsUnfold keepaliveListener.fields keepaliveListener.fieldsUnsealed :=
+  ⟨by unfold keepaliveListener.fields; rfl⟩
+
+@[reducible] noncomputable def keepaliveListener.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType keepaliveListener.fields)
 
 class keepaliveListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying keepaliveListener.underlying keepaliveListener
   underlying : go.UnderlyingDirectedEq keepaliveListener.ty keepaliveListener.underlying
-  isUnderlying : go.IsUnderlying keepaliveListener.underlying keepaliveListener.underlying
-  method_set : go.MethodSetIs keepaliveListener.ty [(go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType keepaliveListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  get_Listener : ∀ (x : keepaliveListener), go.IsGoStepPureDetTagged under (StructFieldGet keepaliveListener.underlying go!"Listener") #x (Val #(x.Listener'))
+  set_Listener : ∀ (x : keepaliveListener) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet keepaliveListener.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : keepaliveListener)))
+  method_set : go.MethodSetIs keepaliveListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType keepaliveListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  ptr_Accept_unfold : MethodUnfold (go.GoType.PointerType keepaliveListener.ty) go!"Accept" keepaliveListener.Accept.impl
 
 attribute [instance] keepaliveListener.TypeAssumptions.type_repr
   keepaliveListener.TypeAssumptions.underlying
-  keepaliveListener.TypeAssumptions.isUnderlying
+  keepaliveListener.TypeAssumptions.get_Listener
+  keepaliveListener.TypeAssumptions.set_Listener
   keepaliveListener.TypeAssumptions.method_set
   keepaliveListener.TypeAssumptions.ptr_method_set
+  keepaliveListener.TypeAssumptions.ptr_Accept_unfold
 
-opaque keepAliveConn.nonempty_type : NonemptyType.{0}
-def keepAliveConn : Type := keepAliveConn.nonempty_type.type
-instance keepAliveConn.nonempty : Nonempty keepAliveConn := keepAliveConn.nonempty_type.property
-opaque keepAliveConn.zero_val : ZeroVal keepAliveConn := ⟨Classical.ofNonempty⟩
-attribute [instance] keepAliveConn.zero_val
+structure keepAliveConn [GooseExts] where
+  mk ::
+  TCPConn' : Loc
+
+noncomputable instance keepAliveConn.zero_val [GooseExts] : ZeroVal keepAliveConn :=
+  ⟨keepAliveConn.mk zeroValDef⟩
+
+@[reducible] noncomputable def keepAliveConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"TCPConn" (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty))]
+
+@[irreducible] noncomputable def keepAliveConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  keepAliveConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_keepAliveConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold keepAliveConn.fields keepAliveConn.fieldsUnsealed :=
+  ⟨by unfold keepAliveConn.fields; rfl⟩
+
+@[reducible] noncomputable def keepAliveConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType keepAliveConn.fields)
 
 class keepAliveConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying keepAliveConn.underlying keepAliveConn
   underlying : go.UnderlyingDirectedEq keepAliveConn.ty keepAliveConn.underlying
-  isUnderlying : go.IsUnderlying keepAliveConn.underlying keepAliveConn.underlying
-  method_set : go.MethodSetIs keepAliveConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseRead", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"File", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"os.File" [])), go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool, go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"SetDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetKeepAliveConfig", (some (go.signature.Signature [(go.GoType.Named go!"net.KeepAliveConfig" [])] false [go.error]))), (go!"SetLinger", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetNoDelay", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetReadBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetWriteBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SyscallConn", (some (go.signature.Signature [] false [(go.GoType.Named go!"syscall.RawConn" []), go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error]))), (go!"net.ok", (some (go.signature.Signature [] false [go.bool]))), (go!"net.readFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"net.writeBuffers", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net.Buffers" []))] false [go.int64, go.error]))), (go!"net.writeTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType keepAliveConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseRead", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"File", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"os.File" [])), go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool, go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"SetDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetKeepAlive", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetKeepAliveConfig", (some (go.signature.Signature [(go.GoType.Named go!"net.KeepAliveConfig" [])] false [go.error]))), (go!"SetKeepAlivePeriod", (some (go.signature.Signature [(go.GoType.Named go!"time.Duration" [])] false [go.error]))), (go!"SetLinger", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetNoDelay", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetReadBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetWriteBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SyscallConn", (some (go.signature.Signature [] false [(go.GoType.Named go!"syscall.RawConn" []), go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error]))), (go!"net.ok", (some (go.signature.Signature [] false [go.bool]))), (go!"net.readFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"net.writeBuffers", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net.Buffers" []))] false [go.int64, go.error]))), (go!"net.writeTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
+  get_TCPConn : ∀ (x : keepAliveConn), go.IsGoStepPureDetTagged under (StructFieldGet keepAliveConn.underlying go!"TCPConn") #x (Val #(x.TCPConn'))
+  set_TCPConn : ∀ (x : keepAliveConn) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet keepAliveConn.underlying go!"TCPConn") (PairV #x #y) (Val #(({ x with TCPConn' := y } : keepAliveConn)))
+  method_set : go.MethodSetIs keepAliveConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseRead", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"File", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"os.File" [])), go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool, go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetKeepAliveConfig", (some (go.signature.Signature [_root_.Perennial.net.KeepAliveConfig.ty] false [go.error]))), (go!"SetLinger", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetNoDelay", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetReadBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SyscallConn", (some (go.signature.Signature [] false [(go.GoType.Named go!"syscall.RawConn" []), go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error]))), (go!"net.ok", (some (go.signature.Signature [] false [go.bool]))), (go!"net.readFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"net.writeBuffers", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.Buffers.ty)] false [go.int64, go.error]))), (go!"net.writeTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType keepAliveConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseRead", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"File", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"os.File" [])), go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool, go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetKeepAlive", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetKeepAliveConfig", (some (go.signature.Signature [_root_.Perennial.net.KeepAliveConfig.ty] false [go.error]))), (go!"SetKeepAlivePeriod", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [go.error]))), (go!"SetLinger", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetNoDelay", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetReadBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SyscallConn", (some (go.signature.Signature [] false [(go.GoType.Named go!"syscall.RawConn" []), go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error]))), (go!"net.ok", (some (go.signature.Signature [] false [go.bool]))), (go!"net.readFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"net.writeBuffers", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.Buffers.ty)] false [go.int64, go.error]))), (go!"net.writeTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
+  ptr_SetKeepAlive_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetKeepAlive" keepAliveConn.SetKeepAlive.impl
+  ptr_SetKeepAlivePeriod_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetKeepAlivePeriod" keepAliveConn.SetKeepAlivePeriod.impl
 
 attribute [instance] keepAliveConn.TypeAssumptions.type_repr
   keepAliveConn.TypeAssumptions.underlying
-  keepAliveConn.TypeAssumptions.isUnderlying
+  keepAliveConn.TypeAssumptions.get_TCPConn
+  keepAliveConn.TypeAssumptions.set_TCPConn
   keepAliveConn.TypeAssumptions.method_set
   keepAliveConn.TypeAssumptions.ptr_method_set
+  keepAliveConn.TypeAssumptions.ptr_SetKeepAlive_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetKeepAlivePeriod_unfold
 
-opaque tlsKeepaliveListener.nonempty_type : NonemptyType.{0}
-def tlsKeepaliveListener : Type := tlsKeepaliveListener.nonempty_type.type
-instance tlsKeepaliveListener.nonempty : Nonempty tlsKeepaliveListener := tlsKeepaliveListener.nonempty_type.property
-opaque tlsKeepaliveListener.zero_val : ZeroVal tlsKeepaliveListener := ⟨Classical.ofNonempty⟩
-attribute [instance] tlsKeepaliveListener.zero_val
+structure tlsKeepaliveListener [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+  config' : Loc
+
+noncomputable instance tlsKeepaliveListener.zero_val [GooseExts] : ZeroVal tlsKeepaliveListener :=
+  ⟨tlsKeepaliveListener.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def tlsKeepaliveListener.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Listener" _root_.Perennial.net.Listener.ty),
+(go.field_decl.FieldDecl go!"config" (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty))]
+
+@[irreducible] noncomputable def tlsKeepaliveListener.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  tlsKeepaliveListener.fieldsUnsealed
+
+noncomputable instance equals_unfold_tlsKeepaliveListener [GooseExts] [GoGlobalContext] :
+    EqualsUnfold tlsKeepaliveListener.fields tlsKeepaliveListener.fieldsUnsealed :=
+  ⟨by unfold tlsKeepaliveListener.fields; rfl⟩
+
+@[reducible] noncomputable def tlsKeepaliveListener.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType tlsKeepaliveListener.fields)
 
 class tlsKeepaliveListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying tlsKeepaliveListener.underlying tlsKeepaliveListener
   underlying : go.UnderlyingDirectedEq tlsKeepaliveListener.ty tlsKeepaliveListener.underlying
-  isUnderlying : go.IsUnderlying tlsKeepaliveListener.underlying tlsKeepaliveListener.underlying
-  method_set : go.MethodSetIs tlsKeepaliveListener.ty [(go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType tlsKeepaliveListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  get_Listener : ∀ (x : tlsKeepaliveListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsKeepaliveListener.underlying go!"Listener") #x (Val #(x.Listener'))
+  set_Listener : ∀ (x : tlsKeepaliveListener) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet tlsKeepaliveListener.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : tlsKeepaliveListener)))
+  get_config : ∀ (x : tlsKeepaliveListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsKeepaliveListener.underlying go!"config") #x (Val #(x.config'))
+  set_config : ∀ (x : tlsKeepaliveListener) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet tlsKeepaliveListener.underlying go!"config") (PairV #x #y) (Val #(({ x with config' := y } : tlsKeepaliveListener)))
+  method_set : go.MethodSetIs tlsKeepaliveListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType tlsKeepaliveListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
 
 attribute [instance] tlsKeepaliveListener.TypeAssumptions.type_repr
   tlsKeepaliveListener.TypeAssumptions.underlying
-  tlsKeepaliveListener.TypeAssumptions.isUnderlying
+  tlsKeepaliveListener.TypeAssumptions.get_Listener
+  tlsKeepaliveListener.TypeAssumptions.set_Listener
+  tlsKeepaliveListener.TypeAssumptions.get_config
+  tlsKeepaliveListener.TypeAssumptions.set_config
   tlsKeepaliveListener.TypeAssumptions.method_set
   tlsKeepaliveListener.TypeAssumptions.ptr_method_set
 
-opaque limitListener.nonempty_type : NonemptyType.{0}
-def limitListener : Type := limitListener.nonempty_type.type
-instance limitListener.nonempty : Nonempty limitListener := limitListener.nonempty_type.property
-opaque limitListener.zero_val : ZeroVal limitListener := ⟨Classical.ofNonempty⟩
-attribute [instance] limitListener.zero_val
+structure limitListener [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+  sem' : GoChan
+
+noncomputable instance limitListener.zero_val [GooseExts] : ZeroVal limitListener :=
+  ⟨limitListener.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def limitListener.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Listener" _root_.Perennial.net.Listener.ty),
+(go.field_decl.FieldDecl go!"sem" (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])))]
+
+@[irreducible] noncomputable def limitListener.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  limitListener.fieldsUnsealed
+
+noncomputable instance equals_unfold_limitListener [GooseExts] [GoGlobalContext] :
+    EqualsUnfold limitListener.fields limitListener.fieldsUnsealed :=
+  ⟨by unfold limitListener.fields; rfl⟩
+
+@[reducible] noncomputable def limitListener.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType limitListener.fields)
 
 class limitListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying limitListener.underlying limitListener
   underlying : go.UnderlyingDirectedEq limitListener.ty limitListener.underlying
-  isUnderlying : go.IsUnderlying limitListener.underlying limitListener.underlying
-  method_set : go.MethodSetIs limitListener.ty [(go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.acquire", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.release", (some (go.signature.Signature [] false [])))]
+  get_Listener : ∀ (x : limitListener), go.IsGoStepPureDetTagged under (StructFieldGet limitListener.underlying go!"Listener") #x (Val #(x.Listener'))
+  set_Listener : ∀ (x : limitListener) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet limitListener.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : limitListener)))
+  get_sem : ∀ (x : limitListener), go.IsGoStepPureDetTagged under (StructFieldGet limitListener.underlying go!"sem") #x (Val #(x.sem'))
+  set_sem : ∀ (x : limitListener) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet limitListener.underlying go!"sem") (PairV #x #y) (Val #(({ x with sem' := y } : limitListener)))
+  method_set : go.MethodSetIs limitListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.acquire", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.release", (some (go.signature.Signature [] false [])))]
+  ptr_Accept_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"Accept" limitListener.Accept.impl
+  ptr_acquire_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"acquire" limitListener.acquire.impl
+  ptr_release_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"release" limitListener.release.impl
 
 attribute [instance] limitListener.TypeAssumptions.type_repr
   limitListener.TypeAssumptions.underlying
-  limitListener.TypeAssumptions.isUnderlying
+  limitListener.TypeAssumptions.get_Listener
+  limitListener.TypeAssumptions.set_Listener
+  limitListener.TypeAssumptions.get_sem
+  limitListener.TypeAssumptions.set_sem
   limitListener.TypeAssumptions.method_set
   limitListener.TypeAssumptions.ptr_method_set
+  limitListener.TypeAssumptions.ptr_Accept_unfold
+  limitListener.TypeAssumptions.ptr_acquire_unfold
+  limitListener.TypeAssumptions.ptr_release_unfold
 
-opaque limitListenerConn.nonempty_type : NonemptyType.{0}
-def limitListenerConn : Type := limitListenerConn.nonempty_type.type
-instance limitListenerConn.nonempty : Nonempty limitListenerConn := limitListenerConn.nonempty_type.property
-opaque limitListenerConn.zero_val : ZeroVal limitListenerConn := ⟨Classical.ofNonempty⟩
-attribute [instance] limitListenerConn.zero_val
+structure limitListenerConn [GooseExts] where
+  mk ::
+  Conn' : _root_.Perennial.net.Conn
+  releaseOnce' : _root_.Perennial.sync.Once
+  release' : GoFunc
+
+noncomputable instance limitListenerConn.zero_val [GooseExts] : ZeroVal limitListenerConn :=
+  ⟨limitListenerConn.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def limitListenerConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Conn" _root_.Perennial.net.Conn.ty),
+(go.field_decl.FieldDecl go!"releaseOnce" _root_.Perennial.sync.Once.ty),
+(go.field_decl.FieldDecl go!"release" (go.GoType.FunctionType (go.signature.Signature [] false [])))]
+
+@[irreducible] noncomputable def limitListenerConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  limitListenerConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_limitListenerConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold limitListenerConn.fields limitListenerConn.fieldsUnsealed :=
+  ⟨by unfold limitListenerConn.fields; rfl⟩
+
+@[reducible] noncomputable def limitListenerConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType limitListenerConn.fields)
 
 class limitListenerConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying limitListenerConn.underlying limitListenerConn
   underlying : go.UnderlyingDirectedEq limitListenerConn.ty limitListenerConn.underlying
-  isUnderlying : go.IsUnderlying limitListenerConn.underlying limitListenerConn.underlying
-  method_set : go.MethodSetIs limitListenerConn.ty [(go!"LocalAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"SetDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListenerConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"SetDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetKeepAlive", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetKeepAlivePeriod", (some (go.signature.Signature [(go.GoType.Named go!"time.Duration" [])] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  get_Conn : ∀ (x : limitListenerConn), go.IsGoStepPureDetTagged under (StructFieldGet limitListenerConn.underlying go!"Conn") #x (Val #(x.Conn'))
+  set_Conn : ∀ (x : limitListenerConn) (y : _root_.Perennial.net.Conn), go.IsGoStepPureDetTagged under (StructFieldSet limitListenerConn.underlying go!"Conn") (PairV #x #y) (Val #(({ x with Conn' := y } : limitListenerConn)))
+  get_releaseOnce : ∀ (x : limitListenerConn), go.IsGoStepPureDetTagged under (StructFieldGet limitListenerConn.underlying go!"releaseOnce") #x (Val #(x.releaseOnce'))
+  set_releaseOnce : ∀ (x : limitListenerConn) (y : _root_.Perennial.sync.Once), go.IsGoStepPureDetTagged under (StructFieldSet limitListenerConn.underlying go!"releaseOnce") (PairV #x #y) (Val #(({ x with releaseOnce' := y } : limitListenerConn)))
+  get_release : ∀ (x : limitListenerConn), go.IsGoStepPureDetTagged under (StructFieldGet limitListenerConn.underlying go!"release") #x (Val #(x.release'))
+  set_release : ∀ (x : limitListenerConn) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet limitListenerConn.underlying go!"release") (PairV #x #y) (Val #(({ x with release' := y } : limitListenerConn)))
+  method_set : go.MethodSetIs limitListenerConn.ty [(go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListenerConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetKeepAlive", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetKeepAlivePeriod", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"Close" limitListenerConn.Close.impl
+  ptr_SetKeepAlive_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"SetKeepAlive" limitListenerConn.SetKeepAlive.impl
+  ptr_SetKeepAlivePeriod_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"SetKeepAlivePeriod" limitListenerConn.SetKeepAlivePeriod.impl
 
 attribute [instance] limitListenerConn.TypeAssumptions.type_repr
   limitListenerConn.TypeAssumptions.underlying
-  limitListenerConn.TypeAssumptions.isUnderlying
+  limitListenerConn.TypeAssumptions.get_Conn
+  limitListenerConn.TypeAssumptions.set_Conn
+  limitListenerConn.TypeAssumptions.get_releaseOnce
+  limitListenerConn.TypeAssumptions.set_releaseOnce
+  limitListenerConn.TypeAssumptions.get_release
+  limitListenerConn.TypeAssumptions.set_release
   limitListenerConn.TypeAssumptions.method_set
   limitListenerConn.TypeAssumptions.ptr_method_set
+  limitListenerConn.TypeAssumptions.ptr_Close_unfold
+  limitListenerConn.TypeAssumptions.ptr_SetKeepAlive_unfold
+  limitListenerConn.TypeAssumptions.ptr_SetKeepAlivePeriod_unfold
 
 structure TLSInfo [GooseExts] where
   mk ::
@@ -494,6 +2020,9 @@ class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_LocalAddr : ∀ (x : TLSInfo) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"LocalAddr") (PairV #x #y) (Val #(({ x with LocalAddr' := y } : TLSInfo)))
   method_set : go.MethodSetIs TLSInfo.ty [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType TLSInfo.ty) [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
+  Empty_unfold : MethodUnfold TLSInfo.ty go!"Empty" TLSInfo.Empty.impl
+  ptr_Empty_unfold : MethodUnfold (go.GoType.PointerType TLSInfo.ty) go!"Empty" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve TLSInfo.ty go!"Empty"))) (App (Val (GoInstruction (GoLoad TLSInfo.ty))) (Var "$r"))))
 
 attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.underlying
@@ -545,25 +2074,87 @@ attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.set_LocalAddr
   TLSInfo.TypeAssumptions.method_set
   TLSInfo.TypeAssumptions.ptr_method_set
+  TLSInfo.TypeAssumptions.Empty_unfold
+  TLSInfo.TypeAssumptions.ptr_Empty_unfold
 
-opaque ListenerOptions.nonempty_type : NonemptyType.{0}
-def ListenerOptions : Type := ListenerOptions.nonempty_type.type
-instance ListenerOptions.nonempty : Nonempty ListenerOptions := ListenerOptions.nonempty_type.property
-opaque ListenerOptions.zero_val : ZeroVal ListenerOptions := ⟨Classical.ofNonempty⟩
-attribute [instance] ListenerOptions.zero_val
+structure ListenerOptions [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+  ListenConfig' : _root_.Perennial.net.ListenConfig
+  socketOpts' : Loc
+  tlsInfo' : Loc
+  skipTLSInfoCheck' : Bool
+  writeTimeout' : _root_.Perennial.time.Duration
+  readTimeout' : _root_.Perennial.time.Duration
+
+noncomputable instance ListenerOptions.zero_val [GooseExts] : ZeroVal ListenerOptions :=
+  ⟨ListenerOptions.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def ListenerOptions.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Listener" _root_.Perennial.net.Listener.ty),
+(go.field_decl.FieldDecl go!"ListenConfig" _root_.Perennial.net.ListenConfig.ty),
+(go.field_decl.FieldDecl go!"socketOpts" (go.GoType.PointerType SocketOpts.ty)),
+(go.field_decl.FieldDecl go!"tlsInfo" (go.GoType.PointerType TLSInfo.ty)),
+(go.field_decl.FieldDecl go!"skipTLSInfoCheck" go.bool),
+(go.field_decl.FieldDecl go!"writeTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"readTimeout" _root_.Perennial.time.Duration.ty)]
+
+@[irreducible] noncomputable def ListenerOptions.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  ListenerOptions.fieldsUnsealed
+
+noncomputable instance equals_unfold_ListenerOptions [GooseExts] [GoGlobalContext] :
+    EqualsUnfold ListenerOptions.fields ListenerOptions.fieldsUnsealed :=
+  ⟨by unfold ListenerOptions.fields; rfl⟩
+
+@[reducible] noncomputable def ListenerOptions.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType ListenerOptions.fields)
 
 class ListenerOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying ListenerOptions.underlying ListenerOptions
   underlying : go.UnderlyingDirectedEq ListenerOptions.ty ListenerOptions.underlying
-  isUnderlying : go.IsUnderlying ListenerOptions.underlying ListenerOptions.underlying
+  get_Listener : ∀ (x : ListenerOptions), go.IsGoStepPureDetTagged under (StructFieldGet ListenerOptions.underlying go!"Listener") #x (Val #(x.Listener'))
+  set_Listener : ∀ (x : ListenerOptions) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet ListenerOptions.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : ListenerOptions)))
+  get_ListenConfig : ∀ (x : ListenerOptions), go.IsGoStepPureDetTagged under (StructFieldGet ListenerOptions.underlying go!"ListenConfig") #x (Val #(x.ListenConfig'))
+  set_ListenConfig : ∀ (x : ListenerOptions) (y : _root_.Perennial.net.ListenConfig), go.IsGoStepPureDetTagged under (StructFieldSet ListenerOptions.underlying go!"ListenConfig") (PairV #x #y) (Val #(({ x with ListenConfig' := y } : ListenerOptions)))
+  get_socketOpts : ∀ (x : ListenerOptions), go.IsGoStepPureDetTagged under (StructFieldGet ListenerOptions.underlying go!"socketOpts") #x (Val #(x.socketOpts'))
+  set_socketOpts : ∀ (x : ListenerOptions) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet ListenerOptions.underlying go!"socketOpts") (PairV #x #y) (Val #(({ x with socketOpts' := y } : ListenerOptions)))
+  get_tlsInfo : ∀ (x : ListenerOptions), go.IsGoStepPureDetTagged under (StructFieldGet ListenerOptions.underlying go!"tlsInfo") #x (Val #(x.tlsInfo'))
+  set_tlsInfo : ∀ (x : ListenerOptions) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet ListenerOptions.underlying go!"tlsInfo") (PairV #x #y) (Val #(({ x with tlsInfo' := y } : ListenerOptions)))
+  get_skipTLSInfoCheck : ∀ (x : ListenerOptions), go.IsGoStepPureDetTagged under (StructFieldGet ListenerOptions.underlying go!"skipTLSInfoCheck") #x (Val #(x.skipTLSInfoCheck'))
+  set_skipTLSInfoCheck : ∀ (x : ListenerOptions) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet ListenerOptions.underlying go!"skipTLSInfoCheck") (PairV #x #y) (Val #(({ x with skipTLSInfoCheck' := y } : ListenerOptions)))
+  get_writeTimeout : ∀ (x : ListenerOptions), go.IsGoStepPureDetTagged under (StructFieldGet ListenerOptions.underlying go!"writeTimeout") #x (Val #(x.writeTimeout'))
+  set_writeTimeout : ∀ (x : ListenerOptions) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ListenerOptions.underlying go!"writeTimeout") (PairV #x #y) (Val #(({ x with writeTimeout' := y } : ListenerOptions)))
+  get_readTimeout : ∀ (x : ListenerOptions), go.IsGoStepPureDetTagged under (StructFieldGet ListenerOptions.underlying go!"readTimeout") #x (Val #(x.readTimeout'))
+  set_readTimeout : ∀ (x : ListenerOptions) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ListenerOptions.underlying go!"readTimeout") (PairV #x #y) (Val #(({ x with readTimeout' := y } : ListenerOptions)))
   method_set : go.MethodSetIs ListenerOptions.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ListenerOptions.ty) [(go!"IsSocketOpts", (some (go.signature.Signature [] false [go.bool]))), (go!"IsTLS", (some (go.signature.Signature [] false [go.bool]))), (go!"IsTimeout", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.applyOpts", (some (go.signature.Signature [(go.GoType.SliceType ListenerOption.ty)] false [])))]
+  ptr_IsSocketOpts_unfold : MethodUnfold (go.GoType.PointerType ListenerOptions.ty) go!"IsSocketOpts" ListenerOptions.IsSocketOpts.impl
+  ptr_IsTLS_unfold : MethodUnfold (go.GoType.PointerType ListenerOptions.ty) go!"IsTLS" ListenerOptions.IsTLS.impl
+  ptr_IsTimeout_unfold : MethodUnfold (go.GoType.PointerType ListenerOptions.ty) go!"IsTimeout" ListenerOptions.IsTimeout.impl
+  ptr_applyOpts_unfold : MethodUnfold (go.GoType.PointerType ListenerOptions.ty) go!"applyOpts" ListenerOptions.applyOpts.impl
 
 attribute [instance] ListenerOptions.TypeAssumptions.type_repr
   ListenerOptions.TypeAssumptions.underlying
-  ListenerOptions.TypeAssumptions.isUnderlying
+  ListenerOptions.TypeAssumptions.get_Listener
+  ListenerOptions.TypeAssumptions.set_Listener
+  ListenerOptions.TypeAssumptions.get_ListenConfig
+  ListenerOptions.TypeAssumptions.set_ListenConfig
+  ListenerOptions.TypeAssumptions.get_socketOpts
+  ListenerOptions.TypeAssumptions.set_socketOpts
+  ListenerOptions.TypeAssumptions.get_tlsInfo
+  ListenerOptions.TypeAssumptions.set_tlsInfo
+  ListenerOptions.TypeAssumptions.get_skipTLSInfoCheck
+  ListenerOptions.TypeAssumptions.set_skipTLSInfoCheck
+  ListenerOptions.TypeAssumptions.get_writeTimeout
+  ListenerOptions.TypeAssumptions.set_writeTimeout
+  ListenerOptions.TypeAssumptions.get_readTimeout
+  ListenerOptions.TypeAssumptions.set_readTimeout
   ListenerOptions.TypeAssumptions.method_set
   ListenerOptions.TypeAssumptions.ptr_method_set
+  ListenerOptions.TypeAssumptions.ptr_IsSocketOpts_unfold
+  ListenerOptions.TypeAssumptions.ptr_IsTLS_unfold
+  ListenerOptions.TypeAssumptions.ptr_IsTimeout_unfold
+  ListenerOptions.TypeAssumptions.ptr_applyOpts_unfold
 
 abbrev ListenerOption [GooseExts] : Type := GoFunc
 
@@ -579,43 +2170,84 @@ attribute [instance] ListenerOption.TypeAssumptions.underlying
   ListenerOption.TypeAssumptions.method_set
   ListenerOption.TypeAssumptions.ptr_method_set
 
-opaque tlsListener.nonempty_type : NonemptyType.{0}
-def tlsListener : Type := tlsListener.nonempty_type.type
-instance tlsListener.nonempty : Nonempty tlsListener := tlsListener.nonempty_type.property
-opaque tlsListener.zero_val : ZeroVal tlsListener := ⟨Classical.ofNonempty⟩
-attribute [instance] tlsListener.zero_val
+abbrev tlsCheckFunc [GooseExts] : Type := GoFunc
+
+@[reducible] noncomputable def tlsCheckFunc.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.crypto.tls.Conn.ty)] false [go.error]))
+
+class tlsCheckFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq tlsCheckFunc.ty tlsCheckFunc.underlying
+  method_set : go.MethodSetIs tlsCheckFunc.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType tlsCheckFunc.ty) []
+
+attribute [instance] tlsCheckFunc.TypeAssumptions.underlying
+  tlsCheckFunc.TypeAssumptions.method_set
+  tlsCheckFunc.TypeAssumptions.ptr_method_set
+
+structure tlsListener [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+  connc' : GoChan
+  donec' : GoChan
+  err' : GoError
+  handshakeFailure' : GoFunc
+  check' : tlsCheckFunc
+
+noncomputable instance tlsListener.zero_val [GooseExts] : ZeroVal tlsListener :=
+  ⟨tlsListener.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def tlsListener.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Listener" _root_.Perennial.net.Listener.ty),
+(go.field_decl.FieldDecl go!"connc" (go.GoType.ChannelType go.ChanDir.sendrecv _root_.Perennial.net.Conn.ty)),
+(go.field_decl.FieldDecl go!"donec" (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"err" go.error),
+(go.field_decl.FieldDecl go!"handshakeFailure" (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Conn.ty), go.error] false []))),
+(go.field_decl.FieldDecl go!"check" tlsCheckFunc.ty)]
+
+@[irreducible] noncomputable def tlsListener.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  tlsListener.fieldsUnsealed
+
+noncomputable instance equals_unfold_tlsListener [GooseExts] [GoGlobalContext] :
+    EqualsUnfold tlsListener.fields tlsListener.fieldsUnsealed :=
+  ⟨by unfold tlsListener.fields; rfl⟩
+
+@[reducible] noncomputable def tlsListener.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType tlsListener.fields)
 
 class tlsListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying tlsListener.underlying tlsListener
   underlying : go.UnderlyingDirectedEq tlsListener.ty tlsListener.underlying
-  isUnderlying : go.IsUnderlying tlsListener.underlying tlsListener.underlying
-  method_set : go.MethodSetIs tlsListener.ty [(go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType tlsListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.acceptLoop", (some (go.signature.Signature [] false [])))]
+  get_Listener : ∀ (x : tlsListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsListener.underlying go!"Listener") #x (Val #(x.Listener'))
+  set_Listener : ∀ (x : tlsListener) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet tlsListener.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : tlsListener)))
+  get_connc : ∀ (x : tlsListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsListener.underlying go!"connc") #x (Val #(x.connc'))
+  set_connc : ∀ (x : tlsListener) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet tlsListener.underlying go!"connc") (PairV #x #y) (Val #(({ x with connc' := y } : tlsListener)))
+  get_donec : ∀ (x : tlsListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsListener.underlying go!"donec") #x (Val #(x.donec'))
+  set_donec : ∀ (x : tlsListener) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet tlsListener.underlying go!"donec") (PairV #x #y) (Val #(({ x with donec' := y } : tlsListener)))
+  get_err : ∀ (x : tlsListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsListener.underlying go!"err") #x (Val #(x.err'))
+  set_err : ∀ (x : tlsListener) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet tlsListener.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : tlsListener)))
+  get_handshakeFailure : ∀ (x : tlsListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsListener.underlying go!"handshakeFailure") #x (Val #(x.handshakeFailure'))
+  set_handshakeFailure : ∀ (x : tlsListener) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet tlsListener.underlying go!"handshakeFailure") (PairV #x #y) (Val #(({ x with handshakeFailure' := y } : tlsListener)))
+  get_check : ∀ (x : tlsListener), go.IsGoStepPureDetTagged under (StructFieldGet tlsListener.underlying go!"check") #x (Val #(x.check'))
+  set_check : ∀ (x : tlsListener) (y : tlsCheckFunc), go.IsGoStepPureDetTagged under (StructFieldSet tlsListener.underlying go!"check") (PairV #x #y) (Val #(({ x with check' := y } : tlsListener)))
+  method_set : go.MethodSetIs tlsListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType tlsListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.acceptLoop", (some (go.signature.Signature [] false [])))]
 
 attribute [instance] tlsListener.TypeAssumptions.type_repr
   tlsListener.TypeAssumptions.underlying
-  tlsListener.TypeAssumptions.isUnderlying
+  tlsListener.TypeAssumptions.get_Listener
+  tlsListener.TypeAssumptions.set_Listener
+  tlsListener.TypeAssumptions.get_connc
+  tlsListener.TypeAssumptions.set_connc
+  tlsListener.TypeAssumptions.get_donec
+  tlsListener.TypeAssumptions.set_donec
+  tlsListener.TypeAssumptions.get_err
+  tlsListener.TypeAssumptions.set_err
+  tlsListener.TypeAssumptions.get_handshakeFailure
+  tlsListener.TypeAssumptions.set_handshakeFailure
+  tlsListener.TypeAssumptions.get_check
+  tlsListener.TypeAssumptions.set_check
   tlsListener.TypeAssumptions.method_set
   tlsListener.TypeAssumptions.ptr_method_set
-
-opaque tlsCheckFunc.nonempty_type : NonemptyType.{0}
-def tlsCheckFunc : Type := tlsCheckFunc.nonempty_type.type
-instance tlsCheckFunc.nonempty : Nonempty tlsCheckFunc := tlsCheckFunc.nonempty_type.property
-opaque tlsCheckFunc.zero_val : ZeroVal tlsCheckFunc := ⟨Classical.ofNonempty⟩
-attribute [instance] tlsCheckFunc.zero_val
-
-class tlsCheckFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying tlsCheckFunc.underlying tlsCheckFunc
-  underlying : go.UnderlyingDirectedEq tlsCheckFunc.ty tlsCheckFunc.underlying
-  isUnderlying : go.IsUnderlying tlsCheckFunc.underlying tlsCheckFunc.underlying
-  method_set : go.MethodSetIs tlsCheckFunc.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType tlsCheckFunc.ty) []
-
-attribute [instance] tlsCheckFunc.TypeAssumptions.type_repr
-  tlsCheckFunc.TypeAssumptions.underlying
-  tlsCheckFunc.TypeAssumptions.isUnderlying
-  tlsCheckFunc.TypeAssumptions.method_set
-  tlsCheckFunc.TypeAssumptions.ptr_method_set
 
 opaque Controls.nonempty_type : NonemptyType.{0}
 def Controls : Type := Controls.nonempty_type.type
@@ -667,6 +2299,7 @@ class SocketOpts.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_ReuseAddress : ∀ (x : SocketOpts) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet SocketOpts.underlying go!"ReuseAddress") (PairV #x #y) (Val #(({ x with ReuseAddress' := y } : SocketOpts)))
   method_set : go.MethodSetIs SocketOpts.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SocketOpts.ty) [(go!"Empty", (some (go.signature.Signature [] false [go.bool])))]
+  ptr_Empty_unfold : MethodUnfold (go.GoType.PointerType SocketOpts.ty) go!"Empty" SocketOpts.Empty.impl
 
 attribute [instance] SocketOpts.TypeAssumptions.type_repr
   SocketOpts.TypeAssumptions.underlying
@@ -676,63 +2309,160 @@ attribute [instance] SocketOpts.TypeAssumptions.type_repr
   SocketOpts.TypeAssumptions.set_ReuseAddress
   SocketOpts.TypeAssumptions.method_set
   SocketOpts.TypeAssumptions.ptr_method_set
+  SocketOpts.TypeAssumptions.ptr_Empty_unfold
 
-opaque timeoutConn.nonempty_type : NonemptyType.{0}
-def timeoutConn : Type := timeoutConn.nonempty_type.type
-instance timeoutConn.nonempty : Nonempty timeoutConn := timeoutConn.nonempty_type.property
-opaque timeoutConn.zero_val : ZeroVal timeoutConn := ⟨Classical.ofNonempty⟩
-attribute [instance] timeoutConn.zero_val
+structure timeoutConn [GooseExts] where
+  mk ::
+  Conn' : _root_.Perennial.net.Conn
+  writeTimeout' : _root_.Perennial.time.Duration
+  readTimeout' : _root_.Perennial.time.Duration
+
+noncomputable instance timeoutConn.zero_val [GooseExts] : ZeroVal timeoutConn :=
+  ⟨timeoutConn.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def timeoutConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Conn" _root_.Perennial.net.Conn.ty),
+(go.field_decl.FieldDecl go!"writeTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"readTimeout" _root_.Perennial.time.Duration.ty)]
+
+@[irreducible] noncomputable def timeoutConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  timeoutConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_timeoutConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold timeoutConn.fields timeoutConn.fieldsUnsealed :=
+  ⟨by unfold timeoutConn.fields; rfl⟩
+
+@[reducible] noncomputable def timeoutConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType timeoutConn.fields)
 
 class timeoutConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying timeoutConn.underlying timeoutConn
   underlying : go.UnderlyingDirectedEq timeoutConn.ty timeoutConn.underlying
-  isUnderlying : go.IsUnderlying timeoutConn.underlying timeoutConn.underlying
-  method_set : go.MethodSetIs timeoutConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"SetDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType timeoutConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"SetDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [(go.GoType.Named go!"time.Time" [])] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  get_Conn : ∀ (x : timeoutConn), go.IsGoStepPureDetTagged under (StructFieldGet timeoutConn.underlying go!"Conn") #x (Val #(x.Conn'))
+  set_Conn : ∀ (x : timeoutConn) (y : _root_.Perennial.net.Conn), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"Conn") (PairV #x #y) (Val #(({ x with Conn' := y } : timeoutConn)))
+  get_writeTimeout : ∀ (x : timeoutConn), go.IsGoStepPureDetTagged under (StructFieldGet timeoutConn.underlying go!"writeTimeout") #x (Val #(x.writeTimeout'))
+  set_writeTimeout : ∀ (x : timeoutConn) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"writeTimeout") (PairV #x #y) (Val #(({ x with writeTimeout' := y } : timeoutConn)))
+  get_readTimeout : ∀ (x : timeoutConn), go.IsGoStepPureDetTagged under (StructFieldGet timeoutConn.underlying go!"readTimeout") #x (Val #(x.readTimeout'))
+  set_readTimeout : ∀ (x : timeoutConn) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"readTimeout") (PairV #x #y) (Val #(({ x with readTimeout' := y } : timeoutConn)))
+  method_set : go.MethodSetIs timeoutConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType timeoutConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  Read_unfold : MethodUnfold timeoutConn.ty go!"Read" timeoutConn.Read.impl
+  Write_unfold : MethodUnfold timeoutConn.ty go!"Write" timeoutConn.Write.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Read" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve timeoutConn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad timeoutConn.ty))) (Var "$r"))))
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve timeoutConn.ty go!"Write"))) (App (Val (GoInstruction (GoLoad timeoutConn.ty))) (Var "$r"))))
 
 attribute [instance] timeoutConn.TypeAssumptions.type_repr
   timeoutConn.TypeAssumptions.underlying
-  timeoutConn.TypeAssumptions.isUnderlying
+  timeoutConn.TypeAssumptions.get_Conn
+  timeoutConn.TypeAssumptions.set_Conn
+  timeoutConn.TypeAssumptions.get_writeTimeout
+  timeoutConn.TypeAssumptions.set_writeTimeout
+  timeoutConn.TypeAssumptions.get_readTimeout
+  timeoutConn.TypeAssumptions.set_readTimeout
   timeoutConn.TypeAssumptions.method_set
   timeoutConn.TypeAssumptions.ptr_method_set
+  timeoutConn.TypeAssumptions.Read_unfold
+  timeoutConn.TypeAssumptions.Write_unfold
+  timeoutConn.TypeAssumptions.ptr_Read_unfold
+  timeoutConn.TypeAssumptions.ptr_Write_unfold
 
-opaque rwTimeoutDialer.nonempty_type : NonemptyType.{0}
-def rwTimeoutDialer : Type := rwTimeoutDialer.nonempty_type.type
-instance rwTimeoutDialer.nonempty : Nonempty rwTimeoutDialer := rwTimeoutDialer.nonempty_type.property
-opaque rwTimeoutDialer.zero_val : ZeroVal rwTimeoutDialer := ⟨Classical.ofNonempty⟩
-attribute [instance] rwTimeoutDialer.zero_val
+structure rwTimeoutDialer [GooseExts] where
+  mk ::
+  wtimeoutd' : _root_.Perennial.time.Duration
+  rdtimeoutd' : _root_.Perennial.time.Duration
+  Dialer' : _root_.Perennial.net.Dialer
+
+noncomputable instance rwTimeoutDialer.zero_val [GooseExts] : ZeroVal rwTimeoutDialer :=
+  ⟨rwTimeoutDialer.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def rwTimeoutDialer.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"wtimeoutd" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"rdtimeoutd" _root_.Perennial.time.Duration.ty),
+(go.field_decl.EmbeddedField go!"Dialer" _root_.Perennial.net.Dialer.ty)]
+
+@[irreducible] noncomputable def rwTimeoutDialer.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  rwTimeoutDialer.fieldsUnsealed
+
+noncomputable instance equals_unfold_rwTimeoutDialer [GooseExts] [GoGlobalContext] :
+    EqualsUnfold rwTimeoutDialer.fields rwTimeoutDialer.fieldsUnsealed :=
+  ⟨by unfold rwTimeoutDialer.fields; rfl⟩
+
+@[reducible] noncomputable def rwTimeoutDialer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType rwTimeoutDialer.fields)
 
 class rwTimeoutDialer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying rwTimeoutDialer.underlying rwTimeoutDialer
   underlying : go.UnderlyingDirectedEq rwTimeoutDialer.ty rwTimeoutDialer.underlying
-  isUnderlying : go.IsUnderlying rwTimeoutDialer.underlying rwTimeoutDialer.underlying
+  get_wtimeoutd : ∀ (x : rwTimeoutDialer), go.IsGoStepPureDetTagged under (StructFieldGet rwTimeoutDialer.underlying go!"wtimeoutd") #x (Val #(x.wtimeoutd'))
+  set_wtimeoutd : ∀ (x : rwTimeoutDialer) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet rwTimeoutDialer.underlying go!"wtimeoutd") (PairV #x #y) (Val #(({ x with wtimeoutd' := y } : rwTimeoutDialer)))
+  get_rdtimeoutd : ∀ (x : rwTimeoutDialer), go.IsGoStepPureDetTagged under (StructFieldGet rwTimeoutDialer.underlying go!"rdtimeoutd") #x (Val #(x.rdtimeoutd'))
+  set_rdtimeoutd : ∀ (x : rwTimeoutDialer) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet rwTimeoutDialer.underlying go!"rdtimeoutd") (PairV #x #y) (Val #(({ x with rdtimeoutd' := y } : rwTimeoutDialer)))
+  get_Dialer : ∀ (x : rwTimeoutDialer), go.IsGoStepPureDetTagged under (StructFieldGet rwTimeoutDialer.underlying go!"Dialer") #x (Val #(x.Dialer'))
+  set_Dialer : ∀ (x : rwTimeoutDialer) (y : _root_.Perennial.net.Dialer), go.IsGoStepPureDetTagged under (StructFieldSet rwTimeoutDialer.underlying go!"Dialer") (PairV #x #y) (Val #(({ x with Dialer' := y } : rwTimeoutDialer)))
   method_set : go.MethodSetIs rwTimeoutDialer.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType rwTimeoutDialer.ty) [(go!"Dial", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"DialContext", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"DialIP", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net/netip.Addr" []), (go.GoType.Named go!"net/netip.Addr" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net.IPConn" [])), go.error]))), (go!"DialTCP", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net.TCPConn" [])), go.error]))), (go!"DialUDP", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net.UDPConn" [])), go.error]))), (go!"DialUnix", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.PointerType (go.GoType.Named go!"net.UnixAddr" [])), (go.GoType.PointerType (go.GoType.Named go!"net.UnixAddr" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net.UnixConn" [])), go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.deadline", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"time.Time" [])] false [(go.GoType.Named go!"time.Time" [])]))), (go!"net.dialCtx", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" [])] false [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"context.CancelFunc" [])]))), (go!"net.dualStack", (some (go.signature.Signature [] false [go.bool]))), (go!"net.fallbackDelay", (some (go.signature.Signature [] false [(go.GoType.Named go!"time.Duration" [])]))), (go!"net.resolver", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"net.Resolver" []))])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType rwTimeoutDialer.ty) [(go!"Dial", (some (go.signature.Signature [go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"DialContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"DialIP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.Addr" []), (go.GoType.Named go!"net/netip.Addr" [])] false [(go.GoType.PointerType _root_.Perennial.net.IPConn.ty), go.error]))), (go!"DialTCP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType _root_.Perennial.net.TCPConn.ty), go.error]))), (go!"DialUDP", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType _root_.Perennial.net.UDPConn.ty), go.error]))), (go!"DialUnix", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType _root_.Perennial.net.UnixAddr.ty), (go.GoType.PointerType _root_.Perennial.net.UnixAddr.ty)] false [(go.GoType.PointerType _root_.Perennial.net.UnixConn.ty), go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.deadline", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.time.Time.ty] false [_root_.Perennial.time.Time.ty]))), (go!"net.dialCtx", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty, _root_.Perennial.context.CancelFunc.ty]))), (go!"net.dualStack", (some (go.signature.Signature [] false [go.bool]))), (go!"net.fallbackDelay", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"net.resolver", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.net.Resolver.ty)])))]
 
 attribute [instance] rwTimeoutDialer.TypeAssumptions.type_repr
   rwTimeoutDialer.TypeAssumptions.underlying
-  rwTimeoutDialer.TypeAssumptions.isUnderlying
+  rwTimeoutDialer.TypeAssumptions.get_wtimeoutd
+  rwTimeoutDialer.TypeAssumptions.set_wtimeoutd
+  rwTimeoutDialer.TypeAssumptions.get_rdtimeoutd
+  rwTimeoutDialer.TypeAssumptions.set_rdtimeoutd
+  rwTimeoutDialer.TypeAssumptions.get_Dialer
+  rwTimeoutDialer.TypeAssumptions.set_Dialer
   rwTimeoutDialer.TypeAssumptions.method_set
   rwTimeoutDialer.TypeAssumptions.ptr_method_set
 
-opaque rwTimeoutListener.nonempty_type : NonemptyType.{0}
-def rwTimeoutListener : Type := rwTimeoutListener.nonempty_type.type
-instance rwTimeoutListener.nonempty : Nonempty rwTimeoutListener := rwTimeoutListener.nonempty_type.property
-opaque rwTimeoutListener.zero_val : ZeroVal rwTimeoutListener := ⟨Classical.ofNonempty⟩
-attribute [instance] rwTimeoutListener.zero_val
+structure rwTimeoutListener [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+  writeTimeout' : _root_.Perennial.time.Duration
+  readTimeout' : _root_.Perennial.time.Duration
+
+noncomputable instance rwTimeoutListener.zero_val [GooseExts] : ZeroVal rwTimeoutListener :=
+  ⟨rwTimeoutListener.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def rwTimeoutListener.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Listener" _root_.Perennial.net.Listener.ty),
+(go.field_decl.FieldDecl go!"writeTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"readTimeout" _root_.Perennial.time.Duration.ty)]
+
+@[irreducible] noncomputable def rwTimeoutListener.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  rwTimeoutListener.fieldsUnsealed
+
+noncomputable instance equals_unfold_rwTimeoutListener [GooseExts] [GoGlobalContext] :
+    EqualsUnfold rwTimeoutListener.fields rwTimeoutListener.fieldsUnsealed :=
+  ⟨by unfold rwTimeoutListener.fields; rfl⟩
+
+@[reducible] noncomputable def rwTimeoutListener.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType rwTimeoutListener.fields)
 
 class rwTimeoutListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying rwTimeoutListener.underlying rwTimeoutListener
   underlying : go.UnderlyingDirectedEq rwTimeoutListener.ty rwTimeoutListener.underlying
-  isUnderlying : go.IsUnderlying rwTimeoutListener.underlying rwTimeoutListener.underlying
-  method_set : go.MethodSetIs rwTimeoutListener.ty [(go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType rwTimeoutListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  get_Listener : ∀ (x : rwTimeoutListener), go.IsGoStepPureDetTagged under (StructFieldGet rwTimeoutListener.underlying go!"Listener") #x (Val #(x.Listener'))
+  set_Listener : ∀ (x : rwTimeoutListener) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet rwTimeoutListener.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : rwTimeoutListener)))
+  get_writeTimeout : ∀ (x : rwTimeoutListener), go.IsGoStepPureDetTagged under (StructFieldGet rwTimeoutListener.underlying go!"writeTimeout") #x (Val #(x.writeTimeout'))
+  set_writeTimeout : ∀ (x : rwTimeoutListener) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet rwTimeoutListener.underlying go!"writeTimeout") (PairV #x #y) (Val #(({ x with writeTimeout' := y } : rwTimeoutListener)))
+  get_readTimeout : ∀ (x : rwTimeoutListener), go.IsGoStepPureDetTagged under (StructFieldGet rwTimeoutListener.underlying go!"readTimeout") #x (Val #(x.readTimeout'))
+  set_readTimeout : ∀ (x : rwTimeoutListener) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet rwTimeoutListener.underlying go!"readTimeout") (PairV #x #y) (Val #(({ x with readTimeout' := y } : rwTimeoutListener)))
+  method_set : go.MethodSetIs rwTimeoutListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType rwTimeoutListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  ptr_Accept_unfold : MethodUnfold (go.GoType.PointerType rwTimeoutListener.ty) go!"Accept" rwTimeoutListener.Accept.impl
 
 attribute [instance] rwTimeoutListener.TypeAssumptions.type_repr
   rwTimeoutListener.TypeAssumptions.underlying
-  rwTimeoutListener.TypeAssumptions.isUnderlying
+  rwTimeoutListener.TypeAssumptions.get_Listener
+  rwTimeoutListener.TypeAssumptions.set_Listener
+  rwTimeoutListener.TypeAssumptions.get_writeTimeout
+  rwTimeoutListener.TypeAssumptions.set_writeTimeout
+  rwTimeoutListener.TypeAssumptions.get_readTimeout
+  rwTimeoutListener.TypeAssumptions.set_readTimeout
   rwTimeoutListener.TypeAssumptions.method_set
   rwTimeoutListener.TypeAssumptions.ptr_method_set
+  rwTimeoutListener.TypeAssumptions.ptr_Accept_unfold
 
 opaque unixTransport.nonempty_type : NonemptyType.{0}
 def unixTransport : Type := unixTransport.nonempty_type.type
@@ -744,8 +2474,8 @@ class unixTransport.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   type_repr : go.TypeReprUnderlying unixTransport.underlying unixTransport
   underlying : go.UnderlyingDirectedEq unixTransport.ty unixTransport.underlying
   isUnderlying : go.IsUnderlying unixTransport.underlying unixTransport.underlying
-  method_set : go.MethodSetIs unixTransport.ty [(go!"CancelRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"Clone", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Transport" []))]))), (go!"CloseIdleConnections", (some (go.signature.Signature [] false []))), (go!"NewClientConn", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"RegisterProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false []))), (go!"net/http.alternateRoundTripper", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.Named go!"net/http.RoundTripper" [])]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [(go.GoType.Named go!"net/http.Protocols" [])] false []))), (go!"net/http.connectMethodForRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" []))] false [(go.GoType.Named go!"net/http.connectMethod" []), go.error]))), (go!"net/http.customDialTLS", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"net/http.decConnsPerHost", (some (go.signature.Signature [(go.GoType.Named go!"net/http.connectMethodKey" [])] false []))), (go!"net/http.dial", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"net/http.dialConn", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"net/http.connectMethod" []), go.bool, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.dialConnFor", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.getConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" [])), (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.hasCustomTLSDialer", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.http2AddConn", (some (go.signature.Signature [go.string, go.string, (go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2ExternalDial", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2NewClientConn", (some (go.signature.Signature [(go.GoType.Named go!"net.Conn" []), (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.Named go!"net/http.genericClientConn" []), go.error]))), (go!"net/http.http2NewClientConnFromContext", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"net/http.maxHeaderResponseSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.maxIdleConnsPerHost", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.prepareTransportCancel", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" [])), (go.GoType.Named go!"context.CancelCauseFunc" [])] false [(go.GoType.Named go!"context.CancelCauseFunc" [])]))), (go!"net/http.protocols", (some (go.signature.Signature [] false [(go.GoType.Named go!"net/http.Protocols" [])]))), (go!"net/http.putOrCloseIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false []))), (go!"net/http.queueForDial", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.queueForIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false [go.bool]))), (go!"net/http.readBufferSize", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.registerProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false [go.error]))), (go!"net/http.removeIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.removeIdleConnLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.roundTrip", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Response" [])), go.error]))), (go!"net/http.startDialConnForLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.tryPutIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.error]))), (go!"net/http.useRegisteredProtocol", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.bool]))), (go!"net/http.writeBufferSize", (some (go.signature.Signature [] false [go.int])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType unixTransport.ty) [(go!"CancelRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"Clone", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Transport" []))]))), (go!"CloseIdleConnections", (some (go.signature.Signature [] false []))), (go!"NewClientConn", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"RegisterProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false []))), (go!"RoundTrip", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Response" [])), go.error]))), (go!"net/http.alternateRoundTripper", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.Named go!"net/http.RoundTripper" [])]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [(go.GoType.Named go!"net/http.Protocols" [])] false []))), (go!"net/http.connectMethodForRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" []))] false [(go.GoType.Named go!"net/http.connectMethod" []), go.error]))), (go!"net/http.customDialTLS", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"net/http.decConnsPerHost", (some (go.signature.Signature [(go.GoType.Named go!"net/http.connectMethodKey" [])] false []))), (go!"net/http.dial", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"net/http.dialConn", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"net/http.connectMethod" []), go.bool, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.dialConnFor", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.getConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" [])), (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.hasCustomTLSDialer", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.http2AddConn", (some (go.signature.Signature [go.string, go.string, (go.GoType.Named go!"net.Conn" [])] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2ExternalDial", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2NewClientConn", (some (go.signature.Signature [(go.GoType.Named go!"net.Conn" []), (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.Named go!"net/http.genericClientConn" []), go.error]))), (go!"net/http.http2NewClientConnFromContext", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"net/http.maxHeaderResponseSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.maxIdleConnsPerHost", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.prepareTransportCancel", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" [])), (go.GoType.Named go!"context.CancelCauseFunc" [])] false [(go.GoType.Named go!"context.CancelCauseFunc" [])]))), (go!"net/http.protocols", (some (go.signature.Signature [] false [(go.GoType.Named go!"net/http.Protocols" [])]))), (go!"net/http.putOrCloseIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false []))), (go!"net/http.queueForDial", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.queueForIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false [go.bool]))), (go!"net/http.readBufferSize", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.registerProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false [go.error]))), (go!"net/http.removeIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.removeIdleConnLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.roundTrip", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Response" [])), go.error]))), (go!"net/http.startDialConnForLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.tryPutIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.error]))), (go!"net/http.useRegisteredProtocol", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.bool]))), (go!"net/http.writeBufferSize", (some (go.signature.Signature [] false [go.int])))]
+  method_set : go.MethodSetIs unixTransport.ty [(go!"CancelRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"Clone", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Transport" []))]))), (go!"CloseIdleConnections", (some (go.signature.Signature [] false []))), (go!"NewClientConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"RegisterProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false []))), (go!"net/http.alternateRoundTripper", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.Named go!"net/http.RoundTripper" [])]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [(go.GoType.Named go!"net/http.Protocols" [])] false []))), (go!"net/http.connectMethodForRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" []))] false [(go.GoType.Named go!"net/http.connectMethod" []), go.error]))), (go!"net/http.customDialTLS", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"net/http.decConnsPerHost", (some (go.signature.Signature [(go.GoType.Named go!"net/http.connectMethodKey" [])] false []))), (go!"net/http.dial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"net/http.dialConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.Named go!"net/http.connectMethod" []), go.bool, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.dialConnFor", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.getConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" [])), (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.hasCustomTLSDialer", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.http2AddConn", (some (go.signature.Signature [go.string, go.string, _root_.Perennial.net.Conn.ty] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2ExternalDial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2NewClientConn", (some (go.signature.Signature [_root_.Perennial.net.Conn.ty, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.Named go!"net/http.genericClientConn" []), go.error]))), (go!"net/http.http2NewClientConnFromContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"net/http.maxHeaderResponseSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.maxIdleConnsPerHost", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.prepareTransportCancel", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" [])), _root_.Perennial.context.CancelCauseFunc.ty] false [_root_.Perennial.context.CancelCauseFunc.ty]))), (go!"net/http.protocols", (some (go.signature.Signature [] false [(go.GoType.Named go!"net/http.Protocols" [])]))), (go!"net/http.putOrCloseIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false []))), (go!"net/http.queueForDial", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.queueForIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false [go.bool]))), (go!"net/http.readBufferSize", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.registerProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false [go.error]))), (go!"net/http.removeIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.removeIdleConnLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.roundTrip", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Response" [])), go.error]))), (go!"net/http.startDialConnForLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.tryPutIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.error]))), (go!"net/http.useRegisteredProtocol", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.bool]))), (go!"net/http.writeBufferSize", (some (go.signature.Signature [] false [go.int])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType unixTransport.ty) [(go!"CancelRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"Clone", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Transport" []))]))), (go!"CloseIdleConnections", (some (go.signature.Signature [] false []))), (go!"NewClientConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"RegisterProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false []))), (go!"RoundTrip", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Response" [])), go.error]))), (go!"net/http.alternateRoundTripper", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.Named go!"net/http.RoundTripper" [])]))), (go!"net/http.configureHTTP2", (some (go.signature.Signature [(go.GoType.Named go!"net/http.Protocols" [])] false []))), (go!"net/http.connectMethodForRequest", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" []))] false [(go.GoType.Named go!"net/http.connectMethod" []), go.error]))), (go!"net/http.customDialTLS", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"net/http.decConnsPerHost", (some (go.signature.Signature [(go.GoType.Named go!"net/http.connectMethodKey" [])] false []))), (go!"net/http.dial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"net/http.dialConn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.Named go!"net/http.connectMethod" []), go.bool, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.dialConnFor", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.getConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.transportRequest" [])), (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" [])), go.error]))), (go!"net/http.hasCustomTLSDialer", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.http2AddConn", (some (go.signature.Signature [go.string, go.string, _root_.Perennial.net.Conn.ty] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2ExternalDial", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.Named go!"net/http.connectMethod" [])] false [(go.GoType.Named go!"net/http.RoundTripper" []), go.error]))), (go!"net/http.http2NewClientConn", (some (go.signature.Signature [_root_.Perennial.net.Conn.ty, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [(go.GoType.Named go!"net/http.genericClientConn" []), go.error]))), (go!"net/http.http2NewClientConnFromContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.ClientConn" [])), go.error]))), (go!"net/http.maxHeaderResponseSize", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.maxIdleConnsPerHost", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.onceSetNextProtoDefaults", (some (go.signature.Signature [] false []))), (go!"net/http.prepareTransportCancel", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" [])), _root_.Perennial.context.CancelCauseFunc.ty] false [_root_.Perennial.context.CancelCauseFunc.ty]))), (go!"net/http.protocols", (some (go.signature.Signature [] false [(go.GoType.Named go!"net/http.Protocols" [])]))), (go!"net/http.putOrCloseIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false []))), (go!"net/http.queueForDial", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.queueForIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false [go.bool]))), (go!"net/http.readBufferSize", (some (go.signature.Signature [] false [go.int]))), (go!"net/http.registerProtocol", (some (go.signature.Signature [go.string, (go.GoType.Named go!"net/http.RoundTripper" [])] false [go.error]))), (go!"net/http.removeIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.removeIdleConnLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.bool]))), (go!"net/http.roundTrip", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net/http.Response" [])), go.error]))), (go!"net/http.startDialConnForLocked", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.wantConn" []))] false []))), (go!"net/http.tryPutIdleConn", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.persistConn" []))] false [go.error]))), (go!"net/http.useRegisteredProtocol", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.bool]))), (go!"net/http.writeBufferSize", (some (go.signature.Signature [] false [go.int])))]
 
 attribute [instance] unixTransport.TypeAssumptions.type_repr
   unixTransport.TypeAssumptions.underlying
@@ -753,22 +2483,38 @@ attribute [instance] unixTransport.TypeAssumptions.type_repr
   unixTransport.TypeAssumptions.method_set
   unixTransport.TypeAssumptions.ptr_method_set
 
-opaque unixListener.nonempty_type : NonemptyType.{0}
-def unixListener : Type := unixListener.nonempty_type.type
-instance unixListener.nonempty : Nonempty unixListener := unixListener.nonempty_type.property
-opaque unixListener.zero_val : ZeroVal unixListener := ⟨Classical.ofNonempty⟩
-attribute [instance] unixListener.zero_val
+structure unixListener [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+
+noncomputable instance unixListener.zero_val [GooseExts] : ZeroVal unixListener :=
+  ⟨unixListener.mk zeroValDef⟩
+
+@[reducible] noncomputable def unixListener.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Listener" _root_.Perennial.net.Listener.ty)]
+
+@[irreducible] noncomputable def unixListener.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  unixListener.fieldsUnsealed
+
+noncomputable instance equals_unfold_unixListener [GooseExts] [GoGlobalContext] :
+    EqualsUnfold unixListener.fields unixListener.fieldsUnsealed :=
+  ⟨by unfold unixListener.fields; rfl⟩
+
+@[reducible] noncomputable def unixListener.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType unixListener.fields)
 
 class unixListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying unixListener.underlying unixListener
   underlying : go.UnderlyingDirectedEq unixListener.ty unixListener.underlying
-  isUnderlying : go.IsUnderlying unixListener.underlying unixListener.underlying
-  method_set : go.MethodSetIs unixListener.ty [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType unixListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  get_Listener : ∀ (x : unixListener), go.IsGoStepPureDetTagged under (StructFieldGet unixListener.underlying go!"Listener") #x (Val #(x.Listener'))
+  set_Listener : ∀ (x : unixListener) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet unixListener.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : unixListener)))
+  method_set : go.MethodSetIs unixListener.ty [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType unixListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
 
 attribute [instance] unixListener.TypeAssumptions.type_repr
   unixListener.TypeAssumptions.underlying
-  unixListener.TypeAssumptions.isUnderlying
+  unixListener.TypeAssumptions.get_Listener
+  unixListener.TypeAssumptions.set_Listener
   unixListener.TypeAssumptions.method_set
   unixListener.TypeAssumptions.ptr_method_set
 
@@ -790,10 +2536,31 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   rwTimeoutListener_instance : rwTimeoutListener.TypeAssumptions
   unixTransport_instance : unixTransport.TypeAssumptions
   unixListener_instance : unixListener.TypeAssumptions
+  NewKeepAliveListener_unfold : FuncUnfold NewKeepAliveListener [] NewKeepAliveListener.impl
+  createKeepaliveConn_unfold : FuncUnfold createKeepaliveConn [] createKeepaliveConn.impl
+  newTLSKeepaliveListener_unfold : FuncUnfold newTLSKeepaliveListener [] newTLSKeepaliveListener.impl
+  LimitListener_unfold : FuncUnfold LimitListener [] LimitListener.impl
+  NewListener_unfold : FuncUnfold NewListener [] NewListener.impl
+  NewListenerWithOpts_unfold : FuncUnfold NewListenerWithOpts [] NewListenerWithOpts.impl
+  newListener_unfold : FuncUnfold newListener [] newListener.impl
+  newKeepAliveListener_unfold : FuncUnfold newKeepAliveListener [] newKeepAliveListener.impl
+  wrapTLS_unfold : FuncUnfold wrapTLS [] wrapTLS.impl
+  newListenConfig_unfold : FuncUnfold newListenConfig [] newListenConfig.impl
   IsClosedConnError_unfold : FuncUnfold IsClosedConnError [] IsClosedConnError.impl
+  newListenOpts_unfold : FuncUnfold newListenOpts [] newListenOpts.impl
+  WithTimeout_unfold : FuncUnfold WithTimeout [] WithTimeout.impl
+  WithSocketOpts_unfold : FuncUnfold WithSocketOpts [] WithSocketOpts.impl
+  WithTLSInfo_unfold : FuncUnfold WithTLSInfo [] WithTLSInfo.impl
+  WithSkipTLSInfoCheck_unfold : FuncUnfold WithSkipTLSInfoCheck [] WithSkipTLSInfoCheck.impl
+  NewTimeoutListener_unfold : FuncUnfold NewTimeoutListener [] NewTimeoutListener.impl
   NewTimeoutTransport_unfold : FuncUnfold NewTimeoutTransport [] NewTimeoutTransport.impl
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_net_Assumption : _root_.Perennial.net.Assumptions
+  import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_context_Assumption : _root_.Perennial.context.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
 
@@ -814,10 +2581,31 @@ attribute [instance] Assumptions.keepaliveListener_instance
   Assumptions.rwTimeoutListener_instance
   Assumptions.unixTransport_instance
   Assumptions.unixListener_instance
+  Assumptions.NewKeepAliveListener_unfold
+  Assumptions.createKeepaliveConn_unfold
+  Assumptions.newTLSKeepaliveListener_unfold
+  Assumptions.LimitListener_unfold
+  Assumptions.NewListener_unfold
+  Assumptions.NewListenerWithOpts_unfold
+  Assumptions.newListener_unfold
+  Assumptions.newKeepAliveListener_unfold
+  Assumptions.wrapTLS_unfold
+  Assumptions.newListenConfig_unfold
   Assumptions.IsClosedConnError_unfold
+  Assumptions.newListenOpts_unfold
+  Assumptions.WithTimeout_unfold
+  Assumptions.WithSocketOpts_unfold
+  Assumptions.WithTLSInfo_unfold
+  Assumptions.WithSkipTLSInfoCheck_unfold
+  Assumptions.NewTimeoutListener_unfold
   Assumptions.NewTimeoutTransport_unfold
   Assumptions.import_tls_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_fmt_Assumption
+  Assumptions.import_net_Assumption
+  Assumptions.import_time_Assumption
+  Assumptions.import_sync_Assumption
+  Assumptions.import_context_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_zap_Assumption
 
