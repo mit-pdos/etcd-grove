@@ -218,10 +218,12 @@ instance bootContractRCQPreH_persistent (K : RestartSeam GF) (R : IProp GF)
     Persistent (bootContractRCQPreH (GF := GF) K R cfg U γ id N dir ρo k0 tickets) := by
   unfold bootContractRCQPreH; infer_instance
 
-/-- `bootContractRCQPreH` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+/-- `bootContractRCQPreH` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err),
+without the configuration's URLs and initial cluster: a restart's `bootstrap` reads none of them (it finds a WAL), so a start
+that passes a nil map and no token (`embed.StartEtcd`) has it too (p2-su-mlaw). -/
 def bootContractRCQPreHErr (Er : GoInterface → IProp GF) (K : RestartSeam GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
     (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF := fun _ _ => K) : IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(□ ∀ (ρ : ReqNames) (γil : GName) (γs : KVSNames) (Ir : BNames → IProp GF),
@@ -229,7 +231,7 @@ def bootContractRCQPreHErr (Er : GoInterface → IProp GF) (K : RestartSeam GF) 
       ({{ R ∗ K.Pb ∗ threadTok ∗ zapLoggerOk cfg.Logger' ∗
           (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
           ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-          bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ srvTermPos γ.cl ∗
+          memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ srvTermPos γ.cl ∗
           □ kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗
           (crLink ρ.rd ρ.lw k0 γil).B ∗ dghostVar ρ.lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
           □ (∀ γB : BNames, Ir γB) }}
@@ -261,18 +263,36 @@ def bootContractRCQPreHErr (Er : GoInterface → IProp GF) (K : RestartSeam GF) 
 
 instance bootContractRCQPreHErr_persistent (Er : GoInterface → IProp GF) (K : RestartSeam GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
     (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF) :
-    Persistent (bootContractRCQPreHErr Er (GF := GF) K R cfg U γ id N dir ρo k0 tickets) := by
+    Persistent (bootContractRCQPreHErr Er (GF := GF) K R cfg γ id N dir ρo k0 tickets) := by
   unfold bootContractRCQPreHErr; infer_instance
 
-/-- At `errNe`: `bootContractRCQPreH`. -/
-theorem bootContractRCQPreHErr_errNe (K : RestartSeam GF) (R : IProp GF)
+/-- `bootContractRCQPreH` from it, at `errNe`: the URLs are dropped. -/
+theorem bootContractRCQPreH_of_err (K : RestartSeam GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
     (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF) :
-    bootContractRCQPreHErr (GF := GF) errNe K R cfg U γ id N dir ρo k0 tickets =
-      bootContractRCQPreH K R cfg U γ id N dir ρo k0 tickets := rfl
+    bootContractRCQPreHErr (GF := GF) errNe K R cfg γ id N dir ρo k0 tickets ⊢
+      bootContractRCQPreH K R cfg U γ id N dir ρo k0 tickets := by
+  unfold bootContractRCQPreHErr bootContractRCQPreH
+  iintro #H !> %ρ %γil %γs %Ir %h
+  iintro !> %Φ ⟨HR, HP, Ht, Hl, Hg, Hv, -, Hrest⟩ HΦ
+  iapply H $$ %ρ %γil %γs %Ir %h [HR HP Ht Hl Hg Hv Hrest] HΦ
+  iframe HR HP Ht Hl Hg Hv Hrest
+
+/-- And back, where the URLs are at hand. -/
+theorem bootContractRCQPreHErr_of (K : RestartSeam GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames)
+    (k0 : Nat) (tickets : ApplyNames → GName → RestartSeam GF) :
+    bootCfgRO cfg U ∗ bootContractRCQPreH K R cfg U γ id N dir ρo k0 tickets ⊢
+      bootContractRCQPreHErr (GF := GF) errNe K R cfg γ id N dir ρo k0 tickets := by
+  unfold bootContractRCQPreHErr bootContractRCQPreH
+  iintro ⟨#Hro, #H⟩ !> %ρ %γil %γs %Ir %h
+  iintro !> %Φ ⟨HR, HP, Ht, Hl, Hg, Hv, Hrest⟩ HΦ
+  iapply H $$ %ρ %γil %γs %Ir %h [HR HP Ht Hl Hg Hv Hrest] HΦ
+  iframe HR HP Ht Hl Hg Hv Hro Hrest
 
 /-! ### 3. Bridge lemmas for Part 2 (`boot_storageRMP_of_poolPreH`, `restartBootSeed_of_hit`, `ckHalf_of_quarter_and_lpQ`) -/
 
