@@ -25,8 +25,8 @@ One entry per defect, newest first, in this format:
   way an error is returned or the process ends, and nothing is served.
 - **Change.** `memberCfgAt c lg o cluster token pu cu fg`: `memberCfg` with the fields above free (`SrvCfgOpts`, what is asked of them `SrvCfgOpts.Ok`) and the map and
   the token parameters; `memberCfg` is an instance (`memberCfg_at`) and so is `StartEtcd`'s conversion of `embedCfg` (`embedSrvCfg_at`). The step `nsStepE`: after `Exist`,
-  `NewServer` may be called with the map, or `Unsaved` first, and then without the map when the member is initialized; on failure `Er err`. New laws
-  `newServerFresh.lawE`, `newServer.lawE`. The two old laws and `nsStepB` keep their text and are derived. The restart variants (`…Err`) take the bounds they
+  `NewServer` may be called with the map, or `Unsaved` first, and then without the map when the member is initialized; on failure `Er err`. New law
+  `newServer.lawE`, at one state of the member's disk (`.fresh`: a first start). The two old laws and `nsStepB` keep their text and are derived. The restart variants (`…Err`) take the bounds they
   use of the id and the member's URLs, and nothing of the map and the token; the statements before them keep their text.
 - **Decision.** The start-up proof's lead asks for it (statements beside the old ones). No axiom's text changes.
 
