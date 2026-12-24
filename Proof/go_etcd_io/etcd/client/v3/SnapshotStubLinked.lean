@@ -27,7 +27,7 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 wrapper may keep the request for replay, so the caller gives it up.
 Only a successful CloseSend needs to expose the receive cursor. -/
 def starts (cs : GoInterface) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (E : GoInterface → IProp GF) : IProp GF :=
+    (E : GoInterface → IProp GF) (finish : Completion GF := none) : IProp GF :=
   iprop(∃ (si : GoInterfaceOk) (fresh sent : IProp GF),
     ⌜cs = GoInterface.ok si⌝ ∗ fresh ∗
     (∀ l : Loc, {{ levelTok 0 ∗ fresh ∗ l ↦ (zeroValDef : etcdserverpb.SnapshotRequest) }}
@@ -41,7 +41,7 @@ def starts (cs : GoInterface) (accept : Data → Nat → Prop) (digest : List w8
           structFieldRef (google_golang_org.grpc.GenericClientStream etcdserverpb.SnapshotRequest
             etcdserverpb.SnapshotResponse) go!"ClientStream" p ↦□ (GoInterface.ok si) -∗
           opened (interface.mkOk (go.GoType.PointerType (google_golang_org.grpc.GenericClientStream.ty
-            etcdserverpb.SnapshotRequest.ty etcdserverpb.SnapshotResponse.ty)) #p) accept digest E) ∨
+            etcdserverpb.SnapshotRequest.ty etcdserverpb.SnapshotResponse.ty)) #p) accept digest E finish) ∨
           cliOpenErr err) }})
 
 /-- Get the actual stream descriptor from the package initializer. We
@@ -67,17 +67,22 @@ theorem descriptor :
 theorem maintenanceClient.Snapshot.wp_proofStream (conn : Loc) (ci : GoInterfaceOk)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8) (E : GoInterface → IProp GF)
     (R : IProp GF)
+    (finish : Completion GF)
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (hnew : ∀ (desc : Loc) (opts : GoSlice) (vs : List GoInterface),
       {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ R ∗
          (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
-            ⌜sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝) ∗
+            ⌜sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝ ∗
+            ∃ (dsl : GoSlice) (sds : List google_golang_org.grpc.StreamDesc),
+             structFieldRef google_golang_org.grpc.ServiceDesc go!"Streams"
+               (globalAddr etcdserverpb.Maintenance_ServiceDesc) ↦□ dsl ∗ dsl ↦*□ sds ∗
+             ⌜sds[0]? = some sd⌝) ∗
          opts ↦*□ vs ∗ streamCallOptsOk vs }}
         (App (App (App (App
           (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"NewStream"))
           (Val #(GoInterface.ok ci))) (Val #desc)) (Val #go!"/etcdserverpb.Maintenance/Snapshot")) (Val #opts))
       {{ (cs err : GoInterface), RET (PairV #cs #err); levelTok 0 ∗
-        ((⌜err = GoInterface.nil⌝ ∗ starts cs accept digest E) ∨ cliOpenErr err) }}) :
+        ((⌜err = GoInterface.nil⌝ ∗ starts cs accept digest E finish) ∨ cliOpenErr err) }}) :
     ∀ (r l : Loc) (sl : GoSlice) (vs : List GoInterface),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
         maintenanceStubAt r conn ∗ levelTok 0 ∗ R ∗
@@ -86,7 +91,7 @@ theorem maintenanceClient.Snapshot.wp_proofStream (conn : Loc) (ci : GoInterface
         (App (App (App (Val (r @!! go.GoType.PointerType etcdserverpb.maintenanceClient.ty
           @!! go!"Snapshot")) (Val #(GoInterface.ok ci))) (Val #l)) (Val #sl))
       {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗
-          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E) ∨
+          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E finish) ∨
            (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   intro mc inp opts vs
   wp_start as ⟨#Hstub, Hlt, HR, Hinp, #Hopts, #Hok⟩
@@ -129,6 +134,9 @@ theorem maintenanceClient.Snapshot.wp_proofStream (conn : Loc) (ci : GoInterface
     iexists sd0
     simp only [show sint.Z (W64 0) = 0 from rfl]
     iframe Hd0 %hss
+    iexists dsl, sds
+    iframe Hdsl Hsds
+    ipureintro; exact hsd0
   inext
   iintro %cs %err ⟨Hlt, Hres⟩
   wp_auto
@@ -307,34 +315,40 @@ dialed. The interceptor may need an application resource R for the call.
 Its streamer is the one provided by grpc, including on replay. -/
 def connection (conn : Loc) (addrs : List GoString) (ics : List GoFunc)
     (ci : GoInterfaceOk) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (E : GoInterface → IProp GF) (R : IProp GF) : IProp GF :=
+    (E : GoInterface → IProp GF) (R : IProp GF) (finish : Completion GF := none) : IProp GF :=
   iprop(grpcConn conn addrs ics [] clientRes ∗
     ∃ (d : GrpcConnOpts) (ic : GoFunc), grpcConnOpts conn d ∗ ⌜d.streamIc = some ic⌝ ∗ R ∗
     □ ∀ (str : GoFunc) (desc : Loc) (opts : GoSlice) (vs : List GoInterface),
-      {{ grpcStreamerOk streamCallOptsOk conn addrs clientRes str ∗ levelTok 0 ∗ R ∗
+      {{ grpcStreamerOk streamCallOptsOk conn addrs clientRes str ∗
+        grpcStreamerEndOk streamCallOptsOk conn addrs clientRes str ∗ levelTok 0 ∗ R ∗
         (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
-          ⌜sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝) ∗ opts ↦*□ vs ∗ streamCallOptsOk vs }}
+          ⌜sd.ClientStreams' = true ∨ sd.ServerStreams' = true⌝ ∗
+            ∃ (dsl : GoSlice) (sds : List google_golang_org.grpc.StreamDesc),
+             structFieldRef google_golang_org.grpc.ServiceDesc go!"Streams"
+               (globalAddr etcdserverpb.Maintenance_ServiceDesc) ↦□ dsl ∗ dsl ↦*□ sds ∗
+             ⌜sds[0]? = some sd⌝) ∗ opts ↦*□ vs ∗ streamCallOptsOk vs }}
         (streamIcCall ic #(GoInterface.ok ci) #desc #conn #go!"/etcdserverpb.Maintenance/Snapshot" str #opts)
       {{ (cs err : GoInterface), RET (PairV #cs #err); levelTok 0 ∗
-        ((⌜err = GoInterface.nil⌝ ∗ starts cs accept digest E) ∨ cliOpenErr err) }})
+        ((⌜err = GoInterface.nil⌝ ∗ starts cs accept digest E finish) ∨ cliOpenErr err) }})
 
 theorem open_connection [HasExt reflectExt]
     (conn : Loc) (ci : GoInterfaceOk)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (E : GoInterface → IProp GF) (R : IProp GF) (addrs : List GoString) (ics : List GoFunc)
-    (hnew : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)) :
+    (hnew : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG))
+    (finish : Completion GF := none) :
     ∀ (r l : Loc) (sl : GoSlice) (vs : List GoInterface),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
-        retryMaintenanceAt r conn ∗ levelTok 0 ∗ connection conn addrs ics ci accept digest E R ∗
+        retryMaintenanceAt r conn ∗ levelTok 0 ∗ connection conn addrs ics ci accept digest E R finish ∗
         l ↦ (zeroValDef : etcdserverpb.SnapshotRequest) ∗
         sl ↦*□ vs ∗ ownSliceCap (V := GoInterface) sl (DFrac.own 1) ∗ streamCallOptsOk vs }}
         (App (App (App (Val (r @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty
           @!! go!"Snapshot")) (Val #(GoInterface.ok ci))) (Val #l)) (Val #sl))
       {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗
-          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E) ∨
+          ((⌜err = GoInterface.nil⌝ ∗ opened st accept digest E finish) ∨
            (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   apply retryMaintenanceClient.Snapshot.wp_proofStream
-  apply maintenanceClient.Snapshot.wp_proofStream _ _ _ _ _ _ client.grpc.wp_StaticMethod
+  apply maintenanceClient.Snapshot.wp_proofStream _ _ _ _ _ _ finish client.grpc.wp_StaticMethod
   intro desc opts vs
   iintro %Ψ ⟨#Hgrpc, Hl, Hconn, Hd, #Hsl, #Hok⟩ HΨ
   iunfold connection at Hconn
@@ -342,10 +356,10 @@ theorem open_connection [HasExt reflectExt]
   iapply (hnew conn addrs ics clientRes d (GoInterface.ok ci) desc
     go!"/etcdserverpb.Maintenance/Snapshot" opts)
   iframe Hgrpc Hcc Hco
-  iintro %str #Hstr -
+  iintro %str #Hstr #HendStr
   simp only [hic]
   iapply Hic $$ %str %desc %opts %vs [Hl HR Hd] HΨ
-  iframe Hstr Hl HR Hd Hsl Hok
+  iframe Hstr HendStr Hl HR Hd Hsl Hok
 
 /-- Compose the generated stub, the policy wrapper, the receive loop
 and grpc's NewStream. The remaining stream obligation is on the
@@ -354,38 +368,40 @@ theorem maintenance.Snapshot.wp_proofConnection [HasExt reflectExt]
     (mp conn : Loc) (nr : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (E : GoInterface → IProp GF) (R : IProp GF) (addrs : List GoString) (ics : List GoFunc)
-    (hnew : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)) :
+    (hnew : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG))
+    (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ nr ∗
       maintenanceRemoteAt mp conn ∗ maintenanceLogger mp ∗ ctxErrClient ci cd ∗
-      connection conn addrs ics ci accept digest E R }}
+      connection conn addrs ics ci accept digest E R finish }}
     (App (Val (mp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty @!!
       go!"Snapshot")) (Val #(GoInterface.ok ci)))
   {{ (out err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
     ((∃ rc : Loc, ⌜out = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.client.v3.snapshotReadCloser.ty) #rc ∧ err = GoInterface.nil⌝ ∗
-      clientPipe rc ci accept digest E) ∨
+      clientPipe rc ci accept digest E finish) ∨
     (⌜out = GoInterface.nil ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   apply maintenance.Snapshot.wp_proofStream mp conn nr ci cd accept digest E
-    (connection conn addrs ics ci accept digest E R) none
-  exact open_connection conn ci accept digest E R addrs ics hnew
+    (connection conn addrs ics ci accept digest E R finish) finish
+  exact open_connection conn ci accept digest E R addrs ics hnew finish
 
 theorem maintenance.SnapshotWithVersion.wp_proofConnection [HasExt reflectExt]
     (mp conn : Loc) (nr : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
     (E : GoInterface → IProp GF) (R : IProp GF) (addrs : List GoString) (ics : List GoFunc)
-    (hnew : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)) :
+    (hnew : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG))
+    (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       globalAddr go_etcd_io.etcd.client.v3.defaultStreamMaxRetries ↦□ nr ∗
       maintenanceRemoteAt mp conn ∗ maintenanceLogger mp ∗ ctxErrClient ci cd ∗
-      connection conn addrs ics ci accept digest E R }}
+      connection conn addrs ics ci accept digest E R finish }}
     (App (Val (mp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty @!!
       go!"SnapshotWithVersion")) (Val #(GoInterface.ok ci)))
   {{ (out : Loc) (err : GoInterface), RET (PairV #out #err); levelTok 0 ∗
-    ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest E) ∨
+    ((⌜err = GoInterface.nil⌝ ∗ versionedPipe out ci accept digest E finish) ∨
     (⌜out = null ∧ err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err)) }} := by
   apply maintenance.SnapshotWithVersion.wp_proofStream mp conn nr ci cd accept digest E
-    (connection conn addrs ics ci accept digest E R) none
-  exact open_connection conn ci accept digest E R addrs ics hnew
+    (connection conn addrs ics ci accept digest E R finish) finish
+  exact open_connection conn ci accept digest E R addrs ics hnew finish
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

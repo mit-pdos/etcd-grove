@@ -67455,3 +67455,17 @@ and `examples/premisefix/streamctx.TestRunCtxChainUnary`.
 and sort facts from the proxy package initialization and error target.
 The five unary registrations exclude RangeStream. The test and proofs
 leave the distributed workload unchanged.
+
+### 2026-12-23, #91, `bootstrapContract` asks for the package's initialization, for the Perennial pin `1d74e75ce` (APPROVED, #91 8013795732; branch `p2-perennial-767/2026-12-23`)
+
+- **Defect.** `bootstrapContract` and `bootstrapContractF` (`InvBoot.lean`) have no `isPkgInit` in their precondition, while their
+  post `bootOk` holds `internal/strconv`'s (`bbolt.fileOwn`'s `syscall.errnoOk`). At the pin `1d74e75ce` that fact is no longer
+  `True`: it has `optimize`, `float64info` and `pow10Tab`. So `k8s_robust_single_process.spec`'s `Hprem₁` and `Hprem₂` assume
+  three facts more than at `bb63cbb4a`. No fingerprint shows it: they do not hash Perennial's definitions.
+- **Evidence.** The walk of the 59 top-level statements to the changed definitions; only this one reaches the fact.
+- **Change.** `isPkgInit` of `etcdserver` joins both preconditions, as in `bootstrap.spec*`. The text is that of commit
+  `99251f3a51e` of `p2-dgver-port-semver/2026-12-23`, which makes the same change for semver's error variables.
+- **Callers.** `NewServer` has the server's `isPkgInit` where it uses the contract; the derivations from the `bootstrap.spec*` drop it.
+- **Checked.** Full build; `notes/axiom-review/strconv-init-fact/BootEntail.lean`: the old text entails the new one, and the new one
+  entails itself with the three facts in its post.
+- **Decision.** Coordinator-E, #91 8013795732: yes. The axioms that reach the fact are sorted in `notes/axiom-review/strconv-init-fact.md`.
