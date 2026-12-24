@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.bufio
 public import Perennial.GeneratedProof.bytes
+public import GeneratedProof.compress.flate
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.crypto.rand
 public import Perennial.GeneratedProof.crypto.sha1
@@ -351,12 +352,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.gorilla.websocket.Assumptions]
 
 noncomputable instance flateWriteWrapper_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.gorilla.websocket.flateWriteWrapper :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.gorilla.websocket.flateWriteWrapper where
+  typedPointstoDef l v dq := iprop(
+    "fw" ∷ typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"fw" l) v.fw' dq ∗
+    "tw" ∷ typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"tw" l) v.tw' dq ∗
+    "p" ∷ typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"p" l) v.p' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance flateWriteWrapper_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.gorilla.websocket.flateWriteWrapper github_com.gorilla.websocket.flateWriteWrapper.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.gorilla.websocket.flateWriteWrapper github_com.gorilla.websocket.flateWriteWrapper.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance flateWriteWrapper_access_load_fw (l : Loc) (v : github_com.gorilla.websocket.flateWriteWrapper) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"fw" l) v.fw' dq)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"fw" l) v.fw' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flateWriteWrapper_access_store_fw (l : Loc) (v : github_com.gorilla.websocket.flateWriteWrapper) (fw' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"fw" l) v.fw' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"fw" l) fw' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with fw' := fw' } : github_com.gorilla.websocket.flateWriteWrapper) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flateWriteWrapper_access_load_tw (l : Loc) (v : github_com.gorilla.websocket.flateWriteWrapper) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"tw" l) v.tw' dq)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"tw" l) v.tw' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flateWriteWrapper_access_store_tw (l : Loc) (v : github_com.gorilla.websocket.flateWriteWrapper) (tw' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"tw" l) v.tw' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"tw" l) tw' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tw' := tw' } : github_com.gorilla.websocket.flateWriteWrapper) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flateWriteWrapper_access_load_p (l : Loc) (v : github_com.gorilla.websocket.flateWriteWrapper) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"p" l) v.p' dq)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"p" l) v.p' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flateWriteWrapper_access_store_p (l : Loc) (v : github_com.gorilla.websocket.flateWriteWrapper) (p' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"p" l) v.p' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.gorilla.websocket.flateWriteWrapper go!"p" l) p' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with p' := p' } : github_com.gorilla.websocket.flateWriteWrapper) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end flateWriteWrapper

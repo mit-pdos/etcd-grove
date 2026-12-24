@@ -269,6 +269,22 @@ Recommendation: include `grpc/encoding/gzip`, leave out the other 53.
 (Refused by coordinator-E, #102 8028614146: every initializer Goose can translate is translated. What is left out since, for the whole of
 `etcdmain`'s closure, with a reason per item, is `etc/omitted-inits.txt`; `etc/omitted-inits.py --check` compares it with the code.)
 
+**`grpc/encoding/gzip`, settled by reading (2026-12-24).** In the deployments the compressor is never called in a member running `etcdmain`:
+
+- grpc-go's server looks a compressor up only by a request's `grpc-encoding` header (`server.go`, `processRPC`), and a client sends that header
+  only for a call with `UseCompressor` or a connection with `WithCompressor`. No program of the deployments has either. The one use in their Go
+  closures is the OTLP exporter's own connection, with compression configured.
+- No other process can send it: the network extension's world is closed (`GooseLang/Ext/Net/Impl.lean`, D13: no process outside the deployment
+  dials a node's listener). `curl` or a foreign client is outside every theorem.
+- The registry's names are also sent, as `grpc-accept-encoding`, with every request of a gRPC **client** in the process. A member is a client
+  only through the gateway (`Args` turns it off, `--enable-grpc-gateway=false`), v3 discovery and the `grpc-proxy` command (`Args` asks for
+  neither), so a member sends no such header.
+
+**The Kubernetes client machines are different, today.** `examples/k8s/dist` and `examples/k8s/all` have `encoding/gzip` in their Go closure
+(`storage/etcd3` → `component-base/tracing` → `otlptracegrpc`). Their real requests carry `grpc-accept-encoding: gzip`; the model's carry no such
+header. etcd's server keeps the value in the request's metadata and never reads it (it reads it only in `SetSendCompressor` and
+`ClientSupportedCompressors`, which etcd does not call), so no answer differs. It is an omission of the present Kubernetes theorems, not of `etcdmain`'s start.
+
 ## 11. Finding 8: the environment. The change proposed (not made)
 
 **Problem.** `syscall.Environ` returns the package variable `envs`, set at initialization by `runtime_envs`, whose model returns arbitrary strings.
@@ -299,3 +315,23 @@ if os.Getenv("ETCD_NAME") != "" { panic("unreachable") }
 
 It is a change to trusted semantics, with no axiom. **Without it**, `EtcdMain` can test each `ETCD_*` name with `os.Getenv`; `verifyEnv`'s own read of
 `os.Environ` then needs nothing, since its only effects are log lines and `Fatal`, which exits.
+
+## 12. Temporary omissions
+
+Variables whose initializers run in etcd's `main` and not in the model, and which are to be translated: the lines of class `temporary` in
+`etc/omitted-inits.txt`. An entry goes when its lines go (`etc/omitted-inits.py --check` wants an entry for each such line).
+
+- **T1**: `logDropAttrs` (otel's `sdk/trace`, `span.go:305`) is a function that calls `global.Warn`. Translated code can name a function only
+  of a package it imports, and importing `otel/internal/global` runs its initializer. That needs configurations and proofs for: `global` (six
+  variables; four are `atomic.Value`s filled by functions of the package, and `globalLogger` calls `stdr.New`), `stdr.New` with
+  `logr.New` and `funcr`'s formatter, `otel/log`, `otel/internal/errorhandler`, `auto/sdk` (five variables, two of them functions called).
+- **T2**: `acceptHeader`, `contentTypeHeader` (grpc-gateway's `runtime`, `marshaler_registry.go:17-18`) are `http.CanonicalHeaderKey` of a
+  constant. The function is `return textproto.CanonicalMIMEHeaderKey(s)`, which is translated and proved. Giving it a body adds a field to
+  net/http's `Assumptions`, so the fingerprint of every axiom stated over that class moves (41 in the main trust base, 2026-12-24). The patch and the rows are
+  prepared, for the next time those axioms are reviewed. A Go model of the two variables would leave the class alone, but goose's `[model]`
+  tables do not reach packages in Go's module cache, and an assembled module model would copy the whole `runtime` package.
+- **T3**: `typeFieldDesc` (protojson, `encode.go:179`) sets four fields of a new `filedesc.Field`. It needs protobuf's `internal/filedesc`
+  imported, whose initializer has 19 variables and an `init` that decodes the editions' defaults.
+- **T4**: `prefix` (protobuf's `internal/errors`, `errors.go:26`) picks one of two constants by `detrand.Bool()`. It needs `internal/detrand`,
+  whose variable `randSeed` hashes the running binary, read through `os`.
+

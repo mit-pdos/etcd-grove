@@ -31,6 +31,8 @@ Everything but `class` and `reason`, which are written by hand, is computed and 
           `large`  it needs a large untranslated dependency (the reason says how large)
           `empty`  nothing is left out: the package has no initialized variable (but `var _`) and no `init`
           `OTHER`  any other reason: not one of the two that were accepted for leaving code out
+          `temporary`  not accepted: to be translated. The reason says what is missing and ends in `tracked: T<n>`, an entry
+                   of notes/real-startup-plan.md's section "Temporary omissions". Listed at the end, under a heading
 """
 import json, os, re, subprocess, sys, tomllib
 
@@ -42,7 +44,8 @@ import goose  # noqa: E402
 LIST = "etc/omitted-inits.txt"
 MAIN = "go.etcd.io/etcd/server/v3/etcdmain"
 OLD_MAIN = "github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
-CLASSES = ("goose", "large", "empty", "OTHER")
+CLASSES = ("goose", "large", "empty", "OTHER", "temporary")
+PLAN = "notes/real-startup-plan.md"
 # the main tree's translations, Perennial's, and `net`'s, which goose.py's `net=Net` puts in Net/ (the first that has a package)
 CODE = ["Code", ".lake/packages/perennial/Perennial/Code", "Net/Code"]
 
@@ -170,6 +173,17 @@ HEADER = """\
 # (not through interfaces or stored function values), measured once at the pin, by hand, not checked by the script.
 # class | kind | package | item | source | since | reason
 """
+TEMPORARY = """
+# Temporary: not accepted as omissions. Each is to be translated; the entry it names in notes/real-startup-plan.md, section
+# "Temporary omissions", says what that needs.
+"""
+
+
+def tracked(why):
+    """Whether the reason of a `temporary` line ends in the number of an entry that the plan has."""
+    m = re.search(r"tracked: (T\d+)$", why)
+    plan = open(PLAN).read().partition("Temporary omissions\n")[2].partition("\n## ")[0]
+    return bool(m) and re.search(rf"^- \*\*{m[1]}\*\*", plan, re.M) is not None
 
 
 def read_list():
@@ -193,8 +207,12 @@ def main():
         kinds = ["unaccounted", "names-only", "trusted", "skip", "package"]
         with open(LIST, "w") as f:
             f.write(HEADER)
-            for k in sorted(want, key=lambda k: (kinds.index(k[0]), want[k][1] != "new", k[1])):
+            temp, head = lambda k: k in have and have[k][2] == "temporary", False
+            for k in sorted(want, key=lambda k: (temp(k), kinds.index(k[0]), want[k][1] != "new", k[1])):
                 cl, why = have[k][2:] if k in have else ("TODO", "TODO")
+                if temp(k) and not head:
+                    f.write(TEMPORARY)
+                    head = True
                 f.write(" | ".join([cl, *k, *want[k], why]) + "\n")
         have = read_list()
     for k in want.keys() - have.keys():
@@ -207,6 +225,8 @@ def main():
             bad.append(f"{' | '.join(k)}: listed as `{src} | {since}`, now `{' | '.join(want[k])}`")
         if cl not in CLASSES or why in ("", "TODO"):
             bad.append(f"{' | '.join(k)}: no class or reason")
+        elif cl == "temporary" and not tracked(why):
+            bad.append(f"{' | '.join(k)}: `temporary` without `tracked: T<n>`, an entry of {PLAN}")
         elif k[0] == "package" and (cl == "empty") != (want[k][0] == "-"):
             bad.append(f"{' | '.join(k)}: `empty` is for the packages that run nothing, and only for them")
     print("\n".join(sorted(bad) + [f"omitted-inits: {len(want)} items, {len(bad)} problem(s)"]))

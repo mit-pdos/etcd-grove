@@ -27,6 +27,7 @@ public import Proof.encoding.base64.Base
 public import Perennial.Proof.crypto.rand.Base
 public import Perennial.Proof.crypto.sha1.Base
 public import Proof.os.PkgInit
+public import Proof.compress.flate.Base
 
 @[expose] public section
 set_option linter.unusedSectionVars false

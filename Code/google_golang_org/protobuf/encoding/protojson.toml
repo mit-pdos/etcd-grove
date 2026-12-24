@@ -1,0 +1,13 @@
+# (real start-up, 2026-12-24) types and names only, but for its package variables: `MarshalOptions` and `UnmarshalOptions`
+# are the types of the fields of the literal grpc-gateway's variable `defaultMarshaler` holds, and the gateway's
+# initializer runs this package's.
+translate = ["!*", "errEmptyObject", "errMissingType"]
+imports = ["!*", "fmt", "google.golang.org/protobuf/internal/pragma",
+  "google.golang.org/protobuf/reflect/protoreflect", "google.golang.org/protobuf/reflect/protoregistry"]
+translate_types = true
+
+[[skip]]
+names = ["typeFieldDesc"]
+reason = """
+Left out of the model (trusted), temporarily: a function literal called once (encode.go:179), which returns the address of a
+new `filedesc.Field` after setting four of its fields. `internal/filedesc` has no translation."""
