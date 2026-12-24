@@ -9,6 +9,7 @@ module
 public import Spec.errors.ErrPred
 public import Proof.os.ErrorOk
 public import Proof.os.ErrnoPathErr
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -69,6 +70,18 @@ theorem errnoPathErr_osErrOrNil (err : GoInterface) (e : w64) (he : e ≠ 0) :
   iintro #Hsys #H
   iapply errOrNil_of
   iapply (errnoPathErr_osErr E err e he) $$ Hsys H
+
+/-- An error of a known shape (`nil`, an `Errno`, a `*PathError` of one). -/
+theorem osErrKnown_osErrOrNil (err : GoInterface) :
+    syscall.errnoOk (GF := GF) ⊢ osErrKnown err -∗ errOrNil E err := by
+  unfold osErrKnown
+  iintro #Hsys #Hk
+  icases Hk with (%h | ⟨%e, %he, (%h | #Hp)⟩)
+  · subst h; iapply errOrNil_nil
+  · subst h
+    iapply errOrNil_of
+    iapply (hE.errno e he) $$ Hsys
+  · iapply (errnoPathErr_osErrOrNil E err e he) $$ Hsys Hp
 
 variable [package_sem : os.Assumptions]
 
