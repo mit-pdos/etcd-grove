@@ -206,14 +206,16 @@ theorem leasingCache_init (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (rm :
     monoListAuthOwn γ.lc.inst 1 ([] : List (GoString × Loc)) ∗
     structFieldRef leasingKV go!"session" lkv ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
     structFieldRef leasingKV go!"sessionc" lkv ↦{DFrac.own (1 : Qp).half} sc ∗
-    monoListAuthOwn γ.log 1 [leaseCacheSt0 rm] ∗ monoNatAuthOwn γ.sess 1 0 ∗ sessioncOk γ sc
+    monoListAuthOwn γ.log 1 [leaseCacheSt0 rm] ∗ monoNatAuthOwn γ.sess 1 0 ∗ sessioncOk γ sc ∗
+    (∃ m, ghostMapAuth γ.km 1 m ∗
+      ⌜∀ k v, m !! k = some v → k ∈ γ.keys ∧ v = (none : Option LeaseVal)⌝)
     ={⊤}=∗ lkvCache lkv γ pfx ∗ threadPool.isThreadPoolL leasingPoolN 1 γ.rp (lkvReader lkv γ pfx) ∗
       lkvReader lkv γ pfx := by
-  iintro ⟨Hpa, #Hcl, Hmu, Hent, Hrv, Hrm, Hhdr, Hst, Hready, Hinst, Hs, Hsc, Hlog, Hsess, #Hsco⟩
+  iintro ⟨Hpa, #Hcl, Hmu, Hent, Hrv, Hrm, Hhdr, Hst, Hready, Hinst, Hs, Hsc, Hlog, Hsess, #Hsco, ⟨%km, Hkm, %Hkmok⟩⟩
   have h0 : (leaseCacheSt0 rm).readyN = 0 := by simp [LeaseCacheSt.readyN, leaseCacheSt0]
   imod sync.init_RWMutex (leaseCacheInv (lkvLeases lkv) γ.lc pfx (leasingX lkv γ)) (E := ⊤)
     (structFieldRef leaseCache go!"mu" (lkvLeases lkv)) $$ [Hent Hrv Hrm Hhdr Hst Hready Hinst Hs Hsc
-      Hlog Hsess] Hmu with Hrds
+      Hlog Hsess Hkm] Hmu with Hrds
   · inext
     unfold leaseCacheInv leaseCacheBody
     iexists leaseCacheSt0 rm
@@ -240,7 +242,7 @@ theorem leasingCache_init (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (rm :
     isplitr
     · ipureintro; exact leaseCacheSt0_wf rm
     unfold leasingX leasingXBody
-    iexists ((null : Loc), sc, [leaseCacheSt0 rm])
+    iexists ((null : Loc), sc, [leaseCacheSt0 rm], km)
     have hn : sessN null = 0 := by simp [sessN]
     simp only [hn]
     iframe
@@ -248,7 +250,12 @@ theorem leasingCache_init (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (rm :
     · ipureintro; rfl
     isplitr
     · imodintro; unfold sessionOk; simp only [↓reduceIte]; itrivial
-    imodintro; iexact Hsco
+    isplitr
+    · imodintro; iexact Hsco
+    ipureintro
+    intro k v h
+    obtain ⟨hk, rfl⟩ := Hkmok k v h
+    exact ⟨hk, keyOk_none (by simp [leaseCacheSt0])⟩
   obtain ⟨n, hn⟩ : ∃ n, Int.toNat sync.rwmutex.actualMaxReaders = n + 1 :=
     ⟨Int.toNat sync.rwmutex.actualMaxReaders - 1, by
       rw [sync.rwmutex.actualMaxReaders_unseal]; decide⟩

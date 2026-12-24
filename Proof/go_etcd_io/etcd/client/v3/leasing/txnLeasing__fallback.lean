@@ -65,7 +65,8 @@ theorem txnLeasing.fallback.wp_proof
       "Hcap" ∷ ownSliceCap go_etcd_io.etcd.client.v3.Op fsl (DFrac.own 1) ∗
       "#Hrelf" ∷ listRel opFullAt fvs fos ∗
       "%Hfos" ∷ ⌜(∀ o ∈ fos, txnOpOf o = some (.get o)) ∧ fos.length ≤ sint.nat n ∧
-        ∀ f ∈ fos, guardOf pfx os f.key f.base.rangeEnd f.val⌝ ∗
+        (∀ f ∈ fos, guardOf pfx os f.key f.base.rangeEnd f.val) ∧
+        ∀ f ∈ fos, ∃ k e, f = leaseKeysGet pfx k e⌝ ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝) $$ [i op fbOps]
   · iexists W64 0, _, slice.nil, [], []
     simp only [named]
@@ -106,17 +107,23 @@ theorem txnLeasing.fallback.wp_proof
       icases Hat' with ⟨#Hbase, -⟩
       wp_apply hRange $$ [$Hbase] as %esl #He
       ihave %Hel := ownSlice_len _ _ _ $$ He
+      have Hend : (0 < sint.Z esl.len) ↔ o.base.rangeEnd ≠ [] := by
+        rw [← List.length_pos_iff]; word
       wp_join iprop(∃ lend : GoString, lend_ptr ↦ lend ∗ op_ptr ↦ v ∗ txn_ptr ↦ txn ∗
           structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
-          ⌜lend.length ≤ pfx.length + o.base.rangeEnd.length⌝) with [op lend txn Hlkvf]
+          ⌜lend.length ≤ pfx.length + o.base.rangeEnd.length ∧ lend = leaseEnd pfx o.base.rangeEnd⌝) with [op lend txn Hlkvf]
         as ⟨%lend, lend, op, txn, Hlkvf, %Hlend⟩
       · (try wp_auto)
         wp_apply hRange $$ [$Hbase] as %esl2 #He2
         wp_apply wp_bytes_to_string esl2 o.base.rangeEnd DFrac.discard $$ [$He2] as -
         (try wp_auto)
         wp_join_done
-        iexists _; iframe; ipureintro; simp
-      · iexists _; iframe; ipureintro; simp
+        iexists _; iframe; ipureintro
+        refine ⟨by simp, ?_⟩
+        unfold leaseEnd; rw [if_neg (Hend.1 (by word))]
+      · iexists _; iframe; ipureintro
+        refine ⟨by simp, ?_⟩
+        unfold leaseEnd; rw [if_pos (Classical.not_not.1 (fun h => absurd (Hend.2 h) (by word)))]
       (try wp_auto)
       wp_apply hWR $$ [$Hcv] as %f #Hf
       wp_apply wp_slice_literal (l := [f])
@@ -157,7 +164,7 @@ theorem txnLeasing.fallback.wp_proof
         iapply listRel_single
         iexact Hgop
       ipureintro
-      refine ⟨⟨?_, ?_, ?_⟩, by constructor <;> word⟩
+      refine ⟨⟨?_, ?_, ?_, ?_⟩, by constructor <;> word⟩
       · intro o' ho'
         rcases List.mem_append.1 ho' with h | h
         · exact Hfos.1 o' h
@@ -165,10 +172,15 @@ theorem txnLeasing.fallback.wp_proof
       · simp only [List.length_append, List.length_singleton]; have := Hfos.2.1; word
       · intro f hf
         rcases List.mem_append.1 hf with h | h
-        · exact Hfos.2.2 f h
+        · exact Hfos.2.2.1 f h
         · simp only [List.mem_singleton] at h; subst h
-          exact ⟨o, List.mem_of_getElem? Hoi, by simp [op_simps], by simpa [op_simps] using Hlend,
+          exact ⟨o, List.mem_of_getElem? Hoi, by simp [op_simps], by simpa [op_simps] using Hlend.1,
             by simp [op_simps]⟩
+      · intro f hf
+        rcases List.mem_append.1 hf with h | h
+        · exact Hfos.2.2.2 f h
+        · simp only [List.mem_singleton] at h; subst h
+          exact ⟨o.key, o.base.rangeEnd, by rw [Hlend.2]; rfl⟩
   · (try wp_auto)
     iapply HΦ
     iframe

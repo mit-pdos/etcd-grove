@@ -68,6 +68,58 @@ theorem treeWp_wireKv (v : EtcdKv) (Φ : val → IProp GF) :
   iframe Hpb
   ipureintro; exact ufWire.nil
 
+/-- `treeWp_wireKv` for a transaction's inner get reply: the ordinary client
+owns every field (`client.kvIsO`). The proxy can instead persist them and install the protobuf invariant for the hidden fields. -/
+theorem treeWp_wireKvO (v : EtcdKv) (Φ : val → IProp GF) :
+    (∀ p : Loc, (client.kvIsO p v ∧ (|={⊤}=> kvRoC p (wireKv v))) -∗ Φ #p) ⊢
+      treeWp (kvTree v) Φ := by
+  iintro H
+  unfold kvTree
+  iapply (treeWp_ptr_fupd (V := mvccpb.KeyValue))
+  simp only [treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %ksl %Hks Hks Hcap
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  iapply treeWp_bytes
+  iintro %vsl %Hvs Hvs -
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ]
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  ihave %Hnn := typedPointsto_not_null $$ Hp
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨Hst, HK, HC, HM, HV, HVa, HL, Hu, Hsc, -⟩
+  imod ownSlice_persist _ _ _ $$ Hks with #Hks
+  imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
+  imodintro
+  iapply H
+  isplit
+  · unfold client.kvIsO
+    iexists ksl, vsl
+    iframe HK Hks Hcap HC HM HV HVa Hvs HL
+    ipureintro; exact Hnn
+  imod (typedPointsto_dfractional (GF := GF) _ v.createRev).dfractional_persist _ $$ HC with #HC
+  imod (typedPointsto_dfractional (GF := GF) _ v.modRev).dfractional_persist _ $$ HM with #HM
+  imod (typedPointsto_dfractional (GF := GF) _ v.version).dfractional_persist _ $$ HV with #HV
+  imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HVa with #HVa
+  imod (typedPointsto_dfractional (GF := GF) _ v.lease).dfractional_persist _ $$ HL with #HL
+  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
+  imod pbMsg_alloc mvccpb.KeyValue p _ _ slice.nil [] ⊤ ufWire.nil $$ [$Hst $Hsc $Hu] with #Hpb
+  · iapply (ownSlice_nil (V := w8) (DFrac.own 1))
+  imodintro
+  unfold kvRoC kvCells kvFields wireKv
+  isplitr
+  · ipureintro; exact Hnn
+  isplitr
+  · iexists ksl, vsl
+    iframe HK HC HM HV HVa HL Hks Hvs
+  iframe Hpb
+  ipureintro; exact ufWire.nil
+
 theorem treeWp_wirePrev (prev : Option EtcdKv) (Φ : val → IProp GF) :
     (∀ p : Loc, ((match prev with
       | none => iprop(⌜p = null⌝)

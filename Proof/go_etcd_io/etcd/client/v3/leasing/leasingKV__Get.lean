@@ -30,16 +30,16 @@ theorem leasingKV.Get.wp_proof
     (hOpGet : EtcdGrove.OpGet.spec (GF := GF) (hG := hG))
     (hget : leasingKV.get.spec (GF := GF) (hG := hG)) :
     leasingKV.Get.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs key sl gs lo q
-  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hopts, #Hlo, %Hgs, Hopen, Htok⟩
+  intro lkv γ pfx ctx cs key sl gs lo q K F
+  wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hopts, #Hlo, %Hgs, Hopen, Htok, HT, %HK⟩
   wp_auto
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   wp_apply hOpGet key sl gs $$ [$Hcv $Hopts] as %opv #Hop
   · ipureintro; exact Hgs.1
-  wp_apply hget lkv γ pfx ctx cs opv (opGetModel key gs) lo q
-    $$ [$Hpkg $Hlkv $Hctx $HctxC $Hop $Hlo $Hopen $Htok] as %ret %err H
-  · ipureintro; exact Hgs.2
+  wp_apply hget lkv γ pfx ctx cs opv (opGetModel key gs) lo q K F
+    $$ [$Hpkg $Hlkv $Hctx $HctxC $Hop $Hlo $Hopen $Htok $HT] as %ret %err H
+  · ipureintro; exact ⟨Hgs.2, HK⟩
   iapply HΦ
   iexact H
 

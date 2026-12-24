@@ -31,8 +31,7 @@ abbrev txn.Commit.specO : Prop :=
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKvW kv γ wl dup ∗
-      ⌜txnDepthOk (txnWireOf b.model) ∧ (txnRefusal (txnWireOf b.model) = none →
-        (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))⌝ ∗
+      ⌜txnDepthOk (txnWireOf b.model)⌝ ∗
       ⌜txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗
       (⌜txnRefusal (txnWireOf b.model) ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
@@ -53,9 +52,9 @@ abbrev txn.Commit.specO : Prop :=
       (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), client.txnRespMsgK resp m ∗
         (if txn.txnReadonly (txnWireOf b.model) then
-          (if txn.txnServedLocally (txnWireOf b.model) then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally (txnWireOf b.model) then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
-          opRespsRel false ((txnWireOf b.model).branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 m.resps ∧
+          client.txnRespsAt σ (txnWireOf b.model) m.succeeded m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else
             (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.1).rev : Nat) : Int) ∧
           kvRevFits σ.rev ∧ kvLogOk σ ∧

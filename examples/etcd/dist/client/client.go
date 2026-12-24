@@ -181,6 +181,10 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 		return RunMaint(eps, w.Clients, w.Ops)
 	case deployment.AuthAdmin:
 		return RunAuthAdmin(eps, ready)
+	case deployment.Locks:
+		return RunLocks(eps)
+	case deployment.Recipes:
+		return RunRecipes(eps)
 	case deployment.MoveLeader:
 		return RunMoveLeader(eps, w.Clients, w.Ops)
 	case deployment.Naming:

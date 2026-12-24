@@ -135,7 +135,7 @@ def etcdTxnSpecVL (γk : KVNames) :
   | some e => iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗ Ψe e.desc)
   | none =>
     iprop((□ ∀ d, ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
-      ⌜txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)⌝ ∗
+      ⌜txnDepthOk t⌝ ∗
       ∃ Q : KVState → IProp GF, txnUpdKVL γk t Q ∗
         ((∀ m : TxnRespM, txnStOkV γk t Q m -∗ Φ m) ∧
          ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗ Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
@@ -219,8 +219,7 @@ theorem isKvL_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
 /-- A leased writing transaction's update at `γ` (at the revocable lease mode) is the wide view's `Txn`
 precondition at every attempt, with the error outcome `txnErrV` (as `txnPre_V`'s). -/
 theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF)
-    (hok : txnRefusal t = none →
-      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+    (hok : txnDepthOk t)
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t) :
     kvOpAu1 γ (.txn t) Q ⊢
       attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
@@ -255,7 +254,7 @@ theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : 
   isplitr
   · iapply hbox
   isplitr
-  · ipureintro; exact hok hr
+  · ipureintro; exact hok
   iexists Q
   isplitl [Hu]
   · unfold txnUpdKVL
@@ -285,8 +284,7 @@ theorem txnPre_VL (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : 
 /-- `txnPre_VL` within the cluster's workload `wl` (as `txnPre_VW`). -/
 theorem txnPre_VLW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
     (Q : KVState → IProp GF)
-    (hok : txnRefusal t = none →
-      txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+    (hok : txnDepthOk t)
     (hro : txn.txnReadonly t = false) (hl : γ.lm = .revocable ∧ txnPlainL t)
     (hw : KVOp.inWO wl (.txn t)) :
     kvOpAu1 γ (.txn t) Q ⊢ attemptPre (Req := pbTxnRequestU) (Rep := pbTxnResponse) conn om
@@ -558,8 +556,6 @@ theorem etcdTxnSpecVL_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (�
   imodintro
   isplitr
   · iexact HΨe
-  isplitr
-  · ipureintro; exact Hpl.2
   iexists Q
   isplitl [Hd]
   · iunfold txnUpdKVL at Hd

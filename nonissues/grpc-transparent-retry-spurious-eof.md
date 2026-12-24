@@ -19,9 +19,12 @@ have run. (For a unary call, `Invoke` returns the bare `io.EOF`: grpc/grpc-go#94
 **Why not an issue:** found by the grpc model's randomized differential test
 (`models/internal/grpcdifftest`, `TestAtMostOnce` with `GRPC_MODEL_CHOOSE=random`: about one run
 in 50) and confirmed by reading v1.84.0's `stream.go` (`retryLocked`, `shouldRetry`,
-`csAttempt.sendMsg`), which the model keeps verbatim; no test against real grpc-go (the write
-failure must fall between the retry's HEADERS and its replayed DATA), and the cause is already
-reported upstream.
+`csAttempt.sendMsg`), which the model keeps verbatim. Reproduced on real grpc-go v1.84.0 for a unary
+call (2026-12-24), but not the way etcd reaches it: a hand-written HTTP/2 server refuses the first
+stream once its request arrived and the second at its HEADERS. The write failure must fall between
+the retry's HEADERS and its replayed DATA: none of 1.1 million calls hit it, and nine in ten did
+(`Invoke` returned the bare `io.EOF`) once a client stats handler took 1 ms at `stats.OutHeader`,
+which runs in between. The cause is already reported upstream.
 
 ## Proof
 

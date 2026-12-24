@@ -130,21 +130,11 @@ local macro "newsession_rest" sid:term:max lid:term:max : tactic => `(tactic| (
       · ipureintro; exact Hok
   ))
 
-/-- Start from the two lease operations used here. The optional revocation
-capability is passed through to the session for a later Close. -/
-theorem NewSession.wp_proofStartOps (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
+/-- `NewSession` calls the client's `Grant` and `KeepAlive` only (`sessionStartClient`). What revoking the lease takes
+(`sessionRevokeReady`) goes to the session, for a later `Close`. -/
+theorem NewSession.wp_proof (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
     (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
-    ∀ (client : Loc) (cctx : GoInterface) (sl : GoSlice) (gs : List (SessionOpts → SessionOpts))
-      (pctx : GoInterfaceOk) (pcs : context.ContextDesc (IProp GF)),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗
-        sessionStartClient client cctx ∗ sessionRevokeReady client ∗ sessOptsAt sl gs ∗
-        ⌜(sessOptsFold gs (SessionOpts.init cctx)).ctx = GoInterface.ok pctx⌝ ∗
-        context.isContext pctx pcs ∗ metadata.outgoingCtxOkC pctx }}
-      (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.NewSession)) (Val #client)) (Val #sl))
-    {{ (s : Loc) (err : GoInterface), RET (PairV #s #err); levelTok 0 ∗
-        (⌜s = null ∧ err ≠ GoInterface.nil⌝ ∨
-          (⌜err = GoInterface.nil ∧ s ≠ null⌝ ∗ ∃ (γ : SessionNames) (id : w64),
-            isSession s γ client id ∗ ⌜sessionLeaseOk (sessOptsFold gs (SessionOpts.init cctx)) id⌝)) }} := by
+    NewSession.spec (GF := GF) (hG := hG) := by
   intro client cctx sl gs pctx pcs
   wp_start as ⟨Hlt, #Hcl, #Hready, #Hopts, %Hpc, #Hpctx, #HpC⟩
   iunfold sessionStartClient at Hcl
@@ -226,24 +216,6 @@ theorem NewSession.wp_proofStartOps (hGL : Client.GetLogger.spec (GF := GF) (hG 
     have Hok : sessionLeaseOk { ttl := ottl, leaseID := olid, ctx := GoInterface.ok pctx } olid :=
       ⟨‹¬olid = W64 0›, fun _ => rfl⟩
     newsession_rest olid olid
-
-/-- The original client supplies the lease capability unconditionally. -/
-theorem NewSession.wp_proof (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
-    (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
-    NewSession.spec (GF := GF) (hG := hG) := by
-  intro client cctx sl gs pctx pcs
-  iintro %Φ ⟨#P, Hlt, #Hcl, #Ho, %Hpc, #Hctx, -, #Hmd⟩ HΦ
-  ihave #Hstart := sessionStartClient_of_full client cctx $$ Hcl
-  iunfold isEtcdSessionClient at Hcl
-  icases Hcl with ⟨-, #Hlease, -⟩
-  iapply NewSession.wp_proofStartOps hGL hCtx client cctx sl gs pctx pcs $$ [Hlt] HΦ
-  iframe Hlt
-  iframe #
-  isplitr
-  · unfold sessionRevokeReady
-    iintro !> %id -
-    iexact Hlease
-  ipureintro; exact Hpc
 
 end proof
 

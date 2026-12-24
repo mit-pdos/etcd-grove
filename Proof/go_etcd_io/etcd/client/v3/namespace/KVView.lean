@@ -269,11 +269,10 @@ def txnOutV (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel) (Q : KVS
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState),
       txnRespMsgK resp (m.unpfx pfx.length) ∗
       (if txn.txnReadonly (txnWireOf (t.pfx pfx)) then
-        (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
+        (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(client.kvPast γ σ) else iprop(□ Q σ))
        else Q σ) ∗
       ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf (t.pfx pfx))).1 ∧
-        opRespsRel false ((txnWireOf (t.pfx pfx)).branch m.succeeded)
-          (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf (t.pfx pfx))).2.2 m.resps ∧
+        txnRespsAt σ (txnWireOf (t.pfx pfx)) m.succeeded m.resps ∧
         m.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf (t.pfx pfx)) then σ.rev else
           (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
             (txnWireOf (t.pfx pfx))).2.1).rev : Nat) : Int) ∧
@@ -299,8 +298,7 @@ precondition but the builder (the transaction's shape, its workload's bound, and
 transaction fires), without the leased writing arm. -/
 def commitPreV (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (Q : KVState → IProp GF) :
     IProp GF :=
-  iprop(⌜txnDepthOk W ∧ (txnRefusal W = none →
-        (txn.txnReadonly W = true → txnModelIn W))⌝ ∗
+  iprop(⌜txnDepthOk W⌝ ∗
       ⌜txn.txnReadonly W = false → KVOp.inWO wl (.txn W)⌝ ∗
       (⌜txnRefusal W ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly W = true ∧ Q = fun _ => iprop(True)⌝ ∨
