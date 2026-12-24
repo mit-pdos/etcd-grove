@@ -10,6 +10,7 @@ this name is a peer, not this member's id, its peer URLs `bootGo.dir`'s), the si
 -/
 module
 
+public import Spec.fmt.ErrorfErr
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWAL
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrapped
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__VerifyBootstrap
@@ -121,8 +122,9 @@ theorem bootNC.id_stringMethodSpec (hIDString : types.ID.String.spec (GF := GF) 
   iintro %s -
   iapply HΦ
 
-theorem bootstrapNewClusterNoWAL.wp_proof
-    (hVB : config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG))
+/-- `wp_proof` for any `Er` (`ErrAny`). -/
+theorem bootstrapNewClusterNoWAL.wp_proofErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (hVB : config.ServerConfig.VerifyBootstrap.specErr Er (GF := GF) (hG := hG))
     (hWML : membership.WithMaxLearners.spec (GF := GF) (hG := hG))
     (hNCU : membership.NewClusterFromURLsMap.spec (GF := GF) (hG := hG))
     (hMBN : membership.RaftCluster.MemberByName.spec (GF := GF) (hG := hG))
@@ -130,8 +132,8 @@ theorem bootstrapNewClusterNoWAL.wp_proof
     (hIMB : isMemberBootstrapped.spec (GF := GF) (hG := hG))
     (hSD : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
-    bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG) := by
+    (hErrorf : fmt.Errorf.specErr Er (GF := GF) (hG := hG)) :
+    bootstrapNewClusterNoWAL.specErr Er (GF := GF) (hG := hG) := by
   intro cfg U H prt Hfresh HU Hfips HiOk
   obtain ⟨hnc, hend, hutf, hfits⟩ := Hfresh
   have HiOk' := HiOk
@@ -218,16 +220,17 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
   -- `cfg.VerifyBootstrap()`
-  wp_apply (hVB cfg_ptr cfg U.initMap U.initURLs U.peer hsum HU hbytes Hsorted) $$ [] as %verr %Hverr
+  wp_apply (hVB cfg_ptr cfg U.initMap U.initURLs U.peer hsum HU hbytes Hsorted) $$ [] as %verr Hverr
   · iframe #
-  rcases Hverr with Hne | Hok
-  · obtain ⟨ve, rfl⟩ : ∃ ve, verr = GoInterface.ok ve := by
+  icases Hverr with (Hve | %Hok)
+  · ihave %Hne := hA.ne _ $$ Hve
+    obtain ⟨ve, rfl⟩ : ∃ ve, verr = GoInterface.ok ve := by
       cases verr with
       | nil => exact absurd rfl Hne
       | ok ve => exact ⟨ve, rfl⟩
     try wp_auto
     iapply HΦ
-    ileft; ipureintro; exact Hne
+    ileft; iexact Hve
   obtain ⟨rfl, hname⟩ := Hok
   try wp_auto
   -- `NewClusterFromURLsMap(cfg.Logger, token, cfg.InitialPeerURLsMap, WithMaxLearners(..))`
@@ -328,7 +331,7 @@ theorem bootstrapNewClusterNoWAL.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
-    wp_apply hErrorf _ _ _ _ $$ [Hasl] as %e -
+    wp_apply hErrorf _ _ _ _ (by fmt_no_w) $$ [Hasl] as %e ⟨-, He⟩
     · iframe #; iframe Hasl
       fmt_args_intro; simp only [fmt.argOkAt, fmt.argOk]
       isplitr
@@ -338,7 +341,7 @@ theorem bootstrapNewClusterNoWAL.wp_proof
       itrivial
     try wp_auto
     iapply HΦ
-    ileft; ipureintro; simp
+    ileft; iexact He
   try wp_auto
   -- `cfg.ShouldDiscover()`: no discovery endpoints
   wp_apply (hSD cfg_ptr cfg) $$ [] as %sd %Hsd
@@ -382,6 +385,20 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   · ipureintro; exact Hcnn
   iframe
   iframe #
+
+theorem bootstrapNewClusterNoWAL.wp_proof
+    (hVB : config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG))
+    (hWML : membership.WithMaxLearners.spec (GF := GF) (hG := hG))
+    (hNCU : membership.NewClusterFromURLsMap.spec (GF := GF) (hG := hG))
+    (hMBN : membership.RaftCluster.MemberByName.spec (GF := GF) (hG := hG))
+    (hBTE : config.ServerConfig.BootstrapTimeoutEffective.spec (GF := GF) (hG := hG))
+    (hIMB : isMemberBootstrapped.spec (GF := GF) (hG := hG))
+    (hSD : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
+    (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
+    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG) :=
+  bootstrapNewClusterNoWAL.wp_proofErr errNe (config.ServerConfig.VerifyBootstrap.specErr_errNe hVB) hWML hNCU hMBN hBTE hIMB hSD
+    hIDString (fmt.Errorf.specErr_errNe hErrorf)
 
 end proof
 

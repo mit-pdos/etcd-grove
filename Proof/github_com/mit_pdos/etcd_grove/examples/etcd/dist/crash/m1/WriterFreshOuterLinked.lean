@@ -83,9 +83,8 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     backendReaderTokens rdSlotsN d.γB d.P d.be ∗ dlInit d.γB ∗ hvV d.γB (hvWInit d.P D) ∗
     srSlot d.γB d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗ okCl d.γB d.P D ∗ backend.wbTok d.γB)
 
-/-- Establish the selected owner's running file state for either an
-existing pre-create file or an absent file created by this invocation. -/
-theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
+/-- `dataU.bootstrapBackend_freshWriter` for any predicate of the error (p2-su-err). -/
+theorem dataU.bootstrapBackend_freshWriterErr (Er : GoInterface → IProp GF) [HasExt reflectExt]
     [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
     (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
@@ -95,6 +94,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
     (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
+    (hVal : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.Validate.specErr Er (GF := GF))
     (WLb : GName → Nat → IProp GF := fun γf =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
     [∀ γf j, Timeless (WLb γf j)] :
@@ -118,7 +118,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
         (⌜err = GoInterface.nil⌝ ∗ (∃ d, Q d ()) ∗ isDataStoreOB c img eqD L γd WLb ∗
           snapUB c L γd ss ∗ freshOuterRows c img eqD p L γd bkl lw γl gr γr γs k0 Ir cfg WLb) ∨
-        ⌜err ≠ GoInterface.nil⌝ }} := by
+        Er err }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   haveI := hT
@@ -139,15 +139,15 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
           backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize backend.zap.wp_NewNop
           backend.zap.wp_String backend.zap.wp_Error backend.zap.Logger.wp_Panic
           backend.wp_newBatchTxBuffered backend.backend.wp_runG bbolt.wp_Open)))
-  have hspec : EtcdGrove.bootstrapBackend.specFirstFreshWriter (GF := GF) (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN) :=
-    EtcdGrove.bootstrapBackend.wp_proofFirstFreshWriter mvcc.api.mvccApi_persistent_law_holds
+  have hspec : EtcdGrove.bootstrapBackend.specFirstFreshWriterErr Er (GF := GF) (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN) :=
+    EtcdGrove.bootstrapBackend.wp_proofFirstFreshWriterErr Er mvcc.api.mvccApi_persistent_law_holds
       mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_fresh_law_holds
       mvcc.api.mvccApi_mvccImage_commit_law_holds _ setBackend_masks.2.2
       config.ServerConfig.wp_BackendPath wp_NewConsistentIndex storage.wp_NewBackendHooksG
       hOB consistentIndex.SetBackend.wp_proofNC backend.backend.wp_BatchTxG
       schema.wp_CreateMetaBucketG consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64
       mvcc.api.mvccApi_mvccW_alloc_law_holds hMS backend.backend.wp_Size backend.backend.wp_SizeInUseG
-      go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
+      go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String hVal zap.Logger.wp_Error zap.wp_Error
       backend.backend.wp_CloseG wp_syncBackendDir
   intro γd ss Q lw γl gr γr γs k0 Ir
   iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, #Hvoff, #Htp, Hlc, Hst, Hsn, %hf, #Hlog, #Hlb,
@@ -375,12 +375,12 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
       imodintro
       iapply hOut $$ Hres
     · iExactEq HLB; rfl
-  icases Hr with (%he | ⟨%he, %gBoot, %bk, %γ0, %π0, %γA, %cil, %d, %D, %i0, %Hk, Hlwh, #Hseal, Hbk, %hpp, %hHkOk, Hrows, Hphase, Hnew, Hwb, Hlc1, HlcPin⟩)
+  icases Hr with (⟨He, -⟩ | ⟨%he, %gBoot, %bk, %γ0, %π0, %γA, %cil, %d, %D, %i0, %Hk, Hlwh, #Hseal, Hbk, %hpp, %hHkOk, Hrows, Hphase, Hnew, Hwb, Hlc1, HlcPin⟩)
   · iintro Hnc
     imodintro
     iframe Hnc
     iapply HΦ
-    iright; ipureintro; exact he.1
+    iright; iexact He
   obtain ⟨hsn, hγA, hdP, hD, -, hprior⟩ := hpp
   have hHkRel : Hk d.γB = fun S => iprop(openedHk (GF := GF) 2 g.γb γr k0 γA γA.ph d.P d.γB S ∗ applyRegd γA) := by
     rw [hHkOk, hγA, hdP] <;> rfl
@@ -470,5 +470,43 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   isplitl [Hw]; · iunfold bootLeftW; iexact Hw
   isplitl [Hreserve]; · iExactEq Hreserve; rfl
   iframe Hpl Hrb Hrd Hdl Hhv Hsr Hclaim Hok
+
+/-- Establish the selected owner's running file state for either an
+existing pre-create file or an absent file created by this invocation. -/
+theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
+    [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+    (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir') (hcl : p.cl = c.cl)
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
+    (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
+    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (lw γl gr : GName)
+      (γr : ReadNames) (γs : srvApi.KVSNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗ ⌜bootCfgOk cfg⌝ ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
+        isDataStoreUB c img eqD L γd WLb ∗ snapUB c L γd ss ∗
+        ⌜γr.raft = ⟨c.γ, [], W64 0⟩ ∧ kvPin c.γ γr.kv⌝ ∗
+        srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft [] ∗ freshRestCold gr ∗
+        dghostVar lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate) ∗
+        (crLink γr lw k0 γl).B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+        osAUncX (L := atCtxD L) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗
+          ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
+          (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMB }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend)) (Val #cfg)) (Val #false))
+    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        (⌜err = GoInterface.nil⌝ ∗ (∃ d, Q d ()) ∗ isDataStoreOB c img eqD L γd WLb ∗
+          snapUB c L γd ss ∗ freshOuterRows c img eqD p L γd bkl lw γl gr γr γs k0 Ir cfg WLb) ∨
+        ⌜err ≠ GoInterface.nil⌝ }} :=
+  dataU.bootstrapBackend_freshWriterErr errNe c img eqD p L cfg hdd hcl htrans hwb hdbo hT hR (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.Validate.specErr_errNe schema.wp_Validate) WLb
 
 end Perennial.EtcdGrove.etcd_dist.Skel

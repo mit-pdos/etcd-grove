@@ -166,7 +166,7 @@ theorem etcdNetExtsR_extStep_env [ElemExt Fs.fsExt] [ElemExt clockExt]
   refine ⟨E, hE, ?_⟩
   have hn : E.name = ext := extNamed_name hE
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt] at m
+  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt, sha256Ext sha256NoFilter] at m
   cases m with
   | here => exact hst
   | there m => cases m with
@@ -188,7 +188,9 @@ theorem etcdNetExtsR_extStep_env [ElemExt Fs.fsExt] [ElemExt clockExt]
             have hs' : ClockStep op v _ _ _ e' h' s' g'' := hs
             cases heq
             exact ⟨h', s', g'', Or.inl ⟨hs', hr (clockStep_now hs')⟩, rfl⟩
-          | there m => cases m
+          | there m => cases m with
+            | here => exact hst
+            | there m => cases m
 
 /-- An extension step of `etcdNetExtsStallC (C := clockSemStall R)` from a state gives a real one from it. -/
 theorem etcdNetExtsR_extStep_ex (R : Option (w64 × Nat) → ClockRead → Prop) {ext op : String} {v : val}
@@ -201,7 +203,7 @@ theorem etcdNetExtsR_extStep_ex (R : Option (w64 × Nat) → ClockRead → Prop)
     obtain ⟨e'', σg'', H⟩ := H
     exact ⟨e'', σg'', E, hE, H⟩
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt] at m
+  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt, sha256Ext sha256NoFilter] at m
   cases m with
   | here => exact ⟨e', σg', hst⟩
   | there m => cases m with
@@ -220,7 +222,9 @@ theorem etcdNetExtsR_extStep_ex (R : Option (w64 × Nat) → ClockRead → Prop)
             obtain ⟨h', s', g'', hs, -⟩ := hst
             obtain ⟨e'', h'', s'', g''', hr⟩ := clockSemStall_real_ex R hs
             exact ⟨e'', _, h'', s'', g''', hr, rfl⟩
-          | there m => cases m
+          | there m => cases m with
+            | here => exact ⟨e', σg', hst⟩
+            | there m => cases m
 
 /-- A real crash that satisfies `etcdCQ` is one of `etcdNetExtsStallC (C := clockSemStall R)`. -/
 theorem etcdNetExtsR_crash_env [ElemExt Fs.fsExt] (R : Option (w64 × Nat) → ClockRead → Prop) {σ σ' : state}

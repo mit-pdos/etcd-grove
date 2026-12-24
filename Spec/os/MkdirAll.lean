@@ -21,6 +21,7 @@ Proved in `Proof/os/MkdirAll.lean`. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.errors.ErrPred
 public import Proof.os.PkgInit
 public import Spec.os.Mkdir
 
@@ -52,6 +53,21 @@ abbrev os.MkdirAll.specS : Prop :=
         (fun o => iprop(mkOutN j (.only [b]) b h (DFrac.own r) o ∗ mkNew o)) Q }}
     (App (App (Val (@! os.MkdirAll)) (Val #(child d b))) (Val #perm))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d (DFrac.own qd) j ∗
+      osCallPerm (callKey R d) 1 ∗
+      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j (.only [b]) b h (DFrac.own q) o }}
+
+/-- `specS` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `specS`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev os.MkdirAll.specSErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (qd : Qp) (h : NamesH) (q r : Qp)
+    (Q : Option (Nat × Nat × Ino) → IProp GF),
+  NameOk b → h.cur !! b = none → q + r = 1 → perm &&& W32 0o700 = W32 0o700 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
+      osNames j (.only [b]) (DFrac.own q) h ∗
+      osAUnc (osNames j (.only [b]) (DFrac.own r) h)
+        (fun o => iprop(mkOutN j (.only [b]) b h (DFrac.own r) o ∗ mkNew o)) Q }}
+    (App (App (Val (@! os.MkdirAll)) (Val #(child d b))) (Val #perm))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ osPathS R d (DFrac.own qd) j ∗
       osCallPerm (callKey R d) 1 ∗
       ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j (.only [b]) b h (DFrac.own q) o }}
 

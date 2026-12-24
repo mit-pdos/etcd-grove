@@ -24,6 +24,9 @@ public import SpecPlan.Spec.PkgInit.os
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.transport
 public import SpecPlan.Spec.PkgInit.github_com.anishathalye.porcupine
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.concurrency
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.leasing
+public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.mvccpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.mirror
@@ -32,6 +35,8 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.naming.resolver
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.resolver
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck
+public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.cache.v3
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.lintest

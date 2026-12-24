@@ -9,6 +9,7 @@ error. `os.Mkdir.wp_proofTree` below a root, for any per-attempt resource (`os.m
 -/
 module
 
+public import Proof.errors.OsErr
 public import Proof.os.SharedAu
 public import Proof.os.ErrorOk
 public import Proof.os.SharedExt
@@ -53,10 +54,10 @@ set_option hygiene false in
 /-- `wp_pathErrorAlloc_ok he`: Go's inline `&PathError{op, path, err}` whose `err` is the nonzero
 errno `e` (`he : e ≠ 0`, the `error` `interface.mkOk syscall.Errno.ty #e`), given
 `#Hsys : syscall.errnoOk` in context (unhygienic): the fresh `*PathError` at `pe`, its fields made
-persistent, and `#Hok`, that it is `fmtErrorOk`. Run it where the goal is the `WP` that allocates it
+persistent, and `#Hok`, that `E` holds of it, for the predicate `E` in scope (`[OsErr E]`). Run it where the goal is the `WP` that allocates it
 (it applies `wp_fupd` itself, and leaves the goal after the function's return). -/
 macro "wp_pathErrorAlloc_ok" he:term : tactic => `(tactic| (
-  ihave #HeOk := errnoErr_fmtErrorOk _ $he $$ Hsys
+  ihave #HeOk := (OsErr.errno (E := E) _ $he) $$ Hsys
   isimp only [errnoErr, $he:term, ↓reduceIte] at HeOk
   iapply wp_fupd
   (try wp_auto)
@@ -65,19 +66,17 @@ macro "wp_pathErrorAlloc_ok" he:term : tactic => `(tactic| (
   ipersist Op
   ipersist Path
   ipersist Err
-  ihave #Hok := os.pathError_fmtErrorOk pe _ _ _ $$ Op Path Err HeOk
+  ihave #Hok := (OsErr.pathErr (E := E) pe _ _ _) $$ Op Path Err HeOk
   iclear Op Path Err HeOk
   (try wp_auto)
   imodintro))
 
-/-- **`os.Mkdir(p)` below a root** (`PathKind` is `1`): attempts (`os.mkdirAttempt`) until one does
-not return `EINTR`; its errno `e` gives the result: `nil` for 0, else a `*PathError` (one `fmt`
-formats, given `syscall`'s package fact `syscall.errnoOk`: `fmtErrorOkOrNil`). -/
-theorem os.Mkdir.wp_proofTree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) (Ψ : w64 → IProp GF)
+/-- `wp_proofTree` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.Mkdir.wp_proofTreeErr (E : GoInterface → IProp GF) [OsErr E] (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) (Ψ : w64 → IProp GF)
     (hpin : PathIn R p) (htn : RootsTreeName R p) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ I ∗ □ os.mkdirAttempt p I Ψ }}
       (App (App (Val (@! os.Mkdir)) (Val #p)) (Val #perm))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗
+    {{ (err : GoInterface), RET #err; errOrNil E err ∗
         ∃ e : w64, Ψ e ∗ ⌜e ≠ W64 4 ∧ (err = interface.nil ↔ e = 0)⌝ }} := by
   wp_start as ⟨#Hsys, #Hos, #Hsi, HI, #Hat⟩
   try wp_auto
@@ -120,7 +119,7 @@ theorem os.Mkdir.wp_proofTree (R : Roots) (p : GoString) (perm : w32) (I : IProp
     try wp_auto
     iapply HΦ
     isplitl []
-    · iapply fmtErrorOkOrNil_nil
+    · iapply errOrNil_nil E
     iexists W64 0
     iframe
     ipureintro; exact ⟨he4, by simp⟩
@@ -129,7 +128,7 @@ theorem os.Mkdir.wp_proofTree (R : Roots) (p : GoString) (perm : w32) (I : IProp
     wp_pathErrorAlloc_ok h0
     iapply HΦ
     isplitl []
-    · iapply (fmtErrorOkOrNil_of _) $$ Hok
+    · iapply (errOrNil_of E _) $$ Hok
     iexists e
     iframe
     ipureintro
@@ -137,14 +136,24 @@ theorem os.Mkdir.wp_proofTree (R : Roots) (p : GoString) (perm : w32) (I : IProp
     simp
     first | exact h0 | simpa using h0 | (intro h; apply h0; rw [h]; rfl)
 
-/-- **`os.Mkdir(p)` at a root or an ancestor of one** (`PathKind` is not `1`): any errno but 0,
-no step of the extension (each `EINTR` retried): an error (one `fmt` formats). -/
-theorem os.Mkdir.wp_proofNotTree (R : Roots) (p : GoString) (perm : w32)
+/-- **`os.Mkdir(p)` below a root** (`PathKind` is `1`): attempts (`os.mkdirAttempt`) until one does
+not return `EINTR`; its errno `e` gives the result: `nil` for 0, else a `*PathError` (one `fmt`
+formats, given `syscall`'s package fact `syscall.errnoOk`: `fmtErrorOkOrNil`). -/
+theorem os.Mkdir.wp_proofTree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) (Ψ : w64 → IProp GF)
+    (hpin : PathIn R p) (htn : RootsTreeName R p) (hmo : perm &&& W32 0o700 = W32 0o700) :
+    {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ I ∗ □ os.mkdirAttempt p I Ψ }}
+      (App (App (Val (@! os.Mkdir)) (Val #p)) (Val #perm))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗
+        ∃ e : w64, Ψ e ∗ ⌜e ≠ W64 4 ∧ (err = interface.nil ↔ e = 0)⌝ }} :=
+  os.Mkdir.wp_proofTreeErr (fmtErrorOk (GF := GF) (hG := hG)) R p perm I Ψ hpin htn hmo
+
+/-- `wp_proofNotTree` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.Mkdir.wp_proofNotTreeErr (E : GoInterface → IProp GF) [OsErr E] (R : Roots) (p : GoString) (perm : w32)
     (hk : ∀ Φ : val → IProp GF, osInv (GF := GF) ∗ osSharedInv R ∗ (∀ k : w64, ⌜k ≠ W64 1⌝ -∗ Φ #k) ⊢
       WP (App (Val (@! syscall.fsPathKind)) (Val #p)) {{ Φ }}) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R }}
       (App (App (Val (@! os.Mkdir)) (Val #p)) (Val #perm))
-    {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err }} := by
+    {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ E err }} := by
   wp_start as ⟨#Hsys, #Hos, #Hsi⟩
   try wp_auto
   wp_apply os.fixLongPath.wp_proof
@@ -196,22 +205,31 @@ theorem os.Mkdir.wp_proofNotTree (R : Roots) (p : GoString) (perm : w32)
   iframe Hok
   ipureintro; intro hc; cases hc
 
-/-- `os.Mkdir(d/b)` of a name holding something (a fraction of a claim on names containing `b`), with
-a fraction of the call permission: an error (one `fmt` formats), no effect. -/
-theorem os.Mkdir.wp_takenS (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (N : NameSet)
+/-- **`os.Mkdir(p)` at a root or an ancestor of one** (`PathKind` is not `1`): any errno but 0,
+no step of the extension (each `EINTR` retried): an error (one `fmt` formats). -/
+theorem os.Mkdir.wp_proofNotTree (R : Roots) (p : GoString) (perm : w32)
+    (hk : ∀ Φ : val → IProp GF, osInv (GF := GF) ∗ osSharedInv R ∗ (∀ k : w64, ⌜k ≠ W64 1⌝ -∗ Φ #k) ⊢
+      WP (App (Val (@! syscall.fsPathKind)) (Val #p)) {{ Φ }}) :
+    {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R }}
+      (App (App (Val (@! os.Mkdir)) (Val #p)) (Val #perm))
+    {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err }} :=
+  os.Mkdir.wp_proofNotTreeErr (fmtErrorOk (GF := GF) (hG := hG)) R p perm hk
+
+/-- `wp_takenS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.Mkdir.wp_takenSErr (E : GoInterface → IProp GF) [OsErr E] (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (N : NameSet)
     (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
     (hi : (h.cur !! b).isSome) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
         osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
       (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
     {{ (err : GoInterface), RET #err; osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc ∗
-        ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err }} := by
+        ⌜err ≠ interface.nil⌝ ∗ E err }} := by
   iintro %Φ ⟨#Hsys, #Hos, #Hsi, Hp, Hn, Hperm⟩ HΦ
   icases osPathS_pathIn_keep R d dq j $$ Hp with ⟨%hpd, Hp⟩
   have hpin : PathIn R (child d b) := pathIn_child hpd.2 hb
   have htn : RootsTreeName R (child d b) := os.treeName_child hpd.2 hb
   imod osLogLb_0 with #Hlb
-  wp_apply (os.Mkdir.wp_proofTree R (child d b) perm
+  wp_apply (os.Mkdir.wp_proofTreeErr E R (child d b) perm
     iprop(osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc)
     (fun e => iprop(⌜e ≠ 0⌝ ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc))
     hpin htn hmo) $$ [Hp Hn Hperm] as %err ⟨#Hok, %e, ⟨%he0, Hp, Hn, Hperm⟩, %he⟩
@@ -235,7 +253,19 @@ theorem os.Mkdir.wp_takenS (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (
   iframe
   isplitr
   · ipureintro; exact hne
-  iapply (fmtErrorOkOrNil_ne err hne) $$ Hok
+  iapply (errOrNil_ne E err hne) $$ Hok
+
+/-- `os.Mkdir(d/b)` of a name holding something (a fraction of a claim on names containing `b`), with
+a fraction of the call permission: an error (one `fmt` formats), no effect. -/
+theorem os.Mkdir.wp_takenS (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (N : NameSet)
+    (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
+    (hi : (h.cur !! b).isSome) (hmo : perm &&& W32 0o700 = W32 0o700) :
+    {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
+        osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
+      (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
+    {{ (err : GoInterface), RET #err; osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc ∗
+        ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err }} :=
+  os.Mkdir.wp_takenSErr (fmtErrorOk (GF := GF) (hG := hG)) d b perm R j N dq dqn h qc hb hN hi hmo
 
 end proof
 

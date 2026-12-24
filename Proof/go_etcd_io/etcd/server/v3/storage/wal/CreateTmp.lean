@@ -13,6 +13,7 @@ the directories under it. What `Create` does to `nm.tmp` before it publishes it,
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateCallees
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist
 public import Proof.os.StatS
@@ -156,6 +157,38 @@ theorem wp_removeAllTmp (wp_RmSub : os.RemoveAll.specSubS (GF := GF) (hG := hG))
         (∃ h', tmpAny j b h' ∗
           ⌜err = interface.nil → FsNoErrAt (child d b) → FsNoErrAt d → h'.cur !! b = none⌝) ∗
         fmtErrorOkOrNil err }} := by
+
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hsi, Hp, Ht, Hperm⟩ HΦ
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  unfold tmpAny tmpCls
+  icases Ht with ⟨Hn, %ct, Hct, %hct⟩
+  wp_apply wp_RmSub d b j R qd h ct hb hct.1 hct.2 $$ [Hp Hn Hct Hperm]
+    as %err ⟨Hp, Hperm, ⟨%h', %cl', Hn, Hcl, %hpost⟩, Hok⟩
+  · iframe; (repeat' isplitl []) <;> iassumption
+  obtain ⟨hes, hcs, hnil⟩ := hpost
+  iapply HΦ
+  iframe Hp Hperm Hok
+  iexists h'
+  isplitl [Hn Hcl]
+  · iframe Hn
+    iexists cl'
+    iframe Hcl
+    ipureintro
+    exact ⟨SubCover.of_sub hct.1 hcs (fun n hn => hes b n hn), ClRanked.of_sub hcs hct.2⟩
+  · ipureintro; exact hnil
+
+/-- `wp_removeAllTmp` for any predicate of the OS's errors (`OsErr`). -/
+theorem wp_removeAllTmpErr (E : GoInterface → IProp GF) (wp_RmSub : os.RemoveAll.specSubSErr E (GF := GF) (hG := hG))
+    (d b : GoString) (R : Roots) (j : Ino) (qd : Qp) (h : NamesH) (hb : NameOk b) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗ tmpAny j b h ∗
+        osCallPerm (callKey R d) 1 }}
+      (App (Val (@! os.RemoveAll)) (Val #(child d b)))
+    {{ (err : GoInterface), RET #err; osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
+        (∃ h', tmpAny j b h' ∗
+          ⌜err = interface.nil → FsNoErrAt (child d b) → FsNoErrAt d → h'.cur !! b = none⌝) ∗
+        errOrNil E err }} := by
 
   iintro %Φ ⟨#Hpkg, #Hinv, #Hsi, Hp, Ht, Hperm⟩ HΦ
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []

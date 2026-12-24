@@ -31,18 +31,22 @@ const (
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
 	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
-	AuthAdmin                // runtime auth administration: grants, revocations, password change, auth toggled; revoked access refused (#101 item 6: kind 14 once kinds 12 and 13 land before it)
+	AuthAdmin                // runtime auth administration: grants, revocations, password change, auth toggled; revoked access refused (#101 item 6)
+	Locks        Kind = 13   // two sessions contend for a mutex and an election
 	MoveLeader   Kind = 14   // leader transfer: Status finds the leader, MoveLeader to another voter; no check of its own (#101 item 10; 12 is authAdmin's, item 6, and 13 Locks', item 9)
 	Naming       Kind = 15   // service endpoints registered, removed and resolved with client/v3/naming, checked against its writes (#102 item 7)
 	Mirror       Kind = 16   // client/v3/mirror's copy of a prefix, compared with Gets at its revisions (#102 item 8; 15 is naming's, item 7)
 	Health       Kind = 17   // the members' health endpoints: a healthy quorum check means a caught-up member, the local checks never fail (#102 item 9; 15 is naming's, item 7, and 16 mirror's, item 8)
+	Recipes      Kind = 19   // queue, barrier and reader/writer handoffs (18 reserved for downgrade)
+	STM          Kind = 20   // transfers between accounts by client/v3/concurrency's STM: the total never changes (#102 item 13; 18, 19 and 22 are other proposals')
+	Leasing      Kind = 21   // client/v3/leasing: a client's cached Gets of the keys it holds, compared with the store (#102 item 14; 18, 19 and 22 are reserved, 20 is STM's, item 13)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", Locks: "locks", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health", Recipes: "recipes", STM: "stm", Leasing: "leasing"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -57,8 +61,8 @@ func (k Kind) String() string {
 // ignores Clients and Ops).
 type Workload struct {
 	Kind    Kind
-	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader, Health: concurrent loops
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health: rounds per loop
+	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader, Health, STM, Leasing: concurrent loops
+	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health, STM, Leasing: rounds per loop
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
@@ -210,7 +214,7 @@ func alone(k Kind) bool { return k == Auth || k == AuthLease || k == AuthAdmin }
 // Workload.needsAuth).
 func NeedsAuth(k Kind) bool { return alone(k) }
 func grantsLeases(k Kind) bool {
-	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry
+	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry || k == Locks || k == Recipes || k == Leasing
 }
 
 // compatible is Lean's Compatible (the kinds known: WellFormed checks them first). A kind that
@@ -252,7 +256,7 @@ func boundsOk(w Workload) bool {
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
 	case Durable:
 		return 0 <= c && c <= MaxDurable
-	case Maint, MoveLeader, Health:
+	case Maint, MoveLeader, Health, STM, Leasing:
 		return 0 <= c && c < 1<<31 && 0 <= o
 	}
 	return true

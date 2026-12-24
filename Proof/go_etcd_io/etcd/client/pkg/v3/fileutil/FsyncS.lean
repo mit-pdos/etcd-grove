@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/FsyncS.lean`.
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.NsAbove
 
@@ -34,14 +35,19 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS
   iexact Hr
 
 variable [os.Assumptions] [go.BasicIntoValInj] in
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutS :
-    go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS (GF := GF) (hG := hG) := by
+/-- `wp_proofOutS` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutSErr (E : GoInterface → IProp GF) [OsErr E] :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutSErr E (GF := GF) (hG := hG) := by
   intro f fd name dqf
   wp_start as Hpre
   wp_auto
-  wp_apply os.File.Sync.wp_proofOutS f fd name dqf $$ Hpre as %err Hr
+  wp_apply os.File.Sync.wp_proofOutSErr E f fd name dqf $$ Hpre as %err Hr
   iapply HΦ
   iexact Hr
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutS :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS (GF := GF) (hG := hG) :=
+  go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutSErr (fmtErrorOk (GF := GF) (hG := hG))
 
 end proof
 

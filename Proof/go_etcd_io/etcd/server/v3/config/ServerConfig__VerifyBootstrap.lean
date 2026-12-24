@@ -5,6 +5,7 @@ Proof of `config.ServerConfig.VerifyBootstrap.spec` (claim #34, stage 2, 2026-11
 -/
 module
 
+public import Spec.fmt.ErrorfErr
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__VerifyBootstrap
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__hasLocalMember
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__advertiseMatchesCluster
@@ -41,14 +42,15 @@ local instance (priority := high) verifyBootstrap_eq_interface_nil_r (elems : Li
   have h := go.go_eq_interface (elems := elems) i interface.nil
   cases i <;> simpa using h
 
-theorem config.ServerConfig.VerifyBootstrap.wp_proof
-    (hLocal : config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG))
-    (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := GF) (hG := hG))
+/-- `wp_proof` for any `Er` (`ErrAny`). -/
+theorem config.ServerConfig.VerifyBootstrap.wp_proofErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (hLocal : config.ServerConfig.hasLocalMember.specErr Er (GF := GF) (hG := hG))
+    (hAdv : config.ServerConfig.advertiseMatchesCluster.specErr Er (GF := GF) (hG := hG))
     (hDup : config.CheckDuplicateURL.spec (GF := GF) (hG := hG))
     (hStr : types.URLsMap.String.spec (GF := GF) (hG := hG))
     (hDisc : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
-    config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) := by
+    (hErrorf : fmt.Errorf.specErr Er (GF := GF) (hG := hG)) :
+    config.ServerConfig.VerifyBootstrap.specErr Er (GF := GF) (hG := hG) := by
   intro p cfg m urls peer Hsum Hplain Hbytes Hadv
   wp_start as ⟨#Hname, #Hmapf, #Hpeerf, #Hlgf, #Hdcf, #Hm, #Hurls, #Hpeer, #Hzlg⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -62,7 +64,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
   have hC := go.method_set_is (t := go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty) go!"CanInterface"
   simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at hE hF hS hC
   try wp_auto
-  wp_apply hLocal p cfg m $$ [] as %err1 %Herr1
+  wp_apply hLocal p cfg m $$ [] as %err1 Herr1
   · iframe #
   try wp_auto
   wp_if_destruct
@@ -70,11 +72,15 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
   · -- `err != nil`: the error
     try wp_auto
     iapply HΦ
-    ipureintro; left; assumption
-  rcases Herr1 with Hne | ⟨-, Hin⟩
-  · exact absurd rfl Hne
+    icases Herr1 with (H | %H)
+    · ileft; iexact H
+    · exact absurd H.1 (by assumption)
+  icases Herr1 with (H | %H)
+  · ihave %Hne := hA.ne _ $$ H
+    exact absurd rfl Hne
+  have Hin := H.2
   try wp_auto
-  wp_apply hAdv p cfg m urls peer Hin (Hadv Hin) $$ [] as %err2 -
+  wp_apply hAdv p cfg m urls peer Hin (Hadv Hin) $$ [] as %err2 Herr2
   · iframe #
   try wp_auto
   wp_if_destruct
@@ -82,7 +88,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
   · -- `err != nil`: the error
     try wp_auto
     iapply HΦ
-    ipureintro; left; assumption
+    ileft; iapply errOrNil_ne Er _ (by assumption) $$ Herr2
   try wp_auto
   wp_apply hDup cfg.InitialPeerURLsMap' m urls $$ [] as %dup -
   · iframe #
@@ -94,7 +100,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
-    wp_apply hErrorf _ _ _ _ $$ [Hasl] as %e -
+    wp_apply hErrorf _ _ _ _ (by fmt_no_w) $$ [Hasl] as %e ⟨-, He⟩
     · iframe #; iframe Hasl
       iapply (_root_.Perennial.fmt.argsOk_intro (ds := [⟨W8 115, false⟩]) (by rfl))
       unfold _root_.Perennial.fmt.argsOkAt _root_.Perennial.fmt.argsOkAt
@@ -116,7 +122,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
       · itrivial
     (try wp_auto)
     iapply HΦ
-    ipureintro; left; simp
+    ileft; iexact He
   try wp_auto
   -- `c.InitialPeerURLsMap.String()`
   try wp_auto
@@ -132,17 +138,35 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
     cases b
     · -- no discovery either: the error
       try wp_auto
-      wp_apply hErrorf _ _ _ DFrac.discard $$ [] as %e -
+      wp_apply hErrorf _ _ _ DFrac.discard (by fmt_no_w) $$ [] as %e ⟨-, He⟩
       · iframe #
         isplitl
         · iapply ownSlice_nil
         fmt_args_ok
       (try wp_auto)
       iapply HΦ
-      ipureintro; left; simp
-    · (try wp_auto); iapply HΦ; ipureintro; right; exact ⟨rfl, Hin⟩
+      ileft; iexact He
+    · (try wp_auto); iapply HΦ; iright; ipureintro; exact ⟨rfl, Hin⟩
   · rw [show decide (s = ([] : GoString)) = false from decide_eq_false hs]
-    (try wp_auto); iapply HΦ; ipureintro; right; exact ⟨rfl, Hin⟩
+    (try wp_auto); iapply HΦ; iright; ipureintro; exact ⟨rfl, Hin⟩
+
+theorem config.ServerConfig.VerifyBootstrap.wp_proof
+    (hLocal : config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG))
+    (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := GF) (hG := hG))
+    (hDup : config.CheckDuplicateURL.spec (GF := GF) (hG := hG))
+    (hStr : types.URLsMap.String.spec (GF := GF) (hG := hG))
+    (hDisc : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
+    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
+  fun p cfg m urls peer h1 h2 h3 h4 => by
+    iintro %Φ Hpre HΦ
+    wp_apply (config.ServerConfig.VerifyBootstrap.wp_proofErr errNe (config.ServerConfig.hasLocalMember.specErr_errNe hLocal)
+      (config.ServerConfig.advertiseMatchesCluster.specErr_errNe hAdv) hDup hStr hDisc (fmt.Errorf.specErr_errNe hErrorf)
+      p cfg m urls peer h1 h2 h3 h4) $$ Hpre as %err H
+    iapply HΦ
+    icases H with (%h | %h)
+    · ipureintro; left; exact h
+    · ipureintro; right; exact h
 
 end proof
 

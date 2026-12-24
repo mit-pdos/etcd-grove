@@ -74,7 +74,7 @@ func (dec *Decoder) Decode(v any) error {
 	if dec.err != nil {
 		return dec.err
 	}
-	c := getCodec()
+	c := decoderCodec(v)
 	b, err := dec.readValue(c)
 	if err != nil {
 		dec.err = err

@@ -12,6 +12,7 @@ records and writes each key once (`leasingLog_txn`), `rescind`'s included (`leas
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingModel
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingShapes
 public import Proof.go_etcd_io.etcd.client.v3.LogShape
 public import Proof.go_etcd_io.etcd.client.v3.CursorWatchKM
 public import Proof.go_etcd_io.etcd.client.v3.KMLease
@@ -58,11 +59,6 @@ theorem leasingLog_revoke_data (pfx : GoString) {σ : KVState} (hσ : KMStateOk 
   revoke_other _ hσ h.1 id hk
 
 /-! ## `rescind`'s transaction -/
-
-/-- **`rescind(key, rev)`'s transaction**: delete the lease record if it was created before `rev`. -/
-def rescindTxn (pfx key : GoString) (rev : w64) : TxnModel :=
-  { cmps := [compareM (cmpKeyM .create (pfx ++ key)) .lt (.num rev)],
-    thenOps := [.delete (opDeleteModel (pfx ++ key) [])], elseOps := [] }
 
 /-- It is one the adapter's `Commit` takes: plain, writing, naming no lease, with no get. -/
 theorem rescindTxn_shape (pfx key : GoString) (rev : w64) :

@@ -23,9 +23,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
-theorem rafthttp.newStreamRoundTripper.wp_proof
-    (hNTT : transport.NewTimeoutTransport.spec (GF := GF) (hG := hG)) :
-    rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) := by
+/-- `rafthttp.newStreamRoundTripper.wp_proof` for any predicate of the error (p2-su-err). -/
+theorem rafthttp.newStreamRoundTripper.wp_proofErr (Er : GoInterface → IProp GF)
+    (hNTT : transport.NewTimeoutTransport.specErr Er (GF := GF) (hG := hG)) :
+    rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG) := by
   intro tls dt Htls
   wp_start
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport $$ []
@@ -36,13 +37,18 @@ theorem rafthttp.newStreamRoundTripper.wp_proof
   wp_auto
   wp_apply hNTT tls dt (W64 5000000000) (W64 5000000000) Htls as %tr %err Hres
   iapply HΦ
-  icases Hres with (%Hne | ⟨%He, #Hrt⟩)
-  · ileft; ipureintro; exact Hne
+  icases Hres with (Hne | ⟨%He, #Hrt⟩)
+  · ileft; iexact Hne
   · iright; isplitl
     · ipureintro; exact He
     · iunfold transport.peerRtOk; iexists tr; isplitr
       · ipureintro; rfl
       · iexact Hrt
+
+theorem rafthttp.newStreamRoundTripper.wp_proof
+    (hNTT : transport.NewTimeoutTransport.spec (GF := GF) (hG := hG)) :
+    rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) :=
+  rafthttp.newStreamRoundTripper.wp_proofErr errNe hNTT
 
 end proof
 

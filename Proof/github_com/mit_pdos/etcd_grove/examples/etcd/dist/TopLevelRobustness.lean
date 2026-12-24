@@ -259,7 +259,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **`etcd_safe_nocrash` from the auth-off boot and the three auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/
 theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
-    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) : etcd_robust_nocrash.spec :=
+    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) : etcd_robust_nocrash.direct :=
   etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal Haa)
 
 /-- The same deployment and environment as etcd_safe with every machine stable. -/

@@ -6,6 +6,7 @@ Lean-first.
 -/
 module
 
+public import Spec.errors.ErrPred
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.os.NsS
@@ -64,6 +65,17 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specAboveRoot : Prop :=
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
       ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗ osOutFd fd) ∨
        ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOk err) }}
+
+/-- `specAboveRoot` with any predicate `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `specAboveRoot`, at
+`errReadable` its error is one a program can read (`Spec/errors/ErrReadable.lean`; p2-su-err). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specAboveRootErr (E : GoInterface → IProp GF) : Prop :=
+  ∀ (p : GoString) (R : Roots),
+  os.AboveRoot R p →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osAboveInv (GF := GF) }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir)) (Val #p))
+  {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
+      ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗ osOutFd fd) ∨
+       ⌜err ≠ interface.nil ∧ f = null⌝ ∗ E err) }}
 
 end spec
 

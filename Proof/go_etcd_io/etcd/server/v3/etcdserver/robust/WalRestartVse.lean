@@ -29,6 +29,7 @@ Defs tier: callee specs are hypotheses.
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartLens
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalOpenLent
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
@@ -68,12 +69,29 @@ def vseOutL [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS 
                walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
            walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))
 
-/-- **`ValidSnapshotEntries(lg, a.dir)` through lent rows**: the plain pre with code's `walFilesH` and the area's share,
-the witness at a phase `o` whose rows hold the WAL (`walRowUnl`) and `srvFilesLent`; the post: both back, the witness
-at `o`, and the spec's result at the state read, a WAL with `P`. -/
-theorem wal.ValidSnapshotEntries.wp_filesLent
+/-- `vseOutL` with `Er` of the error (`wal.ValidSnapshotEntries.specErr`'s post; p2-su-err). -/
+def vseOutLErr (Er : GoInterface → IProp GF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] (dir : GoString) (ic : Nat)
+    (o : Option WalDur) (sl : GoSlice) (err : GoInterface) : IProp GF :=
+  iprop(Er err ∨ ⌜err = GoInterface.nil⌝ ∗ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+        (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+         WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
+           ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
+             ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
+               walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
+           walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))
+
+theorem vseOutL_of_err [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] (dir : GoString) (ic : Nat)
+    (o : Option WalDur) (sl : GoSlice) (err : GoInterface) :
+    vseOutLErr (GF := GF) errNe dir ic o sl err ⊢ vseOutL dir ic o sl err := by
+  unfold vseOutLErr vseOutL
+  iintro (H | ⟨-, H⟩)
+  · ileft; iexact H
+  · iright; iexact H
+
+/-- `wal.ValidSnapshotEntries.wp_filesLent` for any predicate of the error (p2-su-err). -/
+theorem wal.ValidSnapshotEntries.wp_filesLentErr (Er : GoInterface → IProp GF)
     (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
-      wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
+      wal.ValidSnapshotEntries.specErr Er (GF := GF) walSrvMr)
     [go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
     (lg : Loc) (a : WalA GF) (iw : Nat) (P : WalDur → Prop) (qp : Qp) (o : Ph)
     (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir)
@@ -84,7 +102,7 @@ theorem wal.ValidSnapshotEntries.wp_filesLent
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
         walFilesH a ∗ walAreaHeld a qp ∗ Wt o ∗
-        ∃ x : Option WalDur, ⌜∃ d : WalDur, x = some d ∧ P d⌝ ∗ vseOutL a.dir iw x sl err }}) := by
+        ∃ x : Option WalDur, ⌜∃ d : WalDur, x = some d ∧ P d⌝ ∗ vseOutLErr Er a.dir iw x sl err }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hzap, Hfh, Harea, Hw, #Hlent⟩ HΦ
   iunfold walFilesH at Hfh
@@ -121,8 +139,36 @@ theorem wal.ValidSnapshotEntries.wp_filesLent
   iexists x
   isplitr
   · ipureintro; exact hx
-  iunfold vseOutL
+  iunfold vseOutLErr
   iexact Hr
+
+/-- **`ValidSnapshotEntries(lg, a.dir)` through lent rows**: the plain pre with code's `walFilesH` and the area's share,
+the witness at a phase `o` whose rows hold the WAL (`walRowUnl`) and `srvFilesLent`; the post: both back, the witness
+at `o`, and the spec's result at the state read, a WAL with `P`. -/
+theorem wal.ValidSnapshotEntries.wp_filesLent
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
+    [go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
+    (lg : Loc) (a : WalA GF) (iw : Nat) (P : WalDur → Prop) (qp : Qp) (o : Ph)
+    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir)
+    (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask) (hrow : walRowUnl RowsT a iw P o) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walFilesH a ∗ walAreaHeld a qp ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
+    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        walFilesH a ∗ walAreaHeld a qp ∗ Wt o ∗
+        ∃ x : Option WalDur, ⌜∃ d : WalDur, x = some d ∧ P d⌝ ∗ vseOutL a.dir iw x sl err }}) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ Hpre HΦ
+  wp_apply (wal.ValidSnapshotEntries.wp_filesLentErr errNe (by intros; exact wal.ValidSnapshotEntries.specErr_errNe hVSE)
+    Nk Wt RowsT RowsP lg a iw P qp o hia hca hpf hNk hrow) $$ Hpre as %sl %err ⟨H1, H2, H3, %x, %hx, Hr⟩
+  iapply HΦ
+  iframe H1 H2 H3
+  iexists x
+  isplitr
+  · ipureintro; exact hx
+  iapply vseOutL_of_err $$ Hr
 
 end vse
 

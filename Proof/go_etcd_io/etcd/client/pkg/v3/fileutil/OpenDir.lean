@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/OpenDir.lean`.
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.os.NsAbove
 public import Proof.os.NsSOk
@@ -46,16 +47,21 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE :
   iapply HΦ
   iexact Hr
 
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofAboveRoot :
-    go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specAboveRoot (GF := GF) (hG := hG) := by
+/-- `wp_proofAboveRoot` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofAboveRootErr (E : GoInterface → IProp GF) [OsErr E] :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specAboveRootErr E (GF := GF) (hG := hG) := by
   intro p R hp
   wp_start as ⟨#Hinv, #Hsi, #Hab⟩
   wp_auto
-  wp_apply os.Open.wp_proofAboveS p R (os.aboveRoot_rootsAbove hp) $$ []
+  wp_apply os.Open.wp_proofAboveSErr E p R (os.aboveRoot_rootsAbove hp) $$ []
     as %f %err Hr
   · (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   iapply HΦ
   iexact Hr
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofAboveRoot :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specAboveRoot (GF := GF) (hG := hG) :=
+  go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofAboveRootErr (fmtErrorOk (GF := GF) (hG := hG))
 
 end proof
 

@@ -26,8 +26,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom AlarmMember.String.implOk 4215209495409208963
-axiom EtcdServer.monitorClusterVersions.implOk 5748369899221570718
-axiom EtcdServer.monitorStorageVersion.implOk 9728842961361736911
+axiom EtcdServer.monitorClusterVersions.implOk 4257067904903281897
+axiom EtcdServer.monitorStorageVersion.implOk 4289177762087837660
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -152,7 +152,7 @@ axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
 axiom pbTxnRequestT_reg 17793081642492058137
-axiom pbTxnResponseT_reg 7323078456117874747
+axiom pbTxnResponseT_reg 17275162431380741825
 axiom probing.NewHandler.implOk 1941245723690623864
 axiom prometheus.CounterVec.With.implOk 12836628973970343133
 axiom prometheus.CounterVec.WithLabelValues.implOk 13829217054615214557
@@ -176,13 +176,13 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 478559786696264206
 axiom snap.Snapshotter.SaveDBFrom.implOk 15220350242928351941
-axiom storage.NewBackendQuota.wp_proof 16398671176890752230
+axiom storage.NewBackendQuota.wp_proof 17248979933647813665
 axiom streamKeyFromCtx.implOk 14572347684748769517
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 10648426035939026882
-axiom txn.WarnOfExpensiveRequest.implOk 151746710245762733
-axiom txn.WarnOfFailedRequest.implOk 2154268835364914383
+axiom txn.WarnOfExpensiveRequest.implOk 6976177445814585318
+axiom txn.WarnOfFailedRequest.implOk 5598555043427857336
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

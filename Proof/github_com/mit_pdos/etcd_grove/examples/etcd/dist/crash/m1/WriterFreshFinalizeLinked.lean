@@ -1,6 +1,7 @@
 /- Fresh Finalize borrows the batch resources without disturbing the timer's view. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshOuterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshShareSel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
@@ -27,13 +28,14 @@ set_option linter.unusedVariables false
 set_option maxHeartbeats 4000000
 set_option maxRecDepth 100000
 
-theorem bootstrappedCluster.Finalize.wp_proofFreshWriter
+/-- `bootstrappedCluster.Finalize.wp_proofFreshWriter` for any predicate of the error (p2-su-err). -/
+theorem bootstrappedCluster.Finalize.wp_proofFreshWriterErr (Er : GoInterface → IProp GF)
     (hID : membership.RaftCluster.ID.specO (GF := GF) (hG := hG))
     (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG))
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
     (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
     (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
-    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.specErr Er (GF := GF) (hG := hG))
     (hIIR : membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG))
     (hRows : bootClusterRows.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c s : Loc)
@@ -60,7 +62,7 @@ theorem bootstrappedCluster.Finalize.wp_proofFreshWriter
       c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
       backend.bOpen d.γB 1 ∗
       backend.rbOwnIn d.γB (fun _ => True) (schema.withMemBkts (backend.rbData d.P D)) ∗
-      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDone U cfg bc.cl' d.be) }} := by
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDone U cfg bc.cl' d.be) }} := by
   wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, #HB, Ho, HRB, Hwbt, Hupd⟩
   ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
   iunfold clusterBuilt at Hcb
@@ -194,7 +196,7 @@ theorem bootstrappedCluster.Finalize.wp_proofFreshWriter
   wp_apply (membership.RaftCluster.Members.spec_static hMembers bc.cl') $$ [$Hmpkg $Hrc]
     as %sl ⟨%mls, Hmls⟩
   (try wp_auto)
-  wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err -
+  wp_apply (hVMLC _ sl mls _) $$ [$Hmpkg $Hmls] as %err ⟨-, Hev⟩
   (try wp_auto)
   ihave Hc : (c ↦{dq} bc : IProp GF) $$ [Cremotes Ccl CnodeID]
   · iapply typedPointsto_combine _ _ _ Hcnn
@@ -268,7 +270,43 @@ theorem bootstrappedCluster.Finalize.wp_proofFreshWriter
     · iexact HclBe
     iexact HcM
   · ileft
-    ipureintro; exact herr
+    iapply errOrNil_ne Er err herr $$ Hev
+
+theorem bootstrappedCluster.Finalize.wp_proofFreshWriter
+    (hID : membership.RaftCluster.ID.specO (GF := GF) (hG := hG))
+    (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG))
+    (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
+    (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
+    (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hIIR : membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG))
+    (hRows : bootClusterRows.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (c s : Loc)
+    (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
+    (bw : bootstrappedWAL) (d : mvcc.KBReal) (W Pk : IProp GF)
+    (D : backend.Data) (dq dqs dqb dqw : DFrac)
+    (Pr : GMap GoString backend.BktData → IProp GF)
+    (Hhw : bw.haveWAL' = false) (Hok : bootGo.membersOk cfg U)
+    (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hid : bc.nodeID' = bootGo.id cfg U)
+    (Hbe : bk.be' = interface.mkOk
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
+    (Hm : d.P.has mvcc.membersBI) (Hmr : d.P.has mvcc.membersRemovedBI)
+    (Hcl : d.P.has mvcc.clusterBI) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗ c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗
+      sto.wal' ↦{dqw} bw ∗ clusterBuilt bc.cl' U cfg ∗
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bOpen d.γB 1 ∗
+      backend.rbOwnIn d.γB (fun _ => True) (backend.rbData d.P D) ∗ backend.wbTok d.γB ∗
+      backend.rbUpdS Pr (fun _ => True) (backend.rbData d.P D)
+        (schema.withMemBkts (backend.rbData d.P D)) }}
+    (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize"))
+      (Val #cfg)) (Val #s))
+    {{ (err : GoInterface), RET #err;
+      c ↦{dq} bc ∗ s ↦{dqs} sto ∗ sto.backend' ↦{dqb} bk ∗ sto.wal' ↦{dqw} bw ∗
+      backend.bOpen d.γB 1 ∗
+      backend.rbOwnIn d.γB (fun _ => True) (schema.withMemBkts (backend.rbData d.P D)) ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDone U cfg bc.cl' d.be) }} :=
+  bootstrappedCluster.Finalize.wp_proofFreshWriterErr errNe hID hSetID hNMB hSB hMembers (membership.ValidateMaxLearnerConfig.specErr_errNe hVMLC) hIIR hRows cfg U c s bc sto bk bw d W Pk D dq dqs dqb dqw Pr Hhw Hok HiOk Hid Hbe Hm Hmr Hcl
 
 end proof
 

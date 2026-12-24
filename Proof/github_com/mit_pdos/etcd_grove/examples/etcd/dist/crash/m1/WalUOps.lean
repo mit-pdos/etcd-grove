@@ -9,6 +9,7 @@ directory (`cfg.DedicatedWALDir' = ℓ.dir`), the shape of the skeleton's `walU.
 Defs tier: every callee spec is a hypothesis. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalU
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
@@ -907,14 +908,10 @@ theorem walU_discAU2 (a : WalA GF) (γw : GName) (i : Nat)
     iframe HQ Hhd
     iexact Hpin
 
-/-- **`wal.Discard(cfg.Logger, cfg.WALDir())` at the store after `Exist`'s `true`** (C4; I-F; `bootstrap.go:96`,
-`unsaved.go:107-120`): the client's update `w ↦ none` committed at the rename. Three outcomes (the hSC lead's decision
-(b), 2026-12-11): success, the store back at no WAL; `RemoveAll(dir.tmp)`'s error, nothing done (the store's handle
-lost with the update's frame; the invariant intact); the fsync's error after the rename, the update committed, no
-handle (`wal.Discard.spec` loses the area's resources). -/
-theorem walU_discard
+/-- `walU_discard` for any predicate of the error (p2-su-err). -/
+theorem walU_discardErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)]
     (hDis : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Discard.spec (GF := GF) walSrvMr)
+      wal.Discard.specErr E (GF := GF) walSrvMr)
     (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (lg : Loc) (γw : GName)
     (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
@@ -922,8 +919,8 @@ theorem walU_discard
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #lg)) (Val #dir))
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ isWalStoreU ℓ γw ∗ ∃ w, Q w ()) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ∃ w, Q w ()) }} := by
+        (⌜err ≠ GoInterface.nil⌝ ∗ E err) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ E err ∗ ∃ w, Q w ()) }} := by
   subst hdir
   iintro %Φ ⟨#Hpkg, #Hz, Hst, Hc⟩ HΦ
   iunfold walSeenU at Hst
@@ -972,6 +969,25 @@ theorem walU_discard
     icases HQ1 with ⟨HQ, -, -⟩
     iframe Hf HQ
     ipureintro; exact he
+
+/-- **`wal.Discard(cfg.Logger, cfg.WALDir())` at the store after `Exist`'s `true`** (C4; I-F; `bootstrap.go:96`,
+`unsaved.go:107-120`): the client's update `w ↦ none` committed at the rename. Three outcomes (the hSC lead's decision
+(b), 2026-12-11): success, the store back at no WAL; `RemoveAll(dir.tmp)`'s error, nothing done (the store's handle
+lost with the update's frame; the invariant intact); the fsync's error after the rename, the update committed, no
+handle (`wal.Discard.spec` loses the area's resources). -/
+theorem walU_discard
+    (hDis : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Discard.spec (GF := GF) walSrvMr)
+    (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (lg : Loc) (γw : GName)
+    (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walSeenU ℓ γw ∗ discU γw Q }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #lg)) (Val #dir))
+    {{ (err : GoInterface), RET #err;
+        (⌜err = GoInterface.nil⌝ ∗ isWalStoreU ℓ γw ∗ ∃ w, Q w ()) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ∃ w, Q w ()) }} :=
+  walU_discardErr fmtErrorOk hDis ℓ dir hdir lg γw Q
 
 end discard
 

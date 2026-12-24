@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 17 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 17", len(kinds))
+	if len(kinds) != 21 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 21", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -241,14 +241,14 @@ func TestWellFormed(t *testing.T) {
 		t.Errorf("no workload, no token provider failed: %v", err)
 	}
 	// A workload that grants leases excludes other key writers (§27.7 Q2).
-	// LeaseRead can accompany either grant workload with auth off.
+	// LeaseRead can accompany any grant workload with auth off.
 	lws := []Workload{{Kind: deployment.LeaseRead}, {Kind: deployment.LeaseCatchup}}
 	bad, err = RandomDeployment("wfl", 3, addr, lws, testNodes(lws))
 	if err != nil {
 		t.Fatal(err)
 	}
 	bad.Cfg.Retention = 0
-	for _, g := range []deployment.Kind{deployment.LeaseCatchup, deployment.LeaseExpiry} {
+	for _, g := range []deployment.Kind{deployment.LeaseCatchup, deployment.LeaseExpiry, deployment.Locks, deployment.Recipes} {
 		for _, x := range []Workload{{Kind: deployment.PutGet}, {Kind: deployment.Compact}, {Kind: deployment.Durable, Clients: 1}} {
 			bad.Workloads = []Workload{x, {Kind: g}}
 			bad.Nodes = [][]string{{}, {}}
@@ -277,6 +277,8 @@ func TestWellFormed(t *testing.T) {
 	bad.Cfg.Auth = true
 	for _, ws := range [][]Workload{
 		{{Kind: deployment.LeaseExpiry}},
+		{{Kind: deployment.Locks}},
+		{{Kind: deployment.Recipes}},
 		{{Kind: deployment.AuthLease}, {Kind: deployment.LeaseExpiry}},
 		{{Kind: deployment.AuthAdmin}, {Kind: deployment.PutGet}},
 	} {
@@ -297,7 +299,7 @@ func TestWellFormed(t *testing.T) {
 		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
 		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
 		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
-		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup},
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, {Kind: deployment.Locks}, {Kind: deployment.Recipes},
 	} {
 		ws := []Workload{x, maint}
 		if _, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws)); err != nil {
@@ -318,7 +320,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.Health + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Health + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
@@ -447,6 +449,85 @@ func TestWellFormedMirror(t *testing.T) {
 	}
 	if m.Kind.String() != "mirror" {
 		t.Error("mirror's name")
+	}
+}
+
+// TestWellFormedSTM: the stm workload writes keys, but reads no revision as its own: it runs beside compact,
+// putget, durable, mirror, naming and the workloads that write no key, and beside no workload that needs the
+// only writer, grants leases or runs alone; its bounds are maint's.
+func TestWellFormedSTM(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("127.0.0.1:%d", 20000+2*i), fmt.Sprintf("127.0.0.1:%d", 20001+2*i)
+	}
+	m := Workload{Kind: deployment.STM, Clients: 2, Ops: 5}
+	for _, c := range []struct {
+		w  Workload
+		ok bool
+	}{
+		{Workload{Kind: deployment.Compact}, true}, {Workload{Kind: deployment.PutGet}, true},
+		{Workload{Kind: deployment.Durable, Clients: 1}, true}, {Workload{Kind: deployment.Mirror}, true},
+		{Workload{Kind: deployment.Naming}, true}, {Workload{Kind: deployment.LeaseRead}, true},
+		{Workload{Kind: deployment.Maint, Clients: 1, Ops: 3}, true},
+		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.Watch, Clients: 1, Ops: 3}, false},
+		{Workload{Kind: deployment.Cache, Clients: 1, Ops: 3}, false}, {Workload{Kind: deployment.LeaseExpiry}, false},
+		{Workload{Kind: deployment.Locks}, false}, {Workload{Kind: deployment.Recipes}, false},
+		{Workload{Kind: deployment.Leasing, Clients: 1, Ops: 3}, false},
+		{Workload{Kind: deployment.Auth}, false}, {m, false},
+	} {
+		ws := []Workload{c.w, m}
+		if _, err := RandomDeployment("wfs", 3, addr, ws, testNodes(ws)); (err == nil) != c.ok {
+			t.Errorf("stm beside %v: %v", c.w.Kind, err)
+		}
+	}
+	for _, w := range []Workload{{Kind: deployment.STM, Clients: -1}, {Kind: deployment.STM, Clients: 1 << 31},
+		{Kind: deployment.STM, Ops: -1}, {Kind: deployment.Health + 1}, {Kind: deployment.Leasing + 1}} {
+		ws := []Workload{w}
+		if _, err := RandomDeployment("wfs", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if m.Kind.String() != "stm" {
+		t.Error("stm's name")
+	}
+}
+
+// TestWellFormedLeasing: the leasing workload writes keys and grants leases: it runs beside the workloads
+// that write no key and grant none, and beside no other.
+func TestWellFormedLeasing(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("127.0.0.1:%d", 20000+2*i), fmt.Sprintf("127.0.0.1:%d", 20001+2*i)
+	}
+	m := Workload{Kind: deployment.Leasing, Clients: 2, Ops: 3}
+	for _, c := range []struct {
+		w  Workload
+		ok bool
+	}{
+		{Workload{Kind: deployment.LeaseRead}, true}, {Workload{Kind: deployment.Maint, Clients: 1, Ops: 1}, true},
+		{Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 1}, true}, {Workload{Kind: deployment.Health, Clients: 1, Ops: 1}, true},
+		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.PutGet}, false},
+		{Workload{Kind: deployment.Naming}, false}, {Workload{Kind: deployment.LeaseCatchup}, false},
+		{Workload{Kind: deployment.Locks}, false}, {Workload{Kind: deployment.Recipes}, false},
+		{Workload{Kind: deployment.STM, Clients: 1, Ops: 3}, false},
+		{Workload{Kind: deployment.LeaseExpiry}, false}, {Workload{Kind: deployment.Auth}, false}, {m, false},
+	} {
+		ws := []Workload{c.w, m}
+		if _, err := RandomDeployment("wfg", 3, addr, ws, testNodes(ws)); (err == nil) != c.ok {
+			t.Errorf("leasing beside %v: %v", c.w.Kind, err)
+		}
+	}
+	ws := []Workload{m}
+	d, err := RandomDeployment("wfg", 3, addr, ws, testNodes(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []Workload{{Kind: deployment.Leasing, Clients: -1}, {Kind: deployment.Leasing, Ops: -1}, {Kind: deployment.Leasing + 1}} {
+		d.Workloads = []Workload{w}
+		if WellFormed(d) == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if deployment.Leasing.String() != "leasing" || (deployment.Leasing+1).String() != "unknown" {
+		t.Error("leasing's name")
 	}
 }
 
@@ -590,6 +671,9 @@ func TestMainBootOnly(t *testing.T) {
 			ServerCfg{CompactorMode: deployment.CompactorRevision, Retention: 10, SnapCount: 100, CatchUp: 5}},
 		{"leaseCatchup", []Workload{{Kind: deployment.LeaseCatchup}}, in},
 		{"leaseExpiry", []Workload{{Kind: deployment.LeaseExpiry}}, in},
+		{"locks", []Workload{{Kind: deployment.Locks}}, in},
+		{"recipes", []Workload{{Kind: deployment.Recipes}}, in},
+		{"leasing", []Workload{{Kind: deployment.Leasing, Clients: 1, Ops: 1}}, in},
 	}
 	for k, c := range out {
 		t.Run("out/"+c.name, func(t *testing.T) {
@@ -735,6 +819,12 @@ func deployRoundOf(t *testing.T, round int, netns bool, crash string, sz Sizes, 
 		}
 		if err := healthNonVacuous(l); err != nil {
 			t.Errorf("round %d: %v", round, err)
+		}
+		if strings.HasPrefix(l, "stm: checked (puts 0,") {
+			t.Errorf("round %d: no transfer committed: %q", round, l)
+		}
+		if strings.HasPrefix(l, "leasing: checked (") && strings.HasSuffix(l, ", from the cache 0)") {
+			t.Errorf("round %d: leasing checked no reply from the cache: %q", round, l)
 		}
 	}
 	os.RemoveAll(work)

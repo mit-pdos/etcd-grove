@@ -25,10 +25,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom AlarmMember.String.implOk 4215209495409208963
-axiom EtcdServer.leaseTimeToLive.implOk 13803585170350871155
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 7622020484117928015
-axiom EtcdServer.monitorClusterVersions.implOk 5748369899221570718
-axiom EtcdServer.monitorStorageVersion.implOk 9728842961361736911
+axiom EtcdServer.leaseTimeToLive.implOk 9655869728860687888
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 12284445238360362696
+axiom EtcdServer.monitorClusterVersions.implOk 4257067904903281897
+axiom EtcdServer.monitorStorageVersion.implOk 4289177762087837660
 axiom RangeRequest.String.implOk 17849632702645692206
 axiom auth.authStore.AuthInfoFromTLS.implOk 13372218287790073621
 axiom auth.newTokenProviderJWT.implOk 14899216257011715059
@@ -71,7 +71,7 @@ axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 7922675437509769401
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
-axiom membership.RaftCluster.String.implOk 12166607745827288134
+axiom membership.RaftCluster.String.implOk 12288284424954490985
 axiom netutil.normalizeHost.implOk 7100753274176064936
 axiom probing.NewHandler.implOk 1941245723690623864
 axiom prometheus.CounterVec.With.implOk 12836628973970343133
@@ -90,13 +90,13 @@ axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 478559786696264206
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 17450356739740664437
 axiom snap.Snapshotter.SaveDBFrom.implOk 15220350242928351941
-axiom storage.NewBackendQuota.wp_proof 16398671176890752230
+axiom storage.NewBackendQuota.wp_proof 17248979933647813665
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 10648426035939026882
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 151746710245762733
-axiom txn.WarnOfFailedRequest.implOk 2154268835364914383
+axiom txn.WarnOfExpensiveRequest.implOk 6976177445814585318
+axiom txn.WarnOfFailedRequest.implOk 5598555043427857336
 axiom txnRequestStringer.String.implOk 11439480183521670203
 axiom v3rpc.wp_WithTimeout_weak 18035356594131124206
 axiom zap.Stack.implOk 13176719928661168257

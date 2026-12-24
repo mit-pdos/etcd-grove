@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.schema
 public import Spec.go_uber_org.zap.Defs
@@ -32,6 +33,24 @@ abbrev schema.unsafeValidate.spec : Prop :=
       metaViewOpen E View ∗ Tok }}
     (App (App (Val (@! unsafeValidate)) (Val #lg)) (Val #(GoInterface.ok r)))
   {{ (err : GoInterface), RET #err; Tok }}
+
+/-- `spec` with the error `nil` or one `Er` holds of (`Spec/errors/ErrOf.lean`) (p2-su-err). -/
+abbrev schema.unsafeValidate.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (lg : Loc) (r : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (Tok : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ zapLoggerOk lg ∗ □ svRangeSpec r Tok ∗ metaReader r E View (fun _ => iprop(True)) Tok ∗
+      metaViewOpen E View ∗ Tok }}
+    (App (App (Val (@! unsafeValidate)) (Val #lg)) (Val #(GoInterface.ok r)))
+  {{ (err : GoInterface), RET #err; Tok ∗ errOrNil Er err }}
+
+/-- At `errNe`, the variant says no more than `spec`. -/
+theorem schema.unsafeValidate.specErr_errNe (h : schema.unsafeValidate.spec (GF := GF) (hG := hG)) :
+    schema.unsafeValidate.specErr errNe (GF := GF) (hG := hG) := by
+  intro lg r E View Tok
+  iintro %Φ Hpre HΦ
+  wp_apply (h lg r E View Tok) $$ Hpre as %err H
+  iapply HΦ
+  iframe H
+  iapply errOrNil_errNe
 
 end spec
 

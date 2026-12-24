@@ -7,6 +7,8 @@ assumes Go's `growslice` limit, `TrustedCode/os.lean`, pending the user's review
 -/
 module
 
+public import Proof.errors.OsErr
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDirCore
 public import Spec.errors.IsPathErrnoTerm
 public import Proof.os.NsSNE
@@ -29,11 +31,12 @@ variable [sem : go.Semantics]
 variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
+/-- `spec`, and a program can read the error (`errReadable`; p2-su-err, 2026-12-24). -/
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proofRd
     (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
     (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.spec (GF := GF) (hG := hG) := by
+    go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.specRd (GF := GF) (hG := hG) := by
   intro d sl gs es dqs R j dq qc N dqn h hlen
   iintro %Φ ⟨#Hinv, #Hsi, #Hpkg, Hp, Hperm, Hn, Hsl, #Hgs⟩ HΦ
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -133,12 +136,30 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
       · ipureintro; exact ⟨herr, fun ⟨h1, h2, _⟩ => hno ⟨h1, h2⟩⟩
       isplitl []
       · iapply (os.errnoPathErr_fmtErrorOkOrNil err e he) $$ Hsys Herr
+      isplitl []
       · iapply (wp_Term err e he) $$ Hosp Herr
+      · iapply (errnoPathErr_osErr errReadable err e he) $$ Hsys Herr
     · isplitr
       · ipureintro; exact ⟨herr, fun ⟨_, _, h3⟩ => hno h3⟩
       isplitl []
       · iapply (os.errnoPathErr_fmtErrorOkOrNil err e he) $$ Hsys Herr
+      isplitl []
       · iapply (wp_Term err e he) $$ Hosp Herr
+      · iapply (errnoPathErr_osErr errReadable err e he) $$ Hsys Herr
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
+    (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
+    (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
+    (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.spec (GF := GF) (hG := hG) := by
+  intro d sl gs es dqs R j dq qc N dqn h hl
+  iintro %Φ Hpre HΦ
+  wp_apply (go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proofRd wp_Strings wp_Ext wp_Term d sl gs es dqs R j dq qc N dqn h hl) $$ Hpre as %r %err ⟨H1, H2, H3, H4, Hr⟩
+  iapply HΦ
+  iframe H1 H2 H3 H4
+  icases Hr with (H | ⟨%h, H1, H2, -⟩)
+  · ileft; iexact H
+  · iright; iframe H1 H2; ipureintro; exact h
 
 end proof
 

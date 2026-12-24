@@ -17,20 +17,19 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 
 omit [go_etcd_io.etcd.client.v3.Assumptions] in
 /-- The choice applies to the entire list, preserving the order of its pointers. -/
-theorem wireKvs_choice : ∀ (vs : List EtcdKv) (ps : List Loc),
-    ([∗list] v;p ∈ vs;ps, client.kvIsK (GF := GF) p v ∧ (|={⊤}=> kvRoC p (wireKv v))) ⊢
-      client.kvsIsK ps vs ∧ (|={⊤}=> [∗list] p;k ∈ ps;vs.map wireKv, kvRoC p k)
+theorem wireKvs_choiceOf (K : Loc → EtcdKv → IProp GF) : ∀ (vs : List EtcdKv) (ps : List Loc),
+    ([∗list] v;p ∈ vs;ps, K p v ∧ (|={⊤}=> kvRoC p (wireKv v))) ⊢
+      ([∗list] p;v ∈ ps;vs, K p v) ∧ (|={⊤}=> [∗list] p;k ∈ ps;vs.map wireKv, kvRoC p k)
   | [], [] => by
-    unfold client.kvsIsK
     iintro -
     isplit
     · iapply BigSepL2.bigSepL2_nil.2; itrivial
     · imodintro; simp only [List.map_nil]; iapply BigSepL2.bigSepL2_nil.2; itrivial
   | v :: vs, p :: ps => by
     iintro ⟨H, Hs⟩
-    ihave Hs := wireKvs_choice vs ps $$ Hs
+    ihave Hs := wireKvs_choiceOf K vs ps $$ Hs
     isplit
-    · unfold client.kvsIsK
+    · iapply BigSepL2.bigSepL2_cons.2
       isplitl [H]
       · iapply (and_elim_l (PROP := IProp GF)) $$ H
       · iapply (and_elim_l (PROP := IProp GF)) $$ Hs
@@ -44,6 +43,18 @@ theorem wireKvs_choice : ∀ (vs : List EtcdKv) (ps : List Loc),
       · iexact Hs
   | [], _ :: _ => by iintro H; ihave %hl := BigSepL2.bigSepL2_length $$ H; simp at hl
   | _ :: _, [] => by iintro H; ihave %hl := BigSepL2.bigSepL2_length $$ H; simp at hl
+
+omit [go_etcd_io.etcd.client.v3.Assumptions] in
+theorem wireKvs_choice (vs : List EtcdKv) (ps : List Loc) :
+    ([∗list] v;p ∈ vs;ps, client.kvIsK (GF := GF) p v ∧ (|={⊤}=> kvRoC p (wireKv v))) ⊢
+      client.kvsIsK ps vs ∧ (|={⊤}=> [∗list] p;k ∈ ps;vs.map wireKv, kvRoC p k) :=
+  wireKvs_choiceOf client.kvIsK vs ps
+
+omit [go_etcd_io.etcd.client.v3.Assumptions] in
+theorem wireKvs_choiceO (vs : List EtcdKv) (ps : List Loc) :
+    ([∗list] v;p ∈ vs;ps, client.kvIsO (GF := GF) p v ∧ (|={⊤}=> kvRoC p (wireKv v))) ⊢
+      client.kvsIsO ps vs ∧ (|={⊤}=> [∗list] p;k ∈ ps;vs.map wireKv, kvRoC p k) :=
+  wireKvs_choiceOf client.kvIsO vs ps
 
 omit [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] in
 theorem wireKvs_model (vs : List EtcdKv) : (vs.map wireKv).map kvOfC = vs := by

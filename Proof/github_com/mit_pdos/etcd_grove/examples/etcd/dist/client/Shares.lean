@@ -24,8 +24,12 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 17 `health` | `healthShare eps heps`, `heps` the members' health addresses (`client/HealthDefs.lean`; #102 item 9; |
   | | in `wlShareH`, not in `wlShare`: only it reads `heps`) |
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
+  | 13 `locks` | the right to update the shared KV half for both contenders and their leases |
+  | 14 `moveLeader` | `maintShare eps` for Status and MoveLeader |
+  | 21 `leasing` | `locksShare eps`: the right to update the KV half, for both leasing KVs (#102 item 14) |
   | 15 `naming` | `namingShare eps` (`client/NamingRunDefs.lean`; #102 item 7) |
   | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
+  | 20 `stm` | `stmShare eps` (`client/StmWorkDefs.lean`; #102 item 13) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -53,6 +57,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Cac
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingRunDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
@@ -91,11 +96,13 @@ operation counts (`RunWatch`, `RunCache`: `len(nodes) * nops` within `int`); dur
 def wlPure (w : Workload) : Prop :=
   0 ≤ sint.Z w.goNodeCount ∧ sint.Z w.goNodeCount < 2 ^ 31 ∧
   ((w.kind = W64 1 ∨ w.kind = W64 2) → 0 ≤ sint.Z w.ops ∧ sint.Z w.clients * sint.Z w.ops < 2 ^ 62) ∧
-  (w.kind = W64 10 → 0 ≤ sint.Z w.clients)
+  (w.kind = W64 10 → 0 ≤ sint.Z w.clients) ∧
+  (w.kind = W64 21 → sint.Z w.clients < 2 ^ 31)
 
-/-- **A well-formed deployment's workloads** satisfy `wlPure`: from their typed encodings and `BoundsOk`. -/
-theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (hm : w ∈ d.workloads) :
-    wlPure w := by
+private theorem wellFormed_wlPure_counts {d : Deployment} (hw : d.WellFormed) {w : Workload} (hm : w ∈ d.workloads) :
+    0 ≤ sint.Z w.goNodeCount ∧ sint.Z w.goNodeCount < 2 ^ 31 ∧
+      ((w.kind = W64 1 ∨ w.kind = W64 2) → 0 ≤ sint.Z w.ops ∧ sint.Z w.clients * sint.Z w.ops < 2 ^ 62) ∧
+      (w.kind = W64 10 → 0 ≤ sint.Z w.clients) := by
   obtain ⟨t, he, hwf⟩ := hw
   obtain ⟨-, -, -, hws, -⟩ := he
   have hb : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
@@ -141,6 +148,18 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
+  | stm c o =>
+    obtain ⟨hk, -, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
+  | leasing c o =>
+    obtain ⟨hk, -, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
   | durable c =>
     obtain ⟨hk, hc⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
@@ -159,6 +178,27 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
+
+/-- **A well-formed deployment's workloads** satisfy `wlPure`: from their typed encodings and `BoundsOk`. -/
+theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (hm : w ∈ d.workloads) :
+    wlPure w := by
+  obtain ⟨h1, h2, h3, h4⟩ := wellFormed_wlPure_counts hw hm
+  refine ⟨h1, h2, h3, h4, fun h => ?_⟩
+  obtain ⟨t, he, hwf⟩ := hw
+  obtain ⟨-, -, -, hws, -⟩ := he
+  have hb : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
+  obtain ⟨tw, htw, henc⟩ := forall₂_mem_right hws w hm
+  have hbw := hb tw htw
+  cases tw with
+  | leasing c o =>
+    obtain ⟨-, hc, -⟩ := henc
+    simp only [typed.Workload.BoundsOk] at hbw
+    omega
+  | _ =>
+    exfalso
+    simp only [typed.Workload.Encodes, h] at henc
+    revert henc; try decide
+    try (intro henc; exact absurd henc.1 (by decide))
 
 theorem mem_rotateL {α : Type} [Inhabited α] {xs : List α} {i : Nat} {x : α} (h : x ∈ rotateL xs i) :
     x ∈ xs := by
@@ -234,6 +274,14 @@ def maintShare (eps : List GoString) : IProp GF :=
     ⌜Γ.auth = false ∧ eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
     (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl)
 
+/-- Health can observe revisions through the shared half. Locks alone
+receives the right to update that half for both sessions. -/
+def locksShare (eps : List GoString) : IProp GF :=
+  iprop(∃ (Γ : DistView) (σ : KVState) (γs : GName),
+    ⌜Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧
+      σ.changes = [[]] ∧ KMStateOk σ⌝ ∗ membersAt (Gg := Gg) eps Γ ∗
+      kvHalfAt (Gg := Gg) Γ.kv γs ∗ ghostVar γs (1 : Qp).half σ)
+
 /-- **Workload `w`'s orchestrator share** (see the file header). -/
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   if w.kind = W64 0 then kvOrchPreNs (Gg := Gg) eps ns w.ops
@@ -253,8 +301,12 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   -- table, which serves `Status` and `MoveLeader` too
   else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
+  else if w.kind = W64 19 then locksShare (Gg := Gg) eps
+  else if w.kind = W64 21 then locksShare (Gg := Gg) eps
+  else if w.kind = W64 13 then locksShare (Gg := Gg) eps
   else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
   else if w.kind = W64 15 then namingShare (Gg := Gg) eps
+  else if w.kind = W64 20 then stmShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
@@ -335,15 +387,32 @@ theorem wlShare_authAdmin (h : w.kind = W64 12) :
     wlShare (Gg := Gg) w eps ns = authAdminShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_locks (h : w.kind = W64 13) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_recipes (h : w.kind = W64 19) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_leasing (h : w.kind = W64 21) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_mirror (h : w.kind = W64 16) : wlShare (Gg := Gg) w eps ns = mirrorShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
 theorem wlShare_naming (h : w.kind = W64 15) : wlShare (Gg := Gg) w eps ns = namingShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_stm (h : w.kind = W64 20) : wlShare (Gg := Gg) w eps ns = stmShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  iterate 11 rw [if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide)))]
+  repeat' rw [if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 

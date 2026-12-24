@@ -6,6 +6,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.schema
 public import Spec.go_uber_org.zap.Defs
@@ -34,6 +35,22 @@ abbrev schema.newPlan.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ zapLoggerOk lg }}
     (App (App (App (Val (@! newPlan)) (Val #lg)) (Val #current)) (Val #target))
   {{ (p : GoSlice) (err : GoInterface), RET (PairV #p #err); True }}
+
+/-- `spec` with the error `nil` or one `Er` holds of (`Spec/errors/ErrOf.lean`) (p2-su-err). -/
+abbrev schema.newPlan.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (lg : Loc) (current target : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ zapLoggerOk lg }}
+    (App (App (App (Val (@! newPlan)) (Val #lg)) (Val #current)) (Val #target))
+  {{ (p : GoSlice) (err : GoInterface), RET (PairV #p #err); errOrNil Er err }}
+
+/-- At `errNe`, the variant says no more than `spec`. -/
+theorem schema.newPlan.specErr_errNe (h : schema.newPlan.spec (GF := GF) (hG := hG)) :
+    schema.newPlan.specErr errNe (GF := GF) (hG := hG) := by
+  intro lg current target
+  iintro %Φ Hpre HΦ
+  wp_apply (h lg current target) $$ Hpre as %p %err -
+  iapply HΦ
+  iapply errOrNil_errNe
 
 end spec
 
