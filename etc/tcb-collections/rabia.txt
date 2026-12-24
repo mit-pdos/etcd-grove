@@ -27,7 +27,7 @@ axiom Perennial.github_com.gogo.protobuf.proto.init_0_implOk 1636548803202419430
 axiom Perennial.github_com.gogo.protobuf.proto.init_1_implOk 9177885442547303200
 axiom Perennial.github_com.gogo.protobuf.proto.init_2_implOk 672776906832058990
 axiom Perennial.github_com.gogo.protobuf.proto.opaqueInitsOk 4580581003674777832
-axiom Perennial.os.signal.Notify.implOkQuietSigs 11753445782737497314
+axiom Perennial.os.signal.Notify.implOkQuietSigs 5039396061878584560
 axiom Perennial.runtime.init_0_implOk 3768994200788232767
 axiom Perennial.runtime.init_1_implOk 7949368903754388329
 axiom Perennial.runtime.init_2_implOk 136607678837827177
