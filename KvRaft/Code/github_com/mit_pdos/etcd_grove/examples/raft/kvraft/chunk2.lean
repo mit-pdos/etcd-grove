@@ -494,11 +494,12 @@ noncomputable def Stats.add.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stats.ty)))) (Var "s"))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (Var "i"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 42 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s")))) (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 42 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 42 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s")))) (Val #())))))))
   (Val #()))))
@@ -3478,6 +3479,7 @@ noncomputable def reassembler.add.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef datagram.ty go!"chunk"))) (Var "d")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef «partial».ty go!"have"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «partial».ty)))) (Var "p")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "rest" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType «partial».ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType «partial».ty))))) (Val #())))
@@ -3562,7 +3564,7 @@ noncomputable def reassembler.add.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (App (Val (GoInstruction (StructFieldRef «partial».ty go!"have"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «partial».ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef «partial».ty go!"have"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «partial».ty)))) (Var "p")))) (Val #(W32 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "$l0")) (Val #(W32 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (StructFieldRef «partial».ty go!"chunks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «partial».ty)))) (Var "p")))) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef datagram.ty go!"index"))) (Var "d")))))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef datagram.ty go!"index"))) (Var "d"))) (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef «partial».ty go!"top"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «partial».ty)))) (Var "p")))))))
@@ -3815,6 +3817,7 @@ noncomputable def udpNet.nextSeq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef udpNet.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType udpNet.ty)))) (Var "u")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef udpNet.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType udpNet.ty)))) (Var "u"))))
   (Let "$r1" (Val #true)
@@ -3827,7 +3830,7 @@ noncomputable def udpNet.nextSeq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef udpNet.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType udpNet.ty)))) (Var "u"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef udpNet.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType udpNet.ty)))) (Var "u")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef udpNet.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType udpNet.ty)))) (Var "u")))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val maxUint64)))))
   (Let "$r0" (Val #(W64 0))
   (Let "$r1" (Val #false)

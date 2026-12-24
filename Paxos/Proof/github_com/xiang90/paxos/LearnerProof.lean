@@ -377,7 +377,6 @@ theorem learner.chosen.wp_proof (Γ : Names) (lp am : Loc) (M : GMap w64 GoInter
       · exact absurd Hn0 Hif
       wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
       wp_apply (wp_map_lookup1 go.int go.int cm C m.n') $$ [$Hcm] as Hcm
-      wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
       wp_apply (wp_mapInsert go.int cm C m.n' _) $$ [$Hcm] as Hcm
       wp_apply AccLrn.message.proposalNumber.wp_proof m Hmt
       wp_apply (wp_mapInsert go.int amp A m.n' _) $$ [$Hamp] as Hamp
