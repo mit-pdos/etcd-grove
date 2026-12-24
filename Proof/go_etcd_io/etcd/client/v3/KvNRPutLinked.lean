@@ -84,7 +84,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iPkgInit
   iapply (kvServer.wp_Put p s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsNR, srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, Hpre⟩ | exact ⟨fun _ => rfl, trivial, Hpre⟩ | exact ⟨trivial, trivial, Hpre⟩ | exact ⟨fun _ => trivial, trivial, Hpre⟩
+    exact Hpre
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : putCheck o with

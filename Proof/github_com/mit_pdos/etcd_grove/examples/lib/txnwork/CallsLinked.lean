@@ -138,7 +138,6 @@ theorem txn_Commit_stW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   have hwl : txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)) :=
     fun _ => by rw [hw]; exact Hwl
   have hp : client.TxnModel.plain b.model := by rw [hb]; exact clientTxn_plain cs t e
-  have hin : client.txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf cs t e
   have hro := txnReadonly_txnOf cs t e
   ihave #Hst' := srvStart_both ms $$ Hst
   unfold callUpd callRes
@@ -162,7 +161,7 @@ theorem txn_Commit_stW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         BigAndL.bigAndL_persistent fun {_ _} _ => inferInstance
       exact intuitionistic_alias.trans (intuitionistically_mono (BigAndL.bigAndL_mono hm))
     ihave #Hau' := hbox $$ Hau
-    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnNestPre_of_plain _ hp hin) hwl hsz) $$ [Hlt Hobj]
+    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnWireDepthOk_of_plain _ hp) hwl hsz) $$ [Hlt Hobj]
       as %resp %err ⟨Hlt, Hout⟩
     · iframe Hlt Hobj
       iframe #
@@ -176,7 +175,10 @@ theorem txn_Commit_stW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
       unfold client.txnReplied
       simp only [hro, hser, Bool.false_eq_true, ↓reduceIte]
       icases Hr with ⟨%log, -, %Hlk, %Hp, -, ⟨%ltq, -, #HQ⟩⟩
-      obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel⟩ := Hp
+      obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel, -⟩ := Hp
+      rw [txn.logRes_latest log (linkv.txnOf cs t e) fun _ o ho => by
+        rw [txnModelIn_txnOf cs t e o (by unfold TxnModel.branch at ho; split at ho <;> simp [ho])]
+        decide] at hrel
       have hr : ((kvStateOf log ltq).rev + 1 : Nat) = log.length := client.kvStateOf_rev_succ _ hlen
       have hs : (kvStateOf log ltq).kvs = mvcc.stateAfter log := kvStateOf_kvs _
       iexists m, kvStateOf log ltq
@@ -210,7 +212,7 @@ theorem txn_Commit_stW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         rw [hw]
         iExactEq H; rfl
     ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
-    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnNestPre_of_plain _ hp hin) hwl hsz)
+    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnWireDepthOk_of_plain _ hp) hwl hsz)
       $$ [Hlt Hobj Hau' Hone]
       as %resp %err ⟨Hlt, Hout⟩
     · iframe Hlt Hobj

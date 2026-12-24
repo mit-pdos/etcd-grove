@@ -844,50 +844,55 @@ instance isEtcdDoKV_persistent (kv : GoInterfaceOk) (pfx : GoString) :
 /-! ## Lemmas -/
 
 omit EM in
-/-- Plain operations (each one a transaction can run) as operation trees. -/
-theorem opsAt_leaves (sl : GoSlice) (os : List OpFull) (ops : List TxnOp)
-    (h : os.map txnOpOf = ops.map some) :
+/-- Plain operations (none a transaction) as operation trees. -/
+theorem opsAt_leaves_of (sl : GoSlice) (os : List OpFull) (h : ∀ o ∈ os, o.t ≠ W64 4) :
     opsAt (GF := GF) sl os ⊢ opsTAt sl (os.map OpT.leaf) := by
   unfold opsAt opsTAt
   iintro ⟨%vs, #Hsl, %Hlen, #Hall⟩
   iexists vs
   iframe Hsl
   iclear Hsl
-  have key : ∀ (vs : List go_etcd_io.etcd.client.v3.Op) (os : List OpFull) (ops : List TxnOp),
-      os.map txnOpOf = ops.map some → vs.length = os.length →
+  have key : ∀ (vs : List go_etcd_io.etcd.client.v3.Op) (os : List OpFull),
+      (∀ o ∈ os, o.t ≠ W64 4) → vs.length = os.length →
       (□ ∀ (i : Nat) (v : go_etcd_io.etcd.client.v3.Op) (o : OpFull), ⌜vs[i]? = some v⌝ -∗
         ⌜os[i]? = some o⌝ -∗ opFullAt v o : IProp GF) ⊢
       opListAtC false vs (os.map OpT.leaf) := by
     intro vs
     induction vs with
     | nil =>
-      intro os ops _ hl
+      intro os _ hl
       cases os with
       | nil => iintro -; simp only [List.map_nil, opListAtC]; itrivial
       | cons _ _ => simp at hl
     | cons v vs ih =>
-      intro os ops hm hl
+      intro os hm hl
       cases os with
       | nil => simp at hl
       | cons o os =>
-        cases ops with
-        | nil => simp at hm
-        | cons op ops =>
-          simp only [List.map_cons, List.cons.injEq] at hm
-          simp only [List.length_cons, Nat.add_right_cancel_iff] at hl
-          iintro #H
-          simp only [List.map_cons]
-          unfold opListAtC opTAtC
-          isplitl
-          · isplitl
-            · iapply H $$ %0 %v %o %rfl %rfl
-            · ipureintro; exact txnOpOf_t hm.1
-          · iapply ih os ops hm.2 hl
-            imodintro
-            iintro %i %v' %o' %Hv %Ho
-            iapply H $$ %(i + 1) %v' %o' %Hv %Ho
-  iapply key vs os ops h Hlen
+        simp only [List.length_cons, Nat.add_right_cancel_iff] at hl
+        iintro #H
+        simp only [List.map_cons]
+        unfold opListAtC opTAtC
+        isplitl
+        · isplitl
+          · iapply H $$ %0 %v %o %rfl %rfl
+          · ipureintro; exact hm o List.mem_cons_self
+        · iapply ih os (fun o ho => hm o (List.mem_cons_of_mem _ ho)) hl
+          imodintro
+          iintro %i %v' %o' %Hv %Ho
+          iapply H $$ %(i + 1) %v' %o' %Hv %Ho
+  iapply key vs os h Hlen
   iexact Hall
+
+omit EM in
+/-- Plain operations (each one a transaction can run) as operation trees. -/
+theorem opsAt_leaves (sl : GoSlice) (os : List OpFull) (ops : List TxnOp)
+    (h : os.map txnOpOf = ops.map some) :
+    opsAt (GF := GF) sl os ⊢ opsTAt sl (os.map OpT.leaf) :=
+  opsAt_leaves_of sl os fun o ho => by
+    have : txnOpOf o ∈ ops.map some := h ▸ List.mem_map_of_mem ho
+    obtain ⟨op, -, h1⟩ := List.mem_map.1 this
+    exact txnOpOf_t h1.symm
 
 end defs
 

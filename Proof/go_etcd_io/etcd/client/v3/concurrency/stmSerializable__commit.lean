@@ -96,9 +96,9 @@ theorem stmSerializable.commit.wp_proof
   wp_apply HCommit $$ %({ model := { cmps := ms, thenOps := ops, elseOps := (ks.map keyOp).map TxnOp.get }, cif := true, cthen := true, celse := true } : TxnBuild) %lo %Pre %Post [$Hlt $HB $Hlo $HPre $Hupd'] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    exact ⟨stmTxn_under pfx lvl Hru Hwu Hms Hops.2 (keyOps_under pfx ks hks),
-      stmCommit_size Hsz Hms Hops.2 (.inr ⟨ks, Hksl, rfl⟩),
-      stmTxn_getsOk Hops.2 ks⟩
+    exact ⟨⟨stmTxn_under pfx lvl Hru Hwu Hms Hops.2 (keyOps_under pfx ks hks),
+      stmCommit_size Hsz.1 Hms Hops.2 (.inr ⟨ks, Hksl, rfl⟩),
+      stmTxn_getsOk Hops.2 ks⟩, stmTxn_leases Hsz Hops.2 ks⟩
   iunfold txnCommitResultU at Hres
   icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Hpost⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
