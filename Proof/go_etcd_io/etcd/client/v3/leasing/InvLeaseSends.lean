@@ -2,7 +2,7 @@
 **The leasing library's rights to send, from the ledger's** (`ledgerRight`, `InvLeaseRight.lean`): what `NewKV`, `Put`,
 `Delete` and `Commit` ask of a KV that keeps the ledger. Lean-first (no Rocq counterpart).
 
-* `leasingOwn_free`: `NewKV`'s premise, for every tracked key.
+* `ledgerRight_own` (`leasingOwn_free`): `NewKV`'s premise.
 * `keyWrites_free`, `deleteWrites_free`: a `Put` or `Delete` of a leased key by a client whose token of it says `none`
   (`tokGuard_none`), and of any other key; a range delete only if it covers no tracked key.
 * `lkvSends_ledger`: these as the right `Put` and `Delete` take.
@@ -76,7 +76,7 @@ theorem deleteWrites_free {pfx k : GoString} {o : OpFull} {G : GoString → w64 
     have h1 : (rangeDeleteOp o.key o.base.rangeEnd).key = o.key := by simp [rangeDeleteOp, op_simps]
     have h2 : (rangeDeleteOp o.key o.base.rangeEnd).base.rangeEnd = o.base.rangeEnd := by simp [rangeDeleteOp, op_simps]
     refine ⟨by simp [drpcTxn, opsSkip], Or.inl ?_⟩
-    simp only [drpcTxn, opsSkip, opSkips, h1, h2, hr, _root_.and_true, _root_.true_and]
+    simp only [drpcTxn, opsSkip, opSkips, h1, h2, hr, _root_.and_true]
 
 theorem txnWrote_gets (r : w64) (s : List EtcdKv) (fs : List OpFull) :
     txnWrote (runOps r s (fs.map TxnOp.get)).2 = false := by
@@ -111,6 +111,13 @@ section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [EM : EtcdModel GF] [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
+
+/-- **`NewKV`'s premise** (`isLeasingEtcdClient`): anyone may send what leasing sends of its own. -/
+theorem ledgerRight_own (ℓ : LeaseLedger) (P : TxnModel → Prop) (hk : ∀ k ∈ ℓ.keys, LeasingDataKey ℓ.pfx k)
+    (hP : ∀ t, leasingOwn ℓ.pfx t → P t) :
+    ⊢ □ (∀ t : TxnModel, ⌜leasingOwn ℓ.pfx t⌝ -∗ ledgerRight (GF := GF) ℓ P t (fun _ _ => iprop(True))) := by
+  iintro !> %t %ht
+  iapply ledgerRight_free ℓ P t (hP t ht) (fun k hin => leasingOwn_free (hk k hin) ht)
 
 /-- **`Put`, `Delete` need no holder** when what they send is free for every tracked key. -/
 theorem lkvSends_ledger (lkv : Loc) (ℓ : LeaseLedger) (P T : TxnModel → Prop) (hP : ∀ t, T t → P t)
