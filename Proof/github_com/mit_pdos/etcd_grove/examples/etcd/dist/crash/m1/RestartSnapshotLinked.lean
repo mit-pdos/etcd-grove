@@ -82,12 +82,9 @@ theorem restart_clean_pin :
     zap.wp_String
     zap.Logger.wp_Error
 
-/-- I-F, I-S, I-W. The restart directory prefix. Keep the same store
-and floor names across both calls, including when a prior attempt
-left a snapshot directory. The backend gets the store, phase and provenance views and root
-permission at the snapshotter returned by the second call, and (ledger "The restart's code handle carries
-`bootClosed`") the data's closed stage. -/
-theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (live : Bool := false) :
+/-- `restart_data_prefix` for any predicate of the error (p2-su-err). -/
+theorem restart_data_prefixErr (E : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (E e)] (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
+    (hT : fileutil.TouchDirAll.specErr E (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) (live : Bool := false) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
@@ -103,7 +100,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (li
           (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
             (Val #(path.joinModel [cfg.DataDir', go!"member"])))
         {{ (err : GoInterface), RET #err;
-            (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ (⌜err = GoInterface.nil⌝ ∗ M γd γf) }}) ∧
+            (⌜err ≠ GoInterface.nil⌝ ∗ E err) ∨ (⌜err = GoInterface.nil⌝ ∗ M γd γf) }}) ∧
       dataR.bootstrapSnapshot.spec cfg M S := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -122,7 +119,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (li
     iintro %Φ ⟨#Hpkg, #Hz, Hcode⟩ HΦ
     iunfold CodeDBc at Hcode
     icases Hcode with ⟨%g, #Hs, #Hb, Hpermit, Hv, Hpv⟩
-    wp_apply (dataBornTouchMember_wp L (G := G) (walfs.fileutil.wp_TouchDirAll (hG := hG))
+    wp_apply (dataBornTouchMember_wpErr E L (G := G) hT
       C (image c d bl) sameImage γd γf (codeLbStar c d i (pinInputs a) L γf) cfg hdd g) $$ [Hv] as %err Herr
     · try iframe Hpkg Hz
       try iframe #
@@ -154,6 +151,31 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (li
     all_goals try iframe Hpermit
     all_goals iunfold snapHB
     all_goals iexists roots, q; iframe Hp Hq Hss
+
+/-- I-F, I-S, I-W. The restart directory prefix. Keep the same store
+and floor names across both calls, including when a prior attempt
+left a snapshot directory. The backend gets the store, phase and provenance views and root
+permission at the snapshotter returned by the second call, and (ledger "The restart's code handle carries
+`bootClosed`") the data's closed stage. -/
+theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (live : Bool := false) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let C := memberDataNU c d bl i
+    let R := member c d bl i (pinInputs a)
+    let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
+      dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
+      ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+      (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ (if live then iprop(runPermitB γf ∗ snapHB C L g ss) else snapHB C L g ss))
+    ∃ M : GName → GName → IProp etcdDistGF,
+      (∀ (γd γf : GName),
+        {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+            R.CodeD (atCtx L) γd γf }}
+          (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+            (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+        {{ (err : GoInterface), RET #err;
+            (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ (⌜err = GoInterface.nil⌝ ∗ M γd γf) }}) ∧
+      dataR.bootstrapSnapshot.spec cfg M S :=
+  restart_data_prefixErr c d bl i a L cfg (fmtErrorOk (hG := ⟨G, atCtx L⟩)) hc (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF))) live
 
 variable [π : NetProtoGS]
 

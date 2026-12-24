@@ -24,7 +24,8 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
-theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
+/-- `restartWalk_adapterPreH` for any predicate of the error (p2-su-err). -/
+theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp GF) [HasExt reflectExt] [inj : go.BasicIntoValInj]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
@@ -43,20 +44,21 @@ theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
     (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
     (Hn : GooseLocalGS GF → GName → IProp GF)
-    (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (F : IProp GF) (au : Bool) (lm : lease.Mode) :
+    (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
+    [hA : ErrAny (hG := ⟨G, atCtx L⟩) Er] (F : IProp GF) (au : Bool) (lm : lease.Mode) :
     letI : GooseLocalGS GF := atCtx L
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI : MemStorReg GF := ⟨γ.reg⟩
-    ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.callees (GF := GF) (hG := hG))
-      (hFinPr : finalizePreHSpec (GF := GF) (hG := hG)) (HdbOk : storage.dbOpensOk)
+    ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.calleesErr Ew Er (GF := GF) (hG := hG))
+      (hFinPr : finalizePreHSpecErr Er (GF := GF) (hG := hG)) (HdbOk : storage.dbOpensOk)
       (QdAt : GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF)
-      (H : RestartHypsPreH R W (DM L) WOc CU cfg γ id QdAt)
+      (H : RestartHypsPreHErr Ew Er R W (DM L) WOc CU cfg γ id QdAt)
       (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
         Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
     let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.memberRestartFacts γ ρo id (au := au) (lm := lm) ∗ memberReceipt R (atCtx L) γw γd ⊢
-      bootContractRCQPreH K F cfg U γ id N dir ρo γ.boot.length
+      bootContractRCQPreHErr Er K F cfg U γ id N dir ρo γ.boot.length
         (fun γA ρw => KSwalk R W (fun L => { (DM L) with Qd := QdAt ρw γA }) PrR Qo Qs Sd Hn
           cfg γ id L γw γd γf) := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -68,7 +70,7 @@ theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
   intro Hbnd hC hFinPr HdbOk QdAt H hCU
   haveI : Persistent (memberReceipt R (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) γw γd) := by
     unfold memberReceipt memberInvU snapAvailR; infer_instance
-  simp only [bootContractRCQPreH, KSwalk, ksSnapDir, Bool.false_eq_true, ↓reduceIte]
+  simp only [bootContractRCQPreHErr, KSwalk, ksSnapDir, Bool.false_eq_true, ↓reduceIte]
   iintro ⟨#Hpkg, #Hrf, #Hrcpt⟩
   ihave ⟨%Hinputs, #HkvG⟩ : iprop(⌜RestartTmp.kvPin γ ρo.rd.kv ∧ ps ≠ [] ∧ ps.Nodup ∧ srvBootLogOk ps γ.boot⌝ ∗
       □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv) $$ []
@@ -96,7 +98,7 @@ theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
     obtain ⟨-, h2, h3, h4, -⟩ := HrN.2.1
     exact ⟨h2.symm.trans hPin.1, h3.symm.trans hPin.2.1, h4.symm.trans hPin.2.2.1, hmt⟩
   iapply wp_fupd
-  iapply (bootstrap.wp_proofRestartWalkPreH R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id
+  iapply (bootstrap.wp_proofRestartWalkPreHErr Ew Er R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id
     QdAt hC hFinPr H hCU ρ N dir ps γw γd γf γil γs Ir Hraft hPinNew Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
     Hdir Hcok Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL Hgate HI]
   · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Hro Ha Htp HL Hgate HI Hinv HkvNew
@@ -132,5 +134,47 @@ theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
   iframe Hsn
   ipureintro
   exact hs
+
+theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
+    [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
+    (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
+    (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
+    (ρo : ReqNames) (N : Nat) (dir : w64 → List GoString) (ps : List w64) (γw γd γf : GName)
+    (Hvs : γ.vs = ps) (Hvsb : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps)
+    (Hid : id = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
+    (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
+    (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
+    (HN : N + 7 + bootWB ≤ backend.wbInit)
+    (PrR : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
+    (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
+    (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Hn : GooseLocalGS GF → GName → IProp GF)
+    (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (F : IProp GF) (au : Bool) (lm : lease.Mode) :
+    letI : GooseLocalGS GF := atCtx L
+    letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    letI : MemStorReg GF := ⟨γ.reg⟩
+    ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.callees (GF := GF) (hG := hG))
+      (hFinPr : finalizePreHSpec (GF := GF) (hG := hG)) (HdbOk : storage.dbOpensOk)
+      (QdAt : GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF)
+      (H : RestartHypsPreH R W (DM L) WOc CU cfg γ id QdAt)
+      (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
+        Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
+    let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ id L γw γd γf
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      etcdstart.memberRestartFacts γ ρo id (au := au) (lm := lm) ∗ memberReceipt R (atCtx L) γw γd ⊢
+      bootContractRCQPreH K F cfg U γ id N dir ρo γ.boot.length
+        (fun γA ρw => KSwalk R W (fun L => { (DM L) with Qd := QdAt ρw γA }) PrR Qo Qs Sd Hn
+          cfg γ id L γw γd γf) := by
+  letI : GooseLocalGS GF := atCtx L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  intro Hbnd hC hFinPr HdbOk QdAt H hCU
+  exact restartWalk_adapterPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W DM WOc CU CR cfg U γ id ρo N dir ps γw γd γf Hvs Hvsb Hps0 Hidps Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen HN PrR Qo Qs Sd Hn L hL F au lm
+    Hbnd hC.toErr hFinPr HdbOk QdAt H.toErr hCU
 end etcd_dist.Skel
 end Perennial.EtcdGrove

@@ -608,6 +608,18 @@ abbrev dataR.touchDir.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config
       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
         (⌜err = GoInterface.nil⌝ ∗ s.ready (R.CodeD hG.goose_localGS γd γf) (M γd γf)) }}
 
+/-- `dataR.touchDir.spec` with `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is that text (p2-su-err). -/
+abbrev dataR.touchDir.specErr (E : GoInterface → IProp GF) (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (M : GName → GName → IProp GF) : Prop :=
+  ∀ (γd γf : GName) (s : DataDirSel),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+      R.CodeD hG.goose_localGS γd γf }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+      (Val #(s.path cfg.DataDir')))
+  {{ (err : GoInterface), RET #err;
+      (⌜err ≠ GoInterface.nil⌝ ∗ E err) ∨
+        (⌜err = GoInterface.nil⌝ ∗ s.ready (R.CodeD hG.goose_localGS γd γf) (M γd γf)) }}
+
 /-- **`bootstrapSnapshot(cfg)` at a restart, as a data-store call** (I-S, I-F; ledger 2026-12-12 "the data store's
 directory operations at a restart", Data/K1 lead 17): `bootstrap.go:214-257` (`TouchDirAll(cfg.SnapDir())`, the
 three `RemoveMatchFile`s, `snap.New`). The snapshot directory is the data store's (raw in its arms until `run`), so
@@ -632,6 +644,14 @@ abbrev dataR.memberWritable.spec (DM : RestartDM GF) (cfg : go_etcd_io.etcd.serv
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ DM.Qd γd γf γB i D }}
+
+/-- `dataR.memberWritable.spec` with `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is that text (p2-su-err). -/
+abbrev dataR.memberWritable.specErr (E : GoInterface → IProp GF) (DM : RestartDM GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ DM.Qd γd γf γB i D }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable))
+      (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ DM.Qd γd γf γB i D }}
 
 /-- **The bootstrapped WAL record's read rows** (I-W, I-R): what `bootstrap`'s cluster, storage and raft steps read of
 the record `v` after the catch-up, at the records `σ` and the WAL's member and cluster ids: the snapshot argument at
