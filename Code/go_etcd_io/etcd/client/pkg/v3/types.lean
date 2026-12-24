@@ -374,23 +374,6 @@ noncomputable def NewURLs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.net.url.URL.ty)))) (Pair (Var "all") (Var "$r0")))))))))
   (Pair (App (Val (GoInstruction (GoLoad URLs.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
-/-- go: urls.go:68:16 -/
-noncomputable def URLs.String.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "us"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "us" (App (Val (GoInstruction (GoAlloc URLs.ty))) (Var "us"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve URLs.ty go!"StringSlice"))) (App (Val (GoInstruction (GoLoad URLs.ty))) (Var "us"))) (Val #()))
-  (Let "$a1" (Val #(go!","))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Join []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
-
 /-- go: urls.go:72:17 -/
 noncomputable def URLs.«Sort».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "us"
@@ -898,7 +881,6 @@ class URLs.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType URLs.ty) [(go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Less", (some (go.signature.Signature [go.int, go.int] false [go.bool]))), (go!"Sort", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"StringSlice", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"Swap", (some (go.signature.Signature [go.int, go.int] false [])))]
   Len_unfold : MethodUnfold URLs.ty go!"Len" URLs.Len.impl
   Less_unfold : MethodUnfold URLs.ty go!"Less" URLs.Less.impl
-  String_unfold : MethodUnfold URLs.ty go!"String" URLs.String.impl
   StringSlice_unfold : MethodUnfold URLs.ty go!"StringSlice" URLs.StringSlice.impl
   Swap_unfold : MethodUnfold URLs.ty go!"Swap" URLs.Swap.impl
   ptr_Len_unfold : MethodUnfold (go.GoType.PointerType URLs.ty) go!"Len" (LamV "$r"
@@ -906,8 +888,6 @@ class URLs.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   ptr_Less_unfold : MethodUnfold (go.GoType.PointerType URLs.ty) go!"Less" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve URLs.ty go!"Less"))) (App (Val (GoInstruction (GoLoad URLs.ty))) (Var "$r"))))
   ptr_Sort_unfold : MethodUnfold (go.GoType.PointerType URLs.ty) go!"Sort" URLs.«Sort».impl
-  ptr_String_unfold : MethodUnfold (go.GoType.PointerType URLs.ty) go!"String" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve URLs.ty go!"String"))) (App (Val (GoInstruction (GoLoad URLs.ty))) (Var "$r"))))
   ptr_StringSlice_unfold : MethodUnfold (go.GoType.PointerType URLs.ty) go!"StringSlice" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve URLs.ty go!"StringSlice"))) (App (Val (GoInstruction (GoLoad URLs.ty))) (Var "$r"))))
   ptr_Swap_unfold : MethodUnfold (go.GoType.PointerType URLs.ty) go!"Swap" (LamV "$r"
@@ -918,13 +898,11 @@ attribute [instance] URLs.TypeAssumptions.underlying
   URLs.TypeAssumptions.ptr_method_set
   URLs.TypeAssumptions.Len_unfold
   URLs.TypeAssumptions.Less_unfold
-  URLs.TypeAssumptions.String_unfold
   URLs.TypeAssumptions.StringSlice_unfold
   URLs.TypeAssumptions.Swap_unfold
   URLs.TypeAssumptions.ptr_Len_unfold
   URLs.TypeAssumptions.ptr_Less_unfold
   URLs.TypeAssumptions.ptr_Sort_unfold
-  URLs.TypeAssumptions.ptr_String_unfold
   URLs.TypeAssumptions.ptr_StringSlice_unfold
   URLs.TypeAssumptions.ptr_Swap_unfold
 

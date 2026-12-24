@@ -17,10 +17,7 @@ translate = ["!*", "URLs.Len", "URLs.StringSlice", "ID.String", "_", "URLsMap.St
   "NewURLsMap", "parse",
   # (#102 item 12, 2026-12-23) `NewURLs` (urls.go:28), over `strings.TrimSpace`, `url.Parse`, `net.SplitHostPort`
   # and `URLs.Sort`; until then trusted (an `opaque` body with the axiom `types.NewURLs.implOk`)
-  "NewURLs",
-  # (real start-up, 2026-12-24) `URLs.String` (urls.go:69), over `StringSlice` and `strings.Join`: the flags'
-  # `UniqueURLs`'s and `embed`'s printed URLs
-  "URLs.String"]
+  "NewURLs"]
 # (unit N4, 2026-10-17: `net/url`, so that `URLs` is translated)
 imports = ["!*", "net/url", "strconv", "fmt", "sort", "strings", "errors", "net"]
 

@@ -10,8 +10,6 @@ module
 
 public import Proof.go_etcd_io.etcd.client.pkg.v3.tlsutil.GetTLSVersion
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsMap
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs__String
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs__StringSlice
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.parse
 public import Perennial.Proof.strings.Link
 public import Proof.net.http.Axioms
@@ -60,14 +58,6 @@ variable [go_etcd_io.etcd.client.pkg.v3.tlsutil.Assumptions]
 theorem types.wp_NewURLsMap :
     EtcdGrove.types.NewURLsMap.spec (GF := GF) (hG := hG) :=
   EtcdGrove.types.NewURLsMap.wp_proof types.wp_parse types.NewURLs.wp_linked
-
-theorem types.URLs.wp_StringSliceP :
-    EtcdGrove.types.URLs.StringSlice.specP (GF := GF) (hG := hG) :=
-  EtcdGrove.types.URLs.StringSlice.wp_proofP http.URLStringAny_ok
-
-theorem types.URLs.wp_String :
-    EtcdGrove.types.URLs.String.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.types.URLs.String.wp_proof types.URLs.wp_StringSliceP _root_.Perennial.strings.wp_Join
 
 end links_hasLC
 
