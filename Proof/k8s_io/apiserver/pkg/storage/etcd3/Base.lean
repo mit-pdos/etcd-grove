@@ -109,6 +109,14 @@ def labelsInit : IProp GF :=
 instance labelsInit_persistent : Persistent (labelsInit (GF := GF)) := by
   unfold labelsInit; infer_instance
 
+/-- apimachinery's `util/wait`'s fact (#102, 2026-12-23): `jitterRand` holds `math/rand`'s `Float64`, read-only
+for good (Go never writes the unexported variable after its initializer, but in its own test): what `Jitter` calls. -/
+def waitInit : IProp GF :=
+  iprop(globalAddr k8s_io.apimachinery.pkg.util.wait.jitterRand ↦□ (functions _root_.Perennial.math.rand.Float64 [] : GoFunc))
+
+instance waitInit_persistent : Persistent (waitInit (GF := GF)) := by
+  unfold waitInit; infer_instance
+
 /-- `util/feature`'s fact: `DefaultMutableFeatureGate` and `DefaultFeatureGate` hold the same
 feature gate, a `*featureGate` (`featuregate.NewFeatureGate()`'s, `feature_gate.go:352-355`; the dynamic
 type since etcd-grove#94 dyn, 2026-12-15, so that `features`' registration axiom is about that type's
@@ -245,7 +253,7 @@ instance k8s_io_utils_clock_get_is_pkg_init_wf_inst :
 
 instance k8s_io_apimachinery_pkg_util_wait_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.wait :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init waitInit
 instance k8s_io_apimachinery_pkg_util_wait_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.apimachinery.pkg.util.wait :=
   build_get_is_pkg_init_wf

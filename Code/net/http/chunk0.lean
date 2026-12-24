@@ -5,9 +5,13 @@ public import Perennial.Code.context
 public import Code.crypto.tls
 public import Perennial.Code.io
 public import Code.net.url
+public import Perennial.Code.sync
+public import Perennial.Code.sync.atomic
 public import Perennial.Code.time
+public import Net.Code.net
 public import Code.mime.multipart
 public import Code.net.textproto
+public import Code.container.list
 public import Perennial.Golang.Defn
 public import TrustedCode.net.http
 
@@ -728,12 +732,6 @@ noncomputable def connLRU.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] connLRU.ty
 
-opaque ClientConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque newClientConner.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque CrossOriginProtection.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque File.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque fileInfoDirs.underlying [GooseExts] [GoGlobalContext] : go.GoType
@@ -752,15 +750,9 @@ opaque ioFile.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque http2ResponseWriter.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque http2ExternalServerConfig.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque http2ExternalTransportConfig.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque http2RoundTripper.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque http2ClientConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque serveMux121.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque Hijacker.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -768,49 +760,19 @@ opaque conn.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque response.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque connReader.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque expectContinueReader.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque unencryptedHTTP2Request.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque unencryptedNetConnInTLSConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque ServeMux.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque Server.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque timeoutWriter.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque onceCloseListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque loggingConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque socksAddr.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque socksConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque socksDialer.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque body.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque Transport.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque transportRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque readTrackingBody.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque wantConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque persistConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque readWriteCloserBody.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque bodyEOFSignal.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque gzipReader.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque connLRU.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque SameSiteDefaultMode [GooseExts] [GoGlobalContext] : val
 
@@ -1226,6 +1188,9 @@ noncomputable def testHookServerServe [GooseExts] [GoGlobalContext] : GoString :
 
 noncomputable def uniqNameMu [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/http.uniqNameMu"
+
+noncomputable def DefaultTransport [GooseExts] [GoGlobalContext] : GoString :=
+  go!"net/http.DefaultTransport"
 
 noncomputable def envProxyOnce [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/http.envProxyOnce"
@@ -1931,6 +1896,25 @@ noncomputable def noBody.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
+/-- go: http.go:196:15 -/
+noncomputable def noBody.WriteTo.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
 /-- MaxBytesReader is similar to [io.LimitReader] but is intended for
     limiting the size of incoming request bodies. In contrast to
     io.LimitReader, MaxBytesReader's result is a ReadCloser, returns a
@@ -2612,6 +2596,20 @@ noncomputable def StatusText.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
+/-- go: transport_default_other.go:14:6 -/
+noncomputable def defaultTransportDialContext.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "dialer"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "dialer" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.Dialer.ty)))) (Var "dialer"))
+  (Let "$r0" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.Dialer.ty) go!"DialContext"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.Dialer.ty)))) (Var "dialer")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))))) (Var "$res0")))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
@@ -2899,9 +2897,6 @@ variable.
 `reflect.TypeOf`/`TypeFor` (and `Elem`) read the static type descriptor of a type; `io.NopCloser`
 wraps a reader in a new value. So each terminates, cannot panic and has no effect beyond its
 variable.
-- `DefaultTransport` (`var DefaultTransport RoundTripper = &Transport{ Proxy: ProxyFromEnvironment, DialContext: defaultTransportDialContext(&n … [sha256:ec190bd822dc0f8c]`): Its initializer calls, besides literals of constants and other variables' values:
-`defaultTransportDialContext` returns the dialer's method value. So it terminates, cannot panic and
-has no effect beyond its variable.
 - `http2client` (`var http2client = godebug.New("http2client")`): Their initializers call, besides literals of constants and other variables' values:
 `internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment
 is read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond
@@ -3092,7 +3087,6 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"net/http.httplaxcontentlength", "Their initializers call, besides literals of constants and other variables' values:\n`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment\nis read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond\nits variable.", "var httplaxcontentlength = godebug.New(\"httplaxcontentlength\")"⟩,
   ⟨"net/http.nopCloserType", "Their initializers call, besides literals of constants and other variables' values:\n`reflect.TypeOf`/`TypeFor` (and `Elem`) read the static type descriptor of a type; `io.NopCloser`\nwraps a reader in a new value. So each terminates, cannot panic and has no effect beyond its\nvariable.", "var nopCloserType = reflect.TypeOf(io.NopCloser(nil))"⟩,
   ⟨"net/http.nopCloserWriterToType", "Their initializers call, besides literals of constants and other variables' values:\n`reflect.TypeOf`/`TypeFor` (and `Elem`) read the static type descriptor of a type; `io.NopCloser`\nwraps a reader in a new value. So each terminates, cannot panic and has no effect beyond its\nvariable.", "var nopCloserWriterToType = reflect.TypeOf(io.NopCloser(struct { io.Reader io.WriterTo }{}))"⟩,
-  ⟨"net/http.DefaultTransport", "Its initializer calls, besides literals of constants and other variables' values:\n`defaultTransportDialContext` returns the dialer's method value. So it terminates, cannot panic and\nhas no effect beyond its variable.", "var DefaultTransport RoundTripper = &Transport{ Proxy: ProxyFromEnvironment, DialContext: defaultTransportDialContext(&n … [sha256:ec190bd822dc0f8c]"⟩,
   ⟨"net/http.http2client", "Their initializers call, besides literals of constants and other variables' values:\n`internal/godebug.New` of a constant name allocates a `*Setting` holding the name (the environment\nis read on the first `Value`, not here). So each terminates, cannot panic and has no effect beyond\nits variable.", "var http2client = godebug.New(\"http2client\")"⟩,
   ⟨"net/http.errCannotRewind", "Their initializers call, besides literals of constants and other variables' values: `errors.New` of\na constant allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond\nits variable.", "var errCannotRewind = errors.New(\"net/http: cannot rewind body after connection loss\")"⟩,
   ⟨"net/http.ErrSkipAltProtocol", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var ErrSkipAltProtocol = internal.ErrSkipAltProtocol"⟩,
@@ -3126,7 +3120,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"net/http.gzipPool", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var gzipPool = sync.Pool{New: func() any { return new(gzip.Reader) }}"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.net.http where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.tls, pkg_id.io, pkg_id.net.url, pkg_id.time, pkg_id.mime.multipart, pkg_id.net.textproto]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.crypto.tls, pkg_id.io, pkg_id.net.url, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.net, pkg_id.mime.multipart, pkg_id.net.textproto, pkg_id.container.list]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -3140,14 +3134,33 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"net/http: use last response"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Transport.ty) RoundTripper.ty))) (App (Val (GoInstruction (GoAlloc Transport.ty))) (Let "$v0" (App (Val (GoInstruction (FuncResolve ProxyFromEnvironment []))) (Val #()))
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Dialer.ty))) (Let "$v0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 30)) (Val #(W64 1000000000))))
+  (Let "$v1" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 30)) (Val #(W64 1000000000))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.Dialer.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Timeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"KeepAlive")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1")))])))))
+  (App (App (Val (GoInstruction (FuncResolve defaultTransportDialContext []))) (Val #())) (Var "$a0")))
+  (Let "$v2" (Val #true)
+  (Let "$v3" (Val #(W64 100))
+  (Let "$v4" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 90)) (Val #(W64 1000000000))))
+  (Let "$v5" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 10)) (Val #(W64 1000000000))))
+  (Let "$v6" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 1)) (Val #(W64 1000000000))))
+  (App (Val (GoInstruction (CompositeLiteral Transport.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Proxy")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty), go.error])) (Var "$v0"))), (KeyedElement (some (KeyField go!"DialContext")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error])) (Var "$v1"))), (KeyedElement (some (KeyField go!"ForceAttemptHTTP2")) (ElementExpression go.bool (Var "$v2"))), (KeyedElement (some (KeyField go!"MaxIdleConns")) (ElementExpression go.int (Var "$v3"))), (KeyedElement (some (KeyField go!"IdleConnTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v4"))), (KeyedElement (some (KeyField go!"TLSHandshakeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v5"))), (KeyedElement (some (KeyField go!"ExpectContinueTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v6")))])))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«1» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore RoundTripper.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr DefaultTransport))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrUseLastResponse))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -3159,13 +3172,23 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.url.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.net.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.mime.multipart.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.textproto.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val (go.GlobalAlloc ErrUseLastResponse go.error)) (Val #()))))))))
+  (App (Val _root_.Perennial.container.list.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrUseLastResponse go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc DefaultTransport RoundTripper.ty)) (Val #()))))))))
 
 abbrev RoundTripper [GooseExts] : Type := GoInterface
 
@@ -3227,22 +3250,47 @@ noncomputable instance equals_unfold_cancelTimerBody [GooseExts] [GoGlobalContex
 @[reducible] noncomputable def cancelTimerBody.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType cancelTimerBody.fields)
 
-opaque ClientConn.nonempty_type : NonemptyType.{0}
-def ClientConn : Type := ClientConn.nonempty_type.type
-instance ClientConn.nonempty : Nonempty ClientConn := ClientConn.nonempty_type.property
-opaque ClientConn.zero_val : ZeroVal ClientConn := ⟨Classical.ofNonempty⟩
-attribute [instance] ClientConn.zero_val
-
-opaque newClientConner.nonempty_type : NonemptyType.{0}
-def newClientConner : Type := newClientConner.nonempty_type.type
-instance newClientConner.nonempty : Nonempty newClientConner := newClientConner.nonempty_type.property
-opaque newClientConner.zero_val : ZeroVal newClientConner := ⟨Classical.ofNonempty⟩
-attribute [instance] newClientConner.zero_val
-
 abbrev genericClientConn [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def genericClientConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Available" (go.signature.Signature [] false [go.int])), (go.InterfaceElem.MethodElem go!"Close" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"Err" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"InFlight" (go.signature.Signature [] false [go.int])), (go.InterfaceElem.MethodElem go!"Release" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Reserve" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"RoundTrip" (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType Response.ty), go.error]))])
+
+structure ClientConn [GooseExts] where
+  mk ::
+  cc' : genericClientConn
+  stateHookMu' : _root_.Perennial.sync.Mutex
+  userStateHook' : GoFunc
+  stateHookRunning' : Bool
+  lastAvailable' : w64
+  lastInFlight' : w64
+  lastClosed' : Bool
+
+noncomputable instance ClientConn.zero_val [GooseExts] : ZeroVal ClientConn :=
+  ⟨ClientConn.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def ClientConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"cc" genericClientConn.ty),
+(go.field_decl.FieldDecl go!"stateHookMu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"userStateHook" (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType ClientConn.ty)] false []))),
+(go.field_decl.FieldDecl go!"stateHookRunning" go.bool),
+(go.field_decl.FieldDecl go!"lastAvailable" go.int),
+(go.field_decl.FieldDecl go!"lastInFlight" go.int),
+(go.field_decl.FieldDecl go!"lastClosed" go.bool)]
+
+@[irreducible] noncomputable def ClientConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  ClientConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_ClientConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold ClientConn.fields ClientConn.fieldsUnsealed :=
+  ⟨by unfold ClientConn.fields; rfl⟩
+
+@[reducible] noncomputable def ClientConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType ClientConn.fields)
+
+abbrev newClientConner [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def newClientConner.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"NewClientConn" (go.signature.Signature [_root_.Perennial.net.Conn.ty, (go.GoType.FunctionType (go.signature.Signature [] false []))] false [RoundTripper.ty, go.error]))])
 
 structure http1ClientConn [GooseExts] where
   mk ::
@@ -3315,11 +3363,160 @@ noncomputable instance equals_unfold_Cookie [GooseExts] [GoGlobalContext] :
 @[reducible] noncomputable def Cookie.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType Cookie.fields)
 
-opaque CrossOriginProtection.nonempty_type : NonemptyType.{0}
-def CrossOriginProtection : Type := CrossOriginProtection.nonempty_type.type
-instance CrossOriginProtection.nonempty : Nonempty CrossOriginProtection := CrossOriginProtection.nonempty_type.property
-opaque CrossOriginProtection.zero_val : ZeroVal CrossOriginProtection := ⟨Classical.ofNonempty⟩
-attribute [instance] CrossOriginProtection.zero_val
+abbrev Handler [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def Handler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"ServeHTTP" (go.signature.Signature [ResponseWriter.ty, (go.GoType.PointerType Request.ty)] false []))])
+
+structure mapping [GooseExts] («K#tp» «V#tp» : Type) where
+  mk ::
+  s' : GoSlice
+  m' : GoMap
+
+noncomputable instance mapping.zero_val [GooseExts] {«K#tp» «V#tp» : Type} [ZeroVal «K#tp»] [ZeroVal «V#tp»] : ZeroVal (mapping «K#tp» «V#tp») :=
+  ⟨mapping.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def mapping.fieldsUnsealed [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"s" (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))),
+(go.field_decl.FieldDecl go!"m" (go.GoType.MapType «K#tp» «V#tp»))]
+
+@[irreducible] noncomputable def mapping.fields [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  (mapping.fieldsUnsealed «K#tp» «V#tp»)
+
+noncomputable instance equals_unfold_mapping [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) :
+    EqualsUnfold (mapping.fields «K#tp» «V#tp») (mapping.fieldsUnsealed «K#tp» «V#tp») :=
+  ⟨by unfold mapping.fields; rfl⟩
+
+@[reducible] noncomputable def mapping.underlying [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (mapping.fields «K#tp» «V#tp»))
+
+structure routingNode [GooseExts] where
+  mk ::
+  pattern' : Loc
+  handler' : Handler
+  children' : (mapping GoString Loc)
+  multiChild' : Loc
+  emptyChild' : Loc
+
+noncomputable instance routingNode.zero_val [GooseExts] : ZeroVal routingNode :=
+  ⟨routingNode.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def routingNode.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"pattern" (go.GoType.PointerType pattern.ty)),
+(go.field_decl.FieldDecl go!"handler" Handler.ty),
+(go.field_decl.FieldDecl go!"children" (mapping.ty go.string (go.GoType.PointerType routingNode.ty))),
+(go.field_decl.FieldDecl go!"multiChild" (go.GoType.PointerType routingNode.ty)),
+(go.field_decl.FieldDecl go!"emptyChild" (go.GoType.PointerType routingNode.ty))]
+
+@[irreducible] noncomputable def routingNode.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  routingNode.fieldsUnsealed
+
+noncomputable instance equals_unfold_routingNode [GooseExts] [GoGlobalContext] :
+    EqualsUnfold routingNode.fields routingNode.fieldsUnsealed :=
+  ⟨by unfold routingNode.fields; rfl⟩
+
+@[reducible] noncomputable def routingNode.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType routingNode.fields)
+
+structure routingIndex [GooseExts] where
+  mk ::
+  segments' : GoMap
+  multis' : GoSlice
+
+noncomputable instance routingIndex.zero_val [GooseExts] : ZeroVal routingIndex :=
+  ⟨routingIndex.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def routingIndex.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"segments" (go.GoType.MapType routingIndexKey.ty (go.GoType.SliceType (go.GoType.PointerType pattern.ty)))),
+(go.field_decl.FieldDecl go!"multis" (go.GoType.SliceType (go.GoType.PointerType pattern.ty)))]
+
+@[irreducible] noncomputable def routingIndex.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  routingIndex.fieldsUnsealed
+
+noncomputable instance equals_unfold_routingIndex [GooseExts] [GoGlobalContext] :
+    EqualsUnfold routingIndex.fields routingIndex.fieldsUnsealed :=
+  ⟨by unfold routingIndex.fields; rfl⟩
+
+@[reducible] noncomputable def routingIndex.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType routingIndex.fields)
+
+structure serveMux121 [GooseExts] where
+  mk ::
+  mu' : _root_.Perennial.sync.RWMutex
+  m' : GoMap
+  es' : GoSlice
+  hosts' : Bool
+
+noncomputable instance serveMux121.zero_val [GooseExts] : ZeroVal serveMux121 :=
+  ⟨serveMux121.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def serveMux121.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.RWMutex.ty),
+(go.field_decl.FieldDecl go!"m" (go.GoType.MapType go.string muxEntry.ty)),
+(go.field_decl.FieldDecl go!"es" (go.GoType.SliceType muxEntry.ty)),
+(go.field_decl.FieldDecl go!"hosts" go.bool)]
+
+@[irreducible] noncomputable def serveMux121.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  serveMux121.fieldsUnsealed
+
+noncomputable instance equals_unfold_serveMux121 [GooseExts] [GoGlobalContext] :
+    EqualsUnfold serveMux121.fields serveMux121.fieldsUnsealed :=
+  ⟨by unfold serveMux121.fields; rfl⟩
+
+@[reducible] noncomputable def serveMux121.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType serveMux121.fields)
+
+structure ServeMux [GooseExts] where
+  mk ::
+  mu' : _root_.Perennial.sync.RWMutex
+  tree' : routingNode
+  index' : routingIndex
+  mux121' : serveMux121
+
+noncomputable instance ServeMux.zero_val [GooseExts] : ZeroVal ServeMux :=
+  ⟨ServeMux.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def ServeMux.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.RWMutex.ty),
+(go.field_decl.FieldDecl go!"tree" routingNode.ty),
+(go.field_decl.FieldDecl go!"index" routingIndex.ty),
+(go.field_decl.FieldDecl go!"mux121" serveMux121.ty)]
+
+@[irreducible] noncomputable def ServeMux.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  ServeMux.fieldsUnsealed
+
+noncomputable instance equals_unfold_ServeMux [GooseExts] [GoGlobalContext] :
+    EqualsUnfold ServeMux.fields ServeMux.fieldsUnsealed :=
+  ⟨by unfold ServeMux.fields; rfl⟩
+
+@[reducible] noncomputable def ServeMux.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType ServeMux.fields)
+
+structure CrossOriginProtection [GooseExts] where
+  mk ::
+  bypass' : (_root_.Perennial.sync.atomic.Pointer ServeMux)
+  trustedMu' : _root_.Perennial.sync.RWMutex
+  trusted' : GoMap
+  deny' : (_root_.Perennial.sync.atomic.Pointer Handler)
+
+noncomputable instance CrossOriginProtection.zero_val [GooseExts] : ZeroVal CrossOriginProtection :=
+  ⟨CrossOriginProtection.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def CrossOriginProtection.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"bypass" (_root_.Perennial.sync.atomic.Pointer.ty ServeMux.ty)),
+(go.field_decl.FieldDecl go!"trustedMu" _root_.Perennial.sync.RWMutex.ty),
+(go.field_decl.FieldDecl go!"trusted" (go.GoType.MapType go.string go.bool)),
+(go.field_decl.FieldDecl go!"deny" (_root_.Perennial.sync.atomic.Pointer.ty Handler.ty))]
+
+@[irreducible] noncomputable def CrossOriginProtection.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  CrossOriginProtection.fieldsUnsealed
+
+noncomputable instance equals_unfold_CrossOriginProtection [GooseExts] [GoGlobalContext] :
+    EqualsUnfold CrossOriginProtection.fields CrossOriginProtection.fieldsUnsealed :=
+  ⟨by unfold CrossOriginProtection.fields; rfl⟩
+
+@[reducible] noncomputable def CrossOriginProtection.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType CrossOriginProtection.fields)
 
 structure noopHandler [GooseExts] where
   mk ::
@@ -3687,11 +3884,6 @@ noncomputable instance equals_unfold_HTTP2Config [GooseExts] [GoGlobalContext] :
 @[reducible] noncomputable def HTTP2Config.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType HTTP2Config.fields)
 
-abbrev Handler [GooseExts] : Type := GoInterface
-
-@[reducible] noncomputable def Handler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"ServeHTTP" (go.signature.Signature [ResponseWriter.ty, (go.GoType.PointerType Request.ty)] false []))])
-
 structure http2Handler [GooseExts] where
   mk ::
   h' : Handler
@@ -3738,17 +3930,15 @@ noncomputable instance equals_unfold_http2ServerConfig [GooseExts] [GoGlobalCont
 @[reducible] noncomputable def http2ServerConfig.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType http2ServerConfig.fields)
 
-opaque http2ExternalServerConfig.nonempty_type : NonemptyType.{0}
-def http2ExternalServerConfig : Type := http2ExternalServerConfig.nonempty_type.type
-instance http2ExternalServerConfig.nonempty : Nonempty http2ExternalServerConfig := http2ExternalServerConfig.nonempty_type.property
-opaque http2ExternalServerConfig.zero_val : ZeroVal http2ExternalServerConfig := ⟨Classical.ofNonempty⟩
-attribute [instance] http2ExternalServerConfig.zero_val
+abbrev http2ExternalServerConfig [GooseExts] : Type := GoInterface
 
-opaque http2ExternalTransportConfig.nonempty_type : NonemptyType.{0}
-def http2ExternalTransportConfig : Type := http2ExternalTransportConfig.nonempty_type.type
-instance http2ExternalTransportConfig.nonempty : Nonempty http2ExternalTransportConfig := http2ExternalTransportConfig.nonempty_type.property
-opaque http2ExternalTransportConfig.zero_val : ZeroVal http2ExternalTransportConfig := ⟨Classical.ofNonempty⟩
-attribute [instance] http2ExternalTransportConfig.zero_val
+@[reducible] noncomputable def http2ExternalServerConfig.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"HTTP2Config" (go.signature.Signature [] false [HTTP2Config.ty])), (go.InterfaceElem.MethodElem go!"IdleTimeout" (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty])), (go.InterfaceElem.MethodElem go!"ServeConnFunc" (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.net.Conn.ty, Handler.ty, go.bool, (go.GoType.PointerType Request.ty), (go.GoType.SliceType go.byte)] false []))] false []))])
+
+abbrev http2ExternalTransportConfig [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def http2ExternalTransportConfig.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"ConnFromContext" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.net.Conn.ty])), (go.InterfaceElem.MethodElem go!"DialFromContext" (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error])), (go.InterfaceElem.MethodElem go!"DisableCompression" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"ExternalRoundTrip" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"HTTP2Config" (go.signature.Signature [] false [HTTP2Config.ty])), (go.InterfaceElem.MethodElem go!"IdleConnTimeout" (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty])), (go.InterfaceElem.MethodElem go!"MaxHeaderListSize" (go.signature.Signature [] false [go.int64])), (go.InterfaceElem.MethodElem go!"Registered" (go.signature.Signature [(go.GoType.PointerType Transport.ty)] false [])), (go.InterfaceElem.MethodElem go!"RoundTrip" (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType Response.ty), go.error]))])
 
 structure http2ErringRoundTripper [GooseExts] where
   mk ::
@@ -3806,28 +3996,6 @@ abbrev http2Configer [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def http2Configer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"HTTP2Config" (go.signature.Signature [] false [HTTP2Config.ty]))])
-
-structure mapping [GooseExts] («K#tp» «V#tp» : Type) where
-  mk ::
-  s' : GoSlice
-  m' : GoMap
-
-noncomputable instance mapping.zero_val [GooseExts] {«K#tp» «V#tp» : Type} [ZeroVal «K#tp»] [ZeroVal «V#tp»] : ZeroVal (mapping «K#tp» «V#tp») :=
-  ⟨mapping.mk zeroValDef zeroValDef⟩
-
-@[reducible] noncomputable def mapping.fieldsUnsealed [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"s" (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))),
-(go.field_decl.FieldDecl go!"m" (go.GoType.MapType «K#tp» «V#tp»))]
-
-@[irreducible] noncomputable def mapping.fields [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
-  (mapping.fieldsUnsealed «K#tp» «V#tp»)
-
-noncomputable instance equals_unfold_mapping [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) :
-    EqualsUnfold (mapping.fields «K#tp» «V#tp») (mapping.fieldsUnsealed «K#tp» «V#tp») :=
-  ⟨by unfold mapping.fields; rfl⟩
-
-@[reducible] noncomputable def mapping.underlying [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
-  (go.GoType.StructType (mapping.fields «K#tp» «V#tp»))
 
 structure entry [GooseExts] («K#tp» «V#tp» : Type) where
   mk ::
@@ -4147,28 +4315,6 @@ abbrev rwUnwrapper [GooseExts] : Type := GoInterface
 @[reducible] noncomputable def rwUnwrapper.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Unwrap" (go.signature.Signature [] false [ResponseWriter.ty]))])
 
-structure routingIndex [GooseExts] where
-  mk ::
-  segments' : GoMap
-  multis' : GoSlice
-
-noncomputable instance routingIndex.zero_val [GooseExts] : ZeroVal routingIndex :=
-  ⟨routingIndex.mk zeroValDef zeroValDef⟩
-
-@[reducible] noncomputable def routingIndex.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"segments" (go.GoType.MapType routingIndexKey.ty (go.GoType.SliceType (go.GoType.PointerType pattern.ty)))),
-(go.field_decl.FieldDecl go!"multis" (go.GoType.SliceType (go.GoType.PointerType pattern.ty)))]
-
-@[irreducible] noncomputable def routingIndex.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  routingIndex.fieldsUnsealed
-
-noncomputable instance equals_unfold_routingIndex [GooseExts] [GoGlobalContext] :
-    EqualsUnfold routingIndex.fields routingIndex.fieldsUnsealed :=
-  ⟨by unfold routingIndex.fields; rfl⟩
-
-@[reducible] noncomputable def routingIndex.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType routingIndex.fields)
-
 structure routingIndexKey [GooseExts] where
   mk ::
   pos' : w64
@@ -4190,40 +4336,6 @@ noncomputable instance equals_unfold_routingIndexKey [GooseExts] [GoGlobalContex
 
 @[reducible] noncomputable def routingIndexKey.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType routingIndexKey.fields)
-
-structure routingNode [GooseExts] where
-  mk ::
-  pattern' : Loc
-  handler' : Handler
-  children' : (mapping GoString Loc)
-  multiChild' : Loc
-  emptyChild' : Loc
-
-noncomputable instance routingNode.zero_val [GooseExts] : ZeroVal routingNode :=
-  ⟨routingNode.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
-
-@[reducible] noncomputable def routingNode.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"pattern" (go.GoType.PointerType pattern.ty)),
-(go.field_decl.FieldDecl go!"handler" Handler.ty),
-(go.field_decl.FieldDecl go!"children" (mapping.ty go.string (go.GoType.PointerType routingNode.ty))),
-(go.field_decl.FieldDecl go!"multiChild" (go.GoType.PointerType routingNode.ty)),
-(go.field_decl.FieldDecl go!"emptyChild" (go.GoType.PointerType routingNode.ty))]
-
-@[irreducible] noncomputable def routingNode.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  routingNode.fieldsUnsealed
-
-noncomputable instance equals_unfold_routingNode [GooseExts] [GoGlobalContext] :
-    EqualsUnfold routingNode.fields routingNode.fieldsUnsealed :=
-  ⟨by unfold routingNode.fields; rfl⟩
-
-@[reducible] noncomputable def routingNode.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType routingNode.fields)
-
-opaque serveMux121.nonempty_type : NonemptyType.{0}
-def serveMux121 : Type := serveMux121.nonempty_type.type
-instance serveMux121.nonempty : Nonempty serveMux121 := serveMux121.nonempty_type.property
-opaque serveMux121.zero_val : ZeroVal serveMux121 := ⟨Classical.ofNonempty⟩
-attribute [instance] serveMux121.zero_val
 
 structure muxEntry [GooseExts] where
   mk ::
@@ -4347,17 +4459,65 @@ noncomputable instance equals_unfold_readResult [GooseExts] [GoGlobalContext] :
 @[reducible] noncomputable def readResult.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType readResult.fields)
 
-opaque connReader.nonempty_type : NonemptyType.{0}
-def connReader : Type := connReader.nonempty_type.type
-instance connReader.nonempty : Nonempty connReader := connReader.nonempty_type.property
-opaque connReader.zero_val : ZeroVal connReader := ⟨Classical.ofNonempty⟩
-attribute [instance] connReader.zero_val
+structure connReader [GooseExts] where
+  mk ::
+  rwc' : _root_.Perennial.net.Conn
+  mu' : _root_.Perennial.sync.Mutex
+  conn' : Loc
+  hasByte' : Bool
+  byteBuf' : (GoArray w8 1)
+  cond' : Loc
+  inRead' : Bool
+  aborted' : Bool
+  remain' : w64
 
-opaque expectContinueReader.nonempty_type : NonemptyType.{0}
-def expectContinueReader : Type := expectContinueReader.nonempty_type.type
-instance expectContinueReader.nonempty : Nonempty expectContinueReader := expectContinueReader.nonempty_type.property
-opaque expectContinueReader.zero_val : ZeroVal expectContinueReader := ⟨Classical.ofNonempty⟩
-attribute [instance] expectContinueReader.zero_val
+noncomputable instance connReader.zero_val [GooseExts] : ZeroVal connReader :=
+  ⟨connReader.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def connReader.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"rwc" _root_.Perennial.net.Conn.ty),
+(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"conn" (go.GoType.PointerType conn.ty)),
+(go.field_decl.FieldDecl go!"hasByte" go.bool),
+(go.field_decl.FieldDecl go!"byteBuf" (go.GoType.ArrayType 1 go.byte)),
+(go.field_decl.FieldDecl go!"cond" (go.GoType.PointerType _root_.Perennial.sync.Cond.ty)),
+(go.field_decl.FieldDecl go!"inRead" go.bool),
+(go.field_decl.FieldDecl go!"aborted" go.bool),
+(go.field_decl.FieldDecl go!"remain" go.int64)]
+
+@[irreducible] noncomputable def connReader.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  connReader.fieldsUnsealed
+
+noncomputable instance equals_unfold_connReader [GooseExts] [GoGlobalContext] :
+    EqualsUnfold connReader.fields connReader.fieldsUnsealed :=
+  ⟨by unfold connReader.fields; rfl⟩
+
+@[reducible] noncomputable def connReader.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType connReader.fields)
+
+structure expectContinueReader [GooseExts] where
+  mk ::
+  resp' : Loc
+  readCloser' : _root_.Perennial.io.ReadCloser
+  closed' : _root_.Perennial.sync.atomic.Bool'
+
+noncomputable instance expectContinueReader.zero_val [GooseExts] : ZeroVal expectContinueReader :=
+  ⟨expectContinueReader.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def expectContinueReader.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"resp" (go.GoType.PointerType response.ty)),
+(go.field_decl.FieldDecl go!"readCloser" _root_.Perennial.io.ReadCloser.ty),
+(go.field_decl.FieldDecl go!"closed" _root_.Perennial.sync.atomic.Bool'.ty)]
+
+@[irreducible] noncomputable def expectContinueReader.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  expectContinueReader.fieldsUnsealed
+
+noncomputable instance equals_unfold_expectContinueReader [GooseExts] [GoGlobalContext] :
+    EqualsUnfold expectContinueReader.fields expectContinueReader.fieldsUnsealed :=
+  ⟨by unfold expectContinueReader.fields; rfl⟩
+
+@[reducible] noncomputable def expectContinueReader.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType expectContinueReader.fields)
 
 structure extraHeader [GooseExts] where
   mk ::
@@ -4414,17 +4574,71 @@ noncomputable instance equals_unfold_statusError [GooseExts] [GoGlobalContext] :
 @[reducible] noncomputable def statusError.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType statusError.fields)
 
-opaque unencryptedHTTP2Request.nonempty_type : NonemptyType.{0}
-def unencryptedHTTP2Request : Type := unencryptedHTTP2Request.nonempty_type.type
-instance unencryptedHTTP2Request.nonempty : Nonempty unencryptedHTTP2Request := unencryptedHTTP2Request.nonempty_type.property
-opaque unencryptedHTTP2Request.zero_val : ZeroVal unencryptedHTTP2Request := ⟨Classical.ofNonempty⟩
-attribute [instance] unencryptedHTTP2Request.zero_val
+structure serverHandler [GooseExts] where
+  mk ::
+  srv' : Loc
 
-opaque unencryptedNetConnInTLSConn.nonempty_type : NonemptyType.{0}
-def unencryptedNetConnInTLSConn : Type := unencryptedNetConnInTLSConn.nonempty_type.type
-instance unencryptedNetConnInTLSConn.nonempty : Nonempty unencryptedNetConnInTLSConn := unencryptedNetConnInTLSConn.nonempty_type.property
-opaque unencryptedNetConnInTLSConn.zero_val : ZeroVal unencryptedNetConnInTLSConn := ⟨Classical.ofNonempty⟩
-attribute [instance] unencryptedNetConnInTLSConn.zero_val
+noncomputable instance serverHandler.zero_val [GooseExts] : ZeroVal serverHandler :=
+  ⟨serverHandler.mk zeroValDef⟩
+
+@[reducible] noncomputable def serverHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"srv" (go.GoType.PointerType Server.ty))]
+
+@[irreducible] noncomputable def serverHandler.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  serverHandler.fieldsUnsealed
+
+noncomputable instance equals_unfold_serverHandler [GooseExts] [GoGlobalContext] :
+    EqualsUnfold serverHandler.fields serverHandler.fieldsUnsealed :=
+  ⟨by unfold serverHandler.fields; rfl⟩
+
+@[reducible] noncomputable def serverHandler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType serverHandler.fields)
+
+structure unencryptedHTTP2Request [GooseExts] where
+  mk ::
+  ctx' : _root_.Perennial.context.Context
+  c' : _root_.Perennial.net.Conn
+  h' : serverHandler
+
+noncomputable instance unencryptedHTTP2Request.zero_val [GooseExts] : ZeroVal unencryptedHTTP2Request :=
+  ⟨unencryptedHTTP2Request.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def unencryptedHTTP2Request.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"ctx" _root_.Perennial.context.Context.ty),
+(go.field_decl.FieldDecl go!"c" _root_.Perennial.net.Conn.ty),
+(go.field_decl.FieldDecl go!"h" serverHandler.ty)]
+
+@[irreducible] noncomputable def unencryptedHTTP2Request.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  unencryptedHTTP2Request.fieldsUnsealed
+
+noncomputable instance equals_unfold_unencryptedHTTP2Request [GooseExts] [GoGlobalContext] :
+    EqualsUnfold unencryptedHTTP2Request.fields unencryptedHTTP2Request.fieldsUnsealed :=
+  ⟨by unfold unencryptedHTTP2Request.fields; rfl⟩
+
+@[reducible] noncomputable def unencryptedHTTP2Request.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType unencryptedHTTP2Request.fields)
+
+structure unencryptedNetConnInTLSConn [GooseExts] where
+  mk ::
+  Conn' : _root_.Perennial.net.Conn
+  conn' : _root_.Perennial.net.Conn
+
+noncomputable instance unencryptedNetConnInTLSConn.zero_val [GooseExts] : ZeroVal unencryptedNetConnInTLSConn :=
+  ⟨unencryptedNetConnInTLSConn.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def unencryptedNetConnInTLSConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Conn" _root_.Perennial.net.Conn.ty),
+(go.field_decl.FieldDecl go!"conn" _root_.Perennial.net.Conn.ty)]
+
+@[irreducible] noncomputable def unencryptedNetConnInTLSConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  unencryptedNetConnInTLSConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_unencryptedNetConnInTLSConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold unencryptedNetConnInTLSConn.fields unencryptedNetConnInTLSConn.fieldsUnsealed :=
+  ⟨by unfold unencryptedNetConnInTLSConn.fields; rfl⟩
+
+@[reducible] noncomputable def unencryptedNetConnInTLSConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType unencryptedNetConnInTLSConn.fields)
 
 abbrev HandlerFunc [GooseExts] : Type := GoFunc
 
@@ -4453,12 +4667,6 @@ noncomputable instance equals_unfold_redirectHandler [GooseExts] [GoGlobalContex
 @[reducible] noncomputable def redirectHandler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType redirectHandler.fields)
 
-opaque ServeMux.nonempty_type : NonemptyType.{0}
-def ServeMux : Type := ServeMux.nonempty_type.type
-instance ServeMux.nonempty : Nonempty ServeMux := ServeMux.nonempty_type.property
-opaque ServeMux.zero_val : ZeroVal ServeMux := ⟨Classical.ofNonempty⟩
-attribute [instance] ServeMux.zero_val
-
 opaque Server.nonempty_type : NonemptyType.{0}
 def Server : Type := Server.nonempty_type.type
 instance Server.nonempty : Nonempty Server := Server.nonempty_type.property
@@ -4469,26 +4677,6 @@ abbrev ConnState [GooseExts] : Type := w64
 
 @[reducible] noncomputable def ConnState.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   go.int
-
-structure serverHandler [GooseExts] where
-  mk ::
-  srv' : Loc
-
-noncomputable instance serverHandler.zero_val [GooseExts] : ZeroVal serverHandler :=
-  ⟨serverHandler.mk zeroValDef⟩
-
-@[reducible] noncomputable def serverHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"srv" (go.GoType.PointerType Server.ty))]
-
-@[irreducible] noncomputable def serverHandler.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  serverHandler.fieldsUnsealed
-
-noncomputable instance equals_unfold_serverHandler [GooseExts] [GoGlobalContext] :
-    EqualsUnfold serverHandler.fields serverHandler.fieldsUnsealed :=
-  ⟨by unfold serverHandler.fields; rfl⟩
-
-@[reducible] noncomputable def serverHandler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType serverHandler.fields)
 
 structure http3ServerHandler [GooseExts] where
   mk ::
@@ -4550,11 +4738,29 @@ instance timeoutWriter.nonempty : Nonempty timeoutWriter := timeoutWriter.nonemp
 opaque timeoutWriter.zero_val : ZeroVal timeoutWriter := ⟨Classical.ofNonempty⟩
 attribute [instance] timeoutWriter.zero_val
 
-opaque onceCloseListener.nonempty_type : NonemptyType.{0}
-def onceCloseListener : Type := onceCloseListener.nonempty_type.type
-instance onceCloseListener.nonempty : Nonempty onceCloseListener := onceCloseListener.nonempty_type.property
-opaque onceCloseListener.zero_val : ZeroVal onceCloseListener := ⟨Classical.ofNonempty⟩
-attribute [instance] onceCloseListener.zero_val
+structure onceCloseListener [GooseExts] where
+  mk ::
+  Listener' : _root_.Perennial.net.Listener
+  once' : _root_.Perennial.sync.Once
+  closeErr' : GoError
+
+noncomputable instance onceCloseListener.zero_val [GooseExts] : ZeroVal onceCloseListener :=
+  ⟨onceCloseListener.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def onceCloseListener.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Listener" _root_.Perennial.net.Listener.ty),
+(go.field_decl.FieldDecl go!"once" _root_.Perennial.sync.Once.ty),
+(go.field_decl.FieldDecl go!"closeErr" go.error)]
+
+@[irreducible] noncomputable def onceCloseListener.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  onceCloseListener.fieldsUnsealed
+
+noncomputable instance equals_unfold_onceCloseListener [GooseExts] [GoGlobalContext] :
+    EqualsUnfold onceCloseListener.fields onceCloseListener.fieldsUnsealed :=
+  ⟨by unfold onceCloseListener.fields; rfl⟩
+
+@[reducible] noncomputable def onceCloseListener.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType onceCloseListener.fields)
 
 structure globalOptionsHandler [GooseExts] where
   mk ::
@@ -4599,11 +4805,27 @@ noncomputable instance equals_unfold_initALPNRequest [GooseExts] [GoGlobalContex
 @[reducible] noncomputable def initALPNRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType initALPNRequest.fields)
 
-opaque loggingConn.nonempty_type : NonemptyType.{0}
-def loggingConn : Type := loggingConn.nonempty_type.type
-instance loggingConn.nonempty : Nonempty loggingConn := loggingConn.nonempty_type.property
-opaque loggingConn.zero_val : ZeroVal loggingConn := ⟨Classical.ofNonempty⟩
-attribute [instance] loggingConn.zero_val
+structure loggingConn [GooseExts] where
+  mk ::
+  name' : GoString
+  Conn' : _root_.Perennial.net.Conn
+
+noncomputable instance loggingConn.zero_val [GooseExts] : ZeroVal loggingConn :=
+  ⟨loggingConn.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def loggingConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"name" go.string),
+(go.field_decl.EmbeddedField go!"Conn" _root_.Perennial.net.Conn.ty)]
+
+@[irreducible] noncomputable def loggingConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  loggingConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_loggingConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold loggingConn.fields loggingConn.fieldsUnsealed :=
+  ⟨by unfold loggingConn.fields; rfl⟩
+
+@[reducible] noncomputable def loggingConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType loggingConn.fields)
 
 structure checkConnErrorWriter [GooseExts] where
   mk ::
@@ -4640,23 +4862,81 @@ abbrev socksReply [GooseExts] : Type := w64
 @[reducible] noncomputable def socksReply.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   go.int
 
-opaque socksAddr.nonempty_type : NonemptyType.{0}
-def socksAddr : Type := socksAddr.nonempty_type.type
-instance socksAddr.nonempty : Nonempty socksAddr := socksAddr.nonempty_type.property
-opaque socksAddr.zero_val : ZeroVal socksAddr := ⟨Classical.ofNonempty⟩
-attribute [instance] socksAddr.zero_val
+structure socksAddr [GooseExts] where
+  mk ::
+  Name' : GoString
+  IP' : _root_.Perennial.net.IP
+  Port' : w64
 
-opaque socksConn.nonempty_type : NonemptyType.{0}
-def socksConn : Type := socksConn.nonempty_type.type
-instance socksConn.nonempty : Nonempty socksConn := socksConn.nonempty_type.property
-opaque socksConn.zero_val : ZeroVal socksConn := ⟨Classical.ofNonempty⟩
-attribute [instance] socksConn.zero_val
+noncomputable instance socksAddr.zero_val [GooseExts] : ZeroVal socksAddr :=
+  ⟨socksAddr.mk zeroValDef zeroValDef zeroValDef⟩
 
-opaque socksDialer.nonempty_type : NonemptyType.{0}
-def socksDialer : Type := socksDialer.nonempty_type.type
-instance socksDialer.nonempty : Nonempty socksDialer := socksDialer.nonempty_type.property
-opaque socksDialer.zero_val : ZeroVal socksDialer := ⟨Classical.ofNonempty⟩
-attribute [instance] socksDialer.zero_val
+@[reducible] noncomputable def socksAddr.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Name" go.string),
+(go.field_decl.FieldDecl go!"IP" _root_.Perennial.net.IP.ty),
+(go.field_decl.FieldDecl go!"Port" go.int)]
+
+@[irreducible] noncomputable def socksAddr.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  socksAddr.fieldsUnsealed
+
+noncomputable instance equals_unfold_socksAddr [GooseExts] [GoGlobalContext] :
+    EqualsUnfold socksAddr.fields socksAddr.fieldsUnsealed :=
+  ⟨by unfold socksAddr.fields; rfl⟩
+
+@[reducible] noncomputable def socksAddr.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType socksAddr.fields)
+
+structure socksConn [GooseExts] where
+  mk ::
+  Conn' : _root_.Perennial.net.Conn
+  boundAddr' : _root_.Perennial.net.Addr
+
+noncomputable instance socksConn.zero_val [GooseExts] : ZeroVal socksConn :=
+  ⟨socksConn.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def socksConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Conn" _root_.Perennial.net.Conn.ty),
+(go.field_decl.FieldDecl go!"boundAddr" _root_.Perennial.net.Addr.ty)]
+
+@[irreducible] noncomputable def socksConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  socksConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_socksConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold socksConn.fields socksConn.fieldsUnsealed :=
+  ⟨by unfold socksConn.fields; rfl⟩
+
+@[reducible] noncomputable def socksConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType socksConn.fields)
+
+structure socksDialer [GooseExts] where
+  mk ::
+  cmd' : socksCommand
+  proxyNetwork' : GoString
+  proxyAddress' : GoString
+  ProxyDial' : GoFunc
+  AuthMethods' : GoSlice
+  Authenticate' : GoFunc
+
+noncomputable instance socksDialer.zero_val [GooseExts] : ZeroVal socksDialer :=
+  ⟨socksDialer.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def socksDialer.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"cmd" socksCommand.ty),
+(go.field_decl.FieldDecl go!"proxyNetwork" go.string),
+(go.field_decl.FieldDecl go!"proxyAddress" go.string),
+(go.field_decl.FieldDecl go!"ProxyDial" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))),
+(go.field_decl.FieldDecl go!"AuthMethods" (go.GoType.SliceType socksAuthMethod.ty)),
+(go.field_decl.FieldDecl go!"Authenticate" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.io.ReadWriter.ty, socksAuthMethod.ty] false [go.error])))]
+
+@[irreducible] noncomputable def socksDialer.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  socksDialer.fieldsUnsealed
+
+noncomputable instance equals_unfold_socksDialer [GooseExts] [GoGlobalContext] :
+    EqualsUnfold socksDialer.fields socksDialer.fieldsUnsealed :=
+  ⟨by unfold socksDialer.fields; rfl⟩
+
+@[reducible] noncomputable def socksDialer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType socksDialer.fields)
 
 structure socksUsernamePassword [GooseExts] where
   mk ::
@@ -4890,83 +5170,27 @@ noncomputable instance equals_unfold_bufioFlushWriter [GooseExts] [GoGlobalConte
 @[reducible] noncomputable def bufioFlushWriter.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType bufioFlushWriter.fields)
 
-opaque Transport.nonempty_type : NonemptyType.{0}
-def Transport : Type := Transport.nonempty_type.type
-instance Transport.nonempty : Nonempty Transport := Transport.nonempty_type.property
-opaque Transport.zero_val : ZeroVal Transport := ⟨Classical.ofNonempty⟩
-attribute [instance] Transport.zero_val
-
-abbrev dialClientConner [GooseExts] : Type := GoInterface
-
-@[reducible] noncomputable def dialClientConner.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"DialClientConn" (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType _root_.Perennial.net.url.URL.ty), (go.GoType.FunctionType (go.signature.Signature [] false []))] false [RoundTripper.ty, go.error]))])
-
-abbrev closeIdleConnectionser [GooseExts] : Type := GoInterface
-
-@[reducible] noncomputable def closeIdleConnectionser.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseIdleConnections" (go.signature.Signature [] false []))])
-
-opaque transportRequest.nonempty_type : NonemptyType.{0}
-def transportRequest : Type := transportRequest.nonempty_type.type
-instance transportRequest.nonempty : Nonempty transportRequest := transportRequest.nonempty_type.property
-opaque transportRequest.zero_val : ZeroVal transportRequest := ⟨Classical.ofNonempty⟩
-attribute [instance] transportRequest.zero_val
-
-opaque readTrackingBody.nonempty_type : NonemptyType.{0}
-def readTrackingBody : Type := readTrackingBody.nonempty_type.type
-instance readTrackingBody.nonempty : Nonempty readTrackingBody := readTrackingBody.nonempty_type.property
-opaque readTrackingBody.zero_val : ZeroVal readTrackingBody := ⟨Classical.ofNonempty⟩
-attribute [instance] readTrackingBody.zero_val
-
-structure transportReadFromServerError [GooseExts] where
+structure connLRU [GooseExts] where
   mk ::
-  err' : GoError
+  ll' : Loc
+  m' : GoMap
 
-noncomputable instance transportReadFromServerError.zero_val [GooseExts] : ZeroVal transportReadFromServerError :=
-  ⟨transportReadFromServerError.mk zeroValDef⟩
+noncomputable instance connLRU.zero_val [GooseExts] : ZeroVal connLRU :=
+  ⟨connLRU.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def transportReadFromServerError.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"err" go.error)]
+@[reducible] noncomputable def connLRU.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"ll" (go.GoType.PointerType _root_.Perennial.container.list.List'.ty)),
+(go.field_decl.FieldDecl go!"m" (go.GoType.MapType (go.GoType.PointerType persistConn.ty) (go.GoType.PointerType _root_.Perennial.container.list.Element.ty)))]
 
-@[irreducible] noncomputable def transportReadFromServerError.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  transportReadFromServerError.fieldsUnsealed
+@[irreducible] noncomputable def connLRU.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  connLRU.fieldsUnsealed
 
-noncomputable instance equals_unfold_transportReadFromServerError [GooseExts] [GoGlobalContext] :
-    EqualsUnfold transportReadFromServerError.fields transportReadFromServerError.fieldsUnsealed :=
-  ⟨by unfold transportReadFromServerError.fields; rfl⟩
+noncomputable instance equals_unfold_connLRU [GooseExts] [GoGlobalContext] :
+    EqualsUnfold connLRU.fields connLRU.fieldsUnsealed :=
+  ⟨by unfold connLRU.fields; rfl⟩
 
-@[reducible] noncomputable def transportReadFromServerError.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType transportReadFromServerError.fields)
-
-opaque wantConn.nonempty_type : NonemptyType.{0}
-def wantConn : Type := wantConn.nonempty_type.type
-instance wantConn.nonempty : Nonempty wantConn := wantConn.nonempty_type.property
-opaque wantConn.zero_val : ZeroVal wantConn := ⟨Classical.ofNonempty⟩
-attribute [instance] wantConn.zero_val
-
-structure connOrError [GooseExts] where
-  mk ::
-  pc' : Loc
-  err' : GoError
-  idleAt' : _root_.Perennial.time.Time
-
-noncomputable instance connOrError.zero_val [GooseExts] : ZeroVal connOrError :=
-  ⟨connOrError.mk zeroValDef zeroValDef zeroValDef⟩
-
-@[reducible] noncomputable def connOrError.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"pc" (go.GoType.PointerType persistConn.ty)),
-(go.field_decl.FieldDecl go!"err" go.error),
-(go.field_decl.FieldDecl go!"idleAt" _root_.Perennial.time.Time.ty)]
-
-@[irreducible] noncomputable def connOrError.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  connOrError.fieldsUnsealed
-
-noncomputable instance equals_unfold_connOrError [GooseExts] [GoGlobalContext] :
-    EqualsUnfold connOrError.fields connOrError.fieldsUnsealed :=
-  ⟨by unfold connOrError.fields; rfl⟩
-
-@[reducible] noncomputable def connOrError.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType connOrError.fields)
+@[reducible] noncomputable def connLRU.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType connLRU.fields)
 
 structure wantConnQueue [GooseExts] where
   mk ::
@@ -4992,30 +5216,171 @@ noncomputable instance equals_unfold_wantConnQueue [GooseExts] [GoGlobalContext]
 @[reducible] noncomputable def wantConnQueue.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType wantConnQueue.fields)
 
-abbrev erringRoundTripper [GooseExts] : Type := GoInterface
+abbrev closeIdleConnectionser [GooseExts] : Type := GoInterface
 
-@[reducible] noncomputable def erringRoundTripper.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"RoundTripErr" (go.signature.Signature [] false [go.error]))])
+@[reducible] noncomputable def closeIdleConnectionser.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseIdleConnections" (go.signature.Signature [] false []))])
 
-structure persistConnWriter [GooseExts] where
+abbrev dialClientConner [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def dialClientConner.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"DialClientConn" (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.PointerType _root_.Perennial.net.url.URL.ty), (go.GoType.FunctionType (go.signature.Signature [] false []))] false [RoundTripper.ty, go.error]))])
+
+structure Transport [GooseExts] where
   mk ::
-  pc' : Loc
+  idleMu' : _root_.Perennial.sync.Mutex
+  closeIdle' : Bool
+  idleConn' : GoMap
+  idleConnWait' : GoMap
+  idleLRU' : connLRU
+  reqMu' : _root_.Perennial.sync.Mutex
+  reqCanceler' : GoMap
+  altMu' : _root_.Perennial.sync.Mutex
+  altProto' : _root_.Perennial.sync.atomic.Value
+  connsPerHostMu' : _root_.Perennial.sync.Mutex
+  connsPerHost' : GoMap
+  connsPerHostWait' : GoMap
+  dialsInProgress' : wantConnQueue
+  Proxy' : GoFunc
+  OnProxyConnectResponse' : GoFunc
+  DialContext' : GoFunc
+  Dial' : GoFunc
+  DialTLSContext' : GoFunc
+  DialTLS' : GoFunc
+  TLSClientConfig' : Loc
+  TLSHandshakeTimeout' : _root_.Perennial.time.Duration
+  DisableKeepAlives' : Bool
+  DisableCompression' : Bool
+  MaxIdleConns' : w64
+  MaxIdleConnsPerHost' : w64
+  MaxConnsPerHost' : w64
+  IdleConnTimeout' : _root_.Perennial.time.Duration
+  ResponseHeaderTimeout' : _root_.Perennial.time.Duration
+  ExpectContinueTimeout' : _root_.Perennial.time.Duration
+  TLSNextProto' : GoMap
+  ProxyConnectHeader' : Header
+  GetProxyConnectHeader' : GoFunc
+  MaxResponseHeaderBytes' : w64
+  WriteBufferSize' : w64
+  ReadBufferSize' : w64
+  nextProtoOnce' : _root_.Perennial.sync.Once
+  closeIdleFunc' : closeIdleConnectionser
+  h2Transport' : Loc
+  h2Config' : http2ExternalTransportConfig
+  h3Transport' : dialClientConner
+  tlsNextProtoWasNil' : Bool
+  ForceAttemptHTTP2' : Bool
+  HTTP2' : Loc
+  Protocols' : Loc
 
-noncomputable instance persistConnWriter.zero_val [GooseExts] : ZeroVal persistConnWriter :=
-  ⟨persistConnWriter.mk zeroValDef⟩
+noncomputable instance Transport.zero_val [GooseExts] : ZeroVal Transport :=
+  ⟨Transport.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def persistConnWriter.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"pc" (go.GoType.PointerType persistConn.ty))]
+@[reducible] noncomputable def Transport.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"idleMu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"closeIdle" go.bool),
+(go.field_decl.FieldDecl go!"idleConn" (go.GoType.MapType connectMethodKey.ty (go.GoType.SliceType (go.GoType.PointerType persistConn.ty)))),
+(go.field_decl.FieldDecl go!"idleConnWait" (go.GoType.MapType connectMethodKey.ty wantConnQueue.ty)),
+(go.field_decl.FieldDecl go!"idleLRU" connLRU.ty),
+(go.field_decl.FieldDecl go!"reqMu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"reqCanceler" (go.GoType.MapType (go.GoType.PointerType Request.ty) _root_.Perennial.context.CancelCauseFunc.ty)),
+(go.field_decl.FieldDecl go!"altMu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"altProto" _root_.Perennial.sync.atomic.Value.ty),
+(go.field_decl.FieldDecl go!"connsPerHostMu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"connsPerHost" (go.GoType.MapType connectMethodKey.ty go.int)),
+(go.field_decl.FieldDecl go!"connsPerHostWait" (go.GoType.MapType connectMethodKey.ty wantConnQueue.ty)),
+(go.field_decl.FieldDecl go!"dialsInProgress" wantConnQueue.ty),
+(go.field_decl.FieldDecl go!"Proxy" (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Request.ty)] false [(go.GoType.PointerType _root_.Perennial.net.url.URL.ty), go.error]))),
+(go.field_decl.FieldDecl go!"OnProxyConnectResponse" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.net.url.URL.ty), (go.GoType.PointerType Request.ty), (go.GoType.PointerType Response.ty)] false [go.error]))),
+(go.field_decl.FieldDecl go!"DialContext" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))),
+(go.field_decl.FieldDecl go!"Dial" (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))),
+(go.field_decl.FieldDecl go!"DialTLSContext" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))),
+(go.field_decl.FieldDecl go!"DialTLS" (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [_root_.Perennial.net.Conn.ty, go.error]))),
+(go.field_decl.FieldDecl go!"TLSClientConfig" (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)),
+(go.field_decl.FieldDecl go!"TLSHandshakeTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"DisableKeepAlives" go.bool),
+(go.field_decl.FieldDecl go!"DisableCompression" go.bool),
+(go.field_decl.FieldDecl go!"MaxIdleConns" go.int),
+(go.field_decl.FieldDecl go!"MaxIdleConnsPerHost" go.int),
+(go.field_decl.FieldDecl go!"MaxConnsPerHost" go.int),
+(go.field_decl.FieldDecl go!"IdleConnTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"ResponseHeaderTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"ExpectContinueTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"TLSNextProto" (go.GoType.MapType go.string (go.GoType.FunctionType (go.signature.Signature [go.string, (go.GoType.PointerType _root_.Perennial.crypto.tls.Conn.ty)] false [RoundTripper.ty])))),
+(go.field_decl.FieldDecl go!"ProxyConnectHeader" Header.ty),
+(go.field_decl.FieldDecl go!"GetProxyConnectHeader" (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.net.url.URL.ty), go.string] false [Header.ty, go.error]))),
+(go.field_decl.FieldDecl go!"MaxResponseHeaderBytes" go.int64),
+(go.field_decl.FieldDecl go!"WriteBufferSize" go.int),
+(go.field_decl.FieldDecl go!"ReadBufferSize" go.int),
+(go.field_decl.FieldDecl go!"nextProtoOnce" _root_.Perennial.sync.Once.ty),
+(go.field_decl.FieldDecl go!"closeIdleFunc" closeIdleConnectionser.ty),
+(go.field_decl.FieldDecl go!"h2Transport" (go.GoType.PointerType http2Transport.ty)),
+(go.field_decl.FieldDecl go!"h2Config" http2ExternalTransportConfig.ty),
+(go.field_decl.FieldDecl go!"h3Transport" dialClientConner.ty),
+(go.field_decl.FieldDecl go!"tlsNextProtoWasNil" go.bool),
+(go.field_decl.FieldDecl go!"ForceAttemptHTTP2" go.bool),
+(go.field_decl.FieldDecl go!"HTTP2" (go.GoType.PointerType HTTP2Config.ty)),
+(go.field_decl.FieldDecl go!"Protocols" (go.GoType.PointerType Protocols.ty))]
 
-@[irreducible] noncomputable def persistConnWriter.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  persistConnWriter.fieldsUnsealed
+@[irreducible] noncomputable def Transport.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Transport.fieldsUnsealed
 
-noncomputable instance equals_unfold_persistConnWriter [GooseExts] [GoGlobalContext] :
-    EqualsUnfold persistConnWriter.fields persistConnWriter.fieldsUnsealed :=
-  ⟨by unfold persistConnWriter.fields; rfl⟩
+noncomputable instance equals_unfold_Transport [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Transport.fields Transport.fieldsUnsealed :=
+  ⟨by unfold Transport.fields; rfl⟩
 
-@[reducible] noncomputable def persistConnWriter.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType persistConnWriter.fields)
+@[reducible] noncomputable def Transport.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Transport.fields)
+
+opaque transportRequest.nonempty_type : NonemptyType.{0}
+def transportRequest : Type := transportRequest.nonempty_type.type
+instance transportRequest.nonempty : Nonempty transportRequest := transportRequest.nonempty_type.property
+opaque transportRequest.zero_val : ZeroVal transportRequest := ⟨Classical.ofNonempty⟩
+attribute [instance] transportRequest.zero_val
+
+structure readTrackingBody [GooseExts] where
+  mk ::
+  ReadCloser' : _root_.Perennial.io.ReadCloser
+  didRead' : Bool
+  didClose' : _root_.Perennial.sync.atomic.Bool'
+
+noncomputable instance readTrackingBody.zero_val [GooseExts] : ZeroVal readTrackingBody :=
+  ⟨readTrackingBody.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def readTrackingBody.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"ReadCloser" _root_.Perennial.io.ReadCloser.ty),
+(go.field_decl.FieldDecl go!"didRead" go.bool),
+(go.field_decl.FieldDecl go!"didClose" _root_.Perennial.sync.atomic.Bool'.ty)]
+
+@[irreducible] noncomputable def readTrackingBody.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  readTrackingBody.fieldsUnsealed
+
+noncomputable instance equals_unfold_readTrackingBody [GooseExts] [GoGlobalContext] :
+    EqualsUnfold readTrackingBody.fields readTrackingBody.fieldsUnsealed :=
+  ⟨by unfold readTrackingBody.fields; rfl⟩
+
+@[reducible] noncomputable def readTrackingBody.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType readTrackingBody.fields)
+
+structure transportReadFromServerError [GooseExts] where
+  mk ::
+  err' : GoError
+
+noncomputable instance transportReadFromServerError.zero_val [GooseExts] : ZeroVal transportReadFromServerError :=
+  ⟨transportReadFromServerError.mk zeroValDef⟩
+
+@[reducible] noncomputable def transportReadFromServerError.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"err" go.error)]
+
+@[irreducible] noncomputable def transportReadFromServerError.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  transportReadFromServerError.fieldsUnsealed
+
+noncomputable instance equals_unfold_transportReadFromServerError [GooseExts] [GoGlobalContext] :
+    EqualsUnfold transportReadFromServerError.fields transportReadFromServerError.fieldsUnsealed :=
+  ⟨by unfold transportReadFromServerError.fields; rfl⟩
+
+@[reducible] noncomputable def transportReadFromServerError.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType transportReadFromServerError.fields)
 
 structure connectMethod [GooseExts] where
   mk ::
@@ -5070,6 +5435,91 @@ noncomputable instance equals_unfold_connectMethodKey [GooseExts] [GoGlobalConte
 
 @[reducible] noncomputable def connectMethodKey.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType connectMethodKey.fields)
+
+structure wantConn [GooseExts] where
+  mk ::
+  cm' : connectMethod
+  key' : connectMethodKey
+  beforeDial' : GoFunc
+  afterDial' : GoFunc
+  mu' : _root_.Perennial.sync.Mutex
+  ctx' : _root_.Perennial.context.Context
+  cancelCtx' : _root_.Perennial.context.CancelFunc
+  done' : Bool
+  result' : GoChan
+
+noncomputable instance wantConn.zero_val [GooseExts] : ZeroVal wantConn :=
+  ⟨wantConn.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def wantConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"cm" connectMethod.ty),
+(go.field_decl.FieldDecl go!"key" connectMethodKey.ty),
+(go.field_decl.FieldDecl go!"beforeDial" (go.GoType.FunctionType (go.signature.Signature [] false []))),
+(go.field_decl.FieldDecl go!"afterDial" (go.GoType.FunctionType (go.signature.Signature [] false []))),
+(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"ctx" _root_.Perennial.context.Context.ty),
+(go.field_decl.FieldDecl go!"cancelCtx" _root_.Perennial.context.CancelFunc.ty),
+(go.field_decl.FieldDecl go!"done" go.bool),
+(go.field_decl.FieldDecl go!"result" (go.GoType.ChannelType go.ChanDir.sendrecv connOrError.ty))]
+
+@[irreducible] noncomputable def wantConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  wantConn.fieldsUnsealed
+
+noncomputable instance equals_unfold_wantConn [GooseExts] [GoGlobalContext] :
+    EqualsUnfold wantConn.fields wantConn.fieldsUnsealed :=
+  ⟨by unfold wantConn.fields; rfl⟩
+
+@[reducible] noncomputable def wantConn.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType wantConn.fields)
+
+structure connOrError [GooseExts] where
+  mk ::
+  pc' : Loc
+  err' : GoError
+  idleAt' : _root_.Perennial.time.Time
+
+noncomputable instance connOrError.zero_val [GooseExts] : ZeroVal connOrError :=
+  ⟨connOrError.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def connOrError.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"pc" (go.GoType.PointerType persistConn.ty)),
+(go.field_decl.FieldDecl go!"err" go.error),
+(go.field_decl.FieldDecl go!"idleAt" _root_.Perennial.time.Time.ty)]
+
+@[irreducible] noncomputable def connOrError.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  connOrError.fieldsUnsealed
+
+noncomputable instance equals_unfold_connOrError [GooseExts] [GoGlobalContext] :
+    EqualsUnfold connOrError.fields connOrError.fieldsUnsealed :=
+  ⟨by unfold connOrError.fields; rfl⟩
+
+@[reducible] noncomputable def connOrError.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType connOrError.fields)
+
+abbrev erringRoundTripper [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def erringRoundTripper.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"RoundTripErr" (go.signature.Signature [] false [go.error]))])
+
+structure persistConnWriter [GooseExts] where
+  mk ::
+  pc' : Loc
+
+noncomputable instance persistConnWriter.zero_val [GooseExts] : ZeroVal persistConnWriter :=
+  ⟨persistConnWriter.mk zeroValDef⟩
+
+@[reducible] noncomputable def persistConnWriter.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"pc" (go.GoType.PointerType persistConn.ty))]
+
+@[irreducible] noncomputable def persistConnWriter.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  persistConnWriter.fieldsUnsealed
+
+noncomputable instance equals_unfold_persistConnWriter [GooseExts] [GoGlobalContext] :
+    EqualsUnfold persistConnWriter.fields persistConnWriter.fieldsUnsealed :=
+  ⟨by unfold persistConnWriter.fields; rfl⟩
+
+@[reducible] noncomputable def persistConnWriter.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType persistConnWriter.fields)
 
 opaque persistConn.nonempty_type : NonemptyType.{0}
 def persistConn : Type := persistConn.nonempty_type.type
@@ -5220,11 +5670,35 @@ noncomputable instance equals_unfold_tLogKey [GooseExts] [GoGlobalContext] :
 @[reducible] noncomputable def tLogKey.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType tLogKey.fields)
 
-opaque bodyEOFSignal.nonempty_type : NonemptyType.{0}
-def bodyEOFSignal : Type := bodyEOFSignal.nonempty_type.type
-instance bodyEOFSignal.nonempty : Nonempty bodyEOFSignal := bodyEOFSignal.nonempty_type.property
-opaque bodyEOFSignal.zero_val : ZeroVal bodyEOFSignal := ⟨Classical.ofNonempty⟩
-attribute [instance] bodyEOFSignal.zero_val
+structure bodyEOFSignal [GooseExts] where
+  mk ::
+  body' : _root_.Perennial.io.ReadCloser
+  mu' : _root_.Perennial.sync.Mutex
+  closed' : Bool
+  rerr' : GoError
+  fn' : GoFunc
+  earlyCloseFn' : GoFunc
+
+noncomputable instance bodyEOFSignal.zero_val [GooseExts] : ZeroVal bodyEOFSignal :=
+  ⟨bodyEOFSignal.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def bodyEOFSignal.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"body" _root_.Perennial.io.ReadCloser.ty),
+(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"closed" go.bool),
+(go.field_decl.FieldDecl go!"rerr" go.error),
+(go.field_decl.FieldDecl go!"fn" (go.GoType.FunctionType (go.signature.Signature [go.error] false [go.error]))),
+(go.field_decl.FieldDecl go!"earlyCloseFn" (go.GoType.FunctionType (go.signature.Signature [] false [go.error])))]
+
+@[irreducible] noncomputable def bodyEOFSignal.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  bodyEOFSignal.fieldsUnsealed
+
+noncomputable instance equals_unfold_bodyEOFSignal [GooseExts] [GoGlobalContext] :
+    EqualsUnfold bodyEOFSignal.fields bodyEOFSignal.fieldsUnsealed :=
+  ⟨by unfold bodyEOFSignal.fields; rfl⟩
+
+@[reducible] noncomputable def bodyEOFSignal.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType bodyEOFSignal.fields)
 
 opaque gzipReader.nonempty_type : NonemptyType.{0}
 def gzipReader : Type := gzipReader.nonempty_type.type
@@ -5288,12 +5762,6 @@ noncomputable instance equals_unfold_fakeLocker [GooseExts] [GoGlobalContext] :
 
 @[reducible] noncomputable def fakeLocker.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType fakeLocker.fields)
-
-opaque connLRU.nonempty_type : NonemptyType.{0}
-def connLRU : Type := connLRU.nonempty_type.type
-instance connLRU.nonempty : Nonempty connLRU := connLRU.nonempty_type.property
-opaque connLRU.zero_val : ZeroVal connLRU := ⟨Classical.ofNonempty⟩
-attribute [instance] connLRU.zero_val
 
 end net.http
 

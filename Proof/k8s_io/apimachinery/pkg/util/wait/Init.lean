@@ -2,7 +2,8 @@
 Package initialization of `k8s_io.apimachinery.pkg.util.wait`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+Its fact (`waitInit`, `storage/etcd3/Base.lean`; #102, 2026-12-23): `jitterRand` holds
+`math/rand`'s `Float64`, read-only for good (`Jitter` calls it). Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (prove-k8s, 2026-11-20; until then the trust-boundary axiom
 `opaqueInitsOk`): `ErrWaitTimeout` (`ErrorInterrupted` of an `errors.New` error, translated),
 `errWaitTimeout` and `internalClock` (empty struct literals), `RealTimer` (a method value),
@@ -57,6 +58,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := _) jitterRand _ as HjitterRand
   wp_apply wp_GlobalAlloc (V := _) NeverStop _ as HNeverStop
   wp_apply wp_GlobalAlloc (V := _) ForeverTestTimeout _ as HForeverTestTimeout
@@ -91,8 +93,17 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩
   try wp_auto
   -- translated initializer of jitterRand))
+  try wp_auto
+  ipersist HjitterRand
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  imodintro
+  unfold k8s_io.apiserver.pkg.storage.etcd3.waitInit
+  iexact HjitterRand
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

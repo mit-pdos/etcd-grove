@@ -2,6 +2,9 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.ForwardContractsLinked
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.CacheCallsLinked
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.AddLinked
+public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.InvalidateLinked
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 
 @[expose] public section
@@ -19,11 +22,9 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- The proxy's KV field names the client's API over exactly the same
 members. The cache constructor supplies its method contracts. -/
 theorem wp_NewKvProxy_at_members (cl : Loc) (members : List GoString) (V : WEnv GF)
-    (P : IProp GF) :
+    (ht : threadBound GF ≤ 2 ^ 30) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy ∗
-       isNewClient cl members V ∗ P ∗
-       ({{ P }} (App (Val (@! NewCache)) (Val #(W64 2048)))
-         {{ (cache : GoInterfaceOk), RET #(GoInterface.ok cache); cacheCalls cache }}) }}
+       isNewClient cl members V }}
       (App (Val (@! go_etcd_io.etcd.server.v3.proxy.grpcproxy.NewKvProxy)) (Val #cl))
     {{ (p donec : Loc), RET (PairV #(interface.mkOk (go.GoType.PointerType kvProxy.ty) #p :
          GoInterface) #donec);
@@ -33,14 +34,17 @@ theorem wp_NewKvProxy_at_members (cl : Loc) (members : List GoString) (V : WEnv 
          p.[kvProxy, go!"cache"] ↦□ GoInterface.ok cache ∗
          cacheCalls cache ∗ kvObjAt api members) ∗
        ∃ γ, isChan donec γ Unit ∗ ownChan γ Unit (.Closed []) }} := by
-  wp_start_folded as ⟨#Hcl, HP, Hnew⟩
+  wp_start_folded as #Hcl
   ihave #Hc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache $$ []
   · iPkgInit
   ihave #Hn : globalAddr DefaultMaxEntries ↦□ W64 2048 $$ []
   · iapply isPkgInit_access $$ Hc
   ihave ⟨%api, #Hkv, #Hobj⟩ := isNewClient_kv cl members V $$ Hcl
-  iapply (wp_NewKvProxy cl (kvIfaceOf api) (W64 2048) P cacheCalls) $$ [HP Hnew]
-  · iframe Hpkg Hn HP Hnew
+  ihave Hnew := wp_NewCache_calls (GF := GF) cache.wp_Add cache.wp_Invalidate ht
+  iapply (wp_NewKvProxy cl (kvIfaceOf api) (W64 2048)
+    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache)
+    cacheCalls) $$ [Hnew]
+  · iframe Hpkg Hn Hc Hnew
     iExactEq Hkv; rfl
   inext
   iintro %sv %donec ⟨⟨%cache, Hfields, Hcalls⟩, Hdone⟩

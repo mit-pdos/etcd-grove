@@ -41,7 +41,7 @@ abbrev leasehttp.readResponse.spec : Prop :=
     (Hd : List (GoString × GoString) → Prop) (R : http.HReq) (γk : GName),
   R.meth ≠ go!"HEAD" → R.meth ≠ go!"CONNECT" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
-      http.respAt resp st rd Hd ∗ http.respReader H rd R γk st [] }}
+      http.respAt resp st rd Hd ∗ http.respReader H rd R γk st [] ∗ http.respCloser rd }}
     (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.readResponse)) (Val #resp))
   {{ (b : GoSlice) (err : GoInterface), RET (PairV #b #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ bs : List w8, b ↦* bs ∗ ⌜bs.length ≤ leasehttp.maxRespSize⌝ ∗

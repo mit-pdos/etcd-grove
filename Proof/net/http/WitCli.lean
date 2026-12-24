@@ -7,7 +7,7 @@ the trust base; never run.
 
 Under the shared reading (`Interp.lean`: no dial ever succeeds, so `RoundTrip` never returns a response) a client
 response's body predicates `respReaderOpq`, `respCloserRaw` and `respReadAnyRaw` read `False`, so the consumers of a
-response body (`respRead`, `RespClose`, `RespCloseAny`, `respReadAny_of`, `ReadAll_any`) hold vacuously, whatever the
+response body (`respRead`, `RespClose`, `RespCloseAny`, `ReadAll_any`) hold vacuously, whatever the
 bodies do; the models are still go1.27.3 behaviours of the methods they stand for (each docstring). `reqURL_okP` holds
 by the reading of `reqRestRaw` (the request, whole and persistent, with a URL).
 
@@ -34,17 +34,6 @@ open Iris Iris.BI Iris.ProofMode
 
 section models
 variable [GooseExts] [GoGlobalContext]
-
-/-- The model of a client response body's `Read` (each of `noBody`, `*body`, `*bodyEOFSignal`, `*gzipReader`,
-`*cancelTimerBody`): `return 0, io.EOF`. A go1.27.3 behaviour of each: `noBody.Read` always (`http.go:194`); `*body`'s
-on a nil body (`transfer.go:847-849`) and once its source is at EOF; `*bodyEOFSignal`'s once a read returned `io.EOF`
-(its sticky `rerr`, `transport.go:3257-3258`); `*gzipReader`'s and `*cancelTimerBody`'s pass on their source's
-(`transport.go:3401-3408`, `client.go:997-1003`), at its end. -/
-def readEOFModel : val :=
-  LamV "b" (Lam "p"
-    (Pair (Val #(W64 0))
-      (App (Val (GoInstruction (GoLoad go.error)))
-        (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.EOF))) (Val #())))))
 
 /-- The model of a client response body's `Close` (`*body`, `*bodyEOFSignal`, `*gzipReader`, `*cancelTimerBody`;
 `noBody.Close` is translated, kept): `return nil`. A go1.27.3 behaviour of each: `*body`'s on a nil or closed body
@@ -122,10 +111,13 @@ variable [sem : go.Semantics]
 
 theorem respReaderP_interp_false (H : HttpNet GF) (rd : GoInterface) (R : HReq) (γk : GName) (st : w64)
     (r : List w8) : respReaderP (httpPredsInterp : HttpPreds GF) H rd R γk st r ⊢ False := by
-  show iprop(respReaderOpq.interp H rd R γk st r ∗ ⌜cliBodyTy rd⌝) ⊢ False
-  unfold respReaderOpq.interp
-  iintro ⟨Hf, -⟩
-  iexact Hf
+  iintro Hr
+  iunfold respReaderP at Hr
+  icases Hr with ⟨Hf, -⟩
+  iunfold respReaderChoice at Hf
+  ihave Hraw := (and_elim_l (PROP := IProp GF)) $$ Hf
+  iunfold respReaderOpq.interp at Hraw
+  iexact Hraw
 
 theorem respCloserP_interp_false (rd : GoInterface) :
     respCloserP (httpPredsInterp : HttpPreds GF) rd ⊢ False := by
@@ -152,15 +144,6 @@ theorem respRead_implOk_witness [_root_.Perennial.net.http.Assumptions] (H : Htt
     iexfalso
     iapply respReaderP_interp_false
     iexact Hr
-
-/-- `respReadAny_of_okP`'s witness: vacuous (`respReaderP_interp_false`). -/
-theorem respReadAny_of_okP_witness (H : HttpNet GF) :
-    respReadAny_of_specP (httpPredsInterp : HttpPreds GF) H := by
-  intro rd R γk st r
-  iintro Hr
-  iexfalso
-  iapply respReaderP_interp_false
-  iexact Hr
 
 /-- `ReadAll_any_okP`'s witness: vacuous (`respReadAnyP_interp_false`). -/
 theorem ReadAll_any_okP_witness [_root_.Perennial.io.Assumptions] :

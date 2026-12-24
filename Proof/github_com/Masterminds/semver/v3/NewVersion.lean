@@ -52,7 +52,10 @@ exactly when `semver.parse s = none`. Holds while nothing writes `CoerceNewVersi
 
 (etcd-grove#94 batch S, 2026-12-16) Stated of the `opaque` body `github_com.Masterminds.semver.v3.NewVersion.impl`
 (`TrustedCode/`, goose `trusted`), to which the package's `Assumptions` pin the table entry; until then the axiom
-`semver.NewVersion.wp_proof` over the entry itself, which an instance could bind to another body. -/
+`semver.NewVersion.wp_proof` over the entry itself, which an instance could bind to another body.
+
+(#102, 2026-12-23) No witness: the post names the exact version `semver.parse s`, so one needs `semver.parse` (a regular
+expression, number parsing, prerelease rules) written as a GooseLang program. (A body that loops forever satisfies the statement, which shows only that it is consistent; it is not counted as a witness.) -/
 axiom semver.NewVersion.implOk [github_com.Masterminds.semver.v3.Assumptions] :
   semver.NewVersion.implSpec (GF := GF) (hG := hG) github_com.Masterminds.semver.v3.NewVersion.impl
 

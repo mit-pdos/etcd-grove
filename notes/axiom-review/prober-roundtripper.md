@@ -85,7 +85,7 @@ Attacks tried on `rafthttp.addPeerToProber.implOk` with `probing.NewProber.implO
    ConnReadTimeout - 1s` = 4s (rafthttp's unexported variable, its package fact); `status.record`/`recordFailure`
    under the status mutex.
 4. **The protocol of calls**: `AddHTTP` of a known id returns `ErrExist` (the target and its goroutine stay); `Remove`
-   deletes before closing, so no double `close(stopC)`; `RemoveAll` closes each target's channel once and replaces
+   closes before deleting, so no double `close(stopC)`; `RemoveAll` closes each target's channel once and replaces
    the map; all under `p.mu`; concurrent `addPeerToProber`/`Remove`/`RemoveAll` from rafthttp's lock or not are safe.
 5. **`monitorProbingStatus`**: `lg` nil or a logger (`zapLoggerOrNil`); `rttSecProm.WithLabelValues(id)` on a
    one-label vector with a valid UTF-8 `id` (`prometheus.histVecOk h [To]` since #94 interp9, which gives `WithLabelValues` of one value its spec; `utf8Valid id`); returns at

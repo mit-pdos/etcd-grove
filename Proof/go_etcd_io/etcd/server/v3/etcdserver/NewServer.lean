@@ -493,7 +493,7 @@ theorem NewServer.wp_proofGAtA_keeps
     rw [← HρRaft]; iexact Hsrl
   wp_apply Hboot' $$ [HR Hrauth Hwdf HlwB] as %b %err Hpost
   · rw [srvLink_B]
-    iframe; iframe Hcfgro Hzlg Hvoff
+    iframe; iframe Hpkg Hcfgro Hzlg Hvoff
     isplitl []
     · ipureintro; exact ⟨Hbco, Hbcf, Hbwb, Hdisk.1⟩
     isplitl

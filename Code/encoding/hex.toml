@@ -1,6 +1,6 @@
-# Types and names only: function and method bodies are axiomatized.
+# EncodeToString and its callees for the auth store's token fingerprints.
 # (2026-11-19) `ErrLength`, so that its initializer (`errors.New`) is translated (`etc/gen-init.py`).
-translate = ["!*", "ErrLength"]
+translate = ["!*", "ErrLength", "hextable", "EncodedLen", "Encode", "EncodeToString"]
 imports = ["!*", "errors"]
 
 # translate the definitions of all type declarations goose supports

@@ -69,6 +69,7 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3lock',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3election', 'go_etcd_io.etcd.server.v3.etcdserver',
          'go_etcd_io.etcd.client.v3', 'go_etcd_io.etcd.server.v3.etcdserver.read',
+         'go_etcd_io.etcd.client.v3.experimental.recipes',
          'github_com.mit_pdos.etcd_grove.examples.etcd.putget',
          # putget_safe (2026-11-23, notes/putget-dist-plan.md): the member and client machines' package
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget',
@@ -630,10 +631,14 @@ FIN_PRE = ['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPa
 # (#85 T0, 2026-12-04) net/http's `ErrUseLastResponse` (`client.go`: `errors.New`), translated: etcd's
 # `getClusterFromRemotePeers` returns it from its `CheckRedirect`
 SPECIAL['net.http'] = newvars_cfg(dict(
+    alloc_types={'DefaultTransport': 'GoInterface'},
+    before={'DefaultTransport': ['wp_func_call', 'wp_call', 'wp_auto', 'wp_alloc_anon', 'wp_auto']},
     doc='''Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
-(`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
-translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its two trusted `init` functions,
-whose models are `opaque` bodies, `init.«0».impl` and `init.«1».impl` (`TrustedCode/net/http.lean`), which
+(`errorsNewVar`). The package initializes its imports and runs both translated variable
+initializers. `ErrUseLastResponse` calls `errors.New`. `DefaultTransport` allocates a dialer, binds its
+`DialContext` method via `defaultTransportDialContext`, and stores the new transport. Neither the
+dialer nor the proxy callback runs here. Its two trusted `init` functions have
+models that are `opaque` bodies, `init.«0».impl` and `init.«1».impl` (`TrustedCode/net/http.lean`), which
 the trust-boundary axioms `init_0_implOk` and `init_1_implOk` say return (etcd-grove#94, 2026-12-15; until
 then names-only, the trust-boundary axiom `initFuncsOk`).''',
     finish=['ipersist HErrUseLastResponse'] + FIN_PRE + [
@@ -1703,6 +1708,22 @@ translated initializers (`errors.New` calls, `mutex.go`, `election.go`; Perennia
            [f'iexists _; iexact H{_CCF[-1]}'],
 )
 
+_RECIPE_ERRORS = ['ErrKeyExists', 'ErrWaitMismatch', 'ErrTooManyClients', 'ErrNoWatcher', 'ErrWatchClosed']
+SPECIAL['go_etcd_io.etcd.client.v3.experimental.recipes'] = dict(
+    doc='''The five translated `errors.New` calls establish `recipesInit` in `Base.lean`.
+For `ErrKeyExists`, `EtcdGrove.errorString_leaf` also proves the facts used by
+`errors.Is` from the generated method set of `*errors.errorString`.''',
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.errors.NewVar'],
+    alloc_types={x: 'GoInterface' for x in _RECIPE_ERRORS},
+    before={'$end': ['try wp_auto'] + [line for x in _RECIPE_ERRORS for line in [
+        f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨-, -⟩', 'try wp_auto']]},
+    finish=[f'ipersist H{x}' for x in _RECIPE_ERRORS] + FIN_PRE[:6] +
+           ['imodintro', 'unfold recipesInit', 'isplitr', '· iexists _', '  iframe HErrKeyExists',
+            '  ipureintro', '  exact EtcdGrove.errorString_leaf xErrKeyExists'] +
+           [line for x in _RECIPE_ERRORS[1:-1] for line in ['isplitr', f'· iexists _; iexact H{x}']] +
+           [f'iexists _; iexact H{_RECIPE_ERRORS[-1]}'],
+)
+
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3election'] = dict(
     doc='''Its fact (`v3electionInit`, `etcdserver/api/v3election/Base.lean`; the auth plan's A3c,
 2026-10-24): `ErrMissingLeaderKey` holds a fixed non-nil error. Its initializer allocates it,
@@ -2737,6 +2758,16 @@ trusted model does nothing (`TrustedCode/google_golang_org/grpc/health/grpc_heal
             'try (ipureintro; exact ⟨rfl, rfl⟩)', 'try exact ⟨rfl, rfl⟩',
             # the slice literal's second element, at index `sint.nat 1`
             'all_goals (simp [sint.nat, BitVec.toInt])'])
+
+# grpcproxy initializes the lock and election service descriptors. Both packages have
+# trivial facts. Step the two slice literals just as in grpc_health_v1 before init.0.
+for _service in ('Lock', 'Election'):
+    _api = 'v3' + _service.lower()
+    SPECIAL[f'go_etcd_io.etcd.server.v3.etcdserver.api.{_api}.{_api}pb'] = dict(
+        doc=f'''Its fact is `True`. Its initializer allocates and sets `{_service}_ServiceDesc` (a
+translated `grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.''',
+        alloc_types={_service + '_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'},
+        before=SPECIAL['google_golang_org.grpc.health.grpc_health_v1']['before'])
 
 SPECIAL['go_etcd_io.etcd.api.v3.etcdserverpb'] = dict(
     doc='''Its fact is `True`. Its initializer allocates and sets the translated gRPC service
@@ -4854,9 +4885,11 @@ caches are zero (#101 item 7, 2026-12-21: the package is translated from its mod
                           'wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 0) (by decide)) as %_ ⟨-, -, -⟩']}),
     ['ErrNil', 'ErrTooLarge', 'ErrInternalBadWireType', 'ErrMissingExtension', 'errNotExtendable', 'errBadUTF8'])
 SPECIAL['github_com.xiang90.probing'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+    doc='''Its fact keeps `ErrNotFound` for `Remove`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers: `ErrNotFound`, `ErrExist` (`errors.New` calls) and `α` (a float
 constant) (prove-smallinits, 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`).''',
+    finish=['ipersist HErrNotFound'] + FIN_PRE + [
+        'unfold github_com.xiang90.probing.proberInit', 'iexists _', 'iexact HErrNotFound'],
     alloc_types={'«α»': 'w64'}), ['ErrNotFound', 'ErrExist'])
 _T = SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.txn']
 _T['doc'] = _T['doc'].replace("`opaqueInitsOk` states its other untranslated\ninitializers run.",
@@ -6036,7 +6069,8 @@ initializer initializes its imports, allocates its variables and runs their tran
                 'wp_apply (wp_slice_literal (l := [go!"INFO", go!"WARNING", go!"ERROR", go!"FATAL"])); '
                 'isplitr; (· ipureintro; rfl); iintro %sn -',
                 'try wp_auto']})
-SPECIAL['k8s_io.apimachinery.pkg.util.wait'] = dict(doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+SPECIAL['k8s_io.apimachinery.pkg.util.wait'] = dict(doc='''Its fact (`waitInit`, `storage/etcd3/Base.lean`; #102, 2026-12-23): `jitterRand` holds
+`math/rand`'s `Float64`, read-only for good (`Jitter` calls it). Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (prove-k8s, 2026-11-20; until then the trust-boundary axiom
 `opaqueInitsOk`): `ErrWaitTimeout` (`ErrorInterrupted` of an `errors.New` error, translated),
 `errWaitTimeout` and `internalClock` (empty struct literals), `RealTimer` (a method value),
@@ -6045,7 +6079,9 @@ value) and `var _ context.Context = channelContext{}`.''',
     alloc_types=_ALLOC_ANY,
     before={'ErrWaitTimeout': ['try wp_auto', 'wp_apply _root_.Perennial.errors.wp_New_errorString as %xW ⟨#_, #MW⟩',
                                'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto'],
-            'NeverStop': ['try wp_auto', 'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩', 'try wp_auto']})
+            'NeverStop': ['try wp_auto', 'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩', 'try wp_auto']},
+    finish=['try wp_auto', 'ipersist HjitterRand'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.waitInit', 'iexact HjitterRand'])
 _LB = 'k8s_io.apimachinery.pkg.labels'
 SPECIAL[_LB] = dict(doc='''Its fact (`labelsInit`, `storage/etcd3/Base.lean`; #25, 2026-11-21): its shared selectors,
 read-only for good, `sharedEverythingSelector` an empty `internalSelector` and `sharedNothingSelector`
@@ -8923,12 +8959,12 @@ runs its translated `init`, whose loop fills the table (`wp_init0`, `InitLoop.le
     # (dsv-retire-3) zerolog's fact (`zerologInit`, `Base.lean`): `gLevel`'s cell into its invariant,
     # `eventPool` into a `sync.Pool` of events, the variables the fact keeps read-only (made at the end of
     # `init.0`, while the goal is still a WP), and the fact itself after `is_pkg_init_finish`
-    ZL_FACT = ['-- the fact (`zerologInit`, `Base.lean`)', 'imod inv_alloc _root_.Perennial.github_com.rs.zerolog.gLevelN ⊤ (iprop(∃ v : w32, pgl ↦ v)) $$ [HgCell] with #IgCell', '· inext; iexists _; iexact HgCell', 'imod sync.init_Pool pep _ iprop(True) _root_.Perennial.github_com.rs.zerolog.eventElem ⊤ ?_ $$ [HepCell] with #Hpool', 'rotate_left', '· iframe HepCell', '  iapply sync.newSpec_of_true', '  iright', '  wp_start', '  dsimp only', '  wp_auto', '  wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 500) (by decide)) as %sb ⟨Hsb, Hcap, -⟩', '  wp_alloc le as Hle', '  wp_auto', '  iapply HΦ', '  unfold _root_.Perennial.github_com.rs.zerolog.eventElem', '  iexists le, _, _', '  iframe Hle', '  isplitr', '  · ipureintro; rfl', '  iframe', 'ipersist HgLevel', 'ipersist HLevelFieldName', 'ipersist HLevelTraceValue', 'ipersist HLevelDebugValue', 'ipersist HLevelInfoValue', 'ipersist HLevelWarnValue', 'ipersist HLevelErrorValue', 'ipersist HLevelFieldMarshalFunc', 'ipersist Henc', 'ipersist HeventPool']
-    ZL_FIN = ['try imodintro', 'unfold _root_.Perennial.github_com.rs.zerolog.zerologInit', 'isplitl []', '· iexists pgl; iframe #', 'isplitl []', '· iexact HLevelFieldName', 'isplitl []', '· iexists _; iframe HLevelFieldMarshalFunc', '  unfold _root_.Perennial.github_com.rs.zerolog.marshalSpec', '  iintro %lv', '  wp_start as %hlv', '  haveI : go.NotInterface go.int8 := ⟨by simp [go.int8]⟩', '  simp only [_root_.Perennial.github_com.rs.zerolog.fiveLevels, List.mem_cons, List.not_mem_nil,', '    _root_.or_false] at hlv', '  rcases hlv with rfl | rfl | rfl | rfl | rfl', '  all_goals (repeat (first | wp_method_call | wp_call | wp_auto))', '  all_goals (simp (config := { decide := true }) only', '    [_root_.Perennial.github_com.rs.zerolog.levelString, ↓reduceIte]; iapply HΦ; itrivial)', 'isplitl []', '· iexact Henc', 'isplitl []', '· iexists pep, _; iframe #; ipureintro; simp [func.nil]', 'iexists wdis; iexact HDis', 'rfl']
+    ZL_FACT = ['-- the fact (`zerologInit`, `Base.lean`)', 'imod inv_alloc _root_.Perennial.github_com.rs.zerolog.gLevelN ⊤ (iprop(∃ v : w32, pgl ↦ v)) $$ [HgCell] with #IgCell', '· inext; iexists _; iexact HgCell', 'imod sync.init_Pool pep _ iprop(True) _root_.Perennial.github_com.rs.zerolog.eventElem ⊤ ?_ $$ [HepCell] with #Hpool', 'rotate_left', '· iframe HepCell', '  iapply sync.newSpec_of_true', '  iright', '  wp_start', '  dsimp only', '  wp_auto', '  wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 500) (by decide)) as %sb ⟨Hsb, Hcap, -⟩', '  wp_alloc le as Hle', '  wp_auto', '  iapply HΦ', '  unfold _root_.Perennial.github_com.rs.zerolog.eventElem', '  iexists le, _, _', '  iframe Hle', '  isplitr', '  · ipureintro; rfl', '  iframe', 'ipersist HgLevel', 'ipersist HLevelFieldName', 'ipersist HMessageFieldName', 'ipersist HLevelTraceValue', 'ipersist HLevelDebugValue', 'ipersist HLevelInfoValue', 'ipersist HLevelWarnValue', 'ipersist HLevelErrorValue', 'ipersist HLevelFieldMarshalFunc', 'ipersist Henc', 'ipersist HeventPool']
+    ZL_FIN = ['try imodintro', 'unfold _root_.Perennial.github_com.rs.zerolog.zerologInit', 'isplitl []', '· iexists pgl; iframe #', 'isplitl []', '· iexact HLevelFieldName', 'isplitl []', '· iexists _; iframe HLevelFieldMarshalFunc', '  unfold _root_.Perennial.github_com.rs.zerolog.marshalSpec', '  iintro %lv', '  wp_start as %hlv', '  haveI : go.NotInterface go.int8 := ⟨by simp [go.int8]⟩', '  simp only [_root_.Perennial.github_com.rs.zerolog.fiveLevels, List.mem_cons, List.not_mem_nil,', '    _root_.or_false] at hlv', '  rcases hlv with rfl | rfl | rfl | rfl | rfl', '  all_goals (repeat (first | wp_method_call | wp_call | wp_auto))', '  all_goals (simp (config := { decide := true }) only', '    [_root_.Perennial.github_com.rs.zerolog.levelString, ↓reduceIte]; iapply HΦ; itrivial)', 'isplitl []', '· iexact Henc', 'isplitl []', '· iexists pep, _; iframe #; ipureintro; simp [func.nil]', 'isplitl []', '· iexact HDis', 'iexact HMessageFieldName', 'rfl']
     SPECIAL[ZL] = dict(
         doc='''Its fact (`zerologInit`, `Base.lean`): `gLevel`'s cell in an invariant, `LevelFieldName`,
-`LevelFieldMarshalFunc` with its spec on the five levels, `enc`, `eventPool`'s `sync.Pool` of events and
-`ioutil.Discard`'s value, read-only for good. Its initializer allocates its translated variables, initializes its imports,
+`LevelFieldMarshalFunc` with its spec on the five levels, `enc`, `eventPool`'s `sync.Pool` of events,
+`ioutil.Discard`'s value and `MessageFieldName`, read-only for good. Its initializer allocates its translated variables, initializes its imports,
 runs their translated initializers (constants, function literals, `sync.Pool` literals, `new(int32)`)
 and its two translated `init`s: `init.0` (`ctx.go`: `SetGlobalLevel(TraceLevel)`, `disabledLogger =
 &Nop()`) and `init.1` (`encoder_json.go`), which stores a closure in `internal/json`'s
@@ -8975,10 +9011,9 @@ then names only, its `wp_initialize'` a trust-boundary axiom.)''',
             'imodintro',
             'try wp_auto',
             "-- `Nop()`: `New(nil).Level(Disabled)`; `New(nil)` reads `ioutil.Discard` (io/ioutil's fact)",
-            'ihave #ID : (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w : IProp GF) $$ []',
+            'ihave #HDis : (globalAddr _root_.Perennial.io.ioutil.Discard ↦□ interface.mkOk _root_.Perennial.io.discard.ty #_root_.Perennial.io.discard.mk : IProp GF) $$ []',
             '· iapply isPkgInit_access $$ {Hd:io.ioutil}',
-            'icases ID with ⟨%wdis, #HDis⟩',
-            'wp_apply (Nop.wp_proof wdis) $$ HDis as %lnop -',
+            'wp_apply (Nop.wp_proof _) $$ HDis as %lnop -',
             'try wp_auto'] + ZL_FACT,
             'init.«1»': [
             f'ihave #Hfj : (_root_.Perennial.{ZJ}.jsonInit (hG := hG) : IProp GF) $$ []',
@@ -9654,14 +9689,14 @@ package\'s own variables, names-only and not allocated in the model (no proof ow
 ROOTS.append('io.ioutil')
 # (dsv-retire-1-inits) io/ioutil: `var Discard io.Writer = io.Discard`, its only initializer
 SPECIAL['io.ioutil'] = dict(
-    doc='''Its fact (`Base.lean`): `Discard` holds some writer, read-only for good (dsv-retire-3,
+    doc='''Its fact (`Base.lean`): `Discard` holds `io.Discard`'s value `discard{}`, read-only for good (dsv-retire-3,
 2026-11-26: zerolog's `New(nil)` reads it; until then `True`). Its initializer allocates `Discard`,
 initializes its import `io` and copies `io.Discard` (which io's fact holds, read-only) into `Discard`.''',
     alloc_types={'Discard': 'GoInterface'},
     before={'Discard': ['ihave #IO := _root_.Perennial.io.isInit_access $$ {Hd:io}',
-                        'icases IO with ⟨⟨%wd, #Hiod⟩, -⟩',
+                        'icases IO with ⟨-, -, -, -, -, -, -, -, -, -, #Hiod, -⟩',
                         'wp_auto']},
-    finish=['ipersist HDiscard'] + FIN_PRE[:6] + ['try imodintro', 'try iexists _', 'try iexact HDiscard'])
+    finish=['ipersist HDiscard'] + FIN_PRE[:6] + ['try imodintro', 'try iexact HDiscard'])
 
 
 # (vr-plain, 2026-12-01) `log/slog`, the main tree's (project slog: the model with its bodies), for

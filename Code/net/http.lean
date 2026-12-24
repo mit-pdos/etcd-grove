@@ -169,13 +169,18 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewServeMux_unfold : FuncUnfold NewServeMux [] NewServeMux.impl
   Serve_unfold : FuncUnfold Serve [] Serve.impl
   StatusText_unfold : FuncUnfold StatusText [] StatusText.impl
+  defaultTransportDialContext_unfold : FuncUnfold defaultTransportDialContext [] defaultTransportDialContext.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
+  import_sync_Assumption : _root_.Perennial.sync.Assumptions
+  import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_net_Assumption : _root_.Perennial.net.Assumptions
   import_multipart_Assumption : _root_.Perennial.mime.multipart.Assumptions
   import_textproto_Assumption : _root_.Perennial.net.textproto.Assumptions
+  import_list'_Assumption : _root_.Perennial.container.list.Assumptions
 
 attribute [instance] Assumptions.Client_instance
   Assumptions.RoundTripper_instance
@@ -326,13 +331,18 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.NewServeMux_unfold
   Assumptions.Serve_unfold
   Assumptions.StatusText_unfold
+  Assumptions.defaultTransportDialContext_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_tls_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_url_Assumption
+  Assumptions.import_sync_Assumption
+  Assumptions.import_atomic_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_net_Assumption
   Assumptions.import_multipart_Assumption
   Assumptions.import_textproto_Assumption
+  Assumptions.import_list'_Assumption
 
 end net.http
 

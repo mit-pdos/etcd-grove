@@ -233,7 +233,9 @@ func (n *Network) Close() {
 // stays locked to its goroutine, so it exits with it instead of returning to Go's pool. A socket
 // belongs to the namespace of the thread that made it, and is then usable from any goroutine.
 func (m *Machine) startDialers() error {
-	m.dial = make(chan func())
+	// Close clears m.dial and can run as soon as the last worker reports ready.
+	dial := make(chan func())
+	m.dial = dial
 	errs := make(chan error, dialWorkers)
 	for i := 0; i < dialWorkers; i++ {
 		go func() {
@@ -250,7 +252,7 @@ func (m *Machine) startDialers() error {
 				return
 			}
 			errs <- nil
-			for fn := range m.dial {
+			for fn := range dial {
 				fn()
 			}
 		}()

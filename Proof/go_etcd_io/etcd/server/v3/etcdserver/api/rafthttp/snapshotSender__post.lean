@@ -144,13 +144,13 @@ theorem rafthttp.snapshotSender.post.wp_proof
       (try wp_auto)
       itrivial
     subst Hnil
-    ihave #Hany := hAny (raftHttpNet Rh) rd R γk rst [] $$ Hrr
+    imod hAny (raftHttpNet Rh) rd R γk rst [] $$ Hrr with ⟨#Hany, #Hdrain⟩
     wp_auto
     ipersist resp
     -- the timer: `GracefulClose(resp)`, the body read without a guarantee
     wp_apply hAfterFunc $$ [] as %tm -
     · wp_auto
-      wp_apply hGraceful resp rst rd _ $$ [$Hra $Hany]
+      wp_apply hGraceful resp rst rd _ $$ [$Hra $Hrc $Hdrain]
       (try wp_auto)
       (try (ipureintro; rfl))
       (try itrivial)

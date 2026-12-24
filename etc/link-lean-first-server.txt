@@ -1649,7 +1649,8 @@ rafthttp_streamWriter__writec:
 rafthttp_urlPicker__pick:
 rafthttp_urlPicker__unreachable:
 rafthttp_waitSchedule:
-types_NewURLs:
+# (#102 item 12, 2026-12-23) proved over the translated body (until then an axiom)
+types_NewURLs: =_root_.Perennial.strings.wp_TrimSpace =_root_.Perennial.net.url.Parse.wp =_root_.Perennial.net.SplitHostPort.wp_linked =sort.«Sort».wp_gapLess types_URLs__Len =_root_.Perennial.net.url.URL.String.wp
 # (D43 M5a, 2026-10-26) translated with its body (an axiom until then)
 v2stats_LeaderStats__Follower:
 probing_NewHandler:
@@ -1714,7 +1715,8 @@ rate_NewLimiter:
 path_Dir: path_Split path_Clean
 path_Base: =_root_.Perennial.internal.bytealg.wp_LastIndexByteString
 path_Join: path_Clean
-httputil_GracefulClose:
+io_Copy+Drain:
+httputil_GracefulClose: io_Copy+Drain =http.RespCloseAny_ok
 transport_IsClosedConnError: strings_Contains
 strings_Contains:
 transport_NewTimeoutTransport:

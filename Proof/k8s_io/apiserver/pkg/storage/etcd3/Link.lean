@@ -538,7 +538,7 @@ theorem storage.wp_IsTooLargeResourceVersion [HasExt reflectExt] :
 
 theorem wait.wp_Jitter :
     EtcdGrove.wait.Jitter.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.wait.Jitter.wp_proof
+  EtcdGrove.wait.Jitter.wp_proof EtcdGrove.rand.Float64.wp_proof
 
 theorem wait.channelContext.wp_Done :
     EtcdGrove.wait.channelContext.Done.spec (GF := GF) (hG := hG) :=

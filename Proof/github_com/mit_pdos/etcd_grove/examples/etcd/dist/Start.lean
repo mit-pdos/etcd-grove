@@ -704,12 +704,29 @@ def healthCalls (d : Deployment) (γk : KVNames) : IProp GF :=
 instance healthCalls_persistent (d : Deployment) (γk : KVNames) : Persistent (healthCalls (Gg := Gg) d γk) := by
   unfold healthCalls; infer_instance
 
+/-- Keep the registration of each KV node tied to the cluster's names for
+    clients that also contact a forwarding service. All slots share one
+    revision counter. Other workload kinds require no such registration. -/
+def kvNodeRegs [ρ : RemoteGS] (d : Deployment) (γk : KVNames) : IProp GF :=
+  iprop(∃ γr : GName, □ ∀ (n : Nat) (w : Workload) (i : Nat) (a : GoString),
+    ⌜d.nodeList[n]? = some (w, i, a) ∧ w.kind = W64 0⌝ -∗
+    remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) γk γr gstOfNs) kvEop) a)
+
+private theorem kvNodeRegs_empty [ρ : RemoteGS] {d : Deployment} (γk : KVNames)
+    (h : ∀ (n : Nat) (w : Workload) (i : Nat) (a : GoString),
+      d.nodeList[n]? = some (w, i, a) → w.kind ≠ W64 0) :
+    ⊢ kvNodeRegs (Gg := Gg) d γk := by
+  unfold kvNodeRegs
+  iexists (0 : GName)
+  iintro !> %n %w %i %a %hw
+  exact absurd hw.2 (h n w i a hw.1)
+
 /-- **The stable machines' part of the full start** (`etcd_start` after `clusterStartDC`, for any members' part:
 also the crash start's, `etcdBootCOff_holds`): for a well-formed deployment with auth off at the bootstrap log
 `boot`, from the registry, the cluster's names `c` with `clusterStartDC`'s facts at lease mode `lmOf d` and the
 deployment's retention, and every client machine's address unset, the remote library's names `ρ` and the
 orchestrators' and the client machines' shares. -/
-theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
@@ -720,7 +737,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       maintCalls (Gg := Gg) d -∗
       healthCalls (Gg := Gg) d c.γk -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
-      ∃ ρ : RemoteGS,
+      ∃ ρ : RemoteGS, kvNodeRegs (Gg := Gg) (ρ := ρ) d c.γk ∗
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
         [∗list] n ↦ _x ∈ d.nodeList,
           startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
@@ -806,6 +823,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     have hnl : d.nodeList = [] := nodeList_nil (by rw [hn0]; simp)
     imodintro
     iexists ρ0
+    isplitl []
+    · iapply kvNodeRegs_empty c.γk
+      intro n w i a hx
+      simp [hnl] at hx
     rw [hw0, hnl]
     isplitl []
     · iapply BigSepL.bigSepL_nil.2; iempintro
@@ -839,6 +860,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iexact HR
     imodintro
     iexists ρ0
+    isplitl []
+    · iapply kvNodeRegs_empty c.γk
+      intro n w i a hx
+      simp [hnl] at hx
     rw [hnl]
     isplitl []
     · iapply (distribute (·.kind) (fun _ => iprop(True))
@@ -894,6 +919,12 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       icases (persistent_entails_right (healthRevUpd_of_kvOrch (Gg := Gg) (ρ := ρ) c.γk γr ns s.ops)) $$ Ho with ⟨#Hru, Ho⟩
       imodintro
       iexists ρ
+      isplitl []
+      · iunfold kvNodeRegs
+        iexists γr
+        iintro !> %n %w %i %a %hw
+        obtain ⟨j', hj'⟩ := List.getElem?_of_mem (nodeList_sole hj hns hnoth hw.1).2
+        iapply (BigSepL.bigSepL_lookup hj') $$ Ha
       isplitl [Ho]
       · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
           (reads) d.workloads [s.kind] _
@@ -937,6 +968,11 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         imod hws $$ Hreg Hn Hmem Hetcd with ⟨%ρ, #Hru, Hw, #Ha⟩
         imodintro
         iexists ρ
+        isplitl []
+        · iapply kvNodeRegs_empty c.γk
+          intro n w i a hx
+          rw [(nodeList_sole hj hns hnoth hx).1, hk1]
+          decide
         isplitl [Hw]
         · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
             (reads) d.workloads [s.kind] _
@@ -973,6 +1009,11 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         imod hcs $$ Hreg Hn Hmem Hetcd with ⟨%ρ, %γc, #Hru, Ho, #Ha⟩
         imodintro
         iexists ρ
+        isplitl []
+        · iapply kvNodeRegs_empty c.γk
+          intro n w i a hx
+          rw [(nodeList_sole hj hns hnoth hx).1, hk2]
+          decide
         isplitl [Ho]
         · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
             (reads) d.workloads [s.kind] _
@@ -1044,6 +1085,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · exact hhealth (ρ := ρ0) k x hx h
     imodintro
     iexists ρ0
+    isplitl []
+    · iapply kvNodeRegs_empty c.γk
+      intro n w i a hx
+      simp [nodeList_nil hn0] at hx
     rw [nodeList_nil hn0]
     isplitl [HP]
     · iapply (distribute (·.kind) (pRes (Gg := Gg) (ρ := ρ0) eps c.view)
@@ -1053,6 +1098,28 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · iapply Hreads; iexact Hru
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
+
+theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+    (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
+    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
+    ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
+      etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
+      membersAt (Gg := Gg) (d.members.map Member.client) c.view -∗
+      ([∗list] ep ∈ d.members.map Member.client, leaseMember (Gg := Gg) c.view ep) -∗
+      maintCalls (Gg := Gg) d -∗
+      healthCalls (Gg := Gg) d c.γk -∗
+      ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
+      ∃ ρ : RemoteGS,
+        ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
+        [∗list] n ↦ _x ∈ d.nodeList,
+          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
+  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint #Hhealth Hn
+  imod (etcd_start_stable_regs d Hd ha boot Hbf Hrb hV hAs c Hc)
+    $$ Hreg Hcf Hetcd Hmem Hlm Hmaint Hhealth Hn with ⟨%ρ, -, Ho, Hnodes⟩
+  imodintro
+  iexists ρ
+  iframe Ho Hnodes
 
 /-- The original service table suffices when no orchestrator invokes Maintenance (nor moves the leader: #101
 item 10's `moveLeader` calls the Maintenance table's `Status` and `MoveLeader`), nor asks the members' health endpoints

@@ -5,6 +5,7 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
 public import Code.go_etcd_io.etcd.api.v3.mvccpb
 public import Code.google_golang_org.protobuf.reflect.protoreflect
 public import Code.google_golang_org.protobuf.runtime.protoimpl
+public import Code.google_golang_org.grpc
 public import Perennial.Golang.Defn
 public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
 
@@ -97,13 +98,11 @@ attribute [irreducible] UnsafeElectionServer.ty
 
 opaque ElectionClient.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque electionClient.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 @[reducible] noncomputable def Election_ObserveClient.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingClient" [LeaderResponse.ty])
+  (_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty LeaderResponse.ty)
 
 @[reducible] noncomputable def Election_ObserveServer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingServer" [LeaderResponse.ty])
+  (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty LeaderResponse.ty)
 
 opaque file_v3election_proto_rawDesc [GooseExts] [GoGlobalContext] : val
 
@@ -128,8 +127,6 @@ noncomputable def file_v3election_proto_rawDescData [GooseExts] [GoGlobalContext
 
 noncomputable def Election_ServiceDesc [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.Election_ServiceDesc"
-
-opaque Election_ServiceDesc.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def file_v3election_proto_rawDescGZIP [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.file_v3election_proto_rawDescGZIP"
@@ -610,7 +607,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.file_v3election_proto_depIdxs", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_v3election_proto_depIdxs = []int32{ 9, 2, 9, 10, 2, 9, 2, 9, 0, 7, 3, 3, 5, 1, 8, 4, 4, 6, 13, 8, 8, 8, 0, }"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb where
-  pkgImportedPkgs := [pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.runtime.protoimpl]
+  pkgImportedPkgs := [pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.runtime.protoimpl, pkg_id.google_golang_org.grpc]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -621,10 +618,29 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Val #(go!"v3electionpb.Election"))
+  (Let "$v1" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType ElectionServer.ty)))) (Val UntypedNil))
+  (Let "$v2" (Let "$v0" (Val #(go!"Campaign"))
+  (Let "$v1" (App (Val (GoInstruction (FuncResolve _Election_Campaign_Handler []))) (Val #()))
+  (Let "$v2" (Val #(go!"Proclaim"))
+  (Let "$v3" (App (Val (GoInstruction (FuncResolve _Election_Proclaim_Handler []))) (Val #()))
+  (Let "$v4" (Val #(go!"Leader"))
+  (Let "$v5" (App (Val (GoInstruction (FuncResolve _Election_Leader_Handler []))) (Val #()))
+  (Let "$v6" (Val #(go!"Resign"))
+  (Let "$v7" (App (Val (GoInstruction (FuncResolve _Election_Resign_Handler []))) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.MethodDesc.ty)))) (LiteralValue [(KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"MethodName")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Handler")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), _root_.Perennial.context.Context.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty] false [(go.GoType.InterfaceType []), go.error])) (Var "$v1")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"MethodName")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Handler")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), _root_.Perennial.context.Context.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty] false [(go.GoType.InterfaceType []), go.error])) (Var "$v3")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"MethodName")) (ElementExpression go.string (Var "$v4"))), (KeyedElement (some (KeyField go!"Handler")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), _root_.Perennial.context.Context.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty] false [(go.GoType.InterfaceType []), go.error])) (Var "$v5")))])), (KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"MethodName")) (ElementExpression go.string (Var "$v6"))), (KeyedElement (some (KeyField go!"Handler")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), _root_.Perennial.context.Context.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty] false [(go.GoType.InterfaceType []), go.error])) (Var "$v7")))]))]))))))))))
+  (Let "$v3" (Let "$v0" (Val #(go!"Observe"))
+  (Let "$v1" (App (Val (GoInstruction (FuncResolve _Election_Observe_Handler []))) (Val #()))
+  (Let "$v2" (Val #true)
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.StreamDesc.ty)))) (LiteralValue [(KeyedElement none (ElementLiteralValue [(KeyedElement (some (KeyField go!"StreamName")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Handler")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType []), _root_.Perennial.google_golang_org.grpc.ServerStream.ty] false [go.error])) (Var "$v1"))), (KeyedElement (some (KeyField go!"ServerStreams")) (ElementExpression go.bool (Var "$v2")))]))])))))
+  (Let "$v4" (Val #(go!"v3election.proto"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.grpc.ServiceDesc.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"ServiceName")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"HandlerType")) (ElementExpression (go.GoType.PointerType ElectionServer.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"Methods")) (ElementExpression (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.MethodDesc.ty) (Var "$v2"))), (KeyedElement (some (KeyField go!"Streams")) (ElementExpression (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.StreamDesc.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"Metadata")) (ElementExpression go.string (Var "$v4")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
-  (App (Val Election_ServiceDesc.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.ServiceDesc.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr Election_ServiceDesc))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -632,7 +648,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.initialize') (Val #()))))))))
+  (App (Val _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.grpc.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc Election_ServiceDesc _root_.Perennial.google_golang_org.grpc.ServiceDesc.ty)) (Val #()))))))))
 
 structure CampaignRequest [GooseExts] where
   mk ::
@@ -1203,7 +1223,7 @@ class ElectionClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   type_repr : go.TypeReprUnderlying ElectionClient.underlying ElectionClient
   underlying : go.UnderlyingDirectedEq ElectionClient.ty ElectionClient.underlying
   isUnderlying : go.IsUnderlying ElectionClient.underlying ElectionClient.underlying
-  method_set : go.MethodSetIs ElectionClient.ty [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.Named go!"google.golang.org/grpc.ServerStreamingClient" [LeaderResponse.ty]), go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType ResignResponse.ty), go.error])))]
+  method_set : go.MethodSetIs ElectionClient.ty [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty LeaderResponse.ty), go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType ResignResponse.ty), go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ElectionClient.ty) []
 
 attribute [instance] ElectionClient.TypeAssumptions.type_repr
@@ -1212,33 +1232,49 @@ attribute [instance] ElectionClient.TypeAssumptions.type_repr
   ElectionClient.TypeAssumptions.method_set
   ElectionClient.TypeAssumptions.ptr_method_set
 
-opaque electionClient.nonempty_type : NonemptyType.{0}
-def electionClient : Type := electionClient.nonempty_type.type
-instance electionClient.nonempty : Nonempty electionClient := electionClient.nonempty_type.property
-opaque electionClient.zero_val : ZeroVal electionClient := ⟨Classical.ofNonempty⟩
-attribute [instance] electionClient.zero_val
+structure electionClient [GooseExts] where
+  mk ::
+  cc' : _root_.Perennial.google_golang_org.grpc.ClientConnInterface
+
+noncomputable instance electionClient.zero_val [GooseExts] : ZeroVal electionClient :=
+  ⟨electionClient.mk zeroValDef⟩
+
+@[reducible] noncomputable def electionClient.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"cc" _root_.Perennial.google_golang_org.grpc.ClientConnInterface.ty)]
+
+@[irreducible] noncomputable def electionClient.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  electionClient.fieldsUnsealed
+
+noncomputable instance equals_unfold_electionClient [GooseExts] [GoGlobalContext] :
+    EqualsUnfold electionClient.fields electionClient.fieldsUnsealed :=
+  ⟨by unfold electionClient.fields; rfl⟩
+
+@[reducible] noncomputable def electionClient.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType electionClient.fields)
 
 class electionClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying electionClient.underlying electionClient
   underlying : go.UnderlyingDirectedEq electionClient.ty electionClient.underlying
-  isUnderlying : go.IsUnderlying electionClient.underlying electionClient.underlying
+  get_cc : ∀ (x : electionClient), go.IsGoStepPureDetTagged under (StructFieldGet electionClient.underlying go!"cc") #x (Val #(x.cc'))
+  set_cc : ∀ (x : electionClient) (y : _root_.Perennial.google_golang_org.grpc.ClientConnInterface), go.IsGoStepPureDetTagged under (StructFieldSet electionClient.underlying go!"cc") (PairV #x #y) (Val #(({ x with cc' := y } : electionClient)))
   method_set : go.MethodSetIs electionClient.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType electionClient.ty) [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.Named go!"google.golang.org/grpc.ServerStreamingClient" [LeaderResponse.ty]), go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty), (go.GoType.SliceType (go.GoType.Named go!"google.golang.org/grpc.CallOption" []))] true [(go.GoType.PointerType ResignResponse.ty), go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType electionClient.ty) [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty LeaderResponse.ty), go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType ResignResponse.ty), go.error])))]
 
 attribute [instance] electionClient.TypeAssumptions.type_repr
   electionClient.TypeAssumptions.underlying
-  electionClient.TypeAssumptions.isUnderlying
+  electionClient.TypeAssumptions.get_cc
+  electionClient.TypeAssumptions.set_cc
   electionClient.TypeAssumptions.method_set
   electionClient.TypeAssumptions.ptr_method_set
 
 abbrev ElectionServer [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def ElectionServer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Campaign" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"Leader" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"Observe" (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingServer" [LeaderResponse.ty])] false [go.error])), (go.InterfaceElem.MethodElem go!"Proclaim" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"Resign" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer" (go.signature.Signature [] false []))])
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Campaign" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"Leader" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"Observe" (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty LeaderResponse.ty)] false [go.error])), (go.InterfaceElem.MethodElem go!"Proclaim" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"Resign" (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error])), (go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer" (go.signature.Signature [] false []))])
 
 class ElectionServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq ElectionServer.ty ElectionServer.underlying
-  method_set : go.MethodSetIs ElectionServer.ty [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingServer" [LeaderResponse.ty])] false [go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer", (some (go.signature.Signature [] false [])))]
+  method_set : go.MethodSetIs ElectionServer.ty [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty LeaderResponse.ty)] false [go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer", (some (go.signature.Signature [] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ElectionServer.ty) []
 
 attribute [instance] ElectionServer.TypeAssumptions.underlying
@@ -1267,8 +1303,8 @@ noncomputable instance equals_unfold_UnimplementedElectionServer [GooseExts] [Go
 class UnimplementedElectionServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying UnimplementedElectionServer.underlying UnimplementedElectionServer
   underlying : go.UnderlyingDirectedEq UnimplementedElectionServer.ty UnimplementedElectionServer.underlying
-  method_set : go.MethodSetIs UnimplementedElectionServer.ty [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingServer" [LeaderResponse.ty])] false [go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.testEmbeddedByValue", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UnimplementedElectionServer.ty) [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingServer" [LeaderResponse.ty])] false [go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.testEmbeddedByValue", (some (go.signature.Signature [] false [])))]
+  method_set : go.MethodSetIs UnimplementedElectionServer.ty [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty LeaderResponse.ty)] false [go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.testEmbeddedByValue", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UnimplementedElectionServer.ty) [(go!"Campaign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType CampaignRequest.ty)] false [(go.GoType.PointerType CampaignResponse.ty), go.error]))), (go!"Leader", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType LeaderRequest.ty)] false [(go.GoType.PointerType LeaderResponse.ty), go.error]))), (go!"Observe", (some (go.signature.Signature [(go.GoType.PointerType LeaderRequest.ty), (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty LeaderResponse.ty)] false [go.error]))), (go!"Proclaim", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ProclaimRequest.ty)] false [(go.GoType.PointerType ProclaimResponse.ty), go.error]))), (go!"Resign", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.PointerType ResignRequest.ty)] false [(go.GoType.PointerType ResignResponse.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.mustEmbedUnimplementedElectionServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb.testEmbeddedByValue", (some (go.signature.Signature [] false [])))]
 
 attribute [instance] UnimplementedElectionServer.TypeAssumptions.type_repr
   UnimplementedElectionServer.TypeAssumptions.underlying
@@ -1309,6 +1345,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_protoreflect_Assumption : _root_.Perennial.google_golang_org.protobuf.reflect.protoreflect.Assumptions
   import_protoimpl_Assumption : _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.Assumptions
+  import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
 
 attribute [instance] Assumptions.CampaignRequest_instance
   Assumptions.CampaignResponse_instance
@@ -1329,6 +1366,7 @@ attribute [instance] Assumptions.CampaignRequest_instance
   Assumptions.import_mvccpb_Assumption
   Assumptions.import_protoreflect_Assumption
   Assumptions.import_protoimpl_Assumption
+  Assumptions.import_grpc_Assumption
 
 end go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb
 

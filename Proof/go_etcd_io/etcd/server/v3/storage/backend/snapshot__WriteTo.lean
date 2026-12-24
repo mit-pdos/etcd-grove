@@ -128,8 +128,9 @@ private theorem writer_frame (w : GoInterfaceOk) (size : Nat)
 the first offer, then again to recover the exact length on return. -/
 theorem backend.snapshot.WriteTo.wp_proofExact
     (hWT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      bbolt.Tx.WriteTo.specExact (GF := GF) (hG := hG)) :
-    backend.snapshot.WriteTo.specExact (GF := GF) (hG := hG) := by
+      bbolt.Tx.WriteTo.specExact (GF := GF) (hG := hG))
+    (F : IProp GF := threadTokFrom 1) :
+    backend.snapshot.WriteTo.specExact (GF := GF) (hG := hG) F := by
   intro sp D γ q T size w Wr B hw
   wp_start as ⟨Hs, #Hw, HW⟩
   iunfold measuredShare at Hs
