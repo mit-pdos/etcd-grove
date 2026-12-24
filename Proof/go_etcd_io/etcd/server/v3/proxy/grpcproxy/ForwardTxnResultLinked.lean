@@ -65,7 +65,7 @@ theorem txnCacheAligned_of_txnReplied [GooseExts] [GooseInterp] {GF : BundledGFu
     rw [ht] at hr
     ipureintro; exact txnCacheAligned_of_opRespsRel t m hn hr
   iintro ⟨%log, -, -, %h, -⟩
-  obtain ⟨-, -, -, -, -, -, -, hr⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, hr, -⟩ := h
   ipureintro; exact txnCacheAligned_of_opRespsRel t m hn hr
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
@@ -98,7 +98,7 @@ theorem txnMemberAligned_V (γ : KVNames) :
       isplit
       · iunfold txnStOkV at Hm
         icases Hm with ⟨%σ, -, %h, -⟩
-        ipureintro; exact txnCacheAligned_of_opRespsRel t m hn h.2.1
+        ipureintro; exact txnCacheAligned_of_opRespsRel t m hn h.2.1.1
       iapply Hk $$ %m Hm
     icases Hk with ⟨-, Hk⟩
     iexact Hk
@@ -111,8 +111,8 @@ theorem txnMemberAligned_E (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : 
   | some _ => exact .rfl
   | none =>
     simp only
-    iintro ⟨#He, Hpre, %Q, Hu, %c, %F, #Hc, #HF, Hk⟩
-    iframe He Hpre
+    iintro ⟨#He, %Q, Hu, %c, %F, #Hc, #HF, Hk⟩
+    iframe He
     iexists Q
     iframe Hu
     iexists c, F

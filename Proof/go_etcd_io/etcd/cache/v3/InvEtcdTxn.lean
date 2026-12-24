@@ -643,7 +643,7 @@ instance txnOpRespAt_persistent (p : Loc) (op : TxnOp) (res : TxnOpResult) :
   cases op <;> cases res <;> infer_instance
 
 omit EM in
-/-- The `*clientv3.TxnResponse` `resp` (read-only): its header has revision `r`, `Succeeded` is
+/-- The `*clientv3.TxnResponse` `resp` (not nil, read-only): its header has revision `r`, `Succeeded` is
 `ok`, and its `Responses` are, in order, the responses of the operations `ops` with results
 `rs`. -/
 def txnRespAt (resp : Loc) (r : w64) (ok : Bool) (ops : List TxnOp) (rs : List TxnOpResult) :
@@ -653,7 +653,7 @@ def txnRespAt (resp : Loc) (r : w64) (ok : Bool) (ops : List TxnOp) (rs : List T
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" hdr ↦□ r ∗
     structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦□ ok ∗
     structFieldRef etcdserverpb.TxnResponse go!"Responses" resp ↦□ sl ∗ sl ↦*□ ps ∗
-    ⌜ps.length = ops.length ∧ rs.length = ops.length⌝ ∗
+    ⌜ps.length = ops.length ∧ rs.length = ops.length ∧ resp ≠ null⌝ ∗
     □ ∀ (i : Nat) (p : Loc) (op : TxnOp) (res : TxnOpResult), ⌜ps[i]? = some p⌝ -∗
       ⌜ops[i]? = some op⌝ -∗ ⌜rs[i]? = some res⌝ -∗ txnOpRespAt p op res)
 
@@ -903,9 +903,10 @@ instance isEtcdTxnKV_persistent (kv : GoInterfaceOk) (pfx : GoString) :
 omit EM in
 /-- An operation of a read transaction (`Txn(ctx).Then(ops...).Commit()` with gets only): a get
 (`OpGet`) of a range under `pfx`, at the current revision (`rev = 0`) or an earlier one
-(`WithRev(rev)`), serializable or not, with any of the response options `rangeKvsOk` covers. -/
+(`WithRev(rev)`), serializable or not, which etcd's server answers as the model says (`getExact`; 2026-12-24: a
+keys-only get's leases are not the state's). -/
 def readOpOk (pfx : GoString) (o : OpFull) : Prop :=
-  o.t = W64 1 ∧ KeyRangeUnder pfx o.key o.base.rangeEnd
+  o.t = W64 1 ∧ KeyRangeUnder pfx o.key o.base.rangeEnd ∧ o.getExact
 
 omit EM in
 /-- The transaction of a read transaction's gets `os` (its `Then`, no comparison; the request whose
@@ -913,9 +914,9 @@ size `readTxnBuilderSpec`'s `Commit` bounds). -/
 def readTxn (os : List OpFull) : TxnModel := { cmps := [], thenOps := os.map TxnOp.get, elseOps := [] }
 
 omit EM in
-/-- The revision a get `o` of a read transaction answered at `r` reads: `r` for `rev = 0`,
-otherwise its `rev`. -/
-def readRevAt (r : w64) (o : OpFull) : w64 := if o.base.rev = W64 0 then r else o.base.rev
+/-- The revision a get `o` of a read transaction answered at `r` reads: `r` if it names none (`rev ≤ 0`:
+mvcc's `rangeKeys`), otherwise its `rev`. -/
+def readRevAt (r : w64) (o : OpFull) : w64 := if sint.Z o.base.rev ≤ 0 then r else o.base.rev
 
 /-- **What a read transaction's `Commit()` returns** for the gets `os` under `pfx`, called
 knowing that etcd has reached `lo`: an error (among others `ErrCompacted` or `ErrFutureRev` for a

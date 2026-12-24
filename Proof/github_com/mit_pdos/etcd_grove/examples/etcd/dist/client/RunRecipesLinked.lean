@@ -212,8 +212,8 @@ theorem wp_RunRecipes :
   iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
   iunfold locksShare at Hsh
   icases Hsh with ⟨%Γ, %σ, %γs, %Hview, #Hms, #Hh, Hkv⟩
-  obtain ⟨ha, hl, hi, hc⟩ := Hview
-  imod (kmInv_alloc_half Γ.kv γs σ recipeLog (by rw [hc]; exact recipeLog_init))
+  obtain ⟨ha, hl, hi, hc, hσ⟩ := Hview
+  imod (kmInv_alloc_half Γ.kv γs σ recipeLog (by rw [hc]; exact recipeLog_init) hσ)
     $$ [$Hh $Hkv] with ⟨%γ, %Hγ, #Hinv, #Hlb⟩
   ihave #Hright : kvLeaseRight (GF := GF) Γ.kv $$ []
   · rw [← Hγ.1]

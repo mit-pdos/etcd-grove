@@ -325,8 +325,8 @@ theorem wp_RunLocks :
   iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
   iunfold locksShare at Hsh
   icases Hsh with ⟨%Γ, %σ, %γs, %Hview, #Hms, #Hh, Hkv⟩
-  obtain ⟨ha, hl, hi, hc⟩ := Hview
-  imod (kmInv_alloc_half Γ.kv γs σ (onePutLog contestKey) (by rw [hc]; exact onePutLog_init contestKey))
+  obtain ⟨ha, hl, hi, hc, hσ⟩ := Hview
+  imod (kmInv_alloc_half Γ.kv γs σ (onePutLog contestKey) (by rw [hc]; exact onePutLog_init contestKey) hσ)
     $$ [$Hh $Hkv] with ⟨%γ, %Hγ, #Hinv, #Hlb⟩
   ihave #Hright : kvLeaseRight (GF := GF) Γ.kv $$ []
   · rw [← Hγ.1]

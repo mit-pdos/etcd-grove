@@ -238,6 +238,39 @@ theorem keyOps_txnOpOf (ks : List GoString) :
   intro k _
   simp [keyOp_txnOpOf]
 
+theorem keyOp_getExact (key : GoString) : (keyOp key).getExact := by
+  change (keyOp []).getExact
+  unfold OpFull.getExact
+  decide
+
+/-- The gets of the attempt's transaction (those of `Else`) read its revision, and are `getExact`. -/
+theorem stmTxn_getsOk {writes : GMap GoString WriteM} {ops : List TxnOp} (h : WriteOpsOk writes ops)
+    (ks : List GoString) : ∀ o : OpFull, TxnOp.get o ∈ ops ++ (ks.map keyOp).map TxnOp.get →
+      o.base.rev = W64 0 ∧ o.getExact := by
+  intro o ho
+  rcases List.mem_append.1 ho with ho | ho
+  · obtain ⟨k, w, -, hw⟩ := writeOpsOk_mem h ho
+    cases w <;> simp [WriteM.op] at hw
+  · rw [List.map_map, List.mem_map] at ho
+    obtain ⟨k, -, hk⟩ := ho
+    simp only [Function.comp, TxnOp.get.injEq] at hk
+    subst hk
+    exact ⟨(keyOp_t k).2.2.2.1, keyOp_getExact k⟩
+
+/-- The commit's puts attach the write set's leases. -/
+theorem stmTxn_leases {P : w64 → Prop} {st : STMSt} (hst : STMStOk P st) {ops : List TxnOp}
+    (h : WriteOpsOk st.writes ops) (ks : List GoString) :
+    ∀ op ∈ ops ++ (ks.map keyOp).map TxnOp.get, op.LeaseIn P := by
+  intro op ho
+  rcases List.mem_append.1 ho with ho | ho
+  · obtain ⟨k, w, hk, rfl⟩ := writeOpsOk_mem h ho
+    cases w with
+    | put v l => exact hst.2 k v l hk
+    | del => trivial
+  · rw [List.map_map, List.mem_map] at ho
+    obtain ⟨k, -, rfl⟩ := ho
+    trivial
+
 /-! ## Separation logic -/
 
 section iprop
@@ -247,16 +280,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
-
-/-- The state a transaction ran on is etcd's state at some revision. -/
-theorem txnStates_before (pfx : GoString) (r : w64) (s s' : List EtcdKv) (w : Bool) :
-    txnStates (GF := GF) pfx r s s' w ⊢ ∃ a, □ etcdState a pfx s := by
-  unfold txnStates
-  split
-  · iintro ⟨#H1, -⟩
-    iexists _; iexact H1
-  · iintro #H1
-    iexists _; iexact H1
 
 theorem readsAt_readFacts (pfx : GoString) (rsMap : GMap GoString Loc)
     (reads : GMap GoString ReadM) : readsAt (GF := GF) pfx rsMap reads ⊢ readFacts pfx reads := by
@@ -304,67 +327,47 @@ theorem writesAt_under (pfx : GoString) (wsMap : GMap GoString stmPut)
   icases Hf with ⟨%Hw, -⟩
   ipureintro; exact Hw.2
 
-/-- The reads' facts, against the state `s` (etcd's at `a`): each read key-value is its key's
+/-- The reads' facts, against a state `s` of etcd's history: each read key-value is its key's
 in a state with positive mod revisions, which agrees with `s` on mod revisions. -/
-theorem readFacts_det (pfx : GoString) (reads : GMap GoString ReadM) (a : w64)
-    (s : List EtcdKv) :
-    □ etcdState (GF := GF) a pfx s ∗ readFacts pfx reads ⊢
+theorem readFacts_det (pfx : GoString) (reads : GMap GoString ReadM) (s : List EtcdKv) :
+    etcdHist (GF := GF) pfx s ∗ readFacts pfx reads ⊢
       ⌜∀ k e, reads !! k = some e → ∃ s0 : List EtcdKv, kvAt s0 k = e.kv ∧
         (∀ v ∈ s0, 0 < sint.Z v.modRev) ∧
         (∀ v ∈ s0, ∀ v' ∈ s, v.key = v'.key → v.modRev = v'.modRev → v = v')⌝ := by
   apply pure_forall_intro; intro k
   apply pure_forall_intro; intro e
   apply pure_forall_intro; intro he
-  unfold readFacts
-  iintro ⟨#Hs, #H⟩
+  unfold readFacts etcdHist
+  iintro ⟨⟨-, #Hdet⟩, #H⟩
   ihave Hf := H $$ %k %e %he
   iunfold readFact at Hf
   icases Hf with ⟨%s0, #Hs0, %Hw⟩
   ihave %Hrevs := etcdState_revs _ _ _ $$ Hs0
-  ihave %Hdet := etcdState_modrev_det e.rev a pfx s0 s $$ [Hs0 Hs]
-  · isplitr
-    · iexact Hs0
-    · iexact Hs
+  ihave %Hd := Hdet $$ %e.rev %s0 Hs0
   ipureintro
-  refine ⟨s0, Hw.2.1, fun v hv => ?_, Hdet⟩
+  refine ⟨s0, Hw.2.1, fun v hv => ?_, Hd⟩
   obtain ⟨h1, h2, -, -⟩ := Hrevs v hv
   omega
 
-/-- **A successful commit**: the transaction `If(ms...).Then(ops...).Else(eops...)` of the
-attempt `st` (the level's conflicts, the writes' operations) succeeded at revision `r` on `s`:
-`stmOutcome`. -/
-theorem stmCommit_outcome (pfx : GoString) (lvl lo : w64) (st : STMSt) (resp : Loc)
+/-- **The attempt's transaction succeeding is its commit**: the transaction
+`If(ms...).Then(ops...).Else(eops...)` of the attempt `st` (the level's conflicts, the writes'
+operations), whose comparisons hold on a state `s` of etcd's history, run at `r`: `STMCommitted`. -/
+theorem stmCommitted_of (pfx : GoString) (lvl lo : w64) (st : STMSt)
     (ms : List CmpModel) (ops eops : List TxnOp) (r : w64) (s : List EtcdKv)
-    (hok : (runTxn r s { cmps := ms, thenOps := ops, elseOps := eops }).1 = true)
+    (hok : ms.all (cmpHolds s) = true)
     (hcf : ConflictsOk lvl st.reads st.writes ms) (hops : WriteOpsOk st.writes ops)
-    (hlin : ({ cmps := ms, thenOps := ops, elseOps := eops } : TxnModel).linearizable = true →
-      sint.Z lo ≤ sint.Z r)
-    (hr0 : 0 < sint.Z r) (hrmax : sint.Z r < 2 ^ 63 - 1) (hwf : EtcdStateWf pfx s) :
-    readFacts (GF := GF) pfx st.reads ∗ etcdReached r ∗
-      txnStates pfx r s (runTxn r s { cmps := ms, thenOps := ops, elseOps := eops }).2.1
-        (txnWrote (runTxn r s { cmps := ms, thenOps := ops, elseOps := eops }).2.2) ∗
-      txnRespAt resp r (runTxn r s { cmps := ms, thenOps := ops, elseOps := eops }).1
-        (({ cmps := ms, thenOps := ops, elseOps := eops } : TxnModel).branch
-          (runTxn r s { cmps := ms, thenOps := ops, elseOps := eops }).1)
-        (runTxn r s { cmps := ms, thenOps := ops, elseOps := eops }).2.2 ⊢
-      stmOutcome pfx lvl lo st resp := by
-  have hall : ms.all (cmpHolds s) = true := hok
-  have hrun : runTxn r s { cmps := ms, thenOps := ops, elseOps := eops } =
-      (true, (runOps r s ops).1, (runOps r s ops).2) := by
-    simp only [runTxn, hall, TxnModel.branch, ite_true]
-  have hbr : ({ cmps := ms, thenOps := ops, elseOps := eops } : TxnModel).branch true = ops := rfl
-  rw [hrun, hbr]
-  have hc : ∀ c ∈ ms, cmpHolds s c = true := List.all_eq_true.1 hall
-  iintro ⟨#Hf, #Hr, #Hts, #Hresp⟩
-  ihave ⟨%a, #Hs⟩ := txnStates_before pfx r s _ _ $$ Hts
-  ihave %Hrevs := etcdState_revs _ _ _ $$ Hs
-  ihave %Hfacts := readFacts_det pfx st.reads a s $$ [Hs Hf]
+    (hr : TxnRunOk pfx lo { cmps := ms, thenOps := ops, elseOps := eops } r s) :
+    etcdHist (GF := GF) pfx s ∗ readFacts pfx st.reads ⊢
+      ⌜STMCommitted pfx lvl lo st r s (runOps r s ops).1 ops⌝ := by
+  obtain ⟨hlin, hr0, hrmax, hwf⟩ := hr
+  have hc : ∀ c ∈ ms, cmpHolds s c = true := List.all_eq_true.1 hok
+  iintro ⟨#Hs, #Hf⟩
+  ihave %Hfacts := readFacts_det pfx st.reads s $$ [Hs Hf]
   · isplitr
-    · imodintro; iexact Hs
+    · iexact Hs
     · iexact Hf
-  unfold stmOutcome
-  iexists r, s, (runOps r s ops).1, ops
-  iframe Hts Hr Hf Hresp
+  iunfold etcdHist at Hs
+  icases Hs with ⟨%Hpos, -⟩
   ipureintro
   refine ⟨hwf, rfl, hops, fun hne => hlin (writeOps_linearizable ms eops hops hne), hr0, hrmax,
     fun hrc => ?_, fun hss => ?_⟩
@@ -374,14 +377,90 @@ theorem stmCommit_outcome (pfx : GoString) (lvl lo : w64) (st : STMSt) (resp : L
       · exact ⟨ms, h, fun c hc => hc⟩
       · exact absurd h hrc
     obtain ⟨m1, h1, hsub⟩ := hm1
-    refine readsAgree_of st.reads s (fun v hv => ?_) (fun k e he => ?_) Hfacts
-    · obtain ⟨h1, h2, -, -⟩ := Hrevs v hv; omega
-    · exact hc _ (hsub _ (readCmpsOk_mem h1 he))
+    exact readsAgree_of st.reads s Hpos (fun k e he => hc _ (hsub _ (readCmpsOk_mem h1 he))) Hfacts
   · rcases hcf with ⟨-, f, m1, m2, hf, -, h2, rfl⟩ | ⟨h, -⟩ | ⟨h, -⟩
     · refine ⟨f, hf, fun k hk => writeCmp_holds s _ k ?_⟩
       exact hc _ (List.mem_append_right _ (writeCmpsOk_mem h2 hk))
     · rw [hss] at h; rcases h with h | h <;> exact absurd h (by decide)
     · rw [hss] at h; exact absurd h (by decide)
+
+/-- The attempt's transaction, its comparisons holding. -/
+theorem runTxn_ok {r : w64} {s : List EtcdKv} {ms : List CmpModel} (ops eops : List TxnOp)
+    (hok : ms.all (cmpHolds s) = true) :
+    runTxn r s { cmps := ms, thenOps := ops, elseOps := eops } =
+      (true, (runOps r s ops).1, (runOps r s ops).2) := by
+  simp only [runTxn, hok, TxnModel.branch, ite_true]
+
+/-- The attempt's transaction, a comparison failing: the gets, on an unchanged state. -/
+theorem runTxn_fail {r : w64} {s : List EtcdKv} {ms : List CmpModel} (ops : List TxnOp)
+    (os : List OpFull) (hok : ms.all (cmpHolds s) = false) :
+    runTxn r s { cmps := ms, thenOps := ops, elseOps := os.map TxnOp.get } =
+      (false, s, os.map (fun o => TxnOpResult.range (rangeSel s o) (rangeIn s o).length)) := by
+  simp only [runTxn, hok, TxnModel.branch, Bool.false_eq_true, ite_false, runOps_gets]
+
+/-- **The caller's update of the attempt's commit is one of its transaction**: the transaction
+writes only if its comparisons hold (`Else` has only gets), and is then the attempt's commit. -/
+theorem stmStep_txnStep (V : EtcdView GF) (pfx : GoString) (lvl lo : w64) (st : STMSt)
+    (ms : List CmpModel) (ops : List TxnOp) (os : List OpFull)
+    (hcf : ConflictsOk lvl st.reads st.writes ms) (hops : WriteOpsOk st.writes ops)
+    (Pre : IProp GF) (Post : w64 → List EtcdKv → List EtcdKv → IProp GF) :
+    readFacts pfx st.reads ∗ etcdUpdate V Pre (stmStep pfx lvl lo st) Post ⊢
+      etcdUpdate V Pre
+        (txnStep pfx lo { cmps := ms, thenOps := ops, elseOps := os.map TxnOp.get }) Post := by
+  unfold etcdUpdate
+  iintro ⟨#Hf, #Hupd⟩
+  imodintro
+  iintro HPre
+  imod Hupd $$ HPre with ⟨%x, Hx, Hc⟩
+  imodintro
+  iexists x
+  iframe Hx
+  isplit
+  · icases Hc with ⟨Hc, -⟩
+    iexact Hc
+  icases Hc with ⟨-, Hc⟩
+  iintro %r %s %s' %x' %Hsh Hstep Hx'
+  iunfold txnStep at Hstep
+  icases Hstep with ⟨%Hs, #Hh⟩
+  obtain ⟨Hrun, rfl, Hw⟩ := Hs
+  cases hok : ms.all (cmpHolds s) with
+  | false =>
+    rw [runTxn_fail ops os hok, txnWrote_gets] at Hw
+    exact absurd Hw (by decide)
+  | true =>
+    rw [runTxn_ok ops _ hok] at Hw Hsh ⊢
+    ihave %Hcom := stmCommitted_of pfx lvl lo st ms ops _ r s hok hcf hops Hrun $$ [Hh Hf]
+    · isplitr
+      · iexact Hh
+      · iexact Hf
+    iapply Hc $$ %r %s %((runOps r s ops).1) %x' %Hsh [] Hx'
+    unfold stmStep
+    ipureintro
+    exact ⟨ops, Hcom, Hw⟩
+
+/-- **A successful commit**: the attempt's transaction succeeded at revision `r` on `s`:
+`stmOutcome`. -/
+theorem stmCommit_outcome (pfx : GoString) (lvl lo : w64) (st : STMSt) (resp : Loc)
+    (ms : List CmpModel) (ops eops : List TxnOp) (r : w64) (s : List EtcdKv)
+    (hok : ms.all (cmpHolds s) = true)
+    (hcf : ConflictsOk lvl st.reads st.writes ms) (hops : WriteOpsOk st.writes ops)
+    (hr : TxnRunOk pfx lo { cmps := ms, thenOps := ops, elseOps := eops } r s)
+    (Pre : IProp GF) (Post : w64 → List EtcdKv → List EtcdKv → IProp GF) :
+    readFacts (GF := GF) pfx st.reads ∗ etcdReached r ∗
+      txnStates pfx r s (runOps r s ops).1 (txnWrote (runOps r s ops).2) ∗
+      txnRespAt resp r true ops (runOps r s ops).2 ∗
+      (if txnWrote (runOps r s ops).2 then Post r s (runOps r s ops).1 else Pre) ⊢
+      stmOutcome pfx lvl lo st Pre Post resp := by
+  iintro ⟨#Hf, #Hr, #Hts, #Hresp, Hpost⟩
+  ihave #Hh := etcdHist_of_txnStates pfx r s _ _ $$ Hts
+  ihave %Hcom := stmCommitted_of pfx lvl lo st ms ops eops r s hok hcf hops hr $$ [Hh Hf]
+  · isplitr
+    · iexact Hh
+    · iexact Hf
+  unfold stmOutcome
+  iexists r, s, (runOps r s ops).1, ops
+  iframe Hts Hr Hf Hresp Hpost
+  ipureintro; exact Hcom
 
 /-- Choice for a finite family of persistent facts: one witness per index. -/
 theorem list_choice {α : Type _} :

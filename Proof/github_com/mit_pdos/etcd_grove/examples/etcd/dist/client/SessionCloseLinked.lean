@@ -85,7 +85,7 @@ theorem sessionRevokeClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoSt
     unfold etcdLeaseRevokeSpecV
     isplitr
     · rw [← hk]
-      iapply kmWriteAu_ignore γ (.leaseRevoke id) hrev
+      iapply kmWriteAu_ignore γ (.leaseRevoke id) (fun σ _ h => hrev σ h)
       iexact Hinv
     iintro %_
     itrivial

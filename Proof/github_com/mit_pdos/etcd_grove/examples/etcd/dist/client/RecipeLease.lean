@@ -21,21 +21,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
 
 theorem recipeLeaseRight (γ : KMNames) (hW : γ.W = recipeLog) :
-    kmInv (GF := GF) γ ⊢ kvLeaseRight γ.kv := by
-  iintro #Hinv
-  iunfold kvLeaseRight
-  isplit
-  · iintro %id %ttl
-    have hkeep : ∀ σ : KVState, γ.W σ.changes →
-        γ.W (kvOpStep (.leaseGrant id ttl) σ).changes := by
-      intro σ h
-      simp only [kvOpStep]
-      split <;> exact h
-    iapply kmWriteAu_ignore γ _ hkeep
-    iexact Hinv
-  · iintro !> - %id
-    iapply kvOpAu_kvRevokeDep _ _ (fun _ => iprop(True))
-    iapply kmWriteAu_ignore γ (.leaseRevoke id) (by rw [hW]; exact recipeLog_revoke id)
-    iexact Hinv
+    kmInv (GF := GF) γ ⊢ kvLeaseRight γ.kv :=
+  kvLeaseRight_of_keep γ (fun id ttl σ _ h => by simp only [kvOpStep]; split <;> exact h)
+    (fun id σ _ => by rw [hW]; exact recipeLog_revoke id σ)
 
 end Perennial.EtcdGrove.etcd_dist_client

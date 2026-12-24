@@ -71,7 +71,7 @@ theorem txn.txn.wp_proof
   wp_apply hE $$ [$Htw $Htrc $Hctx $Hct $Hnd $Hrt $Hpl' $Hresps $Hleases $Hknown0 $Hown0]
     as %n2 %err Hres
   · ipureintro
-    refine ⟨hreach, hops, by rw [hkr]; exact hwin, ?_, fun h => by rw [hkr]; exact hndro h, hfit⟩
+    refine ⟨hreach, by rw [hkr]; exact hops, by rw [hkr]; exact hwin, ?_, fun h => by rw [hkr]; exact hndro h, hfit⟩
     intro hr op hop
     rw [hkr] at hr
     exact readonly_branch t (hro hr) _ op hop
@@ -167,8 +167,17 @@ theorem txn.txn.wp_proof
   rw [hchs]
   iframe Htw Hhdr
   isplitl []
-  · unfold srvRunTxn
-    rw [hchl]
+  · have hlr : txn.logRes σ.log t = txn.execRes (txn.MTxn.isRead k) (txn.logRead σ.log) (mvcc.stateAfter σ.log)
+        (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) (t.branch (txnOk (mvcc.stateAfter σ.log) t)) := by
+      rw [hkr]
+      cases hroe : ro with
+      | true => unfold txn.logRes txn.runRes txn.execRes; rw [hro hroe]; rfl
+      | false =>
+        rw [txn.logRes_latest σ.log t fun _ o ho => by
+          rw [(txn.opsOk_gets_latest false _ _ _ _ (hops.2 hroe) o ho).1]; decide]
+        rfl
+    rw [hlr]
+    unfold srvRunTxn
     iunfold txnResponseIs
     isplitl []; · ipureintro; exact Hrn
     iunfold txnRespFieldsIs

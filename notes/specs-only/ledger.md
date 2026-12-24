@@ -8,6 +8,53 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
+
+- **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'
+  `Put`, `txn.Then.spec`, `txn.Else.spec`.
+- **Defect.** (1) `isEtcdReadTxnKV`, an assumption until now, was false of etcd: it took any get (a keys-only one's leases are zeroed, what
+  `OpFull.getExact` excludes), and a get at a negative revision read "that" revision (mvcc's `rangeKeys` reads the current one for
+  `rev <= 0`). (2) `isEtcdTxnKVU` took puts with any lease, which a KV whose lease mode has none does not promise to answer. (3) `Then`
+  and `Else` took gets at revision 0 only, so no `WithRev` get could be put in a transaction.
+- **Evidence.** The proof that a deployed client meets the contracts (`isEtcdSTMClient_of_new`); `kv.go`'s `Then` sends any get.
+- **Change.** (1) `readOpOk` asks `getExact`; `readRevAt r o` is `r` for `rev <= 0`. Every get of the STM meets it (`readOp_ok`). (2) The
+  client's view says which leases its callers' puts may attach (`EtcdView.lease`, by default only none; `EtcdView.blind`: any), kept
+  by `stmState` from `Put`'s premise. (3) `OpT.Sends ts ops`: the operations' requests are those of `ops`; `OpT.sends_of_txnOps` gives it
+  from the previous premise.
+- **Decision.** Ours: corrected contracts and weaker premises of proved specs; no axiom's text changes. `SpecPlan/` is unchanged.
+
+## 2026-12-24: a read-only transaction's gets at the revisions they name (#102 item 13; zeldovich-proving-3, branch `zp3-stmrev/2026-12-24`)
+
+- **Specs.** `txn.Commit.spec`, `txn.Commit.specO`, `txn.Commit.specM`/`specMW`, `kv.Do.spec`'s transaction arm, the views' (`txnOutV`),
+  the auth-off Txn rows (`txnReplied`, `txnStOk`, `txnStOkV`, `etcdTxnSpec*`), the member's (`srvKVAns*`, `txnReadAnsM`),
+  `EtcdServer.Txn.spec`, and the txn package's `Txn`, `txn`, `checkTxn`, `executeTxn`.
+- **Defect.** They took of a read-only transaction that no get names a revision (`txnModelIn`), which etcd does not ask: each get of it
+  is a `Range` of the store at the revision it names (`executeRange`), after `checkRange`. (A writing one's gets do read the
+  transaction's own state, or are outside the model: `txnShape`, unchanged.)
+- **Evidence.** `txn.go`; `concurrency`'s STM at `SerializableSnapshot` and `Serializable` reads its later keys with `WithRev`.
+- **Change.** The premise goes (what remains is `txnDepthOk`). The results are `txnRunRes σ t` (`txn.logRes` of the member's log):
+  a read-only `t`'s get reads `σ.at (σ.readRev rev)`, a writing one's results are `srvRunTxn`'s as before. The success post
+  (`client.txnRespsAt`) also says that each revision named by a get of the branch taken is at most `σ.rev` and read at or above
+  `σ.compacted`, as `rangeStOk`. The previous post is `txnRespsAt.run`, for a transaction whose gets name no revision. The server's run
+  (`srvOp`, `srvRunTxn`, `kvOpStep`) is unchanged. With auth on, `Txn_CommitOn_dist.spec` and `etcdTxnSpecVOn` keep the premise.
+- **Decision.** Ours: a weaker premise and a stronger post of proved specs; no axiom's text changes.
+
+## 2026-12-24: a serializable read-only transaction answers with a past state of the cluster's KV (#102 item 13, gap 1; zeldovich-proving-3, branch `zp3-txnpast/2026-12-24`)
+
+- **Specs.** `txn.Commit.spec`, `txn.Commit.specO`, `kv.Do.spec`'s transaction arm (`doTxnOut`), the views' (`namespace`'s and
+  `ordering`'s `txnOutV`), and the Txn rows they rest on (`txnReplied`, `txnStOk`, `txnStOkV`, so `etcdTxnSpecV`; `txnStOkVOn`, so
+  `etcdTxnSpecVOn`).
+- **Defect.** Of a read-only transaction that is serializable (`txnServedLocally`) they say only that the reply is the run's at some
+  well-formed state (`kvLogOk σ`), not tied to the cluster. A serializable range has said more since 2026-12-22 (item 7): the state is one
+  the cluster's KV has been in.
+- **Evidence.** `concurrency`'s STM reads with `WithSerializable` through a transaction at each of its isolation levels, and its client
+  contract asks that a fetch is of a state of the KV (`isEtcdReadTxnKV`).
+- **Change.** Where the reply's facts had `if txnServedLocally then True`, they have `client.kvPast γ σ` (`kvPastLog γr.kv log` in
+  `txnReplied`), as a range's do, from the member's witness of the log read (`kvPastLog_of_readM`). The preconditions are unchanged.
+  With auth on, `Txn_CommitOn_dist.spec` still admits a linearizable read-only transaction only, as `Get`'s does.
+- **Left open.** `txnModelIn` (a premise of the same specs): lifted by the entry above.
+- **Decision.** Ours: a strengthened post of proved specs; no axiom's text changes.
+
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 
 - **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
@@ -67550,3 +67597,16 @@ The scope remains a single auth-off voter with a fresh private workspace,
 a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
+
+### 2026-12-24, `NewSTM`, `runSTM`, `stm.commit`, `stmSerializable.commit` (`Spec/`): a commit whose reply is lost
+
+- **Defect.** On an error the specs said nothing, although the attempt may have committed; and `commit`'s `resp = null` case did not
+  say that nothing was committed. A caller with an invariant of the current state could not keep it across `NewSTM`.
+- **Evidence.** `stm.go`: `commit` panics with the client's error, which `runSTM` returns; such an error does not say
+  whether etcd ran the transaction. `kv_txn_commit_km_mode`'s `hkeep` asks for the invariant from every state.
+- **Change.** The caller's atomic update of the current state, run when etcd commits the attempt (`stmUpdate`, `etcdUpdate`),
+  as `SpecPlan`'s `NewSTM` has it; `Pre` comes back when nothing was written. The previous contract is the corollary
+  `stm_NewSTM_blind`. `txnRespAt` says the response is not nil. `SpecPlan/` is unchanged. `notes/decisions.md`, "STM: the
+  commit's update runs when etcd runs it".
+- **Decision.** Not reviewed yet. No axiom's statement names these definitions.
+

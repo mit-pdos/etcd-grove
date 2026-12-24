@@ -241,7 +241,7 @@ receives the right to update that half for both sessions. -/
 def locksShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (σ : KVState) (γs : GName),
     ⌜Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧
-      σ.changes = [[]]⌝ ∗ membersAt (Gg := Gg) eps Γ ∗
+      σ.changes = [[]] ∧ KMStateOk σ⌝ ∗ membersAt (Gg := Gg) eps Γ ∗
       kvHalfAt (Gg := Gg) Γ.kv γs ∗ ghostVar γs (1 : Qp).half σ)
 
 /-- **Workload `w`'s orchestrator share** (see the file header). -/

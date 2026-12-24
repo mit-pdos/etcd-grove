@@ -14,6 +14,7 @@ and then the previous key-value read (`cmpLo_acc`, `revLo_acc`, `reader_au`, `Ra
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.stream__receive
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__checkStoreRange
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.check
@@ -25,6 +26,10 @@ public import Spec.context.TODO
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.RecvLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -10.8% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

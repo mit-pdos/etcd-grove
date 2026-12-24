@@ -46034,3 +46034,90 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 **Landed with package E** (`d4-s102-bland/2026-12-22`, the packages of #102 item 6 that need no change of etcd). Both changed the
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
+
+## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
+
+**The adapter's state** (`client.kmInv`) now also holds `KMStateOk σ`: the state is `kvStateOf` of its log and leases, and
+no lease has id `0`. Every operation keeps it and a deployment starts with it (`bootSt_kmOk`). Without it a proof about
+the changes said nothing about which records exist, and a revocation deletes records. `km_write_au_ok` and
+`kv_txn_commit_km_mode_ok` give it to the caller's obligation on `γ.W`; the earlier laws are corollaries.
+
+**Data keys carry no lease** (E) is a property of the changes, `LeasedUnder P` (`LogShape.lean`, any set `P` of keys),
+kept by every operation that names a lease only on keys of `P`; then revoking a lease leaves the other keys' records as
+they are (`revoke_other`). For leasing it is `leasingLog pfx` (`leasing/InvLeaseRecords.lean`). It is false if a user of
+the leasing KV puts a data key with a lease, which etcd accepts: a condition on the user's writes, not a fact.
+
+**The watch** (F): `isLeasingClient` took `isEtcdRangeWatcher w []`, which the real client does not meet: a watch of `""` is
+served as `"\x00"`, one from revision `0` starts at a revision the caller does not know. `client.isCursorWatcher` asks a
+non-empty key and `rev ≥ 1`, and promises what `waitRescind` and `monitorLease` use: each response carries the position
+before and after it, and its events are changes of etcd's state. The old contract implies it (`isCursorWatcher_of_range`),
+the client of `clientv3.New` meets it (`cursorWatcher_of_new`), and the recipes' `isQueueWatcher` follows from it.
+
+## The KV adapter with an application's resource (2026-12-24 · #102 item 14 D, branch `zp3-kmres/2026-12-24`)
+
+**Problem.** The adapter's invariant `client.kmInv γ` keeps a pure predicate `γ.W` of etcd's changes. "Only this client
+changes the key" is not pure: two clients can send the same transaction, and only ghost state tells them apart.
+
+**Decision.** `client.kmInvR γ R` (`KMRes.lean`): the same invariant holding also `R L`, a resource over the log `L`. A
+write takes an update from `R L` to `R` of the log after it (`kmR_write_au`), with the state and its laws (`KMStateOk`, `γ.W`)
+at hand. `R` does not know the KV's state beyond the log, so a revocation is told to it as any other change
+(`kvLeaseRight_of_kmR`). `kmInvR_alloc_half` allocates it from half of the log's ghost variable.
+
+**Reading does not depend on it.** `kmReads γ`, persistent, says that etcd's log can be looked at and its lower bounds taken;
+`kmInv` and `kmInvR` both give it. `Get`, the cursor watch and a `Commit` whose caller brings the update are proved over
+`kmReads` (`kv_get_reads`, `isCursorWatcher_of_reads`, `kv_txn_commit_reads`); the theorems over `kmInv` are corollaries with
+their old statements.
+
+**Rejected.** A separate invariant beside `kmInv` that holds `R`: a write would open both, and the second does not see that the
+log moved. `R` as a parameter of `kmInv` itself: every user of the adapter would change, for `R := True`.
+
+## STM: the commit's update runs when etcd runs it (2026-12-24, branch `zp3-stmspec/2026-12-24`)
+
+**The defect.** `NewSTM.spec` said what the committed attempt did only when `NewSTM` returned `nil`, and nothing on an error.
+But an attempt can commit and its reply be lost: a caller that keeps an invariant of etcd's current key-values could not keep it,
+and a client over such a KV had to be told that a transaction keeps the invariant from *every* state (`hkeep` of
+`kv_txn_commit_km_mode`), which is false of a transaction that relies on what it read.
+
+**The form.** The caller hands `NewSTM` (through `runSTM` and both `commit`s) an atomic update, run at the instant etcd commits:
+
+* `etcdUpdate V Pre step Post` (`concurrency/InvTxnUpdate.lean`): from `Pre`, open what the client lets its callers own of the
+  current state (`V.own x`), and either give it back for `Pre` or step it by `step` for `Post`. The abort side returns `Pre`, not
+  the update: a transaction whose comparisons fail runs and changes nothing, and the next attempt, with another update, needs
+  `Pre`. A caller with an `AU` takes the `AU` as `Pre`.
+* `stmUpdate`: one update per attempt `st` with `Q st`, whose step is `stmStep`: `STMCommitted`, so (all levels but
+  `ReadCommitted`) the state agrees with the attempt's reads. `Pre` is owned, so one attempt runs the update.
+* The result: `Post st` if the committed attempt wrote, `Pre` if it did not; an error gives neither.
+
+**The client's side.** `isEtcdTxnKVU V` is `isEtcdTxnKV` with `Commit()` taking an update of `txnStep`. At that instant the client
+has no reply yet, so it gives no `etcdState` of the state it runs on, only `etcdHist`: positive mod revisions, and agreement with every
+`etcdState` the caller holds on a key and mod revision. For `etcdModelOfKV` this should follow from the log and `kvRoom` (`stateAt_modrev_det`,
+`stateAt_revInv`, revision `0` without changes) without `kvLogOk`, which that client has only from a reply; the instance is not proved here.
+The gets of the transaction are restricted to those the KV answers exactly (`getExact` at the transaction's revision).
+
+**The view `V`** (`EtcdView`) is the client's, not the caller's: the model `EtcdModel` has only the history, and which predicate a
+caller owns depends on the client. `EtcdView.blind` owns nothing, and any `isEtcdTxnKV` is an `isEtcdTxnKVU` at it
+(`isEtcdTxnKVU_of_txnKV`), so the previous `NewSTM` contract is a corollary (`stm_NewSTM_blind`), not a second proof. A view
+that only says `own s` for the state `s` would not have that instance (a caller owning nothing cannot name `s`), hence `shows`.
+
+**`txnRespAt`** says that the response is not nil: `commit` returns nil for a failed attempt, so a nil response of a successful one would
+make `runSTM` commit again; the earlier spec allowed it (`resp = null` said nothing), the new one cannot (`Pre` is gone).
+
+`SpecPlan`'s `NewSTM` (`etcdLent`, `effIn`) has the same shape with `Post = Pre`; it differs in that the update is given of the
+whole state.
+
+## STM: a deployed client, over an owner's prefix of the shared KV (2026-12-24, branch `zp3-stmlib/2026-12-24`)
+
+`etcd_dist.isEtcdSTMClient_of_new` (`examples/etcd/dist/PfxSTMClientLinked.lean`): a client `New` returned for endpoints of an auth-off
+cluster meets `isEtcdSTMClient` on a prefix of the shared KV that its caller owns (`kvPfxH`).
+
+- **The view** (`kvPfxView γ lm`): `own` is the owner's half of the prefix's current key-values, so a workload keeps the other
+  half's facts in an invariant of its own. The updates run with the shared KV's invariant open: that invariant's name (`"share"`) is out of the mask
+  (`kvPfxView_mask`: every other `kvClientN.@s` is in).
+- **etcd's past** is the shared history of the KV's changes: `etcdModelOfKV (pfxNames γk γh)`, whose predicates read a lower bound of `γh` and
+  nothing else. No adapter invariant (`kmInv`) and no allocation: `γh` is already there, the same for every client. There is no token of a
+  revision, which `isEtcdTxnKVU` does not promise.
+- **The update** (`kvPfx_txnAu`): the caller's update runs inside the KV's, and only if the transaction makes a revision; otherwise its abort side gives
+  `Pre` back at that instant. At that instant nothing says that the state is a well-formed small log's (`kvLogOk`, known from the
+  reply only), so `etcdHist` comes from the history's lower bound and its length (`etcdHist_of_changes`).
+- **A serializable read** is of a state the KV has been in (`kvPast`), hence of the shared history (`kvPfx_past`, with `kvInv`), at a positive
+  revision since the cluster's first log has one (`1 < log0.length`).
