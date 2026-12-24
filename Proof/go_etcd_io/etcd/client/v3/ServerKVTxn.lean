@@ -576,6 +576,26 @@ theorem flat_branch (t : TxnModel) (hp : TxnModel.plain t) (ok : Bool) :
     txn.opsFlat (t.branch ok) := fun op h cs ts es he => by
   subst he; exact plain_branch t hp ok _ h
 
+theorem txnModelIn_wire_of_gets (t : TxnModel)
+    (hx : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0 ∧ o.getExact) : txnModelIn (txnWireOf t) := by
+  intro o ho
+  simp only [txnWireOf, ← List.map_append, List.mem_map] at ho
+  obtain ⟨op, hop, he⟩ := ho
+  cases op with
+  | get o' =>
+    simp only [opWire, TxnOp.get.injEq] at he
+    subst he
+    have hr := (hx o' hop).1
+    rw [(wire_fields o').2.2.1]; exact hr
+  | delete _ => simp [opWire] at he
+  | txn _ _ _ => simp [opWire] at he
+  | put _ _ _ => simp [opWire] at he
+  | putKeep _ _ => simp [opWire] at he
+  | putIgnVal _ _ => simp [opWire] at he
+
+theorem txnModelIn_wire (t : TxnModel) (hx : t.exactGets) : txnModelIn (txnWireOf t) :=
+  txnModelIn_wire_of_gets t hx.1
+
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -606,7 +626,10 @@ theorem txnCommitResultTok_of_reply (E : apply.AEnv GF) (γw γr : ReadNames) (c
     icases Hrep with ⟨%log, #Hcert, %Hk, %Hlog, -, #HQl⟩
     ihave %Hlok := srvLogCert_logOk E log hrb $$ Hcert
     ihave #Hkn := srvLogCert_kvNx E γr log hNx $$ Hcert
-    obtain ⟨h2, h3, hFl, hrev, -, -, hok, hrel⟩ := Hlog
+    obtain ⟨h2, h3, hFl, hrev, -, -, hok, hrel, -⟩ := Hlog
+    rw [txn.logRes_latest log (txnWireOf t) fun _ o ho => by
+      rw [txnModelIn_wire t hx o (by unfold TxnModel.branch at ho; split at ho <;> simp [ho])]
+      decide] at hrel
     ihave %Hfl : ⌜t.linearizable = true → lf.length ≤ log.length⌝ $$ []
     · cases hlin : t.linearizable
       · ipureintro; intro h; cases h
@@ -838,26 +861,6 @@ theorem txnPlain_wire (t : TxnModel) (hp : TxnModel.plain t) (hx : t.exactGets)
 
 /-! ## The builder -/
 
-theorem txnModelIn_wire_of_gets (t : TxnModel)
-    (hx : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0 ∧ o.getExact) : txnModelIn (txnWireOf t) := by
-  intro o ho
-  simp only [txnWireOf, ← List.map_append, List.mem_map] at ho
-  obtain ⟨op, hop, he⟩ := ho
-  cases op with
-  | get o' =>
-    simp only [opWire, TxnOp.get.injEq] at he
-    subst he
-    have hr := (hx o' hop).1
-    rw [(wire_fields o').2.2.1]; exact hr
-  | delete _ => simp [opWire] at he
-  | txn _ _ _ => simp [opWire] at he
-  | put _ _ _ => simp [opWire] at he
-  | putKeep _ _ => simp [opWire] at he
-  | putIgnVal _ _ => simp [opWire] at he
-
-theorem txnModelIn_wire (t : TxnModel) (hx : t.exactGets) : txnModelIn (txnWireOf t) :=
-  txnModelIn_wire_of_gets t hx.1
-
 theorem plain_append_ops (os : List OpFull) (ops : List TxnOp)
     (h : os.map txnOpOf = ops.map some) : ∀ op ∈ ops, TxnOp.plain op := by
   intro op hop
@@ -991,7 +994,7 @@ theorem kv_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iframe
     iframe #
     isplitl []
-    · ipureintro; exact txnNestPre_of_plain _ hp (txnModelIn_wire _ hx)
+    · ipureintro; exact txnWireDepthOk_of_plain _ hp
     isplitl []
     · iapply knownAt_srvsAt $$ []
       iframe #

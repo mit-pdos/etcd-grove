@@ -365,7 +365,7 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     · iframe
       iframe #
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl []; rotate_left
@@ -387,6 +387,7 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iunfold kmSeenQ at HQ
       icases HQ with ⟨#Hlb, %Hpre⟩
       obtain ⟨hsucc, hrel, hrev, h63, hok, -⟩ := Hs
+      have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
       rw [srvRunTxn_km σ _ hp hok] at hsucc hrel
       have hrc := kvLogOk_rev σ hok
       have hlp := Hpre.length_le
@@ -410,7 +411,7 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     · iframe
       iframe #
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau]; rotate_left
@@ -436,6 +437,7 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iunfold kmWriteQ at HQ
       icases HQ with ⟨#Hlb2, #Hlb, %Hpre, Htok⟩
       obtain ⟨hsucc, hrel, hrev, h63, hok, hok2, hnr, hlease, -⟩ := Hs
+      have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
       have hok2 := hok2 trivial
       have hstep := kvOpStep_txn_success σ (txnWireOf b.model) m.succeeded hro hsucc hnr (hlease trivial)
       rw [srvRunTxn_km σ _ hp hok] at hsucc hrel hrev hstep hok2
@@ -558,7 +560,7 @@ theorem kv_txn_commit_any_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     iframe
     iframe #
     isplitl []
-    · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
+    · ipureintro; exact txnWireDepthOk_of_plain _ hp
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     ipureintro; exact txnSizeOk_wireOf hsz

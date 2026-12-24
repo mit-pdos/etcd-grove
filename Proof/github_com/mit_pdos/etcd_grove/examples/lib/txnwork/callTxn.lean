@@ -142,7 +142,7 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   · iframe Hlt Hobj
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hdepth, hnest⟩
+    · ipureintro; exact hdepth
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hupd]
@@ -164,6 +164,7 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   icases Hout with (⟨%Herr, %mr, %σ, #Hm, HQ, %Hσ, -⟩ | ⟨%Herr, #Hke, Hd⟩)
   · subst Herr
     obtain ⟨hok, hrel, hrev, hfits, hlog, hlog', hnr, hnone⟩ := Hσ
+    have hrel := hrel.run (hnest hnone.2)
     iunfold txnRespMsg at Hm
     icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhf, #Hsucc, #Hrs, #Hsl, #Hms⟩
     iunfold hdrFull at Hhf

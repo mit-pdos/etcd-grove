@@ -215,7 +215,7 @@ theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_Put p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok L₁) cid mid n ctx r o) $$ [Hc Hc0 Hdep HL₁]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin HL₁; ipureintro
-    first | exact ⟨trivial, Hpre⟩ | exact ⟨fun _ => rfl, trivial, Hpre⟩ | exact ⟨trivial, trivial, Hpre⟩ | exact ⟨fun _ => trivial, trivial, Hpre⟩
+    exact Hpre
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ
@@ -314,7 +314,7 @@ theorem deleteRange_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_DeleteRange p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl) | exact ⟨fun _ => rfl, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
+    exact (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ
@@ -370,7 +370,7 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_Range p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact (kvDepPreML_of_M _ _ _ _ _ Hpre trivial) | exact ⟨fun _ => rfl, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩
+    exact (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ

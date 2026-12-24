@@ -192,7 +192,7 @@ theorem endpointManager.Update.wp_proof (wp_Marshal : encoding.json.MarshalUpdat
     · iframe Hlt Hobj
       iframe #
       isplitl []
-      · ipureintro; exact ⟨hdepth, fun _ h => by rw [hro] at h; cases h⟩
+      · ipureintro; exact hdepth
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [HAU]
