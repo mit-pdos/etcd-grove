@@ -2,10 +2,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.QueueWatchKM
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWorkDefs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchDist
-public import Proof.go_etcd_io.etcd.client.v3.Link
-public import Proof.context.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CursorWatchNetworkLinked
 
 @[expose] public section
 noncomputable section
@@ -30,24 +27,14 @@ theorem queueWatchClient_of_new [π : NetProtoGS]
       isNewClient cl eps (tableWEnv Γ eps t V) ∗ clientNoProxy cl ∗
       membersAt (Gg := hG.goose_globalGS) eps Γ ∗ auth.modeTag t auth.AuthMode.off ∗ kmInv γ ⊢
       queueWatchClient (EM := etcdModelOfKV γ) cl pfx := by
-  have wp_Watch : Watch_dist.spec (GF := GF) (hG := hG) :=
-    Watch_dist.wp_proof client.v3.watcher.wp_Watch EtcdGrove.context.wp_ErrAny
-  iintro ⟨#Hpkg, #Hcl, #Hnp, #Hm, #Ht, #Hinv⟩
+  iintro ⟨#Hpkg, H⟩
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
-  ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
-  · iPkgInit
-  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
-  · iPkgInit
-  ihave ⟨%w, #Hw⟩ := watchClient_of_new cl eps (tableWEnv Γ eps t V) Γ $$ [$Hcl $Hnp $Hm]
-  ihave #Hwatch := kvWatcherW_of_dist wp_Watch cl w eps t V Γ hne $$ [$Pc $Ppb $Pctx $Hw $Ht]
-  iunfold watchClientAt at Hw
-  icases Hw with ⟨-, -, #Hwf, -⟩
+  ihave ⟨%w, #Hwf, #Hw⟩ := cursorWatcher_of_new cl eps t V Γ γ hγ (recipe_noDup γ hW) pfx hne $$ [$Pc $H]
   unfold queueWatchClient
-  iexists watcherIfaceOf w
+  iexists w
   iframe Hwf
-  iapply isQueueWatcher_of_km w γ hW pfx hp $$ [$Hinv]
-  rw [hγ]
-  iexact Hwatch
+  iapply isQueueWatcher_of_cursor (EM := etcdModelOfKV γ) _ pfx hp
+  iexact Hw
 
 end Perennial.EtcdGrove.recipes
