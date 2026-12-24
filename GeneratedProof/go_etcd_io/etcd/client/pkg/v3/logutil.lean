@@ -2,8 +2,10 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.go_uber_org.zap.zapcore
+public import Perennial.GeneratedProof.slices
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.client.pkg.v3.logutil

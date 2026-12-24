@@ -5564,26 +5564,53 @@ around its name (`color.Add`, `fmt.Sprintf`; `Level.String`/`CapitalString` of t
 ), ['errUnmarshalNilLevel'])
 # (zap-z1, 2026-11-23) zap's internal buffer pool: `zap.Logger.check` reads `Get`
 SPECIAL['go_uber_org.zap.internal.bufferpool'] = dict(
-    doc='''Its fact is `True`. Its initializer allocates its variables, initializes `buffer` and runs their
-translated initializers (zap-z1, 2026-11-23: zap's `Logger.check` reads `Get`): `_pool = buffer.NewPool()`
-(`pool.New` of a function literal, proved) and `Get = _pool.Get` (a method value, not called).''',
+    doc='''Its fact: `Get` holds a fixed function that gives a text buffer (p2-su-zap, 2026-12-24; until then `True`). Its
+initializer allocates its variables, initializes `buffer` and runs their translated initializers (zap-z1, 2026-11-23:
+zap's `Logger.check` reads `Get`): `_pool = buffer.NewPool()` (proved) and `Get = _pool.Get` (a method value, proved).''',
     alloc_types={'_pool': '_root_.Perennial.go_uber_org.zap.buffer.Pool', 'Get': 'GoFunc'},
-    before={'_pool': ['try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
-                      'rw [recv_eq_func_mk BAnon BAnon]',
-                      'wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pbuf -',
+    before={'_pool': ['try wp_auto',
+                      'wp_apply (EtcdGrove.zap.buffer.NewPool.wp_proof (GF := GF) (hG := hG) EtcdGrove.zap.internal.pool.New.wp_proof) as %pbuf #Hpbuf',
                       'try wp_auto']},
-    imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure'],
+    finish=['ipersist HGet'] + FIN_PRE[:6] + [
+        'unfold EtcdGrove.zap.internal.pool.fnSpec',
+        'iintro !> !> %Ψ - HΨ',
+        'wp_apply (EtcdGrove.zap.buffer.Pool.Get.wp_proof (GF := GF) (hG := hG) EtcdGrove.zap.internal.pool.Pool.Get.wp_proof'
+        ' EtcdGrove.zap.buffer.Buffer.Reset.wp_proof) $$ [] as %b Hb',
+        '· iframe Hpbuf',
+        'try wp_auto',
+        'iapply HΨ',
+        'iexact Hb'],
+    imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.go_uber_org.zap.internal.pool.Pool__Get',
+             'Proof.go_uber_org.zap.buffer.NewPool', 'Proof.go_uber_org.zap.buffer.Pool__Get',
+             'Proof.go_uber_org.zap.buffer.Buffer__Reset', 'Proof.fmt.SprintfPure'],
 )
 # (pinC zap, 2026-12-16, etcd-grove#94) zap's stack traces: `_stackPool` translated (until then skipped), since
 # `Capture` and `Stack.Free`, translated so that `zap.Logger.check`'s closure is pinned, read it
 SPECIAL['go_uber_org.zap.internal.stacktrace'] = dict(
-    doc='''Its fact is `True`. Its initializer allocates its variable, initializes its imports and runs its
-translated initializer (pinC zap, 2026-12-16; until then the variable was skipped): `_stackPool =
-pool.New(func() *Stack {...})` (`pool.New` of a function literal, not called; proved).''',
+    doc='''Its fact: `_stackPool` holds a fixed pool of stacks (p2-su-zap, 2026-12-24; until then `True`). Its initializer
+allocates its variable, initializes its imports and runs its translated initializer (pinC zap, 2026-12-16; until then the
+variable was skipped): `_stackPool = pool.New(func() *Stack {...})` (proved).''',
     alloc_types={'_stackPool': 'Loc'},
     before={'_stackPool': ['try wp_auto', 'rw [recv_eq_func_mk BAnon BAnon]',
-                           'wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pst -',
-                           'try wp_auto']},
+        'wp_apply (EtcdGrove.zap.internal.pool.New.wp_proof (GF := GF) (hG := hG) _) as %pst Hpst',
+        'imod (EtcdGrove.zap.internal.pool.ownPool_init _ pst _ EtcdGrove.zap.stacktrace.pooledStack ⊤) $$ [$Hpst] with #Hpst',
+        '· unfold EtcdGrove.zap.internal.pool.fnSpec',
+        '  imodintro',
+        '  iintro %Φ - HΦ',
+        '  wp_auto',
+        '  wp_apply wp_slice_make2 (V := w64) as %sc ⟨Hsc, -⟩',
+        '  · ipureintro',
+        '    word',
+        '  try wp_auto',
+        '  iapply HΦ',
+        '  unfold EtcdGrove.zap.stacktrace.pooledStack',
+        '  iexists _, _',
+        '  iframe',
+        '  ipureintro',
+        '  rw [List.length_replicate]',
+        '  decide',
+        'try wp_auto']},
+    finish=['ipersist H_stackPool'] + FIN_PRE[:6],
     imports=['Proof.go_uber_org.zap.internal.pool.New'],
 )
 # (zap-z2, 2026-11-23) zap's `internal/exit`: `_exit = os.Exit`, held by its fact (`zapcore.WriteThenFatal`'s
@@ -5789,7 +5816,8 @@ _ZENC = (f'(go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.{_Z
          f'[_root_.Perennial.{_ZC}.Encoder.ty, go.error]))')
 SPECIAL[_Z] = newvars_cfg(dict(
     doc='''Its fact: `_minTimeInt64` and `_maxTimeInt64` hold fixed times (prove-srvloops2, 2026-11-21: `zap.Time`
-compares with them; until then `True`). Its initializer initializes its imports, allocates its variables and runs
+compares with them; until then `True`), and (p2-su-zap, 2026-12-24) the state of the sink and encoder registries
+(`EtcdGrove.zap.sinksOk`, `encodersOk`). Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (prove-initleft, 2026-11-21; until then the trust-boundary axiom
 `opaqueInitsOk` covered them all): `errNoEncoderNameSpecified` (`errors.New`), the encoder constructors (a
 map literal of two func literals), `_errArrayElemPool` (`pool.New`, proved), `_globalL = NewNop()`
@@ -5797,10 +5825,37 @@ map literal of two func literals), `_errArrayElemPool` (`pool.New`, proved), `_g
 zapcore's fact), `_globalS = _globalL.Sugar()` (a copy of the logger) and the interface assertion
 `var _ internal.LeveledEnabler = AtomicLevel{}`, and (prove-srvloops2) `_minTimeInt64`/`_maxTimeInt64`
 (`time.Unix`); `_sinkRegistry` (`newSinkRegistry`) stays untranslated, `opaqueInitsOk`.''',
-    alloc_types={'_encoderNameToConstructor': 'Loc', '_errArrayElemPool': 'Loc', '_globalL': 'Loc',
+    alloc_types={'_encoderMutex': '_root_.Perennial.sync.RWMutex', '_globalMu': '_root_.Perennial.sync.RWMutex',
+                 '_encoderNameToConstructor': 'Loc', '_errArrayElemPool': 'Loc', '_globalL': 'Loc',
                  '_globalS': 'Loc', '_minTimeInt64': '_root_.Perennial.time.Time',
                  '_maxTimeInt64': '_root_.Perennial.time.Time'},
-    finish=['ipersist H_minTimeInt64', 'ipersist H_maxTimeInt64'] + FIN_PRE[:6],
+    # (p2-su-zap, 2026-12-24) the two registries: `sinksOk`, and `encodersOk` where the lock's readers fit
+    finish=['ipersist H_minTimeInt64', 'ipersist H_maxTimeInt64', 'ipersist H_sinkRegistry',
+            'ipersist H_encoderNameToConstructor', 'ipersist Henc',
+            'ihave Hreg : (|={⊤}=> □ (⌜threadBound GF ≤ 2 ^ 30⌝ → EtcdGrove.zap.encodersOk) : IProp GF) $$ [H_encoderMutex]',
+            '· by_cases hb : threadBound GF ≤ 2 ^ 30',
+            '  · imod sync.init_RWMutex_threadPool (fun _ => iprop(True)) (E := ⊤) EtcdGrove.zap.encPoolN',
+            '      (globalAddr _encoderMutex) hb $$ [] H_encoderMutex with ⟨%γp, -, #Hpool⟩',
+            '    · inext; itrivial',
+            '    imodintro',
+            '    iintro !> -',
+            '    unfold EtcdGrove.zap.encodersOk',
+            '    iexists _, _, _',
+            '    iframe #',
+            '    isplitl []',
+            '    · ipureintro; simp; rfl',
+            '    iintro !> %cfg !> %Ψ - HΨ',
+            '    wp_auto',
+            '    wp_apply (EtcdGrove.zapcore.NewJSONEncoder.wp_proof (GF := GF) (hG := hG)',
+            '      EtcdGrove.zapcore.newJSONEncoder.wp_proof) as %e #Hje',
+            '    try wp_auto',
+            '    iapply HΨ',
+            '    iexact Hje',
+            '  · imodintro',
+            '    iintro !> %h',
+            '    exact absurd h hb',
+            'imod Hreg with #Hreg'] + FIN_PRE[:6] + [
+            '· imodintro; unfold EtcdGrove.zap.sinksOk; iexists _; iframe #'],
     before={
         '_minTimeInt64': ['try wp_auto', 'wp_apply _root_.Perennial.time.wp_Unix as %tmin -', 'try wp_auto'],
         '_maxTimeInt64': ['try wp_auto', 'wp_apply _root_.Perennial.time.wp_Unix as %tmax -', 'try wp_auto'],
@@ -5875,7 +5930,9 @@ zapcore's fact), `_globalS = _globalL.Sugar()` (a copy of the logger) and the in
         '  iframe',
         '',
         'end zapinit'],
-    imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure'],
+    imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure',
+             'Proof.go_uber_org.zap.zapcore.newJSONEncoder', 'Proof.go_uber_org.zap.zapcore.NewJSONEncoder',
+             'Perennial.Proof.sync.RWMutexThreads'],
 ), ['errNoEncoderNameSpecified'])
 # (prove-zap3, 2026-11-21) zap's last package variable, `_sinkRegistry` (`newSinkRegistry`: the file sink registered,
 # `normalizeScheme("file")` over `strings.ToLower`'s spec); `opaqueInitsOk` is gone
@@ -5887,7 +5944,7 @@ SPECIAL[_Z]['alloc_types'].update({'_sinkRegistry': 'Loc'})
 SPECIAL[_Z]['before'].update({
     '_sinkRegistry': ['try wp_auto',
                       'wp_apply (EtcdGrove.zap_wp_newSinkRegistry_init EtcdGrove.strings.ToLower.wp_proof) $$ '
-                      '{Hd:sync} as %srl -',
+                      '{Hd:sync} as %srl #Hsrl',
                       'try wp_auto'],
 })
 # (prove-logutil, 2026-11-28) logutil's package variables, translated (until then `DefaultZapLoggerConfig`'s
@@ -6049,11 +6106,13 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     'theorem EtcdGrove.zap_wp_newSinkRegistry_init (hTL : EtcdGrove.strings.ToLower.spec (GF := GF) (hG := hG)) :',
     '    {{ isPkgInit (PROP := IProp GF) pkg_id.sync }}',
     '      (App (Val (@! _root_.Perennial.go_uber_org.zap.newSinkRegistry)) (Val #()))',
-    '    {{ (sr : Loc), RET #sr; True }} := by',
+    '    {{ (sr : Loc), RET #sr; EtcdGrove.zap.sinkRegistryOk sr }} := by',
     '  wp_start as #Hsync',
+    '  iapply wp_fupd',
     '  wp_auto',
     '  wp_apply wp_map_make1 (K := GoString) (V := GoFunc) as %m Hm',
     '  try wp_auto',
+    '  ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»',
     '  iStructNamed «$r0»',
     '  imod sync.init_Mutex iprop(True) ⊤ («$r0_ptr».[_root_.Perennial.go_uber_org.zap.sinkRegistry, go!"mu"])',
     '    $$ mu [] with ⟨%γHmu, #Hmu⟩',
@@ -6076,11 +6135,18 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     '  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked]',
     '  · itrivial',
     '  try wp_auto',
+    '  ipersist factories',
+    '  ipersist Hm',
     '  iapply HΦ',
-    '  itrivial',
+    '  unfold EtcdGrove.zap.sinkRegistryOk',
+    '  iexists _, _, _',
+    '  iframe #',
+    '  ipureintro',
+    '  exact ⟨Hnn, by simp⟩',
     '',
 ]
-for _m in ['Spec.strings.ToLower', 'Proof.strings.ToLower', 'Spec.go_uber_org.zap.Defs']:
+for _m in ['Spec.strings.ToLower', 'Proof.strings.ToLower', 'Spec.go_uber_org.zap.Defs',
+           'Spec.go_uber_org.zap.Registries']:
     if _m not in SPECIAL[_Z]['imports']:
         SPECIAL[_Z]['imports'].append(_m)
 _FG = 'go_etcd_io.etcd.pkg.v3.featuregate'

@@ -164,15 +164,18 @@ panics, and one with a core, whose `Write` this does not model. No spec produces
 def zapcore.zapEntry (ce : Loc) : IProp GF :=
   iprop(∃ v : go_uber_org.zap.zapcore.CheckedEntry, ce ↦ v ∗
     ⌜v.dirty' = false ∧ v.after' = GoInterface.nil⌝ ∗
-    v.before' ↦* ([] : List GoFunc) ∗ v.cores' ↦* ([] : List GoInterface))
+    v.before' ↦* ([] : List GoFunc) ∗ v.cores' ↦* ([] : List GoInterface) ∗
+    ownSliceCap GoInterface v.cores' (DFrac.own 1))
 
 /-- **An entry of zapcore's `_cePool`** (exclusive; zap-z2, 2026-11-23): `ce` points to a
 `*zapcore.CheckedEntry` with its `cores` and `before` slices owned, whatever their contents (`reset`, which
 `getCheckedEntry` runs on what the pool returns, writes `nil` into each before truncating them). The
-predicate of `_cePool`'s elements in zapcore's package fact; `zapEntry` gives one (`zapEntry_pooled`). -/
+predicate of `_cePool`'s elements in zapcore's package fact; `zapEntry` gives one. (p2-su-zap, 2026-12-24) Also the capacity
+of `cores`, which `AddCore` appends into. -/
 def zapcore.pooledEntry (ce : Loc) : IProp GF :=
   iprop(∃ v : go_uber_org.zap.zapcore.CheckedEntry, ce ↦ v ∗
-    (∃ bs : List GoFunc, v.before' ↦* bs) ∗ (∃ cs : List GoInterface, v.cores' ↦* cs))
+    (∃ bs : List GoFunc, v.before' ↦* bs) ∗ (∃ cs : List GoInterface, v.cores' ↦* cs) ∗
+    ownSliceCap GoInterface v.cores' (DFrac.own 1))
 
 /-- **An `Option` whose `apply` only moves a logger's `callerSkip`** (persistent; pinS boot, 2026-12-16,
 etcd-grove#94): given the field, `apply` returns it with some value and touches nothing else. What

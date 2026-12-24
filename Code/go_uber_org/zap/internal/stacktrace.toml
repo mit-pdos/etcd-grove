@@ -6,10 +6,14 @@
 # variable `_stackPool` (until then skipped: its initializer, `pool.New` of a function literal, is
 # translated), so that the closure of `Logger.check`'s pinned body is pinned.
 translate = ["!*", "First", "Full", "_stackPool", "Capture", "Stack.Free", "Stack.Count", "Stack.Next",
-  "NewFormatter", "Formatter.FormatStack", "Formatter.FormatFrame"]
+  "NewFormatter", "Formatter.FormatStack", "Formatter.FormatFrame",
+  # (p2-su-zapfatal, 2026-12-24) what `zap.Stack` calls
+  "Take"]
 # `runtime`: the type of a stack's frames (`runtime.Frame`, which `check` names), `Callers`,
 # `CallersFrames`, `Frames.Next`
-imports = ["!*", "runtime", "go.uber.org/zap/buffer", "go.uber.org/zap/internal/pool"]
+imports = ["!*", "runtime", "go.uber.org/zap/buffer", "go.uber.org/zap/internal/pool",
+  # (p2-su-zapfatal) `Take`
+  "go.uber.org/zap/internal/bufferpool"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

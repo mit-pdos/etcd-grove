@@ -4,14 +4,15 @@ Package initialization of `go_uber_org.zap.internal.stacktrace`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer allocates its variable, initializes its imports and runs its
-translated initializer (pinC zap, 2026-12-16; until then the variable was skipped): `_stackPool =
-pool.New(func() *Stack {...})` (`pool.New` of a function literal, not called; proved).
+Its fact: `_stackPool` holds a fixed pool of stacks (p2-su-zap, 2026-12-24; until then `True`). Its initializer
+allocates its variable, initializes its imports and runs its translated initializer (pinC zap, 2026-12-16; until then the
+variable was skipped): `_stackPool = pool.New(func() *Stack {...})` (proved).
 -/
 module
 
 public import Proof.go_uber_org.zap.PkgInit
 public import Proof.go_uber_org.zap.buffer.Init
+public import Proof.go_uber_org.zap.internal.bufferpool.Init
 public import Proof.go_uber_org.zap.internal.pool.Init
 public import Proof.runtime.Init
 

@@ -34,7 +34,7 @@ theorem zapcore.CheckedEntry.Write.wp_proof
   ihave #Hzc := _root_.Perennial.go_uber_org.zap.zapcore.isInit_access $$ Hpkg
   icases Hzc with ⟨-, ⟨%pce, #Hpce, #Hpool⟩⟩
   unfold zapcore.zapEntry
-  icases Hce with ⟨%v, Hv, %hv, Hb, Hc⟩
+  icases Hce with ⟨%v, Hv, %hv, Hb, Hc, Hcap⟩
   obtain ⟨hdirty, hafter⟩ := hv
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hv
   ihave %Hblen := ownSlice_len $$ Hb
@@ -67,7 +67,7 @@ theorem zapcore.CheckedEntry.Write.wp_proof
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_Put _ pce pooledEntry ce $$ [Hv Hb Hc]
+  wp_apply wp_Put _ pce pooledEntry ce $$ [Hv Hb Hc Hcap]
   · iframe #
     unfold pooledEntry
     iexists _

@@ -1,9 +1,10 @@
 /-
-`zap.Stack`: the trust boundary (`go.uber.org/zap` is names-only). Lean-first (no Rocq counterpart).
+`zap.Stack`: proved over zap's code since 2026-12-24 (until then the trust boundary). Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Spec.go_uber_org.zap.zapcore.CoreOk
+public import Proof.go_uber_org.zap.PkgInit
 public import GeneratedProof.go_uber_org.zap
 
 @[expose] public section
@@ -21,12 +22,12 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- `zap.Stack(key)` returns some field (the current stack trace). -/
+/-- `zap.Stack(key)` returns a string field (the current stack trace, not said). -/
 abbrev zap.Stack.spec : Prop :=
   ∀ (k : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
     (App (Val (@! zap.Stack)) (Val #k))
-  {{ (f : zap.zapcore.Field), RET #f; True }}
+  {{ (f : zap.zapcore.Field), RET #f; ⌜zapcore.plainField f⌝ }}
 
 end spec
 

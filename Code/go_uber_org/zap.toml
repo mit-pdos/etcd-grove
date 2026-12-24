@@ -41,7 +41,18 @@ translate = ["!*", "DebugLevel", "InfoLevel", "WarnLevel", "ErrorLevel",
   # returns when the core is not enabled; `getMessage`, `sweetenFields`, `Check` stay names only)
   "Logger.WithOptions", "AddCallerSkip", "optionFunc.apply", "Logger.Core", "DPanicLevel",
   "SugaredLogger.log", "SugaredLogger.Debugf", "SugaredLogger.Infof", "SugaredLogger.Warnf",
-  "SugaredLogger.Errorf"]
+  "SugaredLogger.Errorf",
+  # (p2-su-zap, 2026-12-24: a real logger, etcdmain's start) the constructors `Config.Build` runs with
+  # their bodies, the options it passes, the level enabler (`AtomicLevel`), `Open` and the sink registry,
+  # `ReplaceGlobals`, and the sugared logger's formatting at an enabled level (`getMessage`)
+  "New", "Config.Build", "Config.buildOptions", "Config.openSinks", "Config.buildEncoder",
+  "newEncoder", "_encoderMutex", "Open", "open", "CombineWriteSyncers", "ErrorOutput", "Development",
+  "AddCaller", "WithCaller", "AddStacktrace", "WrapCore", "Fields",
+  "sinkRegistry.newSink", "sinkRegistry.newFileSinkFromURL", "sinkRegistry.newFileSinkFromPath",
+  "nopCloserSink.Close", "nopCloserSink.Write", "nopCloserSink.Sync", "errSinkNotFound.Error", "AtomicLevel.Level", "AtomicLevel.Enabled",
+  "ReplaceGlobals", "_globalMu", "Logger.Sync", "getMessage", "SugaredLogger.sweetenFields",
+  # (p2-su-zapfatal, 2026-12-24) over `stacktrace.Take`, translated too; until then trusted (an `opaque` body)
+  "Stack", "StackSkip"]
 # zapcore so that the generic `anyFieldC[T]` (a function type returning `zapcore.Field`) is
 # translated: Goose emits an axiomatized generic type as `∀ (T : go.type), go.type`, which
 # does not elaborate (the Lean name is go.GoType).
@@ -56,12 +67,9 @@ imports = ["!*", "go.uber.org/zap/zapcore",
   # (prove-zap3) the last variables' initializers
   "time", "math", "strings", "sync", "os", "net/url",
   # (zap-z1) what `Logger.check`'s caller and stack annotation name (no proof reaches them)
-  "go.uber.org/zap/internal/stacktrace", "go.uber.org/zap/internal/bufferpool", "go.uber.org/zap/buffer"]
+  "go.uber.org/zap/internal/stacktrace", "go.uber.org/zap/internal/bufferpool", "go.uber.org/zap/buffer",
+  # (p2-su-zap) what `Config.Build` and `Open` call
+  "path/filepath", "sort", "go.uber.org/multierr"]
 
-# (etcd-grove#94 N8, 2026-12-15) `Stack` trusted: an `opaque` body (TrustedCode/go_uber_org/zap.lean), the same
-# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
-# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
-# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
-trusted = ["Stack"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

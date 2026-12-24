@@ -6,12 +6,15 @@ public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_uber_org.multierr
+public import GeneratedProof.go_uber_org.zap.buffer
+public import GeneratedProof.go_uber_org.zap.internal.bufferpool
 public import GeneratedProof.go_uber_org.zap.internal.color
 public import GeneratedProof.go_uber_org.zap.internal.exit
 public import GeneratedProof.go_uber_org.zap.internal.pool
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.runtime
 public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.go_uber_org.zap.zapcore
@@ -131,25 +134,6 @@ noncomputable instance nopCore_into_val_typed :
 
 end def_
 end nopCore
-
-namespace Encoder
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_uber_org.zap.zapcore.Assumptions]
-
-noncomputable instance Encoder_typed_pointsto :
-    TypedPointsto (GF := GF) go_uber_org.zap.zapcore.Encoder :=
-  sorry -- axiomatized type
-
-noncomputable instance Encoder_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_uber_org.zap.zapcore.Encoder go_uber_org.zap.zapcore.Encoder.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Encoder
 
 namespace ioCore
 section def_
@@ -1149,12 +1133,118 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_uber_org.zap.zapcore.Assumptions]
 
 noncomputable instance jsonEncoder_typed_pointsto :
-    TypedPointsto (GF := GF) go_uber_org.zap.zapcore.jsonEncoder :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_uber_org.zap.zapcore.jsonEncoder where
+  typedPointstoDef l v dq := iprop(
+    "EncoderConfig" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"EncoderConfig" l) v.EncoderConfig' dq ∗
+    "buf" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"buf" l) v.buf' dq ∗
+    "spaced" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"spaced" l) v.spaced' dq ∗
+    "openNamespaces" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"openNamespaces" l) v.openNamespaces' dq ∗
+    "reflectBuf" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectBuf" l) v.reflectBuf' dq ∗
+    "reflectEnc" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectEnc" l) v.reflectEnc' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance jsonEncoder_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_uber_org.zap.zapcore.jsonEncoder go_uber_org.zap.zapcore.jsonEncoder.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_uber_org.zap.zapcore.jsonEncoder go_uber_org.zap.zapcore.jsonEncoder.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance jsonEncoder_access_load_EncoderConfig (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"EncoderConfig" l) v.EncoderConfig' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"EncoderConfig" l) v.EncoderConfig' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_store_EncoderConfig (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (EncoderConfig' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"EncoderConfig" l) v.EncoderConfig' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"EncoderConfig" l) EncoderConfig' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with EncoderConfig' := EncoderConfig' } : go_uber_org.zap.zapcore.jsonEncoder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_load_buf (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"buf" l) v.buf' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"buf" l) v.buf' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_store_buf (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (buf' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"buf" l) v.buf' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"buf" l) buf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with buf' := buf' } : go_uber_org.zap.zapcore.jsonEncoder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_load_spaced (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"spaced" l) v.spaced' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"spaced" l) v.spaced' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_store_spaced (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (spaced' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"spaced" l) v.spaced' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"spaced" l) spaced' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with spaced' := spaced' } : go_uber_org.zap.zapcore.jsonEncoder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_load_openNamespaces (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"openNamespaces" l) v.openNamespaces' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"openNamespaces" l) v.openNamespaces' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_store_openNamespaces (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (openNamespaces' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"openNamespaces" l) v.openNamespaces' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"openNamespaces" l) openNamespaces' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with openNamespaces' := openNamespaces' } : go_uber_org.zap.zapcore.jsonEncoder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_load_reflectBuf (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectBuf" l) v.reflectBuf' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectBuf" l) v.reflectBuf' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_store_reflectBuf (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (reflectBuf' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectBuf" l) v.reflectBuf' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectBuf" l) reflectBuf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with reflectBuf' := reflectBuf' } : go_uber_org.zap.zapcore.jsonEncoder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_load_reflectEnc (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectEnc" l) v.reflectEnc' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectEnc" l) v.reflectEnc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance jsonEncoder_access_store_reflectEnc (l : Loc) (v : go_uber_org.zap.zapcore.jsonEncoder) (reflectEnc' : go_uber_org.zap.zapcore.ReflectedEncoder) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectEnc" l) v.reflectEnc' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.jsonEncoder go!"reflectEnc" l) reflectEnc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with reflectEnc' := reflectEnc' } : go_uber_org.zap.zapcore.jsonEncoder) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end jsonEncoder
@@ -1356,12 +1446,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : go_uber_org.zap.zapcore.Assumptions]
 
 noncomputable instance counter_typed_pointsto :
-    TypedPointsto (GF := GF) go_uber_org.zap.zapcore.counter :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) go_uber_org.zap.zapcore.counter where
+  typedPointstoDef l v dq := iprop(
+    "resetAt" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"resetAt" l) v.resetAt' dq ∗
+    "counter" ∷ typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"counter" l) v.counter' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance counter_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_uber_org.zap.zapcore.counter go_uber_org.zap.zapcore.counter.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) go_uber_org.zap.zapcore.counter go_uber_org.zap.zapcore.counter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance counter_access_load_resetAt (l : Loc) (v : go_uber_org.zap.zapcore.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"resetAt" l) v.resetAt' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"resetAt" l) v.resetAt' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_resetAt (l : Loc) (v : go_uber_org.zap.zapcore.counter) (resetAt' : _root_.Perennial.sync.atomic.Int64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"resetAt" l) v.resetAt' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"resetAt" l) resetAt' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with resetAt' := resetAt' } : go_uber_org.zap.zapcore.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_counter (l : Loc) (v : go_uber_org.zap.zapcore.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"counter" l) v.counter' dq)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"counter" l) v.counter' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_counter (l : Loc) (v : go_uber_org.zap.zapcore.counter) (counter' : _root_.Perennial.sync.atomic.Uint64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"counter" l) v.counter' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_uber_org.zap.zapcore.counter go!"counter" l) counter' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with counter' := counter' } : go_uber_org.zap.zapcore.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end counter

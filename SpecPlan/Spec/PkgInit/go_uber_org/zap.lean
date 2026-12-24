@@ -7,6 +7,7 @@ public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.time.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap.zapcore
 public import Perennial.Proof.errors.Base
+public import Perennial.Proof.sort.Base
 public import Perennial.Proof.sync.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap.internal.pool
 public import Perennial.Proof.math.Base
@@ -18,6 +19,8 @@ public import SpecPlan.Spec.PkgInit.go_uber_org.zap.internal
 public import Perennial.Proof.strings.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap.internal.bufferpool
 public import SpecPlan.Spec.PkgInit.net.url
+public import SpecPlan.Spec.PkgInit.path.filepath
+public import SpecPlan.Spec.PkgInit.go_uber_org.multierr
 
 @[expose] public section
 noncomputable section

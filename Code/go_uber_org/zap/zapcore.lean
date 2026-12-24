@@ -5,6 +5,8 @@ public import Perennial.Code.sync
 public import Perennial.Code.time
 public import Code.go_uber_org.multierr
 public import Perennial.Code.fmt
+public import Code.go_uber_org.zap.buffer
+public import Code.go_uber_org.zap.internal.bufferpool
 public import Code.go_uber_org.zap.internal.pool
 public import Perennial.Code.io
 public import Perennial.Code.runtime
@@ -12,6 +14,7 @@ public import Code.go_uber_org.zap.internal.exit
 public import Perennial.Code.bytes
 public import Perennial.Code.errors
 public import Code.go_uber_org.zap.internal.color
+public import Perennial.Code.sync.atomic
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -298,17 +301,12 @@ attribute [irreducible] multiWriteSyncer.ty
 
 opaque BufferedWriteSyncer.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque Encoder.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque jsonEncoder.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque counter.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque _defaultBufferSize [GooseExts] [GoGlobalContext] : val
 
 opaque _defaultFlushInterval [GooseExts] [GoGlobalContext] : val
 
-opaque DefaultLineEnding [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def DefaultLineEnding [GooseExts] [GoGlobalContext] : val :=
+  #(go!"\n")
 
 opaque OmitKey [GooseExts] [GoGlobalContext] : val
 
@@ -417,19 +415,25 @@ opaque _hex [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def FatalLevel [GooseExts] [GoGlobalContext] : val :=
   #(W8 5)
 
-opaque _minLevel [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def _minLevel [GooseExts] [GoGlobalContext] : val :=
+  #(W8 (-1))
 
-opaque _maxLevel [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def _maxLevel [GooseExts] [GoGlobalContext] : val :=
+  #(W8 5)
 
 opaque InvalidLevel [GooseExts] [GoGlobalContext] : val
 
-opaque _numLevels [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def _numLevels [GooseExts] [GoGlobalContext] : val :=
+  #(W8 7)
 
-opaque _countersPerLevel [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def _countersPerLevel [GooseExts] [GoGlobalContext] : val :=
+  #(4096 : Int)
 
-opaque LogDropped [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def LogDropped [GooseExts] [GoGlobalContext] : val :=
+  #(W32 1)
 
-opaque LogSampled [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def LogSampled [GooseExts] [GoGlobalContext] : val :=
+  #(W32 2)
 
 noncomputable def DefaultClock [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.uber.org/zap/zapcore.DefaultClock"
@@ -726,6 +730,75 @@ noncomputable def nopCore.Sync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
+/-- NewCore creates a Core that writes logs to a WriteSyncer.
+
+    go: core.go:58:6 -/
+noncomputable def NewCore.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "enc"
+  (Lam "ws"
+  (Lam "enab"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Core.ty))) (App (Val (GoInstruction (GoZeroVal Core.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "enab" (App (Val (GoInstruction (GoAlloc LevelEnabler.ty))) (Var "enab"))
+  (Let "ws" (App (Val (GoInstruction (GoAlloc WriteSyncer.ty))) (Var "ws"))
+  (Let "enc" (App (Val (GoInstruction (GoAlloc Encoder.ty))) (Var "enc"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType ioCore.ty) Core.ty))) (App (Val (GoInstruction (GoAlloc ioCore.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad LevelEnabler.ty))) (Var "enab"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "enc"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "ws"))
+  (App (Val (GoInstruction (CompositeLiteral ioCore.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"LevelEnabler")) (ElementExpression LevelEnabler.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"enc")) (ElementExpression Encoder.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"out")) (ElementExpression WriteSyncer.ty (Var "$v2")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Core.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad Core.ty))) (Var "$res0")))))))
+
+/-- go: core.go:87:18 -/
+noncomputable def ioCore.Check.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "ent"
+  (Lam "ce"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckedEntry.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType CheckedEntry.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ioCore.ty)))) (Var "c"))
+  (Let "ce" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (Let "ent" (App (Val (GoInstruction (GoAlloc Entry.ty))) (Var "ent"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType CheckedEntry.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad Level.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Level"))) (Var "ent")))
+  (App (App (Val (GoInstruction (MethodResolve LevelEnabler.ty go!"Enabled"))) (App (Val (GoInstruction (GoLoad LevelEnabler.ty))) (App (Val (GoInstruction (StructFieldRef ioCore.ty go!"LevelEnabler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ioCore.ty)))) (Var "c"))))) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Entry.ty))) (Var "ent"))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType ioCore.ty) Core.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ioCore.ty)))) (Var "c")))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType CheckedEntry.ty) go!"AddCore"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType CheckedEntry.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "$res0")))))))
+
+/-- go: core.go:112:18 -/
+noncomputable def ioCore.Sync.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ioCore.ty)))) (Var "c"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve WriteSyncer.ty go!"Sync"))) (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (App (Val (GoInstruction (StructFieldRef ioCore.ty go!"out"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ioCore.ty)))) (Var "c"))))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- go: entry.go:42:6 -/
 noncomputable def getCheckedEntry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -981,6 +1054,46 @@ noncomputable def CheckedEntry.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
+/-- AddCore adds a Core that has agreed to log this CheckedEntry. It's intended to be
+    used by Core.Check implementations, and is safe to call on nil CheckedEntry
+    references.
+
+    go: entry.go:298:25 -/
+noncomputable def CheckedEntry.AddCore.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ce"
+  (Lam "ent"
+  (Lam "core"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckedEntry.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType CheckedEntry.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ce" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (Let "core" (App (Val (GoInstruction (GoAlloc Core.ty))) (Var "core"))
+  (Let "ent" (App (Val (GoInstruction (GoAlloc Entry.ty))) (Var "ent"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Core.ty)))) (App (Val (GoInstruction (StructFieldRef CheckedEntry.ty go!"cores"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad Core.ty))) (Var "core"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType Core.ty)))) (LiteralValue [(KeyedElement none (ElementExpression Core.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType Core.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType CheckedEntry.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Core.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef CheckedEntry.ty go!"cores"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType CheckedEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType CheckedEntry.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve getCheckedEntry []))) (Val #())) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Entry.ty))) (Var "ent"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Entry.ty))) (Pair (App (Val (GoInstruction (StructFieldRef CheckedEntry.ty go!"Entry"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType CheckedEntry.ty)))) (Pair (Var "ce") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "$res0")))))))
+
 /-- After sets this CheckEntry's CheckWriteHook, which will be called after this
     log entry has been written. It's safe to call this on nil CheckedEntry
     references.
@@ -1017,6 +1130,72 @@ noncomputable def CheckedEntry.After.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "$res0")))))))
+
+/-- NewJSONEncoder creates a fast, low-allocation JSON encoder. The encoder
+    appropriately escapes all field keys and values.
+
+    Note that the encoder doesn't deduplicate keys, so it's possible to produce
+    a message like
+
+    	{"foo":"bar","foo":"baz"}
+
+    This is permitted by the JSON specification, but not encouraged. Many
+    libraries will ignore duplicate key-value pairs (typically keeping the last
+    pair) when unmarshaling, but users should attempt to avoid adding duplicate
+    keys.
+
+    go: json_encoder.go:77:6 -/
+noncomputable def NewJSONEncoder.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cfg"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Encoder.ty))) (App (Val (GoInstruction (GoZeroVal Encoder.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc EncoderConfig.ty))) (Var "cfg"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType jsonEncoder.ty) Encoder.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad EncoderConfig.ty))) (Var "cfg"))
+  (Let "$a1" (Val #false)
+  (App (App (App (Val (GoInstruction (FuncResolve newJSONEncoder []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Encoder.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "$res0")))))
+
+/-- go: json_encoder.go:81:6 -/
+noncomputable def newJSONEncoder.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cfg"
+  (Lam "spaced"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType jsonEncoder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType jsonEncoder.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "spaced" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "spaced"))
+  (Let "cfg" (App (Val (GoInstruction (GoAlloc EncoderConfig.ty))) (Var "cfg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc jsonEncoder.ty))) (Let "$v0" (Var "cfg")
+  (Let "$v1" (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)]))))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_uber_org.zap.internal.bufferpool.Get))) (Val #()))) (Val #()))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.bool))) (Var "spaced"))
+  (App (Val (GoInstruction (CompositeLiteral jsonEncoder.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"EncoderConfig")) (ElementExpression (go.GoType.PointerType EncoderConfig.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"buf")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"spaced")) (ElementExpression go.bool (Var "$v2")))]))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType jsonEncoder.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [ReflectedEncoder.ty]))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [ReflectedEncoder.ty]))))) (App (Val (GoInstruction (StructFieldRef EncoderConfig.ty go!"NewReflectedEncoder"))) (Var "cfg"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [ReflectedEncoder.ty]))))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (FuncResolve defaultReflectedEncoder []))) (Val #()))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [ReflectedEncoder.ty]))))) (Pair (App (Val (GoInstruction (StructFieldRef EncoderConfig.ty go!"NewReflectedEncoder"))) (Var "cfg")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef EncoderConfig.ty go!"SkipLineEnding"))) (Var "cfg")))
+  (Let "$r0" (Val #(go!""))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef EncoderConfig.ty go!"LineEnding"))) (Var "cfg")) (Var "$r0")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef EncoderConfig.ty go!"LineEnding"))) (Var "cfg"))) (Val #(go!"")))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val DefaultLineEnding))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef EncoderConfig.ty go!"LineEnding"))) (Var "cfg")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType jsonEncoder.ty)))) (Var "$res0"))))))
 
 /-- String returns a lower-case ASCII representation of the log level.
 
@@ -1323,6 +1502,302 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_uber_org.zap.internal.color.Color.ty))) (Pair (Var "color") (Var "$value"))))))))))))
   (Val #())))
 
+/-- go: sampler.go:40:6 -/
+noncomputable def newCounters.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counters.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType counters.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc counters.ty))) (App (Val (GoInstruction (CompositeLiteral counters.ty))) (LiteralValue [])))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType counters.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counters.ty)))) (Var "$res0")))))
+
+/-- go: sampler.go:44:21 -/
+noncomputable def counters.get.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cs"
+  (Lam "lvl"
+  (Lam "key"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType counter.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "cs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counters.ty)))) (Var "cs"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
+  (Let "lvl" (App (Val (GoInstruction (GoAlloc Level.ty))) (Var "lvl"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub Level.ty))) (Pair (App (Val (GoInstruction (GoLoad Level.ty))) (Var "lvl")) (Val _minLevel)))
+  (Let "i" (App (Val (GoInstruction (GoAlloc Level.ty))) (App (Val (GoInstruction (GoZeroVal Level.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.uint32))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
+  (App (App (Val (GoInstruction (FuncResolve fnv32a []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.uint32))) (Val _countersPerLevel))))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.uint32))) (App (Val (GoInstruction (GoZeroVal go.uint32))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 4096 counter.ty)))) (Pair (App (Val (GoInstruction (IndexRef counters.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counters.ty)))) (Var "cs")) (App (Val (GoInstruction (Convert Level.ty go.int))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "i"))))) (App (Val (GoInstruction (Convert go.uint32 go.int))) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "j")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType counter.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "j") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (Var "i") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "$res0")))))))
+
+/-- fnv32a, adapted from "hash/fnv", but without a []byte(string) alloc
+
+    go: sampler.go:51:6 -/
+noncomputable def fnv32a.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint32))) (App (Val (GoInstruction (GoZeroVal go.uint32))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (Var "s"))
+  (let offset32 := #(2166136261 : Int);
+  (let prime32 := #(16777619 : Int);
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedInt go.uint32))) (Val offset32))
+  (Let "hash" (App (Val (GoInstruction (GoAlloc go.uint32))) (App (Val (GoInstruction (GoZeroVal go.uint32))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "hash"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "hash") (App (Val (GoInstruction (GoOp GoMul go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "hash")) (App (Val (GoInstruction (Convert go.untypedInt go.uint32))) (Val prime32)))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "hash") (App (Val (GoInstruction (GoOp GoXor go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "hash")) (App (Val (GoInstruction (Convert go.byte go.uint32))) (App (Val (GoInstruction (Index go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "hash") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.uint32))) (Var "$res0")))))
+
+/-- go: sampler.go:64:19 -/
+noncomputable def counter.IncCheckReset.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "t"
+  (Lam "tick"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (Var "c"))
+  (Let "tick" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "tick"))
+  (Let "t" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "t"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"UnixNano"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Val #()))
+  (Let "tn" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int64.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"resetAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))) (Val #()))
+  (Let "resetAfter" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "tn")) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Duration.ty go!"Nanoseconds"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "tick"))) (Val #()))))
+  (Let "newResetAfter" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 1))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "resetAfter"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "newResetAfter"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int64.ty) go!"CompareAndSwap"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"resetAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (Let "$a0" (Val #(W64 1))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Uint64.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"counter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "newResetAfter") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W64 1))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Uint64.ty) go!"Store"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"counter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "resetAfter")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "tn")))))
+  (Let "$r0" (Let "$a0" (Val #(W64 1))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Uint64.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"counter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "resetAfter") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "tn") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")))))))
+
+/-- nopSamplingHook is the default hook used by sampler.
+
+    go: sampler.go:107:6 -/
+noncomputable def nopSamplingHook.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
+/-- NewSamplerWithOptions creates a Core that samples incoming entries, which
+    caps the CPU and I/O load of logging while attempting to preserve a
+    representative subset of your logs.
+
+    Zap samples by logging the first N entries with a given level and message
+    each tick. If more Entries with the same level and message are seen during
+    the same interval, every Mth message is logged and the rest are dropped.
+
+    For example,
+
+    	core = NewSamplerWithOptions(core, time.Second, 10, 5)
+
+    This will log the first 10 log entries with the same level and message
+    in a one second interval as-is. Following that, it will allow through
+    every 5th log entry with the same level and message in that interval.
+
+    If thereafter is zero, the Core will drop all log entries after the first N
+    in that interval.
+
+    Sampler can be configured to report sampling decisions with the SamplerHook
+    option.
+
+    Keep in mind that Zap's sampling implementation is optimized for speed over
+    absolute precision; under load, each tick may be slightly over- or
+    under-sampled.
+
+    go: sampler.go:152:6 -/
+noncomputable def NewSamplerWithOptions.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "core"
+  (Lam "tick"
+  (Lam "first"
+  (Lam "thereafter"
+  (Lam "opts"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Core.ty))) (App (Val (GoInstruction (GoZeroVal Core.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType SamplerOption.ty)))) (Var "opts"))
+  (Let "thereafter" (App (Val (GoInstruction (GoAlloc go.int))) (Var "thereafter"))
+  (Let "first" (App (Val (GoInstruction (GoAlloc go.int))) (Var "first"))
+  (Let "tick" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "tick"))
+  (Let "core" (App (Val (GoInstruction (GoAlloc Core.ty))) (Var "core"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc sampler.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad Core.ty))) (Var "core"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "tick"))
+  (Let "$v2" (App (App (Val (GoInstruction (FuncResolve newCounters []))) (Val #())) (Val #()))
+  (Let "$v3" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "first")))
+  (Let "$v4" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "thereafter")))
+  (Let "$v5" (App (Val (GoInstruction (FuncResolve nopSamplingHook []))) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral sampler.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Core")) (ElementExpression Core.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"tick")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"counts")) (ElementExpression (go.GoType.PointerType counters.ty) (Var "$v2"))), (KeyedElement (some (KeyField go!"first")) (ElementExpression go.uint64 (Var "$v3"))), (KeyedElement (some (KeyField go!"thereafter")) (ElementExpression go.uint64 (Var "$v4"))), (KeyedElement (some (KeyField go!"hook")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [Entry.ty, SamplingDecision.ty] false [])) (Var "$v5")))])))))))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType sampler.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType sampler.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType sampler.ty) Core.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Core.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType SamplerOption.ty)))) (Var "opts"))
+  (Let "opt" (App (Val (GoInstruction (GoAlloc SamplerOption.ty))) (App (Val (GoInstruction (GoZeroVal SamplerOption.ty))) (Val #())))
+  (App (App (Val (slice.forRange SamplerOption.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s"))
+  (App (App (Val (GoInstruction (MethodResolve SamplerOption.ty go!"apply"))) (App (Val (GoInstruction (GoLoad SamplerOption.ty))) (Var "opt"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore SamplerOption.ty))) (Pair (Var "opt") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType sampler.ty)))) (Pair (Var "s") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad Core.ty))) (Var "$res0")))))))))
+
+/-- go: sampler.go:214:19 -/
+noncomputable def sampler.Check.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "ent"
+  (Lam "ce"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckedEntry.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType CheckedEntry.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType sampler.ty)))) (Var "s"))
+  (Let "ce" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (Let "ent" (App (Val (GoInstruction (GoAlloc Entry.ty))) (Var "ent"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Entry.ty))) (Var "ent"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (App (App (App (Val (GoInstruction (MethodResolve Core.ty go!"Check"))) (App (Val (GoInstruction (GoLoad Core.ty))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"Core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType CheckedEntry.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoGe Level.ty))) (Pair (App (Val (GoInstruction (GoLoad Level.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Level"))) (Var "ent"))) (Val _minLevel))) (App (Val (GoInstruction (GoOp GoLe Level.ty))) (Pair (App (Val (GoInstruction (GoLoad Level.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Level"))) (Var "ent"))) (Val _maxLevel))) (Val #false)))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Level.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Level"))) (Var "ent")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Message"))) (Var "ent")))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType counters.ty) go!"get"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counters.ty)))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"counts"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))
+  (Let "counter" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType counter.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Time"))) (Var "ent")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"tick"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType counter.ty) go!"IncCheckReset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "counter"))) (Var "$a0")) (Var "$a1"))))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Entry.ty))) (Var "ent"))
+  (Let "$a1" (Val LogSampled)
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [Entry.ty, SamplingDecision.ty] false []))))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"hook"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s")))) (Var "$a0")) (Var "$a1")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"first"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s")))))) (If (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"thereafter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s")))) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoRemainder go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"first"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s")))))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"thereafter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s")))))) (Val #(W64 0)))))) (Val #false)))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType CheckedEntry.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Entry.ty))) (Var "ent"))
+  (Let "$a1" (Val LogDropped)
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [Entry.ty, SamplingDecision.ty] false []))))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"hook"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s")))) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType counter.ty)))) (Pair (Var "counter") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Level.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Level"))) (Var "ent")))
+  (App (App (Val (GoInstruction (MethodResolve Core.ty go!"Enabled"))) (App (Val (GoInstruction (GoLoad Core.ty))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"Core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType sampler.ty)))) (Var "s"))))) (Var "$a0"))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "ce"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType CheckedEntry.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType CheckedEntry.ty)))) (Var "$res0")))))))
+
 /-- AddSync converts an io.Writer to a WriteSyncer. It attempts to be
     intelligent: if the concrete type of the io.Writer implements WriteSyncer,
     we'll use the existing Sync method. If it doesn't, we'll add a no-op Sync.
@@ -1355,13 +1830,166 @@ noncomputable def AddSync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "$res0")))))
 
+/-- Lock wraps a WriteSyncer in a mutex to make it safe for concurrent use. In
+    particular, *os.Files must be locked before use.
+
+    go: write_syncer.go:56:6 -/
+noncomputable def Lock.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ws"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal WriteSyncer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ws" (App (Val (GoInstruction (GoAlloc WriteSyncer.ty))) (Var "ws"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType lockedWriteSyncer.ty) WriteSyncer.ty))) (App (Val (GoInstruction (GoAlloc lockedWriteSyncer.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "ws"))
+  (App (Val (GoInstruction (CompositeLiteral lockedWriteSyncer.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"ws")) (ElementExpression WriteSyncer.ty (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType lockedWriteSyncer.ty)))) (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "ws")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "ws"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "$res0")))))
+
+/-- go: write_syncer.go:64:29 -/
+noncomputable def lockedWriteSyncer.Write.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "bs"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s"))
+  (Let "bs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "bs"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "bs"))
+  (App (App (Val (GoInstruction (MethodResolve WriteSyncer.ty go!"Write"))) (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (App (Val (GoInstruction (StructFieldRef lockedWriteSyncer.ty go!"ws"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef lockedWriteSyncer.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lockedWriteSyncer.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s")))) (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: write_syncer.go:71:29 -/
+noncomputable def lockedWriteSyncer.Sync.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve WriteSyncer.ty go!"Sync"))) (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (App (Val (GoInstruction (StructFieldRef lockedWriteSyncer.ty go!"ws"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s"))))) (Val #()))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef lockedWriteSyncer.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lockedWriteSyncer.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lockedWriteSyncer.ty)))) (Var "s")))) (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- go: write_syncer.go:82:24 -/
+noncomputable def writerWrapper.Sync.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "w"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "w" (App (Val (GoInstruction (GoAlloc writerWrapper.ty))) (Var "w"))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- NewMultiWriteSyncer creates a WriteSyncer that duplicates its writes
+    and sync calls, much like io.MultiWriter.
+
+    go: write_syncer.go:90:6 -/
+noncomputable def NewMultiWriteSyncer.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ws"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc WriteSyncer.ty))) (App (Val (GoInstruction (GoZeroVal WriteSyncer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ws" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType WriteSyncer.ty)))) (Var "ws"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert multiWriteSyncer.ty WriteSyncer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType WriteSyncer.ty)))) (Var "ws")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType WriteSyncer.ty)))) (Var "ws"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType WriteSyncer.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType WriteSyncer.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType WriteSyncer.ty)))) (Var "ws")) (Val #(W64 0)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore WriteSyncer.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "$res0")))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap.zapcore where
-  pkgImportedPkgs := [pkg_id.sync, pkg_id.time, pkg_id.go_uber_org.multierr, pkg_id.fmt, pkg_id.go_uber_org.zap.internal.pool, pkg_id.io, pkg_id.runtime, pkg_id.go_uber_org.zap.internal.exit, pkg_id.bytes, pkg_id.errors, pkg_id.go_uber_org.zap.internal.color]
+  pkgImportedPkgs := [pkg_id.sync, pkg_id.time, pkg_id.go_uber_org.multierr, pkg_id.fmt, pkg_id.go_uber_org.zap.buffer, pkg_id.go_uber_org.zap.internal.bufferpool, pkg_id.go_uber_org.zap.internal.pool, pkg_id.io, pkg_id.runtime, pkg_id.go_uber_org.zap.internal.exit, pkg_id.bytes, pkg_id.errors, pkg_id.go_uber_org.zap.internal.color, pkg_id.sync.atomic]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_uber_org.zap.zapcore)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1509,6 +2137,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_uber_org.zap.buffer.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_uber_org.zap.internal.bufferpool.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.internal.pool.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.io.initialize') (Val #()))))))
@@ -1522,6 +2154,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.internal.color.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc DefaultClock systemClock.ty)) (Val #()))))))
   (App (Val doExecute)
@@ -1638,8 +2272,8 @@ class consoleEncoder.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   underlying : go.UnderlyingDirectedEq consoleEncoder.ty consoleEncoder.underlying
   get_jsonEncoder : ∀ (x : consoleEncoder), go.IsGoStepPureDetTagged under (StructFieldGet consoleEncoder.underlying go!"jsonEncoder") #x (Val #(x.jsonEncoder'))
   set_jsonEncoder : ∀ (x : consoleEncoder) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet consoleEncoder.underlying go!"jsonEncoder") (PairV #x #y) (Val #(({ x with jsonEncoder' := y } : consoleEncoder)))
-  method_set : go.MethodSetIs consoleEncoder.ty [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"AppendArray", (some (go.signature.Signature [ArrayMarshaler.ty] false [go.error]))), (go!"AppendBool", (some (go.signature.Signature [go.bool] false []))), (go!"AppendByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"AppendComplex128", (some (go.signature.Signature [go.complex128] false []))), (go!"AppendComplex64", (some (go.signature.Signature [go.complex64] false []))), (go!"AppendDuration", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"AppendFloat32", (some (go.signature.Signature [go.float32] false []))), (go!"AppendFloat64", (some (go.signature.Signature [go.float64] false []))), (go!"AppendInt", (some (go.signature.Signature [go.int] false []))), (go!"AppendInt16", (some (go.signature.Signature [go.int16] false []))), (go!"AppendInt32", (some (go.signature.Signature [go.int32] false []))), (go!"AppendInt64", (some (go.signature.Signature [go.int64] false []))), (go!"AppendInt8", (some (go.signature.Signature [go.int8] false []))), (go!"AppendObject", (some (go.signature.Signature [ObjectMarshaler.ty] false [go.error]))), (go!"AppendReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AppendString", (some (go.signature.Signature [go.string] false []))), (go!"AppendTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"AppendTimeLayout", (some (go.signature.Signature [_root_.Perennial.time.Time.ty, go.string] false []))), (go!"AppendUint", (some (go.signature.Signature [go.uint] false []))), (go!"AppendUint16", (some (go.signature.Signature [go.uint16] false []))), (go!"AppendUint32", (some (go.signature.Signature [go.uint32] false []))), (go!"AppendUint64", (some (go.signature.Signature [go.uint64] false []))), (go!"AppendUint8", (some (go.signature.Signature [go.uint8] false []))), (go!"AppendUintptr", (some (go.signature.Signature [go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" [])), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addElementSeparator", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.addKey", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addSeparatorIfNecessary", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" []))] false []))), (go!"go.uber.org/zap/zapcore.appendComplex", (some (go.signature.Signature [go.complex128, go.int] false []))), (go!"go.uber.org/zap/zapcore.appendFloat", (some (go.signature.Signature [go.float64, go.int] false []))), (go!"go.uber.org/zap/zapcore.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType jsonEncoder.ty)]))), (go!"go.uber.org/zap/zapcore.closeOpenNamespaces", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.encodeReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.uber.org/zap/zapcore.resetReflectBuf", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.safeAddByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"go.uber.org/zap/zapcore.safeAddString", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.truncate", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.writeContext", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" [])), (go.GoType.SliceType Field.ty)] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType consoleEncoder.ty) [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"AppendArray", (some (go.signature.Signature [ArrayMarshaler.ty] false [go.error]))), (go!"AppendBool", (some (go.signature.Signature [go.bool] false []))), (go!"AppendByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"AppendComplex128", (some (go.signature.Signature [go.complex128] false []))), (go!"AppendComplex64", (some (go.signature.Signature [go.complex64] false []))), (go!"AppendDuration", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"AppendFloat32", (some (go.signature.Signature [go.float32] false []))), (go!"AppendFloat64", (some (go.signature.Signature [go.float64] false []))), (go!"AppendInt", (some (go.signature.Signature [go.int] false []))), (go!"AppendInt16", (some (go.signature.Signature [go.int16] false []))), (go!"AppendInt32", (some (go.signature.Signature [go.int32] false []))), (go!"AppendInt64", (some (go.signature.Signature [go.int64] false []))), (go!"AppendInt8", (some (go.signature.Signature [go.int8] false []))), (go!"AppendObject", (some (go.signature.Signature [ObjectMarshaler.ty] false [go.error]))), (go!"AppendReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AppendString", (some (go.signature.Signature [go.string] false []))), (go!"AppendTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"AppendTimeLayout", (some (go.signature.Signature [_root_.Perennial.time.Time.ty, go.string] false []))), (go!"AppendUint", (some (go.signature.Signature [go.uint] false []))), (go!"AppendUint16", (some (go.signature.Signature [go.uint16] false []))), (go!"AppendUint32", (some (go.signature.Signature [go.uint32] false []))), (go!"AppendUint64", (some (go.signature.Signature [go.uint64] false []))), (go!"AppendUint8", (some (go.signature.Signature [go.uint8] false []))), (go!"AppendUintptr", (some (go.signature.Signature [go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" [])), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addElementSeparator", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.addKey", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addSeparatorIfNecessary", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" []))] false []))), (go!"go.uber.org/zap/zapcore.appendComplex", (some (go.signature.Signature [go.complex128, go.int] false []))), (go!"go.uber.org/zap/zapcore.appendFloat", (some (go.signature.Signature [go.float64, go.int] false []))), (go!"go.uber.org/zap/zapcore.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType jsonEncoder.ty)]))), (go!"go.uber.org/zap/zapcore.closeOpenNamespaces", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.encodeReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.uber.org/zap/zapcore.resetReflectBuf", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.safeAddByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"go.uber.org/zap/zapcore.safeAddString", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.truncate", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.writeContext", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" [])), (go.GoType.SliceType Field.ty)] false [])))]
+  method_set : go.MethodSetIs consoleEncoder.ty [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"AppendArray", (some (go.signature.Signature [ArrayMarshaler.ty] false [go.error]))), (go!"AppendBool", (some (go.signature.Signature [go.bool] false []))), (go!"AppendByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"AppendComplex128", (some (go.signature.Signature [go.complex128] false []))), (go!"AppendComplex64", (some (go.signature.Signature [go.complex64] false []))), (go!"AppendDuration", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"AppendFloat32", (some (go.signature.Signature [go.float32] false []))), (go!"AppendFloat64", (some (go.signature.Signature [go.float64] false []))), (go!"AppendInt", (some (go.signature.Signature [go.int] false []))), (go!"AppendInt16", (some (go.signature.Signature [go.int16] false []))), (go!"AppendInt32", (some (go.signature.Signature [go.int32] false []))), (go!"AppendInt64", (some (go.signature.Signature [go.int64] false []))), (go!"AppendInt8", (some (go.signature.Signature [go.int8] false []))), (go!"AppendObject", (some (go.signature.Signature [ObjectMarshaler.ty] false [go.error]))), (go!"AppendReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AppendString", (some (go.signature.Signature [go.string] false []))), (go!"AppendTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"AppendTimeLayout", (some (go.signature.Signature [_root_.Perennial.time.Time.ty, go.string] false []))), (go!"AppendUint", (some (go.signature.Signature [go.uint] false []))), (go!"AppendUint16", (some (go.signature.Signature [go.uint16] false []))), (go!"AppendUint32", (some (go.signature.Signature [go.uint32] false []))), (go!"AppendUint64", (some (go.signature.Signature [go.uint64] false []))), (go!"AppendUint8", (some (go.signature.Signature [go.uint8] false []))), (go!"AppendUintptr", (some (go.signature.Signature [go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addElementSeparator", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.addKey", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addSeparatorIfNecessary", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)] false []))), (go!"go.uber.org/zap/zapcore.appendComplex", (some (go.signature.Signature [go.complex128, go.int] false []))), (go!"go.uber.org/zap/zapcore.appendFloat", (some (go.signature.Signature [go.float64, go.int] false []))), (go!"go.uber.org/zap/zapcore.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType jsonEncoder.ty)]))), (go!"go.uber.org/zap/zapcore.closeOpenNamespaces", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.encodeReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.uber.org/zap/zapcore.resetReflectBuf", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.safeAddByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"go.uber.org/zap/zapcore.safeAddString", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.truncate", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.writeContext", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty), (go.GoType.SliceType Field.ty)] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType consoleEncoder.ty) [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"AppendArray", (some (go.signature.Signature [ArrayMarshaler.ty] false [go.error]))), (go!"AppendBool", (some (go.signature.Signature [go.bool] false []))), (go!"AppendByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"AppendComplex128", (some (go.signature.Signature [go.complex128] false []))), (go!"AppendComplex64", (some (go.signature.Signature [go.complex64] false []))), (go!"AppendDuration", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"AppendFloat32", (some (go.signature.Signature [go.float32] false []))), (go!"AppendFloat64", (some (go.signature.Signature [go.float64] false []))), (go!"AppendInt", (some (go.signature.Signature [go.int] false []))), (go!"AppendInt16", (some (go.signature.Signature [go.int16] false []))), (go!"AppendInt32", (some (go.signature.Signature [go.int32] false []))), (go!"AppendInt64", (some (go.signature.Signature [go.int64] false []))), (go!"AppendInt8", (some (go.signature.Signature [go.int8] false []))), (go!"AppendObject", (some (go.signature.Signature [ObjectMarshaler.ty] false [go.error]))), (go!"AppendReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AppendString", (some (go.signature.Signature [go.string] false []))), (go!"AppendTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"AppendTimeLayout", (some (go.signature.Signature [_root_.Perennial.time.Time.ty, go.string] false []))), (go!"AppendUint", (some (go.signature.Signature [go.uint] false []))), (go!"AppendUint16", (some (go.signature.Signature [go.uint16] false []))), (go!"AppendUint32", (some (go.signature.Signature [go.uint32] false []))), (go!"AppendUint64", (some (go.signature.Signature [go.uint64] false []))), (go!"AppendUint8", (some (go.signature.Signature [go.uint8] false []))), (go!"AppendUintptr", (some (go.signature.Signature [go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addElementSeparator", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.addKey", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addSeparatorIfNecessary", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)] false []))), (go!"go.uber.org/zap/zapcore.appendComplex", (some (go.signature.Signature [go.complex128, go.int] false []))), (go!"go.uber.org/zap/zapcore.appendFloat", (some (go.signature.Signature [go.float64, go.int] false []))), (go!"go.uber.org/zap/zapcore.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType jsonEncoder.ty)]))), (go!"go.uber.org/zap/zapcore.closeOpenNamespaces", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.encodeReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.uber.org/zap/zapcore.resetReflectBuf", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.safeAddByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"go.uber.org/zap/zapcore.safeAddString", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.truncate", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.writeContext", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty), (go.GoType.SliceType Field.ty)] false [])))]
 
 attribute [instance] consoleEncoder.TypeAssumptions.type_repr
   consoleEncoder.TypeAssumptions.underlying
@@ -1731,22 +2365,17 @@ attribute [instance] LevelEnabler.TypeAssumptions.underlying
   LevelEnabler.TypeAssumptions.method_set
   LevelEnabler.TypeAssumptions.ptr_method_set
 
-opaque Encoder.nonempty_type : NonemptyType.{0}
-def Encoder : Type := Encoder.nonempty_type.type
-instance Encoder.nonempty : Nonempty Encoder := Encoder.nonempty_type.property
-opaque Encoder.zero_val : ZeroVal Encoder := ⟨Classical.ofNonempty⟩
-attribute [instance] Encoder.zero_val
+abbrev Encoder [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def Encoder.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"AddArray" (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"AddBinary" (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false [])), (go.InterfaceElem.MethodElem go!"AddBool" (go.signature.Signature [go.string, go.bool] false [])), (go.InterfaceElem.MethodElem go!"AddByteString" (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false [])), (go.InterfaceElem.MethodElem go!"AddComplex128" (go.signature.Signature [go.string, go.complex128] false [])), (go.InterfaceElem.MethodElem go!"AddComplex64" (go.signature.Signature [go.string, go.complex64] false [])), (go.InterfaceElem.MethodElem go!"AddDuration" (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false [])), (go.InterfaceElem.MethodElem go!"AddFloat32" (go.signature.Signature [go.string, go.float32] false [])), (go.InterfaceElem.MethodElem go!"AddFloat64" (go.signature.Signature [go.string, go.float64] false [])), (go.InterfaceElem.MethodElem go!"AddInt" (go.signature.Signature [go.string, go.int] false [])), (go.InterfaceElem.MethodElem go!"AddInt16" (go.signature.Signature [go.string, go.int16] false [])), (go.InterfaceElem.MethodElem go!"AddInt32" (go.signature.Signature [go.string, go.int32] false [])), (go.InterfaceElem.MethodElem go!"AddInt64" (go.signature.Signature [go.string, go.int64] false [])), (go.InterfaceElem.MethodElem go!"AddInt8" (go.signature.Signature [go.string, go.int8] false [])), (go.InterfaceElem.MethodElem go!"AddObject" (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"AddReflected" (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error])), (go.InterfaceElem.MethodElem go!"AddString" (go.signature.Signature [go.string, go.string] false [])), (go.InterfaceElem.MethodElem go!"AddTime" (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false [])), (go.InterfaceElem.MethodElem go!"AddUint" (go.signature.Signature [go.string, go.uint] false [])), (go.InterfaceElem.MethodElem go!"AddUint16" (go.signature.Signature [go.string, go.uint16] false [])), (go.InterfaceElem.MethodElem go!"AddUint32" (go.signature.Signature [go.string, go.uint32] false [])), (go.InterfaceElem.MethodElem go!"AddUint64" (go.signature.Signature [go.string, go.uint64] false [])), (go.InterfaceElem.MethodElem go!"AddUint8" (go.signature.Signature [go.string, go.uint8] false [])), (go.InterfaceElem.MethodElem go!"AddUintptr" (go.signature.Signature [go.string, go.uintptr] false [])), (go.InterfaceElem.MethodElem go!"Clone" (go.signature.Signature [] false [Encoder.ty])), (go.InterfaceElem.MethodElem go!"EncodeEntry" (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty), go.error])), (go.InterfaceElem.MethodElem go!"OpenNamespace" (go.signature.Signature [go.string] false []))])
 
 class Encoder.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying Encoder.underlying Encoder
   underlying : go.UnderlyingDirectedEq Encoder.ty Encoder.underlying
-  isUnderlying : go.IsUnderlying Encoder.underlying Encoder.underlying
-  method_set : go.MethodSetIs Encoder.ty [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" [])), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false [])))]
+  method_set : go.MethodSetIs Encoder.ty [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Encoder.ty) []
 
-attribute [instance] Encoder.TypeAssumptions.type_repr
-  Encoder.TypeAssumptions.underlying
-  Encoder.TypeAssumptions.isUnderlying
+attribute [instance] Encoder.TypeAssumptions.underlying
   Encoder.TypeAssumptions.method_set
   Encoder.TypeAssumptions.ptr_method_set
 
@@ -1799,6 +2428,12 @@ class ioCore.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_out : ∀ (x : ioCore) (y : WriteSyncer), go.IsGoStepPureDetTagged under (StructFieldSet ioCore.underlying go!"out") (PairV #x #y) (Val #(({ x with out' := y } : ioCore)))
   method_set : go.MethodSetIs ioCore.ty [(go!"Enabled", (some (go.signature.Signature [Level.ty] false [go.bool])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ioCore.ty) [(go!"Check", (some (go.signature.Signature [Entry.ty, (go.GoType.PointerType CheckedEntry.ty)] false [(go.GoType.PointerType CheckedEntry.ty)]))), (go!"Enabled", (some (go.signature.Signature [Level.ty] false [go.bool]))), (go!"Level", (some (go.signature.Signature [] false [Level.ty]))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"With", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] false [Core.ty]))), (go!"Write", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [go.error]))), (go!"go.uber.org/zap/zapcore.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType ioCore.ty)])))]
+  Enabled_unfold : MethodUnfold ioCore.ty go!"Enabled" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve LevelEnabler.ty go!"Enabled"))) (App (Val (GoInstruction (StructFieldGet ioCore.ty go!"LevelEnabler"))) (Var "$r"))))
+  ptr_Check_unfold : MethodUnfold (go.GoType.PointerType ioCore.ty) go!"Check" ioCore.Check.impl
+  ptr_Enabled_unfold : MethodUnfold (go.GoType.PointerType ioCore.ty) go!"Enabled" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve LevelEnabler.ty go!"Enabled"))) (App (Val (GoInstruction (GoLoad LevelEnabler.ty))) (App (Val (GoInstruction (StructFieldRef ioCore.ty go!"LevelEnabler"))) (Var "$r")))))
+  ptr_Sync_unfold : MethodUnfold (go.GoType.PointerType ioCore.ty) go!"Sync" ioCore.Sync.impl
 
 attribute [instance] ioCore.TypeAssumptions.type_repr
   ioCore.TypeAssumptions.underlying
@@ -1810,6 +2445,10 @@ attribute [instance] ioCore.TypeAssumptions.type_repr
   ioCore.TypeAssumptions.set_out
   ioCore.TypeAssumptions.method_set
   ioCore.TypeAssumptions.ptr_method_set
+  ioCore.TypeAssumptions.Enabled_unfold
+  ioCore.TypeAssumptions.ptr_Check_unfold
+  ioCore.TypeAssumptions.ptr_Enabled_unfold
+  ioCore.TypeAssumptions.ptr_Sync_unfold
 
 abbrev LevelEncoder [GooseExts] : Type := GoFunc
 
@@ -2301,6 +2940,7 @@ class CheckedEntry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_before : ∀ (x : CheckedEntry) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet CheckedEntry.underlying go!"before") (PairV #x #y) (Val #(({ x with before' := y } : CheckedEntry)))
   method_set : go.MethodSetIs CheckedEntry.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType CheckedEntry.ty) [(go!"AddCore", (some (go.signature.Signature [Entry.ty, Core.ty] false [(go.GoType.PointerType CheckedEntry.ty)]))), (go!"After", (some (go.signature.Signature [Entry.ty, CheckWriteHook.ty] false [(go.GoType.PointerType CheckedEntry.ty)]))), (go!"Before", (some (go.signature.Signature [Entry.ty, CheckPreWriteHook.ty] false [(go.GoType.PointerType CheckedEntry.ty)]))), (go!"Should", (some (go.signature.Signature [Entry.ty, CheckWriteAction.ty] false [(go.GoType.PointerType CheckedEntry.ty)]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true []))), (go!"go.uber.org/zap/zapcore.reset", (some (go.signature.Signature [] false [])))]
+  ptr_AddCore_unfold : MethodUnfold (go.GoType.PointerType CheckedEntry.ty) go!"AddCore" CheckedEntry.AddCore.impl
   ptr_After_unfold : MethodUnfold (go.GoType.PointerType CheckedEntry.ty) go!"After" CheckedEntry.After.impl
   ptr_Write_unfold : MethodUnfold (go.GoType.PointerType CheckedEntry.ty) go!"Write" CheckedEntry.Write.impl
   ptr_reset_unfold : MethodUnfold (go.GoType.PointerType CheckedEntry.ty) go!"reset" CheckedEntry.reset.impl
@@ -2321,6 +2961,7 @@ attribute [instance] CheckedEntry.TypeAssumptions.type_repr
   CheckedEntry.TypeAssumptions.set_before
   CheckedEntry.TypeAssumptions.method_set
   CheckedEntry.TypeAssumptions.ptr_method_set
+  CheckedEntry.TypeAssumptions.ptr_AddCore_unfold
   CheckedEntry.TypeAssumptions.ptr_After_unfold
   CheckedEntry.TypeAssumptions.ptr_Write_unfold
   CheckedEntry.TypeAssumptions.ptr_reset_unfold
@@ -2543,22 +3184,82 @@ attribute [instance] levelFilterCore.TypeAssumptions.type_repr
   levelFilterCore.TypeAssumptions.method_set
   levelFilterCore.TypeAssumptions.ptr_method_set
 
-opaque jsonEncoder.nonempty_type : NonemptyType.{0}
-def jsonEncoder : Type := jsonEncoder.nonempty_type.type
-instance jsonEncoder.nonempty : Nonempty jsonEncoder := jsonEncoder.nonempty_type.property
-opaque jsonEncoder.zero_val : ZeroVal jsonEncoder := ⟨Classical.ofNonempty⟩
-attribute [instance] jsonEncoder.zero_val
+abbrev ReflectedEncoder [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def ReflectedEncoder.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Encode" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))])
+
+class ReflectedEncoder.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq ReflectedEncoder.ty ReflectedEncoder.underlying
+  method_set : go.MethodSetIs ReflectedEncoder.ty [(go!"Encode", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ReflectedEncoder.ty) []
+
+attribute [instance] ReflectedEncoder.TypeAssumptions.underlying
+  ReflectedEncoder.TypeAssumptions.method_set
+  ReflectedEncoder.TypeAssumptions.ptr_method_set
+
+structure jsonEncoder [GooseExts] where
+  mk ::
+  EncoderConfig' : Loc
+  buf' : Loc
+  spaced' : Bool
+  openNamespaces' : w64
+  reflectBuf' : Loc
+  reflectEnc' : ReflectedEncoder
+
+noncomputable instance jsonEncoder.zero_val [GooseExts] : ZeroVal jsonEncoder :=
+  ⟨jsonEncoder.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def jsonEncoder.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"EncoderConfig" (go.GoType.PointerType EncoderConfig.ty)),
+(go.field_decl.FieldDecl go!"buf" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)),
+(go.field_decl.FieldDecl go!"spaced" go.bool),
+(go.field_decl.FieldDecl go!"openNamespaces" go.int),
+(go.field_decl.FieldDecl go!"reflectBuf" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)),
+(go.field_decl.FieldDecl go!"reflectEnc" ReflectedEncoder.ty)]
+
+@[irreducible] noncomputable def jsonEncoder.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  jsonEncoder.fieldsUnsealed
+
+noncomputable instance equals_unfold_jsonEncoder [GooseExts] [GoGlobalContext] :
+    EqualsUnfold jsonEncoder.fields jsonEncoder.fieldsUnsealed :=
+  ⟨by unfold jsonEncoder.fields; rfl⟩
+
+@[reducible] noncomputable def jsonEncoder.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType jsonEncoder.fields)
 
 class jsonEncoder.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying jsonEncoder.underlying jsonEncoder
   underlying : go.UnderlyingDirectedEq jsonEncoder.ty jsonEncoder.underlying
-  isUnderlying : go.IsUnderlying jsonEncoder.underlying jsonEncoder.underlying
+  get_EncoderConfig : ∀ (x : jsonEncoder), go.IsGoStepPureDetTagged under (StructFieldGet jsonEncoder.underlying go!"EncoderConfig") #x (Val #(x.EncoderConfig'))
+  set_EncoderConfig : ∀ (x : jsonEncoder) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet jsonEncoder.underlying go!"EncoderConfig") (PairV #x #y) (Val #(({ x with EncoderConfig' := y } : jsonEncoder)))
+  get_buf : ∀ (x : jsonEncoder), go.IsGoStepPureDetTagged under (StructFieldGet jsonEncoder.underlying go!"buf") #x (Val #(x.buf'))
+  set_buf : ∀ (x : jsonEncoder) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet jsonEncoder.underlying go!"buf") (PairV #x #y) (Val #(({ x with buf' := y } : jsonEncoder)))
+  get_spaced : ∀ (x : jsonEncoder), go.IsGoStepPureDetTagged under (StructFieldGet jsonEncoder.underlying go!"spaced") #x (Val #(x.spaced'))
+  set_spaced : ∀ (x : jsonEncoder) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet jsonEncoder.underlying go!"spaced") (PairV #x #y) (Val #(({ x with spaced' := y } : jsonEncoder)))
+  get_openNamespaces : ∀ (x : jsonEncoder), go.IsGoStepPureDetTagged under (StructFieldGet jsonEncoder.underlying go!"openNamespaces") #x (Val #(x.openNamespaces'))
+  set_openNamespaces : ∀ (x : jsonEncoder) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet jsonEncoder.underlying go!"openNamespaces") (PairV #x #y) (Val #(({ x with openNamespaces' := y } : jsonEncoder)))
+  get_reflectBuf : ∀ (x : jsonEncoder), go.IsGoStepPureDetTagged under (StructFieldGet jsonEncoder.underlying go!"reflectBuf") #x (Val #(x.reflectBuf'))
+  set_reflectBuf : ∀ (x : jsonEncoder) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet jsonEncoder.underlying go!"reflectBuf") (PairV #x #y) (Val #(({ x with reflectBuf' := y } : jsonEncoder)))
+  get_reflectEnc : ∀ (x : jsonEncoder), go.IsGoStepPureDetTagged under (StructFieldGet jsonEncoder.underlying go!"reflectEnc") #x (Val #(x.reflectEnc'))
+  set_reflectEnc : ∀ (x : jsonEncoder) (y : ReflectedEncoder), go.IsGoStepPureDetTagged under (StructFieldSet jsonEncoder.underlying go!"reflectEnc") (PairV #x #y) (Val #(({ x with reflectEnc' := y } : jsonEncoder)))
   method_set : go.MethodSetIs jsonEncoder.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType jsonEncoder.ty) [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"AppendArray", (some (go.signature.Signature [ArrayMarshaler.ty] false [go.error]))), (go!"AppendBool", (some (go.signature.Signature [go.bool] false []))), (go!"AppendByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"AppendComplex128", (some (go.signature.Signature [go.complex128] false []))), (go!"AppendComplex64", (some (go.signature.Signature [go.complex64] false []))), (go!"AppendDuration", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"AppendFloat32", (some (go.signature.Signature [go.float32] false []))), (go!"AppendFloat64", (some (go.signature.Signature [go.float64] false []))), (go!"AppendInt", (some (go.signature.Signature [go.int] false []))), (go!"AppendInt16", (some (go.signature.Signature [go.int16] false []))), (go!"AppendInt32", (some (go.signature.Signature [go.int32] false []))), (go!"AppendInt64", (some (go.signature.Signature [go.int64] false []))), (go!"AppendInt8", (some (go.signature.Signature [go.int8] false []))), (go!"AppendObject", (some (go.signature.Signature [ObjectMarshaler.ty] false [go.error]))), (go!"AppendReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AppendString", (some (go.signature.Signature [go.string] false []))), (go!"AppendTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"AppendTimeLayout", (some (go.signature.Signature [_root_.Perennial.time.Time.ty, go.string] false []))), (go!"AppendUint", (some (go.signature.Signature [go.uint] false []))), (go!"AppendUint16", (some (go.signature.Signature [go.uint16] false []))), (go!"AppendUint32", (some (go.signature.Signature [go.uint32] false []))), (go!"AppendUint64", (some (go.signature.Signature [go.uint64] false []))), (go!"AppendUint8", (some (go.signature.Signature [go.uint8] false []))), (go!"AppendUintptr", (some (go.signature.Signature [go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType (go.GoType.Named go!"go.uber.org/zap/buffer.Buffer" [])), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addElementSeparator", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.addKey", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.appendComplex", (some (go.signature.Signature [go.complex128, go.int] false []))), (go!"go.uber.org/zap/zapcore.appendFloat", (some (go.signature.Signature [go.float64, go.int] false []))), (go!"go.uber.org/zap/zapcore.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType jsonEncoder.ty)]))), (go!"go.uber.org/zap/zapcore.closeOpenNamespaces", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.encodeReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.uber.org/zap/zapcore.resetReflectBuf", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.safeAddByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"go.uber.org/zap/zapcore.safeAddString", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.truncate", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType jsonEncoder.ty) [(go!"AddArray", (some (go.signature.Signature [go.string, ArrayMarshaler.ty] false [go.error]))), (go!"AddBinary", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddBool", (some (go.signature.Signature [go.string, go.bool] false []))), (go!"AddByteString", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.byte)] false []))), (go!"AddComplex128", (some (go.signature.Signature [go.string, go.complex128] false []))), (go!"AddComplex64", (some (go.signature.Signature [go.string, go.complex64] false []))), (go!"AddDuration", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty] false []))), (go!"AddFloat32", (some (go.signature.Signature [go.string, go.float32] false []))), (go!"AddFloat64", (some (go.signature.Signature [go.string, go.float64] false []))), (go!"AddInt", (some (go.signature.Signature [go.string, go.int] false []))), (go!"AddInt16", (some (go.signature.Signature [go.string, go.int16] false []))), (go!"AddInt32", (some (go.signature.Signature [go.string, go.int32] false []))), (go!"AddInt64", (some (go.signature.Signature [go.string, go.int64] false []))), (go!"AddInt8", (some (go.signature.Signature [go.string, go.int8] false []))), (go!"AddObject", (some (go.signature.Signature [go.string, ObjectMarshaler.ty] false [go.error]))), (go!"AddReflected", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [go.error]))), (go!"AddString", (some (go.signature.Signature [go.string, go.string] false []))), (go!"AddTime", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"AddUint", (some (go.signature.Signature [go.string, go.uint] false []))), (go!"AddUint16", (some (go.signature.Signature [go.string, go.uint16] false []))), (go!"AddUint32", (some (go.signature.Signature [go.string, go.uint32] false []))), (go!"AddUint64", (some (go.signature.Signature [go.string, go.uint64] false []))), (go!"AddUint8", (some (go.signature.Signature [go.string, go.uint8] false []))), (go!"AddUintptr", (some (go.signature.Signature [go.string, go.uintptr] false []))), (go!"AppendArray", (some (go.signature.Signature [ArrayMarshaler.ty] false [go.error]))), (go!"AppendBool", (some (go.signature.Signature [go.bool] false []))), (go!"AppendByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"AppendComplex128", (some (go.signature.Signature [go.complex128] false []))), (go!"AppendComplex64", (some (go.signature.Signature [go.complex64] false []))), (go!"AppendDuration", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"AppendFloat32", (some (go.signature.Signature [go.float32] false []))), (go!"AppendFloat64", (some (go.signature.Signature [go.float64] false []))), (go!"AppendInt", (some (go.signature.Signature [go.int] false []))), (go!"AppendInt16", (some (go.signature.Signature [go.int16] false []))), (go!"AppendInt32", (some (go.signature.Signature [go.int32] false []))), (go!"AppendInt64", (some (go.signature.Signature [go.int64] false []))), (go!"AppendInt8", (some (go.signature.Signature [go.int8] false []))), (go!"AppendObject", (some (go.signature.Signature [ObjectMarshaler.ty] false [go.error]))), (go!"AppendReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AppendString", (some (go.signature.Signature [go.string] false []))), (go!"AppendTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"AppendTimeLayout", (some (go.signature.Signature [_root_.Perennial.time.Time.ty, go.string] false []))), (go!"AppendUint", (some (go.signature.Signature [go.uint] false []))), (go!"AppendUint16", (some (go.signature.Signature [go.uint16] false []))), (go!"AppendUint32", (some (go.signature.Signature [go.uint32] false []))), (go!"AppendUint64", (some (go.signature.Signature [go.uint64] false []))), (go!"AppendUint8", (some (go.signature.Signature [go.uint8] false []))), (go!"AppendUintptr", (some (go.signature.Signature [go.uintptr] false []))), (go!"Clone", (some (go.signature.Signature [] false [Encoder.ty]))), (go!"EncodeEntry", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty), go.error]))), (go!"OpenNamespace", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.addElementSeparator", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.addKey", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.appendComplex", (some (go.signature.Signature [go.complex128, go.int] false []))), (go!"go.uber.org/zap/zapcore.appendFloat", (some (go.signature.Signature [go.float64, go.int] false []))), (go!"go.uber.org/zap/zapcore.clone", (some (go.signature.Signature [] false [(go.GoType.PointerType jsonEncoder.ty)]))), (go!"go.uber.org/zap/zapcore.closeOpenNamespaces", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.encodeReflected", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"go.uber.org/zap/zapcore.resetReflectBuf", (some (go.signature.Signature [] false []))), (go!"go.uber.org/zap/zapcore.safeAddByteString", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))), (go!"go.uber.org/zap/zapcore.safeAddString", (some (go.signature.Signature [go.string] false []))), (go!"go.uber.org/zap/zapcore.truncate", (some (go.signature.Signature [] false [])))]
 
 attribute [instance] jsonEncoder.TypeAssumptions.type_repr
   jsonEncoder.TypeAssumptions.underlying
-  jsonEncoder.TypeAssumptions.isUnderlying
+  jsonEncoder.TypeAssumptions.get_EncoderConfig
+  jsonEncoder.TypeAssumptions.set_EncoderConfig
+  jsonEncoder.TypeAssumptions.get_buf
+  jsonEncoder.TypeAssumptions.set_buf
+  jsonEncoder.TypeAssumptions.get_spaced
+  jsonEncoder.TypeAssumptions.set_spaced
+  jsonEncoder.TypeAssumptions.get_openNamespaces
+  jsonEncoder.TypeAssumptions.set_openNamespaces
+  jsonEncoder.TypeAssumptions.get_reflectBuf
+  jsonEncoder.TypeAssumptions.set_reflectBuf
+  jsonEncoder.TypeAssumptions.get_reflectEnc
+  jsonEncoder.TypeAssumptions.set_reflectEnc
   jsonEncoder.TypeAssumptions.method_set
   jsonEncoder.TypeAssumptions.ptr_method_set
 
@@ -2761,38 +3462,48 @@ attribute [instance] sliceArrayEncoder.TypeAssumptions.type_repr
   sliceArrayEncoder.TypeAssumptions.method_set
   sliceArrayEncoder.TypeAssumptions.ptr_method_set
 
-abbrev ReflectedEncoder [GooseExts] : Type := GoInterface
+structure counter [GooseExts] where
+  mk ::
+  resetAt' : _root_.Perennial.sync.atomic.Int64
+  counter' : _root_.Perennial.sync.atomic.Uint64
 
-@[reducible] noncomputable def ReflectedEncoder.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Encode" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))])
+noncomputable instance counter.zero_val [GooseExts] : ZeroVal counter :=
+  ⟨counter.mk zeroValDef zeroValDef⟩
 
-class ReflectedEncoder.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq ReflectedEncoder.ty ReflectedEncoder.underlying
-  method_set : go.MethodSetIs ReflectedEncoder.ty [(go!"Encode", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ReflectedEncoder.ty) []
+@[reducible] noncomputable def counter.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"resetAt" _root_.Perennial.sync.atomic.Int64.ty),
+(go.field_decl.FieldDecl go!"counter" _root_.Perennial.sync.atomic.Uint64.ty)]
 
-attribute [instance] ReflectedEncoder.TypeAssumptions.underlying
-  ReflectedEncoder.TypeAssumptions.method_set
-  ReflectedEncoder.TypeAssumptions.ptr_method_set
+@[irreducible] noncomputable def counter.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  counter.fieldsUnsealed
 
-opaque counter.nonempty_type : NonemptyType.{0}
-def counter : Type := counter.nonempty_type.type
-instance counter.nonempty : Nonempty counter := counter.nonempty_type.property
-opaque counter.zero_val : ZeroVal counter := ⟨Classical.ofNonempty⟩
-attribute [instance] counter.zero_val
+noncomputable instance equals_unfold_counter [GooseExts] [GoGlobalContext] :
+    EqualsUnfold counter.fields counter.fieldsUnsealed :=
+  ⟨by unfold counter.fields; rfl⟩
+
+@[reducible] noncomputable def counter.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType counter.fields)
 
 class counter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying counter.underlying counter
   underlying : go.UnderlyingDirectedEq counter.ty counter.underlying
-  isUnderlying : go.IsUnderlying counter.underlying counter.underlying
+  get_resetAt : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"resetAt") #x (Val #(x.resetAt'))
+  set_resetAt : ∀ (x : counter) (y : _root_.Perennial.sync.atomic.Int64), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"resetAt") (PairV #x #y) (Val #(({ x with resetAt' := y } : counter)))
+  get_counter : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"counter") #x (Val #(x.counter'))
+  set_counter : ∀ (x : counter) (y : _root_.Perennial.sync.atomic.Uint64), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"counter") (PairV #x #y) (Val #(({ x with counter' := y } : counter)))
   method_set : go.MethodSetIs counter.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType counter.ty) [(go!"IncCheckReset", (some (go.signature.Signature [_root_.Perennial.time.Time.ty, _root_.Perennial.time.Duration.ty] false [go.uint64])))]
+  ptr_IncCheckReset_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"IncCheckReset" counter.IncCheckReset.impl
 
 attribute [instance] counter.TypeAssumptions.type_repr
   counter.TypeAssumptions.underlying
-  counter.TypeAssumptions.isUnderlying
+  counter.TypeAssumptions.get_resetAt
+  counter.TypeAssumptions.set_resetAt
+  counter.TypeAssumptions.get_counter
+  counter.TypeAssumptions.set_counter
   counter.TypeAssumptions.method_set
   counter.TypeAssumptions.ptr_method_set
+  counter.TypeAssumptions.ptr_IncCheckReset_unfold
 
 abbrev counters [GooseExts] : Type := (GoArray (GoArray counter 4096) 7)
 
@@ -2803,10 +3514,12 @@ class counters.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   underlying : go.UnderlyingDirectedEq counters.ty counters.underlying
   method_set : go.MethodSetIs counters.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType counters.ty) [(go!"go.uber.org/zap/zapcore.get", (some (go.signature.Signature [Level.ty, go.string] false [(go.GoType.PointerType counter.ty)])))]
+  ptr_get_unfold : MethodUnfold (go.GoType.PointerType counters.ty) go!"get" counters.get.impl
 
 attribute [instance] counters.TypeAssumptions.underlying
   counters.TypeAssumptions.method_set
   counters.TypeAssumptions.ptr_method_set
+  counters.TypeAssumptions.ptr_get_unfold
 
 abbrev SamplingDecision [GooseExts] : Type := w32
 
@@ -2897,6 +3610,19 @@ class sampler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_hook : ∀ (x : sampler) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet sampler.underlying go!"hook") (PairV #x #y) (Val #(({ x with hook' := y } : sampler)))
   method_set : go.MethodSetIs sampler.ty [(go!"Enabled", (some (go.signature.Signature [Level.ty] false [go.bool]))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType sampler.ty) [(go!"Check", (some (go.signature.Signature [Entry.ty, (go.GoType.PointerType CheckedEntry.ty)] false [(go.GoType.PointerType CheckedEntry.ty)]))), (go!"Enabled", (some (go.signature.Signature [Level.ty] false [go.bool]))), (go!"Level", (some (go.signature.Signature [] false [Level.ty]))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"With", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] false [Core.ty]))), (go!"Write", (some (go.signature.Signature [Entry.ty, (go.GoType.SliceType Field.ty)] false [go.error])))]
+  Enabled_unfold : MethodUnfold sampler.ty go!"Enabled" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Core.ty go!"Enabled"))) (App (Val (GoInstruction (StructFieldGet sampler.ty go!"Core"))) (Var "$r"))))
+  Sync_unfold : MethodUnfold sampler.ty go!"Sync" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Core.ty go!"Sync"))) (App (Val (GoInstruction (StructFieldGet sampler.ty go!"Core"))) (Var "$r"))))
+  Write_unfold : MethodUnfold sampler.ty go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Core.ty go!"Write"))) (App (Val (GoInstruction (StructFieldGet sampler.ty go!"Core"))) (Var "$r"))))
+  ptr_Check_unfold : MethodUnfold (go.GoType.PointerType sampler.ty) go!"Check" sampler.Check.impl
+  ptr_Enabled_unfold : MethodUnfold (go.GoType.PointerType sampler.ty) go!"Enabled" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Core.ty go!"Enabled"))) (App (Val (GoInstruction (GoLoad Core.ty))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"Core"))) (Var "$r")))))
+  ptr_Sync_unfold : MethodUnfold (go.GoType.PointerType sampler.ty) go!"Sync" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Core.ty go!"Sync"))) (App (Val (GoInstruction (GoLoad Core.ty))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"Core"))) (Var "$r")))))
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType sampler.ty) go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Core.ty go!"Write"))) (App (Val (GoInstruction (GoLoad Core.ty))) (App (Val (GoInstruction (StructFieldRef sampler.ty go!"Core"))) (Var "$r")))))
 
 attribute [instance] sampler.TypeAssumptions.type_repr
   sampler.TypeAssumptions.underlying
@@ -2914,6 +3640,13 @@ attribute [instance] sampler.TypeAssumptions.type_repr
   sampler.TypeAssumptions.set_hook
   sampler.TypeAssumptions.method_set
   sampler.TypeAssumptions.ptr_method_set
+  sampler.TypeAssumptions.Enabled_unfold
+  sampler.TypeAssumptions.Sync_unfold
+  sampler.TypeAssumptions.Write_unfold
+  sampler.TypeAssumptions.ptr_Check_unfold
+  sampler.TypeAssumptions.ptr_Enabled_unfold
+  sampler.TypeAssumptions.ptr_Sync_unfold
+  sampler.TypeAssumptions.ptr_Write_unfold
 
 abbrev multiCore [GooseExts] : Type := GoSlice
 
@@ -2960,6 +3693,8 @@ class lockedWriteSyncer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   set_ws : ∀ (x : lockedWriteSyncer) (y : WriteSyncer), go.IsGoStepPureDetTagged under (StructFieldSet lockedWriteSyncer.underlying go!"ws") (PairV #x #y) (Val #(({ x with ws' := y } : lockedWriteSyncer)))
   method_set : go.MethodSetIs lockedWriteSyncer.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType lockedWriteSyncer.ty) [(go!"Lock", (some (go.signature.Signature [] false []))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Sync_unfold : MethodUnfold (go.GoType.PointerType lockedWriteSyncer.ty) go!"Sync" lockedWriteSyncer.Sync.impl
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType lockedWriteSyncer.ty) go!"Write" lockedWriteSyncer.Write.impl
 
 attribute [instance] lockedWriteSyncer.TypeAssumptions.type_repr
   lockedWriteSyncer.TypeAssumptions.underlying
@@ -2969,6 +3704,8 @@ attribute [instance] lockedWriteSyncer.TypeAssumptions.type_repr
   lockedWriteSyncer.TypeAssumptions.set_ws
   lockedWriteSyncer.TypeAssumptions.method_set
   lockedWriteSyncer.TypeAssumptions.ptr_method_set
+  lockedWriteSyncer.TypeAssumptions.ptr_Sync_unfold
+  lockedWriteSyncer.TypeAssumptions.ptr_Write_unfold
 
 structure writerWrapper [GooseExts] where
   mk ::
@@ -2997,6 +3734,9 @@ class writerWrapper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_Writer : ∀ (x : writerWrapper) (y : _root_.Perennial.io.Writer), go.IsGoStepPureDetTagged under (StructFieldSet writerWrapper.underlying go!"Writer") (PairV #x #y) (Val #(({ x with Writer' := y } : writerWrapper)))
   method_set : go.MethodSetIs writerWrapper.ty [(go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType writerWrapper.ty) [(go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  Sync_unfold : MethodUnfold writerWrapper.ty go!"Sync" writerWrapper.Sync.impl
+  ptr_Sync_unfold : MethodUnfold (go.GoType.PointerType writerWrapper.ty) go!"Sync" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve writerWrapper.ty go!"Sync"))) (App (Val (GoInstruction (GoLoad writerWrapper.ty))) (Var "$r"))))
 
 attribute [instance] writerWrapper.TypeAssumptions.type_repr
   writerWrapper.TypeAssumptions.underlying
@@ -3004,6 +3744,8 @@ attribute [instance] writerWrapper.TypeAssumptions.type_repr
   writerWrapper.TypeAssumptions.set_Writer
   writerWrapper.TypeAssumptions.method_set
   writerWrapper.TypeAssumptions.ptr_method_set
+  writerWrapper.TypeAssumptions.Sync_unfold
+  writerWrapper.TypeAssumptions.ptr_Sync_unfold
 
 abbrev multiWriteSyncer [GooseExts] : Type := GoSlice
 
@@ -3074,14 +3816,25 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   writerWrapper_instance : writerWrapper.TypeAssumptions
   multiWriteSyncer_instance : multiWriteSyncer.TypeAssumptions
   NewNopCore_unfold : FuncUnfold NewNopCore [] NewNopCore.impl
+  NewCore_unfold : FuncUnfold NewCore [] NewCore.impl
   getCheckedEntry_unfold : FuncUnfold getCheckedEntry [] getCheckedEntry.impl
   putCheckedEntry_unfold : FuncUnfold putCheckedEntry [] putCheckedEntry.impl
+  NewJSONEncoder_unfold : FuncUnfold NewJSONEncoder [] NewJSONEncoder.impl
+  newJSONEncoder_unfold : FuncUnfold newJSONEncoder [] newJSONEncoder.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  newCounters_unfold : FuncUnfold newCounters [] newCounters.impl
+  fnv32a_unfold : FuncUnfold fnv32a [] fnv32a.impl
+  nopSamplingHook_unfold : FuncUnfold nopSamplingHook [] nopSamplingHook.impl
+  NewSamplerWithOptions_unfold : FuncUnfold NewSamplerWithOptions [] NewSamplerWithOptions.impl
   AddSync_unfold : FuncUnfold AddSync [] AddSync.impl
+  Lock_unfold : FuncUnfold Lock [] Lock.impl
+  NewMultiWriteSyncer_unfold : FuncUnfold NewMultiWriteSyncer [] NewMultiWriteSyncer.impl
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_multierr_Assumption : _root_.Perennial.go_uber_org.multierr.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_buffer_Assumption : _root_.Perennial.go_uber_org.zap.buffer.Assumptions
+  import_bufferpool_Assumption : _root_.Perennial.go_uber_org.zap.internal.bufferpool.Assumptions
   import_pool_Assumption : _root_.Perennial.go_uber_org.zap.internal.pool.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
@@ -3089,6 +3842,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_color_Assumption : _root_.Perennial.go_uber_org.zap.internal.color.Assumptions
+  import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
 
 attribute [instance] Assumptions.BufferedWriteSyncer_instance
   Assumptions.Clock_instance
@@ -3144,14 +3898,25 @@ attribute [instance] Assumptions.BufferedWriteSyncer_instance
   Assumptions.writerWrapper_instance
   Assumptions.multiWriteSyncer_instance
   Assumptions.NewNopCore_unfold
+  Assumptions.NewCore_unfold
   Assumptions.getCheckedEntry_unfold
   Assumptions.putCheckedEntry_unfold
+  Assumptions.NewJSONEncoder_unfold
+  Assumptions.newJSONEncoder_unfold
   Assumptions.«init.0_unfold»
+  Assumptions.newCounters_unfold
+  Assumptions.fnv32a_unfold
+  Assumptions.nopSamplingHook_unfold
+  Assumptions.NewSamplerWithOptions_unfold
   Assumptions.AddSync_unfold
+  Assumptions.Lock_unfold
+  Assumptions.NewMultiWriteSyncer_unfold
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_multierr_Assumption
   Assumptions.import_fmt_Assumption
+  Assumptions.import_buffer_Assumption
+  Assumptions.import_bufferpool_Assumption
   Assumptions.import_pool_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_runtime_Assumption
@@ -3159,6 +3924,7 @@ attribute [instance] Assumptions.BufferedWriteSyncer_instance
   Assumptions.import_bytes_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_color_Assumption
+  Assumptions.import_atomic_Assumption
 
 end go_uber_org.zap.zapcore
 

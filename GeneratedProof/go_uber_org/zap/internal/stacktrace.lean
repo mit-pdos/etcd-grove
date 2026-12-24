@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.go_uber_org.zap.buffer
+public import GeneratedProof.go_uber_org.zap.internal.bufferpool
 public import GeneratedProof.go_uber_org.zap.internal.pool
 public import Perennial.GeneratedProof.runtime
 public import Perennial.Golang.Theory

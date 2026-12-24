@@ -104,7 +104,7 @@ theorem zap.Logger.check.wp_proofTerminal
     try wp_auto
     wp_apply wp_Get _ pce zapcore.pooledEntry $$ [$Hpool] as %e He
     unfold zapcore.pooledEntry
-    icases He with ⟨%v, Hv, ⟨%bs, Hb⟩, ⟨%cs, Hc⟩⟩
+    icases He with ⟨%v, Hv, ⟨%bs, Hb⟩, ⟨%cs, Hc⟩, -⟩
     try wp_auto
     -- `reset`
     wp_method_call

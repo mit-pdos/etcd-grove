@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.runtime
 public import Code.go_uber_org.zap.buffer
+public import Code.go_uber_org.zap.internal.bufferpool
 public import Code.go_uber_org.zap.internal.pool
 public import Perennial.Golang.Defn
 
@@ -211,6 +212,62 @@ noncomputable def Stack.Next.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.runtime.Frame.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.runtime.Frame.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))
 
+/-- Take returns a string representation of the current stacktrace.
+
+    skip is the number of frames to skip before recording the stack trace.
+    skip=0 identifies the caller of Take.
+
+    go: stack.go:135:6 -/
+noncomputable def Take.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "skip"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "skip" (App (Val (GoInstruction (GoAlloc go.int))) (Var "skip"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "skip")) (Val #(W64 1))))
+  (Let "$a1" (Val Full)
+  (App (App (App (Val (GoInstruction (FuncResolve Capture []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "stack" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stack.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Stack.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)]))))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_uber_org.zap.internal.bufferpool.Get))) (Val #()))) (Val #()))
+  (Let "buffer" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (Var "buffer"))
+  (App (App (Val (GoInstruction (FuncResolve NewFormatter []))) (Val #())) (Var "$a0")))
+  (Let "stackfmt" (App (Val (GoInstruction (GoAlloc Formatter.ty))) (App (Val (GoInstruction (GoZeroVal Formatter.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (Var "buffer"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Formatter.ty) go!"FormatStack"))) (Var "stackfmt")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Formatter.ty))) (Pair (Var "stackfmt") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty) go!"Free"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (Var "buffer")))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.buffer.Buffer.ty)))) (Pair (Var "buffer") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stack.ty) go!"Free"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stack.ty)))) (Var "stack")))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Stack.ty)))) (Pair (Var "stack") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
+
 /-- NewFormatter builds a new Formatter.
 
     go: stack.go:154:6 -/
@@ -315,7 +372,7 @@ noncomputable def Formatter.FormatFrame.impl [GooseExts] [GoGlobalContext] : val
   (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap.internal.stacktrace where
-  pkgImportedPkgs := [pkg_id.runtime, pkg_id.go_uber_org.zap.buffer, pkg_id.go_uber_org.zap.internal.pool]
+  pkgImportedPkgs := [pkg_id.runtime, pkg_id.go_uber_org.zap.buffer, pkg_id.go_uber_org.zap.internal.bufferpool, pkg_id.go_uber_org.zap.internal.pool]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -323,6 +380,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_uber_org.zap.internal.stacktrace)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -345,6 +403,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.runtime.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.buffer.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_uber_org.zap.internal.bufferpool.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.internal.pool.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -467,18 +527,22 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Depth_instance : Depth.TypeAssumptions
   Formatter_instance : Formatter.TypeAssumptions
   Capture_unfold : FuncUnfold Capture [] Capture.impl
+  Take_unfold : FuncUnfold Take [] Take.impl
   NewFormatter_unfold : FuncUnfold NewFormatter [] NewFormatter.impl
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
   import_buffer_Assumption : _root_.Perennial.go_uber_org.zap.buffer.Assumptions
+  import_bufferpool_Assumption : _root_.Perennial.go_uber_org.zap.internal.bufferpool.Assumptions
   import_pool_Assumption : _root_.Perennial.go_uber_org.zap.internal.pool.Assumptions
 
 attribute [instance] Assumptions.Stack_instance
   Assumptions.Depth_instance
   Assumptions.Formatter_instance
   Assumptions.Capture_unfold
+  Assumptions.Take_unfold
   Assumptions.NewFormatter_unfold
   Assumptions.import_runtime_Assumption
   Assumptions.import_buffer_Assumption
+  Assumptions.import_bufferpool_Assumption
   Assumptions.import_pool_Assumption
 
 end go_uber_org.zap.internal.stacktrace
