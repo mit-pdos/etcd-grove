@@ -147,6 +147,10 @@ def drpcTxn (pfx key e : GoString) (m : w64) : TxnModel :=
     thenOps := [.get (opGetModel key [withRangeM e, withKeysOnlyM]), .delete (rangeDeleteOp key e)],
     elseOps := [] }
 
+/-- `rescind`'s transaction: delete the lease record of `k` if it was created before `g`. -/
+abbrev rescindTxn (pfx k : GoString) (g : w64) : TxnModel :=
+  { cmps := [leaseGuard pfx k [] g], thenOps := [.delete (opDeleteModel (pfx ++ k) [])], elseOps := [] }
+
 /-- **What the leasing KV with lease prefix `pfx` commits**, its user's writes admitted by `U`. -/
 inductive leasingTxn (pfx : GoString) (U : TxnModel → Prop) : TxnModel → Prop
   /-- `acquire`: put the lease key of `k` with this client's lease, if it does not exist. -/
@@ -163,9 +167,7 @@ inductive leasingTxn (pfx : GoString) (U : TxnModel → Prop) : TxnModel → Pro
   | deleteRange (k e : GoString) (m : w64) (he : e ≠ []) (hU : admitsDelete U k e) :
       leasingTxn pfx U (drpcTxn pfx k e m)
   /-- `rescind`: delete the lease key of `k`, if created before `g`. -/
-  | rescind (k : GoString) (g : w64) :
-      leasingTxn pfx U { cmps := [leaseGuard pfx k [] g],
-                         thenOps := [.delete (opDeleteModel (pfx ++ k) [])], elseOps := [] }
+  | rescind (k : GoString) (g : w64) : leasingTxn pfx U (rescindTxn pfx k g)
   /-- `serverTxn`: the user's transaction nested, every write guarded, else gets of lease keys. -/
   | user (t : TxnModel) (gs : List CmpModel) (fs : List OpFull) (hU : U t)
       (hg : guardsTxn pfx (fun _ _ => True) gs t) (hf : ∀ f ∈ fs, ∃ k e, f = leaseKeysGet pfx k e) :

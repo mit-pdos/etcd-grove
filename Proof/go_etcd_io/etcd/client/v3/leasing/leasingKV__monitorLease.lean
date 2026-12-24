@@ -56,31 +56,34 @@ local macro "monitor_watch" : tactic => `(tactic| (
       rcases i with _ | i
       · cases Hf'; cases Hg; iexact Hf
       · simp at Hf'
-    iunfold isEtcdRangeWatcher at HW
+    iunfold client.isCursorWatcher at HW
     ihave #HWa := HW $$ %cctx
       %({ Values := lcs.Values, Deadline := lcs.Deadline, Done_gn := γc,
           PDone := iprop(lcs.PDone ∨ True) } : context.ContextDesc (IProp GF))
       %(pfx ++ key) %optsSl %([withRevM (r + W64 1)] : List (OpFull → OpFull)) %(r + W64 1)
     wp_auto
     obtain ⟨Hw1, Hw2, Hw3, Hw4⟩ := keyWatch_opts (pfx ++ key) (r + W64 1)
-    wp_apply HWa $$ [] as %wch %γw ⟨#Hwch, Hcons, -⟩
+    wp_apply HWa $$ [] as %wch %γw ⟨%E, #Hwch, #Hmap, #Hcur, Hcons⟩
     · iframe Hcctx HcctxC Hopts
       ipureintro
-      refine ⟨Hw1, Hw2, by word, ?_⟩
+      refine ⟨Hw1, Hw2, by word, by rw [Hw3]; simp [Hpfx.1], ?_⟩
       refine ⟨?_, keyWatch_size _ _ (by simp only [List.length_append]; word)⟩
       rw [Hw3, Hw4]; intro k _; exact List.nil_prefix
     ihave IH2 : iprop(∃ (rcv : List go_etcd_io.etcd.client.v3.WatchResponse)
-        (v : go_etcd_io.etcd.client.v3.WatchResponse),
+        (v : go_etcd_io.etcd.client.v3.WatchResponse) (cur : w64),
+        "#Hidx" ∷ monoListIdxOwn γw.cur rcv.length cur ∗
+        "%Hlb" ∷ ⌜sint.Z (r + W64 1) ≤ sint.Z cur + 1⌝ ∗
         "Hcons" ∷ spscConsumer γw.spsc rcv ∗ "resp" ∷ resp_ptr ↦ v) $$ [Hcons resp]
-    · iexists [], _
+    · iexists [], _, r + W64 1 - W64 1
       simp only [named]
-      iframe
+      iframe Hcur Hcons resp
+      ipureintro; word
     wp_for IH2
     (try rw [ite_eq_left (by simp)])
     (try wp_auto)
     wp_bind (App (Val (chan.receive _)) _)
     wp_apply wp_spsc_receive γw.spsc wch
-      (rangeWatchElem γw [] (opWatchModel (pfx ++ key) [withRevM (r + W64 1)]) (r + W64 1))
+      E
       (fun _ => iprop(True)) rcv $$ [$(frameH `Hwch) $(frameH `Hcons)] as %v' %ok H
     cases ok
     · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -96,8 +99,12 @@ local macro "monitor_watch" : tactic => `(tactic| (
       ipureintro; constructor <;> word
     simp only [↓reduceIte]
     icases H with ⟨HP, Hcons⟩
-    iunfold rangeWatchElem at HP
-    icases HP with ⟨%rm, %c, %c', #Hevs, -, -, -, -, #Hok, -⟩
+    ihave Helem := Hmap $$ %_ %_ HP
+    iunfold client.cursorWatchElem at Helem
+    icases Helem with ⟨%rm, %c, %c', #Hevs, -, #Hc, #Hnext, %Hle, #Hok⟩
+    rw [Int.toNat_natCast] at *
+    ihave %HcurEq := mono_list_idx_agree γw.cur _ cur c $$ Hidx Hc
+    subst c
     iunfold eventsAt at Hevs
     icases Hevs with ⟨%ls, #Hls, %Hlen, #Hev⟩
     wp_auto
@@ -124,9 +131,7 @@ local macro "monitor_watch" : tactic => `(tactic| (
       ihave #He := Hev $$ %(sint.nat n) %l %e %Hl %He
       ihave He := eventAt_elim $$ He
       icases He with ⟨%keySl, #Htyp, #HKv, -, -, #HMR⟩
-      iunfold rangeWatchRespOk at Hok
-      icases Hok with ⟨-, #Hok⟩
-      ihave #Hok' := Hok $$ %(sint.nat n) %e %He
+      ihave #Hok' := Hok $$ %(sint.nat n) %e %He %Hlb
       iunfold rangeWatchEvOk at Hok'
       icases Hok' with ⟨%Hke, -, #Hdel, #Hput⟩
       ihave #Hval : iprop(∃ (valSl : GoSlice) (val : GoString) (lease : w64),
@@ -186,9 +191,11 @@ local macro "monitor_watch" : tactic => `(tactic| (
     (try rw [if_decide_bool_eq_false, ite_eq_right (by intro h; apply Hif; simp [h])])
     wp_for_post
     iframe
-    iexists rcv ++ [v'], v'
-    simp only [named]
+    iexists rcv ++ [v'], v', c'
+    simp only [named, List.length_append, List.length_cons, List.length_nil, Nat.zero_add]
+    iframe Hnext
     iframe
+    ipureintro; omega
   ))
 
 theorem leasingKV.monitorLease.wp_proof

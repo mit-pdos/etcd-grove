@@ -46072,7 +46072,7 @@ what the guards say of the state (`toksNamed_of`).
 says that every shape keeps `γ.W`, the user's writes being those `U` admits (`keyWrites.leasing`,
 `deleteWrites.leasing`, `isServerTxnOf.leasing` put a method's transactions in `leasingTxn pfx U`). It
 holds for a KV that accepts everything (`of_writable`), and for "each revision puts at most one key of
-`P`" if the user's transactions put at most one (`of_onePut`). `leasingTxn_commitMode`: if they name no
+`P`" if the user's transactions put at most one (`of_onePut`). `leasingTxn_commitMode` (`CommitModeLinked.lean`): if they name no
 lease, every shape is in a class the deployed `Commit` serves (`kmCommitMode`).
 
 **Rejected.** The admitted writes `adm` as a ghost name fixed by `NewKV` (the first version): two
@@ -46104,3 +46104,21 @@ of grpc-go (it keeps no reference to a decoded reply) but changes what the axiom
   it (step D's finding). `leaseQuiet_of_protocol` gives the new one from the old. The old theorems stay.
 * **`Tracked`** excludes the puts whose record `Update` gets wrong (`issues/leasing-update-stale`), and is a premise of the law, not of `Commit`.
 * **Not strengthened**: `eval`. A transaction answered from the cache says what it read of some state of the cache, not of the caller's tokens.
+
+## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
+
+**The adapter's state** (`client.kmInv`) now also holds `KMStateOk σ`: the state is `kvStateOf` of its log and leases, and
+no lease has id `0`. Every operation keeps it and a deployment starts with it (`bootSt_kmOk`). Without it a proof about
+the changes said nothing about which records exist, and a revocation deletes records. `km_write_au_ok` and
+`kv_txn_commit_km_mode_ok` give it to the caller's obligation on `γ.W`; the earlier laws are corollaries.
+
+**Data keys carry no lease** (E) is a property of the changes, `LeasedUnder P` (`LogShape.lean`, any set `P` of keys),
+kept by every operation that names a lease only on keys of `P`; then revoking a lease leaves the other keys' records as
+they are (`revoke_other`). For leasing it is `leasingLog pfx` (`leasing/InvLeaseRecords.lean`). It is false if a user of
+the leasing KV puts a data key with a lease, which etcd accepts: a condition on the user's writes, not a fact.
+
+**The watch** (F): `isLeasingClient` took `isEtcdRangeWatcher w []`, which the real client does not meet: a watch of `""` is
+served as `"\x00"`, one from revision `0` starts at a revision the caller does not know. `client.isCursorWatcher` asks a
+non-empty key and `rev ≥ 1`, and promises what `waitRescind` and `monitorLease` use: each response carries the position
+before and after it, and its events are changes of etcd's state. The old contract implies it (`isCursorWatcher_of_range`),
+the client of `clientv3.New` meets it (`cursorWatcher_of_new`), and the recipes' `isQueueWatcher` follows from it.
