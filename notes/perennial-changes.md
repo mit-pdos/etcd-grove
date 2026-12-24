@@ -6322,3 +6322,22 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`ownSlice_length_lt_maxAddr_of_cellsF`, same proof), and an instance-level lemma giving such a cell for every
   `TypedPointsto` of a nonzero-size type (a struct's first field, an integer's first byte). General: every
   `SortFunc` of a slice built elsewhere needs it.
+
+## Goose evaluates a `case` list from right to left (2026-12-24, real start-up, a soundness gap)
+
+- **Where.** `goose/goose.go`, `switchStmt` (line 1399 at `cef3bd01c`): the condition of `case e0, e1` is built as
+  `getCond(1) || getCond(0)`, so `e1` is evaluated first, and `e0` not at all when `e1` matches. Go evaluates them from
+  left to right and stops at the first match.
+- **Why it matters.** `var a []int; switch 0 { case a[0], 0: }` panics in Go; its translation tests `0` first and does
+  not. Seen in etcd's `newListener` (`client/pkg/transport/listener.go:66`, `case lnOpts.IsTimeout(),
+  lnOpts.IsSocketOpts():`), where both calls only read, so its proof is right either way.
+- **Workaround here.** None needed. Read from the translator's code and the generated `newListener`; no Go program was run.
+- **Proposed change.** `X: cond, Y: getCond(i)` in that loop. Every translated `case` with a list changes.
+
+## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux)
+
+- **Where.** cmux v0.1.5's `bufferedReader.Read` (`buffer.go`), which every connection of a cmux listener reads through:
+  once sniffing is over it tests `s.buffer.Cap() != 0`. Perennial lists the methods of `bytes` it translates
+  (`Perennial/Code/bytes.toml`), and `Cap` is not one, so the call is stuck.
+- **Proposed change.** Add `"Buffer.Cap"` to that list, with a spec: under `bytes.ownBuffer l bs`, it returns some
+  `n` with `bs.length <= n`, and gives the buffer back. The body is `return cap(b.buf)`; nothing trusted.
