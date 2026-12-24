@@ -102,6 +102,11 @@ type, lines 171-175; CallMethodsWithLegacySemantics, `v2_options.go`:237-255):
     valid JSON value (nil and empty among them) or nests beyond 10000 with the containers around it,
     else without its whitespace (jencValue; jsoncodec.AppendCompact, stuck (not modelled) where real
     encoding/json would escape).
+  - For time.Time itself Go 1.27 uses encoding/json/v2/arshal_time.go with the v1
+    options. A string is unquoted and parsed by UnmarshalText on a temporary.
+    Only a successful parse replaces the field. Null leaves the field alone and
+    a different kind records a type error. A promoted method on a wrapper is
+    still handled by the usual method dispatch below.
   - Unmarshal: UnmarshalJSON (either receiver; decoding targets are always addressable) is called
     with the value's bytes (`arshal_methods.go`:342-345; `jsontext/decode.go`:777
     `d.buf[pos-n:pos:pos]`: no whitespace around it, capacity cut at its end, in the input's
@@ -401,7 +406,7 @@ class Schema:
         self.ok = {}          # id -> True (checked, accepted)
         self.fields = {}      # struct id (encoded by default) -> [Field], in encoding order
         self.menc = {}        # id -> "value" | "ptr": encoded by its MarshalJSON (receiver kind)
-        self.mdec = set()     # ids decoded by their UnmarshalJSON
+        self.mdec = set()     # UnmarshalJSON types, including the time.Time special case
         self.opaque = set()   # ids whose default structure is never used (both methods)
         self.roots = []       # [(expr, id)]
         self.unnamed = {}     # id of an unnamed struct root -> its expression (aliases renamed)
@@ -1095,7 +1100,15 @@ def gen_decoder(S, i):
     out = [f"// jdec_{I} decodes the value at b[i:] (valid JSON, after whitespace) into *p as real",
            "// encoding/json does; the first error is kept in *e. It returns the index after the value.",
            f"func jdec_{I}(b []byte, i uint64, p *{g}, e *error) uint64 {{"]
-    if i in S.mdec:
+    if S.t[i]["pkg_path"] == "time" and S.t[i]["name"] == "Time":
+        # Go 1.27 encoding/json/v2/arshal_time.go with the v1 options:
+        # unquote before parsing, keep the old time on null or failure.
+        # Time.UnmarshalJSON instead sees escapes and writes even on a parse error.
+        body = ["s, st, k := jsoncodec.String(b, i)", "if st == jsoncodec.Set {",
+                f"\tvar t {g}", "\terr := t.UnmarshalText([]byte(s))",
+                "\tif err != nil {", "\t\tjsonUserErr(e, err)", "\t} else {", "\t\t*p = t", "\t}",
+                "} else if st == jsoncodec.TypeErr {", "\tjsonSetErr(e)", "}", "return k"]
+    elif i in S.mdec:
         # its UnmarshalJSON, given the value's bytes (`jsontext` ReadValue: no whitespace, capacity
         # cut at the end); its error recorded, decoding goes on (`arshal_methods.go`, isFatalError)
         body = ["j := jsoncodec.SkipSpace(b, i)", "k := jsoncodec.ValueEnd(b, j)",
