@@ -37,6 +37,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --mvcc > Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Link.lean
        etc/gen-link.py --backend > Proof/go_etcd_io/etcd/server/v3/storage/backend/Link.lean
        etc/gen-link.py --adt > Proof/go_etcd_io/etcd/pkg/v3/adt/Link.lean
+       etc/gen-link.py --otel > Proof/go_opentelemetry_io/otel/Link.lean
        etc/gen-link.py --txn > Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/Link.lean
        etc/gen-link.py --apply > Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Link.lean
        etc/gen-link.py --v3rpc > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Link.lean
@@ -88,6 +89,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --kvraft-udp > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_udp/Link.lean
        etc/gen-link.py --kvsimple > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
+       etc/gen-link.py --gateway > Proof/github_com/grpc_ecosystem/grpc_gateway/v2/runtime/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
        etc/gen-link.py --hraft > Hraft/Proof/github_com/hashicorp/raft/Link.lean
@@ -173,6 +175,8 @@ under the read package's assumptions; as `--txn`, its results are in a namespace
 and the trust boundary they rest on (grpc's `ClientConn.Invoke`, an axiom), from
 etc/link-lean-first-client.txt, under clientv3's assumptions; as `--leasing`, its results are in
 a namespace of their own (`client`), a clientv3 function's with the prefix `v3.`.
+`--otel` links the functions otel's SDK and OTLP exporter call from their package initializers
+(etc/link-lean-first-otel.txt).
 `--fmt` and `--context` link etcd-grove's trust boundary of the standard library's `fmt`
 (`Errorf`, `Printf`) and `context` (the `Error()` of `Err()`'s error), from
 etc/link-lean-first-fmt.txt and etc/link-lean-first-context.txt, under those packages' own
@@ -391,6 +395,12 @@ LEAN_FIRST = {
                "go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions",
                "The linearizable read loop's proofs (etcd's `server/v3/etcdserver/read`) and the "
                "functions they call", [""]),
+    # the functions of otel's packages that package initializers call (real start-up's initializers,
+    # 2026-12-24), under the assumptions of the OTLP exporter, which imports them all
+    "--otel": ("link-lean-first-otel.txt", "",
+               "go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.Assumptions",
+               "The functions of otel's SDK and OTLP trace exporter that their package initializers "
+               "call", [""]),
     # etcd-grove's trust boundary of `fmt` and `context`, shared by unrelated Links (`@`)
     "--fmt": ("link-lean-first-fmt.txt", "", "_root_.Perennial.fmt.Assumptions",
               "etcd-grove's trust boundary of `fmt` (axioms)", [""]),
@@ -1082,6 +1092,7 @@ LEAN_FIRST["--k8s-authz"] = ("link-lean-first-k8s-authz.txt",
                              "`pkg/authorization/{authorizer,union}`) and its driver's (`examples/k8s/authz`)",
                              [""])
 NAMESPACED["--k8s-authz"] = "k8s_authz"
+EXTRA_IMPORTS["--otel"] = ["GeneratedProof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc"]
 EXTRA_IMPORTS["--k8s-authz"] = ["Perennial.Proof.errors.Link", "Perennial.Proof.context.Link",
                                 "Perennial.Proof.strings.Link", "Perennial.Proof.fmt.Link",
                                 "Perennial.Proof.slices.Link"]
@@ -1118,6 +1129,12 @@ NAMESPACED["--cmux"] = "cmux_links"
 EXTS["--cmux"] = "[HasExt Net.netExt]"
 PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
 EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Spec.bytes.Buffer__Cap"]
+# (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
+# initializers build
+LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",
+                           "github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions",
+                           "The grpc gateway's pattern compiler's proofs (`runtime`)", [""])
+NAMESPACED["--gateway"] = "gatewayrt"
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")
@@ -1246,6 +1263,10 @@ for mroot in (mode[4] if cache else [""]):
                                                  (pkg, stem, mroot + "." if mroot else "")):
                         q2 = opkg[-2] + "_" + opkg[-1] + "_" + ostem
                         where[q2], prefix[q2] = ".".join(opkg + [ostem]), oprefix
+                        # (otel's two `internal/x`, 2026-12-24) and `<last three components>_<fn>`, for
+                        # packages that share two
+                        q3 = "_".join(opkg[-3:]) + "_" + ostem
+                        where[q3], prefix[q3] = where[q2], oprefix
                     ambiguous.add(qual)
                     ambiguous.add(stem)
                     continue

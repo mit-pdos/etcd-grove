@@ -1,0 +1,7 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) `DefaultEnvOptionsReader` with its initializer.
+translate = ["!*", "DefaultEnvOptionsReader"]
+imports = ["!*", "crypto/tls", "errors", "fmt", "go.opentelemetry.io/otel/exporters/otlp/*",
+  "google.golang.org/grpc", "google.golang.org/grpc/backoff", "google.golang.org/grpc/credentials",
+  "google.golang.org/grpc/credentials/insecure", "net/http", "net/url", "os", "path", "strings", "time"]
+translate_types = true
+# (crypto/x509 is not imported: its translation has names only, so its initializer is not proved)

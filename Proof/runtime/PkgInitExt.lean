@@ -59,6 +59,7 @@ public import Perennial.Code.strings
 public import Perennial.Code.sync
 public import Perennial.Code.sync.atomic
 public import Perennial.Code.time
+public import Perennial.Code.unicode
 public import Perennial.Code.unicode.utf8
 public import Perennial.Code.«unsafe»
 
@@ -147,6 +148,8 @@ theorem ExternalInit.sync_atomic [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.sync.atomic _root_.Perennial.sync.atomic.initialize' := ⟨⟩
 theorem ExternalInit.time [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.time _root_.Perennial.time.initialize' := ⟨⟩
+theorem ExternalInit.unicode [GooseExts] [GoGlobalContext] :
+    ExternalInit pkg_id.unicode _root_.Perennial.unicode.initialize' := ⟨⟩
 theorem ExternalInit.unicode_utf8 [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.unicode.utf8 _root_.Perennial.unicode.utf8.initialize' := ⟨⟩
 theorem ExternalInit.unsafe_ [GooseExts] [GoGlobalContext] :

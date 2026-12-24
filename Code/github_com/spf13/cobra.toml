@@ -1,0 +1,6 @@
+# (real start-up, 2026-12-24) names only but for its variables, whose initializers etcdmain's import closure runs
+# (notes/real-startup-plan.md)
+translate = ["!*", "_", "initializers", "finalizers", "defaultPrefixMatching", "defaultCommandSorting", "defaultCaseInsensitive", "defaultTraverseRunHooks",
+  "EnablePrefixMatching", "EnableCommandSorting", "EnableCaseInsensitive", "EnableTraverseRunHooks", "MousetrapHelpText", "MousetrapDisplayDuration", "flagCompletionFunctions", "flagCompletionMutex"]
+imports = ["!*", "bytes", "context", "errors", "fmt", "io", "os", "path/filepath", "reflect", "regexp", "sort", "strconv", "strings", "sync", "time", "github.com/spf13/pflag"]
+translate_types = true

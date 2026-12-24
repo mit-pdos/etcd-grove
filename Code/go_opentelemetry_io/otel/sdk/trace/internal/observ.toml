@@ -1,0 +1,12 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) `ErrQueueFull` and `meterOpts` with their initializers.
+translate = ["!*", "ErrQueueFull", "meterOpts", "ScopeName", "SchemaURL"]
+imports = ["!*", "context", "errors", "fmt", "go.opentelemetry.io/otel/attribute", "go.opentelemetry.io/otel/metric",
+  "go.opentelemetry.io/otel/sdk", "go.opentelemetry.io/otel/sdk/internal/x", "go.opentelemetry.io/otel/semconv/v1.43.0/otelconv",
+  "go.opentelemetry.io/otel/trace"]
+translate_types = true
+
+[[skip]]
+names = ["spanStartedOpts", "spanLiveOpts"]
+reason = """
+Left out of the model (trusted): map literals of `metric.WithAttributeSet(attribute.NewSet(...))` (`tracer.go:133,223`), which hash the
+attributes with github.com/cespare/xxhash/v2, assembly on amd64."""

@@ -73,7 +73,6 @@ public import Proof.reflect.TypeOf
 public import Proof.k8s_io.apiserver.pkg.storage.ValidateListOptions
 public import Proof.k8s_io.klog.v2.Verbose__InfoS
 public import Proof.k8s_io.klog.v2.Verbose__Infof
-public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.k8s_io.apiserver.pkg.util.flowcontrol.WatchInitialized
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__IsProgressNotify
 public import Proof.go_etcd_io.etcd.client.v3.WithLimit
@@ -198,6 +197,7 @@ public import Proof.k8s_io.klog.v2.Errorf
 public import Proof.k8s_io.klog.v2.V
 public import Proof.k8s_io.klog.v2.Warningf
 public import Proof.go_etcd_io.etcd.client.v3.Compare
+public import Proof.go_etcd_io.etcd.client.v3.Version
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__ResultChan
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__Stop
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watchChan__acceptAll

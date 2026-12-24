@@ -1,0 +1,5 @@
+# (real start-up, 2026-12-24) the gateway's `utilities`: types and names only, and the opcodes `runtime.NewPattern`
+# reads. The package has no variable and no `init` function.
+translate = ["!*", "OpCode", "OpNop", "OpPush", "OpLitPush", "OpPushM", "OpConcatN", "OpCapture", "OpEnd"]
+imports = ["!*", "bytes", "io", "sort", "strings"]
+translate_types = true

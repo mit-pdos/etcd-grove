@@ -83,7 +83,10 @@ GO_TOOLCHAIN = "go1.27.3"
 # same `net` files but `netgo_off.go` for `netgo_on.go`: the constant `netGoBuildTag`, read only by
 # the resolver's configuration (`conf.go`), which the model replaces. `netgo` changes no other
 # package's files.
-BUILD_TAGS = ["netgo"]
+# `osusergo` (real start-up, 2026-12-24): the pure-Go `os/user`, the files CGO_ENABLED=0 selects; its cgo variant
+# has no translation. No other package of the standard library has a file it selects, and no translation of
+# any project changed when it was added (`etc/goose.py --check`).
+BUILD_TAGS = ["netgo", "osusergo"]
 
 # Project raft's pin (projects raft and raft-tla translate two builds of it).
 RAFT_REV = "f3888e784685edc6dbafbe4c1b963f1fcb6c0cdf"
@@ -798,8 +801,11 @@ PROJECTS = [
         + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
-        lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
-                    "github.com/soheilhy/cmux=",
+        lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
+                    # (real start-up, initializers) p2-su-initmisc's packages
+                    "github.com/google=", "github.com/gorilla=", "github.com/sirupsen=", "go.yaml.in=", "sigs.k8s.io=",
+                    "golang.org/x/net=", "runtime/trace=", "internal/profile=", "os/user=", "io/ioutil=",
+                    "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "github.com/cenkalti=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
                     "models.lab=Net",
@@ -1201,13 +1207,83 @@ PROJECTS = [
             # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
             "internal/godebug",
             "net/netip",
-            # (real start-up, 2026-12-24) etcd's flag values, with bodies (notes/real-startup-plan.md)
+            # (real start-up, 2026-12-24) notes/real-startup-plan.md
             "go.etcd.io/etcd/pkg/v3/flags",
-            # (real start-up, 2026-12-24: notes/real-startup-plan.md, piece E) the multiplexer of `embed`'s ports
+            "go.etcd.io/etcd/pkg/v3/osutil",
             "github.com/soheilhy/cmux",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3client",
+            "go.etcd.io/etcd/server/v3/embed",
+            "go.etcd.io/etcd/server/v3/etcdmain",
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy/adapter",
+            "go.etcd.io/etcd/client/pkg/v3/tlsutil",
+            "go.etcd.io/etcd/client/pkg/v3/srv",
+            "go.etcd.io/etcd/pkg/v3/debugutil",
+            "go.uber.org/zap/zapgrpc",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/runtime",
+            "github.com/tmc/grpc-websocket-proxy/wsproxy",
+            "github.com/coreos/go-systemd/v22/daemon",
+            "github.com/spf13/cobra",
+            "go.opentelemetry.io/otel/sdk/trace",
+            "crypto/x509", "crypto/x509/pkix", "gopkg.in/natefinch/lumberjack.v2",
+            "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors",
+            # (real start-up's initializers, 2026-12-24) what embed's tracing imports: names only but for
+            # the package initializers and what they call
+            "go.opentelemetry.io/otel/sdk",
+            "go.opentelemetry.io/otel/sdk/instrumentation",
+            "go.opentelemetry.io/otel/sdk/internal/attrnorm",
+            "go.opentelemetry.io/otel/sdk/internal/x",
+            "go.opentelemetry.io/otel/sdk/resource",
+            "go.opentelemetry.io/otel/sdk/trace/internal/env",
+            "go.opentelemetry.io/otel/sdk/trace/internal/observ",
+            "go.opentelemetry.io/otel/semconv/v1.40.0",
+            "go.opentelemetry.io/otel/semconv/v1.43.0/otelconv",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/internal/tracetransform",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/counter",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/envconfig",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/observ",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/otlpconfig",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/retry",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/x",
+            "github.com/cenkalti/backoff/v5",
+            # (real start-up, 2026-12-24) names only but their initializers: generated protobuf packages, the grpc
+            # gateway and protobuf's v1 `jsonpb`, in etcdmain's import closure
+            "google.golang.org/protobuf/types/known/emptypb", "google.golang.org/protobuf/types/known/fieldmaskpb",
+            "google.golang.org/genproto/googleapis/api/httpbody", "google.golang.org/genproto/googleapis/rpc/errdetails",
+            "go.opentelemetry.io/proto/otlp/common/v1", "go.opentelemetry.io/proto/otlp/resource/v1",
+            "go.opentelemetry.io/proto/otlp/trace/v1", "go.opentelemetry.io/proto/otlp/collector/trace/v1",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/utilities",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule",
+            "go.etcd.io/etcd/api/v3/etcdserverpb/gw",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb/gw",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb/gw",
+            "github.com/golang/protobuf/jsonpb",
+            # (real start-up, 2026-12-24) for their package initializers (each .toml): what etcdmain's import
+            # closure has and the model did not initialize (runtime/trace is project k8s-apiserver's)
+            "go.etcd.io/etcd/client/pkg/v3/systemd",
+            "go.etcd.io/etcd/server/v3/proxy/tcpproxy",
+            "github.com/coreos/go-systemd/v22/journal",
+            "github.com/google/uuid",
+            "github.com/gorilla/websocket",
+            "github.com/sirupsen/logrus",
+            "go.yaml.in/yaml/v2",
+            "sigs.k8s.io/yaml",
+            "golang.org/x/net/context",
+            "internal/profile",
+            "os/user",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
-               os.path.join("github_com", "soheilhy"),
+               # (real start-up, 2026-12-24) the initializers' packages
+               os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "gorilla"),
+               os.path.join("github_com", "sirupsen"), "go_yaml_in", "sigs_k8s_io",
+               os.path.join("golang_org", "x", "net"),
+               os.path.join("internal", "profile"), os.path.join("os", "user"),
+               # (real start-up, 2026-12-24)
+               os.path.join("github_com", "soheilhy"), os.path.join("github_com", "coreos"),
+               os.path.join("github_com", "tmc"), os.path.join("github_com", "cenkalti"), os.path.join("github_com", "spf13", "cobra"),
+               os.path.join("crypto", "x509"), "gopkg_in",
                os.path.join("github_com", "prometheus"),
                os.path.join("github_com", "Masterminds"),
                os.path.join("k8s_io", "utils", "third_party"), "google_golang_org", "go_uber_org",

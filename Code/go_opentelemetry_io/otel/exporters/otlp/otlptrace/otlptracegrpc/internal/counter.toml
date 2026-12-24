@@ -1,0 +1,4 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The counter (zero).
+translate = ["!*", "exporterN"]
+imports = ["!*", "sync/atomic"]
+translate_types = true

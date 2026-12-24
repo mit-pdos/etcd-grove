@@ -17,6 +17,7 @@ public import Perennial.Proof.sync.Link
 public import Proof.github_com.prometheus.client_golang.prometheus.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_etcd_io.etcd.client.v3.naming.endpoints.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.Init
 public import Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.Init

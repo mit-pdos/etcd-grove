@@ -1,0 +1,4 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The three feature flags (`features.go`), with `newFeature`.
+translate = ["!*", "newFeature", "Resource", "Observability", "PerSeriesStartTimestamps"]
+imports = ["!*", "os", "strings"]
+translate_types = true

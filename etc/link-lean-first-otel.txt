@@ -1,0 +1,11 @@
+# The functions of otel's packages (`go.opentelemetry.io/otel/...`) that the package initializers of
+# otel's SDK and OTLP trace exporter call (2026-12-24), read by `etc/gen-link.py --otel`
+metric_WithDescription:
+metric_WithUnit:
+metric_WithInstrumentationVersion:
+metric_WithSchemaURL:
+attribute_Key__String:
+sdk_Version:
+sdk_internal_x_newFeature:
+otlptracegrpc_internal_x_newFeature:
+otelconv_SDKProcessorSpanProcessed__AttrErrorType:

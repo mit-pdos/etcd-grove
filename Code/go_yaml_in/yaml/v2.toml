@@ -1,0 +1,15 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
+# its variables and its `init` (the resolver's tables); the parser, the decoder and the encoder names only.
+translate = ["!*", "disableLineWrapping", "mapItemType", "durationType", "defaultMapType", "ifaceType", "timeType",
+  "ptrTimeType", "zeroValue", "default_tag_directives", "resolveTable", "resolveMap", "init.0",
+  "yaml_BOOL_TAG", "yaml_NULL_TAG", "yaml_FLOAT_TAG", "yaml_MERGE_TAG",
+  "allowedTimestampFormats", "structMap", "fieldMapMutex", "eventStrings"]
+imports = ["*", "!encoding"]
+translate_types = true
+
+[[skip]]
+names = ["base60float", "yamlStyleFloat"]
+reason = """
+`regexp.MustCompile` of a constant pattern (encode.go:298, resolve.go:84): `regexp` is translated names only but its own
+initializer (its compiler, `regexp/syntax`, is not translated). Go's documentation: `MustCompile` panics only if the
+pattern does not parse, and both patterns parse (the package's own tests run them); no effect beyond the variable."""

@@ -1,0 +1,6 @@
+# (real start-up, 2026-12-24) github.com/golang/protobuf v1.5.4's `jsonpb`: types and names only, and its one
+# variable, `nonFinite` (decode.go:458), with its initializer.
+translate = ["!*", "nonFinite", "_"]
+imports = ["!*", "errors", "fmt", "io", "math", "reflect", "sort", "strconv", "strings", "time",
+  "github.com/golang/protobuf/proto", "google.golang.org/protobuf/proto", "google.golang.org/protobuf/reflect/protoreflect"]
+translate_types = true
