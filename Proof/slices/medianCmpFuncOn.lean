@@ -39,34 +39,34 @@ theorem slices.medianCmpFunc.wp_proofOn
   list_elem xs (sint.nat a) as xa
   list_elem xs (sint.nat b) as xb
   list_elem xs (sint.nat c) as xc
-  wp_apply wp_order2CmpFunc P R data a b swaps_l cmp_code dq xs swaps xa xb (by omega) (by omega)
+  wp_apply wp_order2CmpFunc P R data a b swaps_l cmp_code dq xs swaps xa xb (by omega) (by omega) (by sort_on)
     $$ [Hxs Hswaps] with %a1 %b1 %sw1 ⟨Hxs, %Hab, Hswaps⟩
   · iframe; iframe #; ipureintro; exact ⟨Hxa_lookup, Hxb_lookup⟩
   rcases Hab with ⟨h1, h2, _⟩ | ⟨h1, h2, _⟩ <;> subst a1 b1
-  · wp_apply wp_order2CmpFunc P R data b c swaps_l cmp_code dq xs sw1 xb xc (by omega) (by omega)
+  · wp_apply wp_order2CmpFunc P R data b c swaps_l cmp_code dq xs sw1 xb xc (by omega) (by omega) (by sort_on)
       $$ [Hxs Hswaps] with %b2 %c2 %sw2 ⟨Hxs, %Hbc, Hswaps⟩
     · iframe; iframe #; ipureintro; exact ⟨Hxb_lookup, Hxc_lookup⟩
     rcases Hbc with ⟨h1, h2, _⟩ | ⟨h1, h2, _⟩ <;> subst b2 c2
-    · wp_apply wp_order2CmpFunc P R data a b swaps_l cmp_code dq xs sw2 xa xb (by omega) (by omega)
+    · wp_apply wp_order2CmpFunc P R data a b swaps_l cmp_code dq xs sw2 xa xb (by omega) (by omega) (by sort_on)
         $$ [Hxs Hswaps] with %a3 %b3 %sw3 ⟨Hxs, %Hab3, Hswaps⟩
       · iframe; iframe #; ipureintro; exact ⟨Hxa_lookup, Hxb_lookup⟩
       iapply HΦ; iframe; ipureintro
       rcases Hab3 with ⟨h1, h2, _⟩ | ⟨h1, h2, _⟩ <;> subst a3 b3 <;> simp
-    · wp_apply wp_order2CmpFunc P R data a c swaps_l cmp_code dq xs sw2 xa xc (by omega) (by omega)
+    · wp_apply wp_order2CmpFunc P R data a c swaps_l cmp_code dq xs sw2 xa xc (by omega) (by omega) (by sort_on)
         $$ [Hxs Hswaps] with %a3 %b3 %sw3 ⟨Hxs, %Hab3, Hswaps⟩
       · iframe; iframe #; ipureintro; exact ⟨Hxa_lookup, Hxc_lookup⟩
       iapply HΦ; iframe; ipureintro
       rcases Hab3 with ⟨h1, h2, _⟩ | ⟨h1, h2, _⟩ <;> subst a3 b3 <;> simp
-  · wp_apply wp_order2CmpFunc P R data a c swaps_l cmp_code dq xs sw1 xa xc (by omega) (by omega)
+  · wp_apply wp_order2CmpFunc P R data a c swaps_l cmp_code dq xs sw1 xa xc (by omega) (by omega) (by sort_on)
       $$ [Hxs Hswaps] with %b2 %c2 %sw2 ⟨Hxs, %Hbc, Hswaps⟩
     · iframe; iframe #; ipureintro; exact ⟨Hxa_lookup, Hxc_lookup⟩
     rcases Hbc with ⟨h1, h2, _⟩ | ⟨h1, h2, _⟩ <;> subst b2 c2
-    · wp_apply wp_order2CmpFunc P R data b a swaps_l cmp_code dq xs sw2 xb xa (by omega) (by omega)
+    · wp_apply wp_order2CmpFunc P R data b a swaps_l cmp_code dq xs sw2 xb xa (by omega) (by omega) (by sort_on)
         $$ [Hxs Hswaps] with %a3 %b3 %sw3 ⟨Hxs, %Hab3, Hswaps⟩
       · iframe; iframe #; ipureintro; exact ⟨Hxb_lookup, Hxa_lookup⟩
       iapply HΦ; iframe; ipureintro
       rcases Hab3 with ⟨h1, h2, _⟩ | ⟨h1, h2, _⟩ <;> subst a3 b3 <;> simp
-    · wp_apply wp_order2CmpFunc P R data b c swaps_l cmp_code dq xs sw2 xb xc (by omega) (by omega)
+    · wp_apply wp_order2CmpFunc P R data b c swaps_l cmp_code dq xs sw2 xb xc (by omega) (by omega) (by sort_on)
         $$ [Hxs Hswaps] with %a3 %b3 %sw3 ⟨Hxs, %Hab3, Hswaps⟩
       · iframe; iframe #; ipureintro; exact ⟨Hxb_lookup, Hxc_lookup⟩
       iapply HΦ; iframe; ipureintro

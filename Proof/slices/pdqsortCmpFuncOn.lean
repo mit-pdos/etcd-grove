@@ -84,7 +84,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
   have Hlen_x' := HPerm1.length_eq
   wp_if_destruct
   · -- falls to insertionSort
-    wp_apply wp_insertionSortCmpFunc P R data a_val b_val cmp_code xs' $$ [Hxs]
+    wp_apply wp_insertionSortCmpFunc P R data a_val b_val cmp_code xs' (by sort_on) $$ [Hxs]
       with %xs'' ⟨Hxs, %Hperm1, %Hsorted, %Houtside⟩
     · iframe Hxs; iframe #; ipureintro; word
     wp_for_post
@@ -97,7 +97,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
         (outsideSame_loosen _ _ _ _ _ _ Houtside (by word) (by word))
   wp_if_destruct
   · -- falls to heapSort
-    wp_apply wp_heapSortCmpFunc P R data a_val b_val cmp_code xs' $$ [Hxs]
+    wp_apply wp_heapSortCmpFunc P R data a_val b_val cmp_code xs' (by sort_on) $$ [Hxs]
       with %xs'' ⟨Hxs, %Hperm1, %Hsorted, %Houtside⟩
     · iframe Hxs; iframe #; ipureintro; word
     wp_for_post
@@ -125,7 +125,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
   · cases bl2
     · simp only [Bool.not_false]
       wp_auto
-      wp_apply wp_breakPatternsCmpFunc P R data a_val b_val cmp_code xs' $$ [Hxs]
+      wp_apply wp_breakPatternsCmpFunc P R data a_val b_val cmp_code xs' (by sort_on) $$ [Hxs]
         with %xs2 ⟨Hxs, %Hperm2, %Houtside2⟩
       · iframe Hxs; iframe #; ipureintro; word
       isplitr
@@ -153,7 +153,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
   clear HPerm1 HPartialsorted Header Houtside1 Hlen_x'
   have Hlen2 := HPerm2.length_eq
   wp_auto
-  wp_apply wp_choosePivotCmpFunc P R data a_val b_val cmp_code xs2 $$ [Hxs]
+  wp_apply wp_choosePivotCmpFunc P R data a_val b_val cmp_code xs2 (by sort_on) $$ [Hxs]
     with %r %hint ⟨Hxs, %Hrbound⟩
   · iframe Hxs; iframe #; ipureintro; word
   -- reverse a decreasing range
@@ -177,7 +177,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
   · try simp only [decreasingHint, increasingHint]
     wp_pures
     wp_if_destruct
-    · wp_apply wp_reverseRangeCmpFunc P R data a_val b_val cmp_code xs2 $$ [Hxs]
+    · wp_apply wp_reverseRangeCmpFunc P R data a_val b_val cmp_code xs2 (by sort_on) $$ [Hxs]
         with %xs3 ⟨Hxs, %Hperm, %Houtside⟩
       · iframe Hxs; iframe #; ipureintro; word
       isplitr
@@ -234,7 +234,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
       first | exact Or.inr rfl | trivial | simp
     wp_auto
     wp_if_destruct
-    · wp_apply wp_partialInsertionSortCmpFunc P R data a_val b_val cmp_code xs3 $$ [Hxs]
+    · wp_apply wp_partialInsertionSortCmpFunc P R data a_val b_val cmp_code xs3 (by sort_on) $$ [Hxs]
         with %xs4 %bl ⟨Hxs, %Hperm, %Hsorted, %Houtside⟩
       · iframe Hxs; iframe #; ipureintro; exact ⟨Header3, by word⟩
       cases bl
@@ -311,7 +311,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
         ipureintro
         refine ⟨by word, HPerm4', outsideSame_refl _ _ _, Header4, ?_⟩
         first | exact Or.inr ⟨rfl, rfl, rfl⟩ | exact Or.inr ⟨trivial, rfl, rfl⟩
-      · wp_apply wp_partitionEqualCmpFunc P R data a_val b_val r3 cmp_code xs4 $$ [Hxs]
+      · wp_apply wp_partitionEqualCmpFunc P R data a_val b_val r3 cmp_code xs4 (by sort_on) $$ [Hxs]
           with %xs5 %new_a ⟨Hxs, %Hrange5, %Hperm5, %Hpart5, %Houtside5⟩
         · iframe Hxs; iframe #; ipureintro
           refine ⟨by word, by word, ?_⟩
@@ -368,7 +368,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
   subst new_a
   clear Houtside5 HPerm5 Header5 ab_range5
   wp_auto
-  wp_apply wp_partitionCmpFunc P R data a_val b_val r3 cmp_code xs4 $$ [Hxs]
+  wp_apply wp_partitionCmpFunc P R data a_val b_val r3 cmp_code xs4 (by sort_on) $$ [Hxs]
     with %xs6 %bl %r1 ⟨Hxs, %rrange1, %Hperm6, %Hpart6, %Houtside6⟩
   · iframe Hxs; iframe #; ipureintro; exact ⟨by word, by word⟩
   have HPerm6' := HPerm4'.trans Hperm6

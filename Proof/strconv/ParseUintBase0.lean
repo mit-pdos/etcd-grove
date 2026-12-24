@@ -4,7 +4,7 @@
 module
 
 public import Spec.strconv.ParseUintBase0
-public import Spec.internal.strconv.ParseUintBase0
+public import Spec.internal.strconv.ParseUintAtBase0
 public import Perennial.Proof.ProofPrelude
 
 @[expose] public section
@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : strconv.Assumptions]
 
 theorem strconv.ParseUint.wp_proofBase0
-    (wp_ParseUint : internal.strconv.ParseUint.specBase0 (GF := GF) (hG := hG)) :
+    (wp_ParseUint : internal.strconv.ParseUint.specAtBase0 (GF := GF) (hG := hG)) :
     strconv.ParseUint.specBase0 (GF := GF) (hG := hG) := by
   intro n
   wp_start

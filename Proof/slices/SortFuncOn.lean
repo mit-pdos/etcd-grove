@@ -38,7 +38,7 @@ theorem slices.SortFunc.wp_proofOn
   wp_auto
   ihave %Hlen := ownSlice_len _ _ _ $$ Hxs
   wp_apply wp_Len with %l _
-  wp_apply wp_pdqsortCmpFunc P R data (W64 0) data.len l cmp_code xs $$ [Hxs]
+  wp_apply wp_pdqsortCmpFunc P R data (W64 0) data.len l cmp_code xs (by sort_on) $$ [Hxs]
     with %xs' ⟨Hxs, %Hperm, %Hsorted, %Houtside⟩
   · iframe Hxs; iframe #; ipureintro
     refine ⟨by word, ?_⟩

@@ -1,0 +1,65 @@
+# The functions linked in `Proof/flag/Link.lean` (all Lean-first), read by `etc/gen-link.py --flag`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace `flag`.
+# (real start-up, 2026-12-24)
+#
+# Not linked: `durationValue__Set`, whose proof takes `time.ParseDuration`'s spec, which nothing proves yet
+# (`Spec/time/ParseDuration.lean`).
+#
+# `strconv.ParseUint` in base 0
+strconv_ParseUint+AtBase0:
+strconv_ParseUint+Base0: strconv_ParseUint+AtBase0
+# `slices.SortFunc` over a comparison right only on the slice's elements
+slices_SortFunc+On: =_root_.Perennial.math.bits.wp_Len slices_pdqsortCmpFunc+On
+slices_breakPatternsCmpFunc+On: =_root_.Perennial.slices.wp_nextPowerOfTwo =_root_.Perennial.slices.xorshift.wp_Next
+slices_choosePivotCmpFunc+On: slices_medianCmpFunc+On slices_medianAdjacentCmpFunc+On
+slices_heapSortCmpFunc+On: slices_siftDownCmpFunc+On
+slices_insertionSortCmpFunc+On:
+slices_medianAdjacentCmpFunc+On: slices_medianCmpFunc+On
+slices_medianCmpFunc+On: slices_order2CmpFunc+On
+slices_order2CmpFunc+On:
+slices_partialInsertionSortCmpFunc+On:
+slices_partitionCmpFunc+On:
+slices_partitionEqualCmpFunc+On:
+slices_pdqsortCmpFunc+On: slices_insertionSortCmpFunc+On slices_heapSortCmpFunc+On slices_breakPatternsCmpFunc+On slices_choosePivotCmpFunc+On slices_reverseRangeCmpFunc+On slices_partialInsertionSortCmpFunc+On slices_partitionEqualCmpFunc+On slices_partitionCmpFunc+On
+slices_reverseRangeCmpFunc+On:
+slices_siftDownCmpFunc+On:
+# `flag`
+FlagSet__Args:
+FlagSet__BoolVar: newBoolValue boolValue__String boolValue__IsBoolFlag FlagSet__Var
+FlagSet__DurationVar: newDurationValue durationValue__String FlagSet__Var+Text
+FlagSet__Int64Var: newInt64Value int64Value__String FlagSet__Var
+FlagSet__IntVar: newIntValue intValue__String FlagSet__Var
+FlagSet__Lookup:
+FlagSet__NArg:
+FlagSet__Parse: FlagSet__parseOne
+FlagSet__Set: FlagSet__set
+FlagSet__StringVar: newStringValue stringValue__String FlagSet__Var
+FlagSet__Uint64Var: newUint64Value uint64Value__String FlagSet__Var
+FlagSet__UintVar: newUintValue uintValue__String FlagSet__Var
+FlagSet__Var+Text:
+FlagSet__Var:
+FlagSet__Visit: sortFlags
+FlagSet__VisitAll: sortFlags
+FlagSet__parseOne:
+FlagSet__set:
+NewFlagSet:
+boolValue__IsBoolFlag:
+boolValue__Set:
+boolValue__String:
+durationValue__String: =EtcdGrove.time.Duration.String.wp_proof
+int64Value__String:
+intValue__String:
+newBoolValue:
+newDurationValue:
+newInt64Value:
+newIntValue:
+newStringValue:
+newUint64Value:
+newUintValue:
+sortFlags: =_root_.Perennial.strings.wp_Compare slices_SortFunc+On
+stringValue__Set:
+stringValue__String:
+uint64Value__Set: strconv_ParseUint+Base0
+uint64Value__String:
+uintValue__Set: strconv_ParseUint+Base0
+uintValue__String:

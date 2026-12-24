@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : internal.strconv.Assumptions]
 
 /-- See the file header. -/
-abbrev internal.strconv.ParseUint.specBase0 : Prop :=
+abbrev internal.strconv.ParseUint.specAtBase0 : Prop :=
   ∀ (n : w64),
     {{ isPkgInit (PROP := IProp GF) pkg_id.internal.strconv }}
       (App (App (App (Val (@! ParseUint)) (Val #(internal.strconv.fmtUint n (W64 10)))) (Val #(W64 0))) (Val #(W64 64)))

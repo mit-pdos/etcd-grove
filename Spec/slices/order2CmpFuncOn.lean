@@ -32,7 +32,7 @@ abbrev slices.order2CmpFunc.specOn : Prop :=
     [IntoValTyped (GF := GF) E Et] (P : E → Prop) (R : E → E → Prop) [StrictWeakOrder R] (data : GoSlice)
     (a b : w64) (swaps_l : Loc) (cmp_code : GoFunc) (dq : DFrac) (xs : List E) (swaps : w64)
     (xa xb : E) (Ha_bound : 0 ≤ sint.Z a) (Hb_bound : 0 ≤ sint.Z b)
-      (_HP : ∀ x ∈ xs, P x := by sort_on),
+      (_HP : ∀ x ∈ xs, P x),
     {{ isPkgInit (PROP := IProp GF) pkg_id.slices ∗
         "Hxs" ∷ data ↦*{dq} xs ∗
         "%Hxa" ∷ ⌜xs[sint.nat a]? = some xa⌝ ∗

@@ -5,7 +5,7 @@ the errors.
 -/
 module
 
-public import Spec.internal.strconv.ParseUintBase0
+public import Spec.internal.strconv.ParseUintAtBase0
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
@@ -85,8 +85,8 @@ theorem internal.strconv.fmtUint10_base0 (n : w64) :
         have h0 : d = 0 := hd ⟨d, hdlt⟩ (by simpa using hh)
         exact hl (by rw [h0]; rfl)
 
-theorem internal.strconv.ParseUint.wp_proofBase0 :
-    internal.strconv.ParseUint.specBase0 (GF := GF) (hG := hG) := by
+theorem internal.strconv.ParseUint.wp_proofAtBase0 :
+    internal.strconv.ParseUint.specAtBase0 (GF := GF) (hG := hG) := by
   intro n
   obtain ⟨Hdig, Hne, Hzero, Hval⟩ := internal.strconv.fmtUint10_base0 n
   generalize internal.strconv.fmtUint n (W64 10) = s at *

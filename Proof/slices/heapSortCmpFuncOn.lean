@@ -60,7 +60,7 @@ theorem slices.heapSortCmpFunc.wp_proofOn
     have e1 : sint.nat (i_val + W64 1) = sint.nat i_val + 1 := by word
     rw [e1] at Heap1
     have hl1 := HPerm1.length_eq
-    wp_apply wp_siftDownCmpFunc.1 P R data i_val (b - a) a b cmp_code xs' $$ [Hxs]
+    wp_apply wp_siftDownCmpFunc.1 P R data i_val (b - a) a b cmp_code xs' (by sort_on) $$ [Hxs]
       with %xs'' ⟨Hxs, %HPermPost, %HSegPost, %HeapPost, %HoutPost⟩
     · iframe Hxs; iframe #; ipureintro
       exact ⟨⟨by word, by word, by word, by word, by word, by word⟩, HSeg1, Heap1⟩
@@ -123,7 +123,7 @@ theorem slices.heapSortCmpFunc.wp_proofOn
         rw [e0, Nat.add_zero] at Hxi
         rw [Hx0] at Hxi; cases Hxi
         rw [e0, Nat.add_zero, list_insert_id (list_lookup_insert_eq _ (by word)), list_insert_id Hx0]
-        wp_apply wp_siftDownCmpFunc.2 P R data a b cmp_code xs' $$ [Hxs] with Hxs
+        wp_apply wp_siftDownCmpFunc.2 P R data a b cmp_code xs' (by sort_on) $$ [Hxs] with Hxs
         · iframe Hxs; iframe #; ipureintro; exact ⟨by word, by word, by word⟩
         wp_for_post
         iframe

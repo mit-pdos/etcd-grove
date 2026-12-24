@@ -29,7 +29,7 @@ abbrev slices.partialInsertionSortCmpFunc.specOn : Prop :=
   ∀ {E : Type} [ZeroVal E] [TypedPointsto (GF := GF) E] {Et : go.GoType}
     [IntoValTyped (GF := GF) E Et] (P : E → Prop) (R : E → E → Prop) [StrictWeakOrder R] (data : GoSlice)
     (a b : w64) (cmp_code : GoFunc) (xs : List E)
-      (_HP : ∀ x ∈ xs, P x := by sort_on),
+      (_HP : ∀ x ∈ xs, P x),
     {{ isPkgInit (PROP := IProp GF) pkg_id.slices ∗
         "Hxs" ∷ data ↦* xs ∗
         "#Hcmp" ∷ cmpImplementsOn P R cmp_code ∗

@@ -52,23 +52,23 @@ theorem slices.choosePivotCmpFunc.wp_proofOn
   · have h8 : 8 ≤ sint.Z b - sint.Z a := by rw [← Hl]; exact Hif
     wp_if_destruct
     · wp_apply wp_medianAdjacentCmpFunc P R data (a + d * 1) swaps_ptr cmp_code (DFrac.own 1)
-        xs _ $$ [Hxs swaps] with %ri %sw1 ⟨Hxs, %Hri, swaps⟩
+        xs _ (by sort_on) $$ [Hxs swaps] with %ri %sw1 ⟨Hxs, %Hri, swaps⟩
       · iframe; iframe #; ipureintro; rw [Hi]; omega
       wp_apply wp_medianAdjacentCmpFunc P R data (a + d * 2) swaps_ptr cmp_code (DFrac.own 1)
-        xs _ $$ [Hxs swaps] with %rj %sw2 ⟨Hxs, %Hrj, swaps⟩
+        xs _ (by sort_on) $$ [Hxs swaps] with %rj %sw2 ⟨Hxs, %Hrj, swaps⟩
       · iframe; iframe #; ipureintro; rw [Hj]; omega
       wp_apply wp_medianAdjacentCmpFunc P R data (a + d * 3) swaps_ptr cmp_code (DFrac.own 1)
-        xs _ $$ [Hxs swaps] with %rk %sw3 ⟨Hxs, %Hrk, swaps⟩
+        xs _ (by sort_on) $$ [Hxs swaps] with %rk %sw3 ⟨Hxs, %Hrk, swaps⟩
       · iframe; iframe #; ipureintro; rw [Hk]; omega
       rw [Hi] at Hri; rw [Hj] at Hrj; rw [Hk] at Hrk
-      wp_apply wp_medianCmpFunc P R data ri rj rk swaps_ptr cmp_code (DFrac.own 1) xs _
+      wp_apply wp_medianCmpFunc P R data ri rj rk swaps_ptr cmp_code (DFrac.own 1) xs _ (by sort_on)
         $$ [Hxs swaps] with %r %sw4 ⟨Hxs, %Hr, swaps⟩
       · iframe; iframe #; ipureintro; omega
       have : sint.Z a ≤ sint.Z r ∧ sint.Z r < sint.Z b := by
         rcases Hr with h | h | h <;> subst h <;> omega
       wp_if_destruct <;> (try wp_if_destruct) <;> ((try simp only [increasingHint, decreasingHint, unknownHint]); wp_auto; iapply HΦ; iframe; ipureintro; exact this)
     · wp_apply wp_medianCmpFunc P R data (a + d * 1) (a + d * 2) (a + d * 3) swaps_ptr
-        cmp_code (DFrac.own 1) xs _ $$ [Hxs swaps] with %r %sw4 ⟨Hxs, %Hr, swaps⟩
+        cmp_code (DFrac.own 1) xs _ (by sort_on) $$ [Hxs swaps] with %r %sw4 ⟨Hxs, %Hr, swaps⟩
       · iframe; iframe #; ipureintro; rw [Hi, Hj, Hk]; omega
       have : sint.Z a ≤ sint.Z r ∧ sint.Z r < sint.Z b := by
         rcases Hr with h | h | h <;> subst h <;> omega

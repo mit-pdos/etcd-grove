@@ -36,7 +36,7 @@ theorem slices.medianAdjacentCmpFunc.wp_proofOn
   wp_start as H
   iNamed H
   wp_auto
-  wp_apply wp_medianCmpFunc P R data (a - W64 1) a (a + W64 1) swaps_l cmp_code dq xs swaps
+  wp_apply wp_medianCmpFunc P R data (a - W64 1) a (a + W64 1) swaps_l cmp_code dq xs swaps (by sort_on)
     $$ [Hxs Hswaps] with %r %sw ⟨Hxs, %Hr, Hswaps⟩
   · iframe; iframe #; ipureintro; word
   iapply HΦ; iframe; ipureintro
