@@ -91,6 +91,8 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
        etc/gen-link.py --gateway > Proof/github_com/grpc_ecosystem/grpc_gateway/v2/runtime/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
+       etc/gen-link.py --clientpkg > Proof/go_etcd_io/etcd/client/pkg/v3/Link.lean
+       etc/gen-link.py --embed > Proof/go_etcd_io/etcd/server/v3/embed/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
        etc/gen-link.py --hraft > Hraft/Proof/github_com/hashicorp/raft/Link.lean
        etc/gen-link.py --hraft-snapstore > Hraft/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
@@ -702,6 +704,17 @@ LEAN_FIRST = {
                      "go_etcd_io.etcd.server.v3.etcdserver.api.membership go_etcd_io.etcd.client.pkg.v3.types",
                      "github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions",
                      "etcd_safe's deployment check (`examples/etcd/dist/deployment`)", [""]),
+    # (real start-up, 2026-12-24) the URL lists and maps of etcd's configuration, the TLS versions
+    "--clientpkg": ("link-lean-first-clientpkg.txt",
+                    "go_etcd_io.etcd.client.pkg.v3.types go_etcd_io.etcd.client.pkg.v3.tlsutil",
+                    "go_etcd_io.etcd.client.pkg.v3.types.Assumptions",
+                    "The proofs of `client/pkg/v3/types` and `client/pkg/v3/tlsutil` as etcd's configuration uses "
+                    "them", [""]),
+    # (real start-up, 2026-12-24) the configuration of etcd's own main
+    "--embed": ("link-lean-first-embed.txt",
+                "go_etcd_io.etcd.server.v3.embed",
+                "go_etcd_io.etcd.server.v3.embed.Assumptions",
+                "The methods of `embed.Config` that only compute (`server/v3/embed`)", [""]),
 }
 # The GooseLang extensions a mode's specs assume (their binders, after the semantics variables): the
 # Linux file extension's specs are over any semantics of it with `FsSemOk`
@@ -710,7 +723,8 @@ EXTS = {"--bboltfs": "[ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]"}
 # The package assumptions a mode's sections take beside its own package's (after `package_sem`): those
 # of packages its proofs call into that its package's `Assumptions` does not import (`types`'s and
 # `strings`'s come from the deployment's)
-PKG_ASMS = {"--deployment": "[go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] "
+PKG_ASMS = {"--clientpkg": "[go_etcd_io.etcd.client.pkg.v3.tlsutil.Assumptions]",
+            "--deployment": "[go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] "
                             "[_root_.Perennial.sort.Assumptions] [_root_.Perennial.crypto.sha1.Assumptions] "
                             "[encoding.binary.Assumptions]"}
 # The namespaces a mode's links open before those binders (the file extension's names are in `Fs`).
@@ -735,7 +749,8 @@ NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "co
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
               "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
-              "--apimodel": "apimodel", "--bboltfs": "osfs_bboltfs", "--deployment": "etcd_dist"}
+              "--apimodel": "apimodel", "--bboltfs": "osfs_bboltfs", "--deployment": "etcd_dist",
+              "--clientpkg": "clientpkg", "--embed": "embed_config"}
 # The Links a mode imports for the callees' results they already define (see "Reuse" above), by
 # their module below `Proof/`, beside those of its `@` callees.
 REUSES = {"--server": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link"],
@@ -749,6 +764,10 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--backend": ["Proof.os.RemoveAllFileS"],
                  # (etcd-dist D2) Perennial's results the member ids' proofs take (`=` callees), net/http's
                  # `URL.String` boundary, `fmt.Errorf` of basic arguments
+                 "--clientpkg": ["Perennial.Proof.strings.Link", "Proof.net.http.Axioms",
+                                 "Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked",
+                                 "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
+                 "--embed": ["Proof.net.http.Axioms", "Proof.net.url.Results", "Net.Proof.net.SplitHostPortLinked"],
                  "--deployment": ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link",
                                   "Perennial.Proof.crypto.sha1.Link", "Proof.net.http.Axioms",
                                   "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
