@@ -24,7 +24,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 /-- **`txn.guard(ops)`**: `guardKeys` then `guardRanges`: an error, or comparisons. The context
-must be cancelable. -/
+must be cancelable. Every operation that writes is
+guarded (`guardsOp`). -/
 abbrev txnLeasing.guard.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (dq : DFrac) (sl : GoSlice) (os : List OpFull),

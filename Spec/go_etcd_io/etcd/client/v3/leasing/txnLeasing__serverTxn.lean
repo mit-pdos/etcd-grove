@@ -28,7 +28,9 @@ succeeds commits "if the guards hold (no other client's lease on a written key o
 user's transaction nested, else get the written keys' lease keys", revoking the leases found;
 on success applies the user's operations to the cache (`commitToCache`) and returns the nested
 transaction's response with the outer header: what the client's `Commit` returns for the user's
-transaction (`txnCommitResult`). The context must be cancelable. -/
+transaction (`txnCommitResult`). The context must be cancelable. The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits the user's operations as
+one transaction (`LTxnBuild.admitted`). -/
 abbrev txnLeasing.serverTxn.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64),

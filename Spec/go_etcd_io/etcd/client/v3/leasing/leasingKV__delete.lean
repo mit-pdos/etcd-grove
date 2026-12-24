@@ -27,7 +27,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 `deleteRange`; a key's delete is committed by `tryModifyOp` or `revoke` (both, if the key is not
 cached: a finding) until one succeeds or the context is done, and deleted from the cache.
 Returns an error, or the delete of `o`'s range (`deleteCommitted`). The context must be
-cancelable. -/
+cancelable. The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits deleting the range
+(`admitsDelete`). -/
 abbrev leasingKV.delete.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)

@@ -27,7 +27,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 `commitOutcome`. The context must be cancelable; the thread's token is kept (a reader slot
 borrowed with it from the leasing KV's pool and given back). The transaction is within `LTxnBuild.sizeOk`, so
 that the server transaction it sends (the user's nested, with guards and fallback gets) fits a gRPC
-message ("Leasing's sizes"). -/
+message ("Leasing's sizes"). The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits the user's operations as
+one transaction (`LTxnBuild.admitted`). -/
 abbrev txnLeasing.Commit.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64),

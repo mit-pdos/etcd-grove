@@ -28,7 +28,9 @@ entry (its revision `rev`, a waiter channel `wc` if cached) and commits `op` gua
 key's create revision being at most `rev`. Returns `(nil, nil, err)` on an error (the key evicted)
 or if the guard failed (`err` nil), or the committed transaction (`opCommitted`) and the waiter
 channel to close (nil if the key was not cached: then the caller also runs `revoke`, which
-commits `op` **again**, a finding). -/
+commits `op` **again**, a finding). The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): the operation writes its key and no
+other (`writesKey`), and `γ.adm` admits it alone. -/
 abbrev leasingKV.tryModifyOp.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)

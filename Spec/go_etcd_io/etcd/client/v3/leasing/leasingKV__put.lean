@@ -27,7 +27,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 `waitSession`, commits it by `tryModifyOp` or `revoke` (both, if the key is not cached: a finding)
 until one succeeds or the context is done; on success updates the key's cache entry under the
 lock (`Update`). Returns an error, or the put (`putCommitted`: its revision, the state before it,
-and the cache's step). The context must be cancelable. -/
+and the cache's step). The context must be cancelable. The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits the put alone. -/
 abbrev leasingKV.put.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)

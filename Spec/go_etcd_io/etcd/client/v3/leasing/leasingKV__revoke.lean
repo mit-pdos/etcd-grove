@@ -28,7 +28,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 created at or before this client's entry revision `rev` (or absent), else puts `"REVOKE"` into
 the lease key (keeping its lease) and waits for the holder to give it up (`waitRescind`, no
 promise). Returns an error, or (`nil` error) the committed `op` (`opCommitted`), or a response
-that did not succeed (`notCommitted`). The context must be cancelable. -/
+that did not succeed (`notCommitted`). The context must be cancelable. The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): the operation is a get of `key`, or a
+write of it that `γ.adm` admits alone (`revokeOk`). -/
 abbrev leasingKV.revoke.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (opv : go_etcd_io.etcd.client.v3.Op)

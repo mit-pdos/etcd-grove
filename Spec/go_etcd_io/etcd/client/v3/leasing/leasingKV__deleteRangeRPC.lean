@@ -27,7 +27,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 transaction guarded by every lease key of `[pfx ++ key, pfx ++ end)` created at or before
 `maxLeaseRev`, then deletes the deleted keys' entries from the cache. Returns `(nil, err)` on an
 error (the range is evicted: `EvictRange`, which evicts `key` alone, a finding), `(nil, nil)` if
-the guard failed, or the delete (`deleteCommitted`). -/
+the guard failed, or the delete (`deleteCommitted`). The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits deleting the range.
+The range end is not empty: with an empty one the guard would be on the lease keys `[pfx ++ key, pfx)`, which are none, and the
+delete unguarded; `deleteRange` never passes one. -/
 abbrev leasingKV.deleteRangeRPC.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (maxLeaseRev : w64) (key e : GoString) (lo : w64),

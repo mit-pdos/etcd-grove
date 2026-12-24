@@ -27,7 +27,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 key gs`). The context must be cancelable; the thread's token is kept (a reader slot
 borrowed with it from the leasing KV's pool and given back). The operation's key and range end are at most `2 ^ 27`
 bytes and its value `2 ^ 28` (`OpShape`: leasing's own requests carry it with the prefixed key;
-"Leasing's sizes"). -/
+"Leasing's sizes"). The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits deleting the range
+(`admitsDelete`). -/
 abbrev leasingKV.Delete.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)

@@ -25,7 +25,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 /-- **`txn.guardKeys(ops)`**: for each key a non-get operation writes (once), the comparison
 "its lease key was created at or before this client's entry revision" (`Rev`): comparisons, in a
-slice whose spare capacity is owned. -/
+slice whose spare capacity is owned. Every operation on a single key
+that writes is guarded (`guardsOp`). -/
 abbrev txnLeasing.guardKeys.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (dq : DFrac) (sl : GoSlice)
     (os : List OpFull),

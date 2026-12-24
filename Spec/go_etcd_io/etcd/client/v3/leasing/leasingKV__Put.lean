@@ -27,7 +27,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 val gs`, a put a transaction can run: `top`). The context must be cancelable; the thread's token is kept (a reader slot
 borrowed with it from the leasing KV's pool and given back). The operation's key
 and range end are at most `2 ^ 27` bytes and its value `2 ^ 28` (`OpShape`: leasing's own requests
-carry it with the prefixed key; "Leasing's sizes"). -/
+carry it with the prefixed key; "Leasing's sizes"). The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits the put alone. -/
 abbrev leasingKV.Put.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)

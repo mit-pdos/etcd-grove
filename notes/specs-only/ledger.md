@@ -67533,3 +67533,19 @@ The scope remains a single auth-off voter with a fresh private workspace,
 a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
+
+### 2026-12-24, #102 item 14 (C), leasing's KV premise accepts every transaction
+
+- *Spec:* every spec of `client/v3/leasing` through `isLeasingKV`/`isLeasingEtcdClient`
+  (`Spec/.../client/v3/leasing/`), by `isEtcdTxnKVO` (`cache/v3/InvEtcdTxnOwn.lean`).
+- *Defect:* the premise asks for a KV whose `Commit` accepts any transaction in the size bounds. A
+  deployed KV keeps an invariant of its history (`KMNames.W`), which some transactions break, so no
+  deployed KV with a nontrivial `W` meets it.
+- *Evidence:* `kv_txn_commit_km_mode` (`client/v3/KMTxn.lean`) requires that the transaction keep `γ.W`.
+- *Change:* `isEtcdTxnKVOn kv pfx P` (transactions satisfying `P`; `isEtcdTxnKVO` is `P := True`),
+  at `P := leasingTxn pfx adm`: the six shapes leasing sends, the user's writes among them those `adm`
+  admits, which the methods' preconditions ask for. `adm := fun _ => True` admits every user write.
+- *Also:* `deleteRangeRPC` takes a non-empty range end. With `end = ""` its guard is on the empty range
+  `[pfx ++ key, pfx)`, so the old spec allowed an unguarded delete; its caller never passes one.
+- *Open:* the deployed KV still does not meet the premise, for another reason: `decisions.md`, "Leasing:
+  the KV premise by transaction shape", "What is left".

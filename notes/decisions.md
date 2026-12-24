@@ -46034,3 +46034,34 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 **Landed with package E** (`d4-s102-bland/2026-12-22`, the packages of #102 item 6 that need no change of etcd). Both changed the
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
+
+## Leasing: the KV premise by transaction shape (2026-12-24 · #102 item 14 (C), branch `zp3-leaseC/2026-12-24`)
+
+**Problem.** Leasing's specs took a KV that commits any transaction (`isEtcdTxnKVO`). The deployed KV
+keeps an invariant `γ.W` of its history, so it commits only transactions that keep it.
+
+**Decision.** `isEtcdTxnKVOn kv pfx P` commits the transactions satisfying `P`; `isEtcdTxnKVO` is the
+instance `P := True`, so its other users are unchanged. Leasing takes it at `leasingTxn pfx adm`
+(`InvLeasingShapes.lean`), one inductive with a constructor per place the Go code commits: `acquire`,
+`modify` (`tryModifyOp`), `revoke`, `deleteRange`, `rescind`, `user` (`serverTxn`). A shape states the
+guards on lease keys that the code sends, so a KV may rely on them. `adm` is the user's choice of
+writes: a parameter of `NewKV`, kept in `LeasingNames.adm`, and a pure premise of each writing method.
+The specs hold for every `adm`, so they mention no workload.
+
+As `ContenderWrites` for the lock and election recipes, `LeasingWrites γ pfx U` (`InvLeasingWrites.lean`)
+says that every shape keeps `γ.W`. It holds for a KV that accepts everything (`of_writable`), and for
+"each revision puts at most one key of `P`" if the user's transactions put at most one (`of_onePut`).
+`leasingTxn_commitMode`: if the user's transactions name no lease, every shape is in a class the
+deployed `Commit` serves (`kmCommitMode`); only `acquire` names a lease.
+
+**Rejected.** A separate premise per call site (six `Commit` specs in `isLeasingKV`): the client would
+prove six triples about one method. `adm` as a predicate on keys: `serverTxn` commits several operations
+in one revision, and an invariant such as `onePutLog` depends on them together.
+
+**What is left.** No instance at the deployed KV is proved. Leasing writes into the reply: `acquire`
+sets `TxnResponse.Succeeded`, `get` and `put` the `Header` of a branch's response. `isEtcdTxnKVOn`'s
+reply owns those fields; the deployed reply model (`pbTxnResponse.recvOwn`, `client/v3/InvKVConn.lean`)
+owns the key-values' `Key` fields and gives `Succeeded` and those headers read-only. Owning them is true
+of grpc-go (it keeps no reference to a decoded reply) but changes what the axiom
+`grpc.ClientConn.Invoke.wp_proof` promises, so it needs its own approval. The instance also needs
+`kv_txn_commit_km_mode` for nested transactions (`serverTxn`'s; it takes `TxnModel.plain`).

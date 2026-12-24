@@ -25,7 +25,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 /-- **`txn.guardRanges(ops)`**: for each range a non-get operation writes, revokes its lease keys
 (`revokeRange`) and gets its last modification, and builds the two comparisons guarding it: an
-error (and a nil slice), or comparisons. The context must be cancelable. -/
+error (and a nil slice), or comparisons. The context must be cancelable. Every operation on a range that
+writes is guarded (`guardsOp`). -/
 abbrev txnLeasing.guardRanges.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (dq : DFrac) (sl : GoSlice) (os : List OpFull),

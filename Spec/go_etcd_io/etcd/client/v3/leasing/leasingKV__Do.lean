@@ -39,7 +39,9 @@ def doTxnPre (adm : TxnModel → Prop) (pfx : GoString) (opv : go_etcd_io.etcd.c
 The thread's token is kept (a reader slot borrowed with it from the leasing KV's pool and given
 back); the context must be cancelable. A
 get, put or delete takes `OpShape opKeyMax opKeyMax opValMax`, a transaction `LTxnBuild.sizeOk`
-("Leasing's sizes"). -/
+("Leasing's sizes"). The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): `γ.adm` admits the put alone, the
+delete (`admitsDelete`), or the transaction's operations (`LTxnBuild.admitted`). -/
 abbrev leasingKV.Do.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)

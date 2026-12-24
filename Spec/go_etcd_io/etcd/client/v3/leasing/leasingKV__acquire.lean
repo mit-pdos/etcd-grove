@@ -52,7 +52,9 @@ def acquireResult (γ : LeasingNames) (pfx key : GoString) (lo : w64) (o : OpFul
 (and the session is ready), commits "if the lease key is absent and `key` has no lease, `op` and
 put the lease key with this session's lease, else `op` and get the lease key"; a failed
 transaction succeeded if the lease key already has this session's lease. Returns an error, or
-`acquireResult`. -/
+`acquireResult`. The KV's transactions
+are restricted by shape (`leasingTxn`, `InvLeasingShapes.lean`): the get is of `key` alone, at the latest
+revision (`latestGet`). -/
 abbrev leasingKV.acquire.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (opv : go_etcd_io.etcd.client.v3.Op)
