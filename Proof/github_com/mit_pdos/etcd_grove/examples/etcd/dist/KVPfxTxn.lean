@@ -128,7 +128,7 @@ theorem pfxView_wf (p : GoString) (σ : KVState) : EtcdStateWf p (pfxView p σ) 
 
 /-- **The names of the model of etcd's past that the shared KV's history `γh` gives** (it reads `kv` and `ch` only: no
 token of a revision, no law of the log). -/
-def pfxNames (γk : KVNames) (γh : GName) : KMNames := { kv := γk, ch := γh, tok := γh, W := fun _ => True }
+abbrev pfxNames (γk : KVNames) (γh : GName) : KMNames := { kv := γk, ch := γh, tok := γh, W := fun _ => True }
 
 end pure
 
