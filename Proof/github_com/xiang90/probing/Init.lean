@@ -2,7 +2,8 @@
 Package initialization of `github_com.xiang90.probing`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact keeps `ErrNotFound` for `Remove`. Its initializer initializes its imports, allocates its variables and runs
+Its fact keeps both errors for the prober methods, including the non-nil result on a Status miss.
+Its initializer initializes its imports, allocates its variables and runs
 their translated initializers: `ErrNotFound`, `ErrExist` (`errors.New` calls) and `α` (a float
 constant) (prove-smallinits, 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`).
 -/
@@ -72,6 +73,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrExist ⟨#_, #MErrExist⟩
   -- translated initializer of «α»))
   ipersist HErrNotFound
+  ipersist HErrExist
   iframe Hown
   imodintro
   isplitr
@@ -81,8 +83,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try (isplitl []; · (imodintro; itrivial))
   imodintro
   unfold github_com.xiang90.probing.proberInit
-  iexists _
-  iexact HErrNotFound
+  iexists _, _
+  iframe HErrNotFound HErrExist
+  ipureintro; simp
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

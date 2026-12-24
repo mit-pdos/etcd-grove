@@ -39,7 +39,7 @@ private theorem remove_one (p : Loc) (id : GoString) :
   ihave Hf : (github_com.xiang90.probing.proberInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hi
   iunfold github_com.xiang90.probing.proberInit at Hf
-  icases Hf with ⟨%err, #Herr⟩
+  icases Hf with ⟨%err, %_, #Herr, -⟩
   try wp_auto
   wp_apply wp_with_defer as %defer defer
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩

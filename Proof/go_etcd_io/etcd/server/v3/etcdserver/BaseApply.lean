@@ -109,9 +109,10 @@ end golang_org.x.time.rate
 
 namespace github_com.xiang90.probing
 
-/-- The error read by Remove when the target is missing. -/
+/-- The errors read by Remove and Status on a miss, and AddHTTP on a duplicate id. -/
 def proberInit : IProp GF :=
-  iprop(∃ e : GoInterface, globalAddr ErrNotFound ↦□ e)
+  iprop(∃ e e2 : GoInterface, globalAddr ErrNotFound ↦□ e ∗ globalAddr ErrExist ↦□ e2 ∗
+    ⌜e ≠ interface.nil⌝)
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.xiang90.probing :=
   define_is_pkg_init proberInit
