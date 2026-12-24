@@ -2,7 +2,7 @@
 `(*featureGate).SetFromMap` (see its spec): under the gate's lock (no invariant: the caller owns the gate), the two
 maps copied, `m` ranged over (`wp_map_for_range`; invariant: `enabled` holds `setGates K E` of the keys taken, all of
 them settable), then both `Store`s and the log. The range over `m` ends early with an error on a key that `setOk`
-forbids. The special features' functions are `setUnset{Alpha,Beta}Gates`' specs. `wp_core` takes the log's `Sprintf`
+forbids. The special features' functions are `setUnset{Alpha,Beta}Gates`' specs. `wp_proofCore` takes the log's `Sprintf`
 (`featuregate.sprintfEnabled.law`) only if `setOk`, so `wp_proofErr` needs nothing of it.
 -/
 module
@@ -46,7 +46,7 @@ def featuregate.setFromMapPost (p mm : Loc) (c : Bool) (K : GMap GoString _root_
       (⌜¬ featuregate.setOk K M⌝ ∗ featuregate.ownGateAt p c K E ∗
         ∃ ei : GoInterfaceOk, ⌜err = interface.ok ei⌝ ∗ errOk ei)))
 
-theorem featuregate.featureGate.SetFromMap.wp_core
+theorem featuregate.featureGate.SetFromMap.wp_proofCore
     (wp_Copy : maps.Copy.spec (GF := GF) (hG := hG))
     (wp_Alpha : featuregate.setUnsetAlphaGates.spec (GF := GF) (hG := hG))
     (wp_Beta : featuregate.setUnsetBetaGates.spec (GF := GF) (hG := hG))
@@ -450,7 +450,7 @@ theorem featuregate.featureGate.SetFromMap.wp_proof
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)) :
     featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG) := fun p mm c K E M dq =>
-  featuregate.featureGate.SetFromMap.wp_core wp_Copy wp_Alpha wp_Beta wp_ErrorfErrs wp_Sprintf wp_Warn wp_Info
+  featuregate.featureGate.SetFromMap.wp_proofCore wp_Copy wp_Alpha wp_Beta wp_ErrorfErrs wp_Sprintf wp_Warn wp_Info
     p mm c K E M dq (fun _ => hlaw)
 
 theorem featuregate.featureGate.SetFromMap.wp_proofErr
@@ -464,7 +464,7 @@ theorem featuregate.featureGate.SetFromMap.wp_proofErr
     featuregate.featureGate.SetFromMap.specErr (GF := GF) (hG := hG) := by
   intro p mm c K E M dq hbad
   iintro %Φ Hpre HΦ
-  iapply (featuregate.featureGate.SetFromMap.wp_core wp_Copy wp_Alpha wp_Beta wp_ErrorfErrs wp_Sprintf wp_Warn
+  iapply (featuregate.featureGate.SetFromMap.wp_proofCore wp_Copy wp_Alpha wp_Beta wp_ErrorfErrs wp_Sprintf wp_Warn
     wp_Info p mm c K E M dq (fun h => absurd h hbad)) $$ Hpre
   inext
   iintro %err Hpost

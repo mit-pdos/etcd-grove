@@ -1,7 +1,7 @@
 /-
 `(*featureGate).Set` (see its spec): `strings.Split`, then a loop over the pieces (invariant: `parseGatesFrom` of
 the map so far and the pieces left is `parseGates value`), each split by `strings.SplitN` at its first `=`, trimmed,
-its value read by `strconv.ParseBool`, whose error is a `*NumError`; then `SetFromMap`. `wp_core` takes
+its value read by `strconv.ParseBool`, whose error is a `*NumError`; then `SetFromMap`. `wp_proofCore` takes
 `SetFromMap`'s triple only for the map that `value` spells, so `wp_proofErr` needs only `SetFromMap.specErr`.
 -/
 module
@@ -76,7 +76,7 @@ theorem featuregate.errOk_numError
     iapply HΦ
 
 /-- `Set`, for a `value` at which `SetFromMap` meets its spec. -/
-theorem featuregate.featureGate.Set.wp_core
+theorem featuregate.featureGate.Set.wp_proofCore
     (wp_Split : _root_.Perennial.strings.Split.spec (GF := GF) (hG := hG))
     (wp_SplitN : _root_.Perennial.strings.SplitN.spec (GF := GF) (hG := hG))
     (wp_TrimSpace : _root_.Perennial.strings.TrimSpace.spec (GF := GF) (hG := hG))
@@ -300,7 +300,7 @@ theorem featuregate.featureGate.Set.wp_proof
     (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
     (wp_SetFromMap : featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG)) :
     featuregate.featureGate.Set.spec (GF := GF) (hG := hG) := fun p value c K E Hlen =>
-  featuregate.featureGate.Set.wp_core wp_Split wp_SplitN wp_TrimSpace wp_ParseBool wp_NumError wp_ErrorfErrs
+  featuregate.featureGate.Set.wp_proofCore wp_Split wp_SplitN wp_TrimSpace wp_ParseBool wp_NumError wp_ErrorfErrs
     p value c K E Hlen (fun mm M _ => wp_SetFromMap p mm c K E M (DFrac.own 1))
 
 theorem featuregate.featureGate.Set.wp_proofErr
@@ -314,7 +314,7 @@ theorem featuregate.featureGate.Set.wp_proofErr
     featuregate.featureGate.Set.specErr (GF := GF) (hG := hG) := by
   intro p value c K E Hlen hbad
   iintro %Φ Hpre HΦ
-  iapply (featuregate.featureGate.Set.wp_core wp_Split wp_SplitN wp_TrimSpace wp_ParseBool wp_NumError
+  iapply (featuregate.featureGate.Set.wp_proofCore wp_Split wp_SplitN wp_TrimSpace wp_ParseBool wp_NumError
     wp_ErrorfErrs p value c K E Hlen ?_) $$ Hpre
   · intro mm M hM
     iintro %Ψ Hpre HΨ
