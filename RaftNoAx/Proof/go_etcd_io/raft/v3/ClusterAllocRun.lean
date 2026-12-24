@@ -586,7 +586,7 @@ private theorem cluster_alloc_normBoot (N : Namespace) (vs ids : List w64) (boot
   iexists γ
   iframe Hops HU Hdc Hcb Hrecs
   isplitr
-  · ipureintro; exact ⟨Hdup, HbootL, Htr0, Hmxd', Hns, Hcfg, HNs, Hdom.1, Hdom.2⟩
+  · ipureintro; exact ⟨Hdup, HbootL, Htr0, Hmxd', Hns, Hcfg, HNs, Hdom.1, Hdom.2.1⟩
   isplitr
   · unfold confAtU
     iexists [], ∅

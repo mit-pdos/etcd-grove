@@ -67483,3 +67483,53 @@ leave the distributed workload unchanged.
 - **Checked.** Full build; `notes/axiom-review/strconv-init-fact/BootEntail.lean`: the old text entails the new one, and the new one
   entails itself with the three facts in its post.
 - **Decision.** Coordinator-E, #91 8013795732: yes. The axioms that reach the fact are sorted in `notes/axiom-review/strconv-init-fact.md`.
+### 2026-12-23, #102 item 2, serving and downloading a complete snapshot
+
+The server and client proofs now share a service table. Serve checks
+the installed handler and both interceptors. Save carries completion
+from a nonempty successful stream through retries, publication and the
+manager call. Restore takes exactly that published database. On success
+it compares the original and restored key histories and MVCC images.
+
+The member proof covers an auth-off deployment with one voter. Its
+election domain excludes an incoming Raft snapshot from another
+member. Both NewServer paths give Start a pool of readers for the
+backend they opened. The cluster theorem registers the Snapshot
+service once for all generations. It still takes the streaming hash
+contract at each local heap.
+
+The observation handles the empty log prefix before the initial
+membership entry. A later prefix gives the sole member. Neither case
+has removed members. The read transaction ties that evidence to the
+same image as the MVCC history. Restore can therefore leave an empty
+bucket alone or remove the one old record before installing the new
+member. The comparison concerns the downloaded image. It makes no
+claim about a particular client write or the latest cluster revision.
+
+The client proof uses the registered member address and an empty child
+of the work directory. It takes an initialized manager and contracts
+for the hash and byte comparison. It covers the two method calls,
+including errors. The Go workload, boot of the restored server and a
+crash during the offline operation remain outside this result.
+
+### 2026-12-24, #102 item 2, checking every successful Save
+
+The Go checker at `096262e47f59` runs on a private disk. Save can
+fail. On success, a failed copy, malformed length, unreadable history,
+Restore error, missing output or unequal history would panic. The proof
+of `wp_backupRun` rules these out under the stated filesystem and
+deployment assumptions. This is a safety result. A call can still block.
+
+The stream includes a nonempty image and its checksum. Restore uses
+`io.ReadFull` at etcd revision `4fdcfabf5d6e` because an ordinary read
+can return a short prefix. The only change to the comparison contract
+is that equal 32-byte slices compare true (coordinator-E, #102 comment
+8023813352). No collision assumption is needed. The fixed numeric peer
+passes bootstrap validation. Exclusive access to each private bbolt
+handle keeps the mapping valid and prevents closure during View. The
+proof checks the restored file's presence before opening it.
+
+The scope remains a single auth-off voter with a fresh private workspace,
+a stable client, explicit SHA-256 bindings and the no-error filesystem
+assumption. The checked histories are those of this downloaded image.
+The two production deployment statements are unchanged.

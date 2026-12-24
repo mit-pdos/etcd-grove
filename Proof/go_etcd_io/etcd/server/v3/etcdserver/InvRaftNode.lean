@@ -44,6 +44,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftMsg
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Inv
 public import Proof.go_etcd_io.raft.v3.MemstorageInstance
 public import Proof.go_etcd_io.raft.v3.NodeInstalls
+public import Proof.go_etcd_io.raft.v3.InvNodeRule
 public import Perennial.Golang.Theory.Chan.Idioms.Idioms
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopChan
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
@@ -2504,7 +2505,9 @@ def rnApSnap (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp G
       -- (M6b-6, #92 7608759900) above the restart point's WAL commit (from the receive: `rnBusySP`)
       γ.commit0 < (γ.pre ++ A').length ∧
       -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`readySnap_mode`)
-      ¬ clusterNoSnap γ.node.cl⌝ ∗
+      ¬ clusterNoSnap γ.node.cl ∧
+      -- A live installation requires an elected sender other than this node.
+      ∀ id, γ.node.cl.leaderIds ≠ GMap.listToSet [id]⌝ ∗
     -- (2026-11-01, J8a-5) no committed entries with a snapshot (raft's `readySnap`: `ce = []`)
     ap.entries' ↦*□ ([] : List Loc) ∗
     ownSnapM ap.snapshot' DFrac.discard sv ∗

@@ -277,7 +277,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     (hD : 0 ≤ lt.D := by decide) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
-      ⌜γk.clk = clk⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗
+      ⌜γ.cl.leaderIds = GMap.listToSet ps⌝ ∗ ⌜γk.clk = clk⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧
         γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -311,7 +311,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
         Hpsne Hnz cret lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
         (gpsOk_of_apart lm ids id0 hid0 hap) false none clk lt hD) $$ Htie
-      with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %HnoSnap, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
+      with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %HnoSnap, %Hleaders, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks, Hspr⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
@@ -322,6 +322,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     ihave Hspr := (BigSepL.bigSepL_perm hperm).1 $$ Hspr
     imodintro
     iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
+    iframe %Hleaders
     iframe %hclk
     iframe %hlt
     isimp only [KVNames.lg, hklg, hboot] at Hetcd
@@ -355,7 +356,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imod (srvClusterBootOn_allocG (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
         Hpsne Hnz lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
         (gpsOk_of_apart lm ids id0 hid0 hap) (au := true) (hwlau := fun _ => rfl) (clk := clk) (lt := lt) (hD := hD)) $$ Htie
-      with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, -, Hetcd, Hah, #Hcl, #H0, #Hpm,
+      with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, %Hleaders, #Hsrl, #Hkv, -, Hetcd, Hah, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks, Hspr⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hrl, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
@@ -366,6 +367,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     ihave Hspr := (BigSepL.bigSepL_perm hperm).1 $$ Hspr
     imodintro
     iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
+    iframe %Hleaders
     iframe %hclk
     iframe %hlt
     isimp only [hboot, hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
@@ -424,7 +426,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
   istart
   iintro #Htie
   imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret on Hon 0) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, Hp, Hf, Hsl, -, He⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, -, Hp, Hf, Hsl, -, He⟩
   imodintro
   iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
   iframe Hp
@@ -710,7 +712,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   -- (D7) the cluster's part, then each member's
   imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret false
       (fun h => nomatch h) clk) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, %hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   ihave #Hpin := clusterFacts_pin γ γk issued cnt wn fs gen false $$ Hf
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap, hgps, hau⟩ := Hγ
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd

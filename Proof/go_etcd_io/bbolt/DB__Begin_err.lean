@@ -27,42 +27,6 @@ open Fs
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt go_etcd_io.bbolt.internal.common
 open _root_.Perennial.fmt
 
-/- `DB.Begin_err.spec`: an internal helper spec (session S3f moved it out of `Spec/`): `DB.Begin.spec`
-without the file extension's instance binder (a section variable here); `DB.Begin.wp_proof` is this
-proof's instance. -/
-section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.bbolt.Assumptions]
-
-/-- **The internal `DB.Begin`** (design §3.13, B1): `DB.Begin.spec`'s statement with
-`storageErr err` in its error branch (every error it returns is an `errors.New` one:
-`ErrDatabaseNotOpen`, `ErrInvalidMapping`, `ErrDatabaseReadOnly`), what `Open` needs to log a
-failed `Begin` with `%v`; and (maintainer 12, item 6) `tx = nil` on an error (`beginTx` and
-`beginRWTx` return `nil, err`; `Open` calls `tx.Commit()` only if `tx != nil`). The read post's synced mark is
-`syncedB` (B9), which `DB.Begin.spec` seals as `boltSynced`. -/
-abbrev DB.Begin_err.spec : Prop :=
-  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data × Nat → IProp GF) (q : Qp) (s m cl : Bool),
-  {{ isBolt (GF := GF) db γ ∗
-      (if w then iprop(boltWrM γ q s m ∗ (if cl then boltCloser γ else emp)) else iprop(levelTok γ.lvl ∗
-        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
-          <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
-    (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
-  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
-        (if w then iprop(boltTx tx γ 1 (TxView.wr D) ∗ txWr tx γ q ∗ (if cl then boltCloser γ else emp))
-         else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ syncedB (bnsOf γ.gs γ.lvl) ν))) ∨
-      (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ storageErr err ∗
-        (if w then iprop(boltWr γ q s ∗ (if cl then boltCloser γ else emp) ∗
-          ⌜q = 1 → m = true → cl = true → False⌝) else iprop(levelTok γ.lvl ∗
-          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
-            <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
-
-end spec
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -167,7 +131,7 @@ private theorem beginErr_storage (err : GoInterface) :
 theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG))
     (wp_beginRWTx : DB.beginRWTx.spec (GF := GF) (hG := hG)) :
     DB.Begin_err.spec (GF := GF) (hG := hG) := by
-  intro nc db γ w Q q s m cl
+  intro g nc db γ w Q q s m cl
   wp_start as ⟨#Hdb, Hpre⟩
   ihave #Hdb' : isBoltDef (bnsOf γ.gs γ.lvl) γ.ns db $$ []
   · unfold isBolt; iexact Hdb
@@ -201,13 +165,13 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
     wp_auto
     cases w
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      icases Hpre with ⟨Htt, Hau⟩
+      icases Hpre with ⟨Htt, HG, Hau⟩
       try wp_auto
-      wp_apply wp_beginTx nc ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
+      wp_apply wp_beginTx g nc ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ Q $$ [Htt HG Hau] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
       iapply HΦ
-      icases Hpost with (⟨%He, %b, %C, Hrd, HQ, #Hsy⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
+      icases Hpost with (⟨%He, HG, %b, %C, Hrd, HQ, #Hsy⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
       · ileft
         icases rdTxK_boltTx _ tx (TxView.ro (treeData C)) _ rfl $$ [Hrd] with ⟨#Hd, Ht⟩
         · iframe #; iframe
@@ -216,7 +180,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         iframe Hd
         iexists treeData C
         try simp only [Bool.false_eq_true, ↓reduceIte]
-        iframe Ht
+        iframe Ht HG
         iexists C.txid
         iframe HQ Hsy
       · iright
@@ -225,7 +189,10 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         unfold beginErr
         icases Herr with ⟨%Hne, -⟩
         isplitr
-        · ipureintro; exact ⟨Hne, Htx⟩
+        · ipureintro; exact ⟨Hne, Htx.1⟩
+        iframe Hfe
+        isplitr
+        · ipureintro; exact Htx.2
         iframe
         try iexact Hfe
         all_goals try (iframe #; ipureintro; exact Hnm)
@@ -278,12 +245,12 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
     try wp_auto
     cases w
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      icases Hpre with ⟨Htt, Hau⟩
+      icases Hpre with ⟨Htt, HG, Hau⟩
       try wp_auto
-      wp_apply wp_beginTx nc ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
+      wp_apply wp_beginTx g nc ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ Q $$ [Htt HG Hau] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
-      icases Hpost with (⟨%He, %b, %C, Hrd, HQ, #Hsy⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
+      icases Hpost with (⟨%He, HG, %b, %C, Hrd, HQ, #Hsy⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
       · -- success: the debug line
         subst He
         wp_auto
@@ -309,7 +276,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         iframe Hd
         iexists treeData C
         try simp only [Bool.false_eq_true, ↓reduceIte]
-        iframe Ht
+        iframe Ht HG
         iexists C.txid
         iframe HQ Hsy
       · -- an error: the error line
@@ -342,7 +309,10 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         iapply HΦ
         iright
         isplitr
-        · ipureintro; exact ⟨Hne, Htx⟩
+        · ipureintro; exact ⟨Hne, Htx.1⟩
+        iframe Hfe
+        isplitr
+        · ipureintro; exact Htx.2
         iframe
         try iexact Hfe
         all_goals try (iframe #; ipureintro; exact Hnm)

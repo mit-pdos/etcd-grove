@@ -21,34 +21,30 @@ variable [sem : go.Semantics] [os.Assumptions]
 variable {D : Data} {T : Nat} {digest : List w8 → List w8} {file : List w8}
 
 /-- The first seek in copyAndVerifyDB lands exactly on the trailer. -/
-theorem RestoreInput.wp_seekTrailer (s : RestoreInput D T digest file)
+theorem RestoreInput.wp_seekTrailer [go.BasicIntoValInj] (s : RestoreInput D T digest file)
     (src : Loc) (fd : w64) (path : GoString) (r : OsFd) (o : w64) (qm : DFrac) (m : OsMeta)
-    (hfd : 0 ≤ fd.toInt) (hs : m.size = file.length) :
+    (hfd : 0 ≤ fd.toInt) (hs : m.size = file.length) (hne : FsNoErr) :
     {{ osInv (GF := GF) ∗ os.ownFile src fd path (DFrac.own 1) ∗ os.ownOff src o ∗
        osFd fd (DFrac.own 1) r ∗ osMeta r.ino qm m }}
       (App (App (Val (src @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #(W64 (-32))))
         (Val #(W64 2)))
     {{ (off : w64) (err : GoInterface), RET (PairV #off #err);
        os.ownFile src fd path (DFrac.own 1) ∗ osFd fd (DFrac.own 1) r ∗ osMeta r.ino qm m ∗
-       ((⌜err ≠ interface.nil⌝ ∗ os.ownOff src o ∗ EtcdGrove.osErrKnown err) ∨
-        (⌜err = interface.nil ∧ off = W64 ((file.length - 32 : Nat) : Int)⌝ ∗ os.ownOff src off)) }} := by
+       ⌜err = interface.nil ∧ off = W64 ((file.length - 32 : Nat) : Int)⌝ ∗ os.ownOff src off }} := by
   have h32 : 32 ≤ file.length := by have := s.hasChecksum; omega
   iintro %Φ ⟨#Hinv, Hs, Ho, Hfd, Hm⟩ HΦ
   iapply Fs.wp_osMeta_size _ _ rfl r.ino qm m $$ Hm
   iintro %hmax Hm
   have hfit : file.length ≤ 0xffffffff000 := hs ▸ hmax
-  wp_apply os.File.Seek.wp_proofEndSigned src fd path (DFrac.own 1) o (W64 (-32)) (DFrac.own 1)
-    qm r m hfd (by omega) (by word) (by decide) $$ [Hs Ho Hfd Hm] as %off %err ⟨Hs, Hfd, Hm, Hr⟩
+  wp_apply os.File.Seek.wp_proofEndSignedNE src fd path (DFrac.own 1) o (W64 (-32)) (DFrac.own 1)
+    qm r m hfd (by omega) (by word) (by word) hne.on $$ [Hs Ho Hfd Hm]
+    as %off %err ⟨Hs, Hfd, Hm, %h, Ho⟩
   · iframe Hinv Hs Ho Hfd Hm
+  obtain ⟨rfl, rfl⟩ := h
   iapply HΦ
-  iframe Hs Hfd Hm
-  icases Hr with (⟨%h, Ho⟩ | Herr)
-  · iright
-    obtain ⟨rfl, -, rfl⟩ := h
-    iframe Ho
-    ipureintro
-    exact ⟨rfl, by word⟩
-  · ileft; iexact Herr
+  iframe Hs Hfd Hm Ho
+  ipureintro
+  exact ⟨rfl, by word⟩
 
 /-- A single successful Read can be short. The unread part of the newly
 allocated checksum buffer stays zero. The following rewind can use the
@@ -112,20 +108,19 @@ theorem RestoreInput.wp_readTrailer (s : RestoreInput D T digest file)
   · ileft; iframe Ho; ipureintro; exact ⟨h.2, h.1⟩
 
 /-- The O_RDWR | O_CREATE open in copyAndVerifyDB. A successful call at
-a fresh name supplies the empty, readable and writable file at offset zero.
-Even a failed open can leave a directory entry behind. -/
+a fresh name supplies the empty, readable and writable file at offset zero. -/
 theorem wp_openFreshImage [go.BasicIntoValInj] (dir b : GoString) (R : Roots) (j : Ino)
-    (dq : DFrac) (qc : Qp) (h : NamesH) (hb : NameOk b) (hfresh : h.cur !! b = none) :
+    (dq : DFrac) (qc : Qp) (h : NamesH) (hb : NameOk b) (hfresh : h.cur !! b = none)
+    (hne : FsNoErr) (hfit : PathFits (child dir b)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗
         osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗ osNames j (.only [b]) (DFrac.own 1) h }}
       (App (App (App (Val (@! os.OpenFile)) (Val #(child dir b))) (Val #(W64 66))) (Val #(W32 0o600)))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err);
         osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗
         ∃ o, crOut j (.only [b]) b h (DFrac.own 1) o ∗
-          ((⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err ∗ crMeta o) ∨
-           (∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
+          ∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
              os.ownFile f fd (child dir b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
-             osFd fd (DFrac.own 1) ⟨i, true, true, none, none⟩ ∗ trFile i True)) }} := by
+             osFd fd (DFrac.own 1) ⟨i, true, true, none, none⟩ ∗ trFile i True }} := by
   iintro %Φ ⟨#Hos, #Hinv, #Hsi, Hp, Hperm, Hn⟩ HΦ
   icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
   let Q := fun o => iprop(crOut (GF := GF) j (.only [b]) b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)
@@ -144,8 +139,7 @@ theorem wp_openFreshImage [go.BasicIntoValInj] (dir b : GoString) (R : Roots) (j
   iexists o
   iframe Hout
   icases Hr with (⟨%fd, %i, %hr, Hf, Ho, Hfd⟩ | ⟨%he, Herr⟩)
-  · iright
-    iexists fd, i
+  · iexists fd, i
     iframe %hr Hf Ho
     isplitl [Hfd]
     · rw [← show openFd i (W64 66 ||| W64 0x80000) = ⟨i, true, true, none, none⟩ from rfl]; iexact Hfd
@@ -156,7 +150,7 @@ theorem wp_openFreshImage [go.BasicIntoValInj] (dir b : GoString) (R : Roots) (j
       subst i'
       isimp only [crMeta] at Hm
       iapply trFile_new i True $$ Hm
-  · ileft; iframe Herr Hm; ipureintro; exact ⟨he.1, he.2.1⟩
+  · exact (he.2.2.resolve_left (fun h => h hne) hfit).elim
 
 /-- The source is rewound after reading the trailer. The output directory
 must supply an empty destination since OpenFile does not request O_TRUNC. -/
@@ -165,7 +159,7 @@ theorem wp_copyImage [go.BasicIntoValInj]
     (src : Loc) (sf : w64) (path : GoString) (r : OsFd)
     (qm qb : DFrac) (m : OsMeta) (bs : List ByteG)
     (hwr : d.writable = true) (hrd : r.readable = true) (hfd : 0 ≤ fd.toInt) (hsf : 0 ≤ sf.toInt)
-    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) :
+    (hbs : bs.length = m.size) (he : bs.map Prod.fst = file) (hne : FsNoErr) (hpos : 0 < file.length) :
     {{ osInv (GF := GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.os ∗
        os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ os.ownOff db (W64 0) ∗
        trFile d.ino True ∗ os.ownFile src sf path (DFrac.own 1) ∗ osFd sf (DFrac.own 1) r ∗
@@ -178,8 +172,7 @@ theorem wp_copyImage [go.BasicIntoValInj]
        os.ownFile src sf path (DFrac.own 1) ∗ osFd sf (DFrac.own 1) r ∗
        osMeta r.ino qm m ∗ osBytes r.ino 0 qb bs ∗
        ∃ (od os' : w64), os.ownOff db od ∗ os.ownOff src os' ∗
-       ((⌜err ≠ interface.nil⌝ ∗ trFile d.ino False) ∨
-        (⌜err = interface.nil ∧ od = W64 file.length ∧ os' = od⌝ ∗ copiedImage d.ino file)) }} := by
+       ⌜err = interface.nil ∧ od = W64 file.length ∧ os' = od⌝ ∗ copiedImage d.ino file }} := by
   have hl := congrArg List.length he
   simp only [List.length_map] at hl
   iintro %Φ ⟨#Hinv, #Hos, Hd, Hfd, Ho, Htr, Hs, Hsf, Hso, Hm, Hb⟩ HΦ
@@ -189,44 +182,39 @@ theorem wp_copyImage [go.BasicIntoValInj]
   wp_apply (io.CopyFiles.wp_proofPlain os.File.WriteAt.wp_proof_long db fd name d src sf path r
     (W64 0) qm qb m bs hwr hrd hfd hsf (by decide) (Nat.zero_le _) hbs (by omega))
     $$ [Hd Hfd Ho Htr Hs Hsf Hso Hm Hb] as %n %err
-      ⟨Hd, Hfd, Hs, Hsf, Hm, Hb, Hdst, %od, %os', Ho, Hso, %ho⟩
+      ⟨Hd, Hfd, Hs, Hsf, Hm, Hb, %hno, Hdst, %od, %os', Ho, Hso, %ho⟩
   · iframe; iframe #
   iapply HΦ
   iframe Hd Hfd Hs Hsf Hm Hb
   iexists od, os'
   iframe Ho Hso
-  by_cases h : err = interface.nil
-  · iright
-    obtain ⟨hs, hd⟩ := ho h
-    rw [show (W64 0).toNat = 0 by rfl, Int.natCast_zero, Int.sub_zero, hl] at hd
-    rw [hl] at hs
-    have hok : err = interface.nil ∧ od = W64 file.length ∧ os' = od := ⟨h, hd, hs.trans hd.symm⟩
-    iframe %hok
-    iunfold io.copyDst at Hdst
-    icases Hdst with ⟨%u, %ys, Hu, Hy, -, %hy⟩
-    obtain ⟨hu, hm, -, -, -, hv⟩ := hy
-    iunfold copiedImage
-    iexists u, ys
-    iframe Hu Hy
-    ipureintro
-    exact ⟨hm, hu.symm, by simpa only [show (W64 0).toNat = 0 by rfl, List.drop_zero, he] using hv h⟩
-  · ileft
-    iframe %h
-    iapply io.copyDst_trFile $$ Hdst
+  have h := hno hne.on (by change 0 < bs.length; omega)
+  obtain ⟨hs, hd⟩ := ho h
+  rw [show (W64 0).toNat = 0 by rfl, Int.natCast_zero, Int.sub_zero, hl] at hd
+  rw [hl] at hs
+  have hok : err = interface.nil ∧ od = W64 file.length ∧ os' = od := ⟨h, hd, hs.trans hd.symm⟩
+  iframe %hok
+  iunfold io.copyDst at Hdst
+  icases Hdst with ⟨%u, %ys, Hu, Hy, -, %hy⟩
+  obtain ⟨hu, hm, -, -, -, hv⟩ := hy
+  iunfold copiedImage
+  iexists u, ys
+  iframe Hu Hy
+  ipureintro
+  exact ⟨hm, hu.symm, by simpa only [show (W64 0).toNat = 0 by rfl, List.drop_zero, he] using hv h⟩
 
 /-- Successful SeekEnd yields the signed offset required by wp_truncate
 and selects the checksum branch of hasChecksum. -/
-theorem RestoreInput.wp_seekEnd (s : RestoreInput D T digest file)
+theorem RestoreInput.wp_seekEnd [go.BasicIntoValInj] (s : RestoreInput D T digest file)
     (db : Loc) (fd : w64) (name : GoString) (d : OsFd) (o : w64)
-    (hfd : 0 ≤ fd.toInt) :
+    (hfd : 0 ≤ fd.toInt) (hne : FsNoErr) :
     {{ osInv (GF := GF) ∗ os.ownFile db fd name (DFrac.own 1) ∗ os.ownOff db o ∗
         osFd fd (DFrac.own 1) d ∗ copiedImage d.ino file }}
       (App (App (Val (db @!! go.GoType.PointerType os.File.ty @!! go!"Seek")) (Val #(W64 0)))
         (Val #(W64 2)))
     {{ (off : w64) (err : GoInterface), RET (PairV #off #err);
         os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗ copiedImage d.ino file ∗
-        ((⌜err ≠ interface.nil⌝ ∗ os.ownOff db o ∗ EtcdGrove.osErrKnown err) ∨
-         (⌜err = interface.nil ∧ sint.Z off = file.length ∧ off.toNat % 512 = 32⌝ ∗ os.ownOff db off)) }} := by
+        ⌜err = interface.nil ∧ sint.Z off = file.length ∧ off.toNat % 512 = 32⌝ ∗ os.ownOff db off }} := by
   unfold copiedImage
   iintro %Φ ⟨#Hinv, Hd, Ho, Hfd, %m, %ys, %hy, Hm, Hb⟩ HΦ
   have hl := congrArg List.length hy.2.2
@@ -235,19 +223,17 @@ theorem RestoreInput.wp_seekEnd (s : RestoreInput D T digest file)
   iapply Fs.wp_osMeta_size _ _ rfl d.ino _ m $$ Hm
   iintro %hmax Hm
   have hfit : file.length ≤ 0xffffffff000 := hsize ▸ hmax
-  wp_apply os.File.Seek.wp_proofEnd db fd name (DFrac.own 1) o (DFrac.own 1) (DFrac.own 1)
-    d m hfd (by omega) $$ [Hd Ho Hfd Hm] as %off %err ⟨Hd, Hfd, Hm, Hr⟩
+  obtain ⟨Sio, hi, h1, -, -⟩ := hne
+  wp_apply os.File.Seek.wp_proofEndNE hi db fd name (DFrac.own 1) o (DFrac.own 1) (DFrac.own 1)
+    d m hfd (by omega) $$ [Hd Ho Hfd Hm] as %off %err ⟨Hd, Hfd, Hm, %h, Ho⟩
   · iframe Hinv Hd Ho Hfd Hm
   iapply HΦ
   iframe Hd Hfd
   isplitl [Hm Hb]
   · iexists m, ys; iframe Hm Hb; ipureintro; exact hy
-  icases Hr with (⟨%h, Ho⟩ | Herr)
-  · iright
-    obtain ⟨rfl, rfl⟩ := h
-    iframe Ho
-    ipureintro
-    exact ⟨rfl, by word, by rw [show (W64 m.size).toNat = file.length by word]; exact s.hasChecksum⟩
-  · ileft; iexact Herr
+  obtain ⟨rfl, rfl⟩ := h
+  iframe Ho
+  ipureintro
+  exact ⟨rfl, by word, by rw [show (W64 m.size).toNat = file.length by word]; exact s.hasChecksum⟩
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

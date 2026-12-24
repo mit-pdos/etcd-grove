@@ -104,12 +104,12 @@ theorem v3Manager.saveDB.wp_fresh
      membership.rcCidAddr c ↦□ cid ∗ membership.rcLocalIDAddr c ↦□ lid }}
     (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveDB")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∨ (⌜err = interface.nil⌝ ∗
+      ⌜err = interface.nil⌝ ∗
         s.[v3Manager, go!"srcDbPath"] ↦ (child d b) ∗
         ∃ jp : Ino, WP (App (Val (s @!! go.GoType.PointerType v3Manager.ty @!! go!"saveWALAndSnap")) (Val #()))
           {{ r, ∃ h : Loc, ⌜r = PairV #h #GoInterface.nil⌝ ∗
             WP (updateFromHardState s h) {{ e, ⌜e = #GoInterface.nil⌝ ∗
-              restoreDone s lg (child (child root go!"member") go!"snap") (child (child root go!"member") go!"wal") (child root go!"member") go!"wal" size R jp D id cid mm }} }}) }} := by
+              restoreDone s lg (child (child root go!"member") go!"snap") (child (child root go!"member") go!"wal") (child root go!"member") go!"wal" size R jp D id cid mm }} }} }} := by
   exact v3Manager.saveDB.wp_thenWalIndex s lg d b (child root go!"member") go!"snap" R j i qd 1 ht m file
     hb hi hlen hne hdb hsnap hparent htouch D T digest him hashState hcmp hNew size id v hsize hmem hrem
     ms mm hpeers cid lid c oldv go!"wal" (by decide) hwd hwt hshort htmp htt hts hpf hctxlen _

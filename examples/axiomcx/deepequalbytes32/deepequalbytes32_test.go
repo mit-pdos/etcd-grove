@@ -1,6 +1,6 @@
 // Package deepequalbytes32 checks reflect.DeepEqual on the byte slices in
 // Proof/reflect/DeepEqualBytes32.lean. The oracle checks the returned bit
-// too, although the restore proof accepts either outcome.
+// in both directions. Restore uses the equal-input case.
 package deepequalbytes32
 
 import (

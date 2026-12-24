@@ -439,7 +439,7 @@ theorem open_writer (E : CoPset) (B : BNs) (N : Namespace) (db : Loc) (p : BFile
       flPgOwn w.fli w.fl ∗ sparePair B db sp ∗ ghostVar B.cls (1 : Qp).half false ∗
       dghostVar B.opn (DFrac.own 1) false ∗ ⧖ w.C.txid ∗
       openWr B ∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ⊢
-    |={E}=> isBoltDef B N db ∗ boltWrDef B 1 false := by
+    |={E}=> isBoltDef B N db ∗ boltWrDef B 1 false true := by
   iintro ⟨#Hc, #Hpool, Hrwl, Hcore, Hst, Hfl, Hsp, Hcls, Hopn, #Hr, Hwro, Hrw2⟩
   imod dghostVar_update true B.opn false $$ Hopn with Hopn
   imod dghostVar_persist B.opn 1 true $$ Hopn with #Hopn
@@ -453,7 +453,6 @@ theorem open_writer (E : CoPset) (B : BNs) (N : Namespace) (db : Loc) (p : BFile
     ileft
     iframe
   imodintro
-  ihave Hwr := boltWrDef_unmap B 1 false true $$ Hwr
   iframe Hwr
   unfold isBoltDef isBoltP
   iexists p, sp, w.C.txid
