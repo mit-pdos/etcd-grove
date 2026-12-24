@@ -46105,3 +46105,19 @@ make `runSTM` commit again; the earlier spec allowed it (`resp = null` said noth
 `SpecPlan`'s `NewSTM` (`etcdLent`, `effIn`) has the same shape with `Post = Pre`; it differs in that the update is given of the
 whole state.
 
+## STM: a deployed client, over an owner's prefix of the shared KV (2026-12-24, branch `zp3-stmlib/2026-12-24`)
+
+`etcd_dist.isEtcdSTMClient_of_new` (`examples/etcd/dist/PfxSTMClientLinked.lean`): a client `New` returned for endpoints of an auth-off
+cluster meets `isEtcdSTMClient` on a prefix of the shared KV that its caller owns (`kvPfxH`).
+
+- **The view** (`kvPfxView γ lm`): `own` is the owner's half of the prefix's current key-values, so a workload keeps the other
+  half's facts in an invariant of its own. The updates run with the shared KV's invariant open: that invariant's name (`"share"`) is out of the mask
+  (`kvPfxView_mask`: every other `kvClientN.@s` is in).
+- **etcd's past** is the shared history of the KV's changes: `etcdModelOfKV (pfxNames γk γh)`, whose predicates read a lower bound of `γh` and
+  nothing else. No adapter invariant (`kmInv`) and no allocation: `γh` is already there, the same for every client. There is no token of a
+  revision, which `isEtcdTxnKVU` does not promise.
+- **The update** (`kvPfx_txnAu`): the caller's update runs inside the KV's, and only if the transaction makes a revision; otherwise its abort side gives
+  `Pre` back at that instant. At that instant nothing says that the state is a well-formed small log's (`kvLogOk`, known from the
+  reply only), so `etcdHist` comes from the history's lower bound and its length (`etcdHist_of_changes`).
+- **A serializable read** is of a state the KV has been in (`kvPast`), hence of the shared history (`kvPfx_past`, with `kvInv`), at a positive
+  revision since the cluster's first log has one (`1 < log0.length`).

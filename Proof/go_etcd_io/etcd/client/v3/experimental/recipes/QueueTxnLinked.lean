@@ -68,7 +68,7 @@ theorem queue_commit_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   · iframe
     iframe #
     isplitl []
-    · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+    · ipureintro; exact txnWireDepthOk_of_plain _ hp
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hau]; rotate_left
@@ -94,6 +94,7 @@ theorem queue_commit_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     iunfold kmWriteQ at HQ
     icases HQ with ⟨#Hlb2, #Hlb, %Hpre, Htok⟩
     obtain ⟨hsucc, hrel, hrev, h63, hok, hok2, hnr, hlease, -⟩ := Hs
+    have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
     have hok2 := hok2 trivial
     have hstep := kvOpStep_txn_success σ (txnWireOf b.model) m.succeeded hro hsucc hnr (hlease trivial)
     rw [srvRunTxn_km σ _ hp hok] at hsucc hrel hrev hstep hok2

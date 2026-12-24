@@ -903,9 +903,10 @@ instance isEtcdTxnKV_persistent (kv : GoInterfaceOk) (pfx : GoString) :
 omit EM in
 /-- An operation of a read transaction (`Txn(ctx).Then(ops...).Commit()` with gets only): a get
 (`OpGet`) of a range under `pfx`, at the current revision (`rev = 0`) or an earlier one
-(`WithRev(rev)`), serializable or not, with any of the response options `rangeKvsOk` covers. -/
+(`WithRev(rev)`), serializable or not, which etcd's server answers as the model says (`getExact`; 2026-12-24: a
+keys-only get's leases are not the state's). -/
 def readOpOk (pfx : GoString) (o : OpFull) : Prop :=
-  o.t = W64 1 ∧ KeyRangeUnder pfx o.key o.base.rangeEnd
+  o.t = W64 1 ∧ KeyRangeUnder pfx o.key o.base.rangeEnd ∧ o.getExact
 
 omit EM in
 /-- The transaction of a read transaction's gets `os` (its `Then`, no comparison; the request whose
@@ -913,9 +914,9 @@ size `readTxnBuilderSpec`'s `Commit` bounds). -/
 def readTxn (os : List OpFull) : TxnModel := { cmps := [], thenOps := os.map TxnOp.get, elseOps := [] }
 
 omit EM in
-/-- The revision a get `o` of a read transaction answered at `r` reads: `r` for `rev = 0`,
-otherwise its `rev`. -/
-def readRevAt (r : w64) (o : OpFull) : w64 := if o.base.rev = W64 0 then r else o.base.rev
+/-- The revision a get `o` of a read transaction answered at `r` reads: `r` if it names none (`rev ≤ 0`:
+mvcc's `rangeKeys`), otherwise its `rev`. -/
+def readRevAt (r : w64) (o : OpFull) : w64 := if sint.Z o.base.rev ≤ 0 then r else o.base.rev
 
 /-- **What a read transaction's `Commit()` returns** for the gets `os` under `pfx`, called
 knowing that etcd has reached `lo`: an error (among others `ErrCompacted` or `ErrFutureRev` for a
