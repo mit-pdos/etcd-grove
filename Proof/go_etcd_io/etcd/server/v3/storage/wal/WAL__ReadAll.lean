@@ -2622,7 +2622,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           · -- checked
             ihave #Hde := Hdenv
             iunfold decEnv at Hde
-            icases Hde with ⟨-, -, #Hfmt, -, -, #Heof, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt⟩, -⟩
+            icases Hde with ⟨-, -, #Hfmt, -, -, #Heof, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt, -⟩, -⟩
             ihave %heofT := decEnv_eof_target _ _ _ $$ Hdenv
             wp_apply wp_Validate «$r0_ptr» r c' ecm eof heofT $$ [Hr] as %verr ⟨Hr, Hv⟩
             · iframe Hr; iframe #

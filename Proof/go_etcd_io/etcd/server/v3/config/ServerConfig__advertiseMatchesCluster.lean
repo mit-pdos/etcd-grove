@@ -143,6 +143,22 @@ theorem config.ServerConfig.advertiseMatchesCluster.wp_proof
   iapply HΦ
   itrivial
 
+/-- `wp_proof` with `errOrNil Er` of the error, which is `nil`. -/
+theorem config.ServerConfig.advertiseMatchesCluster.wp_proofErr (Er : GoInterface → IProp GF)
+    (hSS : types.URLs.StringSlice.specP (GF := GF) (hG := hG))
+    (hSort : types.URLs.Sort.spec (GF := GF) (hG := hG))
+    (hStrings : _root_.Perennial.sort.Strings.spec (GF := GF) (hG := hG))
+    (hTODO : context.TODO.spec (GF := GF) (hG := hG))
+    (hWT : context.WithTimeoutTodo.spec (GF := GF) (hG := hG))
+    (hEq : netutil.URLStringsEqual.spec (GF := GF) (hG := hG)) :
+    config.ServerConfig.advertiseMatchesCluster.specErr Er (GF := GF) (hG := hG) := by
+  intro p cfg m urls peer Hin Hadv
+  iintro %Φ H HΦ
+  wp_apply (config.ServerConfig.advertiseMatchesCluster.wp_proofNil
+    hSS hSort hStrings hTODO hWT hEq p cfg m urls peer Hin Hadv) $$ H
+  iapply HΦ
+  iapply errOrNil_nil
+
 end proof
 
 end EtcdGrove

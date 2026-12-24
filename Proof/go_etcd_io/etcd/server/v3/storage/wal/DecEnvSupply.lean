@@ -9,6 +9,7 @@
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.openAtIndexLemmas
 public import Proof.errors.ErrTree
 public import Perennial.Proof.errors.Results
@@ -136,7 +137,9 @@ theorem wal_decEnvSupply : WalDecEnvSupply (GF := GF) := by
       · iapply (errTreeNot_errorString xC (es xE) (es_ne hCE))
       isplitl
       · iapply (errTreeNot_errorString xC (es xU) (es_ne hCU))
+      isplitl
       · iapply (errTreeTerm_errorString xC)
+      · iapply (errReadable_errorString xC); iapply (fmtErrorOk_of_errOk ⟨_, #xC⟩); iexact OkC
     · iPkgInit
   · ipureintro
     refine ⟨fun hw pe => ⟨⟨pe, rfl⟩, hw⟩, ?_, fun _ h => h.2⟩

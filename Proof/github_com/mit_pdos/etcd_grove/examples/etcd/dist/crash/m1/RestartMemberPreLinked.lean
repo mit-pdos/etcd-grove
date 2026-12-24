@@ -38,10 +38,13 @@ open WalKeepR
 attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 
 open Iris.Std Fs backend storage
-theorem restartPreH_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
+/-- `restartPreH_memberWritable` for any predicate of the error (p2-su-err). -/
+theorem restartPreH_memberWritableErr (E : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (E e)] (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
-    ∀ ρ γA, dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
+    (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
+    (hWrite : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specErr E (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    ∀ ρ γA, dataR.memberWritable.specErr E (hG := ⟨G, atCtx L⟩)
       { (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L)
         with Qd := memberSelectedRestartQdDf c d bl i a L ρ γA } cfg := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -50,7 +53,6 @@ theorem restartPreH_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   let cD := memberDataNU c d bl i
   let lb := codeLbStar c d i (pinInputs a)
   have hdd : cD.dd = cfg.DataDir' := hc.1.symm
-  have hWrite := walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := hG)
   intro ρ γA γd γf γB i0 D
   simp only [memberSelectedRestartQdDf, selectedRestartQdDf, selectedRestartQd, selectedRestartActiveAt]
   iintro %Φ ⟨#Hpkg, Hdf, ⟨⟨%g, %u, %r, %hx, #Hs, Hv, #Hrh⟩, Hmem⟩, Hrd, Hnz, HclB, Hlb, Hsn⟩ HΦ
@@ -114,6 +116,15 @@ theorem restartPreH_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   iframe Hs Hv Hrh
   ipureintro; exact hx
 
+theorem restartPreH_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
+    ∀ ρ γA, dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
+      { (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L)
+        with Qd := memberSelectedRestartQdDf c d bl i a L ρ γA } cfg :=
+  restartPreH_memberWritableErr c d bl i (fmtErrorOk (hG := ⟨G, atCtx L⟩)) a L cfg hc
+    (by intros; exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := ⟨G, atCtx L⟩))
+
 /-- I-S. Snapshot directory handle at `restartDMBSel`. -/
 theorem restartPreH_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
@@ -140,6 +151,54 @@ theorem restartPreH_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
   isplitr; · ipureintro; exact hloc
   iExactEq Hsd; rfl
 
+/-- `restartHypsPreH_member` for any predicate of the error (p2-su-err). -/
+theorem restartHypsPreH_memberErr (Ew : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp etcdDistGF) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    [hA : ErrAny (hG := ⟨G, atCtx L⟩) Er]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
+    (hso : storage.snapOpensOk)
+    (hbl : 0 < c.γ.cl.bootLen)
+    (hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd)
+    (hT : fileutil.TouchDirAll.specErr Ew (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hWrite : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specErr Ew (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS etcdDistGF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) walSrvMr)
+    (hVal : schema.Validate.specErr Er (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let R := member c d bl i (pinInputs a)
+    let W := seamWI c d bl i L cfg
+    let C := memberDataNU c d bl i
+    let DMs := fun L' : GooseLocalGS etcdDistGF =>
+      restartDMBSel C (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L'
+    let γ := { c.γ with reg := r }
+    let Cw := catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)
+    let WOc := catchUpRecord Cw
+    let CU := fun (w : WalAbs) (j : w64) => catchUpCommitGe w (uint.nat j) ∧ γ.cl.bootLen ≤ (walLastRead w).commit
+    RestartHypsPreHErr Ew Er R W (DMs L) WOc CU cfg γ (memberIdD d i) (memberSelectedRestartQdDf c d bl i a L) := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro R W C DMs γ Cw WOc CU
+  obtain ⟨M, hTouchM, hSnap⟩ := restart_data_prefixErr c d bl i a L cfg Ew hc hT true
+  let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
+    dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ snapHB C L g ss)
+  have hBoot := restart_backend_RtWiredErr c d bl i Er a L cfg r ht hb hc hso hVSE hVal
+  exact
+    ⟨restart_wal_exist c d bl i (pinInputs a) L cfg hc,
+     restart_wal_unsaved c d bl i (pinInputs a) L cfg hc,
+     restart_wal_dirW c d bl i (pinInputs a) L cfg hc,
+     restart_wal_open c d bl i (pinInputs a) L cfg hc,
+     restart_toC c d bl i L cfg (pinInputs a) rfl,
+     restart_rows c d bl i L cfg hbl,
+     ⟨M, S, restart_touchErr c d bl i a L cfg Ew hc hT M hTouchM, hSnap, hBoot⟩,
+     restartPreH_memberWritableErr c d bl i Ew a L cfg hc hWrite,
+     restartPreH_snapDir c d bl i a L cfg r hc hloc⟩
+
 /-- Connect the concrete guarded restart opener to the bootstrap walk. -/
 theorem restartHypsPreH_member (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
@@ -164,22 +223,13 @@ theorem restartHypsPreH_member (a : Inputs) (L : GooseLocalGS etcdDistGF)
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro R W C DMs γ Cw WOc CU
-  obtain ⟨M, hTouchM, hSnap⟩ := restart_data_prefix c d bl i a L cfg hc true
-  let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-    dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ snapHB C L g ss)
-  have hBoot := restart_backend_RtWired c d bl i a L cfg r ht hb hc hso
-  exact
-    ⟨restart_wal_exist c d bl i (pinInputs a) L cfg hc,
-     restart_wal_unsaved c d bl i (pinInputs a) L cfg hc,
-     restart_wal_dirW c d bl i (pinInputs a) L cfg hc,
-     restart_wal_open c d bl i (pinInputs a) L cfg hc,
-     restart_toC c d bl i L cfg (pinInputs a) rfl,
-     restart_rows c d bl i L cfg hbl,
-     ⟨M, S, restart_touch c d bl i a L cfg hc M hTouchM, hSnap, hBoot⟩,
-     restartPreH_memberWritable c d bl i a L cfg hc,
-     restartPreH_snapDir c d bl i a L cfg r hc hloc⟩
+  have h : RestartHypsPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W (DMs L) WOc CU cfg γ (memberIdD d i) (memberSelectedRestartQdDf c d bl i a L) :=
+    restartHypsPreH_memberErr c d bl i (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe a L cfg r ht hb hc hso hbl hloc
+    (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
+    (by intros; exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := ⟨G, atCtx L⟩))
+    (by intros; exact wal.ValidSnapshotEntries.specErr_errNe (hG := ⟨G, atCtx L⟩) (srvWalVSE_linked (hG := ⟨G, atCtx L⟩)))
+    (schema.Validate.specErr_errNe (hG := ⟨G, atCtx L⟩) (schema.wp_Validate (hG := ⟨G, atCtx L⟩)))
+  exact ⟨h.wExist, h.wUnsaved, h.wDirW, h.wOpen, h.wToC, h.wRows, h.dDirs, h.dProbe, h.dSnapDir⟩
 end X04
 end member
 end Perennial.EtcdGrove.etcd_dist.Skel

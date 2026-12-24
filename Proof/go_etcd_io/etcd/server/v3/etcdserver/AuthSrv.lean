@@ -27,6 +27,7 @@ mode (`authStoreKit M tp`): `NewAuthStore`'s axiom's triple with the apply contr
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSnapKit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealSrv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyOn
@@ -481,6 +482,25 @@ abbrev authSrvTPAtH (on : Bool) : Prop :=
             (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
             auth.simpleOk p γa.tok γa.fresh) ∗ authStoreKitH M tp) }}
 
+/-- `spec` with `errOrNil Er err` beside its post: at `errNe` it is `authSrvTPAtH` (p2-su-err). -/
+abbrev authSrvTPAtHErr (Er : GoInterface → IProp GF) (on : Bool) : Prop :=
+  ∀ (lg : Loc) (opts : GoString) (iw : GoFunc) (ttl : time.Duration) (γy : GName) (γa : auth.AuthNames),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOk lg ∗
+      ⌜on = true → opts = go!"simple" ∧ 0 < sint.Z ttl⌝ ∗
+      □ (⌜on = true⌝ → ∀ idx : w64,
+        {{ auth.tpShot γy }} (App (Val #iw) (Val #idx)) {{ (ch : Loc), RET #ch; auth.anyRecv ch }}) ∗
+      ⌜on = true → γa.rdy = γy⌝ ∗ (⌜on = true⌝ -∗ authNamesFreshTP γa) }}
+    (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewTokenProvider)) (Val #lg))
+      (Val #opts)) (Val #iw)) (Val #ttl))
+  {{ (tp err : GoInterface), RET (PairV #tp #err);
+      ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗ errOrNil Er err ∗
+      (⌜err = GoInterface.nil⌝ -∗ |==> ∃ M : auth.AuthMode,
+        ⌜M.isOn = on ∧ (on = true → M = .on γa) ∧
+          (∀ γa' : auth.AuthNames, M = .on γa' → γa'.rdy = γy) ∧ (on = false → M = .off)⌝ ∗
+          (∃ p : Loc, ⌜p ≠ null ∧ tp = interface.mkOk
+            (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
+            auth.simpleOk p γa.tok γa.fresh) ∗ authStoreKitH M tp) }}
+
 /-- Built servers use the simple token provider. The ordinary and lock-indexed
 kits make the same mode choice at fresh startup and restart. -/
 abbrev authSrvTPBuilt : Prop := authSrvTPAt (GF := GF) (hG := hG) true
@@ -490,6 +510,26 @@ abbrev authSrvTPBuiltP : Prop := authSrvTPAtP (GF := GF) (hG := hG) true
 
 /-- The built-server provider with the store kit at a restart's history (#92). -/
 abbrev authSrvTPBuiltH : Prop := authSrvTPAtH (GF := GF) (hG := hG) true
+
+/-- `authSrvTPBuiltH` with `Er` of the error (p2-su-err). -/
+abbrev authSrvTPBuiltHErr (Er : GoInterface → IProp GF) : Prop := authSrvTPAtHErr Er (GF := GF) (hG := hG) true
+
+theorem authSrvTPAtHErr_errNe (on : Bool) (h : authSrvTPAtH (GF := GF) (hG := hG) on) :
+    authSrvTPAtHErr errNe (GF := GF) (hG := hG) on := by
+  intro lg opts iw ttl γy γa
+  iintro %Φ Hpre HΦ
+  wp_apply (h lg opts iw ttl γy γa) $$ Hpre as %tp %err ⟨H1, H2⟩
+  iapply HΦ
+  iframe H1 H2
+  iapply errOrNil_errNe
+
+theorem authSrvTPAtH_of_err {Er : GoInterface → IProp GF} (on : Bool) (h : authSrvTPAtHErr Er (GF := GF) (hG := hG) on) :
+    authSrvTPAtH (GF := GF) (hG := hG) on := by
+  intro lg opts iw ttl γy γa
+  iintro %Φ Hpre HΦ
+  wp_apply (h lg opts iw ttl γy γa) $$ Hpre as %tp %err ⟨H1, -, H2⟩
+  iapply HΦ
+  iframe H1 H2
 
 end defs
 

@@ -18,6 +18,8 @@ panicking (`examples/etcd/dist/server/server.go:107-128`).
 Defs tier: hypotheses (`abbrev … : Prop`), no proof. -/
 module
 
+public import Spec.errors.ErrPred
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberU
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Spec.fmt.ErrorOk
@@ -257,6 +259,25 @@ abbrev walU.backendHard.spec (W : WalUI GF) (D : DataUI GF) (cfg : go_etcd_io.et
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ W.walHardBU γw bkl }}
 
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
+abbrev walU.backendHard.specErr (Er : GoInterface → IProp GF) (W : WalUI GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (γw γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      ⌜bootCfgOk cfg ∧ cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+        storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗
+      W.walHardU γw ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗
+      Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
+        (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M ∗
+      D.openLinkU Lk γr k0 ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      Er err ∨ ⌜err = GoInterface.nil⌝ ∗ W.walHardBU γw bkl }}
+
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at a torn first `Save`** (`bootstrap.go:107`; robust
 `bootFirstG.haveDirW.law`): `walHardBU` back, with an error `fmt` can format, or `nil`. -/
 abbrev walU.dirWHard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
@@ -264,6 +285,13 @@ abbrev walU.dirWHard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ W.walHardBU γw bkl }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #cfg.DedicatedWALDir'))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ W.walHardBU γw bkl }}
+
+/-- `spec` with `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `spec` (p2-su-err). -/
+abbrev walU.dirWHard.specErr (E : GoInterface → IProp GF) (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γw : GName) (bkl : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ W.walHardBU γw bkl }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #cfg.DedicatedWALDir'))
+  {{ (err : GoInterface), RET #err; errOrNil E err ∗ W.walHardBU γw bkl }}
 
 /-- **`bootstrapWALFromSnapshot(cfg, bkl)` at a torn first `Save` does not return** (`bootstrap.go:111`, `:861-869`;
 robust `bootFirstG.haveTorn.law`): `openWALFromSnapshot`'s `ReadAll` fails at the torn tail (a `Type`-0 record or a
@@ -296,6 +324,20 @@ abbrev walU.Discard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ ∃ w, Q w ()) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ∃ w, Q w ()) }}
+
+/-- `spec` with `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `spec` (p2-su-err). -/
+abbrev walU.Discard.specErr (E : GoInterface → IProp GF) (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γw : GName) (Q : WalAbs → Unit → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+      W.walSeenU γw ∗
+      Fs.osAUncX (L := hG.goose_localGS) (fun w => walAbsU (GF := GF) γw (1 : Qp).half w)
+        (fun _ _ => walAbsU (GF := GF) γw (1 : Qp).half .none) Q W.M }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
+      (Val #cfg.DedicatedWALDir'))
+  {{ (err : GoInterface), RET #err;
+      (⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ ∃ w, Q w ()) ∨
+      (⌜err ≠ GoInterface.nil⌝ ∗ E err) ∨
+      (⌜err ≠ GoInterface.nil⌝ ∗ E err ∗ ∃ w, Q w ()) }}
 
 /-- **`wal.Create(lg, cfg.WALDir(), md)`** (I-W, I-F; `bootstrap.go` `bootstrapNewWAL`, `wal.go:102-283`): the client's
 update `w ↦ made md [] 0`, committed at `pdir.Close`'s success after the parent's fsync (`wal.go:269-283`; F5: a crash
@@ -375,6 +417,21 @@ abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server
       (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk γr k0 Ir cfg false ∗ ∃ d, Q d ()) ∨
       ⌜err ≠ GoInterface.nil⌝ }}
 
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
+abbrev dataU.bootstrapBackend.specErr (Er : GoInterface → IProp GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) ∗
+      Fs.osAUncX (L := hG.goose_localGS)
+        (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
+        (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
+  {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk γr k0 Ir cfg false ∗ ∃ d, Q d ()) ∨
+      Er err }}
+
 /-- **`bootstrapSnapshot(cfg)`** (I-S; `bootstrap.go:69`, after the two `TouchDirAll`s, `:62-68`, which change no
 abstract state): the snapshotter over the member's `snap` directory; no abstract change (M1: no `.snap.db` is
 received, `snaps = ∅`). -/
@@ -402,6 +459,16 @@ abbrev dataU.touchData.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.con
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUD γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }}
 
+/-- `spec` with `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `spec` (p2-su-err). -/
+abbrev dataU.touchData.specErr (E : GoInterface → IProp GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ γd : GName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+      D.isDataStoreU γd }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+      (Val #cfg.DataDir'))
+  {{ (err : GoInterface), RET #err;
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUD γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ E err) }}
+
 /-- **`fileutil.TouchDirAll(cfg.Logger, cfg.MemberDir())`** (I-F; `bootstrap.go:67`, `fileutil.go:36-84`): the member
 directory exists after it (made if absent, `MkdirAll` and the parent's fsync); no abstract change (`DA`'s backend,
 pending file and received images are below it and untouched). The store's handle is given back. Error arm (batch 3, F-D4-1): `TouchDirAll`'s errors come from `MkdirAll`,
@@ -416,6 +483,16 @@ abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.c
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUM γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }}
+
+/-- `spec` with `E` of the error in the place of `fmtErrorOk`: at `fmtErrorOk` it is `spec` (p2-su-err). -/
+abbrev dataU.touchMember.specErr (E : GoInterface → IProp GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ γd : GName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+      D.isDataStoreUD γd }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+      (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+  {{ (err : GoInterface), RET #err;
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUM γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ E err) }}
 
 /-- **`c.Finalize(cfg, s)` at a first start, its data-store part** (I-B, I-F; `bootstrap.go:584-599`: `SetID`, then
 `SetBackend(NewMembershipBackend(…, s.backend.be))`, `:588`, whose `MustCreateBackendBuckets` commits the membership
@@ -437,6 +514,21 @@ abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.conf
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗ D.finShotU γd ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk γr k0 Ir cfg true) ∨
+       ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bkl Lk γr k0 Ir cfg true ∗
+         ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be Lk Ir cfg) }}
+
+/-- `spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is `spec` (p2-su-err). -/
+abbrev dataU.Finalize.specErr (Er : GoInterface → IProp GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (U : BootURLs) (c s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
+    (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+  sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
+  bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk γr k0 Ir cfg false ∗
+      D.preFinU γd }}
+    (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
+  {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗ D.finShotU γd ∗
+      ((Er err ∗ D.backendU γd bkl Lk γr k0 Ir cfg true) ∨
        ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bkl Lk γr k0 Ir cfg true ∗
          ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be Lk Ir cfg) }}
 

@@ -20,6 +20,48 @@ One entry per defect, newest first, in this format:
   is empty stays, and the posts are unchanged.
 - **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
 
+## 2026-12-24: `NewServer`'s error can be read at a restart (`p2-su-err2/2026-12-24`)
+
+- **Specs.** Variants beside the guarded restart's specs, the chain the closed deployment theorem uses (`X04.newServer_law_imageGuarded_lx`,
+  `X04.coreGuarded`, `X04.restart_linkedPreH_lx`): `NewServer.specRCoreGuarded`, `bootContractRCQPreH`, `imgRestartPreH.law`, the walk
+  (`bootstrap.wp_proofRestartWalkPreH`, `RestartHypsPreH`), `finalizePreHSpec`, `clusterRun`/`clusterWithRun`/`runProbe`,
+  `dataR.{touchDir,memberWritable}.spec`, `dataR.bootstrapBackend.specRtWired`, `bootstrapBackend.specVseSelTMGH`,
+  `recoverSnapshot.specVseSelTMGH`, `wal.ValidSnapshotEntries.specVse` and the reads under it. No existing statement changes.
+- **Defect.** The first start's (entry below), at a restart: on failure these specs say `err ≠ nil` only, and etcd's `main` reads the error.
+- **Evidence.** Read. The errors of `bootstrap` at a restart: `TouchDirAll` (data and member directories), `NewRoundTripper`, `bootstrapBackend`
+  (`recoverSnapshot`: `ValidSnapshotEntries`, `RecoverSnapshotBackend`; `schema.Validate`), `bootstrapCluster` (`IsDirWriteable`,
+  `ValidateMaxLearnerConfig`) and `Finalize` (`databaseFileMissing`, `ValidateMaxLearnerConfig`). `IsDirWriteable(cfg.WALDir())` returns nil in this
+  walk, and the WAL's open and read return no error (`bootstrapWALFromSnapshot` ends the process with `lg.Fatal`). The chain does not go through
+  `bootstrapBackendRestartAt`, `bootstrapRestartBranch` or `RestartWalOpenLent`, which older theorems use: they get no variant.
+- **Change.** As below: the same specs with `Er err` for `err ≠ nil`, `Er` a parameter; each old statement keeps its text and is derived at `errNe`.
+- **Decision.** The form is the one approved below; restart was named in its scope. The task from the start-up proof's lead asks for it.
+- **Done.** `NewServer.specRCoreGuardedErr`, `bootContractRCQPreHErr`, `imgRestartPreH.lawErr`; at `errReadable`: `X04.newServerRestart_guarded_readable`
+  and `X04.restart_linkedPreH_readable` (`NewServerRestartErrLinked.lean`), from `transport.NewTimeoutTransport.specReadable`. `databaseFileMissing`'s
+  error does not occur on this chain (the backend file was there). No unreadable error was found.
+
+## 2026-12-24: `NewServer`'s error can be read (`p2-su-err/2026-12-24`)
+
+- **Specs.** Variants beside `bootstrap`'s first-start and restart specs and their callees' (`TouchDirAll`, `IsDirWriteable`, `removeBackendDurably`,
+  `wal.Discard`, `bootstrapBackend`, `recoverSnapshot`, `bootstrapCluster`, `bootstrapNewClusterNoWAL`, `bootstrapClusterWithWAL`, `Finalize`,
+  `VerifyBootstrap`, `ValidateMaxLearnerConfig`, `schema.Validate`, `NewRoundTripper`), and beside `NewServer.specFreshK` and the restart's
+  `specRCoreSelRt`/`specRCoreGuarded`. No existing statement changes.
+- **Defect.** On failure these specs say `err ≠ nil` only. etcd's `main` reads the error (`etcdmain/etcd.go:130-155`): `errors.AsType[*DiscoveryError](err)`,
+  `err.Error()`, and `zap.Error(err)` written by `lg.Fatal`. None of the three can be proved to return for an arbitrary non-nil error.
+- **Evidence.** Read. `AsType` (`errors/wrap.go`) walks the error's tree: a type assertion, then the node's `As(any) bool`, `Unwrap() error` or
+  `Unwrap() []error`. zap's `encodeError` (`zapcore/error.go`) calls `Error()`, then `Errors() []error` if the type has it, or formats a `fmt.Formatter`.
+  The table of sources: `notes/real-startup-plan.md` section 8 (branch `p2-startup/2026-12-24`).
+- **Change.** A persistent predicate `errReadable err`: `fmtErrorOk err` (it has `Error() string`, which returns a string, and no `Format`); its type has
+  no `Errors() []error`; and, for every pointer type `*X`, `err` is in a tree at which `errors.AsType[*X]` returns (`errTreeAs`, stated over the
+  methods the walk calls, as `errTreeTerm` is for `errors.Is`). Each variant gives it of a non-nil error, in place of `err ≠ nil` alone. A variant
+  is stated and proved for any predicate `Er` of the error that `errReadable` implies, so that one proof gives both posts: the old statement is the
+  variant with the fact dropped, `Er` being `True`.
+- **Left open.** The error of `rafthttp.NewTimeoutTransport` (through `NewRoundTripper` and `Transport.Start`): its axiom says `err ≠ nil` only and is
+  not touched. The variants that need it take it as one named hypothesis; the old statements do not.
+- **First batch (2026-12-24).** `Er` is a parameter with a class (`ErrAny`, `ErrWraps`, `OsErr`: `Spec/errors/ErrOf.lean`), and the dropped fact is
+  `errNe` (`err ≠ nil`), not `True`. The first start's variants are of the chain the closed deployment theorem uses, the guarded writer's
+  (`X04.fresh_callWriter`, `NewServer.wp_proofFreshGuarded`), not of `NewServer.specFreshK`, which an older theorem uses. Restart is not done.
+- **Decision.** approved in this form (variants beside the old specs, that row an explicit hypothesis) by the coordinator, as given in the task from the
+  start-up proof's lead.
 ## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
 
 - **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'

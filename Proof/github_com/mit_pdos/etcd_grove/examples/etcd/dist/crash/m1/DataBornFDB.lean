@@ -42,19 +42,15 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **`dataU.touchData.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:63`, W02's D53): the
-pre-open handle `isDataStoreUB` (the store pinned to `γd`, code's view at `rest none none`) is `CodeDB` at the pin's
-floor name; `dataBornTouchData_wp` probes the data directory under the rest arm's window and gives `CodeDB` back, at a
-generation whose names the store's invariant ties to the same floor name (`gnAtB`), so the handle is back
-with the persistent `dataInvB` preserved. On an error, nothing but the error's printability (the spec's error arm). -/
-theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+/-- `dataU.touchData_holdsB` for any predicate of the error (p2-su-err). -/
+theorem dataU.touchData_holdsBErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.specErr E (GF := GF))
     (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
     [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.touchData.spec (FDB c img eqD p L WLb) cfg := by
+    dataU.touchData.specErr E (FDB c img eqD p L WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd
@@ -62,7 +58,7 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
   iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hdi⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
-  wp_apply (dataBornTouchData_wp_g L hT c img eqD γd γf (WLb γf) cfg hdd g) $$ [Hv]
+  wp_apply (dataBornTouchData_wp_gErr E L hT c img eqD γd γf (WLb γf) cfg hdd g) $$ [Hv]
     as %err ⟨Hv', Her⟩
   · try iframe Hpkg Hz
     try iframe #
@@ -79,6 +75,21 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
     iexists γf, g
     iframe Hpin Hs Hv' Hpc
     ipureintro; exact hg
+
+/-- **`dataU.touchData.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:63`, W02's D53): the
+pre-open handle `isDataStoreUB` (the store pinned to `γd`, code's view at `rest none none`) is `CodeDB` at the pin's
+floor name; `dataBornTouchData_wp` probes the data directory under the rest arm's window and gives `CodeDB` back, at a
+generation whose names the store's invariant ties to the same floor name (`gnAtB`), so the handle is back
+with the persistent `dataInvB` preserved. On an error, nothing but the error's printability (the spec's error arm). -/
+theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.touchData.spec (FDB c img eqD p L WLb) cfg :=
+  dataU.touchData_holdsBErr (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fmtErrorOk) c img eqD p L cfg hdd hT WLb
 
 /-- (I-S) `dataU.snapIs.law`'s content at `snapUB`: the snapshotter over the member's snapshot directory, the handle
 kept. -/
@@ -139,18 +150,9 @@ theorem memberMadeB_lvl (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roo
     rw [he.2, hJ] at this
     cases this
 
-/-- (I-F, I-B; Data/K1 lead 28, ledger "the mkdir window") **`TouchDirAll(cfg.MemberDir())` over the born store at
-rest** (`bootstrap.go:67`; `dataU.touchMember.spec`'s content at `FDB`): from code's view at `rest none none`,
-* the member directory missing (`bornRep_probeLendM`'s left disjunct): code holds half the member link claim, naming
-  nothing, and calls `TouchDirAll`'s `.absent` at a quarter, its other quarter in the lender's state (`mkLdB`), the
-  store lending its half with it to the `mkdir` (`bornMkLend`) and the new directory's probe (at the link window). On
-  success the link closes (`restCB_linkClose`: the joined claim, committed, is the durable link) and then the probe
-  window (`restCB_probeCloseM`); on an error the window stays open and code keeps nothing (the walk exits);
-* the member directory present: its probe window (`bornProbeLend`, `restCB_probeCloseM`), the durable link the
-  store's.
-On success code's view is back at `rest none none` with `memberMadeB`. -/
-theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
-    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+/-- `dataBornTouchMember_wp` for any predicate of the error (p2-su-err). -/
+theorem dataBornTouchMember_wpErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.specErr E (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
@@ -162,7 +164,7 @@ theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
         (Val #(path.joinModel [cfg.DataDir', go!"member"])))
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ memberMadeB c L g) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
+        (⌜err ≠ GoInterface.nil⌝ ∗ E err) }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hv⟩ HΦ
@@ -327,7 +329,7 @@ theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
       iright
       isplitr
       · ipureintro; intro hc; cases hc
-      iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+      iapply errOrNil_ne E _ (by intro hc; cases hc) $$ Hfe
     | nil =>
       ileft
       isplitr; · ipureintro; rfl
@@ -337,12 +339,35 @@ theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
       iframe HpR' HsM
       ipureintro; exact hr.1
 
-/-- (I-F, I-B; Data/K1 lead 28; the posted client of `dataBornTouchMember_wp`) **`TouchDirAll(cfg.MemberDir())` at the
-pre-open handle**: from `isDataStoreUB`, on success the handle back with the member
-directory made at the store pinned to `γd` (agy-1's γd-keyed `memberMadeUB`'s content, #92 7666910684); on an error
-the error's printability. -/
-theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
+/-- (I-F, I-B; Data/K1 lead 28, ledger "the mkdir window") **`TouchDirAll(cfg.MemberDir())` over the born store at
+rest** (`bootstrap.go:67`; `dataU.touchMember.spec`'s content at `FDB`): from code's view at `rest none none`,
+* the member directory missing (`bornRep_probeLendM`'s left disjunct): code holds half the member link claim, naming
+  nothing, and calls `TouchDirAll`'s `.absent` at a quarter, its other quarter in the lender's state (`mkLdB`), the
+  store lending its half with it to the `mkdir` (`bornMkLend`) and the new directory's probe (at the link window). On
+  success the link closes (`restCB_linkClose`: the joined claim, committed, is the durable link) and then the probe
+  window (`restCB_probeCloseM`); on an error the window stays open and code keeps nothing (the walk exits);
+* the member directory present: its probe window (`bornProbeLend`, `restCB_probeCloseM`), the durable link the
+  store's.
+On success code's view is back at `rest none none` with `memberMadeB`. -/
+theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (g : DataGB) :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+    {{ (err : GoInterface), RET #err;
+        (⌜err = GoInterface.nil⌝ ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ memberMadeB c L g) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} :=
+  dataBornTouchMember_wpErr (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fmtErrorOk) L hT c img eqD γd γf WLb cfg hdd g
+
+/-- `dataBornTouchMemberUB_wp` for any predicate of the error (p2-su-err). -/
+theorem dataBornTouchMemberUB_wpErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.specErr E (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (γd : GName)
@@ -356,13 +381,13 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ isDataStoreUB c img eqD L γd WLb ∗
           ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
+        (⌜err ≠ GoInterface.nil⌝ ∗ E err) }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
-  wp_apply (dataBornTouchMember_wp L hT c img eqD γd γf (WLb γf) cfg hdd g) $$ [Hv]
+  wp_apply (dataBornTouchMember_wpErr E L hT c img eqD γd γf (WLb γf) cfg hdd g) $$ [Hv]
     as %err Her
   · try iframe Hpkg Hz
     try iframe #
@@ -383,22 +408,43 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
     isplitr; · ipureintro; exact he
     iexact Hfe
 
-/-- **`dataU.touchMember.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:67`): over
-`dataBornTouchMemberUB_wp`, keep the made directory as `memberMadeUB` and preserve `dataInvB` for the snapshot call. -/
-theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+/-- (I-F, I-B; Data/K1 lead 28; the posted client of `dataBornTouchMember_wp`) **`TouchDirAll(cfg.MemberDir())` at the
+pre-open handle**: from `isDataStoreUB`, on success the handle back with the member
+directory made at the store pinned to `γd` (agy-1's γd-keyed `memberMadeUB`'s content, #92 7666910684); on an error
+the error's printability. -/
+theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (γd : GName)
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        isDataStoreUB c img eqD L γd WLb }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+    {{ (err : GoInterface), RET #err;
+        (⌜err = GoInterface.nil⌝ ∗ isDataStoreUB c img eqD L γd WLb ∗
+          ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} :=
+  dataBornTouchMemberUB_wpErr (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fmtErrorOk) L hT c img eqD cfg hdd γd WLb
+
+/-- `dataU.touchMember_holdsB` for any predicate of the error (p2-su-err). -/
+theorem dataU.touchMember_holdsBErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.specErr E (GF := GF))
     (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
     [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.touchMember.spec (FDB c img eqD p L WLb) cfg := by
+    dataU.touchMember.specErr E (FDB c img eqD p L WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hdi⟩ HΦ
-  wp_apply (dataBornTouchMemberUB_wp L hT c img eqD cfg hdd γd WLb) $$ [Hst] as %err Her
+  wp_apply (dataBornTouchMemberUB_wpErr E L hT c img eqD cfg hdd γd WLb) $$ [Hst] as %err Her
   · try iframe Hpkg Hz
     try iframe #
     iexact Hst
@@ -412,6 +458,18 @@ theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 →
   · iright
     isplitr; · ipureintro; exact he
     iexact Hfe
+
+/-- **`dataU.touchMember.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:67`): over
+`dataBornTouchMemberUB_wp`, keep the made directory as `memberMadeUB` and preserve `dataInvB` for the snapshot call. -/
+theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.touchMember.spec (FDB c img eqD p L WLb) cfg :=
+  dataU.touchMember_holdsBErr (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fmtErrorOk) c img eqD p L cfg hdd hT WLb
 
 theorem dataMB_sub : dataMB ⊆ (⊤ : CoPset) \ ↑dataBN := by
   intro x hx

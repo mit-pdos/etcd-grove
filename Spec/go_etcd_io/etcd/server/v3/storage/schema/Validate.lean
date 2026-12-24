@@ -27,6 +27,7 @@ what `bootMetaAt` gives at the restart), whose `RLock` also gives the raw `stora
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 public import Spec.go_uber_org.zap.Defs
 
@@ -59,6 +60,25 @@ abbrev schema.Validate.spec : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.Validate)) (Val #lg))
       (Val #(GoInterface.ok rt)))
   {{ (err : GoInterface), RET #err; RT }}
+
+/-- `spec` with the error `nil` or one `Er` holds of (`Spec/errors/ErrOf.lean`) (p2-su-err). -/
+abbrev schema.Validate.specErr (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (lg : Loc) (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ zapLoggerOk lg ∗
+      metaReadTx rt E View RT ∗ metaViewOpen E View ∗ RT }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.Validate)) (Val #lg))
+      (Val #(GoInterface.ok rt)))
+  {{ (err : GoInterface), RET #err; RT ∗ errOrNil Er err }}
+
+/-- At `errNe`, the variant says no more than `spec`. -/
+theorem schema.Validate.specErr_errNe (h : schema.Validate.spec (GF := GF) (hG := hG)) :
+    schema.Validate.specErr errNe (GF := GF) (hG := hG) := by
+  intro lg rt E View RT
+  iintro %Φ Hpre HΦ
+  wp_apply (h lg rt E View RT) $$ Hpre as %err H
+  iapply HΦ
+  iframe H
+  iapply errOrNil_errNe
 
 end spec
 

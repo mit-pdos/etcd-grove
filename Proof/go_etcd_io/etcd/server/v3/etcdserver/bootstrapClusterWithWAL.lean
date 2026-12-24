@@ -39,10 +39,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
+/-- `bootstrapClusterWithWAL.wp_proofRun` for any predicate of the error (p2-su-err). -/
+theorem bootstrapClusterWithWAL.wp_proofRunErr (E : GoInterface → IProp GF) (Er : GoInterface → IProp GF) [hA : ErrAny Er] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
     (hMD : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
-    (hIDW : runProbe cfg Q)
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG))
+    (hIDW : runProbeErr E cfg Q)
+    (hWrap : bootstrapClusterWithWAL.wrapErr E Er (GF := GF) (hG := hG))
     (hSD : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
@@ -50,9 +51,9 @@ theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.con
     (hWML : membership.WithMaxLearners.spec (GF := GF) (hG := hG))
     (hNC : membership.NewCluster.spec (GF := GF) (hG := hG))
     (hMembers : membership.RaftCluster.Members.specOwned (GF := GF) (hG := hG))
-    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.specErr Er (GF := GF) (hG := hG))
     (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG)) :
-    clusterWithRun cfg Q := by
+    clusterWithRunErr Er cfg Q := by
   intro mp dqm mt
   wp_start as ⟨%Hp, #Hzlg, Hpr, Hm⟩
   obtain ⟨hdl, hwd⟩ := Hp
@@ -75,7 +76,7 @@ theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.con
   -- `fileutil.IsDirWriteable(cfg.MemberDir())`
   wp_apply (hMD cfg_ptr DFrac.discard cfg.DataDir' hdl) as #HDD
   · iframe DataDirF
-  wp_apply hIDW $$ [Hpr] as %err ⟨#Hfe, Hrun⟩
+  wp_apply hIDW $$ [Hpr] as %err ⟨Hfe, Hrun⟩
   · iframe Hpr; try iframe #
   rcases err with ei | _
   · -- `return nil, fmt.Errorf("cannot write to member directory: %w", err)`
@@ -84,20 +85,14 @@ theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.con
     isplitr
     · ipureintro; rfl
     iintro %sl2 ⟨Hsl2, -⟩
-    wp_apply hErrorf _ _ _ _ $$ [$Hsl2] as %ee -
-    · iframe
-      fmt_args_intro
-      isplitl
-      · iapply fmt.argOkAt_of_fmtErrorOkOrNil
-        isplitr
-        · ipureintro; decide
-        · iexact Hfe
-      · itrivial
+    ihave Hfe := errOrNil_ne E (GoInterface.ok ei) (by simp) $$ Hfe
+    wp_apply (hWrap _ ei) $$ [Hsl2 Hfe] as %ee Hee
+    · iframe Hsl2 Hfe; try iframe #
     try wp_auto
     iapply HΦ
     iframe Hm
     ileft
-    ipureintro; intro h; cases h
+    iexact Hee
   icases Hrun with (%Hbad | Hpr)
   · exact False.elim (Hbad rfl)
   try wp_auto
@@ -139,7 +134,7 @@ theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.con
     wp_apply (hMembers c 1 ∅ ∅ (by simp [GMap.map_size_empty])) $$ [$Hmpkg $Hmu $Hmem0]
       as %sl ⟨Hmu, Hmem0, %ls, Hls⟩
     try wp_auto
-    wp_apply (hVMLC _ sl ls _) $$ [$Hmpkg $Hls] as %verr -
+    wp_apply (hVMLC _ sl ls _) $$ [$Hmpkg $Hls] as %verr ⟨-, Hev⟩
     try wp_auto
     rcases verr with vi | _
     · -- `return nil, err`
@@ -147,7 +142,7 @@ theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.con
       iapply HΦ
       iframe Hm
       ileft
-      ipureintro; intro h; cases h
+      iapply errOrNil_ne Er _ (by simp) $$ Hev
     -- `cl.SetID(meta.nodeID, meta.clusterID)`
     try wp_auto
     icases typedPointsto_not_null_dup _ _ _ $$ Hm with ⟨Hm, %Hmnn⟩
@@ -179,6 +174,36 @@ theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.con
     · ipureintro; exact Hcnn
     iframe
     iframe #
+
+theorem bootstrapClusterWithWAL.wp_proofRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
+    (hMD : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
+    (hIDW : runProbe cfg Q)
+    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG))
+    (hSD : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hWML : membership.WithMaxLearners.spec (GF := GF) (hG := hG))
+    (hNC : membership.NewCluster.spec (GF := GF) (hG := hG))
+    (hMembers : membership.RaftCluster.Members.specOwned (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG)) :
+    clusterWithRun cfg Q :=
+  bootstrapClusterWithWAL.wp_proofRunErr fmtErrorOk errNe cfg Q hMD hIDW (by
+      intro args_sl inner
+      iintro %Φ ⟨#Hpk, Hsl, #Hin⟩ HΦ
+      wp_apply hErrorf _ _ _ _ $$ [$Hsl] as %ee -
+      · iframe #
+        fmt_args_intro
+        isplitl
+        · iapply fmt.argOkAt_of_fmtErrorOkOrNil
+          isplitr
+          · ipureintro; decide
+          · rw [← errOrNil_fmtErrorOk]
+            iapply errOrNil_of $$ Hin
+        · itrivial
+      iapply HΦ
+      ipureintro; intro h; cases h) hSD hWALDir hStr hWarn hWML hNC hMembers (membership.ValidateMaxLearnerConfig.specErr_errNe hVMLC) hSetID
 
 theorem bootstrapClusterWithWAL.wp_proof
     (hMD : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))

@@ -6,6 +6,7 @@ number of claims). Lean-first; untrusted.
 -/
 module
 
+public import Proof.errors.OsErr
 public import Perennial.Proof.internal.gomodel.Link
 public import Proof.os.RemoveAllRec
 
@@ -73,7 +74,8 @@ theorem os.fmtErrorOk_ne_nil (err : GoInterface) :
   | nil => unfold fmtErrorOk; iintro H; iexfalso; iexact H
   | ok ii => iintro -; ipureintro; intro h; cases h
 
-theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) := by
+/-- `wp_proofSubS` for any predicate of the OS's errors (`OsErr`). -/
+theorem os.RemoveAll.wp_proofSubSErr (E : GoInterface → IProp GF) [hE : OsErr E] : os.RemoveAll.specSubSErr E (GF := GF) (hG := hG) := by
   intro d b j R qd h cl hb hcov hrk
   wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hcl, Hperm⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -107,7 +109,7 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
     · rw [decide_eq_true he0]
       mk_outL hlo.1 hlw
       rm_finS (fun hg _ hne _ => hg hne)
-        simp only [fmtErrorOkOrNil]; itrivial
+        iapply errOrNil_nil
     rw [decide_eq_false he0]
     try wp_auto
     wp_apply os.model.wp_rmdirLoop_none d b R j (DFrac.own qd) (DFrac.own 1) _ (1 : Qp).half hb hnd'
@@ -124,7 +126,7 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
       · rw [decide_eq_true he22]
         mk_outL hlo.1 hlw
         rm_finS (fun hg _ hne _ => hg hne)
-          simp only [fmtErrorOkOrNil]; itrivial
+          iapply errOrNil_nil
       rw [decide_eq_false he22]
       try wp_auto
       wp_apply os.splitPath.wp_proofChild d b hb hd
@@ -136,17 +138,17 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
         · rw [decide_eq_true heo2]
           mk_outL hlo.1 hlw
           rm_finS (fun hg _ hne _ => hg hne)
-            simp only [fmtErrorOkOrNil]; itrivial
+            iapply errOrNil_nil
         rw [decide_eq_false heo2]
         try wp_auto
         simp only [decide_eq_false (show eo ≠ W64 0 from heo), Bool.not_false]
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ eo heo $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr E _ _ eo heo $$ Hsys as %pe #Hok
         mk_outL hlo.1 hlw
         rm_finS (fun hg _ hne _ => hg hne)
-          iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+          iapply (errOrNil_of E _) $$ Hok
       · rw [decide_eq_false (show eo ≠ W64 2 by rw [heo]; decide)]
         try wp_auto
         simp only [decide_eq_true (show eo = W64 0 from heo), Bool.not_true]
@@ -166,11 +168,11 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
         · rw [decide_eq_true hpn]
           mk_outL (hlo'.1.trans hlo.1) (fun hne => os.entsSub_none hlo'.1 (hlw hne))
           rm_finS (fun hg _ hne _ => hg hne)
-            simp only [fmtErrorOkOrNil]; itrivial
+            iapply errOrNil_nil
         rw [decide_eq_false hpn]
         try wp_auto
         wp_apply os.model.wp_prefixPath pe d $$ Hpe as Hpe
-        imod os.peOk_fmt pe hpn $$ Hpe with #Hok
+        imod os.peOk_osErr E pe hpn $$ Hpe with #Hok
         mk_outL (hlo'.1.trans hlo.1) (fun hne => os.entsSub_none hlo'.1 (hlw hne))
         rm_finS (fun hg _ hne _ => hg hne)
           iexact Hok
@@ -198,7 +200,7 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
       mk_outD (FsNoErrAt (child d b) → e1 = ENOTEMPTY) (FsNoErrAt (child d b))
         (fun hne hP => by have := hP hne; rw [he10] at this; unfold ENOTEMPTY at this; exact absurd this (by decide))
       rm_finS (fun hg _ hne _ => hg hne)
-        simp only [fmtErrorOkOrNil]; itrivial
+        iapply errOrNil_nil
     rw [decide_eq_false he10]
     try wp_auto
     by_cases he20 : e1 = W64 20
@@ -216,7 +218,7 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
               (fun hne hP => by
                 have := hP hne; rw [he22] at this; unfold ENOTEMPTY at this; exact absurd this (by decide))
         rm_finS (fun hg _ hne _ => hg hne)
-          simp only [fmtErrorOkOrNil]; itrivial
+          iapply errOrNil_nil
       rw [decide_eq_false he22]
       try wp_auto
       wp_apply os.splitPath.wp_proofChild d b hb hd
@@ -232,12 +234,13 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ eo heo.1 $$ Hsys as %pe #Hok
-        icases os.fmtErrorOk_ne_nil _ $$ Hok with %hne0
+        wp_apply modelPathError_osErr E _ _ eo heo.1 $$ Hsys as %pe #Hok
+        icases os.fmtErrorOk_ne_nil _ $$ [] with %hne0
+        · iapply (hE.fmt _) $$ Hok
         ihave Hst := os.rmAllOutP_true _ _ _ _ _ _ $$ Hst
         mk_outD True False (fun h0 => h0.elim)
         rm_finS (fun _ h0 => absurd h0 hne0)
-          iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+          iapply (errOrNil_of E _) $$ Hok
       · rw [decide_eq_false (show eo ≠ W64 2 by rw [heo]; decide)]
         try wp_auto
         simp only [decide_eq_true (show eo = W64 0 from heo), Bool.not_true]
@@ -257,13 +260,16 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
         by_cases hpn : pe = null
         · rw [decide_eq_true hpn]
           rm_finS (fun hg _ hne _ => hg ⟨hpn, hne⟩)
-            simp only [fmtErrorOkOrNil]; itrivial
+            iapply errOrNil_nil
         rw [decide_eq_false hpn]
         try wp_auto
         wp_apply os.model.wp_prefixPath pe d $$ Hpe as Hpe
-        imod os.peOk_fmt pe hpn $$ Hpe with #Hok
+        imod os.peOk_osErr E pe hpn $$ Hpe with #Hok
         rm_finS (fun _ h0 => by cases h0)
           iexact Hok
+
+theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) :=
+  os.RemoveAll.wp_proofSubSErr fmtErrorOk
 
 end proof
 

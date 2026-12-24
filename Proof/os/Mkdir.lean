@@ -11,6 +11,7 @@ the caller's fraction and a retry fails (`wp_osMkdirS_some`).
 -/
 module
 
+public import Proof.errors.OsErr
 public import Spec.os.Mkdir
 public import Proof.os.PkgInit
 public import Proof.os.ErrorOk
@@ -36,7 +37,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
+/-- `wp_proofSnc` for any predicate of the error that the OS's errors meet (`OsErr`). -/
+theorem os.Mkdir.wp_proofSncErr (E : GoInterface → IProp GF) [OsErr E] : os.Mkdir.specSncErr E (GF := GF) (hG := hG) := by
   intro d b perm R j N dq h q r Q hb hbN hn hq hmo
   wp_start_folded as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -46,7 +48,7 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
   have hpin : PathIn R (child d b) := pathIn_child hpd.2 hb
   have htn : RootsTreeName R (child d b) := os.treeName_child hpd.2 hb
   imod osLogLb_0 with #Hlb
-  wp_apply (os.Mkdir.wp_proofTree R (child d b) perm
+  wp_apply (os.Mkdir.wp_proofTreeErr E R (child d b) perm
     iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
       ((osAUnc (osNames j N (DFrac.own r) h)
             (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q ∗
@@ -161,6 +163,9 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
   (try iexists o)
   (try iframe)
   ipureintro; intro hnil; exact ho (he.2.1 hnil)
+
+theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) :=
+  os.Mkdir.wp_proofSncErr (fmtErrorOk (GF := GF) (hG := hG))
 
 /-- `specS` from `specSnc`: an `osAU` is an `osAUnc`. -/
 theorem os.Mkdir.wp_proofS : os.Mkdir.specS (GF := GF) (hG := hG) := by
