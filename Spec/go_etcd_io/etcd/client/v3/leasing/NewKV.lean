@@ -33,14 +33,16 @@ holding the reader slots), the close function (`lkv.Close`, `leasingCloseFn`), a
 (`newKVResult`); the session monitor and `clearOldRevokes` running. It takes `closedChInit`, the
 package's ghost fact that `closedCh` is closed (`init` closes it; as the cache's `New` takes
 `context.isClosedchanInit`). The prefix is at most `2 ^ 26` bytes, kept in `isLeasingKV` (leasing's
-own requests carry it with the user's key; 2026-10-30, `notes/decisions.md`, "Leasing's sizes"). -/
+own requests carry it with the user's key; 2026-10-30, `notes/decisions.md`, "Leasing's sizes"). The
+caller chooses the keys `ks` that have a token (`leasingToks`): the ones of which it will know what
+the cache holds, each written by one thread at a time; none (`[]`) if it does not care. -/
 abbrev NewKV.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] (cl : Loc) (pfx : GoString) (osl : GoSlice),
+  ∀ [ThreadBoundLe GF (2 ^ 29)] (cl : Loc) (pfx : GoString) (osl : GoSlice) (ks : List GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ closedChInit ∗ isLeasingEtcdClient cl osl ∗
-      ⌜pfx ≠ [] ∧ pfx.length ≤ leasingPfxMax⌝ }}
+      ⌜pfx ≠ [] ∧ pfx.length ≤ leasingPfxMax ∧ ks.Nodup⌝ }}
     (App (App (App (Val (@! go_etcd_io.etcd.client.v3.leasing.NewKV)) (Val #cl)) (Val #pfx)) (Val #osl))
   {{ (kv : GoInterface) (cf : GoFunc) (err : GoInterface), RET (PairV (PairV #kv #cf) #err);
-      newKVResult pfx kv cf err }}
+      newKVResult pfx ks kv cf err }}
 
 end spec
 

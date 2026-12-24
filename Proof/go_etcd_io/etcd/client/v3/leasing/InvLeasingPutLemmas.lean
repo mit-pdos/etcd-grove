@@ -83,14 +83,14 @@ variable [sem : go.Semantics]
 /-- **A guarded transaction's owned result**: its `Succeeded` field, and if it is true, the
 committed `top` (`opCommitted`, given the field back). -/
 theorem txnCommitOk_guarded (lo : w64) (cs : List CmpModel) (top : TxnOp) (els : List TxnOp)
-    (resp : Loc) (hlin : (TxnModel.linearizable ⟨cs, [top], els⟩) = true) :
+    (resp : Loc) (G : List EtcdKv → Prop) (hcs : ∀ s, cs.all (cmpHolds s) = true → G s) (hlin : (TxnModel.linearizable ⟨cs, [top], els⟩) = true) :
     txnCommitOk (GF := GF) [] lo ⟨cs, [top], els⟩ resp ⊢
       ∃ (ok : Bool) (hdr : Loc) (hm : HdrM),
         structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ hdr ∗ hdrFull hdr hm ∗
         ⌜0 < sint.Z hm.revision ∧ sint.Z hm.revision < 2 ^ 63 - 1⌝ ∗
         structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦ ok ∗
         (if ok then (structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦ true -∗
-          opCommitted lo top resp) else iprop(True)) := by
+          opCommitted lo top G resp) else iprop(True)) := by
   unfold txnCommitOk txnRespOwn
   iintro ⟨%r, %s, %hm, %Hhm, ⟨%hdr, %sl, %ps, #HH, #Hhf, HS, #HR, #Hps, Hops⟩, #Hr, %Hf, #Hts⟩
   cases hok : (runTxn r s ⟨cs, [top], els⟩).1
@@ -117,12 +117,12 @@ theorem txnCommitOk_guarded (lo : w64) (cs : List CmpModel) (top : TxnOp) (els :
     iframe
     iframe #
     ipureintro
-    exact ⟨Hhm, Hf.1 hlin, Hf.2.1, Hf.2.2.1, Hf.2.2.2⟩
+    exact ⟨Hhm, Hf.1 hlin, Hf.2.1, Hf.2.2.1, Hf.2.2.2, hcs s hok⟩
 
 /-- **A committed put's response** (owned): the header, `Succeeded`, the put's response with its
 `Header` field owned. -/
-theorem opCommitted_put (lo : w64) (top : TxnOp) (resp : Loc) (htop : putKind top = true) :
-    opCommitted (GF := GF) lo top resp ⊢
+theorem opCommitted_put (lo : w64) (top : TxnOp) (G : List EtcdKv → Prop) (resp : Loc) (htop : putKind top = true) :
+    opCommitted (GF := GF) lo top G resp ⊢
       ∃ (r : w64) (s : List EtcdKv) (hm : HdrM) (hdr : Loc) (rsl : GoSlice) (p0 w pr h0 : Loc),
         ⌜hm.revision = r⌝ ∗
         structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ hdr ∗ hdrFull hdr hm ∗
@@ -134,7 +134,7 @@ theorem opCommitted_put (lo : w64) (top : TxnOp) (resp : Loc) (htop : putKind to
         structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" w ↦□ pr ∗ ⌜pr ≠ null⌝ ∗
         structFieldRef etcdserverpb.PutResponse go!"Header" pr ↦ h0 ∗
         etcdReached r ∗
-        ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s⌝ ∗
+        ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s ∧ G s⌝ ∗
         txnStates [] r s (applyTxnOp r s top).1 true := by
   unfold opCommitted txnRespOwn
   iintro ⟨%r, %s, %hm, %Hhm, ⟨%hdr, %sl, %ps, #HH, #Hhf, HS, #HR, #Hps, Hops⟩, #Hr, %Hf, #Hts⟩

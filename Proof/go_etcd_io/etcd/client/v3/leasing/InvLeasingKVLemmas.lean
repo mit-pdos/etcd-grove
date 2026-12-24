@@ -281,6 +281,70 @@ theorem leasingX_waitc (lkv : Loc) (γ : LeasingNames) :
   imodintro
   iexact HX
 
+/-- **A reader with tokens** (`lcPeekR`): the state it read is in the log, and its tokens hold of it. -/
+theorem leasingX_peekT (lkv : Loc) (γ : LeasingNames) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal) :
+    ⊢ lcPeekR (GF := GF) (leasingX lkv γ) (leasingToks γ K F) (leasingSeenT γ K F) := by
+  unfold lcPeekR leasingSeenT
+  iintro !>
+  iintro %st %q HP HX
+  ihave %h := leasingX_toks lkv γ st q K F $$ [$HX $HP]
+  ihave #Hpeek := leasingX_peek (GF := GF) lkv γ
+  unfold lcPeek
+  icases Hpeek $$ %st %q HX with ⟨HX, #Hs⟩
+  iframe
+  imodintro
+  iframe #
+  ipureintro; exact h
+
+/-- **A step of the cache that changes one key's entry**, `k0`, with its token among the caller's: the
+others keep their values, `k0` gets one that holds of `st'`, chosen from the one it had (`R`). -/
+theorem leasingX_tok_step (lkv : Loc) (γ : LeasingNames) (st st' : LeaseCacheSt)
+    (K : GoString → Bool) (F : GoString → Option LeaseVal) (k0 : GoString)
+    (R : Option LeaseVal → Prop) (hK : k0 ∈ γ.keys → K k0 = true)
+    (h1 : KeyOk st k0 (F k0) → ∃ v', KeyOk st' k0 v' ∧ R v') (h1' : ∃ v', R v')
+    (h2 : ∀ k v, k ≠ k0 → KeyOk st k v → KeyOk st' k v) :
+    leasingX (GF := GF) lkv γ st 1 ∗ leasingToks γ K F ⊢ |==> ∃ v' : Option LeaseVal,
+      leasingX lkv γ st' 1 ∗ leasingToks γ K (tokSet F k0 v') ∗ leasingStep γ st st' ∗ ⌜R v'⌝ := by
+  iintro ⟨HX, Ht⟩
+  imod leasingX_toks_step lkv γ st st' K F
+    (fun k v v' => if k = k0 then R v' else v' = v)
+    (fun k _ _ hk => by
+      by_cases h : k = k0
+      · subst h; simpa using h1 hk
+      · exact ⟨F k, h2 k _ h hk, by simp [h]⟩)
+    (fun k hk hKf v hv => by
+      by_cases h : k = k0
+      · subst h; rw [hK hk] at hKf; cases hKf
+      · exact h2 k v h hv) $$ [$HX $Ht] with ⟨%F', HX, Ht, Hs, %hF⟩
+  by_cases hin : k0 ∈ γ.keys
+  · have h0 := (hF k0 hin (hK hin)).2.2
+    simp only [↓reduceIte] at h0
+    imodintro
+    iexists F' k0
+    iframe
+    isplitl
+    · iapply leasingToks_congr γ K F' _ ?_ $$ Ht
+      intro k hk hKk
+      by_cases h : k = k0
+      · subst h; rw [tokSet_same]
+      · have := (hF k hk hKk).2.2
+        simp only [h, ↓reduceIte] at this
+        rw [tokSet_ne F h, this]
+    · ipureintro; exact h0
+  · obtain ⟨v', hv'⟩ := h1'
+    imodintro
+    iexists v'
+    iframe
+    isplitl
+    · iapply leasingToks_congr γ K F' _ ?_ $$ Ht
+      intro k hk hKk
+      have h : k ≠ k0 := fun h => hin (h ▸ hk)
+      have := (hF k hk hKk).2.2
+      simp only [h, ↓reduceIte] at this
+      rw [tokSet_ne F h, this]
+    · ipureintro; exact hv'
+
 /-- **The `session` field** under the cache's lock (any fraction): its value `s`, what a set
 session gives (`sessionOk`), `sessionReady` if it is set, and the way back. -/
 theorem leasingX_session (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt) (q : Qp) :

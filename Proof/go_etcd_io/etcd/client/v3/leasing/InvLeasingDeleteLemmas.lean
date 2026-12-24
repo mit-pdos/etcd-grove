@@ -53,16 +53,18 @@ instance cachedKvOwn_discard_persistent (c : CachedKv) :
   (cachedKvOwn_dfractional (GF := GF) c).dfractional_persistent
 
 /-- `deleteCommitted` reads the delete's range only. -/
-theorem deleteCommitted_congr (lo : w64) (o o' : OpFull) (dr : Loc) (hk : o.key = o'.key)
+theorem deleteCommitted_congr (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (o o' : OpFull) (dr : Loc) (hk : o.key = o'.key)
     (he : o.base.rangeEnd = o'.base.rangeEnd) :
-    deleteCommitted (GF := GF) lo o dr ⊢ deleteCommitted lo o' dr := by
+    deleteCommitted (GF := GF) γ pfx K F F' lo o dr ⊢ deleteCommitted γ pfx K F F' lo o' dr := by
   unfold deleteCommitted
   have h : ∀ s, rangeIn s o = rangeIn s o' := fun s => rangeIn_congr s o o' hk he
   simp only [hk, he, h]
   exact .rfl
 
-theorem deleteCommitted_ne_null (lo : w64) (o : OpFull) (dr : Loc) :
-    deleteCommitted (GF := GF) lo o dr ⊢ ⌜dr ≠ null⌝ ∗ deleteCommitted lo o dr := by
+theorem deleteCommitted_ne_null (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (o : OpFull) (dr : Loc) :
+    deleteCommitted (GF := GF) γ pfx K F F' lo o dr ⊢ ⌜dr ≠ null⌝ ∗ deleteCommitted γ pfx K F F' lo o dr := by
   unfold deleteCommitted
   iintro ⟨%r, %s, %hdr, %hm, %n, %Hf, H⟩
   isplitr
@@ -73,8 +75,8 @@ theorem deleteCommitted_ne_null (lo : w64) (o : OpFull) (dr : Loc) :
 
 /-- **A committed delete** (`opCommitted` of `.delete o`), unpacked: the response's header,
 `Succeeded`, its one delete response (owned header, `Deleted`), and etcd's states. -/
-theorem opCommitted_delete (lo : w64) (o : OpFull) (resp : Loc) :
-    opCommitted (GF := GF) lo (.delete o) resp ⊢
+theorem opCommitted_delete (lo : w64) (o : OpFull) (G : List EtcdKv → Prop) (resp : Loc) :
+    opCommitted (GF := GF) lo (.delete o) G resp ⊢
       ∃ (r : w64) (s : List EtcdKv) (hm : HdrM) (hdr : Loc) (rsl : GoSlice) (p0 w dr h0 : Loc),
         ⌜hm.revision = r⌝ ∗
         structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ hdr ∗ hdrFull hdr hm ∗
@@ -88,7 +90,7 @@ theorem opCommitted_delete (lo : w64) (o : OpFull) (resp : Loc) :
         structFieldRef etcdserverpb.DeleteRangeResponse go!"Deleted" dr ↦□
           W64 ((rangeIn s o).length : Int) ∗
         etcdReached r ∗
-        ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s⌝ ∗
+        ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s ∧ G s⌝ ∗
         txnStates [] r s (s.filter (fun v => !inRange o.key o.base.rangeEnd v.key))
           ((rangeIn s o).length != 0) := by
   unfold opCommitted txnRespOwn

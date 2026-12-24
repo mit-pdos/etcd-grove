@@ -31,15 +31,19 @@ bytes and its value `2 ^ 28` (`OpShape`: leasing's own requests carry it with th
 abbrev leasingKV.Delete.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
-    (gs : List (OpFull → OpFull)) (lo : w64),
+    (gs : List (OpFull → OpFull)) (lo : w64) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ threadTok ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
-      optsAt sl gs ∗ etcdReached lo ∗
+      optsAt sl gs ∗ etcdReached lo ∗ leasingToks γ K F ∗
+      ⌜∀ k ∈ γ.keys, inRange (opDeleteModel key gs).key (opDeleteModel key gs).base.rangeEnd k = true →
+        K k = true⌝ ∗
       ⌜¬ opDeletePanics key gs ∧ (opDeleteModel key gs).t = W64 3 ∧
         OpShape opKeyMax opKeyMax opValMax (opDeleteModel key gs)⌝ }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Delete")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
   {{ (dr : Loc) (err : GoInterface), RET (PairV #dr #err); threadTok ∗
-      (⌜err ≠ GoInterface.nil ∧ dr = null⌝ ∨
-       (⌜err = GoInterface.nil⌝ ∗ deleteCommitted lo (opDeleteModel key gs) dr)) }}
+      ∃ F' : GoString → Option LeaseVal, leasingToks γ K F' ∗
+      (⌜err ≠ GoInterface.nil ∧ dr = null ∧ ToksKept γ K F F'⌝ ∨
+       (⌜err = GoInterface.nil⌝ ∗ deleteCommitted γ pfx K F F' lo (opDeleteModel key gs) dr)) }}
 
 end spec
 

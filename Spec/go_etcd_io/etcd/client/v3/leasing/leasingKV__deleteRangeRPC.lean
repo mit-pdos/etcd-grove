@@ -33,11 +33,15 @@ error (the range is evicted: `EvictRange`, which evicts `key` alone, a finding),
 the guard failed, or the delete (`deleteCommitted`). -/
 abbrev leasingKV.deleteRangeRPC.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
-    (cs : context.ContextDesc (IProp GF)) (maxLeaseRev : w64) (key e : GoString) (lo : w64),
+    (cs : context.ContextDesc (IProp GF)) (maxLeaseRev : w64) (key e : GoString) (lo : w64) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ etcdReached lo ∗
-      ⌜key.length ≤ opKeyMax ∧ e.length ≤ opKeyMax⌝) }}
+      ⌜e ≠ [] ∧ key.length ≤ opKeyMax ∧ e.length ≤ opKeyMax⌝) ∗
+      leasingToks γ K F ∗ ⌜∀ k ∈ γ.keys, inRange key e k = true → K k = true⌝ }}
     (App (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"deleteRangeRPC")) (Val #(GoInterface.ok ctx))) (Val #maxLeaseRev)) (Val #key)) (Val #e))
-  {{ (dr : Loc) (err : GoInterface), RET (PairV #dr #err); levelTok 0 ∗ (⌜dr = null⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ deleteCommitted lo (rangeDeleteOp key e) dr)) }}
+  {{ (dr : Loc) (err : GoInterface), RET (PairV #dr #err); levelTok 0 ∗
+      ∃ F' : GoString → Option LeaseVal, leasingToks γ K F' ∗
+      (⌜dr = null ∧ F' = F⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ deleteCommitted γ pfx K F F' lo (rangeDeleteOp key e) dr)) }}
 
 end spec
 

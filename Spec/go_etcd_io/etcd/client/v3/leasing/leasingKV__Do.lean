@@ -25,12 +25,13 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
 /-- What `Do` needs of a nested transaction `op` (`OpTxn(cmps, thenOps, elseOps)`): comparisons
 with their operands set, plain operations a transaction can run (fewer than `2^63` in all, for
-`Commit`'s `make`). -/
-def doTxnPre (pfx : GoString) (opv : go_etcd_io.etcd.client.v3.Op) : IProp GF :=
+`Commit`'s `make`); and the caller has the tokens of the keys they write. -/
+def doTxnPre (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (opv : go_etcd_io.etcd.client.v3.Op) : IProp GF :=
   iprop(∃ (ms : List CmpModel) (tos eos : List OpFull) (tops eops : List TxnOp),
     cmpsSetAt opv.cmps' ms ∗ opsAt opv.thenOps' tos ∗ opsAt opv.elseOps' eos ∗
     ⌜tos.map txnOpOf = tops.map some ∧ eos.map txnOpOf = eops.map some ∧
-      (tos.length : Int) + eos.length < 2 ^ 63 ∧ (LTxnBuild.mk ms tos eos true true true).sizeOk pfx⌝)
+      (tos.length : Int) + eos.length < 2 ^ 63 ∧ (LTxnBuild.mk ms tos eos true true true).sizeOk pfx ∧
+      ToksCover γ K (tos ++ eos)⌝)
 
 /-- **`lkv.Do(ctx, op)`**, by the kind of `op` (`o.t`): a get answers as `get` (in the
 `OpResponse`'s `get`), a put as `put`, a delete as `delete`, a transaction as `Txn(ctx).If(...)
@@ -42,27 +43,32 @@ get, put or delete takes `OpShape opKeyMax opKeyMax opValMax`, a transaction `LT
 abbrev leasingKV.Do.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
-    (lo : w64) (q : Qp),
+    (lo : w64) (q : Qp) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
       opFullAt opv o ∗ etcdReached lo ∗ leasingOpen γ q ∗ threadTok ∗
       ⌜(o.t = W64 2 → txnOpOf o ≠ none) ∧ (o.t ≠ W64 4 → OpShape opKeyMax opKeyMax opValMax o)⌝ ∗
-      (⌜o.t = W64 4⌝ -∗ doTxnPre pfx opv) }}
+      (⌜o.t = W64 4⌝ -∗ doTxnPre γ pfx K opv) ∗
+      leasingToks γ K F ∗ ⌜(o.t = W64 1 ∨ o.t = W64 2 → o.key ∈ γ.keys → K o.key = true) ∧
+        (o.t = W64 3 → ∀ k ∈ γ.keys, inRange o.key o.base.rangeEnd k = true → K k = true)⌝ }}
     (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Do")) (Val #(GoInterface.ok ctx))) (Val #opv))
   {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err);
       leasingOpen γ q ∗ threadTok ∗
-      (if o.t = W64 1 then getOutcome γ pfx lo o r.get' err
+      ∃ F' : GoString → Option LeaseVal, leasingToks γ K F' ∗
+      (if o.t = W64 1 then
+        ∃ v' : Option LeaseVal, ⌜F' = tokSet F o.key v'⌝ ∗ getOutcome γ pfx lo (F o.key) v' o r.get' err
        else
         (if o.t = W64 2 then
-          (⌜err ≠ GoInterface.nil ∧ r.put' = null⌝ ∨
-           (⌜err = GoInterface.nil⌝ ∗ ∃ top, ⌜txnOpOf o = some top⌝ ∗ putCommitted γ lo o top r.put'))
+          (⌜err ≠ GoInterface.nil ∧ r.put' = null ∧ ToksKept γ K F F'⌝ ∨
+           (⌜err = GoInterface.nil⌝ ∗ ∃ top, ⌜txnOpOf o = some top⌝ ∗ putCommitted γ pfx K F F' lo o top r.put'))
         else if o.t = W64 3 then
-          (⌜err ≠ GoInterface.nil ∧ r.del' = null⌝ ∨
-           (⌜err = GoInterface.nil⌝ ∗ deleteCommitted lo o r.del'))
+          (⌜err ≠ GoInterface.nil ∧ r.del' = null ∧ ToksKept γ K F F'⌝ ∨
+           (⌜err = GoInterface.nil⌝ ∗ deleteCommitted γ pfx K F F' lo o r.del'))
         else if o.t = W64 4 then
           ∃ (ms : List CmpModel) (tos eos : List OpFull),
             cmpsSetAt opv.cmps' ms ∗ opsAt opv.thenOps' tos ∗ opsAt opv.elseOps' eos ∗
-            commitOutcome γ lo (LTxnBuild.mk ms tos eos true true true) r.txn' err
-        else ⌜r = zero_val go_etcd_io.etcd.client.v3.OpResponse ∧ err = GoInterface.nil⌝)) }}
+            commitOutcome γ pfx K F F' lo (LTxnBuild.mk ms tos eos true true true) r.txn' err
+        else ⌜r = zero_val go_etcd_io.etcd.client.v3.OpResponse ∧ err = GoInterface.nil ∧ F' = F⌝)) }}
 
 end spec
 

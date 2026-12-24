@@ -29,12 +29,15 @@ leasing's own requests carry it with the prefixed key; "Leasing's sizes"). -/
 abbrev leasingKV.Get.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
-    (gs : List (OpFull → OpFull)) (lo : w64) (q : Qp),
+    (gs : List (OpFull → OpFull)) (lo : w64) (q : Qp) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ optsAt sl gs ∗ etcdReached lo ∗
-      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1 ∧ OpShape opKeyMax opKeyMax opValMax (opGetModel key gs)⌝ ∗ leasingOpen γ q ∗ threadTok }}
+      ⌜¬ opGetPanics gs ∧ (opGetModel key gs).t = W64 1 ∧ OpShape opKeyMax opKeyMax opValMax (opGetModel key gs)⌝ ∗ leasingOpen γ q ∗ threadTok ∗
+      leasingToks γ K F ∗ ⌜(opGetModel key gs).key ∈ γ.keys → K (opGetModel key gs).key = true⌝ }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Get")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
   {{ (ret : Loc) (err : GoInterface), RET (PairV #ret #err); leasingOpen γ q ∗ threadTok ∗
-      getOutcome γ pfx lo (opGetModel key gs) ret err }}
+      ∃ v' : Option LeaseVal, leasingToks γ K (tokSet F (opGetModel key gs).key v') ∗
+        getOutcome γ pfx lo (F (opGetModel key gs).key) v' (opGetModel key gs) ret err }}
 
 end spec
 

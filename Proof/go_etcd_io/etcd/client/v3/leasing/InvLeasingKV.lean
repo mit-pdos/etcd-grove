@@ -212,9 +212,43 @@ def ToksWrote (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (os :
   ∀ k ∈ γ.keys, K k = true → tokOps hm k os (F k) (F' k) ∧
     (∀ o ∈ os, opNames k o → keyGuarded pfx k (F k) s)
 
+/-- The guard of the write of `k`, for a caller with `k`'s token. -/
+def ToksGuard (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal) (k : GoString) (s : List EtcdKv) : Prop :=
+  k ∈ γ.keys → K k = true → keyGuarded pfx k (F k) s
+
+/-- The guards on the caller's keys that the operations `os` name, on the state `s`. -/
+def ToksNamed (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (os : List OpFull)
+    (F : GoString → Option LeaseVal) (s : List EtcdKv) : Prop :=
+  ∀ k ∈ γ.keys, K k = true → ∀ o ∈ os, opNames k o → keyGuarded pfx k (F k) s
+
+/-- **What a write that returned an error leaves in the tokens**: each key's entry as it was, or
+gone (evicted: the write may have committed). -/
+def ToksKept (γ : LeasingNames) (K : GoString → Bool) (F F' : GoString → Option LeaseVal) : Prop :=
+  ∀ k ∈ γ.keys, K k = true → F' k = F k ∨ F' k = none
+
+/-- **What a committed delete of the range `[b, e)` (or the key `b`), at the header `hm` on the
+state `s`, leaves in the tokens**: outside the range, the entries as they were (or gone, for a
+delete that was retried); in it, each entry is gone or caches its key as deleted at `hm`
+(`LeaseVal.del`), or is as it was if the key did not exist. The guard on the key of a delete of one
+key held. -/
+def ToksDeleted (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool) (b e : GoString)
+    (hm : HdrM) (s : List EtcdKv) (F F' : GoString → Option LeaseVal) : Prop :=
+  ∀ k ∈ γ.keys, K k = true →
+    (inRange b e k = false → F' k = F k) ∧
+    (inRange b e k = true → F' k = none ∨
+      ∃ w, F k = some w ∧ (F' k = some (w.del hm) ∨ (F' k = some w ∧ kvOf s k = none))) ∧
+    (e = [] → k = b → keyGuarded pfx k (F k) s)
+
 /-- What a reader of the cache learns of the state it read: it is in the log. -/
 def leasingSeen (γ : LeasingNames) (st : LeaseCacheSt) : IProp GF :=
   iprop(∃ i : Nat, monoListIdxOwn γ.log i st)
+
+/-- What a reader with tokens learns of the state it read: it is in the log, and its tokens hold of
+it. -/
+def leasingSeenT (γ : LeasingNames) (K : GoString → Bool) (F : GoString → Option LeaseVal)
+    (st : LeaseCacheSt) : IProp GF :=
+  iprop(leasingSeen γ st ∗ ⌜∀ k ∈ γ.keys, K k = true → KeyOk st k (F k)⌝)
 
 /-- **A step of the cache** from `st` to `st'` (persistent): consecutive states of the log. -/
 def leasingStep (γ : LeasingNames) (st st' : LeaseCacheSt) : IProp GF :=
@@ -353,11 +387,12 @@ def leasingCloseFn (cf : GoFunc) (γ : LeasingNames) : IProp GF :=
   iprop(□ ∀ Φ : val → IProp GF, leasingOpen γ 1 -∗ ▷ Φ #() -∗ WP (App (Val #cf) (Val #())) {{ Φ }})
 
 /-- **What `NewKV` returns** for the prefix `pfx`: the `KV` interface value of a leasing KV `lkv`
-(`isLeasingKV`, whose pool holds the cache's reader slots) with the whole "open" token, the close
-function's spec, and the error of `waitSession` (`nil`: a session was set). -/
-def newKVResult (pfx : GoString) (kv : GoInterface) (cf : GoFunc) (err : GoInterface) : IProp GF :=
+(`isLeasingKV`, whose pool holds the cache's reader slots) with the whole "open" token, the tokens
+of the keys `ks` (the cache holds none of them), the close function's spec, and the error of `waitSession` (`nil`: a session was set). -/
+def newKVResult (pfx : GoString) (ks : List GoString) (kv : GoInterface) (cf : GoFunc) (err : GoInterface) : IProp GF :=
   iprop(∃ (lkv : Loc) (γ : LeasingNames), ⌜kv = GoInterface.ok (lkvIface lkv)⌝ ∗
-    isLeasingKV lkv γ pfx ∗ leasingOpen γ 1 ∗ leasingCloseFn cf γ ∗
+    isLeasingKV lkv γ pfx ∗ leasingOpen γ 1 ∗
+    ⌜γ.keys = ks⌝ ∗ leasingToks γ (fun _ => true) (fun _ => none) ∗ leasingCloseFn cf γ ∗
     (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ sessionReadyQ γ)))
 
 /-- **A lease key deleted** after `rev` (what `waitRescind` waits for): etcd's whole keyspace at a
@@ -449,18 +484,21 @@ def ownTxnLeasing (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : Go
 (still in the map, or evicted while the get waited), with its facts (`entryFacts`: etcd's record
 of `key` at `e.rev` is `e.acq`, the lease key present with `e.lease`), and a fresh response with
 the cached get's answer to `o` (`getResult o e`: of `e`'s cached key-value, which is `e.acq` unless
-this client's own writes changed it since, `LeaseEntry.update`/`del`). -/
-def getCached (γ : LeasingNames) (pfx key : GoString) (o : OpFull) (ret : Loc) : IProp GF :=
+this client's own writes changed it since, `LeaseEntry.update`/`del`). For a caller with `key`'s
+token, `e` is the entry its token has (`v`): the one its last step left. -/
+def getCached (γ : LeasingNames) (pfx key : GoString) (v : Option LeaseVal) (o : OpFull) (ret : Loc) :
+    IProp GF :=
   iprop(∃ (st : LeaseCacheSt) (e : LeaseEntry), leasingSeen γ st ∗
-    ⌜st.entries !! key = some e ∨ (key, e) ∈ st.frozen⌝ ∗ entryFacts pfx key e ∗
+    ⌜st.entries !! key = some e ∨ (key, e) ∈ st.frozen⌝ ∗ ⌜key ∈ γ.keys → v = some e.val⌝ ∗ entryFacts pfx key e ∗
     freshGetResp ret e.hm e.more e.count (getResult o e))
 
 /-- **A get that acquired the key's lease**: the new entry `e`, its record etcd's at its revision
 (`e.kv = e.acq`), which is at least `lo` and reached, and a fresh response with the cached get's
-answer to `o`. -/
-def getAcquired (pfx key : GoString) (lo : w64) (o : OpFull) (ret : Loc) : IProp GF :=
+answer to `o`. The key's token now has `e` (`v'`). -/
+def getAcquired (pfx key : GoString) (lo : w64) (v' : Option LeaseVal) (o : OpFull) (ret : Loc) :
+    IProp GF :=
   iprop(∃ e : LeaseEntry, entryFacts pfx key e ∗ etcdReached e.rev ∗
-    ⌜e.kv = e.acq ∧ e.rev = e.hm.revision ∧ sint.Z lo ≤ sint.Z e.rev⌝ ∗
+    ⌜v' = some e.val ∧ e.kv = e.acq ∧ e.rev = e.hm.revision ∧ sint.Z lo ≤ sint.Z e.rev⌝ ∗
     freshGetResp ret e.hm e.more e.count (getResult o e))
 
 /-- **A get answered by an acquisition that failed** (another client holds the key's lease): etcd's
@@ -478,23 +516,24 @@ def getNotAcquired (key : GoString) (lo : w64) (ret : Loc) : IProp GF :=
 answer (`kvGetResult`: the session is not ready, the cache does not serve `o`, `o` is serializable,
 or the key was revoked recently), the cache's (`getCached`), an acquisition's (`getAcquired`: a
 lease monitor was started, with a reader slot of its own), a failed acquisition's
-(`getNotAcquired`), or the acquisition's error. -/
-def getOutcome (γ : LeasingNames) (pfx : GoString) (lo : w64) (o : OpFull) (ret : Loc)
-    (err : GoInterface) : IProp GF :=
-  iprop(kvGetResult [] lo o ret err ∨
-    (⌜err = GoInterface.nil⌝ ∗ getCached γ pfx o.key o ret) ∨
-    (⌜err = GoInterface.nil⌝ ∗ getAcquired pfx o.key lo o ret) ∨
-    (⌜err = GoInterface.nil⌝ ∗ getNotAcquired o.key lo ret) ∨
-    ⌜err ≠ GoInterface.nil ∧ ret = null⌝)
+(`getNotAcquired`), or the acquisition's error. The key's token had `v` and has `v'`: only an acquisition changes it. -/
+def getOutcome (γ : LeasingNames) (pfx : GoString) (lo : w64) (v v' : Option LeaseVal) (o : OpFull)
+    (ret : Loc) (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ getAcquired pfx o.key lo v' o ret) ∨
+    (⌜v' = v⌝ ∗ (kvGetResult [] lo o ret err ∨
+      (⌜err = GoInterface.nil⌝ ∗ getCached γ pfx o.key v o ret) ∨
+      (⌜err = GoInterface.nil⌝ ∗ getNotAcquired o.key lo ret) ∨
+      ⌜err ≠ GoInterface.nil ∧ ret = null⌝)))
 
 /-- **A transaction committed with its then-branch the single operation `top`**, as the leasing
 KV's writes are (`tryModifyOp`'s and `revoke`'s guarded transactions, when they succeed): at a
 revision `r ≥ lo` (reached), on the state `s` (etcd's at `r - 1` if it wrote, at `r` otherwise),
-`top` ran (`applyTxnOp`); the response owned (`txnRespOwn`, `Succeeded` true). -/
-def opCommitted (lo : w64) (top : TxnOp) (resp : Loc) : IProp GF :=
+`top` ran (`applyTxnOp`); the response owned (`txnRespOwn`, `Succeeded` true). `G`: what the guard
+says of `s`. -/
+def opCommitted (lo : w64) (top : TxnOp) (G : List EtcdKv → Prop) (resp : Loc) : IProp GF :=
   iprop(∃ (r : w64) (s : List EtcdKv) (hm : HdrM), ⌜hm.revision = r⌝ ∗
     txnRespOwn resp hm true [top] [(applyTxnOp r s top).2] ∗ etcdReached r ∗
-    ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s⌝ ∗
+    ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s ∧ G s⌝ ∗
     txnStates [] r s (applyTxnOp r s top).1 (applyTxnOp r s top).2.wrote)
 
 /-- **A guarded transaction that did not succeed**: its `Succeeded` field, owned, is false. -/
@@ -506,27 +545,30 @@ def notCommitted (resp : Loc) : IProp GF :=
 header has revision `r`; and **the cache took the step** from a state `st` to `st` with `o.key`'s
 entry, if any, updated by the put (`LeaseEntry.update`: `Update(key, val, hdr)` with the `Op`'s key
 and value slices `ksl`, `vsl`, which caches `o.val` whatever the put's options, and keeps the
-cached lease). -/
-def putCommitted (γ : LeasingNames) (lo : w64) (o : OpFull) (top : TxnOp) (pr : Loc) : IProp GF :=
+cached lease). The caller's tokens followed (`ToksWrote`, from `F` to `F'`). -/
+def putCommitted (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (o : OpFull) (top : TxnOp) (pr : Loc) : IProp GF :=
   iprop(∃ (r : w64) (s : List EtcdKv) (hdr : Loc) (hm : HdrM), ⌜pr ≠ null ∧ hm.revision = r⌝ ∗
     structFieldRef etcdserverpb.PutResponse go!"Header" pr ↦ hdr ∗ hdrFull hdr hm ∗
     etcdReached r ∗
     ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s⌝ ∗
-    txnStates [] r s (applyTxnOp r s top).1 true ∗
+    txnStates [] r s (applyTxnOp r s top).1 true ∗ ⌜ToksWrote γ pfx K [o] hm s F F'⌝ ∗
     ∃ (st : LeaseCacheSt) (p : Loc) (sl' ksl vsl : GoSlice), leasingStep γ st
       (st.modify o.key (fun e => e.update (freshKv p ksl o.key r) sl' hdr hm vsl o.val)))
 
 /-- **A delete committed** (what `delete` returns on success): the keys of `o`'s range were
 deleted at a revision `r ≥ lo` (reached) from the state `s` (etcd's at `r - 1` if some key was,
-at `r` otherwise), `n` of them, the response's `Deleted`; its header has revision `r`. -/
-def deleteCommitted (lo : w64) (o : OpFull) (dr : Loc) : IProp GF :=
+at `r` otherwise), `n` of them, the response's `Deleted`; its header has revision `r`. The caller's tokens followed (`ToksDeleted`, from `F` to `F'`). -/
+def deleteCommitted (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (o : OpFull) (dr : Loc) : IProp GF :=
   iprop(∃ (r : w64) (s : List EtcdKv) (hdr : Loc) (hm : HdrM) (n : Nat),
     ⌜dr ≠ null ∧ hm.revision = r ∧ n = (rangeIn s o).length⌝ ∗
     structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" dr ↦ hdr ∗ hdrFull hdr hm ∗
     structFieldRef etcdserverpb.DeleteRangeResponse go!"Deleted" dr ↦□ W64 (n : Int) ∗
     etcdReached r ∗
     ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s⌝ ∗
-    txnStates [] r s (s.filter (fun v => !inRange o.key o.base.rangeEnd v.key)) (n != 0))
+    txnStates [] r s (s.filter (fun v => !inRange o.key o.base.rangeEnd v.key)) (n != 0) ∗
+    ⌜ToksDeleted γ pfx K o.key o.base.rangeEnd hm s F F'⌝)
 
 /-- **A transaction evaluated in the cache** (`eval`): in a state `st` of the cache's log whose
 latest header is set, the comparisons of `b` evaluate to `ok` (`leaseEvalCmps`, which is not
@@ -550,15 +592,48 @@ def evalResult (γ : LeasingNames) (b : LTxnBuild) (resp : Loc) : IProp GF :=
 def LTxnBuild.model (b : LTxnBuild) (tops eops : List TxnOp) : TxnModel :=
   { cmps := b.cmps, thenOps := tops, elseOps := eops }
 
+/-- **What `serverTxn` returns** for the transaction `b` run by etcd: an error, the caller's tokens
+as they were (what an entry says did not change; the error evicts the keys written), or the
+transaction `t` at a revision `r ≥ lo` on etcd's state `s` (`txnCommitResult`'s facts), the
+tokens having followed the operations of the branch that ran (`ToksWrote`, from `F` to `F'`). -/
+def serverOutcome (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (b : LTxnBuild) (t : TxnModel) (resp : Loc)
+    (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ F' = F⌝ ∨
+    (⌜err = GoInterface.nil⌝ ∗ ∃ (r : w64) (s : List EtcdKv) (hm : HdrM),
+      txnRespAt resp r (runTxn r s t).1 (t.branch (runTxn r s t).1) (runTxn r s t).2.2 ∗
+      etcdReached r ∗
+      ⌜(t.linearizable = true → sint.Z lo ≤ sint.Z r) ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧
+        EtcdStateWf [] s⌝ ∗
+      txnStates [] r s (runTxn r s t).2.1 (txnWrote (runTxn r s t).2.2) ∗
+      ⌜hm.revision = r ∧
+        ToksWrote γ pfx K (if (runTxn r s t).1 then b.thenOs else b.elseOs) hm s F F'⌝))
+
+/-- `serverOutcome` without the tokens: what the client's `Commit` returns. -/
+theorem serverOutcome_result (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (b : LTxnBuild) (t : TxnModel) (resp : Loc)
+    (err : GoInterface) :
+    serverOutcome (GF := GF) γ pfx K F F' lo b t resp err ⊢ txnCommitResult [] lo t resp err := by
+  unfold serverOutcome txnCommitResult
+  iintro (%h | ⟨%h, %r, %s, %hm, #H1, #H2, %H3, #H4, -⟩)
+  · ileft; ipureintro; exact h.1
+  · iright
+    isplitr
+    · ipureintro; exact h
+    iexists r, s
+    iframe #
+    ipureintro; exact H3
+
 /-- **What `Commit` returns** for the transaction `b` (called knowing that etcd reached `lo`): the
-cache's evaluation (`evalResult`), or what the client's `Commit` would return for the
-transaction (`txnCommitResult`: an error, or the transaction at a revision `r ≥ lo` on etcd's
-state). -/
-def commitOutcome (γ : LeasingNames) (lo : w64) (b : LTxnBuild) (resp : Loc) (err : GoInterface) :
+cache's evaluation (`evalResult`; the caller's tokens unchanged), or the transaction sent to etcd
+(`serverOutcome`: what the client's `Commit` would return, `txnCommitResult`, and the tokens'
+step from `F` to `F'`). -/
+def commitOutcome (γ : LeasingNames) (pfx : GoString) (K : GoString → Bool)
+    (F F' : GoString → Option LeaseVal) (lo : w64) (b : LTxnBuild) (resp : Loc) (err : GoInterface) :
     IProp GF :=
-  iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ evalResult γ b resp) ∨
+  iprop((⌜err = GoInterface.nil ∧ resp ≠ null ∧ F' = F⌝ ∗ evalResult γ b resp) ∨
     (∃ tops eops : List TxnOp, ⌜b.thenOps = some tops ∧ b.elseOps = some eops⌝ ∗
-      txnCommitResult [] lo (b.model tops eops) resp err))
+      serverOutcome γ pfx K F F' lo b (b.model tops eops) resp err))
 
 /-- The `v3.Txn` interface value of a `*txnLeasing`. -/
 abbrev txnIface (txn : Loc) : GoInterfaceOk :=

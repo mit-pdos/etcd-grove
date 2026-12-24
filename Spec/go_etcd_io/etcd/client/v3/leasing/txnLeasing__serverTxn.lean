@@ -28,16 +28,19 @@ succeeds commits "if the guards hold (no other client's lease on a written key o
 user's transaction nested, else get the written keys' lease keys", revoking the leases found;
 on success applies the user's operations to the cache (`commitToCache`) and returns the nested
 transaction's response with the outer header: what the client's `Commit` returns for the user's
-transaction (`txnCommitResult`). The context must be cancelable. -/
+transaction, and the step of the caller's tokens (`serverOutcome`). The context must be cancelable. -/
 abbrev txnLeasing.serverTxn.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
-    (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64),
+    (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64) (K : GoString → Bool)
+    (F : GoString → Option LeaseVal),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (ownTxnLeasing txn lkv γ pfx ctx cs b ∗ lkvReader lkv γ pfx ∗ context.isCancelCtxCtx ctx cs ∗ etcdReached lo ∗
-      ⌜b.sizeOk pfx⌝) }}
+      ⌜b.sizeOk pfx⌝) ∗
+      leasingToks γ K F ∗ ⌜ToksCover γ K (b.thenOs ++ b.elseOs)⌝ }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"serverTxn")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (lkvReader lkv γ pfx ∗
+      ∃ F' : GoString → Option LeaseVal, leasingToks γ K F' ∗
       ∃ tops eops : List TxnOp, ⌜b.thenOps = some tops ∧ b.elseOps = some eops⌝ ∗
-        txnCommitResult [] lo (b.model tops eops) resp err) }}
+        serverOutcome γ pfx K F F' lo b (b.model tops eops) resp err) }}
 
 end spec
 
