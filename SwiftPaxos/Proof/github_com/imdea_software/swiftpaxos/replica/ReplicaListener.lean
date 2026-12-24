@@ -7,6 +7,7 @@ admits (`sp.stream_next`), every table message handed on with its witness.
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.pkg.TimeInit
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.Specs
@@ -15,6 +16,10 @@ public import SwiftPaxos.Spec.github_com.imdea_software.swiftpaxos.dlog.Logger__
 public import Perennial.Proof.time.Results
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -14.5% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 noncomputable section
 
