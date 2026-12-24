@@ -8,6 +8,9 @@ public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.time.Base
+public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.proto.otlp.collector.trace.v1
+public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.proto.otlp.trace.v1
+public import SpecPlan.Spec.PkgInit.google_golang_org.genproto.googleapis.rpc.errdetails
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.codes
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.metadata

@@ -13,13 +13,16 @@ public import Perennial.Proof.io.Base
 public import Perennial.Proof.runtime.Base
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.sync.Base
+public import Proof.github_com.google.uuid.Base
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
 public import Proof.go_opentelemetry_io.otel.sdk.Base
 public import Proof.go_opentelemetry_io.otel.sdk.internal.attrnorm.Base
 public import Proof.go_opentelemetry_io.otel.sdk.internal.x.Base
+public import Proof.golang_org.x.sys.unix.PkgInit
 public import Proof.net.url.PkgInit
 public import Proof.os.PkgInit
+public import Proof.os.user.Base
 public import Proof.path.filepath.PkgInit
 
 @[expose] public section

@@ -22,6 +22,7 @@ public import SpecPlan.Spec.PkgInit.os
 public import Perennial.Proof.strconv.Base
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.reflect.Base
+public import SpecPlan.Spec.PkgInit.runtime.trace
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.codes
 
 @[expose] public section

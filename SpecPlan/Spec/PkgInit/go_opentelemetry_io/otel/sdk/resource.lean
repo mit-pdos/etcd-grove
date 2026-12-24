@@ -8,12 +8,15 @@ public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base
 public import SpecPlan.Spec.PkgInit.os
 public import SpecPlan.Spec.PkgInit.path.filepath
+public import SpecPlan.Spec.PkgInit.github_com.google.uuid
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.«attribute»
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.sdk
 public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.regexp
 public import SpecPlan.Spec.PkgInit.net.url
 public import Perennial.Proof.strings.Base
+public import SpecPlan.Spec.PkgInit.golang_org.x.sys.unix
+public import SpecPlan.Spec.PkgInit.os.user
 public import Perennial.Proof.runtime.Base
 public import Perennial.Proof.sync.Base
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.sdk.internal.attrnorm

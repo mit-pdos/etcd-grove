@@ -13,12 +13,15 @@ public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
+public import Proof.github_com.google.uuid.Init
 public import Proof.go_opentelemetry_io.otel.attribute.InitLinked
 public import Proof.go_opentelemetry_io.otel.sdk.Init
 public import Proof.go_opentelemetry_io.otel.sdk.internal.attrnorm.InitLinked
 public import Proof.go_opentelemetry_io.otel.sdk.internal.x.InitLinked
+public import Proof.golang_org.x.sys.unix.Init
 public import Proof.net.url.Init
 public import Proof.os.Init
+public import Proof.os.user.Init
 public import Proof.path.filepath.Init
 public import Proof.regexp.Init
 public import Proof.runtime.Init
@@ -51,7 +54,9 @@ variable [package_sem : _root_.Perennial.go_opentelemetry_io.otel.sdk.resource.A
 namespace go_opentelemetry_io.otel.sdk.resource
 
 set_option maxHeartbeats 8000000 in
-theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.resource get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -69,6 +74,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply wp_GlobalAlloc (V := GoFunc) runtimeOS _ as HruntimeOS
   wp_apply wp_GlobalAlloc (V := GoFunc) runtimeVersion _ as HruntimeVersion
   wp_apply wp_GlobalAlloc (V := GoFunc) runtimeName _ as HruntimeName
+  wp_apply wp_GlobalAlloc (V := GoFunc) owner _ as Howner
   wp_apply wp_GlobalAlloc (V := GoFunc) commandArgs _ as HcommandArgs
   wp_apply wp_GlobalAlloc (V := GoFunc) executablePath _ as HexecutablePath
   wp_apply wp_GlobalAlloc (V := GoFunc) pid _ as Hpid
@@ -76,9 +82,12 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultRuntimeOSProvider _ as HdefaultRuntimeOSProvider
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultRuntimeVersionProvider _ as HdefaultRuntimeVersionProvider
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultRuntimeNameProvider _ as HdefaultRuntimeNameProvider
+  wp_apply wp_GlobalAlloc (V := GoFunc) defaultOwnerProvider _ as HdefaultOwnerProvider
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultCommandArgsProvider _ as HdefaultCommandArgsProvider
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultExecutablePathProvider _ as HdefaultExecutablePathProvider
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultPidProvider _ as HdefaultPidProvider
+  wp_apply wp_GlobalAlloc (V := GoFunc) currentUnameProvider _ as HcurrentUnameProvider
+  wp_apply wp_GlobalAlloc (V := GoFunc) defaultUnameProvider _ as HdefaultUnameProvider
   wp_apply wp_GlobalAlloc (V := GoFunc) osDescription _ as HosDescription
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultOSDescriptionProvider _ as HdefaultOSDescriptionProvider
   wp_apply wp_GlobalAlloc (V := GoInterface) platformHostIDReader _ as HplatformHostIDReader
@@ -91,19 +100,22 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply wp_GlobalAlloc (V := GoFunc) defaultOSStat _ as HdefaultOSStat
   wp_apply wp_GlobalAlloc (V := GoFunc) containerID _ as HcontainerID
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrPartialResource _ as HErrPartialResource
-  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.sdk.internal.x.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd15⟩
-  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.sdk.internal.attrnorm.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd14⟩
+  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.sdk.internal.x.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd18⟩
+  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.sdk.internal.attrnorm.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd17⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync _root_.Perennial.sync.initialize'
-      EtcdGrove.ExternalInit.sync _root_.Perennial.sync.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd13⟩
-  wp_apply (_root_.Perennial.runtime.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd12⟩
+      EtcdGrove.ExternalInit.sync _root_.Perennial.sync.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd16⟩
+  wp_apply (_root_.Perennial.runtime.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd15⟩
+  wp_apply (_root_.Perennial.os.user.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd14⟩
+  wp_apply (_root_.Perennial.golang_org.x.sys.unix.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd13⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
-      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
-  wp_apply (_root_.Perennial.net.url.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
-  wp_apply (_root_.Perennial.regexp.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
+      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd12⟩
+  wp_apply (_root_.Perennial.net.url.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
+  wp_apply (_root_.Perennial.regexp.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'
-      EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
-  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.sdk.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
-  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.«attribute».wp_initialize'_lb _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
+      EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
+  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.sdk.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
+  wp_apply (_root_.Perennial.go_opentelemetry_io.otel.«attribute».wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
+  wp_apply (_root_.Perennial.github_com.google.uuid.wp_initialize'_lb hfips _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
   wp_apply (_root_.Perennial.path.filepath.wp_initialize'_lb _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
   wp_apply (_root_.Perennial.os.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
@@ -133,11 +145,14 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of defaultHostIDProvider))
   -- translated initializer of hostID))
+  -- translated initializer of defaultUnameProvider))
+  -- translated initializer of currentUnameProvider))
   -- translated initializer of defaultOSDescriptionProvider))
   -- translated initializer of osDescription))
   -- translated initializer of defaultPidProvider))
   -- translated initializer of defaultExecutablePathProvider))
   -- translated initializer of defaultCommandArgsProvider))
+  -- translated initializer of defaultOwnerProvider))
   -- translated initializer of defaultRuntimeNameProvider))
   -- translated initializer of defaultRuntimeVersionProvider))
   -- translated initializer of defaultRuntimeOSProvider))
@@ -145,6 +160,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of pid))
   -- translated initializer of executablePath))
   -- translated initializer of commandArgs))
+  -- translated initializer of owner))
   -- translated initializer of runtimeName))
   -- translated initializer of runtimeVersion))
   -- translated initializer of runtimeOS))
@@ -156,11 +172,13 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of defaultRuntimeOSProvider))
   -- translated initializer of defaultRuntimeVersionProvider))
   -- translated initializer of defaultRuntimeNameProvider))
+  -- translated initializer of defaultOwnerProvider))
   -- translated initializer of defaultCommandArgsProvider))
   -- translated initializer of defaultExecutablePathProvider))
   -- translated initializer of defaultPidProvider))
   -- translated initializer of _root_.Perennial.os.Args))
   -- translated initializer of defaultOSDescriptionProvider))
+  -- translated initializer of defaultUnameProvider))
   -- translated initializer of defaultHostIDProvider))
   -- translated initializer of platformHostIDReader))
   -- translated initializer of ErrPartialResource))
@@ -171,13 +189,15 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+    (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.sdk.resource get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing get_is_pkg_init ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.sdk.resource }} :=
-  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize'_lb get_is_pkg_init Hinit)
+  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize'_lb hfips get_is_pkg_init Hinit)
 
 
 end go_opentelemetry_io.otel.sdk.resource

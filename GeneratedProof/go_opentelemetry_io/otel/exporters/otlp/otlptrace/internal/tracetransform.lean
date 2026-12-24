@@ -8,6 +8,9 @@ public import GeneratedProof.go_opentelemetry_io.otel.sdk.instrumentation
 public import GeneratedProof.go_opentelemetry_io.otel.sdk.resource
 public import GeneratedProof.go_opentelemetry_io.otel.sdk.trace
 public import GeneratedProof.go_opentelemetry_io.otel.trace
+public import GeneratedProof.go_opentelemetry_io.proto.otlp.common.v1
+public import GeneratedProof.go_opentelemetry_io.proto.otlp.resource.v1
+public import GeneratedProof.go_opentelemetry_io.proto.otlp.trace.v1
 public import Perennial.GeneratedProof.math
 public import Perennial.Golang.Theory
 public import Code.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform

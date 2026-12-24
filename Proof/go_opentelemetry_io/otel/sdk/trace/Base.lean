@@ -22,6 +22,7 @@ public import Proof.go_opentelemetry_io.otel.sdk.resource.Base
 public import Proof.go_opentelemetry_io.otel.sdk.trace.internal.env.Base
 public import Proof.go_opentelemetry_io.otel.sdk.trace.internal.observ.Base
 public import Proof.os.PkgInit
+public import Proof.runtime.trace.Base
 
 @[expose] public section
 

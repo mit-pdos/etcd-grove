@@ -6,6 +6,9 @@ public import Perennial.Code.errors
 public import Perennial.Code.fmt
 public import Perennial.Code.sync
 public import Perennial.Code.time
+public import Code.go_opentelemetry_io.proto.otlp.collector.trace.v1
+public import Code.go_opentelemetry_io.proto.otlp.trace.v1
+public import Code.google_golang_org.genproto.googleapis.rpc.errdetails
 public import Code.google_golang_org.grpc
 public import Code.google_golang_org.grpc.codes
 public import Code.google_golang_org.grpc.metadata
@@ -56,8 +59,6 @@ noncomputable def wrappedOption.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.wrappedOption" [])
 
 attribute [irreducible] wrappedOption.ty
-
-opaque client.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 noncomputable def errAlreadyStopped [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.errAlreadyStopped"
@@ -132,12 +133,15 @@ noncomputable def WithRetry [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.WithRetry"
 
 noncomputable instance info' : PkgInfo pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.sync, pkg_id.time, pkg_id.google_golang_org.grpc, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.grpc.status, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.counter, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.observ, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.otlpconfig, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry, pkg_id.google_golang_org.grpc.credentials]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.sync, pkg_id.time, pkg_id.go_opentelemetry_io.proto.otlp.collector.trace.v1, pkg_id.go_opentelemetry_io.proto.otlp.trace.v1, pkg_id.google_golang_org.genproto.googleapis.rpc.errdetails, pkg_id.google_golang_org.grpc, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.grpc.status, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.counter, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.observ, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.otlpconfig, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry, pkg_id.google_golang_org.grpc.credentials]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -178,6 +182,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.proto.otlp.collector.trace.v1.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.proto.otlp.trace.v1.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.genproto.googleapis.rpc.errdetails.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.codes.initialize') (Val #()))))))
@@ -206,22 +216,116 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc errShutdown go.error)) (Val #()))))))))
 
-opaque client.nonempty_type : NonemptyType.{0}
-def client : Type := client.nonempty_type.type
-instance client.nonempty : Nonempty client := client.nonempty_type.property
-opaque client.zero_val : ZeroVal client := ⟨Classical.ofNonempty⟩
-attribute [instance] client.zero_val
+structure client [GooseExts] where
+  mk ::
+  endpoint' : GoString
+  dialOpts' : GoSlice
+  metadata' : _root_.Perennial.google_golang_org.grpc.metadata.MD
+  exportTimeout' : _root_.Perennial.time.Duration
+  maxRequestSize' : w64
+  requestFunc' : _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry.RequestFunc
+  stopCtx' : _root_.Perennial.context.Context
+  stopFunc' : _root_.Perennial.context.CancelFunc
+  ourConn' : Bool
+  conn' : Loc
+  tscMu' : _root_.Perennial.sync.RWMutex
+  tsc' : _root_.Perennial.go_opentelemetry_io.proto.otlp.collector.trace.v1.TraceServiceClient
+  instID' : w64
+  inst' : Loc
+
+noncomputable instance client.zero_val [GooseExts] : ZeroVal client :=
+  ⟨client.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def client.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"endpoint" go.string),
+(go.field_decl.FieldDecl go!"dialOpts" (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.DialOption.ty)),
+(go.field_decl.FieldDecl go!"metadata" _root_.Perennial.google_golang_org.grpc.metadata.MD.ty),
+(go.field_decl.FieldDecl go!"exportTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"maxRequestSize" go.int),
+(go.field_decl.FieldDecl go!"requestFunc" _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry.RequestFunc.ty),
+(go.field_decl.FieldDecl go!"stopCtx" _root_.Perennial.context.Context.ty),
+(go.field_decl.FieldDecl go!"stopFunc" _root_.Perennial.context.CancelFunc.ty),
+(go.field_decl.FieldDecl go!"ourConn" go.bool),
+(go.field_decl.FieldDecl go!"conn" (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty)),
+(go.field_decl.FieldDecl go!"tscMu" _root_.Perennial.sync.RWMutex.ty),
+(go.field_decl.FieldDecl go!"tsc" _root_.Perennial.go_opentelemetry_io.proto.otlp.collector.trace.v1.TraceServiceClient.ty),
+(go.field_decl.FieldDecl go!"instID" go.int64),
+(go.field_decl.FieldDecl go!"inst" (go.GoType.PointerType _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.observ.Instrumentation.ty))]
+
+@[irreducible] noncomputable def client.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  client.fieldsUnsealed
+
+noncomputable instance equals_unfold_client [GooseExts] [GoGlobalContext] :
+    EqualsUnfold client.fields client.fieldsUnsealed :=
+  ⟨by unfold client.fields; rfl⟩
+
+@[reducible] noncomputable def client.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType client.fields)
 
 class client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying client.underlying client
   underlying : go.UnderlyingDirectedEq client.ty client.underlying
-  isUnderlying : go.IsUnderlying client.underlying client.underlying
+  get_endpoint : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"endpoint") #x (Val #(x.endpoint'))
+  set_endpoint : ∀ (x : client) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"endpoint") (PairV #x #y) (Val #(({ x with endpoint' := y } : client)))
+  get_dialOpts : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"dialOpts") #x (Val #(x.dialOpts'))
+  set_dialOpts : ∀ (x : client) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"dialOpts") (PairV #x #y) (Val #(({ x with dialOpts' := y } : client)))
+  get_metadata : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"metadata") #x (Val #(x.metadata'))
+  set_metadata : ∀ (x : client) (y : _root_.Perennial.google_golang_org.grpc.metadata.MD), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"metadata") (PairV #x #y) (Val #(({ x with metadata' := y } : client)))
+  get_exportTimeout : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"exportTimeout") #x (Val #(x.exportTimeout'))
+  set_exportTimeout : ∀ (x : client) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"exportTimeout") (PairV #x #y) (Val #(({ x with exportTimeout' := y } : client)))
+  get_maxRequestSize : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"maxRequestSize") #x (Val #(x.maxRequestSize'))
+  set_maxRequestSize : ∀ (x : client) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"maxRequestSize") (PairV #x #y) (Val #(({ x with maxRequestSize' := y } : client)))
+  get_requestFunc : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"requestFunc") #x (Val #(x.requestFunc'))
+  set_requestFunc : ∀ (x : client) (y : _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry.RequestFunc), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"requestFunc") (PairV #x #y) (Val #(({ x with requestFunc' := y } : client)))
+  get_stopCtx : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"stopCtx") #x (Val #(x.stopCtx'))
+  set_stopCtx : ∀ (x : client) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"stopCtx") (PairV #x #y) (Val #(({ x with stopCtx' := y } : client)))
+  get_stopFunc : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"stopFunc") #x (Val #(x.stopFunc'))
+  set_stopFunc : ∀ (x : client) (y : _root_.Perennial.context.CancelFunc), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"stopFunc") (PairV #x #y) (Val #(({ x with stopFunc' := y } : client)))
+  get_ourConn : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"ourConn") #x (Val #(x.ourConn'))
+  set_ourConn : ∀ (x : client) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"ourConn") (PairV #x #y) (Val #(({ x with ourConn' := y } : client)))
+  get_conn : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"conn") #x (Val #(x.conn'))
+  set_conn : ∀ (x : client) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"conn") (PairV #x #y) (Val #(({ x with conn' := y } : client)))
+  get_tscMu : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"tscMu") #x (Val #(x.tscMu'))
+  set_tscMu : ∀ (x : client) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"tscMu") (PairV #x #y) (Val #(({ x with tscMu' := y } : client)))
+  get_tsc : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"tsc") #x (Val #(x.tsc'))
+  set_tsc : ∀ (x : client) (y : _root_.Perennial.go_opentelemetry_io.proto.otlp.collector.trace.v1.TraceServiceClient), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"tsc") (PairV #x #y) (Val #(({ x with tsc' := y } : client)))
+  get_instID : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"instID") #x (Val #(x.instID'))
+  set_instID : ∀ (x : client) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"instID") (PairV #x #y) (Val #(({ x with instID' := y } : client)))
+  get_inst : ∀ (x : client), go.IsGoStepPureDetTagged under (StructFieldGet client.underlying go!"inst") #x (Val #(x.inst'))
+  set_inst : ∀ (x : client) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet client.underlying go!"inst") (PairV #x #y) (Val #(({ x with inst' := y } : client)))
   method_set : go.MethodSetIs client.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType client.ty) [(go!"MarshalLog", (some (go.signature.Signature [] false [go.any]))), (go!"Start", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"Stop", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"UploadTraces", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType (go.GoType.Named go!"go.opentelemetry.io/proto/otlp/trace/v1.ResourceSpans" [])))] false [go.error]))), (go!"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.exportContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty, _root_.Perennial.context.CancelFunc.ty])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType client.ty) [(go!"MarshalLog", (some (go.signature.Signature [] false [go.any]))), (go!"Start", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"Stop", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"UploadTraces", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_opentelemetry_io.proto.otlp.trace.v1.ResourceSpans.ty))] false [go.error]))), (go!"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc.exportContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.context.Context.ty, _root_.Perennial.context.CancelFunc.ty])))]
 
 attribute [instance] client.TypeAssumptions.type_repr
   client.TypeAssumptions.underlying
-  client.TypeAssumptions.isUnderlying
+  client.TypeAssumptions.get_endpoint
+  client.TypeAssumptions.set_endpoint
+  client.TypeAssumptions.get_dialOpts
+  client.TypeAssumptions.set_dialOpts
+  client.TypeAssumptions.get_metadata
+  client.TypeAssumptions.set_metadata
+  client.TypeAssumptions.get_exportTimeout
+  client.TypeAssumptions.set_exportTimeout
+  client.TypeAssumptions.get_maxRequestSize
+  client.TypeAssumptions.set_maxRequestSize
+  client.TypeAssumptions.get_requestFunc
+  client.TypeAssumptions.set_requestFunc
+  client.TypeAssumptions.get_stopCtx
+  client.TypeAssumptions.set_stopCtx
+  client.TypeAssumptions.get_stopFunc
+  client.TypeAssumptions.set_stopFunc
+  client.TypeAssumptions.get_ourConn
+  client.TypeAssumptions.set_ourConn
+  client.TypeAssumptions.get_conn
+  client.TypeAssumptions.set_conn
+  client.TypeAssumptions.get_tscMu
+  client.TypeAssumptions.set_tscMu
+  client.TypeAssumptions.get_tsc
+  client.TypeAssumptions.set_tsc
+  client.TypeAssumptions.get_instID
+  client.TypeAssumptions.set_instID
+  client.TypeAssumptions.get_inst
+  client.TypeAssumptions.set_inst
   client.TypeAssumptions.method_set
   client.TypeAssumptions.ptr_method_set
 
@@ -298,6 +402,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_collector_trace_v1_Assumption : _root_.Perennial.go_opentelemetry_io.proto.otlp.collector.trace.v1.Assumptions
+  import_otlp_trace_v1_Assumption : _root_.Perennial.go_opentelemetry_io.proto.otlp.trace.v1.Assumptions
+  import_errdetails_Assumption : _root_.Perennial.google_golang_org.genproto.googleapis.rpc.errdetails.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
   import_codes_Assumption : _root_.Perennial.google_golang_org.grpc.codes.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
@@ -320,6 +427,9 @@ attribute [instance] Assumptions.client_instance
   Assumptions.import_fmt_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_collector_trace_v1_Assumption
+  Assumptions.import_otlp_trace_v1_Assumption
+  Assumptions.import_errdetails_Assumption
   Assumptions.import_grpc_Assumption
   Assumptions.import_codes_Assumption
   Assumptions.import_metadata_Assumption

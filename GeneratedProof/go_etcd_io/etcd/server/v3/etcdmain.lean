@@ -6,6 +6,7 @@ public import Perennial.GeneratedProof.errors
 public import GeneratedProof.flag
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.coreos.go_systemd.v22.daemon
+public import GeneratedProof.github_com.golang.protobuf.jsonpb
 public import GeneratedProof.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors
 public import GeneratedProof.github_com.spf13.cobra
 public import GeneratedProof.go_etcd_io.etcd.api.v3.version

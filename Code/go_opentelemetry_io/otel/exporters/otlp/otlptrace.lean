@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Code.context
+public import Code.go_opentelemetry_io.proto.otlp.trace.v1
 public import Perennial.Code.errors
 public import Perennial.Code.fmt
 public import Perennial.Code.sync
@@ -49,12 +50,13 @@ noncomputable def Version [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/exporters/otlp/otlptrace.Version"
 
 noncomputable instance info' : PkgInfo pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.sync, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform, pkg_id.go_opentelemetry_io.otel.sdk.trace]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.go_opentelemetry_io.proto.otlp.trace.v1, pkg_id.errors, pkg_id.fmt, pkg_id.sync, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform, pkg_id.go_opentelemetry_io.otel.sdk.trace]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -73,6 +75,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.proto.otlp.trace.v1.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
@@ -88,11 +92,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
 abbrev Client [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def Client.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Start" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"Stop" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"UploadTraces" (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType (go.GoType.Named go!"go.opentelemetry.io/proto/otlp/trace/v1.ResourceSpans" [])))] false [go.error]))])
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Start" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"Stop" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"UploadTraces" (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_opentelemetry_io.proto.otlp.trace.v1.ResourceSpans.ty))] false [go.error]))])
 
 class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq Client.ty Client.underlying
-  method_set : go.MethodSetIs Client.ty [(go!"Start", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"Stop", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"UploadTraces", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType (go.GoType.Named go!"go.opentelemetry.io/proto/otlp/trace/v1.ResourceSpans" [])))] false [go.error])))]
+  method_set : go.MethodSetIs Client.ty [(go!"Start", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"Stop", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"UploadTraces", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_opentelemetry_io.proto.otlp.trace.v1.ResourceSpans.ty))] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Client.ty) []
 
 attribute [instance] Client.TypeAssumptions.underlying
@@ -162,6 +166,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Client_instance : Client.TypeAssumptions
   Exporter_instance : Exporter.TypeAssumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
+  import_v1_Assumption : _root_.Perennial.go_opentelemetry_io.proto.otlp.trace.v1.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -171,6 +176,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.Client_instance
   Assumptions.Exporter_instance
   Assumptions.import_context_Assumption
+  Assumptions.import_v1_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_sync_Assumption

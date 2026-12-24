@@ -18,6 +18,9 @@ public import Proof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptraceg
 public import Proof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.observ.Base
 public import Proof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.otlpconfig.Base
 public import Proof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.retry.Base
+public import Proof.go_opentelemetry_io.proto.otlp.collector.trace.v1.Base
+public import Proof.go_opentelemetry_io.proto.otlp.trace.v1.Base
+public import Proof.google_golang_org.genproto.googleapis.rpc.errdetails.Base
 public import Proof.google_golang_org.protobuf.PkgInit
 
 @[expose] public section

@@ -17,6 +17,7 @@ public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.sync.Link
 public import Proof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform.Init
 public import Proof.go_opentelemetry_io.otel.sdk.trace.Init
+public import Proof.go_opentelemetry_io.proto.otlp.trace.v1.Init
 public import Perennial.Proof.errors.NewVar
 
 @[expose] public section

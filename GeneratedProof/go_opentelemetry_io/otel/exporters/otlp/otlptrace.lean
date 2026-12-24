@@ -7,6 +7,7 @@ public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform
 public import GeneratedProof.go_opentelemetry_io.otel.sdk.trace
+public import GeneratedProof.go_opentelemetry_io.proto.otlp.trace.v1
 public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory
 public import Code.go_opentelemetry_io.otel.exporters.otlp.otlptrace

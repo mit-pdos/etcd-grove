@@ -31,6 +31,7 @@ public import Proof.go_opentelemetry_io.otel.trace.Init
 public import Proof.go_opentelemetry_io.otel.trace.embedded.Init
 public import Proof.go_opentelemetry_io.otel.trace.noop.Init
 public import Proof.os.Init
+public import Proof.runtime.trace.Init
 public import Perennial.Proof.errors.NewVar
 
 @[expose] public section

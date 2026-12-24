@@ -17,6 +17,9 @@ public import Proof.go_opentelemetry_io.otel.sdk.instrumentation.Init
 public import Proof.go_opentelemetry_io.otel.sdk.resource.Init
 public import Proof.go_opentelemetry_io.otel.sdk.trace.Init
 public import Proof.go_opentelemetry_io.otel.trace.Init
+public import Proof.go_opentelemetry_io.proto.otlp.common.v1.Init
+public import Proof.go_opentelemetry_io.proto.otlp.resource.v1.Init
+public import Proof.go_opentelemetry_io.proto.otlp.trace.v1.Init
 
 @[expose] public section
 

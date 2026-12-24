@@ -3,10 +3,13 @@ module
 
 public import GeneratedProof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.internal.tracetransform
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.proto.otlp.common.v1
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.«attribute»
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.sdk.resource
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.sdk.instrumentation
+public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.proto.otlp.resource.v1
 public import Perennial.Proof.math.Base
+public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.proto.otlp.trace.v1
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.codes
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.sdk.trace
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.trace

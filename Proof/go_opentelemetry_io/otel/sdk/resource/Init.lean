@@ -18,12 +18,15 @@ public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
+public import Proof.github_com.google.uuid.Init
 public import Proof.go_opentelemetry_io.otel.attribute.Init
 public import Proof.go_opentelemetry_io.otel.sdk.Init
 public import Proof.go_opentelemetry_io.otel.sdk.internal.attrnorm.Init
 public import Proof.go_opentelemetry_io.otel.sdk.internal.x.Init
+public import Proof.golang_org.x.sys.unix.Init
 public import Proof.net.url.Init
 public import Proof.os.Init
+public import Proof.os.user.Init
 public import Proof.path.filepath.Init
 public import Proof.regexp.Init
 public import Proof.runtime.Init

@@ -31,6 +31,7 @@ public import Code.go_etcd_io.etcd.client.v3.leasing
 public import Code.go_etcd_io.etcd.client.v3.«namespace»
 public import Code.go_etcd_io.etcd.client.v3.ordering
 public import Code.go_etcd_io.etcd.server.v3.proxy.grpcproxy
+public import Code.github_com.golang.protobuf.jsonpb
 public import Perennial.Code.strconv
 public import Code.golang_org.x.crypto.bcrypt
 public import Code.go_etcd_io.etcd.server.v3.features
@@ -2067,12 +2068,13 @@ noncomputable def notifySystemd.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdmain where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.flag, pkg_id.fmt, pkg_id.os, pkg_id.runtime, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil, pkg_id.go_etcd_io.etcd.pkg.v3.flags, pkg_id.go_etcd_io.etcd.server.v3.embed, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.strings, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.pkg.v3.osutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors, pkg_id.net.url, pkg_id.github_com.spf13.cobra, pkg_id.go_etcd_io.etcd.server.v3.proxy.tcpproxy, pkg_id.io, pkg_id.math, pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors, pkg_id.go_etcd_io.etcd.client.pkg.v3.transport, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.leasing, pkg_id.go_etcd_io.etcd.client.v3.«namespace», pkg_id.go_etcd_io.etcd.client.v3.ordering, pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy, pkg_id.strconv, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.go_etcd_io.etcd.server.v3.features, pkg_id.github_com.coreos.go_systemd.v22.daemon]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.flag, pkg_id.fmt, pkg_id.os, pkg_id.runtime, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil, pkg_id.go_etcd_io.etcd.pkg.v3.flags, pkg_id.go_etcd_io.etcd.server.v3.embed, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.strings, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.pkg.v3.osutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors, pkg_id.net.url, pkg_id.github_com.spf13.cobra, pkg_id.go_etcd_io.etcd.server.v3.proxy.tcpproxy, pkg_id.io, pkg_id.math, pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors, pkg_id.go_etcd_io.etcd.client.pkg.v3.transport, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.leasing, pkg_id.go_etcd_io.etcd.client.v3.«namespace», pkg_id.go_etcd_io.etcd.client.v3.ordering, pkg_id.go_etcd_io.etcd.server.v3.proxy.grpcproxy, pkg_id.github_com.golang.protobuf.jsonpb, pkg_id.strconv, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.go_etcd_io.etcd.server.v3.features, pkg_id.github_com.coreos.go_systemd.v22.daemon]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdmain)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2298,6 +2300,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.ordering.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.proxy.grpcproxy.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.golang.protobuf.jsonpb.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -2634,6 +2638,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_namespace_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.«namespace».Assumptions
   import_ordering_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.ordering.Assumptions
   import_grpcproxy_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions
+  import_jsonpb_Assumption : _root_.Perennial.github_com.golang.protobuf.jsonpb.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_bcrypt_Assumption : _root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions
   import_features_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.features.Assumptions
@@ -2690,6 +2695,7 @@ attribute [instance] Assumptions.config_instance
   Assumptions.import_namespace_Assumption
   Assumptions.import_ordering_Assumption
   Assumptions.import_grpcproxy_Assumption
+  Assumptions.import_jsonpb_Assumption
   Assumptions.import_strconv_Assumption
   Assumptions.import_bcrypt_Assumption
   Assumptions.import_features_Assumption

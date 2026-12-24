@@ -266,6 +266,9 @@ half is that nothing outside the package sees its effect. The last two rows are 
 
 Recommendation: include `grpc/encoding/gzip`, leave out the other 53.
 
+(Refused by coordinator-E, #102 8028614146: every initializer Goose can translate is translated. What is left out since, for the whole of
+`etcdmain`'s closure, with a reason per item, is `etc/omitted-inits.txt`; `etc/omitted-inits.py --check` compares it with the code.)
+
 ## 11. Finding 8: the environment. The change proposed (not made)
 
 **Problem.** `syscall.Environ` returns the package variable `envs`, set at initialization by `runtime_envs`, whose model returns arbitrary strings.

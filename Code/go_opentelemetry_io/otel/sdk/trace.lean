@@ -20,6 +20,7 @@ public import Code.os
 public import Perennial.Code.strconv
 public import Perennial.Code.strings
 public import Perennial.Code.reflect
+public import Code.runtime.trace
 public import Code.go_opentelemetry_io.otel.codes
 public import Perennial.Golang.Defn
 
@@ -478,12 +479,13 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"go.opentelemetry.io/otel/sdk/trace.logDropAttrs", "Left out of the model (trusted): a function value (built, not called), `func() { global.Warn(...) }` (`span.go:305`), whose\nbody names otel's `internal/global`, which is not translated. It terminates, cannot panic and has no effect beyond its variable.", "var logDropAttrs = func() { global.Warn(\"limit reached: dropping trace Span attributes\") }"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_opentelemetry_io.otel.sdk.trace where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.env, pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.observ, pkg_id.go_opentelemetry_io.otel.trace, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.sdk.instrumentation, pkg_id.go_opentelemetry_io.otel.sdk.internal.attrnorm, pkg_id.go_opentelemetry_io.otel.sdk.resource, pkg_id.go_opentelemetry_io.otel.trace.embedded, pkg_id.go_opentelemetry_io.otel.trace.noop, pkg_id.os, pkg_id.strconv, pkg_id.strings, pkg_id.reflect, pkg_id.go_opentelemetry_io.otel.codes]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.sync, pkg_id.sync.atomic, pkg_id.time, pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.env, pkg_id.go_opentelemetry_io.otel.sdk.trace.internal.observ, pkg_id.go_opentelemetry_io.otel.trace, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.sdk.instrumentation, pkg_id.go_opentelemetry_io.otel.sdk.internal.attrnorm, pkg_id.go_opentelemetry_io.otel.sdk.resource, pkg_id.go_opentelemetry_io.otel.trace.embedded, pkg_id.go_opentelemetry_io.otel.trace.noop, pkg_id.os, pkg_id.strconv, pkg_id.strings, pkg_id.reflect, pkg_id.runtime.trace, pkg_id.go_opentelemetry_io.otel.codes]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_opentelemetry_io.otel.sdk.trace)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -567,6 +569,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.reflect.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.runtime.trace.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_opentelemetry_io.otel.codes.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -2525,7 +2529,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_env_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.trace.internal.env.Assumptions
   import_observ_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.trace.internal.observ.Assumptions
-  import_trace_Assumption : _root_.Perennial.go_opentelemetry_io.otel.trace.Assumptions
+  import_otel_trace_Assumption : _root_.Perennial.go_opentelemetry_io.otel.trace.Assumptions
   import_attribute_Assumption : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Assumptions
   import_instrumentation_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.instrumentation.Assumptions
   import_attrnorm_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.internal.attrnorm.Assumptions
@@ -2536,6 +2540,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_reflect_Assumption : _root_.Perennial.reflect.Assumptions
+  import_runtime_trace_Assumption : _root_.Perennial.runtime.trace.Assumptions
   import_codes_Assumption : _root_.Perennial.go_opentelemetry_io.otel.codes.Assumptions
 
 attribute [instance] Assumptions.BatchSpanProcessorOption_instance
@@ -2592,7 +2597,7 @@ attribute [instance] Assumptions.BatchSpanProcessorOption_instance
   Assumptions.import_time_Assumption
   Assumptions.import_env_Assumption
   Assumptions.import_observ_Assumption
-  Assumptions.import_trace_Assumption
+  Assumptions.import_otel_trace_Assumption
   Assumptions.import_attribute_Assumption
   Assumptions.import_instrumentation_Assumption
   Assumptions.import_attrnorm_Assumption
@@ -2603,6 +2608,7 @@ attribute [instance] Assumptions.BatchSpanProcessorOption_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_reflect_Assumption
+  Assumptions.import_runtime_trace_Assumption
   Assumptions.import_codes_Assumption
 
 end go_opentelemetry_io.otel.sdk.trace

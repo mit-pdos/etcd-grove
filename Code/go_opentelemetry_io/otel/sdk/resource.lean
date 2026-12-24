@@ -6,12 +6,15 @@ public import Perennial.Code.errors
 public import Perennial.Code.fmt
 public import Code.os
 public import Code.path.filepath
+public import Code.github_com.google.uuid
 public import Code.go_opentelemetry_io.otel.«attribute»
 public import Code.go_opentelemetry_io.otel.sdk
 public import Perennial.Code.io
 public import Code.regexp
 public import Code.net.url
 public import Perennial.Code.strings
+public import Code.golang_org.x.sys.unix
+public import Code.os.user
 public import Perennial.Code.runtime
 public import Perennial.Code.sync
 public import Code.go_opentelemetry_io.otel.sdk.internal.attrnorm
@@ -250,10 +253,6 @@ noncomputable def Resource.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Resource.ty
 
-opaque unameProvider.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque ownerProvider.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque cgroupPath [GooseExts] [GoGlobalContext] : val
 
 opaque resourceAttrKey [GooseExts] [GoGlobalContext] : val
@@ -296,6 +295,12 @@ noncomputable def defaultOSDescriptionProvider [GooseExts] [GoGlobalContext] : G
 noncomputable def osDescription [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/sdk/resource.osDescription"
 
+noncomputable def defaultUnameProvider [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.opentelemetry.io/otel/sdk/resource.defaultUnameProvider"
+
+noncomputable def currentUnameProvider [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.opentelemetry.io/otel/sdk/resource.currentUnameProvider"
+
 noncomputable def defaultPidProvider [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/sdk/resource.defaultPidProvider"
 
@@ -304,6 +309,9 @@ noncomputable def defaultExecutablePathProvider [GooseExts] [GoGlobalContext] : 
 
 noncomputable def defaultCommandArgsProvider [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/sdk/resource.defaultCommandArgsProvider"
+
+noncomputable def defaultOwnerProvider [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.opentelemetry.io/otel/sdk/resource.defaultOwnerProvider"
 
 noncomputable def defaultRuntimeNameProvider [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/sdk/resource.defaultRuntimeNameProvider"
@@ -325,6 +333,9 @@ noncomputable def executablePath [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def commandArgs [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/sdk/resource.commandArgs"
+
+noncomputable def owner [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.opentelemetry.io/otel/sdk/resource.owner"
 
 noncomputable def runtimeName [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/sdk/resource.runtimeName"
@@ -536,29 +547,24 @@ them. Trusted: not running each one's Go initializer is unobservable (it termina
 panic, and has no effect beyond the variable), for the reason given.
 
 - `cgroupContainerIDRe` (`var cgroupContainerIDRe = regexp.MustCompile('^.*/(?:.*[-:])?([0-9a-f]+)(?:\.|\s*$)')`): Left out of the model (trusted): `regexp.MustCompile` of a constant (`container.go:21`), over `regexp/syntax`, not translated.
-- `defaultUnameProvider` (`var defaultUnameProvider unameProvider = unix.Uname`): Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and
-`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.
-- `currentUnameProvider` (`var currentUnameProvider = defaultUnameProvider`): Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and
-`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.
-- `defaultOwnerProvider` (`var defaultOwnerProvider ownerProvider = user.Current`): Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and
-`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.
-- `owner` (`var owner = defaultOwnerProvider`): Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and
-`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"go.opentelemetry.io/otel/sdk/resource.cgroupContainerIDRe", "Left out of the model (trusted): `regexp.MustCompile` of a constant (`container.go:21`), over `regexp/syntax`, not translated.", "var cgroupContainerIDRe = regexp.MustCompile(`^.*/(?:.*[-:])?([0-9a-f]+)(?:\\.|\\s*$)`)"⟩,
-  ⟨"go.opentelemetry.io/otel/sdk/resource.defaultUnameProvider", "Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and\n`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.", "var defaultUnameProvider unameProvider = unix.Uname"⟩,
-  ⟨"go.opentelemetry.io/otel/sdk/resource.currentUnameProvider", "Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and\n`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.", "var currentUnameProvider = defaultUnameProvider"⟩,
-  ⟨"go.opentelemetry.io/otel/sdk/resource.defaultOwnerProvider", "Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and\n`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.", "var defaultOwnerProvider ownerProvider = user.Current"⟩,
-  ⟨"go.opentelemetry.io/otel/sdk/resource.owner", "Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and\n`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable.", "var owner = defaultOwnerProvider"⟩]
+  ⟨"go.opentelemetry.io/otel/sdk/resource.cgroupContainerIDRe", "Left out of the model (trusted): `regexp.MustCompile` of a constant (`container.go:21`), over `regexp/syntax`, not translated.", "var cgroupContainerIDRe = regexp.MustCompile(`^.*/(?:.*[-:])?([0-9a-f]+)(?:\\.|\\s*$)`)"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_opentelemetry_io.otel.sdk.resource where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.os, pkg_id.path.filepath, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.sdk, pkg_id.io, pkg_id.regexp, pkg_id.net.url, pkg_id.strings, pkg_id.runtime, pkg_id.sync, pkg_id.go_opentelemetry_io.otel.sdk.internal.attrnorm, pkg_id.go_opentelemetry_io.otel.sdk.internal.x]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.os, pkg_id.path.filepath, pkg_id.github_com.google.uuid, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.sdk, pkg_id.io, pkg_id.regexp, pkg_id.net.url, pkg_id.strings, pkg_id.golang_org.x.sys.unix, pkg_id.os.user, pkg_id.runtime, pkg_id.sync, pkg_id.go_opentelemetry_io.otel.sdk.internal.attrnorm, pkg_id.go_opentelemetry_io.otel.sdk.internal.x]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_opentelemetry_io.otel.sdk.resource)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -653,6 +659,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad hostIDProvider.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultHostIDProvider))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (FuncResolve _root_.Perennial.golang_org.x.sys.unix.Uname []))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad unameProvider.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultUnameProvider))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (FuncResolve platformOSDescription []))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad osDescriptionProvider.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultOSDescriptionProvider))) (Val #())))
@@ -671,6 +681,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (FuncResolve _root_.Perennial.os.user.Current []))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -723,6 +735,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad commandArgsProvider.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultCommandArgsProvider))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad ownerProvider.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultOwnerProvider))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad runtimeNameProvider.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultRuntimeNameProvider))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad runtimeVersionProvider.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultRuntimeVersionProvider))) (Val #())))
@@ -745,6 +759,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore runtimeNameProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr runtimeName))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ownerProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr owner))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore commandArgsProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr commandArgs))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore executablePathProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr executablePath))) (Val #())) (Var "$r0"))))))))
@@ -759,6 +775,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore runtimeNameProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultRuntimeNameProvider))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore ownerProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultOwnerProvider))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore commandArgsProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultCommandArgsProvider))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore executablePathProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultExecutablePathProvider))) (Val #())) (Var "$r0"))))))))
@@ -768,6 +786,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore osDescriptionProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr osDescription))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore osDescriptionProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultOSDescriptionProvider))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore unameProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr currentUnameProvider))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore unameProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultUnameProvider))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore hostIDProvider.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr hostID))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -799,6 +821,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.path.filepath.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.google.uuid.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_opentelemetry_io.otel.«attribute».initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_opentelemetry_io.otel.sdk.initialize') (Val #()))))))
@@ -810,6 +834,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.net.url.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.golang_org.x.sys.unix.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.os.user.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.runtime.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -843,11 +871,17 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc osDescription osDescriptionProvider.ty)) (Val #()))))))
   (App (Val doExecute)
+  (App (Val (go.GlobalAlloc defaultUnameProvider unameProvider.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc currentUnameProvider unameProvider.ty)) (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultPidProvider pidProvider.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultExecutablePathProvider executablePathProvider.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultCommandArgsProvider commandArgsProvider.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc defaultOwnerProvider ownerProvider.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultRuntimeNameProvider runtimeNameProvider.ty)) (Val #()))))))
   (App (Val doExecute)
@@ -862,6 +896,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc executablePath executablePathProvider.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc commandArgs commandArgsProvider.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc owner ownerProvider.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc runtimeName runtimeNameProvider.ty)) (Val #()))))))
   (App (Val doExecute)
@@ -1542,22 +1578,17 @@ attribute [instance] osDescriptionDetector.TypeAssumptions.type_repr
   osDescriptionDetector.TypeAssumptions.method_set
   osDescriptionDetector.TypeAssumptions.ptr_method_set
 
-opaque unameProvider.nonempty_type : NonemptyType.{0}
-def unameProvider : Type := unameProvider.nonempty_type.type
-instance unameProvider.nonempty : Nonempty unameProvider := unameProvider.nonempty_type.property
-opaque unameProvider.zero_val : ZeroVal unameProvider := ⟨Classical.ofNonempty⟩
-attribute [instance] unameProvider.zero_val
+abbrev unameProvider [GooseExts] : Type := GoFunc
+
+@[reducible] noncomputable def unameProvider.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.golang_org.x.sys.unix.Utsname.ty)] false [go.error]))
 
 class unameProvider.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying unameProvider.underlying unameProvider
   underlying : go.UnderlyingDirectedEq unameProvider.ty unameProvider.underlying
-  isUnderlying : go.IsUnderlying unameProvider.underlying unameProvider.underlying
   method_set : go.MethodSetIs unameProvider.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType unameProvider.ty) []
 
-attribute [instance] unameProvider.TypeAssumptions.type_repr
-  unameProvider.TypeAssumptions.underlying
-  unameProvider.TypeAssumptions.isUnderlying
+attribute [instance] unameProvider.TypeAssumptions.underlying
   unameProvider.TypeAssumptions.method_set
   unameProvider.TypeAssumptions.ptr_method_set
 
@@ -1603,22 +1634,17 @@ attribute [instance] commandArgsProvider.TypeAssumptions.underlying
   commandArgsProvider.TypeAssumptions.method_set
   commandArgsProvider.TypeAssumptions.ptr_method_set
 
-opaque ownerProvider.nonempty_type : NonemptyType.{0}
-def ownerProvider : Type := ownerProvider.nonempty_type.type
-instance ownerProvider.nonempty : Nonempty ownerProvider := ownerProvider.nonempty_type.property
-opaque ownerProvider.zero_val : ZeroVal ownerProvider := ⟨Classical.ofNonempty⟩
-attribute [instance] ownerProvider.zero_val
+abbrev ownerProvider [GooseExts] : Type := GoFunc
+
+@[reducible] noncomputable def ownerProvider.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.os.user.User.ty), go.error]))
 
 class ownerProvider.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying ownerProvider.underlying ownerProvider
   underlying : go.UnderlyingDirectedEq ownerProvider.ty ownerProvider.underlying
-  isUnderlying : go.IsUnderlying ownerProvider.underlying ownerProvider.underlying
   method_set : go.MethodSetIs ownerProvider.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType ownerProvider.ty) []
 
-attribute [instance] ownerProvider.TypeAssumptions.type_repr
-  ownerProvider.TypeAssumptions.underlying
-  ownerProvider.TypeAssumptions.isUnderlying
+attribute [instance] ownerProvider.TypeAssumptions.underlying
   ownerProvider.TypeAssumptions.method_set
   ownerProvider.TypeAssumptions.ptr_method_set
 
@@ -2008,12 +2034,15 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_filepath_Assumption : _root_.Perennial.path.filepath.Assumptions
+  import_uuid_Assumption : _root_.Perennial.github_com.google.uuid.Assumptions
   import_attribute_Assumption : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Assumptions
   import_sdk_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_regexp_Assumption : _root_.Perennial.regexp.Assumptions
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
+  import_unix_Assumption : _root_.Perennial.golang_org.x.sys.unix.Assumptions
+  import_user_Assumption : _root_.Perennial.os.user.Assumptions
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_attrnorm_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.internal.attrnorm.Assumptions
@@ -2067,12 +2096,15 @@ attribute [instance] Assumptions.Detector_instance
   Assumptions.import_fmt_Assumption
   Assumptions.import_os_Assumption
   Assumptions.import_filepath_Assumption
+  Assumptions.import_uuid_Assumption
   Assumptions.import_attribute_Assumption
   Assumptions.import_sdk_Assumption
   Assumptions.import_io_Assumption
   Assumptions.import_regexp_Assumption
   Assumptions.import_url_Assumption
   Assumptions.import_strings_Assumption
+  Assumptions.import_unix_Assumption
+  Assumptions.import_user_Assumption
   Assumptions.import_runtime_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_attrnorm_Assumption

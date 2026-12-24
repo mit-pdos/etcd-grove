@@ -5,13 +5,16 @@ public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.github_com.google.uuid
 public import GeneratedProof.go_opentelemetry_io.otel.«attribute»
 public import GeneratedProof.go_opentelemetry_io.otel.sdk
 public import GeneratedProof.go_opentelemetry_io.otel.sdk.internal.attrnorm
 public import GeneratedProof.go_opentelemetry_io.otel.sdk.internal.x
+public import GeneratedProof.golang_org.x.sys.unix
 public import Perennial.GeneratedProof.io
 public import GeneratedProof.net.url
 public import GeneratedProof.os
+public import GeneratedProof.os.user
 public import GeneratedProof.path.filepath
 public import GeneratedProof.regexp
 public import Perennial.GeneratedProof.runtime
@@ -585,44 +588,6 @@ noncomputable instance osDescriptionDetector_into_val_typed :
 
 end def_
 end osDescriptionDetector
-
-namespace unameProvider
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.sdk.resource.Assumptions]
-
-noncomputable instance unameProvider_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.sdk.resource.unameProvider :=
-  sorry -- axiomatized type
-
-noncomputable instance unameProvider_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.sdk.resource.unameProvider go_opentelemetry_io.otel.sdk.resource.unameProvider.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end unameProvider
-
-namespace ownerProvider
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_opentelemetry_io.otel.sdk.resource.Assumptions]
-
-noncomputable instance ownerProvider_typed_pointsto :
-    TypedPointsto (GF := GF) go_opentelemetry_io.otel.sdk.resource.ownerProvider :=
-  sorry -- axiomatized type
-
-noncomputable instance ownerProvider_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_opentelemetry_io.otel.sdk.resource.ownerProvider go_opentelemetry_io.otel.sdk.resource.ownerProvider.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ownerProvider
 
 namespace processPIDDetector
 section def_

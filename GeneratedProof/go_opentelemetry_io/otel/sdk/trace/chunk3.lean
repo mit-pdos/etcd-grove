@@ -17,6 +17,7 @@ public import GeneratedProof.go_opentelemetry_io.otel.trace.embedded
 public import GeneratedProof.go_opentelemetry_io.otel.trace.noop
 public import GeneratedProof.os
 public import Perennial.GeneratedProof.reflect
+public import GeneratedProof.runtime.trace
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync

@@ -11,6 +11,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
 public import Proof.go_opentelemetry_io.otel.sdk.instrumentation.Base
 public import Proof.go_opentelemetry_io.otel.sdk.resource.Base
 public import Proof.go_opentelemetry_io.otel.sdk.trace.Base
+public import Proof.go_opentelemetry_io.proto.otlp.common.v1.Base
+public import Proof.go_opentelemetry_io.proto.otlp.resource.v1.Base
+public import Proof.go_opentelemetry_io.proto.otlp.trace.v1.Base
 
 @[expose] public section
 

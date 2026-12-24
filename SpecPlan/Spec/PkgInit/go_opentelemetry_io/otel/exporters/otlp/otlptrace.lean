@@ -4,6 +4,7 @@ module
 public import GeneratedProof.go_opentelemetry_io.otel.exporters.otlp.otlptrace
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.context.Base
+public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.proto.otlp.trace.v1
 public import Perennial.Proof.errors.Base
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.sync.Base
