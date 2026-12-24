@@ -176,7 +176,7 @@ the `*net.TCPConn` that is `cn`'s acceptor's end, promoted. -/
 def connPromoted (ii : GoInterfaceOk) (cn : Nat) (m : GoString) : IProp GF :=
   iprop(⌜methodSet ii.ty !! m = none⌝ ∨
     ∃ (t : Loc) (a : GoString) (la ra : GoInterface), net.connAt (GF := GF) t cn true a la ra ∗
-      □ ∀ (v : val) (Φ : val → IProp GF),
+      □ ∀ (v : val) (Φ : val → IProp GF), ⌜v.isPanic = false⌝ -∗
         WP (App (Val #(methods (go.GoType.PointerType net.TCPConn.ty) m #t)) (Val v)) {{ Φ }} -∗
         WP (App (Val #(methods ii.ty m ii.v)) (Val v)) {{ Φ }})
 
@@ -270,7 +270,55 @@ instance lisAcceptOk_persistent (ii : GoInterfaceOk) (A : IProp GF) (C : GoInter
 def lisServe (l : GoInterface) (C : GoInterface → IProp GF) : IProp GF :=
   iprop(∃ (ii : GoInterfaceOk) (A : IProp GF), ⌜l = GoInterface.ok ii⌝ ∗ lisSharedOk ii ∗ lisAcceptOk ii A C ∗ A)
 
+/-- **The protocols of the listening address `la`** (persistent; a valid address or a wildcard): what `net.Listen` and the
+contract of its listener take. The dialers of an address `a` that `la` takes send by `P a`, the acceptors by `Q a`; the
+right to listen is kept where a step can take it. -/
+def lisAddrProto (la : GoString) (P Q : GoString → Proto GF) : IProp GF :=
+  iprop(⌜listenOk la = true⌝ ∗
+    □ (|={⊤,∅}=> lisToks (extGlobalGS netExt (G := hG.goose_globalGS)) la ∗
+        (lisToks (extGlobalGS netExt (G := hG.goose_globalGS)) la ={∅,⊤}=∗ True)) ∗
+    □ (∀ a, ⌜addrOk a = true ∧ lisAccepts la a⌝ → addrProto (Gg := hG.goose_globalGS) a (P a) (Q a)))
+
+instance lisAddrProto_persistent (la : GoString) (P Q : GoString → Proto GF) : Persistent (lisAddrProto la P Q) := by
+  unfold lisAddrProto; infer_instance
+
 /-! ### Laws -/
+
+theorem lisAddrProto_of_lisProtoD (la : GoString) (P Q : GoString → Proto GF) :
+    lisProtoD (Gg := hG.goose_globalGS) la P Q ⊢ lisAddrProto la P Q := by
+  iintro #H
+  ihave #H2 := H
+  iunfold lisProtoD at H2
+  icases H2 with ⟨#HP, -, %hla⟩
+  unfold lisAddrProto
+  iframe HP
+  isplitr
+  · ipureintro; exact hla
+  iintro !>
+  iapply listen_lisD_au la P Q $$ H
+
+/-- At a valid address. -/
+theorem lisAddrProto_of_addrProto (a : GoString) (P Q : Proto GF) :
+    addrProto (Gg := hG.goose_globalGS) a P Q ⊢ lisAddrProto a (fun _ => P) (fun _ => Q) := by
+  iintro #H
+  ihave %hok := addrTok_ok (GF := GF) a $$ [H]
+  · iapply addrProto_tok $$ H
+  unfold lisAddrProto
+  isplitr
+  · ipureintro; simp [listenOk, hok]
+  isplitr
+  · iintro !>
+    imod listen_au a P Q $$ H with ⟨Ht, Hcl⟩
+    imodintro
+    ihave Ht := (lisToks_addrOk _ hok).2 $$ Ht
+    iframe Ht
+    iintro Ht
+    ihave Ht := (lisToks_addrOk _ hok).1 $$ Ht
+    iapply Hcl $$ Ht
+  iintro !> %a' %ha'
+  have e : a = a' := (lisAccepts_addrOk hok).mp ha'.2
+  subst e
+  iexact H
 
 theorem netErrOk_ne_nil (e : GoInterface) : netErrOk (GF := GF) e ⊢ ⌜e ≠ interface.nil⌝ := by
   unfold netErrOk

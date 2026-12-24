@@ -13,7 +13,7 @@ A linking module (`CLAUDE.md`, "Import tiers"): it composes the net package's re
 -/
 module
 
-public import Proof.net.ListenerOk
+public import Proof.net.ListenerFwd
 public import Net.Proof.net.AtAddr
 public import Net.Proof.net.ConnIo
 public import Net.Proof.net.OpErrorMsg
@@ -43,12 +43,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
-
-/-- The method set's entry for `m`, decided from goose's fact about the type. -/
-macro "method_set" t:term:max m:term:max : tactic => `(tactic| (
-  have h := go.MethodSetIs.method_set_is (t := $t) $m
-  simp only [go.methodSetLookup] at h
-  first | simpa using h | simpa [noArgStringSig] using h))
 
 section rdl
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -470,7 +464,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
     iright
     iexists t, a, la, ra
     iframe Hc
-    iintro !> %v %Φ H
+    iintro !> %v %Φ %_ H
     iexact H
   isplitr
   · iapply Hprom

@@ -17,7 +17,10 @@ translate = ["!*",
   "keepAliveConn.SetKeepAlive", "keepAliveConn.SetKeepAlivePeriod", "newTLSKeepaliveListener",
   "LimitListener", "limitListener.acquire", "limitListener.release", "limitListener.Accept",
   "limitListenerConn.Close", "limitListenerConn.SetKeepAlive", "limitListenerConn.SetKeepAlivePeriod",
-  "NewTimeoutListener", "rwTimeoutListener.Accept", "timeoutConn.Read", "timeoutConn.Write"]
+  "NewTimeoutListener", "rwTimeoutListener.Accept", "timeoutConn.Read", "timeoutConn.Write",
+  # and the methods they promote from the listener or connection they embed
+  "keepaliveListener.*", "limitListener.*", "rwTimeoutListener.*", "keepAliveConn.*", "limitListenerConn.*",
+  "timeoutConn.*"]
 # (unit N4, 2026-10-17: `crypto/tls` and zap, so that `TLSInfo` is translated)
 imports = ["!*", "context", "crypto/tls", "errors", "fmt", "go.uber.org/zap", "net", "strings", "sync", "time"]
 

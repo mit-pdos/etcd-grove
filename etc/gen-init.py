@@ -1921,9 +1921,10 @@ SPECIAL['github_com.soheilhy.cmux'] = newvars_cfg(dict(
 their values. Its initializer initializes its imports, allocates its variables and runs their translated
 initializers.''',
     alloc_types={'ErrListenerClosed': 'GoString', 'noTimeout': 'w64', 'defaultHTTPMethods': 'GoSlice'},
+    before={'defaultHTTPMethods': ['try wp_auto', 'wp_apply (wp_slice_literal (V := GoString) (l := _)); isplitr; (· ipureintro; rfl); iintro %sMethods -', 'try wp_auto']},
     finish=['ipersist HErrListenerClosed', 'ipersist HErrServerClosed', 'ipersist HnoTimeout'] + FIN_PRE[:6] + [
-            'imodintro', 'unfold cmuxInit EtcdGrove.errorsNewVar', 'iframe HErrListenerClosed HnoTimeout',
-            'iexists _', 'iframe HErrServerClosed', 'iexact MErrServerClosed']), ['ErrServerClosed'])
+            'imodintro', 'unfold cmuxInit EtcdGrove.errorsNewVar', 'iframe HErrListenerClosed', 'isplitl []',
+            '· iexists _; iframe HErrServerClosed; iexact MErrServerClosed', '· rw [show zero_val w64 = W64 0 from rfl]; iexact HnoTimeout']), ['ErrServerClosed'])
 # (#101 item 8, 2026-12-21) the ordering KV: its one variable translated (`errors.New`), its fact `True`
 SPECIAL['go_etcd_io.etcd.client.v3.ordering'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates its one variable,

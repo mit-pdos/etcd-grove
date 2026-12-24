@@ -1715,7 +1715,15 @@ class keepaliveListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   set_Listener : ∀ (x : keepaliveListener) (y : _root_.Perennial.net.Listener), go.IsGoStepPureDetTagged under (StructFieldSet keepaliveListener.underlying go!"Listener") (PairV #x #y) (Val #(({ x with Listener' := y } : keepaliveListener)))
   method_set : go.MethodSetIs keepaliveListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType keepaliveListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  Addr_unfold : MethodUnfold keepaliveListener.ty go!"Addr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (StructFieldGet keepaliveListener.ty go!"Listener"))) (Var "$r"))))
+  Close_unfold : MethodUnfold keepaliveListener.ty go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Close"))) (App (Val (GoInstruction (StructFieldGet keepaliveListener.ty go!"Listener"))) (Var "$r"))))
   ptr_Accept_unfold : MethodUnfold (go.GoType.PointerType keepaliveListener.ty) go!"Accept" keepaliveListener.Accept.impl
+  ptr_Addr_unfold : MethodUnfold (go.GoType.PointerType keepaliveListener.ty) go!"Addr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef keepaliveListener.ty go!"Listener"))) (Var "$r")))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType keepaliveListener.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef keepaliveListener.ty go!"Listener"))) (Var "$r")))))
 
 attribute [instance] keepaliveListener.TypeAssumptions.type_repr
   keepaliveListener.TypeAssumptions.underlying
@@ -1723,7 +1731,11 @@ attribute [instance] keepaliveListener.TypeAssumptions.type_repr
   keepaliveListener.TypeAssumptions.set_Listener
   keepaliveListener.TypeAssumptions.method_set
   keepaliveListener.TypeAssumptions.ptr_method_set
+  keepaliveListener.TypeAssumptions.Addr_unfold
+  keepaliveListener.TypeAssumptions.Close_unfold
   keepaliveListener.TypeAssumptions.ptr_Accept_unfold
+  keepaliveListener.TypeAssumptions.ptr_Addr_unfold
+  keepaliveListener.TypeAssumptions.ptr_Close_unfold
 
 structure keepAliveConn [GooseExts] where
   mk ::
@@ -1752,8 +1764,104 @@ class keepAliveConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_TCPConn : ∀ (x : keepAliveConn) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet keepAliveConn.underlying go!"TCPConn") (PairV #x #y) (Val #(({ x with TCPConn' := y } : keepAliveConn)))
   method_set : go.MethodSetIs keepAliveConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseRead", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"File", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"os.File" [])), go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool, go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetKeepAliveConfig", (some (go.signature.Signature [_root_.Perennial.net.KeepAliveConfig.ty] false [go.error]))), (go!"SetLinger", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetNoDelay", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetReadBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SyscallConn", (some (go.signature.Signature [] false [(go.GoType.Named go!"syscall.RawConn" []), go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error]))), (go!"net.ok", (some (go.signature.Signature [] false [go.bool]))), (go!"net.readFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"net.writeBuffers", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.Buffers.ty)] false [go.int64, go.error]))), (go!"net.writeTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType keepAliveConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"CloseRead", (some (go.signature.Signature [] false [go.error]))), (go!"CloseWrite", (some (go.signature.Signature [] false [go.error]))), (go!"File", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"os.File" [])), go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool, go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"ReadFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetKeepAlive", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetKeepAliveConfig", (some (go.signature.Signature [_root_.Perennial.net.KeepAliveConfig.ty] false [go.error]))), (go!"SetKeepAlivePeriod", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [go.error]))), (go!"SetLinger", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetNoDelay", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetReadBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteBuffer", (some (go.signature.Signature [go.int] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SyscallConn", (some (go.signature.Signature [] false [(go.GoType.Named go!"syscall.RawConn" []), go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"WriteTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error]))), (go!"net.ok", (some (go.signature.Signature [] false [go.bool]))), (go!"net.readFrom", (some (go.signature.Signature [(go.GoType.Named go!"io.Reader" [])] false [go.int64, go.error]))), (go!"net.writeBuffers", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.net.Buffers.ty)] false [go.int64, go.error]))), (go!"net.writeTo", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.int64, go.error])))]
+  Close_unfold : MethodUnfold keepAliveConn.ty go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  CloseRead_unfold : MethodUnfold keepAliveConn.ty go!"CloseRead" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"CloseRead"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  CloseWrite_unfold : MethodUnfold keepAliveConn.ty go!"CloseWrite" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"CloseWrite"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  File_unfold : MethodUnfold keepAliveConn.ty go!"File" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"File"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  LocalAddr_unfold : MethodUnfold keepAliveConn.ty go!"LocalAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"LocalAddr"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  MultipathTCP_unfold : MethodUnfold keepAliveConn.ty go!"MultipathTCP" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"MultipathTCP"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  Read_unfold : MethodUnfold keepAliveConn.ty go!"Read" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Read"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  ReadFrom_unfold : MethodUnfold keepAliveConn.ty go!"ReadFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"ReadFrom"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  RemoteAddr_unfold : MethodUnfold keepAliveConn.ty go!"RemoteAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"RemoteAddr"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetDeadline_unfold : MethodUnfold keepAliveConn.ty go!"SetDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetDeadline"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetKeepAliveConfig_unfold : MethodUnfold keepAliveConn.ty go!"SetKeepAliveConfig" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetKeepAliveConfig"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetLinger_unfold : MethodUnfold keepAliveConn.ty go!"SetLinger" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetLinger"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetNoDelay_unfold : MethodUnfold keepAliveConn.ty go!"SetNoDelay" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetNoDelay"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetReadBuffer_unfold : MethodUnfold keepAliveConn.ty go!"SetReadBuffer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetReadBuffer"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetReadDeadline_unfold : MethodUnfold keepAliveConn.ty go!"SetReadDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetReadDeadline"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetWriteBuffer_unfold : MethodUnfold keepAliveConn.ty go!"SetWriteBuffer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetWriteBuffer"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SetWriteDeadline_unfold : MethodUnfold keepAliveConn.ty go!"SetWriteDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetWriteDeadline"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  SyscallConn_unfold : MethodUnfold keepAliveConn.ty go!"SyscallConn" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SyscallConn"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  Write_unfold : MethodUnfold keepAliveConn.ty go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Write"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  WriteTo_unfold : MethodUnfold keepAliveConn.ty go!"WriteTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"WriteTo"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  ok_unfold : MethodUnfold keepAliveConn.ty go!"ok" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"ok"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  readFrom_unfold : MethodUnfold keepAliveConn.ty go!"readFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"readFrom"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  writeBuffers_unfold : MethodUnfold keepAliveConn.ty go!"writeBuffers" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"writeBuffers"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  writeTo_unfold : MethodUnfold keepAliveConn.ty go!"writeTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"writeTo"))) (App (Val (GoInstruction (StructFieldGet keepAliveConn.ty go!"TCPConn"))) (Var "$r"))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_CloseRead_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"CloseRead" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"CloseRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_CloseWrite_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"CloseWrite" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"CloseWrite"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_File_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"File" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"File"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_LocalAddr_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"LocalAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_MultipathTCP_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"MultipathTCP" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"MultipathTCP"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"Read" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Read"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_ReadFrom_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"ReadFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"ReadFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_RemoteAddr_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"RemoteAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"RemoteAddr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_SetDeadline_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetDeadline"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
   ptr_SetKeepAlive_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetKeepAlive" keepAliveConn.SetKeepAlive.impl
+  ptr_SetKeepAliveConfig_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetKeepAliveConfig" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetKeepAliveConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
   ptr_SetKeepAlivePeriod_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetKeepAlivePeriod" keepAliveConn.SetKeepAlivePeriod.impl
+  ptr_SetLinger_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetLinger" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetLinger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_SetNoDelay_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetNoDelay" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetNoDelay"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_SetReadBuffer_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetReadBuffer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetReadBuffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_SetReadDeadline_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetReadDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_SetWriteBuffer_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetWriteBuffer" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetWriteBuffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_SetWriteDeadline_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SetWriteDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SetWriteDeadline"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_SyscallConn_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"SyscallConn" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"SyscallConn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Write"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_WriteTo_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"WriteTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"WriteTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_ok_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"ok" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_readFrom_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"readFrom" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"readFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_writeBuffers_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"writeBuffers" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"writeBuffers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
+  ptr_writeTo_unfold : MethodUnfold (go.GoType.PointerType keepAliveConn.ty) go!"writeTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"writeTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef keepAliveConn.ty go!"TCPConn"))) (Var "$r")))))
 
 attribute [instance] keepAliveConn.TypeAssumptions.type_repr
   keepAliveConn.TypeAssumptions.underlying
@@ -1761,8 +1869,56 @@ attribute [instance] keepAliveConn.TypeAssumptions.type_repr
   keepAliveConn.TypeAssumptions.set_TCPConn
   keepAliveConn.TypeAssumptions.method_set
   keepAliveConn.TypeAssumptions.ptr_method_set
+  keepAliveConn.TypeAssumptions.Close_unfold
+  keepAliveConn.TypeAssumptions.CloseRead_unfold
+  keepAliveConn.TypeAssumptions.CloseWrite_unfold
+  keepAliveConn.TypeAssumptions.File_unfold
+  keepAliveConn.TypeAssumptions.LocalAddr_unfold
+  keepAliveConn.TypeAssumptions.MultipathTCP_unfold
+  keepAliveConn.TypeAssumptions.Read_unfold
+  keepAliveConn.TypeAssumptions.ReadFrom_unfold
+  keepAliveConn.TypeAssumptions.RemoteAddr_unfold
+  keepAliveConn.TypeAssumptions.SetDeadline_unfold
+  keepAliveConn.TypeAssumptions.SetKeepAliveConfig_unfold
+  keepAliveConn.TypeAssumptions.SetLinger_unfold
+  keepAliveConn.TypeAssumptions.SetNoDelay_unfold
+  keepAliveConn.TypeAssumptions.SetReadBuffer_unfold
+  keepAliveConn.TypeAssumptions.SetReadDeadline_unfold
+  keepAliveConn.TypeAssumptions.SetWriteBuffer_unfold
+  keepAliveConn.TypeAssumptions.SetWriteDeadline_unfold
+  keepAliveConn.TypeAssumptions.SyscallConn_unfold
+  keepAliveConn.TypeAssumptions.Write_unfold
+  keepAliveConn.TypeAssumptions.WriteTo_unfold
+  keepAliveConn.TypeAssumptions.ok_unfold
+  keepAliveConn.TypeAssumptions.readFrom_unfold
+  keepAliveConn.TypeAssumptions.writeBuffers_unfold
+  keepAliveConn.TypeAssumptions.writeTo_unfold
+  keepAliveConn.TypeAssumptions.ptr_Close_unfold
+  keepAliveConn.TypeAssumptions.ptr_CloseRead_unfold
+  keepAliveConn.TypeAssumptions.ptr_CloseWrite_unfold
+  keepAliveConn.TypeAssumptions.ptr_File_unfold
+  keepAliveConn.TypeAssumptions.ptr_LocalAddr_unfold
+  keepAliveConn.TypeAssumptions.ptr_MultipathTCP_unfold
+  keepAliveConn.TypeAssumptions.ptr_Read_unfold
+  keepAliveConn.TypeAssumptions.ptr_ReadFrom_unfold
+  keepAliveConn.TypeAssumptions.ptr_RemoteAddr_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetDeadline_unfold
   keepAliveConn.TypeAssumptions.ptr_SetKeepAlive_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetKeepAliveConfig_unfold
   keepAliveConn.TypeAssumptions.ptr_SetKeepAlivePeriod_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetLinger_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetNoDelay_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetReadBuffer_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetReadDeadline_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetWriteBuffer_unfold
+  keepAliveConn.TypeAssumptions.ptr_SetWriteDeadline_unfold
+  keepAliveConn.TypeAssumptions.ptr_SyscallConn_unfold
+  keepAliveConn.TypeAssumptions.ptr_Write_unfold
+  keepAliveConn.TypeAssumptions.ptr_WriteTo_unfold
+  keepAliveConn.TypeAssumptions.ptr_ok_unfold
+  keepAliveConn.TypeAssumptions.ptr_readFrom_unfold
+  keepAliveConn.TypeAssumptions.ptr_writeBuffers_unfold
+  keepAliveConn.TypeAssumptions.ptr_writeTo_unfold
 
 structure tlsKeepaliveListener [GooseExts] where
   mk ::
@@ -1836,7 +1992,15 @@ class limitListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_sem : ∀ (x : limitListener) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet limitListener.underlying go!"sem") (PairV #x #y) (Val #(({ x with sem' := y } : limitListener)))
   method_set : go.MethodSetIs limitListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.acquire", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.release", (some (go.signature.Signature [] false [])))]
+  Addr_unfold : MethodUnfold limitListener.ty go!"Addr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (StructFieldGet limitListener.ty go!"Listener"))) (Var "$r"))))
+  Close_unfold : MethodUnfold limitListener.ty go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Close"))) (App (Val (GoInstruction (StructFieldGet limitListener.ty go!"Listener"))) (Var "$r"))))
   ptr_Accept_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"Accept" limitListener.Accept.impl
+  ptr_Addr_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"Addr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef limitListener.ty go!"Listener"))) (Var "$r")))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef limitListener.ty go!"Listener"))) (Var "$r")))))
   ptr_acquire_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"acquire" limitListener.acquire.impl
   ptr_release_unfold : MethodUnfold (go.GoType.PointerType limitListener.ty) go!"release" limitListener.release.impl
 
@@ -1848,7 +2012,11 @@ attribute [instance] limitListener.TypeAssumptions.type_repr
   limitListener.TypeAssumptions.set_sem
   limitListener.TypeAssumptions.method_set
   limitListener.TypeAssumptions.ptr_method_set
+  limitListener.TypeAssumptions.Addr_unfold
+  limitListener.TypeAssumptions.Close_unfold
   limitListener.TypeAssumptions.ptr_Accept_unfold
+  limitListener.TypeAssumptions.ptr_Addr_unfold
+  limitListener.TypeAssumptions.ptr_Close_unfold
   limitListener.TypeAssumptions.ptr_acquire_unfold
   limitListener.TypeAssumptions.ptr_release_unfold
 
@@ -1887,9 +2055,37 @@ class limitListenerConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   set_release : ∀ (x : limitListenerConn) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet limitListenerConn.underlying go!"release") (PairV #x #y) (Val #(({ x with release' := y } : limitListenerConn)))
   method_set : go.MethodSetIs limitListenerConn.ty [(go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListenerConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetKeepAlive", (some (go.signature.Signature [go.bool] false [go.error]))), (go!"SetKeepAlivePeriod", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  LocalAddr_unfold : MethodUnfold limitListenerConn.ty go!"LocalAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (StructFieldGet limitListenerConn.ty go!"Conn"))) (Var "$r"))))
+  Read_unfold : MethodUnfold limitListenerConn.ty go!"Read" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Read"))) (App (Val (GoInstruction (StructFieldGet limitListenerConn.ty go!"Conn"))) (Var "$r"))))
+  RemoteAddr_unfold : MethodUnfold limitListenerConn.ty go!"RemoteAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"RemoteAddr"))) (App (Val (GoInstruction (StructFieldGet limitListenerConn.ty go!"Conn"))) (Var "$r"))))
+  SetDeadline_unfold : MethodUnfold limitListenerConn.ty go!"SetDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetDeadline"))) (App (Val (GoInstruction (StructFieldGet limitListenerConn.ty go!"Conn"))) (Var "$r"))))
+  SetReadDeadline_unfold : MethodUnfold limitListenerConn.ty go!"SetReadDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (StructFieldGet limitListenerConn.ty go!"Conn"))) (Var "$r"))))
+  SetWriteDeadline_unfold : MethodUnfold limitListenerConn.ty go!"SetWriteDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (StructFieldGet limitListenerConn.ty go!"Conn"))) (Var "$r"))))
+  Write_unfold : MethodUnfold limitListenerConn.ty go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Write"))) (App (Val (GoInstruction (StructFieldGet limitListenerConn.ty go!"Conn"))) (Var "$r"))))
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"Close" limitListenerConn.Close.impl
+  ptr_LocalAddr_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"LocalAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"Read" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_RemoteAddr_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"RemoteAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"RemoteAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_SetDeadline_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"SetDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (Var "$r")))))
   ptr_SetKeepAlive_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"SetKeepAlive" limitListenerConn.SetKeepAlive.impl
   ptr_SetKeepAlivePeriod_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"SetKeepAlivePeriod" limitListenerConn.SetKeepAlivePeriod.impl
+  ptr_SetReadDeadline_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"SetReadDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_SetWriteDeadline_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"SetWriteDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType limitListenerConn.ty) go!"Write" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef limitListenerConn.ty go!"Conn"))) (Var "$r")))))
 
 attribute [instance] limitListenerConn.TypeAssumptions.type_repr
   limitListenerConn.TypeAssumptions.underlying
@@ -1901,9 +2097,23 @@ attribute [instance] limitListenerConn.TypeAssumptions.type_repr
   limitListenerConn.TypeAssumptions.set_release
   limitListenerConn.TypeAssumptions.method_set
   limitListenerConn.TypeAssumptions.ptr_method_set
+  limitListenerConn.TypeAssumptions.LocalAddr_unfold
+  limitListenerConn.TypeAssumptions.Read_unfold
+  limitListenerConn.TypeAssumptions.RemoteAddr_unfold
+  limitListenerConn.TypeAssumptions.SetDeadline_unfold
+  limitListenerConn.TypeAssumptions.SetReadDeadline_unfold
+  limitListenerConn.TypeAssumptions.SetWriteDeadline_unfold
+  limitListenerConn.TypeAssumptions.Write_unfold
   limitListenerConn.TypeAssumptions.ptr_Close_unfold
+  limitListenerConn.TypeAssumptions.ptr_LocalAddr_unfold
+  limitListenerConn.TypeAssumptions.ptr_Read_unfold
+  limitListenerConn.TypeAssumptions.ptr_RemoteAddr_unfold
+  limitListenerConn.TypeAssumptions.ptr_SetDeadline_unfold
   limitListenerConn.TypeAssumptions.ptr_SetKeepAlive_unfold
   limitListenerConn.TypeAssumptions.ptr_SetKeepAlivePeriod_unfold
+  limitListenerConn.TypeAssumptions.ptr_SetReadDeadline_unfold
+  limitListenerConn.TypeAssumptions.ptr_SetWriteDeadline_unfold
+  limitListenerConn.TypeAssumptions.ptr_Write_unfold
 
 structure TLSInfo [GooseExts] where
   mk ::
@@ -2346,10 +2556,34 @@ class timeoutConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_readTimeout : ∀ (x : timeoutConn) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"readTimeout") (PairV #x #y) (Val #(({ x with readTimeout' := y } : timeoutConn)))
   method_set : go.MethodSetIs timeoutConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType timeoutConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  Close_unfold : MethodUnfold timeoutConn.ty go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
+  LocalAddr_unfold : MethodUnfold timeoutConn.ty go!"LocalAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
   Read_unfold : MethodUnfold timeoutConn.ty go!"Read" timeoutConn.Read.impl
+  RemoteAddr_unfold : MethodUnfold timeoutConn.ty go!"RemoteAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"RemoteAddr"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
+  SetDeadline_unfold : MethodUnfold timeoutConn.ty go!"SetDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetDeadline"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
+  SetReadDeadline_unfold : MethodUnfold timeoutConn.ty go!"SetReadDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
+  SetWriteDeadline_unfold : MethodUnfold timeoutConn.ty go!"SetWriteDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
   Write_unfold : MethodUnfold timeoutConn.ty go!"Write" timeoutConn.Write.impl
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_LocalAddr_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"LocalAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
   ptr_Read_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Read" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve timeoutConn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad timeoutConn.ty))) (Var "$r"))))
+  ptr_RemoteAddr_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"RemoteAddr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"RemoteAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_SetDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_SetReadDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetReadDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_SetWriteDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetWriteDeadline" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
   ptr_Write_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Write" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve timeoutConn.ty go!"Write"))) (App (Val (GoInstruction (GoLoad timeoutConn.ty))) (Var "$r"))))
 
@@ -2363,9 +2597,21 @@ attribute [instance] timeoutConn.TypeAssumptions.type_repr
   timeoutConn.TypeAssumptions.set_readTimeout
   timeoutConn.TypeAssumptions.method_set
   timeoutConn.TypeAssumptions.ptr_method_set
+  timeoutConn.TypeAssumptions.Close_unfold
+  timeoutConn.TypeAssumptions.LocalAddr_unfold
   timeoutConn.TypeAssumptions.Read_unfold
+  timeoutConn.TypeAssumptions.RemoteAddr_unfold
+  timeoutConn.TypeAssumptions.SetDeadline_unfold
+  timeoutConn.TypeAssumptions.SetReadDeadline_unfold
+  timeoutConn.TypeAssumptions.SetWriteDeadline_unfold
   timeoutConn.TypeAssumptions.Write_unfold
+  timeoutConn.TypeAssumptions.ptr_Close_unfold
+  timeoutConn.TypeAssumptions.ptr_LocalAddr_unfold
   timeoutConn.TypeAssumptions.ptr_Read_unfold
+  timeoutConn.TypeAssumptions.ptr_RemoteAddr_unfold
+  timeoutConn.TypeAssumptions.ptr_SetDeadline_unfold
+  timeoutConn.TypeAssumptions.ptr_SetReadDeadline_unfold
+  timeoutConn.TypeAssumptions.ptr_SetWriteDeadline_unfold
   timeoutConn.TypeAssumptions.ptr_Write_unfold
 
 structure rwTimeoutDialer [GooseExts] where
@@ -2450,7 +2696,15 @@ class rwTimeoutListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   set_readTimeout : ∀ (x : rwTimeoutListener) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet rwTimeoutListener.underlying go!"readTimeout") (PairV #x #y) (Val #(({ x with readTimeout' := y } : rwTimeoutListener)))
   method_set : go.MethodSetIs rwTimeoutListener.ty [(go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType rwTimeoutListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [_root_.Perennial.net.Conn.ty, go.error]))), (go!"Addr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
+  Addr_unfold : MethodUnfold rwTimeoutListener.ty go!"Addr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (StructFieldGet rwTimeoutListener.ty go!"Listener"))) (Var "$r"))))
+  Close_unfold : MethodUnfold rwTimeoutListener.ty go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Close"))) (App (Val (GoInstruction (StructFieldGet rwTimeoutListener.ty go!"Listener"))) (Var "$r"))))
   ptr_Accept_unfold : MethodUnfold (go.GoType.PointerType rwTimeoutListener.ty) go!"Accept" rwTimeoutListener.Accept.impl
+  ptr_Addr_unfold : MethodUnfold (go.GoType.PointerType rwTimeoutListener.ty) go!"Addr" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef rwTimeoutListener.ty go!"Listener"))) (Var "$r")))))
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType rwTimeoutListener.ty) go!"Close" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef rwTimeoutListener.ty go!"Listener"))) (Var "$r")))))
 
 attribute [instance] rwTimeoutListener.TypeAssumptions.type_repr
   rwTimeoutListener.TypeAssumptions.underlying
@@ -2462,7 +2716,11 @@ attribute [instance] rwTimeoutListener.TypeAssumptions.type_repr
   rwTimeoutListener.TypeAssumptions.set_readTimeout
   rwTimeoutListener.TypeAssumptions.method_set
   rwTimeoutListener.TypeAssumptions.ptr_method_set
+  rwTimeoutListener.TypeAssumptions.Addr_unfold
+  rwTimeoutListener.TypeAssumptions.Close_unfold
   rwTimeoutListener.TypeAssumptions.ptr_Accept_unfold
+  rwTimeoutListener.TypeAssumptions.ptr_Addr_unfold
+  rwTimeoutListener.TypeAssumptions.ptr_Close_unfold
 
 opaque unixTransport.nonempty_type : NonemptyType.{0}
 def unixTransport : Type := unixTransport.nonempty_type.type

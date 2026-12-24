@@ -88,6 +88,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrServerClosed ⟨#_, #MErrServerClosed⟩
   -- translated initializer of defaultHTTPMethods))
+  try wp_auto
+  wp_apply (wp_slice_literal (V := GoString) (l := _)); isplitr; (· ipureintro; rfl); iintro %sMethods -
+  try wp_auto
   ipersist HErrListenerClosed
   ipersist HErrServerClosed
   ipersist HnoTimeout
@@ -99,10 +102,10 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   is_pkg_init_finish
   imodintro
   unfold cmuxInit EtcdGrove.errorsNewVar
-  iframe HErrListenerClosed HnoTimeout
-  iexists _
-  iframe HErrServerClosed
-  iexact MErrServerClosed
+  iframe HErrListenerClosed
+  isplitl []
+  · iexists _; iframe HErrServerClosed; iexact MErrServerClosed
+  · rw [show zero_val w64 = W64 0 from rfl]; iexact HnoTimeout
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
