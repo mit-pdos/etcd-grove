@@ -260,6 +260,7 @@ noncomputable def bufferedReader.Read.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "bn" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef bufferedReader.ty go!"bufferRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bufferedReader.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "bn"))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef bufferedReader.ty go!"lastErr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bufferedReader.ty)))) (Var "s"))))
@@ -272,7 +273,7 @@ noncomputable def bufferedReader.Read.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef bufferedReader.ty go!"bufferRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bufferedReader.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef bufferedReader.ty go!"bufferRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bufferedReader.ty)))) (Var "s")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "bn"))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "bn")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "bn") (Var "$r0")))))))
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef bufferedReader.ty go!"sniffing"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bufferedReader.ty)))) (Var "s"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) go!"Cap"))) (App (Val (GoInstruction (StructFieldRef bufferedReader.ty go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bufferedReader.ty)))) (Var "s")))) (Val #())) (Val #(W64 0))))) (Val #false))
