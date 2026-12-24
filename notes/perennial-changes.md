@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
+
+- **`slices.SortFunc` over a comparison right only on the slice's elements.** Perennial's spec asks the comparison to be right on every value
+  of the element type; one that dereferences pointers (`flag.sortFlags`) is right only on the slice's elements. Workaround: copies of the
+  sort's proofs relative to a predicate (`{Spec,Proof}/slices/*CmpFuncOn.lean`, `SortFuncOn.lean`, `Proof/slices/SortOn{Defs,Lemmas}.lean`).
+  General fix: state Perennial's specs that way; its present ones are the case `P := True`.
+- **`strconv.ParseUint` in base 0.** Perennial's spec covers bases 2 to 36; `flag`'s integer values parse in base 0. Workaround:
+  `ParseUint.specBase0`, on a number's decimal text (`{Spec,Proof}/{internal/strconv/ParseUintAtBase0,strconv/ParseUintBase0}.lean`).
+  `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
+- **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+  `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
+  `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
+  that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
+
 ### `fmt`'s model does not format maps (2026-12-23, the audit of axioms about translated bodies, F12)
 
 - **Gap.** `Errorf` runs the model printer (`printmodel.go`), whose `visitKind` calls `notModelled()` for an argument whose kind is neither a

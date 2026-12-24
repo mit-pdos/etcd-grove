@@ -45,7 +45,7 @@ def envByte (c : w8) : w8 :=
   if c = 45 then 95 else if 97 ≤ c.toNat ∧ c.toNat ≤ 122 then c - 32 else c
 
 /-- **The environment variable of the flag `name`** (`FlagToEnv`). -/
-def envName (pre name : GoString) : GoString := pre ++ (go!"_" ++ name.map envByte)
+def envName (pre name : GoString) : GoString := pre ++ go!"_" ++ name.map envByte
 
 /-- A name whose environment variable the specs give: ASCII, and shorter than `strings.Builder` can grow. -/
 def envNameOk (name : GoString) : Prop := (∀ c ∈ name, c.toNat < 128) ∧ name.length < 2 ^ 61

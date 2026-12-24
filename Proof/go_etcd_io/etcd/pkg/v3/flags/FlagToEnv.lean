@@ -50,6 +50,7 @@ theorem flags.FlagToEnv.wp_proof
     · subst h; decide
     · simp only [h, ↓reduceIte]
   rw [he]
+  unfold flags.envName
   iapply HΦ
   itrivial
 

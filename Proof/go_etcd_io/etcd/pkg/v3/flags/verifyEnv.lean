@@ -43,12 +43,12 @@ theorem flags.verifyEnv.wp_proof
   wp_auto
   wp_apply wp_Environ as %sl Hsl
   ihave %Hsl := ownSlice_len _ _ _ $$ Hsl
-  trace_state
+  irename : (prefix_ptr ↦ pre : IProp GF) => Hpre
   ihave HI : ∃ (i : w64) (e0 : GoString),
-      "i" ∷ i_ptr ↦ i ∗ "env" ∷ env_ptr ↦ e0 ∗ "lg" ∷ lg_ptr ↦ lg ∗ "prefix" ∷ prefix_ptr ↦ pre ∗
+      "i" ∷ i_ptr ↦ i ∗ "env" ∷ env_ptr ↦ e0 ∗ "lg" ∷ lg_ptr ↦ lg ∗ "Hpre" ∷ prefix_ptr ↦ pre ∗
       "usedEnvKey" ∷ usedEnvKey_ptr ↦ used ∗ "alreadySet" ∷ alreadySet_ptr ↦ set ∗
       "Hu" ∷ used ↦$ mu ∗ "Hs" ∷ set ↦$ ms ∗ "Hsl" ∷ sl ↦* env ∗ "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z sl.len⌝
-    $$ [i env lg «prefix» usedEnvKey alreadySet Hu Hs Hsl]
+    $$ [i env lg Hpre usedEnvKey alreadySet Hu Hs Hsl]
   · iexists (W64 0), _
     iframe
     ipureintro
@@ -69,7 +69,88 @@ theorem flags.verifyEnv.wp_proof
   obtain ⟨k0, kr, hkv⟩ := flags.splitN_cons x
   rw [show sint.Z (W64 2) = 2 from by decide, hkv]
   ihave %Hkl := ownSlice_len _ _ _ $$ Hkv
-  trace_state
+  have hkn : sint.nat kv.len = (sint.Z kv.len).toNat := rfl
+  have hkl : 0 < (k0 :: kr).length := by simp
+  have hz : sint.Z (W64 0) = 0 := by decide
+  wp_join iprop(lg_ptr ↦ lg ∗ env_ptr ↦ x) with [lg env] as ⟨lg, env⟩
+  · wp_if_destruct
+    · iframe
+    · wp_apply wp_String as %fd -
+      wp_apply wp_slice_literal (V := _root_.Perennial.go_uber_org.zap.zapcore.Field) [fd]
+      isplitr
+      · ipureintro; rfl
+      iintro %lit -
+      wp_auto
+      wp_apply wp_Warn lg $$ []
+      · iexact Hlg
+      iframe
+      ipureintro; rfl
+  rw [ite_eq_left (by rw [hz]; omega)]
+  wp_apply wp_load_slice_index kv (sint.Z (W64 0)) (k0 :: kr) _ k0 (by decide) $$ [Hkv] as Hkv
+  · iframe Hkv
+    ipureintro; rfl
+  wp_apply (wp_map_lookup1 (K := GoString) (V := Bool) go.string go.bool used mu k0) $$ Hu as Hu
+  have hnext : 0 ≤ sint.Z (i + W64 1) ∧ sint.Z (i + W64 1) ≤ sint.Z sl.len := by word
+  rw [show zero_val Bool = false from rfl]
+  generalize (mu !! k0).getD false = b
+  cases b
+  rotate_left
+  · wp_auto
+    wp_for_post
+    iframe
+    iexists _, _
+    iframe
+    ipureintro; exact hnext
+  wp_auto
+  rw [ite_eq_left (by rw [hz]; omega)]
+  wp_apply wp_load_slice_index kv (sint.Z (W64 0)) (k0 :: kr) _ k0 (by decide) $$ [Hkv] as Hkv
+  · iframe Hkv
+    ipureintro; rfl
+  wp_apply (wp_map_lookup1 (K := GoString) (V := Bool) go.string go.bool set ms k0) $$ Hs as Hs
+  rw [show zero_val Bool = false from rfl]
+  generalize (ms !! k0).getD false = b
+  cases b
+  rotate_left
+  · wp_auto
+    rw [decide_eq_false hlg]
+    wp_auto
+    rw [ite_eq_left (by rw [hz]; omega)]
+    wp_apply wp_load_slice_index kv (sint.Z (W64 0)) (k0 :: kr) _ k0 (by decide) $$ [Hkv] as Hkv
+    · iframe Hkv
+      ipureintro; rfl
+    wp_apply wp_String as %fd -
+    wp_apply wp_slice_literal (V := _root_.Perennial.go_uber_org.zap.zapcore.Field) [fd]
+    isplitr
+    · ipureintro; rfl
+    iintro %lit -
+    wp_auto
+    wp_apply wp_Fatal lg $$ [] as %rv Hfalse
+    · iexact Hlg
+    iexfalso
+    iexact Hfalse
+  wp_auto
+  wp_apply wp_HasPrefix
+  wp_if_destruct
+  · rw [decide_eq_false hlg]
+    wp_auto
+    wp_apply wp_String as %fd -
+    wp_apply wp_slice_literal (V := _root_.Perennial.go_uber_org.zap.zapcore.Field) [fd]
+    isplitr
+    · ipureintro; rfl
+    iintro %lit -
+    wp_auto
+    wp_apply wp_Warn lg $$ []
+    · iexact Hlg
+    wp_for_post
+    iframe
+    iexists _, _
+    iframe
+    ipureintro; exact hnext
+  · wp_for_post
+    iframe
+    iexists _, _
+    iframe
+    ipureintro; exact hnext
 
 end proof
 

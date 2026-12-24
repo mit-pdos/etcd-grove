@@ -35,14 +35,19 @@ theorem flags.setFlagFromEnv.wp_proof
   wp_auto
   wp_apply wp_FlagToEnv pre fname hn
   wp_apply (wp_map_lookup1 (K := GoString) (V := Bool) go.string go.bool set m _) $$ Hset as Hset
-  trace_state
-  wp_if_destruct
-  · wp_apply wp_Getenv
-    rw [henv (by simpa using Hif)]
+  rw [show zero_val Bool = false from rfl]
+  generalize (m !! flags.envName pre fname).getD false = b at henv
+  cases b
+  · simp only [Bool.not_false]
+    wp_auto
+    wp_apply wp_Getenv
+    rw [henv rfl]
     wp_auto
     iapply HΦ
     iexact Hset
-  · iapply HΦ
+  · simp only [Bool.not_true]
+    wp_auto
+    iapply HΦ
     iexact Hset
 
 end proof
