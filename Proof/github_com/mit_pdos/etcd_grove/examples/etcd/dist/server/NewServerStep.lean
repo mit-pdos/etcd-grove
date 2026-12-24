@@ -133,30 +133,86 @@ theorem srvCfgIs_member (cv : server.Config) (lg : Loc) (pl : List server.Peer) 
   iexists M
   iframe Hc Hs
   ipureintro
-  first | exact ⟨trivial, hM⟩ | exact ⟨rfl, hM⟩
+  exact ⟨trivial, hM⟩
 
-/-- **The old step is an instance**: `Exist`, then `NewServer` at `memberCfg`, the error dropped. -/
-theorem nsStepE_toB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
+/-- `nsStepE` without `Unsaved` (our start code): `wal.Exist(dir)`, then `NewServer` with the initial cluster. -/
+def nsStep1 (Er : GoInterface → IProp GF) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
+    (cv : server.Config) (lg : Loc) (pl : List server.Peer) (ReqOK : ReqNames → Prop) : IProp GF :=
+  iprop(noProxyEnv (hG := hG) -∗ threadTok -∗ ∀ Φ : val → IProp GF,
+    (∀ rb : Bool, newServerAt Er Bt Pl cv lg pl ReqOK true rb -∗ Φ #rb) -∗
+    WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #(memberWalDir cv))) {{ Φ }})
+
+theorem nsStepE_to1 (Er : GoInterface → IProp GF) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
+    (cv : server.Config) (lg : Loc) (pl : List server.Peer) (ReqOK : ReqNames → Prop) :
+    nsStepE (hG := hG) Er Bt Pl cv lg pl ReqOK ⊢ nsStep1 Er Bt Pl cv lg pl ReqOK := by
+  iintro H
+  iunfold nsStepE at H
+  iunfold nsStep1
+  iintro Hnp Htok %Φ HΦ
+  iapply H $$ Hnp Htok
+  iintro %rb H
+  icases H with ⟨H, -⟩
+  iapply HΦ $$ H
+
+/-- **The old step from it**: `NewServer` at `memberCfg`, the error dropped. -/
+theorem nsStep1_toB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
     (cv : server.Config) (lg : Loc) (pl : List server.Peer) (Γ : DistView) (au : Bool) (ReqOK : ReqNames → Prop) :
-    nsStepE (hG := hG) errNe Bt Pl cv lg pl ReqOK ⊢ MainLogger.nsStepB Bt Pl cv lg pl Γ au ReqOK := by
+    nsStep1 (hG := hG) errNe Bt Pl cv lg pl ReqOK ⊢ MainLogger.nsStepB Bt Pl cv lg pl Γ au ReqOK := by
   iintro H
   iunfold MainLogger.nsStepB
   iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
   obtain ⟨rfl, Hfgp, Hdom, Hct⟩ := Hsc
-  iunfold nsStepE at H
+  iunfold nsStep1 at H
   ihave H := H $$ Hnp Htok
   have hwd : (memberCfg cv lg cluster pu cu (gateI fgp)).DedicatedWALDir' = memberWalDir cv := rfl
   rw [hwd]
   iapply H
   iintro %rb H
-  icases H with ⟨H, -⟩
   iapply HΦe
   iintro %Φ HΦ
   iunfold newServerAt at H
   iapply H $$ [] HΦ
   iapply srvCfgIs_member cv lg pl cluster M pu cu fgp bch Hfgp Hdom Hct
   iframe Hclm Hsls Hpu Hcu Hfg Hfgc Hflc
+
+/-- **The old step is an instance** of `nsStepE`. -/
+theorem nsStepE_toB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
+    (cv : server.Config) (lg : Loc) (pl : List server.Peer) (Γ : DistView) (au : Bool) (ReqOK : ReqNames → Prop) :
+    nsStepE (hG := hG) errNe Bt Pl cv lg pl ReqOK ⊢ MainLogger.nsStepB Bt Pl cv lg pl Γ au ReqOK :=
+  (nsStepE_to1 _ _ _ _ _ _ _).trans (nsStep1_toB _ _ _ _ _ _ _ _)
+
+/-- **The step from its parts**: `C`, what the member holds before `NewServer`; `Cs`, the same once `Exist` answered `true`. -/
+theorem nsStepE_of (Er : GoInterface → IProp GF) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
+    (cv : server.Config) (lg : Loc) (pl : List server.Peer) (ReqOK : ReqNames → Prop) (C Cs : IProp GF)
+    (hEx : C ⊢ ∀ Φ : val → IProp GF, (∀ rb : Bool, (C ∧ (⌜rb = true⌝ -∗ Cs)) -∗ Φ #rb) -∗
+      WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #(memberWalDir cv))) {{ Φ }})
+    (hUn : Cs ⊢ ∀ Φ : val → IProp GF, (∀ (u : Bool) (e : GoInterface), C -∗ Φ (PairV #u #e)) -∗
+      WP (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #(memberWalDir cv))) {{ Φ }})
+    (hT : ∀ rb, C ⊢ newServerAt Er Bt Pl cv lg pl ReqOK true rb)
+    (hF : C ⊢ newServerAt Er Bt Pl cv lg pl ReqOK false true) :
+    C ⊢ ∀ Φ : val → IProp GF,
+      (∀ rb : Bool, (newServerAt Er Bt Pl cv lg pl ReqOK true rb ∧ (⌜rb = true⌝ -∗ unsavedStep Er Bt Pl cv lg pl ReqOK)) -∗ Φ #rb) -∗
+      WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #(memberWalDir cv))) {{ Φ }} := by
+  iintro HC %Φ HΦ
+  iapply hEx $$ HC
+  iintro %rb H
+  iapply HΦ
+  isplit
+  · icases H with ⟨H, -⟩
+    iapply hT rb $$ H
+  iintro %hrb
+  icases H with ⟨-, H⟩
+  ihave H := H $$ %hrb
+  iunfold unsavedStep
+  iintro %Φu HΦu
+  iapply hUn $$ H
+  iintro %u %e HC
+  iapply HΦu
+  isplit
+  · iapply hT true $$ HC
+  iintro -
+  iapply hF $$ HC
 
 end server
 end etcd_dist
