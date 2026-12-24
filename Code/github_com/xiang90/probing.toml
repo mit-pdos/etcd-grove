@@ -1,7 +1,8 @@
 # Types and names only (unit N4, 2026-10-17: rafthttp.Transport's probers).
 # (prove-smallinits, 2026-11-20) the package's variables: `ErrNotFound`, `ErrExist` (`errors.New`) and
 # `α` (a float constant; until then `opaqueInitsOk`).
-translate = ["!*", "ErrNotFound", "ErrExist", "α", "Health.JSONModelScan"]
+translate = ["!*", "ErrNotFound", "ErrExist", "α", "Health.JSONModelScan",
+  "Health.JSONModelUnmarshal", "jdec_Health", "jdecMember_Health", "jdec_p0_time_Time", "jsonSetErr", "jsonUserErr"]
 imports = ["!*", "time", "errors", "models.lab/jsoncodec"]
 
 # (etcd-grove#94 batch S, 2026-12-16) the functions etcd's axioms speak of and the methods their posts claim,
