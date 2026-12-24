@@ -126,6 +126,26 @@ invariant now keeps of every committed entry. -/
 def txnModelIn (t : TxnModel) : Prop :=
   ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.base.rev = W64 0
 
+/-- **The messages `ms` answer the transaction `t` at the state `σ`**, its verdict `ok` (2026-12-24): each is its
+operation's result there (`txnRunRes`: a read-only transaction's get reads the store at the revision it names); and
+a read-only transaction's gets name revisions `σ` has: at most the current one, and read not below the compaction
+revision (as a range's reply, `rangeStOk`; a transaction naming another is an error, `ErrFutureRev` or
+`ErrCompacted`). -/
+def txnRespsAt (σ : KVState) (t : TxnModel) (ok : Bool) (ms : List OpRespM) : Prop :=
+  opRespsRel false (t.branch ok) (txnRunRes σ t) ms ∧
+  (txn.txnReadonly t = true → ∀ o : OpFull, TxnOp.get o ∈ t.branch ok →
+    sint.Z o.base.rev ≤ (σ.rev : Int) ∧ σ.compacted ≤ σ.readRev o.base.rev)
+
+/-- **The run's results** (`srvRunTxn`), for a writing transaction, or a read-only one within the model
+(`txnModelIn`: no get names a revision). -/
+theorem txnRespsAt.run {σ : KVState} {t : TxnModel} {ok : Bool} {ms : List OpRespM}
+    (h : txnRespsAt σ t ok ms) (hin : txn.txnReadonly t = true → txnModelIn t) :
+    opRespsRel false (t.branch ok) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 ms := by
+  rw [← txnRunRes_latest σ t fun hro o ho => ?_]
+  · exact h.1
+  rw [hin hro o (by unfold TxnModel.branch at ho; split at ho <;> simp [ho])]
+  decide
+
 /-- **A read-only transaction is flat** (`notes/txn-nested.md`, L9: every operation a get). -/
 theorem txnReadonly_plain (t : TxnModel) (h : txn.txnReadonly t = true) : TxnModel.plain t := by
   unfold txn.txnReadonly at h
