@@ -124,7 +124,7 @@ theorem schema.newPlan.wp_proof
     iintro %fs ⟨Hfs, -⟩
     (try wp_auto)
     wp_apply hZErr $$ [Hfs] as -
-    · iframe #; zap_fields Hfs
+    · iframe #; zap_fields_ok Hfs
     (try wp_auto)
     wp_apply hErrorf _ _ _ DFrac.discard $$ [] as %e -
     · iframe #

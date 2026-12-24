@@ -58,7 +58,7 @@ theorem mvcc.keyIndex.get.wp_proof
     iintro %fsl ⟨Hfs, -⟩
     (try wp_auto)
     wp_apply hPanic lg _ _ $$ [Hfs] as %r %Hr
-    · iframe Hlg; zap_fields Hfs
+    · iframe Hlg; zap_fields_ok Hfs
     subst Hr
     wp_auto
     iapply HΦ

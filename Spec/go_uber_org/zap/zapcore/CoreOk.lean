@@ -126,11 +126,11 @@ theorem zapcore.fieldsLit_cons (f : zap.zapcore.Field) (fs : List zap.zapcore.Fi
       [∗list] f ∈ f :: fs, zapcore.fieldOk (GF := GF) iprop(True) f :=
   (BigSepL.bigSepL_cons (Φ := fun _ f => zapcore.fieldOk (GF := GF) iprop(True) f)).2
 
-/-- `zap_fields H` proves the `fieldsOk` of a call from the slice `H` of its field literal: a field whose constructor's spec gave
+/-- `zap_fields_ok H` proves the `fieldsOk` of a call from the slice `H` of its field literal: a field whose constructor's spec gave
 `plainField f`, one `zap.Error(err)` made of an `err` known `errEncodable`, or one the context has `fieldOk` of. -/
-syntax "zap_fields " ident : tactic
+syntax "zap_fields_ok " ident : tactic
 macro_rules
-  | `(tactic| zap_fields $h) => `(tactic|
+  | `(tactic| zap_fields_ok $h) => `(tactic|
       (iapply zapcore.fieldsOk_lit
        isplitl [$h]
        · iexact $h
