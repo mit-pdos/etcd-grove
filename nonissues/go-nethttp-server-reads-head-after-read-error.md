@@ -31,3 +31,8 @@ read error (`readDead`, `read_after_dead_au`), and a timeout needs a read deadli
 proof (`Net/Proof/net/http/connReader__Read.lean`, `crHead`) holds the end's `rdlTok cn true false`
 (no read deadline while the head is read) and records the first error (`crHeadErr`,
 `crHeadErr_final`: nothing delivered after it), the law a head parser's spec takes.
+
+## Notes
+
+A connection wrapper that sets a new deadline before every `Read` does yield bytes after a timeout: etcd's `timeoutConn`, on its peer
+port (`issues/etcd-peer-read-timeout-truncated-header.md`, with a test; the bug is the wrapper's).

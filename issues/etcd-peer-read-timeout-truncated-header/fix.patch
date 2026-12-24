@@ -1,0 +1,91 @@
+diff --git a/client/pkg/transport/timeout_conn.go b/client/pkg/transport/timeout_conn.go
+index 80e3293..347f850 100644
+--- a/client/pkg/transport/timeout_conn.go
++++ b/client/pkg/transport/timeout_conn.go
+@@ -16,16 +16,24 @@ package transport
+ 
+ import (
+ 	"net"
++	"sync"
+ 	"time"
+ )
+ 
++// timeoutConn applies a timeout to every Read and Write. Like on a net.Conn
++// whose deadline has passed, a Read that failed keeps failing until a new
++// deadline is set: a reader may drop the error of a Read (bufio.Reader.ReadLine
++// does after part of a line) and rely on the next Read to report it again.
+ type timeoutConn struct {
+ 	net.Conn
+ 	writeTimeout time.Duration
+ 	readTimeout  time.Duration
++
++	mu      sync.Mutex
++	readErr error // of the last Read; cleared by SetReadDeadline and SetDeadline
+ }
+ 
+-func (c timeoutConn) Write(b []byte) (n int, err error) {
++func (c *timeoutConn) Write(b []byte) (n int, err error) {
+ 	if c.writeTimeout > 0 {
+ 		if err := c.SetWriteDeadline(time.Now().Add(c.writeTimeout)); err != nil {
+ 			return 0, err
+@@ -34,11 +42,41 @@ func (c timeoutConn) Write(b []byte) (n int, err error) {
+ 	return c.Conn.Write(b)
+ }
+ 
+-func (c timeoutConn) Read(b []byte) (n int, err error) {
+-	if c.readTimeout > 0 {
+-		if err := c.SetReadDeadline(time.Now().Add(c.readTimeout)); err != nil {
+-			return 0, err
+-		}
++func (c *timeoutConn) Read(b []byte) (n int, err error) {
++	if c.readTimeout <= 0 {
++		return c.Conn.Read(b)
++	}
++	if err := c.startRead(); err != nil {
++		return 0, err
++	}
++	n, err = c.Conn.Read(b)
++	if err != nil {
++		c.mu.Lock()
++		c.readErr = err
++		c.mu.Unlock()
++	}
++	return n, err
++}
++
++func (c *timeoutConn) startRead() error {
++	c.mu.Lock()
++	defer c.mu.Unlock()
++	if c.readErr != nil {
++		return c.readErr
+ 	}
+-	return c.Conn.Read(b)
++	return c.Conn.SetReadDeadline(time.Now().Add(c.readTimeout))
++}
++
++func (c *timeoutConn) SetReadDeadline(t time.Time) error {
++	c.mu.Lock()
++	defer c.mu.Unlock()
++	c.readErr = nil
++	return c.Conn.SetReadDeadline(t)
++}
++
++func (c *timeoutConn) SetDeadline(t time.Time) error {
++	c.mu.Lock()
++	defer c.mu.Unlock()
++	c.readErr = nil
++	return c.Conn.SetDeadline(t)
+ }
+diff --git a/client/pkg/transport/timeout_listener.go b/client/pkg/transport/timeout_listener.go
+index 5d74bd7..ed12f00 100644
+--- a/client/pkg/transport/timeout_listener.go
++++ b/client/pkg/transport/timeout_listener.go
+@@ -37,7 +37,7 @@ func (rwln *rwTimeoutListener) Accept() (net.Conn, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	return timeoutConn{
++	return &timeoutConn{
+ 		Conn:         c,
+ 		writeTimeout: rwln.writeTimeout,
+ 		readTimeout:  rwln.readTimeout,
