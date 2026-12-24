@@ -96,6 +96,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.client.pkg.v3.types, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types),
    (pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.verify),
    (pkg_id.go_etcd_io.etcd.client.v3, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3),
+   (pkg_id.go_etcd_io.etcd.client.v3.concurrency, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency),
    (pkg_id.go_etcd_io.etcd.client.v3.credentials, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.credentials),
    (pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint),
    (pkg_id.go_etcd_io.etcd.client.v3.internal.resolver, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.resolver),
@@ -1311,15 +1312,19 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h12, h46, h10, h57, h78, h68, h126, h252, True.intro⟩
-  have h254 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
+  have h254 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.concurrency (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h5, h23, h113, h112, h126, h46, h10, h11, h51, h41, True.intro⟩
+  have h255 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h24, h12, h5, h23, h10, h11, h113, h114, h126, h112, h210, True.intro⟩
-  have h255 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
+  have h256 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h51, h108, h126, h239, h238, h18, h114, h74, h214, h70, h10, h240, h237, h130, h50, h37, h151, h241, h249, h113, h112, h250, h252, h253, h78, h244, h247, h23, h254, h245, h246, h248, True.intro⟩
-  exact h255
+    exact ⟨h12, h11, h51, h108, h126, h239, h238, h18, h114, h74, h214, h70, h10, h240, h237, h130, h50, h37, h151, h241, h249, h113, h112, h250, h252, h253, h78, h244, h247, h5, h254, h23, h255, h245, h246, h248, True.intro⟩
+  exact h256
 
 end table
 

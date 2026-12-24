@@ -11,6 +11,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Base
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Perennial.Proof.strconv.Link
@@ -31,6 +32,7 @@ public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Init
 public import Proof.go_etcd_io.etcd.client.v3.mirror.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.endpoints.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.resolver.Init
