@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 17 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 17", len(kinds))
+	if len(kinds) != 18 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 18", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -450,6 +450,43 @@ func TestWellFormedMirror(t *testing.T) {
 	}
 }
 
+// TestWellFormedSTM: the stm workload writes keys, but reads no revision as its own: it runs beside compact,
+// putget, durable, mirror, naming and the workloads that write no key, and beside no workload that needs the
+// only writer, grants leases or runs alone; its bounds are maint's.
+func TestWellFormedSTM(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("127.0.0.1:%d", 20000+2*i), fmt.Sprintf("127.0.0.1:%d", 20001+2*i)
+	}
+	m := Workload{Kind: deployment.STM, Clients: 2, Ops: 5}
+	for _, c := range []struct {
+		w  Workload
+		ok bool
+	}{
+		{Workload{Kind: deployment.Compact}, true}, {Workload{Kind: deployment.PutGet}, true},
+		{Workload{Kind: deployment.Durable, Clients: 1}, true}, {Workload{Kind: deployment.Mirror}, true},
+		{Workload{Kind: deployment.Naming}, true}, {Workload{Kind: deployment.LeaseRead}, true},
+		{Workload{Kind: deployment.Maint, Clients: 1, Ops: 3}, true},
+		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.Watch, Clients: 1, Ops: 3}, false},
+		{Workload{Kind: deployment.Cache, Clients: 1, Ops: 3}, false}, {Workload{Kind: deployment.LeaseExpiry}, false},
+		{Workload{Kind: deployment.Auth}, false}, {m, false},
+	} {
+		ws := []Workload{c.w, m}
+		if _, err := RandomDeployment("wfs", 3, addr, ws, testNodes(ws)); (err == nil) != c.ok {
+			t.Errorf("stm beside %v: %v", c.w.Kind, err)
+		}
+	}
+	for _, w := range []Workload{{Kind: deployment.STM, Clients: -1}, {Kind: deployment.STM, Clients: 1 << 31},
+		{Kind: deployment.STM, Ops: -1}, {Kind: deployment.STM + 1}, {Kind: deployment.STM - 1}} {
+		ws := []Workload{w}
+		if _, err := RandomDeployment("wfs", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if m.Kind.String() != "stm" {
+		t.Error("stm's name")
+	}
+}
+
 // TestWellFormedMaxMembers: a deployment of deployment.MaxMembers members passes WellFormed (their
 // peer ports chosen so that the member ids' 16 and 15 low bits are distinct and nonzero, condition 3:
 // an id hashes the peer URLs and the token, not the name),
@@ -735,6 +772,9 @@ func deployRoundOf(t *testing.T, round int, netns bool, crash string, sz Sizes, 
 		}
 		if err := healthNonVacuous(l); err != nil {
 			t.Errorf("round %d: %v", round, err)
+		}
+		if strings.HasPrefix(l, "stm: checked (puts 0,") {
+			t.Errorf("round %d: no transfer committed: %q", round, l)
 		}
 	}
 	os.RemoveAll(work)
