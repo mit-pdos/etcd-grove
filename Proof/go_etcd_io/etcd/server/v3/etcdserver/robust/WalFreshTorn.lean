@@ -21,6 +21,7 @@ Defs tier: definitions and lemmas only.
 -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshDiscard
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartBoot
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable
@@ -499,12 +500,10 @@ theorem walTornAU (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)
     iunfold walTWt
     iframe Hg Hp Hk
 
-/-- **`fileutil.IsDirWriteable(a.dir)` over a given update** (`bootstrapWalDirWriteable.wp_filesLent`'s proof, its
-update `walRowAt_auNc`'s replaced by any crash-aware update committing with a WAL there and giving `Pw`): `Pw`, the
-lock token and the half permission, and the area's share back. -/
-theorem walDirWritableAU
+/-- `walDirWritableAU` for any predicate of the error (p2-su-err). -/
+theorem walDirWritableAUErr (E : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)]
     (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specErr E (GF := GF) (hG := hG))
     [go.BasicIntoValInj] (a : WalA GF) (iw : Nat) (qp : Qp) (Pw : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -514,7 +513,7 @@ theorem walDirWritableAU
               Pw }>)) ∗
         walFilesH a ∗ walAreaHeld a qp }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #a.dir))
-    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ Pw ∗ walFilesH a ∗ walAreaHeld a qp }} := by
+    {{ (err : GoInterface), RET #err; errOrNil E err ∗ Pw ∗ walFilesH a ∗ walAreaHeld a qp }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, Hau, Hh, Harea⟩ HΦ
   iunfold walFilesH at Hh
@@ -548,6 +547,24 @@ theorem walDirWritableAU
   iunfold walAreaHeld
   iframe Hao Hpath Hres Hcp
   ipureintro; exact ⟨hia, hca, hfit⟩
+
+/-- **`fileutil.IsDirWriteable(a.dir)` over a given update** (`bootstrapWalDirWriteable.wp_filesLent`'s proof, its
+update `walRowAt_auNc`'s replaced by any crash-aware update committing with a WAL there and giving `Pw`): `Pw`, the
+lock token and the half permission, and the area's share back. -/
+theorem walDirWritableAU
+    (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+    [go.BasicIntoValInj] (a : WalA GF) (iw : Nat) (qp : Qp) (Pw : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+          AU <{ ∃∃ x : Option WalDur, WalFs.walDirIsI a.dir iw x }> @ WalFs.walAuMask, ∅
+            <{ WalFs.walDirIsI a.dir iw x, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ⌜x ≠ none⌝ ∗
+              Pw }>)) ∗
+        walFilesH a ∗ walAreaHeld a qp }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #a.dir))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ Pw ∗ walFilesH a ∗ walAreaHeld a qp }} :=
+  walDirWritableAUErr fmtErrorOk hW a iw qp Pw
 
 /-- **The ids, read off the store's content** at the torn probe (area D's files, of metadata `walMetaEnc id cid`, or
 the `(2, 0)` probe's op), the store closed again at the same value. -/
