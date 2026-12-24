@@ -1,0 +1,5 @@
+# The functions linked in `Proof/github_com/grpc_ecosystem/grpc_gateway/v2/runtime/Link.lean` (all
+# Lean-first: no Rocq counterpart; real start-up, 2026-12-24), read by `etc/gen-link.py --gateway`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace `gatewayrt`.
+NewPattern:
+MustPattern:

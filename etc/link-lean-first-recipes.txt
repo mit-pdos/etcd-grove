@@ -47,7 +47,7 @@ Cmp__ensureCompare:
 Cmp__Clone: cloneCompare
 mustInt64:
 mustInt64orLeaseID: mustInt64
-Version:
+v3_Version:
 ModRevision:
 v3_Compare: Cmp__Clone Cmp__ensureCompare mustInt64 mustInt64orLeaseID
 # client/v3/concurrency's Session.
@@ -61,7 +61,7 @@ fmt_Sscanf:
 deleteRevKey: ModRevision v3_Compare OpDelete context_TODO
 claimFirstKey: deleteRevKey
 # key.go: the keys.
-putNewKV: Version v3_Compare v3_WithLease OpPut context_TODO
+putNewKV: v3_Version v3_Compare v3_WithLease OpPut context_TODO
 newKV: putNewKV
 newKey: newKV
 newUniqueKV: putNewKV

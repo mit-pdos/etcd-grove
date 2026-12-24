@@ -1,0 +1,11 @@
+# (real start-up, 2026-12-24) its package variables, and `New` with `format`, which protoregistry's initializer calls
+# (`NotFound`). The methods that read `prefix` are names only.
+translate = ["!*", "Error", "New", "format", "prefixError", "wrapError"]
+imports = ["!*", "errors", "fmt"]
+
+[[skip]]
+names = ["prefix"]
+reason = """
+Left out of the model (trusted), temporarily: a function literal called once (errors.go:26), which picks one of two constant
+strings by `detrand.Bool()`, a hash of the running binary. `internal/detrand` has no translation. Only the methods
+`prefixError.Error` and `wrapError.Error` read it, and both are names only."""

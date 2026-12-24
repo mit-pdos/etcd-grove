@@ -1,0 +1,64 @@
+program: 134034 functions; func parameters: by caller
+root github.com/mit-pdos/etcd-grove/examples/k8s/dist.MainDeployment: reaches 32155 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*k8s.io/apimachinery/pkg/runtime.Scheme).AddKnownTypeWithName$1
+    note: reflect call in (k8s.io/apimachinery/third_party/forked/golang/reflect.Equalities).deepValueEqual
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root github.com/mit-pdos/etcd-grove/examples/k8s/dist.Orchestrator: reaches 32156 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*k8s.io/apimachinery/pkg/runtime.Scheme).AddKnownTypeWithName$1
+    note: reflect call in (k8s.io/apimachinery/third_party/forked/golang/reflect.Equalities).deepValueEqual
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+root github.com/mit-pdos/etcd-grove/examples/k8s/dist.NodeDeployment: reaches 32119 functions, 0 of them may load a variable
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*k8s.io/apimachinery/pkg/runtime.Scheme).AddKnownTypeWithName$1
+    note: reflect call in (k8s.io/apimachinery/third_party/forked/golang/reflect.Equalities).deepValueEqual
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: excepted: (net/http.serverHandler).ServeHTTP loads net/http.DefaultServeMux at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3430:13; 
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: reaches 39511 functions, 0 of them may load a variable
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTRFunc
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTTBFunc
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*k8s.io/apimachinery/pkg/runtime.Scheme).AddKnownTypeWithName$1
+    note: reflect call in (k8s.io/apimachinery/third_party/forked/golang/reflect.Equalities).deepValueEqual
+    note: reflect call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Seq2$1
+    note: reflect call in github.com/google/go-cmp/cmp.detectRaces
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in text/template.safeCall
+control net/http.ListenAndServe: reaches 36484 functions, 1 of them may load a variable
+    loads net/http.DefaultServeMux at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3430:13; 
+        net/http.ListenAndServe
+        > (*net/http.Server).ListenAndServe
+        > (*net/http.Server).Serve
+        > (*net/http.conn).serve
+        > (net/http.serverHandler).ServeHTTP
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*k8s.io/apimachinery/pkg/runtime.Scheme).AddKnownTypeWithName$1
+    note: reflect call in (k8s.io/apimachinery/third_party/forked/golang/reflect.Equalities).deepValueEqual
+    note: reflect call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Seq2$1
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in text/template.safeCall
+OK: no root reaches a load; every control does
+program: 134034 functions; func parameters: by caller
+root github.com/mit-pdos/etcd-grove/examples/k8s/dist.MainDeployment: reaches 32155 functions; net/http.Server.Handler: 0 set at once, 0 reported
+root github.com/mit-pdos/etcd-grove/examples/k8s/dist.Orchestrator: reaches 32156 functions; net/http.Server.Handler: 0 set at once, 0 reported
+root github.com/mit-pdos/etcd-grove/examples/k8s/dist.NodeDeployment: reaches 32119 functions; net/http.Server.Handler: 0 set at once, 0 reported
+root github.com/mit-pdos/etcd-grove/examples/etcd/dist/server.MainDeployment: reaches 39511 functions; net/http.Server.Handler: 1 set at once, 0 reported
+    ok: sets the field in net/http.Serve at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3037:16
+control net/http.ListenAndServe: reaches 36484 functions; net/http.Server.Handler: 1 set at once, 1 reported
+    ok: sets the field in net/http.ListenAndServe at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3835:19
+    REPORTED: sets the field to a value not shown non-nil (a parameter of net/http.ListenAndServe, which no reached function calls) in net/http.ListenAndServe at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3835:39
+OK: nothing reported for a root; something for every control
+exit: variable 0, field 0

@@ -99,7 +99,7 @@ def materialize(candidates=()):
 # The Go tests of the packages with a Go model: (name, config dir, where the Go module is ("models":
 # models/; "project:NAME": etc/goose.py's checkout of the project, in its workspace with models.lab),
 # the packages whose models the overlay splices in, the `go test` arguments, why tests are left out).
-# Every test runs with the translation's build tags (goose, netgo), unless its arguments give -tags.
+# Every test runs with the translation's build tags (goose, netgo, osusergo), unless its arguments give -tags.
 TESTS = [
     ("crc32", "Code", "models", ["hash/crc32"], ["hash/crc32"],
      "none left out; but TestArchCastagnoli SKIPs under the overlay (gomodel.Choose's Go body is "
@@ -110,7 +110,7 @@ TESTS = [
      "none left out (go/token's own tests do not call IsExported)"),
     # (without the tag goose: rpcdifftest's codec files of that tag need the net/rpc model)
     ("token-diff", os.path.join("Net", "Code"), "models", ["go/token"],
-     ["-tags", "netgo", "-run", "^TestIsExportedASCII$", "./internal/rpcdifftest"],
+     ["-tags", "netgo,osusergo", "-run", "^TestIsExportedASCII$", "./internal/rpcdifftest"],
      "IsExported's model against Go's results on every ASCII first byte (non-ASCII is the model's "
      "choice point, gomodel.Choose, whose Go body returns false)"),
     # (S5) os's and syscall's models over the Linux file extension's stubs (the stubs' Go bodies are
@@ -177,7 +177,7 @@ TESTS = [
      "ReadFromUDP, kills, porcupine; the client over TCP through the TCP model). Left out: "
      "TestUDPNetns (needs sudo: network namespaces, tc; its faults are the network's, not net's)"),
 ]
-TAGS = "goose,netgo"
+TAGS = "goose,netgo,osusergo"
 
 
 def _goose_bin(candidates, tmp):
@@ -212,7 +212,7 @@ def test(candidates=(), names=()):
             ov = os.path.join(tmp, name)
             print(f"gomodels: {name}: {why}", file=sys.stderr)
             r = subprocess.run([gbin, "model-overlay", "-configdir", os.path.join(ROOT, cfg),
-                                "-model-root", ROOT, "-dir", cwd, "-tags", "netgo", "-o", ov] + pkgs,
+                                "-model-root", ROOT, "-dir", cwd, "-tags", "netgo,osusergo", "-o", ov] + pkgs,
                                cwd=cwd, env=env)
             if r.returncode == 0:
                 # go vet does not find the overlay-added internal/gomodel (Perennial's

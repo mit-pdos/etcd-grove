@@ -1,0 +1,7 @@
+# (real start-up, 2026-12-24) in etcdmain's import closure (through otel's `sdk/resource`) for its package initializer
+# only (notes/real-startup-plan.md): its variables. The lookups of users and groups names only. The pure-Go variant
+# (tag `osusergo`, etc/goose.py's BUILD_TAGS), as CGO_ENABLED=0 selects.
+translate = ["!*", "colon", "cache", "userBuffer", "groupBuffer", "userImplemented", "groupImplemented",
+  "groupListImplemented"]
+imports = ["*"]
+translate_types = true

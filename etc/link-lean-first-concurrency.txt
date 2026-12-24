@@ -31,7 +31,7 @@ Cmp__Clone: cloneCompare
 mustInt64:
 mustInt64orLeaseID: mustInt64
 Value:
-Version:
+v3_Version:
 CreateRevision:
 ModRevision:
 LeaseValue:

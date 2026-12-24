@@ -37,6 +37,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --mvcc > Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Link.lean
        etc/gen-link.py --backend > Proof/go_etcd_io/etcd/server/v3/storage/backend/Link.lean
        etc/gen-link.py --adt > Proof/go_etcd_io/etcd/pkg/v3/adt/Link.lean
+       etc/gen-link.py --otel > Proof/go_opentelemetry_io/otel/Link.lean
        etc/gen-link.py --txn > Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/Link.lean
        etc/gen-link.py --apply > Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Link.lean
        etc/gen-link.py --v3rpc > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Link.lean
@@ -88,7 +89,11 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --kvraft-udp > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_udp/Link.lean
        etc/gen-link.py --kvsimple > KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/kvsimple/Link.lean
        etc/gen-link.py --mvccfull > Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/Link.lean
+       etc/gen-link.py --gateway > Proof/github_com/grpc_ecosystem/grpc_gateway/v2/runtime/Link.lean
+       etc/gen-link.py --pberrors > Proof/google_golang_org/protobuf/internal/errors/Link.lean
        etc/gen-link.py --k8s-authz > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/Link.lean
+       etc/gen-link.py --clientpkg > Proof/go_etcd_io/etcd/client/pkg/v3/Link.lean
+       etc/gen-link.py --embed > Proof/go_etcd_io/etcd/server/v3/embed/Link.lean
        etc/gen-link.py --bbolt > Proof/go_etcd_io/bbolt/Link.lean
        etc/gen-link.py --hraft > Hraft/Proof/github_com/hashicorp/raft/Link.lean
        etc/gen-link.py --hraft-snapstore > Hraft/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
@@ -173,6 +178,8 @@ under the read package's assumptions; as `--txn`, its results are in a namespace
 and the trust boundary they rest on (grpc's `ClientConn.Invoke`, an axiom), from
 etc/link-lean-first-client.txt, under clientv3's assumptions; as `--leasing`, its results are in
 a namespace of their own (`client`), a clientv3 function's with the prefix `v3.`.
+`--otel` links the functions otel's SDK and OTLP exporter call from their package initializers
+(etc/link-lean-first-otel.txt).
 `--fmt` and `--context` link etcd-grove's trust boundary of the standard library's `fmt`
 (`Errorf`, `Printf`) and `context` (the `Error()` of `Err()`'s error), from
 etc/link-lean-first-fmt.txt and etc/link-lean-first-context.txt, under those packages' own
@@ -391,6 +398,12 @@ LEAN_FIRST = {
                "go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions",
                "The linearizable read loop's proofs (etcd's `server/v3/etcdserver/read`) and the "
                "functions they call", [""]),
+    # the functions of otel's packages that package initializers call (real start-up's initializers,
+    # 2026-12-24), under the assumptions of the OTLP exporter, which imports them all
+    "--otel": ("link-lean-first-otel.txt", "",
+               "go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.Assumptions",
+               "The functions of otel's SDK and OTLP trace exporter that their package initializers "
+               "call", [""]),
     # etcd-grove's trust boundary of `fmt` and `context`, shared by unrelated Links (`@`)
     "--fmt": ("link-lean-first-fmt.txt", "", "_root_.Perennial.fmt.Assumptions",
               "etcd-grove's trust boundary of `fmt` (axioms)", [""]),
@@ -692,6 +705,17 @@ LEAN_FIRST = {
                      "go_etcd_io.etcd.server.v3.etcdserver.api.membership go_etcd_io.etcd.client.pkg.v3.types",
                      "github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions",
                      "etcd_safe's deployment check (`examples/etcd/dist/deployment`)", [""]),
+    # (real start-up, 2026-12-24) the URL lists and maps of etcd's configuration, the TLS versions
+    "--clientpkg": ("link-lean-first-clientpkg.txt",
+                    "go_etcd_io.etcd.client.pkg.v3.types go_etcd_io.etcd.client.pkg.v3.tlsutil",
+                    "go_etcd_io.etcd.client.pkg.v3.types.Assumptions",
+                    "The proofs of `client/pkg/v3/types` and `client/pkg/v3/tlsutil` as etcd's configuration uses "
+                    "them", [""]),
+    # (real start-up, 2026-12-24) the configuration of etcd's own main
+    "--embed": ("link-lean-first-embed.txt",
+                "go_etcd_io.etcd.server.v3.embed",
+                "go_etcd_io.etcd.server.v3.embed.Assumptions",
+                "The methods of `embed.Config` that only compute (`server/v3/embed`)", [""]),
 }
 # The GooseLang extensions a mode's specs assume (their binders, after the semantics variables): the
 # Linux file extension's specs are over any semantics of it with `FsSemOk`
@@ -700,7 +724,8 @@ EXTS = {"--bboltfs": "[ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]"}
 # The package assumptions a mode's sections take beside its own package's (after `package_sem`): those
 # of packages its proofs call into that its package's `Assumptions` does not import (`types`'s and
 # `strings`'s come from the deployment's)
-PKG_ASMS = {"--deployment": "[go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] "
+PKG_ASMS = {"--clientpkg": "[go_etcd_io.etcd.client.pkg.v3.tlsutil.Assumptions]",
+            "--deployment": "[go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] "
                             "[_root_.Perennial.sort.Assumptions] [_root_.Perennial.crypto.sha1.Assumptions] "
                             "[encoding.binary.Assumptions]"}
 # The namespaces a mode's links open before those binders (the file extension's names are in `Fs`).
@@ -725,7 +750,8 @@ NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "co
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
               "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
-              "--apimodel": "apimodel", "--bboltfs": "osfs_bboltfs", "--deployment": "etcd_dist"}
+              "--apimodel": "apimodel", "--bboltfs": "osfs_bboltfs", "--deployment": "etcd_dist",
+              "--clientpkg": "clientpkg", "--embed": "embed_config"}
 # The Links a mode imports for the callees' results they already define (see "Reuse" above), by
 # their module below `Proof/`, beside those of its `@` callees.
 REUSES = {"--server": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link"],
@@ -739,6 +765,10 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--backend": ["Proof.os.RemoveAllFileS"],
                  # (etcd-dist D2) Perennial's results the member ids' proofs take (`=` callees), net/http's
                  # `URL.String` boundary, `fmt.Errorf` of basic arguments
+                 "--clientpkg": ["Perennial.Proof.strings.Link", "Proof.net.http.Axioms",
+                                 "Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked",
+                                 "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
+                 "--embed": ["Proof.net.http.Axioms", "Proof.net.url.Results", "Net.Proof.net.SplitHostPortLinked"],
                  "--deployment": ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link",
                                   "Perennial.Proof.crypto.sha1.Link", "Proof.net.http.Axioms",
                                   "Proof.fmt.ErrorfStrs", "Proof.io.fs.FileMode__String"],
@@ -1082,6 +1112,7 @@ LEAN_FIRST["--k8s-authz"] = ("link-lean-first-k8s-authz.txt",
                              "`pkg/authorization/{authorizer,union}`) and its driver's (`examples/k8s/authz`)",
                              [""])
 NAMESPACED["--k8s-authz"] = "k8s_authz"
+EXTRA_IMPORTS["--otel"] = ["GeneratedProof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc"]
 EXTRA_IMPORTS["--k8s-authz"] = ["Perennial.Proof.errors.Link", "Perennial.Proof.context.Link",
                                 "Perennial.Proof.strings.Link", "Perennial.Proof.fmt.Link",
                                 "Perennial.Proof.slices.Link"]
@@ -1118,6 +1149,17 @@ NAMESPACED["--cmux"] = "cmux_links"
 EXTS["--cmux"] = "[HasExt Net.netExt]"
 PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
 EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Spec.bytes.Buffer__Cap"]
+# (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
+# initializers build
+LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",
+                           "github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions",
+                           "The grpc gateway's pattern compiler's proofs (`runtime`)", [""])
+NAMESPACED["--gateway"] = "gatewayrt"
+# (real start-up, 2026-12-24) what the initializer of protobuf's `reflect/protoregistry` calls
+LEAN_FIRST["--pberrors"] = ("link-lean-first-pberrors.txt", "google_golang_org.protobuf.internal.errors",
+                            "google_golang_org.protobuf.internal.errors.Assumptions",
+                            "The proofs of protobuf's `internal/errors` (`New` and `format`)", [""])
+NAMESPACED["--pberrors"] = "pberrors_links"
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")
@@ -1246,6 +1288,10 @@ for mroot in (mode[4] if cache else [""]):
                                                  (pkg, stem, mroot + "." if mroot else "")):
                         q2 = opkg[-2] + "_" + opkg[-1] + "_" + ostem
                         where[q2], prefix[q2] = ".".join(opkg + [ostem]), oprefix
+                        # (otel's two `internal/x`, 2026-12-24) and `<last three components>_<fn>`, for
+                        # packages that share two
+                        q3 = "_".join(opkg[-3:]) + "_" + ostem
+                        where[q3], prefix[q3] = where[q2], oprefix
                     ambiguous.add(qual)
                     ambiguous.add(stem)
                     continue

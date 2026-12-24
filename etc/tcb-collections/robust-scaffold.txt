@@ -26,8 +26,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom AlarmMember.String.implOk 15783529964891505652
-axiom EtcdServer.monitorClusterVersions.implOk 5116591426273509504
-axiom EtcdServer.monitorStorageVersion.implOk 8009860648965044912
+axiom EtcdServer.monitorClusterVersions.implOk 6337268026997700240
+axiom EtcdServer.monitorStorageVersion.implOk 474350377116055540
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -176,7 +176,7 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 4124667897807829865
 axiom snap.Snapshotter.SaveDBFrom.implOk 1849912207444266159
-axiom storage.NewBackendQuota.wp_proof 11000365787169227698
+axiom storage.NewBackendQuota.wp_proof 11561677301911437554
 axiom streamKeyFromCtx.implOk 1132776832556162526
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086

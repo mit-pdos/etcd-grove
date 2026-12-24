@@ -43,6 +43,15 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `ExternalOp "os" "EnvAt"` (stuck without such an extension, as `envGet`), `os.Environ` translated, `env_test.go` extended,
   witness `goose/testdata/examples/envagree`. As for `envGet`, its specs stay here, where the extension is.
 - **Status.** One commit off Perennial `cef3bd01c`, kept as a patch, unpushed (coordinator-E: its own PR).
+### `os.Environ` and `os.Getenv` do not agree in the model (2026-12-24, etcd's real start-up path)
+
+- **Gap.** `syscall.Environ` returns `envs`, which `runtime_envs`'s model fills with arbitrary strings; `Getenv` reads the OS extension's environment
+  (`envGet`). A program that finds no `K=...` in `os.Environ()` learns nothing about `os.Getenv("K")`, where Go reads both from one list.
+- **Needed by.** etcd's `flags.SetFlagsFromEnv` (`pkg/v3/flags`), and the check of `ETCD_*` variables before `etcdmain.Main`.
+- **Workaround here.** None yet; a program can test each name with `os.Getenv`.
+- **Proposed change.** `Environ` modelled in Go over a primitive `envAt(i)` (`ExternalOp "os" "EnvAt"`), as `Getenv` is over `envGet`; the extension keeps the
+  environment as a list, with `Getenv`'s value defined from it by `copyenv`'s rule. `runtime_envs` stays arbitrary. Text:
+  `notes/real-startup-plan.md`, section 11. Status: not proposed yet.
 
 ### `fmt`'s model does not format maps (2026-12-23, the audit of axioms about translated bodies, F12)
 

@@ -1,0 +1,42 @@
+program: 53093 functions; func parameters: by caller
+go.etcd.io/etcd/server/v3/etcdmain.Main: excepted: (net/http.serverHandler).ServeHTTP loads net/http.DefaultServeMux at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3430:13; 
+root go.etcd.io/etcd/server/v3/etcdmain.Main: reaches 24752 functions, 0 of them may load a variable
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTRFunc
+    note: reflect call in (*github.com/google/go-cmp/cmp.state).callTTBFunc
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Seq2$1
+    note: reflect call in github.com/google/go-cmp/cmp.detectRaces
+    note: reflect call in github.com/grpc-ecosystem/grpc-gateway/v2/runtime.decodeNonProtoField
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in text/template.safeCall
+control net/http.ListenAndServe: reaches 21225 functions, 1 of them may load a variable
+    loads net/http.DefaultServeMux at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3430:13; 
+        net/http.ListenAndServe
+        > (*net/http.Server).ListenAndServe
+        > (*net/http.Server).Serve
+        > (*net/http.conn).serve
+        > (net/http.serverHandler).ServeHTTP
+    note: reflect call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Seq2$1
+    note: reflect call in github.com/grpc-ecosystem/grpc-gateway/v2/runtime.decodeNonProtoField
+    note: reflect call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in text/template.safeCall
+OK: no root reaches a load; every control does
+program: 53107 functions; func parameters: by caller
+root go.etcd.io/etcd/server/v3/etcdmain.Main: reaches 24752 functions; net/http.Server.Handler: 5 set at once, 0 reported
+    ok: sets the field in (*go.etcd.io/etcd/server/v3/embed.Etcd).servePeers at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/embed/etcd.go:599:22
+    ok: sets the field in (*go.etcd.io/etcd/server/v3/embed.serveCtx).serve at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/embed/serve.go:176:22
+    ok: sets the field in (*go.etcd.io/etcd/server/v3/embed.serveCtx).serve at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/embed/serve.go:264:22
+    ok: sets the field in go.etcd.io/etcd/server/v3/etcdmain.mustHTTPServer at github.com/upamanyus/etcd/server/v3@v3.0.0-20261224063415-4fdcfabf5d6e/etcdmain/grpc_proxy.go:575:25
+    ok: sets the field in net/http.Serve at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3037:16
+control net/http.ListenAndServe: reaches 21225 functions; net/http.Server.Handler: 1 set at once, 1 reported
+    ok: sets the field in net/http.ListenAndServe at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3835:19
+    REPORTED: sets the field to a value not shown non-nil (a parameter of net/http.ListenAndServe, which no reached function calls) in net/http.ListenAndServe at golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/net/http/server.go:3835:39
+OK: nothing reported for a root; something for every control
+exit: variable 0, field 0
