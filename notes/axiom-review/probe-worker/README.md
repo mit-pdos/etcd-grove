@@ -60,3 +60,19 @@ registration leaves the existing target in place. Removal in between can
 produce a lookup miss or a different target. Once selected, the monitor
 keeps the selected status's own measurement mutex and stop-channel
 observation, without owning the right to close the channel.
+
+## Finding the first call
+
+Run `python3 notes/axiom-review/probe-worker/first_json.py` from the repository
+root. The check uses the translated initializer's execution order and skips
+each earlier import only if its transitive imports exclude `encoding.json`.
+For a fresh package table, the distributed etcd server reaches JSON through
+`etcdstart → v3rpc → membership`. The single-process etcd and Kubernetes
+programs take this same path through `restartN` and `cluster3`, respectively.
+The distributed Kubernetes proof runs the etcd server as a separate process.
+
+The check identifies where to apply `boot_direct`. A Lean proof still needs
+to track the uninitialized packages through the preceding imports, preserve
+the Prometheus registration resources, and return `codecDirect` to the
+server. Changing every JSON package fact would also affect processes that
+need the writable half for registration.
