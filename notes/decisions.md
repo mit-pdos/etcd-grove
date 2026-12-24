@@ -46034,3 +46034,21 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 **Landed with package E** (`d4-s102-bland/2026-12-22`, the packages of #102 item 6 that need no change of etcd). Both changed the
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
+
+## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
+
+**The adapter's state** (`client.kmInv`) now also holds `KMStateOk σ`: the state is `kvStateOf` of its log and leases, and
+no lease has id `0`. Every operation keeps it and a deployment starts with it (`bootSt_kmOk`). Without it a proof about
+the changes said nothing about which records exist, and a revocation deletes records. `km_write_au_ok` and
+`kv_txn_commit_km_mode_ok` give it to the caller's obligation on `γ.W`; the earlier laws are corollaries.
+
+**Data keys carry no lease** (E) is a property of the changes, `LeasedUnder P` (`LogShape.lean`, any set `P` of keys),
+kept by every operation that names a lease only on keys of `P`; then revoking a lease leaves the other keys' records as
+they are (`revoke_other`). For leasing it is `leasingLog pfx` (`leasing/InvLeaseRecords.lean`). It is false if a user of
+the leasing KV puts a data key with a lease, which etcd accepts: a condition on the user's writes, not a fact.
+
+**The watch** (F): `isLeasingClient` took `isEtcdRangeWatcher w []`, which the real client does not meet: a watch of `""` is
+served as `"\x00"`, one from revision `0` starts at a revision the caller does not know. `client.isCursorWatcher` asks a
+non-empty key and `rev ≥ 1`, and promises what `waitRescind` and `monitorLease` use: each response carries the position
+before and after it, and its events are changes of etcd's state. The old contract implies it (`isCursorWatcher_of_range`),
+the client of `clientv3.New` meets it (`cursorWatcher_of_new`), and the recipes' `isQueueWatcher` follows from it.
