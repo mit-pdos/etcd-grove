@@ -1,0 +1,4 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) Names and types only: no variable, no `init`.
+translate = ["!*"]
+imports = ["!*", "go.opentelemetry.io/otel/attribute"]
+translate_types = true

@@ -1,0 +1,21 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The variables with their initializers.
+translate = ["!*", "ErrPartialResource", "_", "containerID", "defaultOSStat", "osStat", "defaultOSOpen", "osOpen", "errMissingValue",
+  "defaultHostIDProvider", "hostID", "platformHostIDReader", "defaultOSDescriptionProvider", "osDescription",
+  "defaultPidProvider", "defaultExecutablePathProvider", "defaultCommandArgsProvider", "defaultRuntime*Provider",
+  "pid", "executablePath", "commandArgs",
+  "runtimeName", "runtimeVersion", "runtimeOS", "runtimeArch", "defaultResource", "defaultResourceOnce", "ErrSchemaURLConflict"]
+imports = ["!*", "context", "errors", "fmt", "go.opentelemetry.io/otel/attribute", "go.opentelemetry.io/otel/sdk",
+  "go.opentelemetry.io/otel/sdk/internal/attrnorm", "go.opentelemetry.io/otel/sdk/internal/x", "io", "net/url", "os",
+  "path/filepath", "regexp", "runtime", "strings", "sync"]
+translate_types = true
+
+[[skip]]
+names = ["cgroupContainerIDRe"]
+reason = """
+Left out of the model (trusted): `regexp.MustCompile` of a constant (`container.go:21`), over `regexp/syntax`, not translated."""
+
+[[skip]]
+names = ["defaultUnameProvider", "currentUnameProvider", "defaultOwnerProvider", "owner"]
+reason = """
+Left out of the model (trusted): function values of packages not translated, `unix.Uname` (`os_unix.go:17,19`, golang.org/x/sys/unix) and
+`user.Current` (`process.go:32,48`, os/user): each evaluates a function's name, cannot panic and has no effect beyond its variable."""

@@ -799,7 +799,7 @@ PROJECTS = [
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
-                    "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "crypto/x509=", "gopkg.in=",
+                    "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "github.com/cenkalti=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
                     "models.lab=Net",
@@ -1220,11 +1220,33 @@ PROJECTS = [
             "go.opentelemetry.io/otel/sdk/trace",
             "crypto/x509", "crypto/x509/pkix", "gopkg.in/natefinch/lumberjack.v2",
             "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors",
+            # (real start-up's initializers, 2026-12-24) what embed's tracing imports: names only but for
+            # the package initializers and what they call
+            "go.opentelemetry.io/otel/sdk",
+            "go.opentelemetry.io/otel/sdk/instrumentation",
+            "go.opentelemetry.io/otel/sdk/internal/attrnorm",
+            "go.opentelemetry.io/otel/sdk/internal/x",
+            "go.opentelemetry.io/otel/sdk/resource",
+            "go.opentelemetry.io/otel/sdk/trace/internal/env",
+            "go.opentelemetry.io/otel/sdk/trace/internal/observ",
+            "go.opentelemetry.io/otel/semconv/v1.40.0",
+            "go.opentelemetry.io/otel/semconv/v1.43.0/otelconv",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/internal/tracetransform",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/counter",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/envconfig",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/observ",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/otlpconfig",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/retry",
+            "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/x",
+            "github.com/cenkalti/backoff/v5",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
                # (real start-up, 2026-12-24)
                os.path.join("github_com", "soheilhy"), os.path.join("github_com", "coreos"),
-               os.path.join("github_com", "tmc"), os.path.join("github_com", "spf13", "cobra"),
+               os.path.join("github_com", "tmc"), os.path.join("github_com", "cenkalti"), os.path.join("github_com", "spf13", "cobra"),
                os.path.join("crypto", "x509"), "gopkg_in",
                os.path.join("github_com", "prometheus"),
                os.path.join("github_com", "Masterminds"),

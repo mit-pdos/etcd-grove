@@ -518,6 +518,100 @@ noncomputable def NewInt64HistogramConfig [GooseExts] [GoGlobalContext] : GoStri
 noncomputable def NewInt64GaugeConfig [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.opentelemetry.io/otel/metric.NewInt64GaugeConfig"
 
+/-- WithInstrumentationVersion sets the instrumentation version.
+
+    go: config.go:69:6 -/
+noncomputable def WithInstrumentationVersion.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "version"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MeterOption.ty))) (App (Val (GoInstruction (GoZeroVal MeterOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "version" (App (Val (GoInstruction (GoAlloc go.string))) (Var "version"))
+  (Let "$r0" (App (Val (GoInstruction (Convert meterOptionFunc.ty MeterOption.ty))) (Lam "config"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MeterConfig.ty))) (App (Val (GoInstruction (GoZeroVal MeterConfig.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "config" (App (Val (GoInstruction (GoAlloc MeterConfig.ty))) (Var "config"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "version"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad MeterConfig.ty))) (Var "config"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MeterConfig.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef MeterConfig.ty go!"instrumentationVersion"))) (Var "config")) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad MeterConfig.ty))) (Var "$res0"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MeterOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad MeterOption.ty))) (Var "$res0")))))
+
+/-- WithSchemaURL sets the schema URL.
+
+    go: config.go:113:6 -/
+noncomputable def WithSchemaURL.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "schemaURL"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MeterOption.ty))) (App (Val (GoInstruction (GoZeroVal MeterOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "schemaURL" (App (Val (GoInstruction (GoAlloc go.string))) (Var "schemaURL"))
+  (Let "$r0" (App (Val (GoInstruction (Convert meterOptionFunc.ty MeterOption.ty))) (Lam "config"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MeterConfig.ty))) (App (Val (GoInstruction (GoZeroVal MeterConfig.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "config" (App (Val (GoInstruction (GoAlloc MeterConfig.ty))) (Var "config"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "schemaURL"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad MeterConfig.ty))) (Var "config"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MeterConfig.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef MeterConfig.ty go!"schemaURL"))) (Var "config")) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad MeterConfig.ty))) (Var "$res0"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MeterOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad MeterOption.ty))) (Var "$res0")))))
+
+/-- WithDescription sets the instrument description.
+
+    go: instrument.go:118:6 -/
+noncomputable def WithDescription.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "desc"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc InstrumentOption.ty))) (App (Val (GoInstruction (GoZeroVal InstrumentOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "desc" (App (Val (GoInstruction (GoAlloc go.string))) (Var "desc"))
+  (Let "$r0" (App (Val (GoInstruction (Convert descOpt.ty InstrumentOption.ty))) (App (Val (GoInstruction (GoLoad go.string))) (Var "desc")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore InstrumentOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad InstrumentOption.ty))) (Var "$res0")))))
+
+/-- WithUnit sets the instrument unit.
+
+    The unit u should be defined using the appropriate [UCUM](https://ucum.org) case-sensitive code.
+
+    go: instrument.go:199:6 -/
+noncomputable def WithUnit.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "u"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc InstrumentOption.ty))) (App (Val (GoInstruction (GoZeroVal InstrumentOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "u" (App (Val (GoInstruction (GoAlloc go.string))) (Var "u"))
+  (Let "$r0" (App (Val (GoInstruction (Convert unitOpt.ty InstrumentOption.ty))) (App (Val (GoInstruction (GoLoad go.string))) (Var "u")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore InstrumentOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad InstrumentOption.ty))) (Var "$res0")))))
+
 noncomputable instance info' : PkgInfo pkg_id.go_opentelemetry_io.otel.metric where
   pkgImportedPkgs := [pkg_id.go_opentelemetry_io.otel.metric.embedded]
 
@@ -2204,6 +2298,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Int64Gauge_instance : Int64Gauge.TypeAssumptions
   Int64GaugeConfig_instance : Int64GaugeConfig.TypeAssumptions
   Int64GaugeOption_instance : Int64GaugeOption.TypeAssumptions
+  WithInstrumentationVersion_unfold : FuncUnfold WithInstrumentationVersion [] WithInstrumentationVersion.impl
+  WithSchemaURL_unfold : FuncUnfold WithSchemaURL [] WithSchemaURL.impl
+  WithDescription_unfold : FuncUnfold WithDescription [] WithDescription.impl
+  WithUnit_unfold : FuncUnfold WithUnit [] WithUnit.impl
   import_embedded_Assumption : _root_.Perennial.go_opentelemetry_io.otel.metric.embedded.Assumptions
 
 attribute [instance] Assumptions.Float64Observable_instance
@@ -2281,6 +2379,10 @@ attribute [instance] Assumptions.Float64Observable_instance
   Assumptions.Int64Gauge_instance
   Assumptions.Int64GaugeConfig_instance
   Assumptions.Int64GaugeOption_instance
+  Assumptions.WithInstrumentationVersion_unfold
+  Assumptions.WithSchemaURL_unfold
+  Assumptions.WithDescription_unfold
+  Assumptions.WithUnit_unfold
   Assumptions.import_embedded_Assumption
 
 end go_opentelemetry_io.otel.metric

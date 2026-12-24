@@ -1,0 +1,6 @@
+# (real start-up's initializers, 2026-12-24, notes/real-startup-plan.md section 10) The variables with their initializers.
+translate = ["!*", "_", "errAlreadyStopped", "errShutdown"]
+imports = ["!*", "context", "errors", "fmt", "go.opentelemetry.io/otel/exporters/otlp/*", "google.golang.org/grpc",
+  "google.golang.org/grpc/codes", "google.golang.org/grpc/credentials", "google.golang.org/grpc/metadata", "google.golang.org/grpc/status",
+  "google.golang.org/protobuf/proto", "sync", "time"]
+translate_types = true

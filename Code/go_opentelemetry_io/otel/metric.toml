@@ -1,7 +1,9 @@
 # Types only (grpc-otelopt, 2026-12-04, #81): `MeterProvider`, the type of otelgrpc's `config`'s
 # `MeterProvider` field, so that `config` translates (`otelSrvOptOk`, the option premise of
 # `otelgrpc.NewServerHandler`).
-translate = ["!*"]
+# (real start-up's initializers, 2026-12-24) the option constructors that the initializers of
+# `semconv/v1.43.0/otelconv` and `sdk/trace/internal/observ` call, with their bodies
+translate = ["!*", "WithDescription", "WithUnit", "WithInstrumentationVersion", "WithSchemaURL"]
 imports = ["!*", "go.opentelemetry.io/otel/metric/embedded"]
 
 # translate the definitions of all type declarations goose supports
