@@ -1152,7 +1152,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       unfold locksShare
       iexists c.view, (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))), γs
       isplitr
-      · ipureintro; exact ⟨rfl, hlm.trans hlmr, hinj.1, hch⟩
+      · ipureintro; exact ⟨rfl, hlm.trans hlmr, hinj.1, hch, bootSt_kmOk c.γk hlog (distPs d) _ hbl⟩
       iframe Hmem Hstep
       iExactEq Hhalf; rfl
     · iapply BigSepL.bigSepL_nil.2; iempintro
