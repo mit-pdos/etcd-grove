@@ -249,10 +249,8 @@ generation slot and next process's starting resources are unchanged.
 The result is conditional. `member_boot.py` adds the three probe contracts
 for each local execution and gives the implementation of the NewServer
 law the extra read-only evidence. The ordinary and lent start proofs use
-those contracts. The law still needs concrete proofs for first boot and
-restart. In particular, the guarded implementations in
-`FreshLawGuardedLinked.lean` and `RestartLawGuardedLinked.lean` need to
-pass the observation to the corresponding constructors alongside `Hnet`.
+those contracts. The next check exercises the concrete constructors and
+their callers separately.
 
 For the comparison on `244a2f5791a`, import
 `Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA`
@@ -267,5 +265,47 @@ The printed set falls from 92 to 91. Only
 assumption `probing.NewHandler.implOk` remains. The count excludes the
 method premises and the disk interface laws. This check stops at one
 member. Production integration still requires the reviewed contracts,
-the concrete laws, the generated initialization and link changes, and
+integration of the concrete laws, the generated initialization and link changes, and
 the cluster theorem checks.
+
+## Checking guarded first boot and restart
+
+After `check_member.sh`, use a second built checkout of `244a2f5791a`.
+In that checkout build the original guarded proof if needed.
+
+```bash
+lake build +Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshLawGuardedLinked
+```
+
+From the review checkout run
+
+```bash
+bash notes/axiom-review/probe-worker/check_guarded.sh /path/to/built-base
+```
+
+The script checks the base tree and writes scratch modules under
+`.lake/GuardReview/` in the review checkout. The two checkouts are needed
+because the guarded constructors indirectly import the production server
+link, which still uses the old unconditional registration proof.
+
+* On the base, `GuardInterface` copies the review's registry predicate,
+  its persistence proof and the new Start specification. `GuardFresh`
+  and `GuardRestart` replay the full constructor proofs. Both accept
+  `#Hcodec` next to `#Hnet` and use it at the call to `Transport.Start`.
+* `GuardLaws` passes that evidence through the guarded first-start and
+  image laws. `Stage1.guardNewServer` combines them at the live deployment's
+  inputs with Raft enabled. It takes Start and AddPeer for each process
+  as explicit hypotheses. The base's other callees are unchanged.
+* On the review tree, `GuardReview` checks by reflexivity that the copied
+  Start specification agrees with the updated specification. It proves
+  the two method contracts for each process from `ProbeLink` given the
+  same literal GET, RoundTrip and time parser hypotheses as the member
+  crash proof.
+
+The baseline `GuardBefore` combines the original two laws at the same
+inputs. Its 50 printed axiom names compare with 43 for the guarded laws
+and 26 for the transport proof. Their union has 49 names. Only
+`rafthttp.addPeerToProber.implOk` drops out. The union is a diagnostic
+across two builds. Hypotheses do not appear in the counts. A single Lean
+build still needs to connect the updated transport predicates, guarded
+laws and member theorem before the full cluster check.
