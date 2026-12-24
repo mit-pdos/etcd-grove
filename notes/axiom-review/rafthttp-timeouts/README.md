@@ -26,4 +26,4 @@ values reach `fmt` from which caller, so every function that formats anything ma
 formatting one of `main`'s flag values. By reading, none has one; that is not a mechanical result.
 
 **Not seen by the tool:** loads and calls through reflection, `unsafe`, assembly and `linkname`. The reached functions that make calls by
-reflection are listed in the outputs (four, all protobuf's).
+reflection are listed in the outputs, under each function; what those calls run is not followed.
