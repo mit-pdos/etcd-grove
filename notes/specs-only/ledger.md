@@ -67298,9 +67298,9 @@ identifies a complete stream, or cover restart or crashes during restore.
   `go.identByName S.objTy = true`, which narrows `store.GetList` and the list path's internal specs; `ObjSpec`, `store.Watch`
   and `New` are unchanged. The driver proves the premises for its `Obj`.
 - **Decision.** coordinator-E approved `Set`'s text (#91, 7980768145) and `Zero`'s with `SetZeroValue`'s premise (#91,
-  7981630580), before the Perennial move; the trust rows at this pin are to be recounted.
-  Open: `store.GetList`'s contract asks one more fact of the objects' type (it is in neither etcd3 `Results` file); the
-  ruling is with the coordinator.
+  7981630580), before the Perennial move; `store.GetList`'s extra fact of the objects' type (#91, 8003652761); and the six
+  trust rows, which all claim less (#91, 8005270462; landing without a further review, 8024062586). Recounted 2026-12-24 at
+  Perennial `1d74e75ce`: the same six fingerprints, nothing new or gone. No top-level statement reaches a changed definition.
 ### 2026-12-23, #102 item 2, comparison after the full restore
 
 RestoreDownloadedLinked uses the receiver's savedAt file and the
