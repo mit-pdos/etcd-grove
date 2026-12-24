@@ -38,6 +38,38 @@ contracts. Its printed axiom set matches that of the registration proof.
 * `timeSpec` covers UnmarshalText on a temporary zero time with a fresh
   byte copy. The generated decoder installs it only on success.
 
+## Checking the server links
+
+`server_link.py` prints a scratch Lean module using the generated server
+`Link.lean` and the hand-written `StartLentLinked.lean`. It replaces the
+registration call with `addPeerToProber.direct` and passes its three
+contracts as arguments along the affected call paths. It checks both
+`applyConfChange` and `applySnapshot`, including the crash snapshot path.
+Both source files and the production link generator remain untouched.
+
+```
+p=notes/axiom-review/probe-worker
+python3 "$p/server_link.py" > .lake/ProbeLink.lean
+lake build $(sed -n 's/^public import /+/p' .lake/ProbeLink.lean)
+lake env lean .lake/ProbeLink.lean > .lake/ProbeLink.out
+python3 "$p/server_link.py" --baseline > .lake/ProbeBefore.lean
+```
+
+Run the last generated file with `lake env lean` in a built checkout of
+the review base `244a2f5791a`. Each of the 18 queries prints the original
+axioms for the corresponding result. Compare the names as sets because
+their order can differ.
+
+* All 18 lose `rafthttp.addPeerToProber.implOk`. Only the registration
+  proof gains `http.RespCloseAny_implOk`, already used by its callers.
+* Each of `EtcdServer.wp_Start`, `wp_StartPool` and `wp_StartL` goes from
+  37 to 36 printed axioms. Each theorem also takes the three explicit
+  probe contracts. `#print axioms` excludes theorem parameters.
+
+This comparison covers names on the review base. Production integration
+still needs the reviewed contracts, member startup wiring and a fresh
+trust comparison on the landing base, including changed statements.
+
 ## The two HTTP premises
 
 `ofHTTP` specializes the conditional proof to the concrete method bodies.

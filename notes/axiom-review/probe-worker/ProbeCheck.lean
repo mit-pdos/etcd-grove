@@ -292,7 +292,7 @@ theorem fetchOfRead (rd : GoInterfaceOk) :
 #print axioms fetchOfRead
 #print axioms encoding.json.Decoder.fetch_conn.wp_proof
 
-open Iris.ProofMode encoding.json
+open Iris.ProofMode _root_.Perennial.encoding.json
 
 /-- An invalid prefix may consume more of the HTTP body. Even a
 transport failure during that search results in a printable JSON error. -/
