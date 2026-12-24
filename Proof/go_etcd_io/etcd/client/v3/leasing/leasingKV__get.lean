@@ -326,6 +326,8 @@ theorem leasingKV.get.wp_proof
         · ipureintro; rfl
         unfold getAcquired
         iexists { e0 with li := li, waitc := ch }
+        rw [show entryFacts (GF := GF) pfx o.key { e0 with li := li, waitc := ch } =
+          entryFacts pfx o.key e0 from rfl]
         have he : e0.rev = r := Hrev
         rw [he]
         iframe

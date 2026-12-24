@@ -126,7 +126,7 @@ theorem toksDeleting_snoc {γ : LeasingNames} {K : GoString → Bool} {b e : GoS
   by_cases hkk : k = k0
   · subst hkk
     rw [tokSet_same]
-    refine ⟨fun h => by rw [hin] at h; cases h, fun _ => ?_⟩
+    refine ⟨fun h => absurd (hin.symm.trans h) (by decide), fun _ => ?_⟩
     rcases hv with hv | ⟨w, hw, hv⟩
     · exact Or.inl hv
     · rcases h2 hin with h2 | ⟨w0, h0, h2 | ⟨h2, -⟩⟩

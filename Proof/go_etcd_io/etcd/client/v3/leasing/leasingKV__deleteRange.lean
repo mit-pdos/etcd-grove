@@ -81,8 +81,6 @@ theorem leasingKV.deleteRange.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    iexists F
-    iframe Ht
     ileft; ipureintro; exact ⟨Hcerr2, rfl, rfl⟩
   | nil =>
   (try wp_auto)
@@ -112,7 +110,8 @@ theorem leasingKV.deleteRange.wp_proof
   wp_apply hCA $$ [$Hwsl $Hwcs] as -
   (try wp_auto)
   icases Hres with (⟨%Hdr, %HF⟩ | ⟨%Heq, Hdc⟩)
-  · subst Hdr HF
+  · subst Hdr
+    rw [HF]
     rcases err2 with e2 | _
     · (try wp_auto)
       wp_for_post

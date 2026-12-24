@@ -145,15 +145,6 @@ theorem toksWrote_put {γ : LeasingNames} {pfx : GoString} {K : GoString → Boo
     · rw [List.mem_singleton.1 ho', opTouches_put ht]; exact fun h => hkk h.symm
     · rw [List.mem_singleton.1 ho'] at hn; exact absurd hn.2.2.symm hkk
 
-/-- After an error the tokens are as they were, or the key's is `none`. -/
-theorem toksKept_set {γ : LeasingNames} {K : GoString → Bool} {F : GoString → Option LeaseVal}
-    {k0 : GoString} {v : Option LeaseVal} (hv : v = F k0 ∨ v = none) :
-    ToksKept γ K F (tokSet F k0 v) := by
-  intro k _ _
-  by_cases h : k = k0
-  · subst h; rw [tokSet_same]; exact hv
-  · left; exact tokSet_ne F h v
-
 /-- **A committed put's response** (owned): the header, `Succeeded`, the put's response with its
 `Header` field owned. -/
 theorem opCommitted_put (lo : w64) (top : TxnOp) (G : List EtcdKv → Prop) (resp : Loc) (htop : putKind top = true) :

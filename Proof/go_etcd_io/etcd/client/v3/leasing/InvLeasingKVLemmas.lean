@@ -352,6 +352,15 @@ def lockToks (γ : LeasingNames) (K : GoString → Bool) (F : GoString → Optio
     ⌜(v = F key ∨ v = none) ∧ (key ∈ γ.keys → KeyOk st key v) ∧
       (st.entries !! key = none → v = none)⌝)
 
+/-- After an error the tokens are as they were, or the key's is `none`. -/
+theorem toksKept_set {γ : LeasingNames} {K : GoString → Bool} {F : GoString → Option LeaseVal}
+    {k0 : GoString} {v : Option LeaseVal} (hv : v = F k0 ∨ v = none) :
+    ToksKept γ K F (tokSet F k0 v) := by
+  intro k _ _
+  by_cases h : k = k0
+  · subst h; rw [tokSet_same]; exact hv
+  · left; exact tokSet_ne F h v
+
 /-- **A write's step on the key's entry** (`modify`): the token follows the change, or is `none`. -/
 theorem leasingX_modify_step (lkv : Loc) (γ : LeasingNames) (st : LeaseCacheSt)
     (K : GoString → Bool) (F : GoString → Option LeaseVal) (key : GoString)

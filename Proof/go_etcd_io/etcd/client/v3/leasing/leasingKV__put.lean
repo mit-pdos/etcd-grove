@@ -65,8 +65,6 @@ theorem leasingKV.put.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    iexists F
-    iframe Ht
     ileft; ipureintro; exact ⟨Hne, rfl, fun _ _ _ => Or.inl rfl⟩
   subst Heq
   (try wp_auto)
@@ -75,7 +73,7 @@ theorem leasingKV.put.wp_proof
       "op" ∷ op_ptr ↦ opv ∗ "ctx" ∷ ctx_ptr ↦ GoInterface.ok ctx ∗ "lkv" ∷ lkv_ptr ↦ lkv ∗
       "Ht" ∷ leasingToks γ K (tokSet F o.key v0) ∗ "%Hv0" ∷ ⌜v0 = F o.key ∨ v0 = none⌝)
       $$ [pr Hrd op ctx lkv Ht]
-  · iexists _, F o.key; simp only [named]; rw [tokSet_id]; iframe; ipureintro; exact Or.inl rfl
+  · iexists _, F o.key; simp only [named]; rw [tokSet_id]; iframe; ipureintro; exact Or.inl trivial
   wp_for IH
   ihave #HErrU := HErr $$ %Broadcast.Unknown
   wp_apply HErrU as %cerr Hcerr -
@@ -91,8 +89,6 @@ theorem leasingKV.put.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    iexists tokSet F o.key v0
-    iframe Ht
     ileft; ipureintro; exact ⟨Hcerr2, rfl, toksKept_set Hv0⟩
   | nil =>
   (try wp_auto)
@@ -125,8 +121,7 @@ theorem leasingKV.put.wp_proof
         wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v))
-          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -139,8 +134,7 @@ theorem leasingKV.put.wp_proof
         wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v))
-          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -155,8 +149,7 @@ theorem leasingKV.put.wp_proof
         wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v))
-          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -170,8 +163,7 @@ theorem leasingKV.put.wp_proof
           wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
           wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
           (try wp_auto)
-          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v))
-          $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
+          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Ht]
             as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
           · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
           (try wp_auto)
@@ -194,8 +186,6 @@ theorem leasingKV.put.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    iexists tokSet F o.key v
-    iframe Ht
     ileft; ipureintro; exact ⟨Hne, rfl, toksKept_set Hv⟩
   subst Heq
   icases Hc with (Hc | Hc)
@@ -322,6 +312,7 @@ theorem leasingKV.put.wp_proof
       iexists _, v
       simp only [named]
       iframe
+      ipureintro; exact Hv
     · wp_if_destruct
       · (try wp_auto)
         wp_for_post
@@ -329,6 +320,7 @@ theorem leasingKV.put.wp_proof
         iexists _, v
         simp only [named]
         iframe
+        ipureintro; exact Hv
       · unfold waitcClose
         icases Hwc with ⟨%γch, Hwc⟩
         wp_apply wp_broadcast_chan_close $$ [$Hwc] as -
@@ -339,6 +331,7 @@ theorem leasingKV.put.wp_proof
         iexists _, v
         simp only [named]
         iframe
+        ipureintro; exact Hv
 
 
 end proof
