@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.context
 public import Perennial.Code.errors
+public import Perennial.Code.internal.bytealg
 public import Code.os
 public import Code.internal.poll
 public import Code.syscall
@@ -508,8 +509,6 @@ opaque PacketConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
 opaque canceledError.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque ParseError.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque AddrError.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque InvalidAddrError.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -2263,6 +2262,323 @@ noncomputable def IP.To4.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad IP.ty))) (Var "$res0"))))))
+
+/-- SplitHostPort splits a network address of the form "host:port",
+    "host%zone:port", "[host]:port" or "[host%zone]:port" into host or
+    host%zone and port.
+
+    A literal IPv6 address in hostport must be enclosed in square
+    brackets, as in "[::1]:80", "[::1%lo0]:80".
+
+    See func Dial for a description of the hostport parameter, and host
+    and port results.
+
+    go: ipsock.go:165:6 -/
+noncomputable def SplitHostPort.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "hostport"
+  (Let "host" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res0" (Var "host")
+  (Let "port" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res1" (Var "port")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res2" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "hostport" (App (Val (GoInstruction (GoAlloc go.string))) (Var "hostport"))
+  (let missingPort := #(go!"missing port in address");
+  (let tooManyColons := #(go!"too many colons in address");
+  (Let "$r0" (Lam "addr"
+  (Lam "why"
+  (Let "host" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res0" (Var "host")
+  (Let "port" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res1" (Var "port")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "$res2" (Var "err")
+  (Seq (App (Val exceptionDo)
+  (Let "why" (App (Val (GoInstruction (GoAlloc go.string))) (Var "why"))
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (Let "$r0" (Val #(go!""))
+  (Let "$r1" (Val #(go!""))
+  (Let "$r2" (App (Val (GoInstruction (Convert (go.GoType.PointerType AddrError.ty) go.error))) (App (Val (GoInstruction (GoAlloc AddrError.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (Var "why"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (Val (GoInstruction (CompositeLiteral AddrError.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Err")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Addr")) (ElementExpression go.string (Var "$v1")))]))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))))
+  (Pair (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2"))))))))))))
+  (Let "addrErr" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #(W64 0))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (Val #(W8 58))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.bytealg.LastIndexByteString []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.string))) (Var "port"))
+  (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "port") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (Let "$a1" (Val #(W8 93))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.bytealg.IndexByteString []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W64 0)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (Val #(go!"unexpected ']' in address"))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (Let "$a1" (Val #(W8 91))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.bytealg.IndexByteString []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W64 0)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (Val #(go!"unexpected '[' in address"))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (Index go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport")) (Val #(W64 0)))) (Val #(W8 91)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (Val #(W8 93))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.bytealg.IndexByteString []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "end" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 1))) (App (Val (GoInstruction (GoLoad go.int))) (Var "end")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 1))
+  (Let "$r1" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "end")) (Val #(W64 1))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "host") (Var "$r0"))))))))
+  (Let "$sw" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "end")) (Val #(W64 1))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0")))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val missingPort))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
+  (App (Val doExecute)
+  (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val missingPort))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (Index go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "end")) (Val #(W64 1)))))) (Val #(W8 58)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val tooManyColons))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "end")) (Val #(W64 0)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (Val #(go!"missing ']' in address"))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "end") (Var "$r0")))))))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$a1" (Val #(W8 58))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.bytealg.IndexByteString []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W64 0)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val tooManyColons))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "host") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 0)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "hostport"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val missingPort))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Var "addrErr")) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Pair (Var "addrErr") (Var "$r0")))))))))))
+  (Pair (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2")))))))))))
 
 /-- go: net.go:187:16 -/
 noncomputable def conn.ok.impl [GooseExts] [GoGlobalContext] : val :=
@@ -4921,12 +5237,13 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"net.pollSplice", "allocates or stores a constant, function value, errors.New error or godebug setting; cannot panic; no effect beyond the variable", "var pollSplice = poll.Splice"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.net where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.os, pkg_id.internal.poll, pkg_id.syscall, pkg_id.time, pkg_id.io]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.internal.bytealg, pkg_id.os, pkg_id.internal.poll, pkg_id.syscall, pkg_id.time, pkg_id.io]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.net)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4950,6 +5267,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.internal.bytealg.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.os.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -6223,22 +6542,44 @@ attribute [instance] ParseError.TypeAssumptions.type_repr
   ParseError.TypeAssumptions.method_set
   ParseError.TypeAssumptions.ptr_method_set
 
-opaque AddrError.nonempty_type : NonemptyType.{0}
-def AddrError : Type := AddrError.nonempty_type.type
-instance AddrError.nonempty : Nonempty AddrError := AddrError.nonempty_type.property
-opaque AddrError.zero_val : ZeroVal AddrError := ⟨Classical.ofNonempty⟩
-attribute [instance] AddrError.zero_val
+structure AddrError [GooseExts] where
+  mk ::
+  Err' : GoString
+  Addr' : GoString
+
+noncomputable instance AddrError.zero_val [GooseExts] : ZeroVal AddrError :=
+  ⟨AddrError.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def AddrError.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Err" go.string),
+(go.field_decl.FieldDecl go!"Addr" go.string)]
+
+@[irreducible] noncomputable def AddrError.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  AddrError.fieldsUnsealed
+
+noncomputable instance equals_unfold_AddrError [GooseExts] [GoGlobalContext] :
+    EqualsUnfold AddrError.fields AddrError.fieldsUnsealed :=
+  ⟨by unfold AddrError.fields; rfl⟩
+
+@[reducible] noncomputable def AddrError.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType AddrError.fields)
 
 class AddrError.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying AddrError.underlying AddrError
   underlying : go.UnderlyingDirectedEq AddrError.ty AddrError.underlying
-  isUnderlying : go.IsUnderlying AddrError.underlying AddrError.underlying
+  get_Err : ∀ (x : AddrError), go.IsGoStepPureDetTagged under (StructFieldGet AddrError.underlying go!"Err") #x (Val #(x.Err'))
+  set_Err : ∀ (x : AddrError) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet AddrError.underlying go!"Err") (PairV #x #y) (Val #(({ x with Err' := y } : AddrError)))
+  get_Addr : ∀ (x : AddrError), go.IsGoStepPureDetTagged under (StructFieldGet AddrError.underlying go!"Addr") #x (Val #(x.Addr'))
+  set_Addr : ∀ (x : AddrError) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet AddrError.underlying go!"Addr") (PairV #x #y) (Val #(({ x with Addr' := y } : AddrError)))
   method_set : go.MethodSetIs AddrError.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType AddrError.ty) [(go!"Error", (some (go.signature.Signature [] false [go.string]))), (go!"Temporary", (some (go.signature.Signature [] false [go.bool]))), (go!"Timeout", (some (go.signature.Signature [] false [go.bool])))]
 
 attribute [instance] AddrError.TypeAssumptions.type_repr
   AddrError.TypeAssumptions.underlying
-  AddrError.TypeAssumptions.isUnderlying
+  AddrError.TypeAssumptions.get_Err
+  AddrError.TypeAssumptions.set_Err
+  AddrError.TypeAssumptions.get_Addr
+  AddrError.TypeAssumptions.set_Addr
   AddrError.TypeAssumptions.method_set
   AddrError.TypeAssumptions.ptr_method_set
 
@@ -7432,6 +7773,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Listen_unfold : FuncUnfold Listen [] Listen.impl
   isConnError_unfold : FuncUnfold isConnError [] isConnError.impl
   isZeros_unfold : FuncUnfold isZeros [] isZeros.impl
+  SplitHostPort_unfold : FuncUnfold SplitHostPort [] SplitHostPort.impl
   setReadBuffer_unfold : FuncUnfold setReadBuffer [] setReadBuffer.impl
   setWriteBuffer_unfold : FuncUnfold setWriteBuffer [] setWriteBuffer.impl
   setKeepAlive_unfold : FuncUnfold setKeepAlive [] setKeepAlive.impl
@@ -7477,6 +7819,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   errnoCode_unfold : FuncUnfold errnoCode [] errnoCode.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_bytealg_Assumption : _root_.Perennial.internal.bytealg.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_poll_Assumption : _root_.Perennial.internal.poll.Assumptions
   import_syscall_Assumption : _root_.Perennial.syscall.Assumptions
@@ -7571,6 +7914,7 @@ attribute [instance] Assumptions.ipAttr_instance
   Assumptions.Listen_unfold
   Assumptions.isConnError_unfold
   Assumptions.isZeros_unfold
+  Assumptions.SplitHostPort_unfold
   Assumptions.setReadBuffer_unfold
   Assumptions.setWriteBuffer_unfold
   Assumptions.setKeepAlive_unfold
@@ -7616,6 +7960,7 @@ attribute [instance] Assumptions.ipAttr_instance
   Assumptions.errnoCode_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_bytealg_Assumption
   Assumptions.import_os_Assumption
   Assumptions.import_poll_Assumption
   Assumptions.import_syscall_Assumption

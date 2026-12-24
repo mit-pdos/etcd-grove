@@ -22035,3 +22035,4 @@ Until M0, theorem A still takes these named laws as hypotheses. None is an axiom
 - 2026-12-23 (**#102 item 3, the recipes package initializes its five errors**. The proof uses the translated calls to errors.New and the method set of errorString. zeldovich-codex-1)
 - 2026-12-23 (**#102 item 2, server Snapshot**. Proved the handler and linked a matching saved stream to offline restore. zeldovich-codex-1)
 - 2026-12-23 (**#102 item 2, Snapshot reader and restore**. Checked the handler with level 0 and preserved error conversion evidence. RestoreDownloadedLinked relates a matching completed stream to the actual restored MVCC history. zeldovich-codex-1)
+- 2026-12-23 (**#102 item 3, a reader surviving writer acquisition is new**. The writer creation and the final scan bound the modification revisions of all returned readers, including readers joining after the handoff. zeldovich-codex-1)

@@ -5,6 +5,7 @@ public import Net.GeneratedProof.net
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.errors.Base
+public import Perennial.Proof.internal.bytealg.Base
 public import SpecPlan.Spec.PkgInit.os
 public import SpecPlan.Spec.PkgInit.internal.poll
 public import SpecPlan.Spec.PkgInit.syscall
