@@ -46034,3 +46034,38 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 **Landed with package E** (`d4-s102-bland/2026-12-22`, the packages of #102 item 6 that need no change of etcd). Both changed the
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
+
+## STM: the commit's update runs when etcd runs it (2026-12-24, branch `zp3-stmspec/2026-12-24`)
+
+**The defect.** `NewSTM.spec` said what the committed attempt did only when `NewSTM` returned `nil`, and nothing on an error.
+But an attempt can commit and its reply be lost: a caller that keeps an invariant of etcd's current key-values could not keep it,
+and a client over such a KV had to be told that a transaction keeps the invariant from *every* state (`hkeep` of
+`kv_txn_commit_km_mode`), which is false of a transaction that relies on what it read.
+
+**The form.** The caller hands `NewSTM` (through `runSTM` and both `commit`s) an atomic update, run at the instant etcd commits:
+
+* `etcdUpdate V Pre step Post` (`concurrency/InvTxnUpdate.lean`): from `Pre`, open what the client lets its callers own of the
+  current state (`V.own x`), and either give it back for `Pre` or step it by `step` for `Post`. The abort side returns `Pre`, not
+  the update: a transaction whose comparisons fail runs and changes nothing, and the next attempt, with another update, needs
+  `Pre`. A caller with an `AU` takes the `AU` as `Pre`.
+* `stmUpdate`: one update per attempt `st` with `Q st`, whose step is `stmStep`: `STMCommitted`, so (all levels but
+  `ReadCommitted`) the state agrees with the attempt's reads. `Pre` is owned, so one attempt runs the update.
+* The result: `Post st` if the committed attempt wrote, `Pre` if it did not; an error gives neither.
+
+**The client's side.** `isEtcdTxnKVU V` is `isEtcdTxnKV` with `Commit()` taking an update of `txnStep`. At that instant the client
+has no reply yet, so it gives no `etcdState` of the state it runs on, only `etcdHist`: positive mod revisions, and agreement with every
+`etcdState` the caller holds on a key and mod revision. For `etcdModelOfKV` this should follow from the log and `kvRoom` (`stateAt_modrev_det`,
+`stateAt_revInv`, revision `0` without changes) without `kvLogOk`, which that client has only from a reply; the instance is not proved here.
+The gets of the transaction are restricted to those the KV answers exactly (`getExact` at the transaction's revision).
+
+**The view `V`** (`EtcdView`) is the client's, not the caller's: the model `EtcdModel` has only the history, and which predicate a
+caller owns depends on the client. `EtcdView.blind` owns nothing, and any `isEtcdTxnKV` is an `isEtcdTxnKVU` at it
+(`isEtcdTxnKVU_of_txnKV`), so the previous `NewSTM` contract is a corollary (`stm_NewSTM_blind`), not a second proof. A view
+that only says `own s` for the state `s` would not have that instance (a caller owning nothing cannot name `s`), hence `shows`.
+
+**`txnRespAt`** says that the response is not nil: `commit` returns nil for a failed attempt, so a nil response of a successful one would
+make `runSTM` commit again; the earlier spec allowed it (`resp = null` said nothing), the new one cannot (`Pre` is gone).
+
+`SpecPlan`'s `NewSTM` (`etcdLent`, `effIn`) has the same shape with `Post = Pre`; it differs in that the update is given of the
+whole state.
+
