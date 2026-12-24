@@ -1,6 +1,7 @@
 package probe_test
 
 import (
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -116,5 +117,106 @@ func TestProbeUpgradeClose(t *testing.T) {
 	}
 	if err := <-peer; err != io.EOF {
 		t.Errorf("peer read: got %v, want EOF", err)
+	}
+}
+
+// The probe uses plain HTTP/1.1. Exercise HTTP/2 separately over loopback TLS.
+func TestProbeTerminalReads(t *testing.T) {
+	const payload = `{"ok":true}`
+	var compressed strings.Builder
+	zw := gzip.NewWriter(&compressed)
+	if _, err := io.WriteString(zw, payload); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	gz := compressed.String()
+	badCRC := []byte(gz)
+	badCRC[len(badCRC)-8] ^= 1
+
+	for _, tc := range []struct {
+		name     string
+		wire     string
+		missing  int // extra bytes promised by Content-Length
+		gzip     bool
+		want     string
+		terminal error
+	}{
+		{"empty", "", 0, false, "", io.EOF},
+		{"fixed", payload, 0, false, payload, io.EOF},
+		{"short-empty", "", 1, false, "", io.ErrUnexpectedEOF},
+		{"short-fixed", payload, 1, false, payload, io.ErrUnexpectedEOF},
+		{"gzip", gz, 0, true, payload, io.EOF},
+		{"gzip-short-header", gz[:5], 0, true, "", io.ErrUnexpectedEOF},
+		{"gzip-short-trailer", gz[:len(gz)-1], 0, true, payload, io.ErrUnexpectedEOF},
+		{"gzip-bad-header", "not a gzip stream", 0, true, "", gzip.ErrHeader},
+		{"gzip-bad-crc", string(badCRC), 0, true, payload, gzip.ErrChecksum},
+	} {
+		for _, proto := range []string{"HTTP/1.1", "HTTP/2.0"} {
+			t.Run(proto+"/"+tc.name, func(t *testing.T) {
+				srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if tc.gzip {
+						w.Header().Set("Content-Encoding", "gzip")
+					}
+					w.Header().Set("Content-Length", fmt.Sprint(len(tc.wire)+tc.missing))
+					if _, err := io.WriteString(w, tc.wire); err != nil {
+						t.Error(err)
+					}
+				}))
+				if proto == "HTTP/2.0" {
+					srv.EnableHTTP2 = true
+					srv.StartTLS()
+				} else {
+					srv.Start()
+				}
+				defer srv.Close()
+				req, err := http.NewRequest("GET", srv.URL+"/raft/probing", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				resp, err := srv.Client().Transport.RoundTrip(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer resp.Body.Close()
+				if resp.Proto != proto || resp.StatusCode != 200 || resp.Uncompressed != tc.gzip {
+					t.Fatalf("unexpected response %s %s, uncompressed=%t", resp.Proto, resp.Status, resp.Uncompressed)
+				}
+				checkTerminalReads(t, resp.Body, tc.want, tc.terminal)
+			})
+		}
+	}
+}
+
+func checkTerminalReads(t *testing.T, body io.Reader, want string, terminal error) {
+	t.Helper()
+	var got strings.Builder
+	var buf [32]byte
+	for {
+		n, err := body.Read(buf[:3])
+		got.Write(buf[:n])
+		if err != nil {
+			if err != terminal || got.String() != want {
+				t.Fatalf("%T returned %q, %v; want %q, %v", body, got.String(), err, want, terminal)
+			}
+			// The final bytes and the error can arrive together. In that
+			// case also demand an actual zero-byte terminal read.
+			if n > 0 {
+				if n, err := body.Read(buf[:]); n != 0 || err != terminal {
+					t.Fatalf("got (%d, %v), want (0, %v)", n, err, terminal)
+				}
+			}
+			break
+		}
+		if n == 0 || got.Len() > len(want) {
+			t.Fatalf("unexpected read (%d, nil) after %q", n, got.String())
+		}
+	}
+	// Use nonempty buffers and keep the body open throughout.
+	for _, size := range []int{1, 32, 3} {
+		if n, err := body.Read(buf[:size]); n != 0 {
+			t.Fatalf("%T read after (0, %v) returned (%d, %v)", body, terminal, n, err)
+		}
 	}
 }
