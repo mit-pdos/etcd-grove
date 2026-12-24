@@ -251,6 +251,9 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLo
 # AdequacyClient discharges it from etcdThreads at boot, as for RunHealth.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunRecipes\.lean$ decl=^RunRecipes\.spec$
 
+# (#102 item 14, 2026-12-24) RunLeasing passes the client machine's bound to newClient, as RunLocks and RunRecipes.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLeasing\.lean$ decl=^RunLeasing\.spec$
+
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
 # `reportAll` and `CallAll` (one goroutine per writer: `sync.tokJoinL`'s wait group counter). Discharged
@@ -330,6 +333,11 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newC
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMirror\.lean$
 # (#102 item 7, 2026-12-22) the naming workload, `RunNaming`: the same, `newClient`'s bound passed on.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunNaming\.lean$
+# (#102 item 13, 2026-12-24) the stm workload, `RunSTM`: the same, `newClient`'s bound passed on.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunSTM\.lean$
+# (#102 item 13, 2026-12-24) the stm workload's `receiptBound GF ≤ 2 ^ 56`: the accounts' puts are counted by receipts, one per
+# put (`stmLedger`), so their sum stays in an int64. The orchestrator's (`orchMachinePure`), discharged at its boot, as `RunWatch`'s above.
+spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(RunSTM|stmTransfer|stmAudit)\.lean$
 # (K12a-7 S5, 2026-11-29; allowed K12a-8) k8s-dist's client-machine helpers in `examples/etcd/dist/client`:
 # `ConnectRetry` (`newClient` until one succeeds) and `AwaitCluster` (`newClient`, then the reads of `dist/ready`).
 # Their `threadBound GF ≤ 2 ^ 30` is only `newClient`'s (`NewClients`' premise), passed on: the client machine's,
