@@ -6,6 +6,11 @@ public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import Perennial.GeneratedProof.io
 public import GeneratedProof.os
+public import Perennial.GeneratedProof.runtime
+public import Perennial.GeneratedProof.slices
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
+public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.flag
 
@@ -19,25 +24,6 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace flag
-
-namespace durationValue
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : flag.Assumptions]
-
-noncomputable instance durationValue_typed_pointsto :
-    TypedPointsto (GF := GF) flag.durationValue :=
-  sorry -- axiomatized type
-
-noncomputable instance durationValue_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) flag.durationValue flag.durationValue.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end durationValue
 
 namespace textValue
 section def_
