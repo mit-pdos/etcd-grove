@@ -301,8 +301,7 @@ by the holder of the package state, which the store lends. -/
 def startFlagInv (a : Loc) (v : Bool) (γI : GName) : IProp GF :=
   iprop((a ↦ v ∗ ∃ x : GMap GoString Bool, ghost_var γI (DFrac.own 1) x) ∨
     (∃ σ : GMap GoString Bool, ownGoState σ ∗ ghost_var γI (DFrac.own (1 : Qp).half) σ ∗ ⌜a ≠ null⌝ ∗
-      naHeapPointstoSt WSt a (.own 1) #v ∗
-      (∀ v', naHeapPointsto a (.own 1) v' -∗ heapPointsto a (.own 1) v')))
+      naHeapPointstoSt WSt a (.own 1) #v))
 
 /-- **A `Bool` variable set at the start, that always holds `v`**: the holder of the package state may store `v`,
 and nothing else, in it. -/
@@ -329,17 +328,24 @@ theorem startFlag_alloc (E : CoPset) (a : Loc) (v : Bool) :
   iexists γI
   iexact Hinv
 
+/-- A `Bool` variable is one heap cell. -/
+theorem boolPointsto_heap (a : Loc) (v : Bool) :
+    (a ↦ v : IProp GF) ⊣⊢ heapPointsto a (.own 1) #v ∗ ⌜a ≠ null⌝ := by
+  simp only [typedPointsto_unseal, typedPointstoWrap, typedPointstoDef_heap]
+  exact .rfl
+
+-- the store's own two steps are visible only with Perennial's internal rule
+attribute [local instance] go.tagged_internal_inst in
 /-- **A store of its value in a flag set at the start.** -/
-theorem wp_startFlag_store (a : Loc) (v : Bool) (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
+theorem wp_startFlag_store {t : go.GoType} [t ↓u go.bool] (a : Loc) (v : Bool) (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
     {{ startFlag a v ∗ ownInitLb g σ0 }}
-      (App (Val (GoInstruction (GoStore go.bool))) (Val (PairV #a #v)))
+      (App (Val (GoInstruction (GoStore t))) (Val (PairV #a #v)))
     {{ RET #(); ownInitLb g σ0 }} := by
   wp_start as ⟨#Hcell, Hown⟩
   unfold ownInitLb startFlag
   icases Hown with ⟨%σ, Hg, #Hok, %Hle⟩
   icases Hcell with ⟨%γI, #Hinv⟩
   wp_pures
-  unfold Store
   wp_call
   wp_bind (PrepareWrite _)
   iinv Hinv with Hi Hclose
@@ -349,22 +355,24 @@ theorem wp_startFlag_store (a : Loc) (v : Bool) (g : GoString → IProp GF) (σ0
   rotate_left
   · iexfalso
     iapply ownGoState_excl_of σ σ' $$ Hg Hg'
-  rw [typedPointsto_unseal]
-  icases Hc with ⟨Hc, %Hnn⟩
+  icases (boolPointsto_heap a v).1 $$ Hc with ⟨Hc, %Hnn⟩
   imod ghost_var_update σ γI x $$ HI with HI
-  rw [grpcInternal.half_add_half_own]
-  ihave ⟨HI1, HI2⟩ := ghost_var_split γI σ _ _ $$ HI
+  have hsplit : ghost_var γI (DFrac.own (1 : Qp)) σ ⊢
+      (ghost_var γI (DFrac.own (1 : Qp).half) σ ∗ ghost_var γI (DFrac.own (1 : Qp).half) σ : IProp GF) := by
+    rw [grpcInternal.half_add_half_own]
+    exact wand_entails (ghost_var_split (GF := GF) γI σ _ _)
+  icases hsplit $$ HI with ⟨HI1, HI2⟩
   wp_apply_core wp_prepare_write a #v $$ Hc
   iintro ⟨Hw, Hrest⟩
-  imod Hclose $$ [Hg HI1 Hw Hrest] with -
+  imod Hclose $$ [Hg HI1 Hw] with -
   · inext; iright; iexists σ; iframe; ipureintro; exact Hnn
   imodintro
   wp_pures
   iapply wp_fupd
   iinv Hinv with Hi Hclose
-  unfold startFlagInv
+  try unfold startFlagInv
   imod Hi with Hi
-  icases Hi with (⟨-, %x', HI0⟩ | ⟨%σ', Hg, HI', -, Hw, Hrest⟩)
+  icases Hi with (⟨-, %x', HI0⟩ | ⟨%σ', Hg, HI', -, Hw⟩)
   · icases ghost_var_valid_2 $$ HI0 HI2 with %H
     exfalso
     have := DFrac.valid_own_op H.1
@@ -377,9 +385,8 @@ theorem wp_startFlag_store (a : Loc) (v : Bool) (g : GoString → IProp GF) (σ0
   iintro Hc
   imod Hclose $$ [Hc HI] with -
   · inext; ileft
-    rw [typedPointsto_unseal]
     isplitl [Hc]
-    · iframe Hc; ipureintro; exact Hnn
+    · iapply (boolPointsto_heap a v).2; iframe Hc; ipureintro; exact Hnn
     iexists σ; iexact HI
   imodintro
   iapply HΦ
