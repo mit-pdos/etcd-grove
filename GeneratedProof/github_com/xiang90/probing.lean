@@ -3,7 +3,9 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.github_com.xiang90.probing
+public import GeneratedProof.encoding.json
 public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.net.http
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.time
