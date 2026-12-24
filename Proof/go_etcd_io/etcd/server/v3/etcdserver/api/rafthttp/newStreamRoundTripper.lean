@@ -27,12 +27,14 @@ theorem rafthttp.newStreamRoundTripper.wp_proof
     (hNTT : transport.NewTimeoutTransport.spec (GF := GF) (hG := hG)) :
     rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) := by
   intro tls dt Htls
-  wp_start
+  wp_start as #Hover
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport $$ []
   · iPkgInit
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
+  imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCRT with #HCRTr
+  imod (startCell_over ⊤ CoPset.subseteq_top _ _) $$ Hover HCWT with #HCWTr
   wp_auto
   wp_apply hNTT tls dt (W64 5000000000) (W64 5000000000) Htls as %tr %err Hres
   iapply HΦ

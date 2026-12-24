@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.PkgIni
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
+public import Proof.runtime.StartCell
 public import Proof.go_etcd_io.etcd.pkg.v3.httputil.PkgInit
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
@@ -175,7 +176,7 @@ abbrev rafthttpInit : IProp GF :=
       ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) v [go!"Local", go!"Remote"]⌝) ∗
     -- (2026-10-23, rafthttp stage 5b) the stream writer's heartbeat period's base (`peer.go`,
     -- translated): `DefaultConnReadTimeout`, five seconds, read-only for good (tests change it)
-    globalAddr ConnReadTimeout ↦□ (W64 5000000000) ∗
+    EtcdGrove.startCell (globalAddr ConnReadTimeout) (W64 5000000000 : w64) ∗
     -- (2026-10-23, rafthttp stage 5b) the heartbeat's size (`stream.go`, untranslated), which the
     -- stream writer counts: some `int`, read-only for good
     (∃ n : w64, globalAddr linkHeartbeatSize ↦□ n ∗ ⌜0 ≤ sint.Z n ∧ sint.Z n < 2 ^ 50⌝) ∗
@@ -228,7 +229,7 @@ abbrev rafthttpInit : IProp GF :=
     -- `DefaultConnWriteTimeout`, five seconds, read-only for good (tests change it), which the
     -- server's `monitorVersionInterval` reads at its initialization (last, so that the positional
     -- patterns before it keep their places)
-    globalAddr ConnWriteTimeout ↦□ (W64 5000000000))
+    EtcdGrove.startCell (globalAddr ConnWriteTimeout) (W64 5000000000 : w64))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp :=
   define_is_pkg_init rafthttpInit

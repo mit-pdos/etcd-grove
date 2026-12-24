@@ -21,6 +21,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Golang.Theory
 public import Proof.runtime.InitInv
+public import Proof.runtime.PkgInitRes
 
 @[expose] public section
 
@@ -93,12 +94,24 @@ theorem startOver_of_ownGoState [hS : GoStateGS GF] (σ : GMap GoString Bool) :
   imodintro
   iexists k; iexact Hk
 
+/-- `ownGoState` is exclusive (`grpcInternal.ownGoState_excl`, at any later-credit mode). -/
+theorem ownGoState_excl_of [hS : GoStateGS GF] (σ σ' : GMap GoString Bool) :
+    ⊢ ownGoState (GF := GF) σ -∗ ownGoState σ' -∗ False := by
+  letI := hS.package_mono_allG
+  unfold ownGoState
+  iintro ⟨-, Ha, -⟩ ⟨-, Ha', -⟩
+  icases ghostMapAuth_valid_2 $$ Ha Ha' with %H
+  exfalso
+  have Hq := H.1
+  revert Hq
+  rw [Qp.le_iff]; simp only [Qp.val_add, Qp.val_one]; grind
+
 end over
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 def startCellN : Namespace := nroot.@"startCell"
@@ -181,7 +194,7 @@ theorem startCell_acc {V : Type} [TypedPointsto (GF := GF) V] (E : CoPset) (hE :
       imodintro
       iframe Hc HI2
     · iexfalso
-      iapply grpcInternal.ownGoState_excl σ σ' $$ Hg Hg'
+      iapply ownGoState_excl_of σ σ' $$ Hg Hg'
     · iexfalso; iapply startOver_excl σ $$ Ho Hg
   imod Hhalf with ⟨Hc, HI⟩
   imodintro
@@ -206,6 +219,40 @@ theorem startCell_acc {V : Type} [TypedPointsto (GF := GF) V] (E : CoPset) (hE :
     exfalso
     have := DFrac.valid_own_op H.1
     simp at this
+
+/-- `startCell_acc` with the package state in any resource `P` that holds it (`ownInitializing`,
+`ownInitLb`, `ownInitResL`). -/
+theorem startCell_borrow {V : Type} [TypedPointsto (GF := GF) V] (E : CoPset) (hE : ↑startCellN ⊆ E)
+    (a : Loc) (v : V) (P : IProp GF)
+    (hP : P ⊢ ∃ σ : GMap GoString Bool, ownGoState σ ∗ (ownGoState σ -∗ P)) :
+    ⊢ startCell (hG := hG) a v -∗ P ={E}=∗ a ↦ v ∗ (a ↦ v ={E}=∗ P) := by
+  iintro Hcell HP
+  icases hP $$ HP with ⟨%σ, Hg, HPback⟩
+  imod (startCell_acc E hE a v σ) $$ Hcell Hg with ⟨Hc, Hback⟩
+  imodintro
+  iframe Hc
+  iintro Hc
+  imod Hback $$ Hc with Hg
+  imodintro
+  iapply HPback $$ Hg
+
+theorem ownInitLb_state (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
+    ownInitLb (GF := GF) g σ0 ⊢ ∃ σ : GMap GoString Bool, ownGoState σ ∗ (ownGoState σ -∗ ownInitLb g σ0) := by
+  unfold ownInitLb
+  iintro ⟨%σ, Hg, #Hok, %Hle⟩
+  iexists σ
+  iframe Hg
+  iintro Hg
+  iexists σ; iframe Hg Hok; ipureintro; exact Hle
+
+theorem ownInitResL_state (g : GoString → IProp GF) (L : List (GoString × IProp GF)) :
+    ownInitResL (GF := GF) g L ⊢ ∃ σ : GMap GoString Bool, ownGoState σ ∗ (ownGoState σ -∗ ownInitResL g L) := by
+  unfold ownInitResL
+  iintro ⟨%σ, Hg, #Hok, HR⟩
+  iexists σ
+  iframe Hg
+  iintro Hg
+  iexists σ; iframe Hg Hok HR
 
 /-- **A store of its value in a variable set at the start.** -/
 theorem wp_startCell_store {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] {t : go.GoType}
