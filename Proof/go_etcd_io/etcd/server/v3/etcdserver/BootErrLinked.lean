@@ -30,7 +30,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem fmt.wp_ErrorfRd : fmt.Errorf.specErr errReadable (GF := GF) (hG := hG) :=
-  fmt.Errorf.wp_proofErr errReadable
+  fmt.Errorf.wp_proofErr errReadable fmt.wp_ErrorfPlain
 
 theorem fmt.wp_ErrorfWrapRd : fmt.ErrorfWrap.specErr errReadable errReadable (GF := GF) (hG := hG) :=
   fmt.ErrorfWrap.wp_proofErr errReadable errReadable errReadable_fmtErrorOk

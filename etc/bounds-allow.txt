@@ -28,6 +28,11 @@ spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/NewHandler\.lean$
 stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/lease/(newLessor|NewLessorAlloc)\.lean$
 spec-readers ^Spec/go_etcd_io/etcd/server/v3/lease/newLessor\.lean$
 
+# (p2-su-err, 2026-12-24) `Transport.Start`, `t.mu`'s owner, hands the caller the lock's reader slots (`transportTok`): the
+# variant of its spec for a readable error repeats `spec`'s post (`spec`'s own matches stay in the baseline).
+spec-readers ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Transport__Start\.lean$ decl=^rafthttp\.Transport\.Start\.specErr$
+stock ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/Transport__Start\.lean$ decl=^rafthttp\.Transport\.Start\.specErr$
+
 # The store's readers, by their owner, mvcc (R-D1, 2026-11-04): the wait group's invariant holds the
 # readers its two loops leave at `Done` (`wsLoopN`), `watchableStore.Close` returns them, and the
 # readers retire together for the backend's open shares (`storeReaders_retire`, `storeRTs_shares`),

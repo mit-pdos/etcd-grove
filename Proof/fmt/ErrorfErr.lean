@@ -6,7 +6,7 @@ module
 public import Spec.fmt.ErrorfErr
 public import Spec.fmt.ErrorfErrsNot
 public import Proof.fmt.ErrorfArgs
-public import Proof.fmt.ErrorfPlain
+public import Spec.fmt.ErrorfPlain
 public import Proof.errors.ErrReadable
 
 @[expose] public section
@@ -56,11 +56,12 @@ theorem fmt.ErrorfWrap.wp_proofErr (E Er : GoInterface → IProp GF) (hfmt : ∀
   iframe Hc
   ipureintro; rfl
 
-theorem fmt.Errorf.wp_proofErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] :
+theorem fmt.Errorf.wp_proofErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
+    (hPlain : fmt.ErrorfPlain.spec (GF := GF) (hG := hG)) :
     fmt.Errorf.specErr Er (GF := GF) (hG := hG) := by
   intro format args_sl xs dq hd
   iintro %Φ Hpre HΦ
-  wp_apply (fmt.ErrorfPlain.wp_proof format args_sl xs dq hd) $$ Hpre as %x ⟨Hsl, %msg, -, -, #HE⟩
+  wp_apply (hPlain format args_sl xs dq hd) $$ Hpre as %x ⟨Hsl, %msg, -, -, #HE⟩
   iapply HΦ $$ %(⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩) [Hsl]
   iframe Hsl
   iapply hA.readable
