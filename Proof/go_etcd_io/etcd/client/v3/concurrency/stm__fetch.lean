@@ -33,7 +33,7 @@ theorem stm.fetch.wp_proof (hGet : EtcdGrove.OpGet.spec (GF := GF) (hG := hG))
     (hGRR : EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG))
     (hAdd : readSet.add.spec (GF := GF) (hG := hG)) :
     stm.fetch.spec (GF := GF) (hG := hG) := by
-  intro b pfx reads gs ksl ks
+  intro V b pfx reads gs ksl ks
   wp_start as ⟨Hlt, #Henv, Hrs, Hopts, %Hgs, #Hks, %Hpk, %Hsz⟩
   ihave %Hlen := ownSlice_len $$ Hks
   wp_auto

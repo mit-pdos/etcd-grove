@@ -29,8 +29,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 theorem NewSTM.wp_proof (hCtx : Client.Ctx.spec (GF := GF) (hG := hG))
     (hMk : mkSTM.spec (GF := GF) (hG := hG)) (hRun : runSTM.spec (GF := GF) (hG := hG)) :
     NewSTM.spec (GF := GF) (hG := hG) := by
-  intro c pfx P apply Q sl os lo
-  wp_start as ⟨#Hcl, #Hap, #Hopts, #Hlo, %Hpre, %Hsz⟩
+  intro V c pfx P apply Q sl os lo Pre Post
+  wp_start as ⟨#Hcl, #Hap, #Hopts, #Hlo, %Hpre, %Hsz, HPre, #Hupd⟩
   ihave #Hcl' := Hcl
   iunfold isEtcdSTMClient at Hcl'
   icases Hcl' with ⟨%kv, %cctx, %ccs, #Hkv, #Htxn, #Hrtxn, #Hcf, #Hcc, #HccC⟩
@@ -97,18 +97,18 @@ theorem NewSTM.wp_proof (hCtx : Client.Ctx.spec (GF := GF) (hG := hG))
   ihave %Hplen := ownSlice_len _ _ _ $$ Hpsl
   wp_if_destruct
   · -- no prefetch list
-    wp_apply hMk c pfx «$r0_ptr» _ octx ocs $$ [$Hpkg $Hcl $Hr $Hoctx $HoctxC] as %stmv ⟨%sp, %Hs, #Hms, Hstale⟩
+    wp_apply hMk V c pfx «$r0_ptr» _ octx ocs $$ [$Hpkg $Hcl $Hr $Hoctx $HoctxC] as %stmv ⟨%sp, %Hs, #Hms, Hstale⟩
     · ipureintro; exact ⟨rfl, Hpre.1⟩
     subst Hs
-    wp_apply hRun O.iso pfx sp P apply Q lo $$ [$Hpkg $Hms $Hstale $Hap $Hlo] as %resp %err #Hres
+    wp_apply hRun V O.iso pfx sp P apply Q lo Pre Post $$ [$Hpkg $Hms $Hstale $Hap $Hlo $HPre $Hupd] as %resp %err Hres
     iapply HΦ
     iexact Hres
   · -- a prefetch list: `apply` wrapped in a closure that gets the keys first
     ipersist f
-    wp_apply hMk c pfx «$r0_ptr» _ octx ocs $$ [$Hpkg $Hcl $Hr $Hoctx $HoctxC] as %stmv ⟨%sp, %Hs, #Hms, Hstale⟩
+    wp_apply hMk V c pfx «$r0_ptr» _ octx ocs $$ [$Hpkg $Hcl $Hr $Hoctx $HoctxC] as %stmv ⟨%sp, %Hs, #Hms, Hstale⟩
     · ipureintro; exact ⟨rfl, Hpre.1⟩
     subst Hs
-    wp_apply hRun O.iso pfx sp 0 _ Q lo $$ [$Hpkg $Hms $Hstale $Hlo] as %resp %err #Hres
+    wp_apply hRun V O.iso pfx sp 0 _ Q lo Pre Post $$ [$Hpkg $Hms $Hstale $Hlo $HPre $Hupd] as %resp %err Hres
     · unfold applySpec
       imodintro
       iintro %lvl %p %st #Hm

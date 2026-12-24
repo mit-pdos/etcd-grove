@@ -535,7 +535,7 @@ theorem txnRespAt_of_msg (skip : Bool) (resp : Loc) (m : TxnRespM) (r : w64) (ok
   iframe Hh Hrev Hok Hsl Hps Ht
   isplitl []
   · ipureintro; exact Hhn
-  ipureintro; exact Hl
+  ipureintro; exact ⟨Hl.1, Hl.2, Hrn⟩
 
 end resp
 

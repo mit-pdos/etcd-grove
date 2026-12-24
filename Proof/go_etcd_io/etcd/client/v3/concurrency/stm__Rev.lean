@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
 theorem stm.Rev.wp_proof (hF : stm.fetch.spec (GF := GF) (hG := hG)) :
     stm.Rev.spec (GF := GF) (hG := hG) := by
-  intro b pfx reads gs k
+  intro V b pfx reads gs k
   wp_start as ⟨Hlt, #Henv, Hrs, Hopts, %Hgs, %Hpk⟩
   wp_auto
   wp_apply wp_slice_literal (l := [k])
@@ -37,7 +37,7 @@ theorem stm.Rev.wp_proof (hF : stm.fetch.spec (GF := GF) (hG := hG)) :
   iintro %ksl ⟨Hksl, -⟩
   ipersist Hksl
   wp_auto
-  wp_apply hF b pfx reads gs _ [k] $$ [$Hpkg $Hlt $Henv $Hrs $Hopts $Hksl] as %r ⟨Hlt, Hr⟩
+  wp_apply hF V b pfx reads gs _ [k] $$ [$Hpkg $Hlt $Henv $Hrs $Hopts $Hksl] as %r ⟨Hlt, Hr⟩
   · ipureintro; refine ⟨Hgs, ?_, ?_, ?_⟩
     · simpa using Hpk.1
     · simp [stmCallMax]

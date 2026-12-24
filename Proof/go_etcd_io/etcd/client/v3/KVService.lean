@@ -237,8 +237,8 @@ instance kvPastLog_timeless (γk : KVNames) (log : mvcc.Log) :
   unfold kvPastLog; infer_instance
 
 /-- **`σ` is a state etcd's KV `γk` has been in, its leases aside** (persistent; #102 item 7, 2026-12-22): the state
-of a log the cluster committed, at some lease table (a range's reply does not show the leases). What a serializable
-range answers with. Clients use its law `kvPast_leM`: the KV's state now extends `σ`. -/
+of a log the cluster committed, at some lease table (a read's reply does not show the leases). What a serializable
+range, or read-only transaction, answers with. Clients use its law `kvPast_leM`: the KV's state now extends `σ`. -/
 def kvPast (γk : KVNames) (σ : KVState) : IProp GF :=
   iprop(∃ (log : mvcc.Log) (lt : LeaseTable), kvPastLog γk log ∗ ⌜σ = kvStateOf log lt⌝)
 
@@ -297,7 +297,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **What a successful `Txn` of `t` delivers to the client** with the reply's message `m`, for a
 client that knows the committed index `c` and has the floor `F` (the vertical slice's unit V2).
 A read-only `t`: the server's run of `t` at a certified log extending `F`, after the read index
-unless serializable (`readLogOk`), the header's revision its last; the verdict and the chosen
+unless serializable (`readLogOk`; a serializable one's log one of the cluster's past, `kvPastLog`), the header's revision its last; the verdict and the chosen
 branch's responses the run's (`opRespsRel`). A writing `t`: the apply thread's application of
 the request the proposed data decode to (`rq'`, whose transaction `t'` is `t` unless a range end
 is `[0]`), at `x.log` extending `F`, the header's revision the write's; the verdict and the
@@ -320,7 +320,7 @@ def txnReplied (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log
         m.succeeded = (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1 ∧
         opRespsRel false (t.branch m.succeeded)
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 m.resps⌝ ∗
-      (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
+      (if txn.txnServedLocally t then kvPastLog γr.kv log else readLogOk γr c log) ∗
       (if txn.txnServedLocally t then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
   else
     iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
@@ -2430,7 +2430,7 @@ def delStOk (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) : IProp GF :=
     kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange o) σ)⌝)
 
 /-- **What a transaction's reply says**: the state `σ` the update fired at (`Q σ` if writing;
-`□ Q σ` if read-only and linearizable), the reply's verdict and its branch's responses the run's
+`□ Q σ` if read-only and linearizable; one the KV has been in, `kvPast`, if read-only and serializable), the reply's verdict and its branch's responses the run's
 at `σ` (`srvRunTxn`, `opRespsRel`), its revision `σ`'s (read-only) or the state's after the
 transaction's changes (writing); (D48) `σ` a well-formed small log's (`kvLogOk`), and so the
 state after a writing transaction's changes; (kvscw, #84) the transaction not refused at `σ`
@@ -2439,7 +2439,7 @@ live leases of `σ`'s table only (`PathsLeaseOk`: with `PathsIgnOk`, `kvOpStep (
 def txnStOk (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
-      (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+      (if txn.txnServedLocally t then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
     ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
       opRespsRel false (t.branch m.succeeded)
         (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
@@ -2597,7 +2597,7 @@ theorem kvPastLog_same (γk γk' : KVNames) (h : kvSame γk γk') (log : mvcc.Lo
   unfold kvPastLog kvModel kvFold
   rw [h2, h3, h4, h5]
 
-/-- **The state of a range's reply**: linearizable, the one its update fired at; serializable, one of the cluster's
+/-- **The state of a read's reply** (a range's, a read-only transaction's): linearizable, the one its update fired at; serializable, one of the cluster's
 past. -/
 theorem rangeReplyOk_state (γr : ReadNames) (γk : KVNames) (hk : kvSame γr.kv γk) (c : w64) (ser : Bool)
     (log : mvcc.Log) (Q : KVState → IProp GF) :
@@ -2816,7 +2816,7 @@ theorem txnCallOut_st (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (
     txnCallOut (txnStOk γ t Q) resp err ⊢
       (⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), client.txnRespMsgK resp m ∗
         (if txn.txnReadonly t then
-          (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally t then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
           opRespsRel false (t.branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly t then σ.rev else
@@ -3025,7 +3025,7 @@ def delStOkV (o : OpFull) (Q : KVState → IProp GF) (m : DelRespM) : IProp GF :
 def txnStOkV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (m : TxnRespM) : IProp GF :=
   iprop(∃ σ : KVState,
     (if txn.txnReadonly t then
-      (if txn.txnServedLocally t then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+      (if txn.txnServedLocally t then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
     ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
       opRespsRel false (t.branch m.succeeded)
         (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 m.resps ∧
@@ -3348,13 +3348,8 @@ theorem txnAns_stV (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ
       exact hleases
   · -- read-only
     simp only [↓reduceIte]
-    icases H with ⟨%log, #Hc, %Hk, %Hp, -, HQ⟩
-    ihave ⟨%lt, HQ⟩ : iprop(∃ lt : LeaseTable,
-        if txn.txnServedLocally t then iprop(True) else □ Q (kvStateOf log lt)) $$ [HQ]
-    · cases hser : txn.txnServedLocally t
-      · simp only [hser, Bool.false_eq_true, ↓reduceIte]
-        icases HQ with ⟨%lt, -, #HQ⟩; iexists lt; iexact HQ
-      · iexists []; simp only [↓reduceIte]; itrivial
+    icases H with ⟨%log, #Hc, %Hk, %Hp, HQ⟩
+    ihave ⟨%lt, HQ⟩ := rangeReplyOk_state x.γr γ (hn x hx) c (txn.txnServedLocally t) log Q $$ HQ
     ihave %Hl := srvLogCert_logOk _ _ hrb $$ Hc
     obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel⟩ := Hp
     have hr : ((kvStateOf log lt).rev + 1 : Nat) = log.length := kvStateOf_rev_succ _ hlen
