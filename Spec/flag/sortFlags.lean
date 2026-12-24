@@ -29,7 +29,9 @@ abbrev flag.sortFlags.spec : Prop :=
       □ (∀ n l, ⌜m !! n = some l⌝ → ∃ fl, ⌜fl ∈ fls ∧ fl.Name' = n⌝ ∗ flag.isFlagPtr l fl) }}
     (App (Val (@! _root_.Perennial.flag.sortFlags)) (Val #r))
   {{ (sl : GoSlice) (ls : List Loc) (fls' : List _root_.Perennial.flag.Flag), RET #sl; flag.ownMapN r m ∗ sl ↦* ls ∗
-      ⌜flag.visitOrder fls' fls⌝ ∗ [∗list] _i ↦ l;fl ∈ ls;fls', flag.isFlagPtr l fl }}
+      ⌜flag.visitOrder fls' fls ∧ ls.length = fls'.length⌝ ∗
+      □ (∀ (i : Nat) (l : Loc) (fl : _root_.Perennial.flag.Flag), ⌜ls[i]? = some l ∧ fls'[i]? = some fl⌝ →
+        flag.isFlagPtr l fl) }}
 
 end spec
 

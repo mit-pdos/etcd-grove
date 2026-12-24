@@ -76,6 +76,75 @@ theorem typedPointsto_persist {V : Type} [TypedPointsto (GF := GF) V] (l : Loc) 
     typedPointsto (GF := GF) l v dq ⊢ |==> typedPointsto l v DFrac.discard :=
   (typedPointsto_dfractional (GF := GF) l v).dfractional_persist dq
 
+/-- `len` of a `map[string]*Flag` that may be nil. -/
+theorem wp_lenN (r : Loc) (m : GMap GoString Loc) :
+    {{ ownMapN (GF := GF) r m }}
+      (App (Val #(functions go.len [go.GoType.MapType go.string (go.GoType.PointerType Flag.ty)])) (Val #r))
+    {{ RET #(W64 (GMap.size m)); ownMapN r m ∗ ⌜GMap.size m < 2 ^ 63⌝ }} := by
+  iintro %Φ H HΦ
+  unfold ownMapN
+  icases H with (⟨%hr, %hm⟩ | H)
+  · subst hr hm
+    rw [GMap.map_size_empty]
+    wp_pures
+    iapply HΦ
+    isplitl
+    · ileft
+      ipureintro; simp
+    · ipureintro; exact Nat.two_pow_pos 63
+  · iapply wp_map_len_lt $$ H
+    inext
+    iintro ⟨H, %h⟩
+    iapply HΦ
+    isplitl
+    · iright; iexact H
+    · ipureintro; exact h
+
+/-- `for range` over a `map[string]*Flag` that may be nil, by a body that never leaves the loop. -/
+theorem wp_forRangeN (P : List GoString → Int → IProp GF) (body : GoFunc) (r : Loc) (m : GMap GoString Loc)
+    (Φ : val → IProp GF) :
+    ownMapN r m -∗
+    (∀ keys : List GoString,
+      ⌜(∀ k, k ∈ keys ↔ (m !! k).isSome) ∧ keys.length = GMap.size m ∧ keys.Nodup⌝ -∗
+      (P keys 0 ∗
+       □ (∀ (i : Int) (key : GoString) (v : Loc), ⌜keys[i.toNat]? = some key ∧ m !! key = some v⌝ -∗
+          P keys i -∗
+          WP (App (App (Val #body) (Val #key)) (Val #v))
+            {{ v, forMapPostcondition (P keys (i + 1)) (fun _ => iprop(False)) v }}) ∗
+       (P keys (GMap.size m) -∗ ownMapN r m -∗ Φ executeVal))) -∗
+    WP (App (App (Val (map.forRange go.string (go.GoType.PointerType Flag.ty))) (Val #r)) (Val #body)) {{ Φ }} := by
+  iintro Hm HΦ
+  unfold ownMapN
+  icases Hm with (⟨%hr, %hm⟩ | Hm)
+  · subst hr hm
+    have hk : (∀ k, k ∈ ([] : List GoString) ↔ ((∅ : GMap GoString Loc) !! k).isSome) ∧
+        ([] : List GoString).length = GMap.size (∅ : GMap GoString Loc) ∧ ([] : List GoString).Nodup :=
+      ⟨by simp, by rw [GMap.map_size_empty]; rfl, List.nodup_nil⟩
+    icases HΦ $$ %_ %hk with ⟨HP, -, HΦ⟩
+    rw [GMap.map_size_empty]
+    wp_pures
+    iapply HΦ $$ HP []
+    ileft
+    ipureintro; simp
+  · iapply wp_map_for_range P body _ _ r m _ Φ $$ Hm
+    iintro %keys %hk
+    icases HΦ $$ %keys %hk with ⟨HP, #Hi, HΦ⟩
+    iframe HP
+    isplitl []
+    · imodintro
+      iintro %i %key %v %h HP
+      ihave Hw := Hi $$ %i %key %v %h HP
+      iapply wp_wand $$ Hw
+      iintro %v Hv
+      unfold forMapPostcondition
+      icases Hv with (H | H | ⟨-, H⟩ | ⟨%_, -, H⟩ | ⟨-, H⟩)
+      · ileft; iexact H
+      · iright; ileft; iexact H
+      all_goals (iexfalso; iexact H)
+    · iintro HP Hm
+      iapply HΦ $$ HP
+      iright; iexact Hm
+
 /-- Storing into a map that may have been made just now. -/
 theorem ownMapN_not_nil (r : Loc) (m : GMap GoString Loc) (h : r ≠ map.nil) :
     ownMapN (GF := GF) r m ⊢ r ↦$ m := by

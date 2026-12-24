@@ -120,6 +120,31 @@ instance valueString_persistent (v : GoInterface) (t : GoString) (P : IProp GF) 
     Persistent (valueString v t P) := by
   unfold valueString; infer_instance
 
+/-- **`v.String()` returns some text with `T`** while its owner holds `P` (persistent): for a value whose text is not
+known (`durationValue`). -/
+def valueText (v : GoInterface) (T : GoString → Prop) (P : IProp GF) : IProp GF :=
+  iprop(∃ ii : GoInterfaceOk, ⌜v = GoInterface.ok ii⌝ ∗
+    {{ P }} (App (Val #(methods ii.ty go!"String" ii.v)) (Val #())) {{ (t : GoString), RET #t; ⌜T t⌝ ∗ P }})
+
+instance valueText_persistent (v : GoInterface) (T : GoString → Prop) (P : IProp GF) :
+    Persistent (valueText v T P) := by
+  unfold valueText; infer_instance
+
+theorem valueText_of_string (v : GoInterface) (t : GoString) (P : IProp GF) :
+    valueString v t P ⊢ valueText v (fun t' => t' = t) P := by
+  unfold valueString valueText
+  iintro ⟨%ii, %hii, #H⟩
+  iexists ii
+  isplitr
+  · ipureintro; exact hii
+  iintro !> %Φ HP HΦ
+  iapply H $$ HP
+  inext
+  iintro HP
+  iapply HΦ
+  iframe HP
+  ipureintro; rfl
+
 /-- **`v.Set(s)` succeeds**, taking what its owner holds from `P` to `Q` (persistent). -/
 def valueSet (v : GoInterface) (s : GoString) (P Q : IProp GF) : IProp GF :=
   iprop(∃ ii : GoInterfaceOk, ⌜v = GoInterface.ok ii⌝ ∗
