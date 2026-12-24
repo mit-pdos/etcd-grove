@@ -1244,7 +1244,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_otelgrpc_Assumption : _root_.Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Assumptions
+  import_otlptracegrpc_Assumption : _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.Assumptions
+  import_propagation_Assumption : _root_.Perennial.go_opentelemetry_io.otel.propagation.Assumptions
+  import_resource_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.resource.Assumptions
   import_trace_Assumption : _root_.Perennial.go_opentelemetry_io.otel.sdk.trace.Assumptions
+  import_semconv_Assumption : _root_.Perennial.go_opentelemetry_io.otel.semconv.v1_40_0.Assumptions
   import_traceutil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Assumptions
   import_log_Assumption : _root_.Perennial.log.Assumptions
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
@@ -1356,7 +1360,11 @@ attribute [instance] Assumptions.Config_instance
   Assumptions.import_bytes_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_otelgrpc_Assumption
+  Assumptions.import_otlptracegrpc_Assumption
+  Assumptions.import_propagation_Assumption
+  Assumptions.import_resource_Assumption
   Assumptions.import_trace_Assumption
+  Assumptions.import_semconv_Assumption
   Assumptions.import_traceutil_Assumption
   Assumptions.import_log_Assumption
   Assumptions.import_runtime_Assumption

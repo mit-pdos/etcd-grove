@@ -45,7 +45,11 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.storage
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import GeneratedProof.go_etcd_io.etcd.server.v3.verify
 public import GeneratedProof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
+public import GeneratedProof.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc
+public import GeneratedProof.go_opentelemetry_io.otel.propagation
+public import GeneratedProof.go_opentelemetry_io.otel.sdk.resource
 public import GeneratedProof.go_opentelemetry_io.otel.sdk.trace
+public import GeneratedProof.go_opentelemetry_io.otel.semconv.v1_40_0
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.go_uber_org.zap.zapcore
 public import GeneratedProof.go_uber_org.zap.zapgrpc

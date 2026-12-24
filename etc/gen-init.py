@@ -64,7 +64,19 @@ if not os.path.isdir(PERENNIAL_CODE):
     sys.exit(f'gen-init: no Perennial translations at {PERENNIAL_CODE}: fetch the pinned '
              'dependencies first (`lake env true`), or set PERENNIAL_DIR')
 
-ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
+# (real start-up's initializers, 2026-12-24) otel's SDK and OTLP trace exporter, which `embed` imports
+OTEL_ROOTS = ['go_opentelemetry_io.otel.' + _q for _q in (
+    'sdk', 'sdk.instrumentation', 'sdk.internal.attrnorm', 'sdk.internal.x', 'sdk.resource', 'sdk.trace',
+    'sdk.trace.internal.env', 'sdk.trace.internal.observ', 'semconv.v1_40_0', 'semconv.v1_43_0.otelconv',
+    'exporters.otlp.otlptrace', 'exporters.otlp.otlptrace.internal.tracetransform',
+    'exporters.otlp.otlptrace.otlptracegrpc', 'exporters.otlp.otlptrace.otlptracegrpc.internal',
+    'exporters.otlp.otlptrace.otlptracegrpc.internal.counter',
+    'exporters.otlp.otlptrace.otlptracegrpc.internal.envconfig',
+    'exporters.otlp.otlptrace.otlptracegrpc.internal.observ',
+    'exporters.otlp.otlptrace.otlptracegrpc.internal.otlpconfig',
+    'exporters.otlp.otlptrace.otlptracegrpc.internal.retry',
+    'exporters.otlp.otlptrace.otlptracegrpc.internal.x')] + ['github_com.cenkalti.backoff.v5']
+ROOTS = OTEL_ROOTS + ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          # the auth plan's A3c (2026-10-24): the Lock and Election services' servers
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3lock',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3election', 'go_etcd_io.etcd.server.v3.etcdserver',
@@ -5550,6 +5562,173 @@ constants) and `_bufferPool` (a `sync.Pool` literal whose `New` is a function li
             '_bufferPool': ['try wp_auto', 'rw [recv_eq_func_mk BAnon BAnon]', 'try wp_auto'],
             '$end': ['try wp_auto']},
 )
+# (real start-up's initializers, 2026-12-24) otel's SDK and OTLP trace exporter
+_OT = 'go_opentelemetry_io.otel'
+_OTT = f'{_OT}.exporters.otlp.otlptrace'
+_OTG = f'{_OTT}.otlptracegrpc'
+_OTDOC = """Its fact is `True`. Its initializer allocates its variables, initializes its imports and runs
+their translated initializers: """
+
+def _otel_feature(ns, vs):
+    """The configuration of an `internal/x` package: its variables `X = newFeature([]string{..}, func ..)`
+    (`x`, its value type and Lean type, the suffixes)."""
+    b = {}
+    for x, t, v, sf in vs:
+        l = ', '.join(f'(go!"{q}" : GoString)' for q in sf)
+        b[x] = ['try wp_auto',
+                f'wp_apply (wp_slice_literal (V := GoString) (l := [{l}])); isplitr;'
+                f' (· ipureintro; rfl); iintro %sl{x} ⟨Hsl{x}, -⟩',
+                'try wp_auto', 'wp_func_lits',
+                f'wp_apply (EtcdGrove.{ns}.newFeature.wp_proof (hG := hG) {t} {v} _ _ _ _) $$ Hsl{x} as %k{x} -',
+                'try wp_auto']
+    return dict(
+        doc=_OTDOC + 'features (`newFeature`, proved) of a\nlist of suffixes and a function literal, which is not called.',
+        alloc_types={x: f'(_root_.Perennial.{_OT}.{ns[5:]}.Feature {v})' for x, t, v, sf in vs},
+        before=b, imports=[f'Proof.{_OT}.{ns[5:]}.newFeature'])
+SPECIAL[f'{_OT}.sdk.internal.x'] = _otel_feature('otel.sdk.internal.x', [
+    ('Resource', 'go.string', 'GoString', ['RESOURCE']),
+    ('Observability', 'go.string', 'GoString', ['OBSERVABILITY', 'SELF_OBSERVABILITY']),
+    ('PerSeriesStartTimestamps', 'go.bool', 'Bool', ['PER_SERIES_START_TIMESTAMPS'])])
+SPECIAL[f'{_OTG}.internal.x'] = _otel_feature('otel.otlptracegrpc.internal.x', [
+    ('Observability', 'go.string', 'GoString', ['OBSERVABILITY'])])
+SPECIAL[f'{_OTG}.internal.x']['alloc_types'] = {'Observability': f'(_root_.Perennial.{_OTG}.internal.x.Feature GoString)'}
+SPECIAL[f'{_OTG}.internal.x']['imports'] = [f'Proof.{_OTG}.internal.x.newFeature']
+SPECIAL[_OTT] = newvars_cfg(dict(doc=_OTDOC + '`errAlreadyStarted`\n(`errors.New`) and the interface assertion on `*Exporter`.'), ['errAlreadyStarted'])
+SPECIAL[_OTG] = newvars_cfg(dict(doc=_OTDOC + 'two `errors.New` errors\nand the interface assertion on `*client`.'),
+                            ['errAlreadyStopped', 'errShutdown'])
+SPECIAL[f'{_OTG}.internal.counter'] = dict(
+    doc='Its fact is `True`. Its initializer allocates `exporterN`, at zero, and initializes its import.',
+    alloc_types={'exporterN': '_root_.Perennial.sync.atomic.Int64'})
+SPECIAL[f'{_OTG}.internal.observ'] = dict(
+    doc=_OTDOC + 'pointers to four\n`sync.Pool`s, whose `New` are function literals, not called.',
+    alloc_types={x: 'Loc' for x in ('measureAttrsPool', 'addOptPool', 'recordOptPool', 'errPartialPool')},
+    before={x: ['try wp_auto', 'wp_func_lits', 'try wp_auto']
+            for x in ('measureAttrsPool', 'addOptPool', 'recordOptPool', 'errPartialPool')})
+SPECIAL[f'{_OTG}.internal.otlpconfig'] = dict(
+    doc=_OTDOC + 'the options reader\n`DefaultEnvOptionsReader`, a struct of `os.Getenv`, `os.ReadFile` and a constant.',
+    alloc_types={'DefaultEnvOptionsReader': f'_root_.Perennial.{_OTG}.internal.envconfig.EnvOptionsReader'})
+SPECIAL[f'{_OTG}.internal.retry'] = dict(
+    doc=_OTDOC + 'the default\nconfiguration (constants) and the function value `waitFunc`.',
+    alloc_types={'DefaultConfig': f'_root_.Perennial.{_OTG}.internal.retry.Config', 'waitFunc': 'GoFunc'})
+SPECIAL[f'{_OT}.sdk.trace'] = newvars_cfg(dict(
+    doc=_OTDOC + 'two `errors.New`\nerrors and the interface assertions; two counters stay at zero.',
+    alloc_types={x: '_root_.Perennial.sync.atomic.Int64' for x in re.findall(
+        r'\(go\.GlobalAlloc (\S+) _root_\.Perennial\.sync\.atomic\.Int64\.ty\)',
+        read_translation(f'Code/go_opentelemetry_io/otel/sdk/trace.lean'))}),
+    ['errNegativeTraceIDRatio', 'errGreaterThanOneTraceIDRatio'])
+
+def _otelconv_cfg():
+    """`semconv/v1.43.0/otelconv`: string constants held in variables, and the option slices
+    `newX = []metric.IOption{metric.WithDescription(d), metric.WithUnit(u)}`, read off the translation."""
+    M = f'_root_.Perennial.{_OT}.metric'
+    t = read_translation('Code/go_opentelemetry_io/otel/semconv/v1_43_0/otelconv.lean')
+    t = t[t.index("noncomputable def initialize'"):]
+    at = {x: ('GoSlice' if y.startswith('(go.GoType.SliceType') else 'GoString')
+          for x, y in re.findall(r'\(go\.GlobalAlloc (\S+) (\S+)', t)}
+    order = [x for x in re.findall(r'GlobalVarAddr (\S+?)\)', t)][::-1]  # the stores' text is innermost first
+    sl = [x for x in order if at[x] == 'GoSlice']
+    args = re.findall(r'\(Let "\$a0" \(Val #\((go!"(?:[^"\\]|\\.)*")\)\)\n\s*\(App \(App \(Val \(GoInstruction '
+                      r'\(FuncResolve \S+\.metric\.(WithDescription|WithUnit) ', t)
+    assert [a[1] for a in args] == ['WithDescription', 'WithUnit'] * len(sl), (len(args), len(sl))
+    b = {}
+    for i, x in enumerate(sl):
+        d, u = args[2 * i][0], args[2 * i + 1][0]
+        b[x] = ['try wp_auto',
+                'wp_apply EtcdGrove.otel.metric.WithDescription.wp_proof', 'try wp_auto',
+                'wp_apply EtcdGrove.otel.metric.WithUnit.wp_proof', 'try wp_auto',
+                f'wp_apply (wp_slice_literal (V := GoInterface) (l := [interface.mkOk {M}.descOpt.ty #({d}),',
+                f'  interface.mkOk {M}.unitOpt.ty #({u})])); isplitr; (· ipureintro; rfl); iintro %sl{x} -',
+                'try wp_auto', f'iclear H{x}']
+    return dict(doc=_OTDOC + 'string constants, and\nthe instruments\' option slices (`metric.WithDescription`, `metric.WithUnit`, proved).',
+                alloc_types=at, before=b, heavy=True,
+                imports=[f'Proof.{_OT}.metric.WithDescription', f'Proof.{_OT}.metric.WithUnit'])
+SPECIAL[f'{_OT}.semconv.v1_43_0.otelconv'] = _otelconv_cfg()
+
+def _semconv_cfg():
+    """`semconv/v1.40.0`: 592 `KeyValue` variables `X = K.String(v)`, run together by `kvAllocs`/`kvInits`
+    (`Proof/go_opentelemetry_io/otel/attribute/KeyVars.lean`) at the list `kvVars`, read off the
+    translation, and `fmtWrapErrorType = reflect.TypeOf(fmt.Errorf("wrapped: %w", errors.New("err")))`."""
+    t = read_translation('Code/go_opentelemetry_io/otel/semconv/v1_40_0.lean')
+    keys = dict(re.findall(r'noncomputable def (\S+Key) \[GooseExts\] \[GoGlobalContext\] : val :=\n  #\((go!"[^"]*")\)', t))
+    t = t[t.index("noncomputable def initialize'"):]
+    kv = re.findall(r'\(Let "\$r0" \(Let "\$a0" \(Val #\((go!"[^"]*")\)\)\n\s*\(App \(App \(Val \(GoInstruction \(MethodResolve '
+                    r'\S+Key\.ty go!"String"\)\)\) \(Val (\S+?)\)\)', t)
+    xs = re.findall(r'KeyValue\.ty\)\)\) \(Pair \(App \(Val \(GoInstruction \(GlobalVarAddr (\S+?)\)', t)[::-1]
+    al = re.findall(r'\(go\.GlobalAlloc (\S+) \S+KeyValue\.ty\)', t)[::-1]
+    assert len(kv) == len(xs) == len(al) and set(xs) == set(al), (len(kv), len(xs), len(al))
+    A = f'EtcdGrove.«attribute»'
+    P = f'{_OT}.semconv.v1_40_0'
+    b = {('alloc', x): 'the allocations of `kvVars`' for x in al}
+    b.update({('store', x): 'the translated initializers of `kvVars`' for x in xs})
+    return dict(
+        doc=_OTDOC + """its 592 `KeyValue`
+variables `X = K.String(v)`, together (`kvVars`, `Proof/go_opentelemetry_io/otel/attribute/KeyVars.lean`), and
+`fmtWrapErrorType` (`reflect.TypeOf` of a `fmt.Errorf` with one `%w`).""",
+        alloc_types={'fmtWrapErrorType': 'GoInterface'},
+        pre=[f'namespace {P}', 'section kvVars', 'variable [GooseExts] [GoGlobalContext]', '',
+             '/-- The variables, in the order of their allocation (goose\'s: the last first). -/',
+             'def kvAllocd : List GoString :=', '  [' + ',\n   '.join(al) + ']', '',
+             '/-- The variables, their keys and values, in the order of their initializers. -/',
+             'def kvVars : List (GoString × GoString × GoString) :=',
+             '  [' + ',\n   '.join(f'({x}, {keys[k]}, {v})' for x, (v, k) in zip(xs, kv)) + ']',
+             '', 'end kvVars', f'end {P}', ''],
+        bulk=b,
+        bulk_steps={
+            'the allocations of `kvVars`': [
+                'refine .trans ?_ (EtcdGrove.wp_kvAllocs kvAllocd ?restA _ ?heA _)', 'case heA => exact rfl', 'iintro Hkv'],
+            'the translated initializers of `kvVars`': [
+                'refine .trans ?_ (EtcdGrove.wp_kvInits EtcdGrove.«attribute».Key.String.wp_proof kvVars ?restI _ ?heI ?hrI _)',
+                'case heI => exact rfl', 'case hrI => intro w; rfl',
+                'isplitl [Hkv]', '· iexact Hkv']},
+        before={'fmtWrapErrorType': [
+            'try wp_auto', 'wp_apply _root_.Perennial.errors.wp_New_errorString as %xe ⟨#_, #Mxe⟩', 'try wp_auto',
+            'wp_apply (wp_slice_literal (V := GoInterface) (l := [interface.mkOk '
+            '(go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe])); isplitr; (· ipureintro; rfl);'
+            ' iintro %slE ⟨HslE, -⟩', 'try wp_auto',
+            'wp_apply (EtcdGrove.fmt.wp_Errorf_wrapVar _ _ xe _ (by decide) (by rfl)) $$ [HslE] as %pe -',
+            '· iframe #; iexact HslE', 'try wp_auto',
+            'wp_apply _root_.Perennial.reflect.wp_TypeOf.1 $$ []', '· iexact {Hd:reflect}', 'try wp_auto']},
+        rec_depth=100000, heavy=True,
+        imports=[f'Proof.{_OT}.attribute.KeyVars', f'Proof.{_OT}.attribute.Key__String', 'Proof.fmt.ErrorfWrapVar'])
+SPECIAL[f'{_OT}.semconv.v1_40_0'] = _semconv_cfg()
+SPECIAL[f'{_OT}.sdk.trace.internal.observ'] = dict(
+    doc=_OTDOC + """`ErrQueueFull` (an
+attribute, `AttrErrorType`) and the meter options `meterOpts` (`metric.WithInstrumentationVersion(sdk.Version())`,
+`metric.WithSchemaURL`), all proved.""",
+    alloc_types={'ErrQueueFull': f'_root_.Perennial.{_OA}.KeyValue', 'meterOpts': 'GoSlice'},
+    before={'ErrQueueFull': [
+        'try wp_auto', 'wp_apply EtcdGrove.otel.otelconv.SDKProcessorSpanProcessed.AttrErrorType.wp_proof as %kvE -',
+        'try wp_auto'],
+        'meterOpts': [
+        'try wp_auto', 'wp_apply EtcdGrove.otel.sdk.Version.wp_proof', 'try wp_auto',
+        'wp_apply EtcdGrove.otel.metric.WithInstrumentationVersion.wp_proof as %fV -', 'try wp_auto',
+        'wp_apply EtcdGrove.otel.metric.WithSchemaURL.wp_proof as %fS -', 'try wp_auto',
+        f'wp_apply (wp_slice_literal (V := GoInterface) (l := [interface.mkOk _root_.Perennial.{_OT}.metric.meterOptionFunc.ty #fV,',
+        f'  interface.mkOk _root_.Perennial.{_OT}.metric.meterOptionFunc.ty #fS])); isplitr; (· ipureintro; rfl); iintro %slM -',
+        'try wp_auto']},
+    imports=[f'Proof.{_OT}.sdk.Version', f'Proof.{_OT}.metric.WithInstrumentationVersion',
+             f'Proof.{_OT}.metric.WithSchemaURL',
+             f'Proof.{_OT}.semconv.v1_43_0.otelconv.SDKProcessorSpanProcessed__AttrErrorType'])
+_RES_FN = re.findall(r'\(go\.GlobalAlloc (\S+) (\S+)', read_translation('Code/go_opentelemetry_io/otel/sdk/resource.lean'))
+SPECIAL[f'{_OT}.sdk.resource'] = newvars_cfg(dict(
+    doc=_OTDOC + """error variables
+(`errors.New`, and `fmt.Errorf` with one `%w`), the interface assertions, the function values its detectors
+call (none is called here) and `platformHostIDReader`, whose method value `read` it takes.""",
+    alloc_types={x: ('GoInterface' if y.startswith(('go.error', 'hostIDReader.ty')) else
+                    'Loc' if y.startswith('(go.GoType.PointerType') else
+                    '_root_.Perennial.sync.Once' if y.startswith('_root_.Perennial.sync.Once') else 'GoFunc')
+                 for x, y in _RES_FN},
+    before={'errMissingValue': [
+        'try wp_auto',
+        'wp_apply (wp_slice_literal (V := GoInterface) (l := [interface.mkOk '
+        '(go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xErrPartialResource])); isplitr;'
+        ' (· ipureintro; rfl); iintro %slE ⟨HslE, -⟩', 'try wp_auto',
+        'wp_apply (EtcdGrove.fmt.wp_Errorf_wrapVar _ _ xErrPartialResource _ (by decide) (by rfl)) $$ [HslE] as %pe -',
+        '· iframe #; iexact HslE', 'try wp_auto'],
+        'platformHostIDReader': ['try wp_auto', 'wp_alloc_anon', 'try wp_auto'],
+        '$end': ['try wp_auto']},
+    imports=['Proof.fmt.ErrorfWrapVar'], heavy=True), ['ErrPartialResource', 'ErrSchemaURLConflict'])
+
 # (prove-initleft, 2026-11-21) zapcore's fact: `DefaultClock` holds a fixed `systemClock` (zap's `NewNop` loads it)
 SPECIAL[_ZC]['doc'] = SPECIAL[_ZC]['doc'].replace("Its fact is `True`.", "Its fact: `DefaultClock` holds a fixed `systemClock` (zap's `NewNop`, which zap's\ninitializer runs, loads it; prove-initleft, 2026-11-21: until then `True`), and `_cePool` a fixed pool of\nowned entries (zap-z2, 2026-11-23: `CheckedEntry.Write` and `After` use it).")
 SPECIAL[_ZC]['finish'] = ['ipersist HDefaultClock', 'ipersist H_cePool'] + FIN_PRE[:6] + [
@@ -7453,7 +7632,18 @@ def _gen(p, cfg=None):
         # `{Hd:<pkg>}`: the name of the import's fact, by its position among the imports
         return re.sub(r'\{(Hd|Hlb):([\w.]+)\}', lambda m: f'{m.group(1)}{pk.index(m.group(2)) + 1}', l)
     before = dict(cfg.get('before', {}))
+    bulk = cfg.get('bulk', {})  # `(kind, variable) -> group`: one group's items run by its `bulk_steps`
+    bulk_done = set()
     for kind, x in items:
+        g = bulk.get((kind, x.rstrip(')')))
+        if g:
+            # (real start-up's initializers, 2026-12-24) variables run together by one lemma, at the first
+            if g not in bulk_done:
+                bulk_done.add(g)
+                A(f'  -- {g}')
+                for l in cfg['bulk_steps'][g]:
+                    A('  ' + hdsub(l))
+            continue
         if kind in ('initfn', 'opaqueinitfn'):
             # the `init` functions run after every variable initializer: `$inits`' steps first
             for l in before.pop('$inits', []):

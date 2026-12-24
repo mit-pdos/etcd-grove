@@ -42,7 +42,11 @@ public import Code.gopkg_in.natefinch.lumberjack_v2
 public import Perennial.Code.bytes
 public import Perennial.Code.context
 public import Code.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
+public import Code.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc
+public import Code.go_opentelemetry_io.otel.propagation
+public import Code.go_opentelemetry_io.otel.sdk.resource
 public import Code.go_opentelemetry_io.otel.sdk.trace
+public import Code.go_opentelemetry_io.otel.semconv.v1_40_0
 public import Code.go_etcd_io.etcd.pkg.v3.traceutil
 public import Perennial.Code.log
 public import Perennial.Code.runtime
@@ -418,12 +422,16 @@ noncomputable def isMemberInitialized [GooseExts] [GoGlobalContext] : GoString :
   go!"go.etcd.io/etcd/server/v3/embed.isMemberInitialized"
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.embed where
-  pkgImportedPkgs := [pkg_id.crypto.tls, pkg_id.errors, pkg_id.flag, pkg_id.fmt, pkg_id.math, pkg_id.net, pkg_id.net.http, pkg_id.net.netip, pkg_id.net.url, pkg_id.os, pkg_id.path.filepath, pkg_id.strings, pkg_id.sync, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.bbolt, pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil, pkg_id.go_etcd_io.etcd.client.pkg.v3.srv, pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil, pkg_id.go_etcd_io.etcd.client.pkg.v3.transport, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.pkg.v3.featuregate, pkg_id.go_etcd_io.etcd.pkg.v3.flags, pkg_id.go_etcd_io.etcd.pkg.v3.netutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery, pkg_id.go_etcd_io.etcd.server.v3.features, pkg_id.io, pkg_id.go_uber_org.zap.zapcore, pkg_id.go_uber_org.zap.zapgrpc, pkg_id.google_golang_org.grpc.grpclog, pkg_id.gopkg_in.natefinch.lumberjack_v2, pkg_id.bytes, pkg_id.context, pkg_id.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc, pkg_id.go_opentelemetry_io.otel.sdk.trace, pkg_id.go_etcd_io.etcd.pkg.v3.traceutil, pkg_id.log, pkg_id.runtime, pkg_id.sort, pkg_id.strconv, pkg_id.github_com.soheilhy.cmux, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.keepalive, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.go_etcd_io.etcd.client.v3.credentials, pkg_id.go_etcd_io.etcd.pkg.v3.debugutil, pkg_id.go_etcd_io.etcd.pkg.v3.runtime, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp, pkg_id.go_etcd_io.etcd.server.v3.storage, pkg_id.go_etcd_io.etcd.server.v3.verify, pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.runtime, pkg_id.github_com.tmc.grpc_websocket_proxy.wsproxy, pkg_id.go_etcd_io.etcd.pkg.v3.httputil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3client, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc, pkg_id.go_etcd_io.etcd.server.v3.storage.wal]
+  pkgImportedPkgs := [pkg_id.crypto.tls, pkg_id.errors, pkg_id.flag, pkg_id.fmt, pkg_id.math, pkg_id.net, pkg_id.net.http, pkg_id.net.netip, pkg_id.net.url, pkg_id.os, pkg_id.path.filepath, pkg_id.strings, pkg_id.sync, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.bbolt, pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil, pkg_id.go_etcd_io.etcd.client.pkg.v3.srv, pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil, pkg_id.go_etcd_io.etcd.client.pkg.v3.transport, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.pkg.v3.featuregate, pkg_id.go_etcd_io.etcd.pkg.v3.flags, pkg_id.go_etcd_io.etcd.pkg.v3.netutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery, pkg_id.go_etcd_io.etcd.server.v3.features, pkg_id.io, pkg_id.go_uber_org.zap.zapcore, pkg_id.go_uber_org.zap.zapgrpc, pkg_id.google_golang_org.grpc.grpclog, pkg_id.gopkg_in.natefinch.lumberjack_v2, pkg_id.bytes, pkg_id.context, pkg_id.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc, pkg_id.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc, pkg_id.go_opentelemetry_io.otel.propagation, pkg_id.go_opentelemetry_io.otel.sdk.resource, pkg_id.go_opentelemetry_io.otel.sdk.trace, pkg_id.go_opentelemetry_io.otel.semconv.v1_40_0, pkg_id.go_etcd_io.etcd.pkg.v3.traceutil, pkg_id.log, pkg_id.runtime, pkg_id.sort, pkg_id.strconv, pkg_id.github_com.soheilhy.cmux, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.keepalive, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.go_etcd_io.etcd.client.v3.credentials, pkg_id.go_etcd_io.etcd.pkg.v3.debugutil, pkg_id.go_etcd_io.etcd.pkg.v3.runtime, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp, pkg_id.go_etcd_io.etcd.server.v3.storage, pkg_id.go_etcd_io.etcd.server.v3.verify, pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.runtime, pkg_id.github_com.tmc.grpc_websocket_proxy.wsproxy, pkg_id.go_etcd_io.etcd.pkg.v3.httputil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3client, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc, pkg_id.go_etcd_io.etcd.server.v3.storage.wal]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.embed)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -631,7 +639,15 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.otel.propagation.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.otel.sdk.resource.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_opentelemetry_io.otel.sdk.trace.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.otel.semconv.v1_40_0.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.initialize') (Val #()))))))
   (App (Val doExecute)
