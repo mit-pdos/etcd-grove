@@ -8,6 +8,7 @@ hand.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.embed.Config__AddFlags
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__ElectionTicks
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__GetLogger
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__InferLocalAddr
@@ -28,8 +29,11 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.resolveURL
 public import Proof.go_etcd_io.etcd.server.v3.embed.updateCipherSuites
 public import Proof.go_etcd_io.etcd.server.v3.embed.updateMinMaxVersions
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Add
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__AddFlag
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Enabled
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__GetAll
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeatures
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
 public import Proof.maps.Copy
@@ -38,6 +42,10 @@ public import Proof.go_uber_org.zap.NewNop
 public import Proof.net.http.Axioms
 public import Proof.net.url.Results
 public import Net.Proof.net.SplitHostPortLinked
+public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.sort.Link
+public import Perennial.Proof.strings.Link
+public import Proof.go_etcd_io.etcd.pkg.v3.flags.Link
 public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 
 @[expose] public section
@@ -119,6 +127,22 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
+
+theorem featuregate.featureGate.wp_KnownFeatures [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.KnownFeatures.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.KnownFeatures.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings
+
+theorem featuregate.featureGate.wp_String [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.String.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
+
+theorem featuregate.featureGate.wp_AddFlag [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.AddFlag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.AddFlag.wp_proof featuregate.featureGate.wp_KnownFeatures featuregate.featureGate.wp_String _root_.Perennial.strings.wp_Join EtcdGrove.flag.FlagSet.wp_Var
+
+theorem embed.Config.wp_AddFlags [HasExt reflectExt] :
+    EtcdGrove.embed.Config.AddFlags.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Config.AddFlags.wp_proof EtcdGrove.flag.FlagSet.wp_StringVar EtcdGrove.flag.FlagSet.wp_BoolVar EtcdGrove.flag.FlagSet.wp_IntVar EtcdGrove.flag.FlagSet.wp_Int64Var EtcdGrove.flag.FlagSet.wp_UintVar EtcdGrove.flag.FlagSet.wp_Uint64Var EtcdGrove.flag.FlagSet.wp_DurationVar EtcdGrove.flag.FlagSet.wp_Var EtcdGrove.flags.wp_NewUniqueURLsWithExceptions EtcdGrove.flags.wp_NewUniqueStringsValue EtcdGrove.flags.wp_NewStringsValue EtcdGrove.flags.wp_NewUint32Value EtcdGrove.flags.UniqueURLs.wp_String EtcdGrove.flags.UniqueStringsValue.wp_String EtcdGrove.flags.StringsValue.wp_String EtcdGrove.flags.uint32Value.wp_String featuregate.featureGate.wp_AddFlag
 
 theorem embed.Config.wp_InitialClusterFromName :
     EtcdGrove.embed.Config.InitialClusterFromName.spec (GF := GF) (hG := hG) :=

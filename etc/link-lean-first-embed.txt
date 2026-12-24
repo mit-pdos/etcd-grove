@@ -38,3 +38,8 @@ embed_updateCipherSuites:
 embed_updateMinMaxVersions: tlsutil_GetTLSVersion
 types_NewURLsMap: @
 tlsutil_GetTLSVersion: @
+# the command line's flags (over `flag`'s and `pkg/v3/flags`' results)
+embed_Config__AddFlags: =EtcdGrove.flag.FlagSet.wp_StringVar =EtcdGrove.flag.FlagSet.wp_BoolVar =EtcdGrove.flag.FlagSet.wp_IntVar =EtcdGrove.flag.FlagSet.wp_Int64Var =EtcdGrove.flag.FlagSet.wp_UintVar =EtcdGrove.flag.FlagSet.wp_Uint64Var =EtcdGrove.flag.FlagSet.wp_DurationVar =EtcdGrove.flag.FlagSet.wp_Var =EtcdGrove.flags.wp_NewUniqueURLsWithExceptions =EtcdGrove.flags.wp_NewUniqueStringsValue =EtcdGrove.flags.wp_NewStringsValue =EtcdGrove.flags.wp_NewUint32Value =EtcdGrove.flags.UniqueURLs.wp_String =EtcdGrove.flags.UniqueStringsValue.wp_String =EtcdGrove.flags.StringsValue.wp_String =EtcdGrove.flags.uint32Value.wp_String featureGate__AddFlag
+featureGate__AddFlag: featureGate__KnownFeatures featureGate__String =_root_.Perennial.strings.wp_Join =EtcdGrove.flag.FlagSet.wp_Var
+featureGate__KnownFeatures: =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings
+featureGate__String: =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
