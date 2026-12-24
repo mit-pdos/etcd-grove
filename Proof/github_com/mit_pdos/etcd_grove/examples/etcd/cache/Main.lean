@@ -260,8 +260,12 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     unfold kvModelSt
     rw [kvModel_bootE _ _ (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog]
     rfl
+  have hS0 : client.KMStateOk (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
+    rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot),
+      kvModel_bootE _ _ (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog]
+    exact client.kmStateOk_of _ rfl
   imod (client.kmInv_alloc ρ.rd.kv _ (etcd_watch.wkW (trs.map pairOf))
-      (by rw [hσ0]; exact etcd_watch.wkW_start _)) $$ Hetcd with ⟨%γk, %Hγk, #Hkm, #Hl0⟩
+      (by rw [hσ0]; exact etcd_watch.wkW_start _) hS0) $$ Hetcd with ⟨%γk, %Hγk, #Hkm, #Hl0⟩
   rw [hσ0]
   obtain ⟨hγkv, hγW⟩ := Hγk
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
