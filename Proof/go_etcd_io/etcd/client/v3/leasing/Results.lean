@@ -1,18 +1,17 @@
 /-
-The results of `client/v3/leasing` so far (units 1 and 2: the protocol premise and the lease
+The results of `client/v3/leasing` so far (units 1 and 2: the protocol and the lease
 cache), restated at top level, with the trust base of each printed in the build log
 (`#print axioms`). Every function of `cache.go`, and of `util.go` but `gatherOps` and
 `gatherResponseOps` (nested transactions: unit 5), has a `Spec`/`Proof` pair and a linked result
 (`Link.lean`, generated).
 
-* **A leased value is stable** (`leasing_leased_value_stable`): under the protocol premise
-  (`LeasingProtocol pfx h`, a hypothesis about the deployment: every writer of a data key is a
-  leasing client of prefix `pfx`), if the lease key `pfx ++ k` is present at revisions `a ≤ b`
-  with one create revision, and its holder committed no transaction in `(a, b]`, then `k` has the
-  same record at `a` and `b`.
-* **A revoked lease still protects** (`leasing_revoked_protects`): after a lease key's record at
-  `a` (e.g. `"REVOKE"`), a transaction of anyone but the holder changes `k` only once that
-  incarnation is gone.
+* **The leasing protocol is an invariant** (`leasing_protocol_step`): the KV's ledger (`leaseR`) says that no revision
+  changed a tracked key while its lease record was there, but by the key's holder (`leaseHolder`, exclusive). Every
+  operation keeps it: one that could make such a change needs the holder.
+* **A leased value is stable** (`leasing_leased_value_stable`): the holder of `k`, having changed it last at or before
+  `a`, finds `k` at `b ≥ a` as it was at `a`, if the lease record at `b` was created by `a`.
+* **A revoked lease still protects** (`leasing_revoked_protects`): while the lease record is there (its value
+  `"REVOKE"`, say), an operation that needs no holder does not change `k`.
 * **The lease cache** (`leaseCache_Add`, `leaseCache_Get`, ...): exact transitions of the cache's
   state (`LeaseCacheSt`), with the client's step for each writer and the entries' acquisition
   facts (`entryFacts`); see their specs and `InvLeaseCache.lean`. `EvictRange` evicts `key`, not
@@ -23,12 +22,16 @@ Units 3, 4 and 5 (`txn.go`, `kv.go`): every function has a `Spec`/`Proof` pair a
 unconditional linked result (unit 5 proved the monitors, `NewKV` and `Close`, whose specs the
 results of units 3 and 4 had taken as hypotheses).
 
-* **Theorem 1, cached reads** (`leasing_get`, `getCached`; `leasing_cached_get_stable`,
-  `leasing_getResult_acq`): a `Get` served from the cache returns the cached answer of an entry
-  with its facts (etcd's record of the key at the entry's revision, the lease key with the
-  holder's lease); under the protocol premise, while the lease key keeps its incarnation and the
-  holder commits nothing, that record is etcd's (if the entry's cached key-value is still its
+* **Theorem 1, cached reads** (`leasing_get`, `getCached`; `leasing_getResult_acq`): a `Get` served
+  from the cache returns the cached answer of an entry with its facts (etcd's record of the key at the entry's revision, the lease key with the
+  holder's lease); by `leasing_leased_value_stable`, while that lease record lives and the holder does not
+  change the key, that record is etcd's (if the entry's cached key-value is still its
   acquisition's: this client's own writes change it, theorem 3).
+* **A cached entry is exact while its lease record lives** (`leasing_entryExact_stable`,
+  `leasing_tokExact_commit`, `leasing_getCached_exact`, `leasing_tokExact_get`): the holder of a
+  key's token (`leasingToks`, given by `NewKV` for the keys the caller names) knows its cached entry;
+  its gets return it, and its own transactions keep it exact (what the history must satisfy:
+  `leaseQuiet`, per key).
 * **Theorem 2, uncached operations** (`leasing_get`'s other cases, `leasing_put`,
   `leasing_delete`, `leasing_Txn_Commit`): what the client's contracts promise, linearizable
   (`lo ≤ r`).
@@ -44,6 +47,8 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.Link
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingResults
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseExact
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseRight
 
 @[expose] public section
 
@@ -70,24 +75,32 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
-/-- **A leased value is stable** (`InvLeasingModel.lean`). -/
-theorem leasing_leased_value_stable (pfx k : GoString) (h : LeasingHist) (a b : w64)
-    (sa sb : List EtcdKv) (lv lb : EtcdKv) (hk : LeasingDataKey pfx k)
-    (hab : sint.Z a ≤ sint.Z b) (hlv : kvOf sa (pfx ++ k) = some lv)
-    (hlb : kvOf sb (pfx ++ k) = some lb) (hc : lb.createRev = lv.createRev)
-    (hw : ∀ z : Int, sint.Z a < z → z ≤ sint.Z b → h.writer z ≠ lv.lease) :
-    LeasingProtocol (GF := GF) pfx h ∗ etcdState a [] sa ∗ etcdState b [] sb ⊢
-      ⌜kvOf sb k = kvOf sa k⌝ :=
-  leased_value_stable pfx k h a b sa sb lv lb hk hab hlv hlb hc hw
+/-- **The leasing protocol is an invariant of the KV** (`InvLeaseLedger.lean`): every operation keeps it, given the
+holders of the tracked keys it could change while leased. -/
+theorem leasing_protocol_step (ℓ : LeaseLedger) (op : KVOp) (A : List (GoString × Nat)) (σ : KVState)
+    (hσ : client.KMStateOk σ) (hW : client.LeasedUnder (fun k => ℓ.pfx <+: k) σ.changes) (hroom : kvRoom σ)
+    (hf : ∀ k ∈ ℓ.keys, k ∉ A.map Prod.fst → opFree ℓ.pfx k op) :
+    leaseHolders (GF := GF) ℓ A ∗ leaseR ℓ σ.changes ⊢ |==> (leaseR ℓ (kvOpStep op σ).changes ∗
+      leaseHolders ℓ (A.map fun x => (x.1, heldRev op σ x.2)) ∗
+      ⌜∀ x ∈ A, x.2 ≤ σ.rev ∧ quietLog ℓ.pfx x.1 x.2 σ.log⌝) :=
+  leaseR_step ℓ op A σ hσ hW hroom hf
 
-/-- **A revoked lease still protects** (`InvLeasingModel.lean`). -/
-theorem leasing_revoked_protects (pfx k : GoString) (h : LeasingHist) (a : w64)
-    (sa : List EtcdKv) (lv : EtcdKv) (hk : LeasingDataKey pfx k)
-    (hlv : kvOf sa (pfx ++ k) = some lv) (z : Int) (haz : sint.Z a < z) (hz : z < 2 ^ 63)
-    (hchg : kvOf (h.st (z - 1)) k ≠ kvOf (h.st z) k) (hw : h.writer z ≠ lv.lease) :
-    LeasingProtocol (GF := GF) pfx h ∗ etcdState a [] sa ⊢
-      ⌜∀ lz, kvOf (h.st (z - 1)) (pfx ++ k) = some lz → lz.createRev ≠ lv.createRev⌝ :=
-  revoked_protects pfx k h a sa lv hk hlv z haz hz hchg hw
+/-- **A leased value is stable** (`InvLeaseRight.lean`). -/
+theorem leasing_leased_value_stable (γ : client.KMNames) (ℓ : LeaseLedger) (k : GoString) (n : Nat) (a b : w64)
+    (sa sb : List EtcdKv) (lb : EtcdKv) (hna : (n : Int) ≤ sint.Z a) (hab : sint.Z a ≤ sint.Z b)
+    (hlb : kvOf sb (ℓ.pfx ++ k) = some lb) (hc : sint.Z lb.createRev ≤ sint.Z a) :
+    client.kmInvR γ (leaseR ℓ) ∗ leaseHolder (GF := GF) ℓ k n ∗ (client.etcdModelOfKV γ).etcdState a [] sa ∗
+        (client.etcdModelOfKV γ).etcdState b [] sb ⊢
+      |={⊤}=> (leaseHolder ℓ k n ∗ ⌜(∃ la, kvOf sa (ℓ.pfx ++ k) = some la) ∧ kvOf sb k = kvOf sa k⌝) :=
+  leaseHolder_stable γ ℓ k n a b sa sb lb hna hab hlb hc
+
+/-- **A revoked lease still protects** (`InvLeaseLedger.lean`): while `k`'s lease record is there, whatever its value, an
+operation that needs no holder leaves `k` as it is. So a writer that put `"REVOKE"` must wait for the record's deletion. -/
+theorem leasing_revoked_protects (pfx k : GoString) (op : KVOp) (hf : opFree pfx k op) (σ : KVState)
+    (hσ : client.KMStateOk σ) (hW : client.LeasedUnder (fun k => pfx <+: k) σ.changes) (hk : LeasingDataKey pfx k)
+    (hroom : kvRoom σ) (hl : mvcc.findKey (pfx ++ k) σ.kvs ≠ none) :
+    mvcc.findKey k (kvOpStep op σ).kvs = mvcc.findKey k σ.kvs :=
+  Classical.byContradiction fun hne => hl (opFree_step hf hσ hW hk hroom hne)
 
 /-- `lc.Add(key, resp, op)` (`Spec/go_etcd_io/etcd/client/v3/leasing/leaseCache__Add.lean`). -/
 theorem leaseCache_Add : leaseCache.Add.spec (GF := GF) (hG := hG) := leaseCache.wp_Add
@@ -176,15 +189,43 @@ theorem leasing_monitorSession : leasingKV.monitorSession.spec (GF := GF) (hG :=
 /-- `lkv.Txn(ctx)` (`Spec/go_etcd_io/etcd/client/v3/leasing/leasingKV__Txn.lean`). -/
 theorem leasing_Txn : leasingKV.Txn.spec (GF := GF) (hG := hG) := leasingKV.wp_Txn
 
-/-- **Theorem 1's corollary** (`InvLeasingResults.lean`). -/
-theorem leasing_cached_get_stable (pfx key : GoString) (h : LeasingHist) (e : LeaseEntry) (b : w64)
-    (sb : List EtcdKv) (hk : LeasingDataKey pfx key) (hrev : sint.Z e.rev ≤ sint.Z b)
-    (hw : ∀ z : Int, sint.Z e.rev < z → z ≤ sint.Z b → h.writer z ≠ e.lease) :
-    LeasingProtocol (GF := GF) pfx h ∗ entryFacts pfx key e ∗ etcdState b [] sb ⊢
-      ∃ (s : List EtcdKv) (lv : EtcdKv), □ etcdState e.rev [] s ∗
-        ⌜kvOf s (pfx ++ key) = some lv ∧ lv.lease = e.lease ∧
-          ∀ lb, kvOf sb (pfx ++ key) = some lb → lb.createRev = lv.createRev → kvOf sb key = e.acq⌝ :=
-  cached_get_stable pfx key h e b sb hk hrev hw
+/-- **An exact entry is etcd's record while its lease record lives** (`InvLeaseExact.lean`). -/
+theorem leasing_entryExact_stable (pfx k : GoString) (w : LeaseVal) (n : w64) (sn : List EtcdKv)
+    (hn : sint.Z w.hm.revision ≤ sint.Z n) :
+    entryExact (GF := GF) pfx k w ∗ leaseQuiet pfx k w.hm.revision n ∗ etcdState n [] sn ⊢
+      ⌜∀ ln, kvOf sn (pfx ++ k) = some ln → sint.Z ln.createRev ≤ sint.Z w.hm.revision →
+        kvOf sn k = w.kv⌝ :=
+  entryExact_stable pfx k w n sn hn
+
+/-- **The owner's transaction keeps its entry exact** (`InvLeaseExact.lean`). -/
+theorem leasing_tokExact_commit (pfx k : GoString) (v v' : Option LeaseVal) (hm : HdrM) (r : w64)
+    (s : List EtcdKv) (os : List OpFull) (tops : List TxnOp)
+    (hr : hm.revision = r) (hr0 : 0 < sint.Z r) (hwf : EtcdStateWf [] s)
+    (hops : os.mapM txnOpOf = some tops) (ht : tokOps hm k os v v')
+    (hg : ∀ o ∈ os, opNames k o → keyGuarded pfx k v s)
+    (htr : ∀ w, v = some w → Tracked k w os)
+    (hlk : ∀ o ∈ os, opTouches (pfx ++ k) o → o.t ≠ W64 2)
+    (hh : ∀ w, v = some w → sint.Z w.hm.revision ≤ sint.Z r ∧
+      (txnWrote (runOps r s tops).2 = true → sint.Z w.hm.revision < sint.Z r)) :
+    tokExact (GF := GF) pfx k v ∗
+      txnStates [] r s (runOps r s tops).1 (txnWrote (runOps r s tops).2) ∗
+      (∀ w, ⌜v = some w⌝ -∗ leaseQuiet pfx k w.hm.revision (r - W64 1)) ⊢ tokExact pfx k v' :=
+  tokExact_commit pfx k v v' hm r s os tops hr hr0 hwf hops ht hg htr hlk hh
+
+/-- **A cached get returns the entry the caller's last step left**, exact (`InvLeaseExact.lean`). -/
+theorem leasing_getCached_exact (γ : LeasingNames) (pfx key : GoString) (v : Option LeaseVal)
+    (o : OpFull) (ret : Loc) (hk : key ∈ γ.keys) :
+    tokExact (GF := GF) pfx key v ∗ getCached γ pfx key v o ret ⊢
+      ∃ (w : LeaseVal) (more : Bool) (count : w64), ⌜v = some w⌝ ∗ entryExact pfx key w ∗
+        freshGetResp ret w.hm more count (w.get o) :=
+  getCached_exact γ pfx key v o ret hk
+
+/-- **`Get` keeps the token's entry exact**, or gives it a fresh exact one (`InvLeaseExact.lean`). -/
+theorem leasing_tokExact_get (γ : LeasingNames) (pfx : GoString) (lo : w64)
+    (v v' : Option LeaseVal) (o : OpFull) (ret : Loc) (err : GoInterface) :
+    tokExact (GF := GF) pfx o.key v ∗ getOutcome γ pfx lo v v' o ret err ⊢
+      tokExact pfx o.key v' ∗ getOutcome γ pfx lo v v' o ret err :=
+  tokExact_get γ pfx lo v v' o ret err
 
 /-- The cached get's answer of an entry whose cached key-value is its acquisition's. -/
 theorem leasing_getResult_acq (o : OpFull) (e : LeaseEntry) (h : e.kv = e.acq) :
@@ -257,6 +298,7 @@ end leasing
 end EtcdGrove
 end Perennial
 
+#print axioms Perennial.EtcdGrove.leasing.leasing_protocol_step
 #print axioms Perennial.EtcdGrove.leasing.leasing_leased_value_stable
 #print axioms Perennial.EtcdGrove.leasing.leasing_revoked_protects
 #print axioms Perennial.EtcdGrove.leasing.leaseCache_Add
@@ -280,7 +322,10 @@ end Perennial
 #print axioms Perennial.EtcdGrove.leasing.leasing_waitRescind
 #print axioms Perennial.EtcdGrove.leasing.leasing_monitorLease
 #print axioms Perennial.EtcdGrove.leasing.leasing_monitorSession
-#print axioms Perennial.EtcdGrove.leasing.leasing_cached_get_stable
+#print axioms Perennial.EtcdGrove.leasing.leasing_entryExact_stable
+#print axioms Perennial.EtcdGrove.leasing.leasing_tokExact_commit
+#print axioms Perennial.EtcdGrove.leasing.leasing_getCached_exact
+#print axioms Perennial.EtcdGrove.leasing.leasing_tokExact_get
 #print axioms Perennial.EtcdGrove.leasing.leasing_getResult_acq
 #print axioms Perennial.EtcdGrove.leasing.leasing_update_tracks_put
 #print axioms Perennial.EtcdGrove.leasing.leasing_update_ignoreValue

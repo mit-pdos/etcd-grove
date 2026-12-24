@@ -2541,6 +2541,9 @@ through `W`).
 
 ## Leasing: the protocol as a premise on the history
 
+**Superseded 2026-12-24** by "Leasing: the protocol is an invariant" (at the end): no deployment meets the premise `LeasingProtocol`, and
+it is removed. What is said below of the keyspace, `WithIgnoreLease` and the lease-expiry window still holds.
+
 **2026-10-10 · proposed** (units 1 and 2 of `client/v3/leasing`; the premise's form, the holder's
 writes and the cache's lock decided here, for review)
 
@@ -46089,6 +46092,70 @@ a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in
 **Open.** `HTTP1` is specified only: it needs `bufio.(*Reader).ReadLine` and `http.ParseHTTPVersion` with bodies. `HandleError` and
 `SetReadTimeout` have no spec; `embed` calls neither.
 
+## Leasing: the KV premise by transaction shape, and a right to send (2026-12-24 · #102 item 14 (C), branch `zp3-leaseC-right/2026-12-24`)
+
+**Problem.** Leasing's specs took a KV that commits any transaction (`isEtcdTxnKVO`). The deployed KV
+keeps an invariant of its history, so it commits only some transactions, some of them only for one
+client.
+
+**The KV.** `isEtcdTxnKVR kv pfx R` takes a resource per transaction: `R t Φ` (`TxnRight`) lets `t` be
+sent once and gives `Φ r s` if it is answered at `r` on the state `s`; an error gives nothing back,
+since the transaction may still commit. `isEtcdTxnKVOn kv pfx P` (the transactions satisfying `P`) is
+the case `shapeRight P`, and `isEtcdTxnKVO` is `P := True`, so its other users are unchanged. A shape
+alone is not enough: the guard `create(pfx k) < g` is legal for anyone at some `g`, so "one writer per
+leased key" is not a property of the transaction.
+
+**Leasing.** The shapes are in `InvLeasingShapes.lean`, a constructor of `leasingTxn` per place the Go
+code commits. `NewKV` takes `R` and asks that anyone have it for what leasing sends of its own
+(`leasingOwn`: `acquire`, `rescind`, `revoke` with a get). Every writing method takes its caller's
+right to what it sends:
+
+* `Put`, `Delete` (and `Do` of them): `lkvSends lkv T`, anyone may send the transactions `T`, with
+  `T` the method's own (`keyWrites`, `deleteWrites`). It is persistent: `put` sends its write twice if
+  the first reply is an error (`tryModifyOp`, then `revoke`; `issues/leasing-put-retried-after-error.md`,
+  branch `zp3-scw14/2026-12-24`), so a right that an error uses up cannot serve it.
+* `Commit` (and `serverTxn`, `Do` of a transaction): `commitRight lkv γ pfx K F b I Q`. `I` gives the
+  right to whatever `serverTxn` sends for `b`; if the guards hold, `Q r s` comes back, and if they do
+  not, or the cache answered, `I` does.
+
+**Token and right meet in the guard's revision** (`tokGuard γ K F k g`): the shapes hold only guards
+that the caller's tokens allow, `guardRev (F k) g`, so `g ≤ 1` on a key whose token says `none`. A
+client that caches nothing of a leased key then needs no right to it: its write commits only if there
+is no lease record. This serves every attempt of the loops, since an attempt leaves the entry or evicts
+it (`tokGuard_set`). The guard loops state this one fact for every operation (`guardsOp`), which gives
+what the guards say of the state (`toksNamed_of`).
+
+`LeasingWrites γ pfx U` (`InvLeasingWrites.lean`; as `ContenderWrites` for the lock and election recipes)
+says that every shape keeps `γ.W`, the user's writes being those `U` admits (`keyWrites.leasing`,
+`deleteWrites.leasing`, `isServerTxnOf.leasing` put a method's transactions in `leasingTxn pfx U`). It
+holds for a KV that accepts everything (`of_writable`), and for "each revision puts at most one key of
+`P`" if the user's transactions put at most one (`of_onePut`). `leasingTxn_commitMode` (`CommitModeLinked.lean`): if they name no
+lease, every shape is in a class the deployed `Commit` serves (`kmCommitMode`).
+
+**Rejected.** The admitted writes `adm` as a ghost name fixed by `NewKV` (the first version): two
+clients of one KV differ in what they may send, and a method's caller knows its own write. A separate
+premise per call site in `isLeasingKV`: the client would prove six triples about one method.
+
+**What is left.** The instance at the deployed KV: "Leasing: a deployed client", below.
+
+## Leasing: a token per key
+
+2026-12-24, `zp3-leaseAB/2026-12-24` (#102 item 14, steps A and B). The leasing KV's specs said what its cache *may* hold:
+`getCached` allowed any entry ever in the cache, and `commitToCache` said nothing of the cache. Now a caller owns the keys it uses.
+
+* **`leasingToks γ K F`** owns the tracked keys satisfying `K`; `F k` is the value of `k`'s cached entry (`LeaseVal`), or `none`. The
+  tracked keys are the `ks` that the caller gives `NewKV`; a key outside them needs no token and gets no promise, so `ks = []` is the old specs.
+  Every function that may change the entry of a tracked key takes its token and returns it at the new value. The monitors evict without
+  it, so the token says "if the key has an entry, it is this one" (`KeyOk`), and a function may return `none`.
+* **`entryExact`** speaks of the entry's own header revision, and only if the lease record is in etcd there. Rejected: exact "now", or
+  exact while the session lives. Both are false: `issues/leasing-expired-session-stale-get`, `leasing-stale-entry-after-reset`,
+  `leasing-rescind-after-reacquire` leave an entry whose record is gone.
+* **`leaseQuiet pfx k a b`** (no change of `k` in `(a, b]` while its lease record was there) is what the laws ask of the history, in place of
+  `LeasingProtocol`. That premise gives etcd's state at every later revision, and one writer per revision, so no deployment provides
+  it (step D's finding). The ledger gives `leaseQuiet` (`leaseHolder_quiet`).
+* **`Tracked`** excludes the puts whose record `Update` gets wrong (`issues/leasing-update-stale`), and is a premise of the law, not of `Commit`.
+* **Not strengthened**: `eval`. A transaction answered from the cache says what it read of some state of the cache, not of the caller's tokens.
+
 ## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
 
 **The adapter's state** (`client.kmInv`) now also holds `KMStateOk σ`: the state is `kvStateOf` of its log and leases, and
@@ -46159,6 +46226,49 @@ make `runSTM` commit again; the earlier spec allowed it (`resp = null` said noth
 `SpecPlan`'s `NewSTM` (`etcdLent`, `effIn`) has the same shape with `Post = Pre`; it differs in that the update is given of the
 whole state.
 
+
+## Leasing: the protocol is an invariant (2026-12-24 · #102 item 14 D, branch `zp3-leasemodel/2026-12-24`)
+
+**Problem.** Leasing's results took `LeasingProtocol pfx h`. It gives etcd's state at every revision to come, and names one
+writer lease per revision for all keys. No deployed etcd provides either, so the results said nothing of a running system.
+
+**The ledger** (`InvLeaseLedger.lean`). `leaseR ℓ`, a resource over the log kept by the KV (`client.kmInvR`), and per tracked
+key `k` an exclusive `leaseHolder ℓ k n`: the right to change `k` while its lease record `pfx ++ k` is there, and the
+knowledge that no revision after `n` did (`quietLog`). `leaseR_step` is one theorem for every operation: it keeps the ledger,
+given the holders of the tracked keys it isn't free for. `opFree pfx k op` is syntactic: `op` leaves `k` alone, or writes it
+under a guard that holds only if there is no lease record (`g ≤ 1`). The guard with a larger `g` is legal for anyone who
+guesses it, so no condition on the transaction can replace the holder. A holder is of a *key*, not of a session: the
+client that owns it may lose its lease and take the key again.
+
+**The right to commit** (`InvLeaseRight.lean`). `ledgerRight ℓ P` is a `TxnRight`: the holders that `t` needs go in, and come
+back at the revision of the answer with `leaseQuiet` since their own last change (`leaseHeld`). What the cache's laws ask of
+the history (`leaseQuiet`, `InvLeaseExact.lean`) is thus a result, not a premise. A transaction that is free needs nothing
+(`ledgerRight_free`). `leaseHolder_quiet` gives the same for a state read later.
+
+**The results.** `leasing_leased_value_stable` and `leasing_revoked_protects` are restated over the ledger;
+`leasing_protocol_step` is new. `LeasingProtocol` and `leasing_cached_get_stable` are deleted (the latter is
+`leasing_entryExact_stable` with the ledger's `leaseQuiet`).
+
+**Rejected.** The holder as a pure fact in the adapter's `γ.W`: who sent a transaction is not in the log. Keeping the old
+theorems beside the new: their premise is met by nobody.
+
+**What is left.** The proof that the deployed client's `Commit` takes `ledgerRight`: `ledgerRight_write_au` is the write's
+update and `leaseHeld_of` (with `commit_rev_wrote`) what comes back. Done: "Leasing: a deployed client", below.
+
+## Leasing takes any context (2026-12-24 · #102 item 14, branch `zp3-leasectx/2026-12-24`)
+
+**Problem.** Every leasing spec that may reach `waitRescind` asked for `context.isCancelCtxCtx ctx cs`: the context is a
+`*cancelCtx` made by `WithCancel`. A `context.WithTimeout`'s is a `*timerCtx`, so no caller with a request timeout, the usual
+one, could use `Put`, `Delete`, `Do` or `Commit`. The premise dates from when Perennial's `WithCancel` had only that triple.
+
+**Now** they ask for `context.isContext` alone. The one use, `waitRescind`'s `WithCancel(ctx)`, is by Perennial's proved
+`wp_WithCancel_ctx`, for any `isContext` parent: a `*timerCtx` is one (`isContext_timerCtx_of`), and a parent already done
+cancels the child at once (`propagateCancel`). `NewKV` drops it of the client's own context the same way. Every premise is
+weaker, so the callers stay.
+
+**Kept.** `Election.Observe`'s and `lockerMutex.Lock`'s could drop it the same way (`NewSession.spec` has since: "Leasing: a
+deployed client").
+
 ## STM: a deployed client, over an owner's prefix of the shared KV (2026-12-24, branch `zp3-stmlib/2026-12-24`)
 
 `etcd_dist.isEtcdSTMClient_of_new` (`examples/etcd/dist/PfxSTMClientLinked.lean`): a client `New` returned for endpoints of an auth-off
@@ -46200,3 +46310,25 @@ variable `envs`, whose model (`runtime_envs`) is an arbitrary list: a program th
   a premise on the whole list.
 - **Rejected:** a second, unrelated list for `Environ` with a law tying it to `env` (two states for one fact); `Environ` as one
   operation returning the list (it would put Go's `copyenv` in the trusted step, and allocate).
+
+## Leasing: a deployed client (2026-12-24 · #102 item 14, branch `zp3-leasedeploy/2026-12-24`)
+
+`etcd_dist_client.isLeasingEtcdClient_of_new` (`examples/etcd/dist/client/LeasingClientLinked.lean`): a client that `New` returned
+for endpoints of an auth-off cluster meets `NewKV`'s premise, over a KV that keeps the ledger (`kmInvR γ (leaseR ℓ)`), with the
+right `ledgerRight ℓ (leasingTxn ℓ.pfx U)`.
+
+* **The client's contract was one no client meets.** `isEtcdKV kv []` returned `kvGetResult`, which has a cell for every key of
+  etcd's state, and took keys-only gets (whose leases etcd clears) and serializable ones. Leasing now asks `isEtcdGetKV` and
+  `isEtcdDoKV`: gets that are exact and linearizable (`OpFull.getServed`), answered with the selected records (`kvGetAnswer`). Its
+  proofs used nothing more. `isEtcdKV` is unchanged for its other users.
+* **Starting a session** needs `Grant` and `KeepAlive`, not a lease client (`sessionStartClient`; `sessionRevokeReady` goes to the
+  session, for `Close`). `NewSession.spec` says so, with no `isCancelCtxCtx`, and `wp_proofStartOps` is now its proof.
+* **`Commit` with a right** (`kmTxnRight γ pfx R`, `isEtcdTxnKVR_of_right`): for each `R t Φ`, the KV's one write update, which gives
+  `Φ` at the state met; or, for a `t` that only reads, a read update. `kmTxnRight_ledger` and `kmTxnRight_reads` are its instances.
+* **Nested transactions** (`TxnServed.lean`): etcd evaluates a nested transaction's comparisons before the whole run, our model at the
+  state it meets. They agree if the nested transaction is the first operation of its list (`opsServed`), which leasing's is.
+
+**What is left.** (1) `hr`: no user's transaction is a single delete of a range. `deleteRangeRPC` sends a keys-only get, and
+`txnRespOwn` says a get's records have their leases, which etcd clears (`issues/etcd-range-keys-only-lease.md`). A contract with
+keys-only results would lift it. (2) `leasingUserOk`: users' transactions name no lease, are not nested, and put no key twice.
+(3) Closing a session needs a revocation permit, which this model does not issue (`etcdRevokeOk`).

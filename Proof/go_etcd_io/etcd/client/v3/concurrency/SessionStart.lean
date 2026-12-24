@@ -71,4 +71,16 @@ theorem sessionStartClient_of_full [EM : EtcdModel GF] (cl : Loc) (cctx : GoInte
   iframe Hid
   ipureintro; exact Hnz
 
+/-- A client whose lease may be used in full starts a session, and closes it. -/
+theorem sessionClient_of_full [EM : EtcdModel GF] (cl : Loc) (cctx : GoInterface) :
+    isEtcdSessionClient (GF := GF) cl cctx ⊢ sessionStartClient cl cctx ∗ sessionRevokeReady cl := by
+  iintro #H
+  isplitl []
+  · iapply sessionStartClient_of_full $$ H
+  iunfold isEtcdSessionClient at H
+  icases H with ⟨-, #Hl, -⟩
+  unfold sessionRevokeReady
+  iintro !> %id -
+  iexact Hl
+
 end Perennial.EtcdGrove.concurrency

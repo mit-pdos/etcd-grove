@@ -24,15 +24,6 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.leasing go_etcd_io.et
 
 /-! ## The acquisition transaction -/
 
-/-- `acquire`'s transaction for the get `o`, the lease key `lk` and the lease `id`: if the lease
-key was never created and the data key has no lease, `o` and put the lease key with `id`; else
-`o` and get the lease key. -/
-def acquireTxn (key lk : GoString) (id : w64) (o : OpFull) : TxnModel :=
-  { cmps := [compareM (cmpKeyM .create lk) .eq (.num (W64 0)),
-             compareM (cmpKeyM .lease key) .eq (.num (W64 0))],
-    thenOps := [.get o, .put lk [] id],
-    elseOps := [.get o, .get (opGetModel lk [])] }
-
 theorem acquireTxn_linearizable (key lk : GoString) (id : w64) (o : OpFull) :
     (acquireTxn key lk id o).linearizable = true := by
   simp [acquireTxn, TxnModel.linearizable, TxnOp.linearizable]
