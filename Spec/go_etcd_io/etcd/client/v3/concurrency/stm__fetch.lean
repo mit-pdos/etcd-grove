@@ -32,9 +32,9 @@ response (`readsAdd`), and the range responses of one transaction are not modell
 header. A client error aborts it (`stmRet`). At most `stmCallMax` keys, each within `stmKeyMax` (the
 read transaction fits a gRPC message, `fetchTxn_size`). -/
 abbrev stm.fetch.spec : Prop :=
-  ∀ (b : Loc) (pfx : GoString) (reads : GMap GoString ReadM) (gs : List (OpFull → OpFull))
+  ∀ (V : EtcdView GF) (b : Loc) (pfx : GoString) (reads : GMap GoString ReadM) (gs : List (OpFull → OpFull))
     (ksl : GoSlice) (ks : List GoString),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (stmEnv pfx b ∗ stmRsetOwn pfx b reads ∗ stmOptsOwn b gs ∗ ⌜ReadOptsOk gs⌝ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (stmEnv V pfx b ∗ stmRsetOwn pfx b reads ∗ stmOptsOwn b gs ∗ ⌜ReadOptsOk gs⌝ ∗
       ksl ↦*□ ks ∗ ⌜∀ k ∈ ks, pfx <+: k⌝ ∗
       ⌜ks.length ≤ stmCallMax ∧ ∀ k ∈ ks, k.length ≤ stmKeyMax⌝) }}
     (App (Val (b @!! go.GoType.PointerType stm.ty @!! go!"fetch")) (Val #ksl))
