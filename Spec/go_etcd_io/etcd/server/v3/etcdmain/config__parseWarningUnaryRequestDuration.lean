@@ -23,11 +23,11 @@ variable [sem : go.Semantics]
 
 /-- See the file header; for a duration that is not zero. -/
 abbrev etcdmain.config.parseWarningUnaryRequestDuration.spec : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (c : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config),
+  ∀ (p : Loc) (c : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config),
   c.WarningUnaryRequestDuration' ≠ W64 0 →
-  {{ ((structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦{dq} c : IProp GF) }}
+  {{ ((structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c : IProp GF) }}
     (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"parseWarningUnaryRequestDuration")) (Val #()))
-  {{ RET #c.WarningUnaryRequestDuration'; (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦{dq} c }}
+  {{ RET #c.WarningUnaryRequestDuration'; (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c }}
 
 end spec
 

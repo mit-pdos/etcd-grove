@@ -33,8 +33,9 @@ abbrev etcdmain.newConfig.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.flag ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
       isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features ∗
-      embed.varsInit ∗ etcdmain.ignoredInit ∗
+      embed.varsInit ∗ etcdmain.varsInit ∗
       globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
+      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogFormat ↦□ go!"json" ∗
       embed.ownRaftTimeouts }}
     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.newConfig)) (Val #()))
   {{ (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r : embed.CfgRefs), RET #p;

@@ -33,6 +33,7 @@ abbrev embed.Config.AddFlags.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.flag ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗ embed.varsInit ∗
       globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
+      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogFormat ↦□ go!"json" ∗
       flag.flagsBound fs [] [] ∗ p ↦ embed.defaultCfg r lvl ∗ embed.ownDiscovery r.secure r.auth ∗
       embed.ownRaftTimeouts ∗ featuregate.ownGateAt r.gate false serverGateKnown ∅ }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"AddFlags")) (Val #fs))

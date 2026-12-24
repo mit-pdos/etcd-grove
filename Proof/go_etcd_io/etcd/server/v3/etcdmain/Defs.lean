@@ -217,12 +217,14 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- What the initializer of `etcdmain` leaves of the variable `newConfig` reads (persistent): the ignored names. -/
-def ignoredInit : IProp GF :=
-  iprop(∃ sl : GoSlice, globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.ignored ↦□ sl ∗ sl ↦*□ ignoredNames)
+/-- **What the command line's functions read of `etcdmain`'s package variables** (persistent; nothing writes them after
+the initializer): the ignored names and the two values of `--discovery-fallback`. -/
+def varsInit : IProp GF :=
+  iprop((∃ sl : GoSlice, globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.ignored ↦□ sl ∗ sl ↦*□ ignoredNames) ∗
+    globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.fallbackFlagExit ↦□ go!"exit" ∗ globalAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.fallbackFlagProxy ↦□ go!"proxy")
 
-instance ignoredInit_persistent : Persistent (ignoredInit (GF := GF)) := by
-  unfold ignoredInit; infer_instance
+instance varsInit_persistent : Persistent (varsInit (GF := GF)) := by
+  unfold varsInit; infer_instance
 
 /-- **What the settings change** of the `config` at `p`: the configuration, the values the flags are bound to and
 the feature gate. -/

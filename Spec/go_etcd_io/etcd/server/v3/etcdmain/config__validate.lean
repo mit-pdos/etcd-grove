@@ -33,9 +33,9 @@ abbrev etcdmain.config.validate.spec (P : _root_.Perennial.go_etcd_io.etcd.serve
   (K !! go!"LeaseCheckpointPersist").isSome → (K !! go!"LeaseCheckpoint").isSome →
   (featuregate.gateValue K E go!"LeaseCheckpointPersist" = true →
     featuregate.gateValue K E go!"LeaseCheckpoint" = true) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗ featuregate.isGate g K E ∗ P c ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗ isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ featuregate.isGate g K E ∗ P c ∗
       (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c ∗
       (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"cf" p) ↦ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.configFlags.mk f cs fb) ∗
       flags.ownSelective fb [go!"exit", go!"proxy"] go!"exit" ∗
