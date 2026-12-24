@@ -472,7 +472,7 @@ theorem then_commit_nested_refusedD (wp_Then : EtcdGrove.txn.Then.spec (GF := GF
   · iframe #
     iframe Hobj
     ipureintro
-    exact ⟨by simp [OpT.txnOps, OpT.txnOp, txnOpOf_put], rfl, rfl⟩
+    exact ⟨OpT.sends_of_txnOps (by simp [OpT.txnOps, OpT.txnOp, txnOpOf_put]), rfl, rfl⟩
   ihave Hobj : txnObjAt (GF := GF) tp [a] ci cd
       ⟨t4M (keyOfK go!"c" who go!"t3") go!"vt", false, true, false⟩ $$ [Hobj]
   · iExactEq Hobj

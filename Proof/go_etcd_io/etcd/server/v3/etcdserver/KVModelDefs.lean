@@ -1281,6 +1281,39 @@ def kvReqStep (rq : apply.IRRModel) (σ : KVState) : KVState :=
   | some op => kvOpStep op σ
   | none => σ
 
+/-- **The results of the transaction `t` at the state `σ`** (2026-12-24): a read-only `t`'s gets each read the store
+at the revision it names (`readRev`: the current one if none), its verdict and so its branch the current store's; a
+writing `t`'s are the server's run's (`srvRunTxn`). Those of the run wherever no get names a revision
+(`txnRunRes_latest`). -/
+def txnRunRes (σ : KVState) (t : TxnModel) : List TxnOpResult :=
+  txn.runRes (fun rev => (σ.at (σ.readRev rev)).kvs) (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t
+
+theorem txnRunRes_latest (σ : KVState) (t : TxnModel)
+    (h : txn.txnReadonly t = true → txn.getsRevLe 0 (t.branch (txn.txnOk σ.kvs t))) :
+    txnRunRes σ t = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 :=
+  txn.runRes_latest _ _ _ t
+    (fun rev hr => by unfold KVState.readRev; rw [if_pos hr]; rfl) h
+
+/-- A log's state answers a transaction as the log does (its gets at revisions the log has). -/
+theorem txnRunRes_kvStateOf (l : mvcc.Log) (lt : LeaseTable) (t : TxnModel) (hl : l ≠ [])
+    (h : txn.txnReadonly t = true →
+      txn.getsRevLe ((l.length : Int) - 1) (t.branch (txn.txnOk (mvcc.stateAfter l) t))) :
+    txnRunRes (kvStateOf l lt) t = txn.logRes l t := by
+  have hpos := List.length_pos_iff.2 hl
+  unfold txnRunRes txn.logRes
+  rw [kvStateOf_kvs, kvStateOf_rev, show l.length - 1 + 1 = l.length by omega]
+  cases hro : txn.txnReadonly t with
+  | false => unfold txn.runRes; rw [hro]; rfl
+  | true =>
+  apply txn.runRes_congr
+  intro o ho
+  have hle := h hro o ho
+  unfold KVState.readRev txn.logRead
+  split
+  · exact kvStateOf_kvs l
+  · apply kvStateOf_at_kvs
+    unfold sint.nat; unfold sint.Z at hle; omega
+
 theorem kvStateOf_commitLog (l : mvcc.Log) {lt : LeaseTable} (cs : List mvcc.Change) (hl : l ≠ []) :
     kvStateOf (mvcc.commitLog l cs) lt = (kvStateOf l lt).commit cs := by
   have hpos := List.length_pos_iff.2 hl

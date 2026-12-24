@@ -373,7 +373,7 @@ theorem kvPrefix.Do.wp_proof
       try wp_auto
       have hkeys : OpRespM.keysGeL q.length (OpRespM.unpfxL p.length m.resps) :=
         OpRespM.keysGeL_unpfxL p q m.resps
-          (txnResp_keysPfx (p ++ q) _ σ.kvs _ (txnWire_pfx_under (p ++ q) W) m.succeeded m.resps
+          (txnRespsAt_keysPfx (p ++ q) σ _ (txnWire_pfx_under (p ++ q) W) m.succeeded m.resps
             Hfacts.1 Hfacts.2.1)
       wp_apply wp_unprefixT kv r.txn' q sl ps (OpRespM.unpfxL p.length m.resps) $$ [$Hq $Hrs $Hsl $Hks] as Hks
       · iframe #

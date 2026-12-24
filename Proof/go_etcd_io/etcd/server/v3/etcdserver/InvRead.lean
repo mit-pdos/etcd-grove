@@ -219,7 +219,8 @@ def rangeReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (
     txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp) ∗ txn.rangeRespRt resp)
 
 /-- **A successful read-only `Txn` of `t`** (as `rangeReadOk`): the server's run of `t` on the
-state after a certified log `log` (`srvRunTxn`: its verdict and results, no change), the
+state after a certified log `log` (`srvRunTxn`'s verdict; the results `logRes`: each get at the revision it names,
+one the log has, `getsRevLe`, 2026-12-24), the
 response's header revision `log`'s last, read after the read index unless every get is
 serializable (`txnServedLocally`; `readLogOk`, as `rangeReadOk`'s), the header's id fields owned,
 `log` extending the floor `F` (unit V2, as `rangeReadOk`'s), the caller's certificate of `log`
@@ -229,13 +230,14 @@ and, if linearizable, the read deposit's result at a committed raft log whose mo
 def txnReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (t : TxnModel)
     (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
-    ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
+    ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧
+        txn.getsRevLe ((log.length : Int) - 1) (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ ∗
     (if txn.txnServedLocally t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnServedLocally t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
-      (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
+      (txn.logRes log t) ∗
     txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp)
 
 /-- **A successful writing `Txn` of `t`** (as `Put`'s and `DeleteRange`'s): the request the

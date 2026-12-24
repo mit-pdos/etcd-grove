@@ -14,7 +14,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxHV
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvTxnUpdate
 public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
-public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxn
+public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxnDefs
 
 @[expose] public section
 
@@ -44,6 +44,10 @@ theorem kvs_of_start {σ₀ σ : KVState} (h0 : KVFresh σ₀) (h : KVExt σ₀ 
 
 theorem KVFresh.rev_eq {σ₀ σ : KVState} (h0 : KVFresh σ₀) (h : KVExt σ₀ σ) : σ.rev = σ.changes.length := by
   rw [h.rev_eq, h0.1, Nat.zero_add]
+
+/-- The revision of a state extending such a start is positive. -/
+theorem KVFresh.rev_pos {σ₀ σ : KVState} (h0 : KVFresh σ₀) (h : KVExt σ₀ σ) : 1 ≤ σ.rev :=
+  Nat.le_trans h0.2.2 h.rev_le
 
 /-- A transaction's step commits its run's changes, or does nothing (a refused one, a dead lease). -/
 theorem kvOpStep_txn_or (t : TxnModel) (σ : KVState) :

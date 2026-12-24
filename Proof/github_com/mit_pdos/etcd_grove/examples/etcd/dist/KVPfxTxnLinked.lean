@@ -138,7 +138,7 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       (kvPfxTxnQ p γh σ₀ b.model lf Pre Post)) $$ [Hlt Hobj Hau]
     · iframe Pc Hlt Hobj Hkp HkvW
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau]; rotate_left
@@ -165,18 +165,14 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iunfold kvPfxTxnQ at HQ
       icases HQ with ⟨#Hlb, #Hlb2, %Hpre, HP⟩
       obtain ⟨hsucc, hrel, hrev, h63, hok, hok2, hnr, hlease, -⟩ := Hs
+      have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
       have hok2 := hok2 trivial
       have hstep := kvOpStep_txn_success σ (txnWireOf b.model) m.succeeded hro hsucc hnr (hlease trivial)
       rw [srvRunTxn_km σ _ hp hok] at hsucc hrel hrev hstep hok2
       have hrc := kvLogOk_rev σ hok
       have hlen := (kvLogOk_log hok).2.2.2
       have hlp := Hpre.1.length_le
-      have hpos : 1 ≤ σ.rev := by
-        have h1 := h0.rev_eq Hpre.2
-        have h2 := Hpre.2.2.2.length_le
-        have h3 := h0.2.2
-        have h4 : σ₀.rev = σ₀.changes.length := by rw [show σ₀.rev = σ₀.compacted + σ₀.changes.length from rfl, h0.1, Nat.zero_add]
-        omega
+      have hpos : 1 ≤ σ.rev := h0.rev_pos Hpre.2
       have hv : pfxView p σ = txn.underPfx p (mvcc.stateAfter σ.log) := by rw [← kvLogOk_kvs σ hok]; rfl
       by_cases hcs : (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) b.model).2.1 = []
       · rw [hcs, KVState.commit_nil] at hrev hstep
@@ -215,7 +211,7 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     iapply (v3.txn.wp_Commit tp addr api γk none false ci cd b Q) $$ [Hlt Hobj]
     · iframe Pc Hlt Hobj Hkp HkvW
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl []; rotate_left
@@ -242,6 +238,7 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iframe Hlt
       ileft; ipureintro; exact Herr.1
     obtain ⟨hsucc, hrel, hrev, h63, hok, -⟩ := Hs
+    have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
     rw [srvRunTxn_km σ _ hp hok] at hsucc hrel
     have hrc := kvLogOk_rev σ hok
     -- the state read is one of the shared history, at a positive revision
@@ -261,11 +258,8 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         iframe Hlb
         ipureintro
         have h1 := h0.rev_eq Hpre.2
-        have h2 := Hpre.2.2.2.length_le
-        have h3 := h0.2.2
-        have h4 : σ₀.rev = σ₀.changes.length := by rw [show σ₀.rev = σ₀.compacted + σ₀.changes.length from rfl, h0.1, Nat.zero_add]
         have h5 := Hpre.1.length_le
-        exact ⟨by omega, fun _ => by omega⟩
+        exact ⟨h0.rev_pos Hpre.2, fun _ => by omega⟩
     imod Hseen with ⟨#Hlb, %Hseen⟩
     imodintro
     iapply HΦ

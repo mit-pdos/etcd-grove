@@ -537,14 +537,6 @@ end
 
 end resp
 
-theorem txnInModel_of (t : TxnModel) (cs : List CmpModel) (ts es : List v3rpc.ReqOp)
-    (h : txn.txnReadonly t = true → txnModelIn t) (hm : v3rpc.txnModelOf cs ts es = some t) :
-    v3rpc.txnInModel cs ts es := by
-  intro t' ht'
-  rw [hm] at ht'
-  cases ht'
-  exact h
-
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
@@ -1818,8 +1810,6 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iframe
       iframe Hc0
       isplitr
-      · ipureintro; intro h; exact absurd h hnone
-      isplitr
       · rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) .none = iprop(True) from rfl]
         itrivial
       ipureintro; intro h; exact absurd h hnone
@@ -1858,8 +1848,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       rw [He'] at Hnil; cases Hnil
   | none =>
   simp only
-  icases Hspec with ⟨#HΨe, %Hpl, %Q, Hnp, %c, %F, %na, #Hc0, #HF, #Hna, Hspec⟩
-  have hin := Hpl
+  icases Hspec with ⟨#HΨe, %Q, Hnp, %c, %F, %na, #Hc0, #HF, #Hna, Hspec⟩
   ihave Hdx : iprop(|={⊤}=> ∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
       ⌜v3rpc.kvDepPreL (ρ.kv.au = false) (ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
       ⌜(txn.txnReadonly t = true ∧ ((d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q)) ∨
@@ -1924,8 +1913,6 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       ipureintro; rfl
     iframe
     iframe Hc0
-    isplitr
-    · ipureintro; exact fun _ => txnInModel_of t _ _ _ hin Hmod
     ipureintro
     exact fun _ => ⟨Hdp, fun t' ht' hro => by obtain rfl := Option.some.inj (Hmod.symm.trans ht'); exact Hwl hro⟩
   inext
@@ -2034,7 +2021,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         · ipureintro; exact Hkeys
         ipureintro
         obtain ⟨h1, h2, h3, h4, h5⟩ := Hmm
-        refine ⟨Hlog.2.1, Hlog.2.2.1, Hlog.2.2.2.2, ?_, h2, h3, h4, ?_⟩
+        refine ⟨Hlog.2.1, Hlog.2.2.1, Hlog.2.2.2.2.1, ?_, h2, h3, h4, ?_, Hlog.2.2.2.2.2⟩
         · rw [h1]
         · rw [h4]; exact h5
       | false =>
@@ -3184,8 +3171,7 @@ theorem client_delete_any [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 theorem client_txn_anyW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (wl : Option KVWl) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hok : txnDepthOk (txnWireOf b.model) ∧
-      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
+    (hok : txnDepthOk (txnWireOf b.model))
     (hw : txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
@@ -3209,7 +3195,7 @@ theorem client_txn_anyW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     isplitl []
     · iunfold kvRegsW; iframe #
     isplitl []
-    · ipureintro; exact ⟨hok.1, hok.2, hw⟩
+    · ipureintro; exact ⟨hok, hw⟩
     isplitl []
     · iunfold knownAt; iframe #
     isplitl [Hnp]; rotate_left
@@ -3255,13 +3241,12 @@ theorem client_txn_anyW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
 `txn.Commit.spec`): etcd's KV specs registered at the members, their committed indices at least
 `c` and floor `F`, and the caller's update at each member's names (`[∧ list]`), persistent or on a
 builder that sends a write at most once, the transaction within protobuf's
-recursion limit, if read-only within the model (until 2026-12-06 plain: `notes/txn-nested.md`, Q2
+recursion limit (until 2026-12-06 plain: `notes/txn-nested.md`, Q2
 lifted); `nil` with the reply's `txnReplied` of some member, or an error. -/
 theorem client_txn_any [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hok : txnDepthOk (txnWireOf b.model) ∧
-      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
+    (hok : txnDepthOk (txnWireOf b.model))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ ([∗list] x ∈ ms, kvRegsAt x) ∗
@@ -3541,7 +3526,7 @@ theorem client_delete_end_to_end [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 /-- **`client_txn_end_to_end`** (the vertical slice's unit V2): `Commit()` of the client's
 transaction builder at the state `b` (`txnObjAt`: from `kv.Txn` on a `*kv` over a connection to
 the server at `addr`, then `If`/`Then`/`Else`), within protobuf's
-recursion limit (`txnDepthOk`) and, if read-only, within the txn package's model (`txnModelIn`; until
+recursion limit (`txnDepthOk`; until
 2026-12-06 of plain operations: `notes/txn-nested.md`, Q2 lifted), with `Txn` registered with etcd's spec, by a client that knows the committed index
 `c` and has the floor `F`: `nil` and the reply's message `m` with `txnReplied` at `c` and `F` for
 the transaction the server decodes (`txnWireOf b.model`), with (2026-10-15, unit T2) `Q` of the
@@ -3556,8 +3541,7 @@ path's and read loop's being the same, `ρ.rd = γr`), its update persistent. -/
 theorem client_txn_end_to_end [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (c cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (F : mvcc.Log) (Q : KVState → IProp GF)
-    (hok : txnDepthOk (txnWireOf b.model) ∧
-      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
+    (hok : txnDepthOk (txnWireOf b.model))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
         kvRegs (srvsAt addr E γr cid mid) ∗

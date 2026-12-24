@@ -34,7 +34,8 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 
 /-- `executeTxn(ctx, lg, txnWrite, rt, txnPath, tresp, skip)` at a transaction `k`: a write one
 (begun at `σ`, `pend` pending), or (`k.isRead`) the read-only wrapper of a read transaction at
-`σ`. No size premise (each get's sort from its range's `stateOk`). A done context (read-only):
+`σ`: there each get reads the revision it names, one the store has (`getsRevIn`, what `checkTxn` checked;
+`execRes`; 2026-12-24, until then revision `0`). No size premise (each get's sort from its range's `stateOk`). A done context (read-only):
 `fmt.Errorf("applyTxn: failed Range: %w", …)` of the range's error (`txn.txnRangeErr`, with that
 prefix; kvscw, #84, 2026-12-06: was `mvcc.ctxErrorf`, any prefixes).
 
@@ -55,7 +56,10 @@ abbrev txn.executeTxn.spec : Prop :=
       (if txn.MTxn.isRead k then iprop(True) else txn.leasesKnown L (txn.mstate k)) ∗
       (⌜txn.MTxn.isRead k = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L (mvcc.pendItems k.state.log k.pend) w) ∗
       ⌜txn.Reach k.state ∧
-        txn.OpsOk false s0 (W64 (k.state.log.length : Int)) (txn.mstate k) ops ∧
+        ((txn.MTxn.isRead k = true → txn.getsRevIn k.state.crev (k.state.rev : Int) ops ∧
+            ∀ o : OpFull, TxnOp.get o ∈ ops → txn.validSortTarget o) ∧
+          (txn.MTxn.isRead k = false →
+            txn.OpsOk false s0 (W64 (k.state.log.length : Int)) (txn.mstate k) ops)) ∧
         (txn.MTxn.isRead k = true ∨ txn.WinOps w s0 (W64 (k.state.log.length : Int)) (txn.mstate k) ops) ∧
         (txn.MTxn.isRead k = true → ∀ op ∈ ops, txn.opIsGet op = true) ∧
         (nd = false → txn.MTxn.isRead k = true) ∧ (∀ op ∈ ops, op.putsLe etcdKeyMax)⌝ }}
@@ -65,7 +69,8 @@ abbrev txn.executeTxn.spec : Prop :=
       ((⌜err = GoInterface.nil ∧ n = W64 (txn.nestedCount s0 t : Int) ∧
             (txn.MTxn.isRead k = true → run.1 = [])⌝ ∗
         mvcc.api.mvccTxn tw γ trace (txn.MTxn.append k run.1) ∗
-        txn.respsIs skip s0 (W64 (k.state.log.length : Int)) (txn.mstate k) tresp ops run.2 ∗ txn.respsRt tresp ∗
+        txn.respsIs skip s0 (W64 (k.state.log.length : Int)) (txn.mstate k) tresp ops
+          (txn.execRes (txn.MTxn.isRead k) (txn.logRead k.state.log) s0 (W64 (k.state.log.length : Int)) (txn.mstate k) ops) ∗ txn.respsRt tresp ∗
         (if txn.MTxn.isRead k then iprop(True)
          else txn.leasesKnown L (txn.mstate (txn.MTxn.append k run.1))) ∗
         (⌜txn.MTxn.isRead k = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L

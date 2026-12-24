@@ -152,37 +152,76 @@ theorem txn.responseOpIs_txn_et (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s :
   isplitl []; · ipureintro; exact Hhn
   cases cs.all (cmpHolds s0) <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> iexact Hops
 
-/-- A range of a transaction (revision `0`) at a context that may be done: the response, or
+/-- A range of a transaction at a revision the store has, at a context that may be done: the response, or
 the context's error (`fmt.Errorf`'s, `mvcc.ctxErrorf`). -/
 theorem txn.rangeResult_txn_or_err_et (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64)
-    (crev : Int) (o : OpFull) (hrev0 : o.base.rev = W64 0) (h0 : 0 ≤ sint.Z rev)
-    (hcrev : crev ≤ sint.Z rev)
+    (crev : Int) (o : OpFull) (hle : sint.Z o.base.rev ≤ sint.Z rev)
+    (hcrev : crev ≤ sint.Z (mvcc.rangeRev rev o.base.rev))
     (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0)) :
     rangeResult (GF := GF) resp err log rev crev o true ⊢
       (⌜err = GoInterface.nil⌝ ∗
         ∃ (kvs : List EtcdKv) (more : Bool),
           rangeResponseIs resp rev kvs more
-            (W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int)) ∗
-          ⌜(∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
+            (W64 ((rangeIn (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o).length : Int)) ∗
+          ⌜(∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o) kvs' ∧
             kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
             (sint.Z o.base.limit < 2 ^ 63 - 1 → more =
-              (!o.base.countOnly && srvMore o (rangeSel (mvcc.stateAt log (sint.nat rev)) o)))⌝) ∨
+              (!o.base.countOnly && srvMore o (rangeSel (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o)))⌝) ∨
         mvcc.ctxErrorf err := by
   iintro #H
   ihave #H2 := H
   iunfold rangeResult at H2
   icases H2 with (⟨%Hf, -⟩ | ⟨-, #He⟩ | ⟨%Hok, -⟩ | ⟨%Hc, -⟩)
-  · have h00 : sint.Z (W64 0 : w64) = 0 := by decide
-    rw [hrev0, h00] at Hf; omega
+  · omega
   · iright; iapply mvcc.rangeKeysErr_ctxErrorf _ $$ He
   · ileft
-    iapply rangeResult_txn resp err log rev crev o hrev0 h0 hset (Or.inl Hok.2.1) $$ H
-  · -- (M2, S1) a latest read is never compacted
-    exfalso
-    have h00 : sint.Z (W64 0 : w64) = 0 := by decide
-    have hRR : mvcc.rangeRev rev o.base.rev = rev := by
-      unfold mvcc.rangeRev; rw [hrev0, h00]; simp
-    rw [hRR] at Hc; omega
+    iapply rangeResult_txn resp err log rev crev o hle hset (Or.inl Hok.2.1) $$ H
+  · -- (M2, S1) the revision read is not compacted
+    exfalso; omega
+
+/-- **What a get of the run reads**: a read transaction's get the committed log at the revision it names (one the
+store has), a write transaction's (which names none) the transaction's state. -/
+theorem txn.getReads_et (k : MTxn) (X : List mvcc.Change) (o : OpFull) (hreach : txn.Reach k.state)
+    (hX : txn.MTxn.isRead k = true → X = [])
+    (hr : txn.MTxn.isRead k = true → sint.Z o.base.rev ≤ (k.state.rev : Int) ∧
+      (0 < sint.Z o.base.rev → k.state.crev ≤ sint.Z o.base.rev))
+    (hw : txn.MTxn.isRead k = false → o.base.rev = W64 0) :
+    sint.Z o.base.rev ≤ sint.Z (txn.MTxn.append k X).readRev ∧
+      (txn.MTxn.append k X).state.crev ≤ sint.Z (mvcc.rangeRev (txn.MTxn.append k X).readRev o.base.rev) ∧
+      mvcc.stateAt (txn.MTxn.append k X).readLog
+          (sint.nat (mvcc.rangeRev (txn.MTxn.append k X).readRev o.base.rev)) =
+        (if txn.MTxn.isRead k then logRead k.state.log o.base.rev
+          else mvcc.applyChanges (W64 (k.state.log.length : Int)) (txn.mstate k) X) := by
+  have hreach' : txn.Reach (txn.MTxn.append k X).state := by rw [txn.MTxn.append_state]; exact hreach
+  have hcr := txn.crev_le_readRev _ hreach'
+  have h0r := txn.readRev_nonneg _ hreach'
+  have hks : kindState (txn.MTxn.append k X) = _ := txn.kindState_append k X hreach hX
+  unfold kindState at hks
+  have h00 : sint.Z (W64 0 : w64) = 0 := by decide
+  cases hk : txn.MTxn.isRead k with
+  | false =>
+    have h0 := hw hk
+    have hRR : mvcc.rangeRev (txn.MTxn.append k X).readRev o.base.rev = (txn.MTxn.append k X).readRev := by
+      unfold mvcc.rangeRev; rw [h0, h00]; simp
+    rw [hRR, h0, h00]
+    exact ⟨h0r, hcr, hks⟩
+  | true =>
+    obtain ⟨h1, h2⟩ := hr hk
+    rw [txn.MTxn.append_read k X hk] at hcr h0r hks ⊢
+    cases k with
+    | write σ pend => simp [txn.MTxn.isRead] at hk
+    | read σ =>
+      have h3 := hreach.2
+      simp only [mvcc.api.MTxn.state, mvcc.api.MTxn.readRev, mvcc.api.MTxn.readLog, txn.mstate] at *
+      have hrv : sint.Z (W64 (σ.rev : Int)) = (σ.rev : Int) := by unfold mvcc.api.MvccState.rev; word
+      refine ⟨by omega, ?_, ?_⟩
+      · unfold mvcc.rangeRev; split
+        · exact hcr
+        · exact h2 (by omega)
+      · simp only [↓reduceIte]
+        unfold mvcc.rangeRev logRead; split
+        · rw [hks, hX hk, applyChanges_nil']
+        · rfl
 
 theorem txn.executeTxn.wp_proof
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
@@ -263,7 +302,7 @@ theorem txn.executeTxn.wp_proof
       "Htrc" ∷ traceutil.ownTrace trace te ∗
       "Hskel" ∷ opsSkel s0 (rps.drop (sint.nat n)) (ops.drop (sint.nat n)) ∗
       "#Hdone" ∷ responseOpsIs skip s0 r st (rps.take (sint.nat n)) (ops.take (sint.nat n))
-        (srvOps s0 r st (ops.take (sint.nat n))).2 ∗
+        (execRes (txn.MTxn.isRead kt) (logRead kt.state.log) s0 r st (ops.take (sint.nat n))) ∗
       "#Hroc" ∷ (∃ cs : List EtcdPb.RespOpC, EtcdPb.respOpsRoC (rps.take (sint.nat n)) cs ∗
         ⌜EtcdPb.respOpsUfNil cs⌝) ∗
       "#Hknown" ∷ (if txn.MTxn.isRead kt then iprop(True) else leasesKnown L
@@ -274,6 +313,8 @@ theorem txn.executeTxn.wp_proof
   · iexists W64 0, _, _, pl, ok, GoInterface.nil
     simp only [show sint.nat (W64 0) = 0 from rfl, List.take_zero, List.drop_zero, srvOps_nil,
       List.append_nil, txn.MTxn.append_nil]
+    rw [show execRes (txn.MTxn.isRead kt) (logRead kt.state.log) s0 r st [] = [] by
+      unfold execRes; split <;> rfl]
     iframe
     isplitl []
     · have hpl : txnPath s0 t ++ rest = ok :: (opsPath s0 ops ++ rest) := by rw [hpath]; rfl
@@ -305,8 +346,10 @@ theorem txn.executeTxn.wp_proof
     -- the facts of the step
     have hdropo := opsPath_drop s0 ops (sint.nat n) op Hop_lookup
     have htake := srvOps_take_succ s0 r st ops (sint.nat n) op Hop_lookup
-    have hokn := (opsOk_drop false s0 r _ ops (sint.nat n) op Hop_lookup).1
-      (opsOk_drop' false s0 r st ops (sint.nat n) Hpre.1)
+    have hex := execRes_take_succ (txn.MTxn.isRead kt) (logRead kt.state.log) s0 r st ops (sint.nat n) op Hop_lookup
+    have hokn := fun hw : txn.MTxn.isRead kt = false =>
+      (opsOk_drop false s0 r _ ops (sint.nat n) op Hop_lookup).1
+        (opsOk_drop' false s0 r st ops (sint.nat n) (Hpre.1.2 hw))
     have hwinn : txn.MTxn.isRead kt = false → txn.WinOp wn s0 r
         (mvcc.applyChanges r st (srvOps s0 r st (ops.take (sint.nat n))).1) op ∧
         txn.WinOps wn s0 r (mvcc.applyChanges r (mvcc.applyChanges r st (srvOps s0 r st (ops.take (sint.nat n))).1)
@@ -333,6 +376,12 @@ theorem txn.executeTxn.wp_proof
       iunfold txn.rangeRequestIs at Hrr2
       icases Hrr2 with ⟨%Hrrn, %ksl, %esl, %k, %e0, %rev0, %limit, %order, %target, %ser, %ko, %co,
         %minM, %maxM, %minC, %maxC, #Hk, #Hks, #He, #Hes, -, #Hrev, -, -, -, -, -, -, -, -, -, %Ho, -⟩
+      -- what the get reads
+      obtain ⟨V, hV⟩ : ∃ V, V = (if txn.MTxn.isRead kt then logRead kt.state.log o.base.rev else stn) := ⟨_, rfl⟩
+      have hres : execRes (txn.MTxn.isRead kt) (logRead kt.state.log) s0 r st (ops.take (sint.nat n + 1)) =
+          execRes (txn.MTxn.isRead kt) (logRead kt.state.log) s0 r st (ops.take (sint.nat n)) ++
+            [.range (rangeSel V o) (rangeIn V o).length] := by
+        rw [hex, hV]; cases txn.MTxn.isRead kt <;> simp [getRes, srvOp_get]
       wp_auto
       wp_apply wp_bytes_to_string ksl k DFrac.discard $$ [$Hks] as -
       wp_apply wp_bytes_to_string esl e0 DFrac.discard $$ [$Hes] as -
@@ -357,9 +406,9 @@ theorem txn.executeTxn.wp_proof
           traceutil.ownTrace trace te ∗
           (∃ rev : w64, if skip then rangeResponseIs rr0 rev [] false (W64 0)
             else ∃ (kvs : List EtcdKv) (more : Bool),
-              rangeResponseIs rr0 rev kvs more (W64 ((rangeIn stn o).length : Int)) ∗
-              ⌜(∃ kvs', rangeKvsOk o (rangeSel stn o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
-                (sint.Z o.base.limit < 2 ^ 63 - 1 → more = (!o.base.countOnly && srvMore o (rangeSel stn o)))⌝) ∗
+              rangeResponseIs rr0 rev kvs more (W64 ((rangeIn V o).length : Int)) ∗
+              ⌜(∃ kvs', rangeKvsOk o (rangeSel V o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
+                (sint.Z o.base.limit < 2 ^ 63 - 1 → more = (!o.base.countOnly && srvMore o (rangeSel V o)))⌝) ∗
           ∃ c : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC rr0 c ∗
             ⌜EtcdPb.respOpUfNil ⟨some (.range c), []⟩⌝) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
@@ -368,25 +417,25 @@ theorem txn.executeTxn.wp_proof
             mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
         with [resp err txnWrite ctx lg tv txns Htw Htrc]
       · -- the range, at the transaction's state
-        have hget : GetOk stn o := hokn.1
+        have hsort : validSortTarget o := by
+          cases hk : txn.MTxn.isRead kt
+          · exact (by simpa only [OpOk, GetOk] using (hokn hk).1 : o.base.rev = W64 0 ∧ validSortTarget o).2
+          · exact (Hpre.1.1 hk).2 o hmem
         have hX : txn.MTxn.isRead kt = true → (srvOps s0 r st (ops.take (sint.nat n))).1 = [] :=
           fun h => srvOps_gets_nil s0 r st _ (fun op hop => Hpre.2.2.1 h op (List.mem_of_mem_take hop))
         have hreach' : txn.Reach (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1).state := by
           rw [txn.MTxn.append_state]; exact hreach
-        have hkst' : kindState (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) = stn := by
-          rw [txn.kindState_append kt _ hreach hX, hr, hst, hstn]
-        have hRR : ∀ rv : w64, mvcc.rangeRev rv o.base.rev = rv := by
-          intro rv; unfold mvcc.rangeRev; rw [hget.1]; simp
+        obtain ⟨hle, hcrv, hkst'⟩ := txn.getReads_et kt _ o hreach hX (fun hk => (Hpre.1.1 hk).1 o hmem)
+          (fun hk => (by simpa only [OpOk, GetOk] using (hokn hk).1 : o.base.rev = W64 0 ∧ validSortTarget o).1)
+        rw [hr, hst, hstn, ← hV] at hkst'
         ihave %Hset := rangeRequestIs_sortSet rr o $$ Hrr
-        have Hcr := txn.crev_le_readRev _ hreach'
-        have h0r := txn.readRev_nonneg _ hreach'
         ihave #HrrAt := (txn.rangeRequestIs_at rr o).mp $$ Hrr
         wp_apply (hExec ctx cd nd lg (interface.mkOk tyX vX) γ trace te
             (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) rr DFrac.discard o true)
           $$ [$Htw $Htrc $Hctx $Hct $Hnd $HrrAt] as %resp %err ⟨Htw, Htrc, -, #Hres, Hrh, #Hrti, %Hnd'⟩
         · ipureintro
-          exact ⟨hreach', hget.2⟩
-        icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset $$ Hres
+          exact ⟨hreach', hsort⟩
+        icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hle hcrv Hset $$ Hres
           with (⟨%Herr, %kvs, %more, #Hresp, %Hkvs⟩ | #He)
         rotate_left
         · -- the context done: `fmt.Errorf`'s error, returned
@@ -397,9 +446,8 @@ theorem txn.executeTxn.wp_proof
             · exfalso
               rcases Hnd' rfl with h | h | h
               · exact Hen h
-              · have h00 : sint.Z (W64 0 : w64) = 0 := by decide
-                rw [hget.1, h00] at h; omega
-              · rw [hRR] at h; omega
+              · omega
+              · omega
           ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
           · iPkgInit
           ihave ⟨%x, %Hx⟩ := mvcc.ctxErrorf_ok _ $$ He
@@ -446,7 +494,6 @@ theorem txn.executeTxn.wp_proof
         · iexists (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1).readRev
           try simp only [Bool.false_eq_true, ↓reduceIte]
           iexists kvs, more
-          unfold kindState at hkst'
           rw [hkst'] at Hkvs
           rw [hkst']
           iframe Hresp
@@ -569,11 +616,11 @@ theorem txn.executeTxn.wp_proof
       simp only
       rw [hstn]
       isplitl []
-      · rw [List.take_add_one, Hp_lookup, List.take_add_one, Hop_lookup]
+      · rw [hres, List.take_add_one, Hp_lookup, List.take_add_one, Hop_lookup]
         simp only [Option.toList_some]
         iapply responseOpsIs_snoc
         iframe Hdone
-        rw [srvOp_get, hstn]
+        rw [hstn]
         unfold responseOpIs
         imodintro
         isplitl []; · ipureintro; exact Hpn
@@ -613,7 +660,7 @@ theorem txn.executeTxn.wp_proof
         | read σ => simp [txn.MTxn.isRead] at hro
         | write σ pend => exact ⟨σ, pend, rfl⟩
       simp only [txn.MTxn.isRead, txn.MTxn.append, txn.mstate, mvcc.api.MTxn.state,
-        mvcc.api.MTxn.pend, Bool.false_eq_true, ↓reduceIte] at hr hst hs0 ⊢
+        mvcc.api.MTxn.pend, execRes_false, Bool.false_eq_true, ↓reduceIte] at hr hst hs0 ⊢
       have hps : pendState σ.log (pend ++ (srvOps s0 r st (ops.take (sint.nat n))).1) = stn := by
         rw [pendState_append, hr, hst, hstn]
       have hdel1 := srvOp_delete s0 r stn o
@@ -705,7 +752,7 @@ theorem txn.executeTxn.wp_proof
         | read σ => simp [txn.MTxn.isRead] at hro
         | write σ pend => exact ⟨σ, pend, rfl⟩
       simp only [txn.MTxn.isRead, txn.MTxn.append, txn.mstate, mvcc.api.MTxn.state,
-        mvcc.api.MTxn.pend, Bool.false_eq_true, ↓reduceIte] at hr hst hs0 ⊢
+        mvcc.api.MTxn.pend, execRes_false, Bool.false_eq_true, ↓reduceIte] at hr hst hs0 ⊢
       wp_auto
       have hps : pendState σ.log (pend ++ (srvOps s0 r st (ops.take (sint.nat n))).1) = stn := by
         rw [pendState_append, hr, hst, hstn]
@@ -723,7 +770,7 @@ theorem txn.executeTxn.wp_proof
       wp_auto
       ihave Hrsk := txn.respsSkel_et s0 r0 cs ts es sl0 ps0 $$ [Hsk0]
       · iframe Hrsp0 Hps0 Hsk0
-      have hokT := txn.opOk_txn_et s0 r stn cs ts es hokn.1
+      have hokT := txn.opOk_txn_et s0 r stn cs ts es (hokn hro).1
       have hsrv := srvOp_txn s0 r stn cs ts es
       rw [hsrv] at htake
       wp_apply IH $$ %(MTxn.write σ (pend ++ (srvOps s0 r st (ops.take (sint.nat n))).1)) %rq'
@@ -741,7 +788,7 @@ theorem txn.executeTxn.wp_proof
           apply opsLeases_mem s0 ops _ hmem
           rw [txn.opLeases_txn_et]; exact hl
         ipureintro
-        refine ⟨hreach, hokT, Or.inr (txn.winOp_txn wn s0 r stn cs ts es (hwinn hro).1), ?_, ?_, ?_⟩
+        refine ⟨hreach, ⟨fun h => by (cases h), fun _ => hokT⟩, Or.inr (txn.winOp_txn wn s0 r stn cs ts es (hwinn hro).1), ?_, ?_, ?_⟩
         · intro hro; cases hro
         · intro h; cases h
         · intro op hop
@@ -757,7 +804,7 @@ theorem txn.executeTxn.wp_proof
       ihave ⟨%tc, #Htc, %Hrcu⟩ := txn.txnRespRoC_nested r0 h0 _ $$ %Hr0n Hpbr0 Hh0 %Hh0n Hrev0 Hpbh0 Hids0 Hsucc0 Hrrt
       obtain ⟨rfl, rfl, -⟩ := Hres
       simp only [txn.MTxn.isRead, txn.MTxn.append, txn.mstate, mvcc.api.MTxn.state,
-        mvcc.api.MTxn.pend, Bool.false_eq_true, ↓reduceIte, hs0, hr]
+        mvcc.api.MTxn.pend, execRes_false, Bool.false_eq_true, ↓reduceIte, hs0, hr]
       have hTl : (txnPath s0 { cmps := cs, thenOps := ts, elseOps := es }).length =
           nestedCount s0 { cmps := cs, thenOps := ts, elseOps := es } + 1 := hTlen
       generalize hnc : nestedCount s0 { cmps := cs, thenOps := ts, elseOps := es } = nc at hTl ⊢
@@ -858,7 +905,7 @@ theorem txn.executeTxn.wp_proof
         | read σ => simp [txn.MTxn.isRead] at hro
         | write σ pend => exact ⟨σ, pend, rfl⟩
       simp only [txn.MTxn.isRead, txn.MTxn.append, txn.mstate, mvcc.api.MTxn.state,
-        mvcc.api.MTxn.pend, Bool.false_eq_true, ↓reduceIte] at hr hst hs0 ⊢
+        mvcc.api.MTxn.pend, execRes_false, Bool.false_eq_true, ↓reduceIte] at hr hst hs0 ⊢
       ihave #Hpr2 := Hpr
       iunfold txn.putRequestIs at Hpr2
       icases Hpr2 with ⟨%Hprn, %ksl, %vsl, %k, %v0, %lease, %pk, %iv0, %il, #Hk, #Hks, -, -, -, -, -, -, -, %Ho, -⟩
@@ -908,7 +955,7 @@ theorem txn.executeTxn.wp_proof
         iframe Hpv Hlo Hown
         isplitl []
         · ipureintro
-          exact txn.opOk_put_et s0 r stn o hokn.1
+          exact txn.opOk_put_et s0 r stn o (hokn hro).1
         ipureintro; exact ⟨hwp, txn.putTxnOp_putsLe o (hfit _ hmem)⟩
       rw [hps]
       ipersist Hw
