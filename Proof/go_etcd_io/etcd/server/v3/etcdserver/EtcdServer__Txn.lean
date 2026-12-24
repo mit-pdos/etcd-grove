@@ -206,10 +206,11 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
       ((⌜respv = null ∧ errv ≠ GoInterface.nil⌝ ∗ txn.checkRoErrIs errv) ∨
-       (⌜errv = GoInterface.nil⌝ ∗
+       (⌜errv = GoInterface.nil ∧
+          txn.getsRevLe ((log.length : Int) - 1) (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ ∗
          txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) respv (W64 ((log.length : Int) - 1)) t
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
-           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
+           (txn.logRes log t) ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
        (txn.txnRangeErr errv ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " errv ∗ txn.roTxnRespRd respv ∗
          txn.txnRespPartRt respv ∗
@@ -291,7 +292,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       · ipureintro
         refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf⟩
         intro h; rw [h] at Hst2; simp at Hst2
-      icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh, #Hrtc⟩ |
+      icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, %Hrg, #Hr, Hh, #Hrtc⟩ |
         ⟨-, Hown, %Hteq, #He, #HeA, #Hrd, #Hprt, Hh⟩)
       · have htv := Hteq trc (by simp) (by simp)
         subst htv
@@ -306,7 +307,10 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         · iexact Hown
         iright; ileft
         isplitr
-        · ipureintro; exact H2.1
+        · ipureintro
+          refine ⟨H2.1, fun o ho => ?_⟩
+          have h1 := (Hrg o ho).1
+          unfold mvcc.api.MvccState.rev at h1; omega
         isplitl []
         · simp only [txn.srvRunTxn]; iexact Hr
         iframe Hrtc
@@ -343,7 +347,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           replace Hnull := Hnull.1
           txn_ret_null
           txn_close_err
-        · cases Hn
+        · cases Hn.1
         · ihave #He' := txn.txnRangeErr_ctxErrorf _ $$ He
           ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply applyErrIs_ctxErrorf _ Hleaf $$ He' HCtxE
@@ -354,7 +358,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           ihave #Hszw := txnSize_part hSizeP respv $$ Hrd Hprt
           txn_ret_rd
           txn_close_err
-      · icases Hres with (⟨%Hn, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨#He, -⟩)
+      · icases Hres with (⟨%Hn, -⟩ | ⟨%Hrgs, #Hr, Hh, #Hrtc⟩ | ⟨#He, -⟩)
         · exact absurd rfl Hn.2
         rotate_left
         · ihave #He' := txn.txnRangeErr_ctxErrorf _ $$ He
@@ -406,7 +410,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         isplitr
         · ipureintro
           have := Hlog.1.length_le
-          exact ⟨Hlog.2.2.2, by omega, by omega, HFR.trans Hlog.1⟩
+          exact ⟨Hlog.2.2.2, by omega, by omega, HFR.trans Hlog.1, Hrgs.2⟩
         isplitr
         · iapply (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
         isplitr

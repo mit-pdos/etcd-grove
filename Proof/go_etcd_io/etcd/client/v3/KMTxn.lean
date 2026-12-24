@@ -24,6 +24,8 @@ Premises beyond the get bridge's (`KMGet.lean`):
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.KMRes
+public import Proof.go_etcd_io.etcd.client.v3.KMTxnDefs
 public import Proof.go_etcd_io.etcd.client.v3.ServerKVTxn
 public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
 public import Proof.go_etcd_io.etcd.client.v3.TxnPlain
@@ -42,256 +44,12 @@ namespace client
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
-/-! ## Pure lemmas -/
-
-/-- An operation the spec's write update covers, its `checkTxn` passing: no lease, no
-`IgnoreLease`, no `IgnoreValue`. -/
-def TxnOp.kmFree : TxnOp → Prop
-  | .put _ _ l => l = W64 0
-  | .putIgnVal _ _ => False
-  | .putKeep _ _ => False
-  | _ => True
-
-/-- A transaction of `kmFree` operations (both branches). -/
-def TxnModel.kmFree (t : TxnModel) : Prop := ∀ op ∈ t.thenOps ++ t.elseOps, TxnOp.kmFree op
-
-theorem kmFree_leaseFree (t : TxnModel) (h : TxnModel.kmFree t) : TxnModel.leaseFree t := by
-  intro op hop
-  have := h op hop
-  cases op <;> simp_all [TxnOp.kmFree, TxnOp.leaseFree]
-
-theorem pathsIgnOk_wire (s : List EtcdKv) :
-    ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op ∧ TxnOp.kmFree op) →
-      txn.PathsIgnOk s (ops.map opWire)
-  | [], _ => by simp [txn.PathsIgnOk]
-  | op :: ops, h => by
-    simp only [List.map_cons, txn.PathsIgnOk]
-    refine ⟨?_, pathsIgnOk_wire s ops (fun o ho => h o (List.mem_cons_of_mem _ ho))⟩
-    obtain ⟨hp, hf⟩ := h op List.mem_cons_self
-    cases op with
-    | get o => simp [opWire, txn.PathIgnOk]
-    | delete o => simp [opWire, txn.PathIgnOk]
-    | put k v l => simp [opWire, txn.PathIgnOk]
-    | putKeep k v => exact hf.elim
-    | putIgnVal k l => exact hf.elim
-    | txn _ _ _ => exact hp.elim
-
-/-- (unit T3) A covered path names no lease, so every lease check passes. -/
-theorem pathsLeaseOk_wire (s : List EtcdKv) (L : List w64) :
-    ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op ∧ TxnOp.kmFree op) →
-      txn.PathsLeaseOk s L (ops.map opWire)
-  | [], _ => by simp [txn.PathsLeaseOk]
-  | op :: ops, h => by
-    simp only [List.map_cons, txn.PathsLeaseOk]
-    refine ⟨?_, pathsLeaseOk_wire s L ops (fun o ho => h o (List.mem_cons_of_mem _ ho))⟩
-    obtain ⟨hp, hf⟩ := h op List.mem_cons_self
-    cases op with
-    | get o => simp [opWire, txn.PathLeaseOk]
-    | delete o => simp [opWire, txn.PathLeaseOk]
-    | put k v l => simp only [opWire, txn.PathLeaseOk]; exact Or.inl hf
-    | putKeep k v => exact hf.elim
-    | putIgnVal k l => exact hf.elim
-    | txn _ _ _ => exact hp.elim
-
-/-- **A covered writing transaction's step is the commit of its run.** -/
-theorem kvOpStep_txn_km (σ : KVState) (t : TxnModel) (hp : TxnModel.plain t) (hf : TxnModel.kmFree t) :
-    kvOpStep (.txn (txnWireOf t)) σ =
-      σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf t)).2.1 := by
-  simp only [kvOpStep]
-  rw [if_pos]
-  rw [txnWireOf_branch]
-  exact ⟨pathsIgnOk_wire _ _ (fun op ho =>
-    ⟨plain_branch t hp _ op ho, hf op (branch_mem t _ op ho)⟩),
-    pathsLeaseOk_wire _ _ _ (fun op ho =>
-    ⟨plain_branch t hp _ op ho, hf op (branch_mem t _ op ho)⟩)⟩
-
-/-- A read-only transaction changes nothing. -/
-theorem srvRunTxn_ro_nil (r : w64) (s : List EtcdKv) (t : TxnModel) (hp : TxnModel.plain t)
-    (hro : (t.thenOps ++ t.elseOps).all TxnOp.isGet = true) : (txn.srvRunTxn r s t).2.1 = [] := by
-  have hfl := srvRunTxn_runTxn_flat r s t (flat_branch t hp _)
-  have hnil := srvOps_changes_nil s r s _ (plain_branch t hp (txn.txnOk s t))
-  apply hnil.2
-  show txnWrote (txn.srvRunTxn r s t).2.2 = false
-  rw [hfl.2.2]
-  unfold runTxn
-  exact runOps_gets_noWrite _ _ _ (fun op ho => List.all_eq_true.1 hro op (branch_mem t _ op ho))
-
-theorem prefix_longer {α : Type _} {a b : List α} (h : a <+: b ∨ b <+: a) :
-    ∃ c, a <+: c ∧ b <+: c ∧ (c = a ∨ c = b) := by
-  rcases h with h | h
-  · exact ⟨b, h, List.prefix_refl _, Or.inr rfl⟩
-  · exact ⟨a, List.prefix_refl _, h, Or.inl rfl⟩
-
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-/-- **The spec's run is the old proof's**: at the log's length, on its last state, of the model's
-transaction. -/
-theorem srvRunTxn_km (σ : KVState) (t : TxnModel) (hp : TxnModel.plain t) (hok : kvLogOk σ) :
-    txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf t) =
-      txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t := by
-  rw [kvLogOk_kvs σ hok, ← (kvLogOk_log hok).2.2.2, srvRunTxn_wire _ _ _]
-
-/-! ## The reply at the adapter's model -/
-
-/-- **A transaction that changed nothing**: its revision the state's, the state the one it read. -/
-theorem km_result_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
-    (m : TxnRespM) (σ : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
-    (hg : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.getExact)
-    (hok : kvLogOk σ) (h1 : 1 ≤ σ.rev) (h63 : kvRevFits σ.rev)
-    (hlin : t.linearizable = true → sint.Z lo ≤ (σ.rev : Int))
-    (hcs : (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1 = [])
-    (hsucc : m.succeeded = (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1)
-    (hrel : opRespsRel false ((txnWireOf t).branch m.succeeded)
-      (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 m.resps)
-    (hrev : m.hdr.revision = W64 (σ.rev : Int)) :
-    txnRespMsg (GF := GF) resp m ∗ monoListLbOwn γ.ch σ.changes ⊢
-      txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo t resp GoInterface.nil := by
-  replace h63 := h63.lt
-  iintro ⟨#Hm, #Hlb⟩
-  have hlen := (kvLogOk_log hok).2.2.2
-  have hrc := kvLogOk_rev σ hok
-  have hfl := srvRunTxn_runTxn_flat (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t
-    (flat_branch t hp _)
-  have hnil := srvOps_changes_nil (mvcc.stateAfter σ.log) (W64 (σ.log.length : Int))
-    (mvcc.stateAfter σ.log) _ (plain_branch t hp (txn.txnOk (mvcc.stateAfter σ.log) t))
-  have hwr : txnWrote (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 =
-      false := hnil.1 hcs
-  have hnr := srvOps_notWrote_noRev (mvcc.stateAfter σ.log) (W64 (σ.log.length : Int))
-    (mvcc.stateAfter σ.log) _ (plain_branch t hp (txn.txnOk (mvcc.stateAfter σ.log) t)) hwr
-  have hrr : runTxn (W64 (σ.rev : Int)) (mvcc.stateAfter σ.log) t =
-      runTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t := by
-    unfold runTxn
-    simp only
-    rw [runOps_noRev _ (W64 (σ.log.length : Int)) _ _ hnr]
-  have hU := runTxn_underPfx pfx (W64 (σ.rev : Int)) (mvcc.stateAfter σ.log) t
-    (mvcc.stateAfter_sorted σ.log) hp hu
-  have hok' : m.succeeded = (runTxn (W64 (σ.rev : Int)) (mvcc.stateAfter σ.log) t).1 := by
-    rw [hrr, hsucc, hfl.1]
-  have hrs : (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 =
-      (runTxn (W64 (σ.rev : Int)) (mvcc.stateAfter σ.log) t).2.2 := by
-    rw [hrr, hfl.2.2]
-  rw [hrs, txnWireOf_branch, hok'] at hrel
-  rw [hrs] at hwr
-  have hr : sint.Z (W64 (σ.rev : Int)) = (σ.rev : Int) := by word
-  ihave ⟨#Hst, %Hwf⟩ := km_etcdState_last γ σ pfx hok $$ Hlb
-  ihave ⟨#Hreach, -⟩ := km_reached_of γ σ.changes σ.rev (by omega) (by omega) $$ Hlb
-  unfold txnCommitResultTok
-  iright
-  isplitl []
-  · ipureintro; rfl
-  iexists (W64 (σ.rev : Int)), (txn.underPfx pfx (mvcc.stateAfter σ.log))
-  rw [hU]
-  simp only [hwr, Bool.false_eq_true, ↓reduceIte]
-  isplitl []
-  · iapply txnRespAt_of_msg false resp m _ _ _ _ hrev hok'
-      (fun op ho => ⟨plain_branch t hp _ op ho, fun o he => by
-        subst he; exact ⟨rfl, hg o (branch_mem t _ _ ho)⟩⟩) hrel $$ Hm
-  isplitl []
-  · iexact Hreach
-  isplitl []
-  · ipureintro
-    exact ⟨fun h => by rw [hr]; exact hlin h, by rw [hr]; omega, by rw [hr]; omega, Hwf⟩
-  isplitl []
-  · unfold txnStates
-    simp only [hwr, Bool.false_eq_true, ↓reduceIte]
-    rw [etcdModelOfKV_etcdState]
-    iexact Hst
-  itrivial
-
-/-- **A transaction that wrote**: its revision the next, the state it read etcd's at the one
-before, the state after it (`σ'`, the commit of its changes: `kvLogOk`, the spec's) etcd's at its
-revision, and the revision's token. -/
-theorem km_result_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
-    (m : TxnRespM) (σ σ' : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
-    (hg : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.getExact)
-    (hok : kvLogOk σ) (h63 : kvRevFits σ.rev) (hlo : sint.Z lo ≤ (σ.rev : Int))
-    (hcs : (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1 ≠ [])
-    (heq : σ' = σ.commit (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1)
-    (hok2 : kvLogOk σ')
-    (hsucc : m.succeeded = (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1)
-    (hrel : opRespsRel false ((txnWireOf t).branch m.succeeded)
-      (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 m.resps)
-    (hrev : m.hdr.revision = W64 (σ.log.length : Int)) :
-    txnRespMsg (GF := GF) resp m ∗ monoListLbOwn γ.ch σ.changes ∗ monoListLbOwn γ.ch σ'.changes ∗
-        (if σ'.rev = σ.rev + 1 then
-          ghostMapElem (K := Nat) (V := Unit) γ.tok (σ.rev + 1) (DFrac.own 1) ()
-         else iprop(True)) ⊢
-      txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo t resp GoInterface.nil := by
-  replace h63 := h63.lt
-  subst heq
-  have hlen := (kvLogOk_log hok).2.2.2
-  have hrc := kvLogOk_rev σ hok
-  rw [KVState.commit_rev σ _ hcs, if_pos rfl]
-  iintro ⟨#Hm, #Hlb, #Hlb2, Htok⟩
-  have hfl := srvRunTxn_runTxn_flat (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t
-    (flat_branch t hp _)
-  have hnil := srvOps_changes_nil (mvcc.stateAfter σ.log) (W64 (σ.log.length : Int))
-    (mvcc.stateAfter σ.log) _ (plain_branch t hp (txn.txnOk (mvcc.stateAfter σ.log) t))
-  have hwr : txnWrote (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 =
-      true := by
-    cases h : txnWrote (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2
-    · exact absurd (hnil.2 h) hcs
-    · rfl
-  have hU := runTxn_underPfx pfx (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t
-    (mvcc.stateAfter_sorted σ.log) hp hu
-  have hok' : m.succeeded = (runTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1 := by
-    rw [hsucc, hfl.1]
-  rw [hfl.2.2, txnWireOf_branch, hok'] at hrel
-  rw [hfl.2.2] at hwr
-  have hr : sint.Z (W64 (σ.log.length : Int)) = σ.log.length := by word
-  have hr1 : W64 (σ.log.length : Int) - W64 1 = W64 (σ.rev : Int) := by
-    rw [hlen]; push_cast; word
-  -- the states before and after
-  ihave ⟨#Hs1, %Hwf1⟩ := km_etcdState_last γ σ pfx hok $$ Hlb
-  have hlog2 : (σ.commit (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1).log =
-      σ.log ++ [(txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1] := by
-    simp only [KVState.commit, if_neg hcs]; rfl
-  have e2 : mvcc.stateAfter
-      (σ.commit (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1).log =
-      (runTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1 := by
-    rw [hlog2, mvcc.stateAfter_append, ← hfl.2.1]
-  have er : W64 (((σ.commit (txn.srvRunTxn (W64 (σ.log.length : Int))
-      (mvcc.stateAfter σ.log) t).2.1).rev : Nat) : Int) = W64 (σ.log.length : Int) := by
-    rw [KVState.commit_rev σ _ hcs, hlen]
-  have Hs2e := km_etcdState_last (GF := GF) γ _ pfx hok2
-  rw [e2, er] at Hs2e
-  ihave ⟨#Hs2, -⟩ := Hs2e $$ Hlb2
-  have hc2 : (σ.commit (txn.srvRunTxn (W64 (σ.log.length : Int))
-      (mvcc.stateAfter σ.log) t).2.1).changes.length = σ.log.length := by
-    simp only [KVState.commit, if_neg hcs, List.length_append, List.length_singleton]; omega
-  ihave ⟨#Hreach, -⟩ := km_reached_of γ _ σ.log.length (by omega) (by omega) $$ Hlb2
-  unfold txnCommitResultTok
-  iright
-  isplitl []
-  · ipureintro; rfl
-  iexists (W64 (σ.log.length : Int)), (txn.underPfx pfx (mvcc.stateAfter σ.log))
-  rw [hU]
-  simp only [hwr, ↓reduceIte]
-  isplitl []
-  · iapply txnRespAt_of_msg false resp m _ _ _ _ hrev hok'
-      (fun op ho => ⟨plain_branch t hp _ op ho, fun o he => by
-        subst he; exact ⟨rfl, hg o (branch_mem t _ _ ho)⟩⟩) hrel $$ Hm
-  isplitl []
-  · iexact Hreach
-  isplitl []
-  · ipureintro
-    exact ⟨fun _ => by rw [hr]; omega, by rw [hr]; omega, by rw [hr]; omega, Hwf1⟩
-  isplitl []
-  · unfold txnStates
-    simp only [↓reduceIte]
-    rw [hr1, etcdModelOfKV_etcdState]
-    isplitl
-    · iexact Hs1
-    · iexact Hs2
-  rw [etcdModelOfKV_etcdRevToken]
-  unfold kmRevTok
-  rw [show (sint.Z (W64 (σ.log.length : Int))).toNat = σ.rev + 1 by rw [hr]; omega]
-  iexact Htok
 
 /-! ## The commit -/
 
@@ -301,21 +59,6 @@ def kmCovered (t : TxnModel) : Prop :=
   (txn.txnReadonly (txnWireOf t) = true ∧ t.linearizable = true) ∨
     (txn.txnReadonly (txnWireOf t) = false ∧ TxnModel.kmFree t)
 
-/-- A successful writing reply witnesses both checks for the branch that actually ran.
-The invariant update still covers failure, where the step can leave the log unchanged. -/
-theorem kvOpStep_txn_success (σ : KVState) (t : TxnModel) (ok : Bool)
-    (hw : txn.txnReadonly t = false)
-    (hs : ok = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1)
-    (hnr : ¬ txnRefusedAt t σ) (hl : txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch ok)) :
-    kvOpStep (.txn t) σ =
-      σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1 := by
-  rw [hs] at hl
-  simp only [kvOpStep]
-  split
-  · rfl
-  · rename_i h
-    exact (h ⟨Classical.byContradiction (fun e => hnr ⟨hw, e⟩), hl⟩).elim
-
 /-- Use the ordinary write endpoint or the leased one, matching txn.Commit. -/
 def kmCommitMode (api : Loc) (γ : KMNames) (t : TxnModel) : IProp GF :=
   iprop(⌜txn.txnReadonly (txnWireOf t) = true ∧ t.linearizable = true⌝ ∨
@@ -323,23 +66,34 @@ def kmCommitMode (api : Loc) (γ : KMNames) (t : TxnModel) : IProp GF :=
       (⌜txn.txnPlainK (txnWireOf t)⌝ ∨
         (⌜γ.kv.lm = .revocable ∧ txnPlainL (txnWireOf t)⌝ ∗ client.isKvL api γ.kv none false))))
 
+/-- **The write update a commit of `t` needs** (nothing if `t` only reads), after any changes seen. -/
+def kmWrites (γ : KMNames) (t : TxnModel) : IProp GF :=
+  iprop(⌜txn.txnReadonly (txnWireOf t) = false⌝ -∗ ∀ l0 : List (List mvcc.Change), monoListLbOwn γ.ch l0 -∗
+    kvOpAu1 γ.kv (.txn (txnWireOf t)) (kmWriteQ γ l0 (.txn (txnWireOf t))))
+
+/-- A read-only transaction needs none. -/
+theorem kmWrites_ro (γ : KMNames) (t : TxnModel) (h : txn.txnReadonly (txnWireOf t) = true) :
+    ⊢ kmWrites (GF := GF) γ t := by
+  unfold kmWrites
+  iintro %h'
+  rw [h] at h'; cases h'
+
 /-- Commit can return exact reads alongside writes. The success postcondition rules
-out header-only replies and establishes lease validity at the transaction step. -/
-theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
+out header-only replies and establishes lease validity at the transaction step. The adapter comes as what reading needs
+(`kmReads`) and, for a writing transaction, its write update (`kmWrites`). -/
+theorem kv_txn_commit_reads [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
     (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : ∀ o : OpFull,
       TxnOp.get o ∈ b.model.thenOps ++ b.model.elseOps → o.base.rev = W64 0 ∧ o.getExact)
-    (hsz : txnSizeOk b.model)
-    (hkeep : txn.txnReadonly (txnWireOf b.model) = false → ∀ σ : KVState,
-      γ.W σ.changes → γ.W (kvOpStep (.txn (txnWireOf b.model)) σ).changes) :
+    (hsz : txnSizeOk b.model) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
-        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
+        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmReads γ ∗ kmWrites γ b.model ∗ kmReachedAt γ (W64 1) ∗
         etcdReached (EM := etcdModelOfKV γ) lo ∗ kmCommitMode api γ b.model }}
       (App (Val #(methods (txnIfaceOf tp).ty go!"Commit" (txnIfaceOf tp).v)) (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo b.model resp err ∗
         (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil ∧ clientErr err⌝)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkp, #Hkv, #Hinv, #H1, #Hlo, Hmode⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkp, #Hkv, #Hinv, Hwr, #H1, #Hlo, Hmode⟩ HΦ
   -- the floor: changes the client saw, `lo` of them or more, and at least one
   imod km_reached_lb γ lo $$ Hlo with ⟨%l0, #Hl0, %Hll⟩
   iunfold kmReachedAt at H1
@@ -359,13 +113,13 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · -- read-only, linearizable: the read update after the floor
     obtain ⟨hro, hlin⟩ := Hread
     have hs : txn.txnServedLocally (txnWireOf b.model) = false := by rw [hser, hlin]; rfl
-    ihave #Hau := km_read_au γ lf $$ [$Hinv $Hlf]
+    ihave #Hau := kmReads_seen γ lf $$ [$Hinv $Hlf]
     ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
     iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b (kmSeenQ γ lf)) $$ [Hlt Hobj]
     · iframe
       iframe #
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl []; rotate_left
@@ -387,6 +141,7 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iunfold kmSeenQ at HQ
       icases HQ with ⟨#Hlb, %Hpre⟩
       obtain ⟨hsucc, hrel, hrev, h63, hok, -⟩ := Hs
+      have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
       rw [srvRunTxn_km σ _ hp hok] at hsucc hrel
       have hrc := kvLogOk_rev σ hok
       have hlp := Hpre.length_le
@@ -403,14 +158,15 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       · unfold txnCommitResultTok; ileft; ipureintro; exact Herr.1
       · iright; ipureintro; exact ⟨Herr.1, Hce⟩
   · -- writing, covered: the write's update after the floor
-    ihave Hau := km_write_au γ lf (.txn (txnWireOf b.model)) (hkeep hro) $$ [$Hinv $Hlf]
+    iunfold kmWrites at Hwr
+    ihave Hau := Hwr $$ %hro %lf Hlf
     ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
     iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b
       (kmWriteQ γ lf (.txn (txnWireOf b.model)))) $$ [Hlt Hobj Hau]
     · iframe
       iframe #
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau]; rotate_left
@@ -436,6 +192,7 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iunfold kmWriteQ at HQ
       icases HQ with ⟨#Hlb2, #Hlb, %Hpre, Htok⟩
       obtain ⟨hsucc, hrel, hrev, h63, hok, hok2, hnr, hlease, -⟩ := Hs
+      have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
       have hok2 := hok2 trivial
       have hstep := kvOpStep_txn_success σ (txnWireOf b.model) m.succeeded hro hsucc hnr (hlease trivial)
       rw [srvRunTxn_km σ _ hp hok] at hsucc hrel hrev hstep hok2
@@ -461,6 +218,46 @@ theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       isplitl []
       · unfold txnCommitResultTok; ileft; ipureintro; exact Herr.1
       · iright; ipureintro; exact ⟨Herr.1, Hce⟩
+
+/-- `kv_txn_commit_reads` from `kmInv`, for a transaction that keeps the application's property. -/
+theorem kv_txn_commit_km_mode_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
+    (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : ∀ o : OpFull,
+      TxnOp.get o ∈ b.model.thenOps ++ b.model.elseOps → o.base.rev = W64 0 ∧ o.getExact)
+    (hsz : txnSizeOk b.model)
+    (hkeep : txn.txnReadonly (txnWireOf b.model) = false → ∀ σ : KVState,
+      KMStateOk σ → γ.W σ.changes → γ.W (kvOpStep (.txn (txnWireOf b.model)) σ).changes) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
+        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
+        etcdReached (EM := etcdModelOfKV γ) lo ∗ kmCommitMode api γ b.model }}
+      (App (Val #(methods (txnIfaceOf tp).ty go!"Commit" (txnIfaceOf tp).v)) (Val #()))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
+        txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo b.model resp err ∗
+        (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil ∧ clientErr err⌝)) }} := by
+  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkp, #Hkv, #Hinv, #H1, #Hlo, Hmode⟩ HΦ
+  ihave #Hr := kmReads_of_km γ $$ Hinv
+  iapply (kv_txn_commit_reads api tp addr γ ci cd b lo pfx hp hu hx hsz) $$ [Hlt Hobj Hmode] HΦ
+  iframe Pc Hlt Hobj Hkp Hkv Hr H1 Hlo Hmode
+  unfold kmWrites
+  iintro %hro %l0 #Hl0
+  iapply km_write_au_ok γ l0 (.txn (txnWireOf b.model)) (hkeep hro) $$ [$Hinv $Hl0]
+
+/-- `kv_txn_commit_km_mode_ok` for a transaction that keeps the application's property at any state. -/
+theorem kv_txn_commit_km_mode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
+    (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : ∀ o : OpFull,
+      TxnOp.get o ∈ b.model.thenOps ++ b.model.elseOps → o.base.rev = W64 0 ∧ o.getExact)
+    (hsz : txnSizeOk b.model)
+    (hkeep : txn.txnReadonly (txnWireOf b.model) = false → ∀ σ : KVState,
+      γ.W σ.changes → γ.W (kvOpStep (.txn (txnWireOf b.model)) σ).changes) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
+        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
+        etcdReached (EM := etcdModelOfKV γ) lo ∗ kmCommitMode api γ b.model }}
+      (App (Val #(methods (txnIfaceOf tp).ty go!"Commit" (txnIfaceOf tp).v)) (Val #()))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
+        txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo b.model resp err ∗
+        (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil ∧ clientErr err⌝)) }} :=
+  kv_txn_commit_km_mode_ok api tp addr γ ci cd b lo pfx hp hu hx hsz (fun h σ _ => hkeep h σ)
 
 /-- **`Commit()` on a builder of a client of etcd's KV, at the adapter's model** (a covered
 transaction, `kmCovered`): `txnCommitResultTok` from `etcdReached lo`, its error a client error.
@@ -558,7 +355,7 @@ theorem kv_txn_commit_any_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     iframe
     iframe #
     isplitl []
-    · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
+    · ipureintro; exact txnWireDepthOk_of_plain _ hp
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     ipureintro; exact txnSizeOk_wireOf hsz

@@ -4,7 +4,7 @@
 
 **Two statements** (`notes/etcd-dist-plan.md` §11-§15): `etcd_robust.spec` (`etcd_safe`, with crashes)
 and `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`, no machine crashing), both over the fixed bundle
-`etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics, `etcdNetExtsReal`),
+`etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt, sha256Ext sha256NoFilter]`, each extension's own semantics, `etcdNetExtsReal`),
 for the executions that satisfy etcd's environment assumptions (`RobustWithAssumption etcdEnvAssumption`,
 below). **The covered executions exclude a WAL or bbolt file (or any file) reaching ext4's 16 TiB limit.**
 The crash proof is in `dist/crash/m1/Results.lean` and the no-crash proof in
@@ -103,6 +103,7 @@ deployment's Go value.
 -/
 module
 
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ReadLaunch
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelDefs
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
@@ -126,12 +127,20 @@ open Robustness go_etcd_io.raft.v3
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
   etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
+/-
+An optional stable read proxy routes standalone linearizable KV reads for
+a prefix of the KV clients. The ordinary checker covers the full history.
+Other operations, including entire transactions, still go to the members.
+An absent or invalid plan runs the original machine list. No condition on
+the deployment or on successful proxy startup is assumed.
+-/
 /-- **`etcd_safe`** (see the file header): every deployment of an etcd cluster on machines that may
 crash and restart, and of its checking clients on machines that never crash (each workload an
 orchestrator machine and its client machines), is robust: no thread of any machine is stuck or has
 an unrecovered panic, in every execution etcd's environment assumptions cover (`etcdEnvAssumption`). -/
 def etcd_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [launch_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     -- the deployment (checked by the programs, not an assumption)
     (d : Deployment)
@@ -140,6 +149,7 @@ def etcd_robust.spec : Prop :=
     (Henv : EtcdEnv d)
     -- the machines' start states: members, orchestrators, client machines
     (σs σc σn : List state) (g : GlobalState)
+    (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
@@ -156,7 +166,7 @@ def etcd_robust.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption (servers d σs) (clients d σc ++ nodeMachines d σn) g
+    RobustWithAssumption etcdEnvAssumption (servers d σs) (readlaunch.programs d σc σn plan) g
       (threads := etcdThreads) (bound := etcdSteps)
 
 /-- **`etcd_safe_nocrash`** (the interim milestone): `etcd_safe`'s deployment with no
@@ -164,11 +174,13 @@ machine crashing (`RobustWithAssumption etcdEnvAssumption []` over every machine
 client machines). The crash theorem `etcd_safe` implies it. -/
 def etcd_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [launch_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
     (σs σc σn : List state) (g : GlobalState)
+    (plan : Option readlaunch.Plan) (Hplan : readlaunch.starts plan)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
     (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
@@ -185,7 +197,7 @@ def etcd_robust_nocrash.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
+    RobustWithAssumption etcdEnvAssumption [] (servers d σs ++ readlaunch.programs d σc σn plan) g (threads := etcdThreads)
       (bound := etcdSteps)
 
 end etcd_dist

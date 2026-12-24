@@ -83,7 +83,7 @@ theorem deleteRange_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   · iPkgInit
   iapply (kvServer.wp_DeleteRange p s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsNR, srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
+    exact (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : deleteCheck o with

@@ -53,10 +53,10 @@ theorem txnPrefix.Commit.wp_proof
     try wp_auto
     iunfold txnRespMsgK at Hm
     simp only [TxnRespM.unpfx]
-    icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhdr, #Hsucc, #Hrs, #Hsl, Hks⟩
+    icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhdr, Hsucc, #Hrs, #Hsl, Hks⟩
     have hkeys : OpRespM.keysGeL q.length (OpRespM.unpfxL p.length m.resps) :=
       OpRespM.keysGeL_unpfxL p q m.resps
-        (txnResp_keysPfx (p ++ q) _ σ.kvs _ (txnWire_pfx_under (p ++ q) b.model) m.succeeded m.resps
+        (txnRespsAt_keysPfx (p ++ q) σ _ (txnWire_pfx_under (p ++ q) b.model) m.succeeded m.resps
           Hfacts.1 Hfacts.2.1)
     wp_apply wp_unprefix kv resp q sl ps (OpRespM.unpfxL p.length m.resps) $$ [$Hq $Hrs $Hsl $Hks] as Hks
     · iframe #
@@ -76,6 +76,7 @@ theorem txnPrefix.Commit.wp_proof
       isplitr
       · ipureintro; exact Hnn
       iexists h, sl, ps
+      iframe Hsucc
       iframe #
       iexact Hks
     · ipureintro; exact Hfacts

@@ -24,17 +24,17 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `t.Commit()` on a builder at `b` made from a `*kv` of etcd's KV `γ` (`txnKvIs`, `isKv`, D44): the
 request `&pb.TxnRequest{Compare: cmps, Success: sus, Failure: fas}` (the transaction
-`txnWireOf b.model` on the wire, within protobuf's recursion limit, `txnDepthOk`; if the handler's check
-accepts it, if read-only within the txn package's model: the view's
-premise, `etcdTxnSpecV`; until 2026-12-06 of plain operations within the model, `notes/txn-nested.md`,
-Q2 lifted) through the
+`txnWireOf b.model` on the wire, within protobuf's recursion limit, `txnDepthOk`; a read-only one's gets
+may name revisions, `WithRev`, since 2026-12-24) through the
 `*kv`'s retry client's `Txn`, with the client's call options, with the caller's update of `γ`'s
 state (none if etcd's handler check refuses the transaction, `txnRefusal`: kvscw, #84, 2026-12-06):
 none or a persistent atomic read if read-only; if writing (plain in the KV model; since N1b-4
 any range ends), an atomic update by the transaction (`kvOpStep`); persistent
 if the client's writes may be delivered more than once (`□?dup`): `nil` and the reply's message
-`m` with the state `σ` the update fired at (`Q σ` if writing, `□ Q σ` if a linearizable read), the
-reply's verdict, responses and revision as the run's at `σ`, `σ` a well-formed small log's state
+`m` with the state `σ` the update fired at (`Q σ` if writing, `□ Q σ` if a linearizable read; a serializable read's is
+one `γ` has been in, `kvPast`), the
+reply's verdict, responses and revision as the run's at `σ` (`txnRespsAt`: a read-only transaction's get
+answered from `σ`'s store at the revision it names, one `σ` has), `σ` a well-formed small log's state
 (`kvLogOk`, D48), and so the state after a writing transaction's changes, the transaction refused
 neither at `σ` (`txnRefusedAt`) nor by the handler's check (`txnRefusal`), and (2026-12-09, coordinator-E #84
 7554780481) a writing one's taken path naming no lease or a live one of `σ`'s table (`PathsLeaseOk`: etcd's
@@ -60,8 +60,7 @@ abbrev txn.Commit.spec : Prop :=
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKvW kv γ wl dup ∗
-      ⌜txnDepthOk (txnWireOf b.model) ∧ (txnRefusal (txnWireOf b.model) = none →
-        (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))⌝ ∗
+      ⌜txnDepthOk (txnWireOf b.model)⌝ ∗
       ⌜txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗
       (⌜txnRefusal (txnWireOf b.model) ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
@@ -82,9 +81,9 @@ abbrev txn.Commit.spec : Prop :=
       (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsg resp m ∗
         (if txn.txnReadonly (txnWireOf b.model) then
-          (if txn.txnServedLocally (txnWireOf b.model) then iprop(True) else iprop(□ Q σ)) else Q σ) ∗
+          (if txn.txnServedLocally (txnWireOf b.model) then iprop(kvPast γ σ) else iprop(□ Q σ)) else Q σ) ∗
         ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
-          opRespsRel false ((txnWireOf b.model).branch m.succeeded) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 m.resps ∧
+          client.txnRespsAt σ (txnWireOf b.model) m.succeeded m.resps ∧
           m.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else
             (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.1).rev : Nat) : Int) ∧
           kvRevFits σ.rev ∧ kvLogOk σ ∧

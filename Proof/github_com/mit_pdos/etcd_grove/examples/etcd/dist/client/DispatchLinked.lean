@@ -13,18 +13,21 @@ kind, their callees' proofs linked:
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
   authd interim contracts, the `Lease_*On_dist` ones among them), authAdmin `wp_RunAuthAdmin` (#101 item 6,
   `RunAuthAdminLinked`: `RunAuthAdmin` over the admin calls' `.specO`), Maintenance
-  `wp_RunMaint` at the shared member addresses, and health `wp_RunHealth` (#102 item 9, `HealthLinked`).
+  `wp_RunMaint` at the shared member addresses, and health `wp_RunHealth` (#102 item 9, `HealthLinked`), and leasing `wp_RunLeasing`
+  (#102 item 14, `RunLeasingLinked`).
+  Locks uses `wp_RunLocks` with cleanup via the revocable service table.
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
   list `cacheT γc` for cache), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
   arm `wp_NodeMainAuth` (F7 S13, `PrincipalsLinked`: the principal machines, over the authd interim contracts).
 
-No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#print axioms` below).
+The workloads use the existing interim contracts.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.HealthLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeasingLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusServe
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
@@ -40,6 +43,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Cac
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KubeLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StmLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Results
@@ -49,6 +53,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Pri
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLeaseLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthAdminLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunRecipesLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvLinked
 
@@ -92,14 +97,13 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints
       (MainReady.wp_proof wp_NodeCount
         (fun {π ρ} => MainReady.wp_proofKv _ wp_NodeCount (wp_RunKVNs (π := π) (ρ := ρ)))
-        wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunMirror wp_RunKube wp_RunNaming wp_RunPutGet wp_RunDurable
+        wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunMirror wp_RunKube wp_RunNaming wp_RunSTM wp_RunPutGet wp_RunDurable
         wp_RunLeaseRead (wp_RunLeaseCatchup (by
           intro γl γk req Φ
           unfold etcdLeaseGrantSpecLiveV
           iintro H
           iright
-          iexact H)) wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
-        -- authAdmin (#101 item 6): `RunAuthAdminLinked`
+          iexact H)) wp_RunLocks wp_RunRecipes wp_RunLeasing wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
         wp_RunAuthAdmin
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok

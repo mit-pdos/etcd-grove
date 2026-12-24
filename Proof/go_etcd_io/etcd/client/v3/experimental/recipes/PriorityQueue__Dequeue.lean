@@ -4,6 +4,7 @@ Rocq counterpart), as `Queue__Dequeue.lean` with the least key. The recursion (`
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.client.v3.experimental.recipes.PriorityQueue__Dequeue
 public import Spec.go_etcd_io.etcd.client.v3.WithFirstKey
 public import Spec.go_etcd_io.etcd.client.v3.experimental.recipes.claimFirstKey
@@ -12,6 +13,10 @@ public import Spec.go_etcd_io.etcd.client.v3.experimental.recipes.deleteRevKey
 public import Proof.go_etcd_io.etcd.client.v3.InvOpLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6.4% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 noncomputable section
 

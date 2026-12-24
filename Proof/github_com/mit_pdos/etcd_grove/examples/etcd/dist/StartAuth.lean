@@ -47,6 +47,15 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 section pure
+
+/-- Auth and AuthAdmin run alone and neither grants leases. -/
+theorem lmOf_auth_no_leases {d : Deployment}
+    (hk : d.workloads.map (·.kind) = [W64 5] ∨ d.workloads.map (·.kind) = [W64 12]) :
+    lmOf d = .none := by
+  apply lmOf_none
+  intro w hw
+  have hm : w.kind ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, rfl⟩
+  rcases hk with h | h <;> rw [h, List.mem_singleton] at hm <;> rw [hm] <;> decide
 variable [GooseExts]
 
 /-- **The boot state in the mode `on` changes nothing**: the bootstrap log's entries are conf changes
@@ -164,15 +173,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
     iframe Hms
     iunfold authExpiryCap
     iintro !> - %hr
-    have hno : ∀ k : w64, k ≠ W64 5 → d.hasKind k = false := by
-      intro k hk
-      apply d.hasKind_false
-      intro w hw e
-      have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
-      rw [h5] at hm
-      simp at hm
-      exact hk hm
-    rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+    rw [hlm, lmOf_auth_no_leases (d := d) (Or.inl h5)] at hr
     contradiction
   isplitl [Hetcd Hview Hu]
   · obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj
@@ -343,15 +344,7 @@ theorem etcd_startAuthAdmin (d : Deployment) (Hd : d.WellFormed) (h12 : d.worklo
     iframe Hms
     iunfold authExpiryCap
     iintro !> - %hr
-    have hno : ∀ k : w64, k ≠ W64 12 → d.hasKind k = false := by
-      intro k hk
-      apply d.hasKind_false
-      intro w hw e
-      have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
-      rw [h12] at hm
-      simp at hm
-      exact hk hm
-    rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+    rw [hlm, lmOf_auth_no_leases (d := d) (Or.inr h12)] at hr
     contradiction
   rw [hnl]
   isplitl [Hetcd Hview]

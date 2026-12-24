@@ -53,7 +53,7 @@ axiom rafthttp.addPeerToProber.implOk 7590800100287674575
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 478559786696264206
-axiom storage.NewBackendQuota.wp_proof 16398671176890752230
+axiom storage.NewBackendQuota.wp_proof 17248979933647813665
 axiom strings.ToLower.implOk 14179716517871294689
 axiom zap.Stack.implOk 13176719928661168257
 opaque Perennial.compress.gzip.Reader.Close.impl

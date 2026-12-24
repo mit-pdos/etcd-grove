@@ -8,6 +8,53 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
+
+- **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'
+  `Put`, `txn.Then.spec`, `txn.Else.spec`.
+- **Defect.** (1) `isEtcdReadTxnKV`, an assumption until now, was false of etcd: it took any get (a keys-only one's leases are zeroed, what
+  `OpFull.getExact` excludes), and a get at a negative revision read "that" revision (mvcc's `rangeKeys` reads the current one for
+  `rev <= 0`). (2) `isEtcdTxnKVU` took puts with any lease, which a KV whose lease mode has none does not promise to answer. (3) `Then`
+  and `Else` took gets at revision 0 only, so no `WithRev` get could be put in a transaction.
+- **Evidence.** The proof that a deployed client meets the contracts (`isEtcdSTMClient_of_new`); `kv.go`'s `Then` sends any get.
+- **Change.** (1) `readOpOk` asks `getExact`; `readRevAt r o` is `r` for `rev <= 0`. Every get of the STM meets it (`readOp_ok`). (2) The
+  client's view says which leases its callers' puts may attach (`EtcdView.lease`, by default only none; `EtcdView.blind`: any), kept
+  by `stmState` from `Put`'s premise. (3) `OpT.Sends ts ops`: the operations' requests are those of `ops`; `OpT.sends_of_txnOps` gives it
+  from the previous premise.
+- **Decision.** Ours: corrected contracts and weaker premises of proved specs; no axiom's text changes. `SpecPlan/` is unchanged.
+
+## 2026-12-24: a read-only transaction's gets at the revisions they name (#102 item 13; zeldovich-proving-3, branch `zp3-stmrev/2026-12-24`)
+
+- **Specs.** `txn.Commit.spec`, `txn.Commit.specO`, `txn.Commit.specM`/`specMW`, `kv.Do.spec`'s transaction arm, the views' (`txnOutV`),
+  the auth-off Txn rows (`txnReplied`, `txnStOk`, `txnStOkV`, `etcdTxnSpec*`), the member's (`srvKVAns*`, `txnReadAnsM`),
+  `EtcdServer.Txn.spec`, and the txn package's `Txn`, `txn`, `checkTxn`, `executeTxn`.
+- **Defect.** They took of a read-only transaction that no get names a revision (`txnModelIn`), which etcd does not ask: each get of it
+  is a `Range` of the store at the revision it names (`executeRange`), after `checkRange`. (A writing one's gets do read the
+  transaction's own state, or are outside the model: `txnShape`, unchanged.)
+- **Evidence.** `txn.go`; `concurrency`'s STM at `SerializableSnapshot` and `Serializable` reads its later keys with `WithRev`.
+- **Change.** The premise goes (what remains is `txnDepthOk`). The results are `txnRunRes σ t` (`txn.logRes` of the member's log):
+  a read-only `t`'s get reads `σ.at (σ.readRev rev)`, a writing one's results are `srvRunTxn`'s as before. The success post
+  (`client.txnRespsAt`) also says that each revision named by a get of the branch taken is at most `σ.rev` and read at or above
+  `σ.compacted`, as `rangeStOk`. The previous post is `txnRespsAt.run`, for a transaction whose gets name no revision. The server's run
+  (`srvOp`, `srvRunTxn`, `kvOpStep`) is unchanged. With auth on, `Txn_CommitOn_dist.spec` and `etcdTxnSpecVOn` keep the premise.
+- **Decision.** Ours: a weaker premise and a stronger post of proved specs; no axiom's text changes.
+
+## 2026-12-24: a serializable read-only transaction answers with a past state of the cluster's KV (#102 item 13, gap 1; zeldovich-proving-3, branch `zp3-txnpast/2026-12-24`)
+
+- **Specs.** `txn.Commit.spec`, `txn.Commit.specO`, `kv.Do.spec`'s transaction arm (`doTxnOut`), the views' (`namespace`'s and
+  `ordering`'s `txnOutV`), and the Txn rows they rest on (`txnReplied`, `txnStOk`, `txnStOkV`, so `etcdTxnSpecV`; `txnStOkVOn`, so
+  `etcdTxnSpecVOn`).
+- **Defect.** Of a read-only transaction that is serializable (`txnServedLocally`) they say only that the reply is the run's at some
+  well-formed state (`kvLogOk σ`), not tied to the cluster. A serializable range has said more since 2026-12-22 (item 7): the state is one
+  the cluster's KV has been in.
+- **Evidence.** `concurrency`'s STM reads with `WithSerializable` through a transaction at each of its isolation levels, and its client
+  contract asks that a fetch is of a state of the KV (`isEtcdReadTxnKV`).
+- **Change.** Where the reply's facts had `if txnServedLocally then True`, they have `client.kvPast γ σ` (`kvPastLog γr.kv log` in
+  `txnReplied`), as a range's do, from the member's witness of the log read (`kvPastLog_of_readM`). The preconditions are unchanged.
+  With auth on, `Txn_CommitOn_dist.spec` still admits a linearizable read-only transaction only, as `Get`'s does.
+- **Left open.** `txnModelIn` (a premise of the same specs): lifted by the entry above.
+- **Decision.** Ours: a strengthened post of proved specs; no axiom's text changes.
+
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 
 - **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
@@ -1017,6 +1064,20 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-24: `kubernetes.Client.Count`, where the proved spec differs from the plan's (#102 item 15, branch `d4-kube-count/2026-12-24`)
+
+- **Spec.** `kubernetes.Client.Count.specV` and its in-process instance `Client.Count.spec` (`Spec/go_etcd_io/etcd/client/v3/kubernetes/`,
+  new, proved); SpecPlan's `Client.Count.spec` (`Kube.CountTriple`).
+- **Differences.** (1) The proved spec is over a `ClientView` and the KV state, where the plan's is over `isClient` and `EtcdModel`'s
+  state with a principal. (2) It has the premise `pfx.length ≤ opKeyMax`; the plan's has no size premise. (3) Its success arm counts the
+  keys of the range in the store (`k8s.fromL`), where the plan's gives the count of the range's answer (`countReply`). (4) Its error arm
+  says that the error is a client error and, from a live client, neither `ErrCompacted` nor `ErrFutureRev` (`rangeErrSound`); the
+  plan's gives the store's own error or a call that settles nothing.
+- **Evidence.** `Client.Get.specV` and `Client.List.specV` differ from the plan's in the same ways: the range law of a `ClientView`
+  (`View.lean`) has the size premise and this error arm.
+- **Change.** None proposed to either: the forms meet when the client views move to the plan's vocabulary, for all the methods at once.
+- **Decision.** Ours: a new proved spec; no axiom's text changes.
 
 ## 2026-12-17: bbolt's writer right gains a mapping-intact flag; `Begin(true)` cannot fail on an intact mapping held whole; `Rollback` of a closed transaction (defrag-proof lead, branch `bbolt-mapflag/2026-12-17`; #92, defrag plan step 2)
 
@@ -67550,3 +67611,68 @@ The scope remains a single auth-off voter with a fresh private workspace,
 a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
+
+### 2026-12-24, #102 item 14, a transaction reply's fields that leasing writes
+
+- **Spec and evidence.** The receive side of `pbTxnResponseT_reg` (`client.txnRespMsgK`, `client.opRespMsgK`) gave as
+  read-only fields that leasing writes: the reply's `Succeeded` (`kv.go:295`), an inner put's `Header` (`kv.go:263`), and
+  an inner get's `Header`, `Kvs`, `Count` and its key-values' `Version`, `ModRevision` and `Value` (`kv.go:338`,
+  `cache.go:143-163`), since that reply becomes the cache entry. `isEtcdTxnKVO` could not be proved of the deployed client.
+- **Change.** These are owned, and with them the rest of the inner get's reply (`More`, the slice's cells and spare
+  capacity, `CreateRevision`, `Lease`: the cache entry is held at one fraction). Key and value bytes, the outer `Header`
+  and `Responses`, and the delete and transaction arms stay as they were. `kvIsK` is unchanged; the inner get's
+  key-values are `client.kvIsO`, and `kvIsO_kvIsK` gives `kvIsK`. `unprefixGetResponse`'s spec asks only for the `Key`
+  fields (`kvsKeyOwn`), at any fraction of the slice.
+- **Evidence.** `pbTxnResponseT_repSat` re-proved; `examples/axiomcx/respkvown/txnowned_test.go` under `-race`.
+- **Decision.** Coordinator E approved the direction (#102 8027603887) and the measured row (8028670683). The argument is
+  in `notes/axiom-review/txn-reply-owned.md`.
+### 2026-12-24, `NewSTM`, `runSTM`, `stm.commit`, `stmSerializable.commit` (`Spec/`): a commit whose reply is lost
+
+- **Defect.** On an error the specs said nothing, although the attempt may have committed; and `commit`'s `resp = null` case did not
+  say that nothing was committed. A caller with an invariant of the current state could not keep it across `NewSTM`.
+- **Evidence.** `stm.go`: `commit` panics with the client's error, which `runSTM` returns; such an error does not say
+  whether etcd ran the transaction. `kv_txn_commit_km_mode`'s `hkeep` asks for the invariant from every state.
+- **Change.** The caller's atomic update of the current state, run when etcd commits the attempt (`stmUpdate`, `etcdUpdate`),
+  as `SpecPlan`'s `NewSTM` has it; `Pre` comes back when nothing was written. The previous contract is the corollary
+  `stm_NewSTM_blind`. `txnRespAt` says the response is not nil. `SpecPlan/` is unchanged. `notes/decisions.md`, "STM: the
+  commit's update runs when etcd runs it".
+- **Decision.** Not reviewed yet. No axiom's statement names these definitions.
+
+### 2026-12-24, #102 item 14 (C), leasing's KV premise accepts every transaction
+
+- *Spec:* every spec of `client/v3/leasing` through `isLeasingKV`/`isLeasingEtcdClient`
+  (`Spec/.../client/v3/leasing/`), by `isEtcdTxnKVO` (`cache/v3/InvEtcdTxnOwn.lean`).
+- *Defect:* the premise asks for a KV whose `Commit` accepts any transaction in the size bounds. A
+  deployed KV keeps an invariant of its history (`KMNames.W`), which some transactions break, so no
+  deployed KV with a nontrivial `W` meets it.
+- *Evidence:* `kv_txn_commit_km_mode` (`client/v3/KMTxn.lean`) requires that the transaction keep `γ.W`.
+- *Change:* the premise is `isEtcdTxnKVR kv [] R`: a resource `R t Φ` per transaction, which gives `Φ` on
+  success (`isEtcdTxnKVO` is the case where it is free). `NewKV` asks that `R` be free for what leasing
+  sends of its own (`leasingOwn`). A method that writes takes its caller's right to what it sends, with
+  guards at the revisions its tokens tell (`tokGuard`: at most `1` if the token has no entry): `Put` and
+  `Delete` a persistent one (`lkvSends`), `Commit` one that comes back with the answer (`commitRight`).
+- *Also:* `deleteRangeRPC` takes a non-empty range end. With `end = ""` its guard is on the empty range
+  `[pfx ++ key, pfx)`, so the old spec allowed an unguarded delete; its caller never passes one.
+- *Open:* the deployed KV still does not meet the premise, for another reason: `decisions.md`, "Leasing:
+  the KV premise by transaction shape, and a right to send", "What is left".
+### 2026-12-24, #102 item 14, the leasing cache (A, B)
+
+- **Specs**: `leasingKV.Get.spec`, `txnLeasing.commitToCache.spec` and the specs between them (`Spec/go_etcd_io/etcd/client/v3/leasing/`).
+- **Defect**: `getCached` allowed the value of any entry ever in the cache; `commitToCache` promised nothing of the cache. A caller could
+  not learn that its own write is what its next cached `Get` returns.
+- **Evidence**: the requirement of the leasing workload (a `Get` after the owner's transaction, checked against etcd) was not provable.
+- **Change**: a token per key in the pre and post of each function (`leasingToks`), the step of each key's entry in the post
+  (`ToksWrote`, `ToksDeleted`), and the laws of `InvLeaseExact.lean`. `notes/decisions.md`, "Leasing: a token per key".
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24, #102 item 14, leasing's client contract, and `NewSession`
+
+- **Specs**: `isLeasingEtcdClient`, `isLeasingKV` (`isEtcdKV kv []`, `isEtcdDoKV kv []`), `leasingKV.Get.spec`, `leasingKV.get.spec`,
+  `leasingKV.Do.spec`; `concurrency.NewSession.spec`.
+- **Defect**: no client meets the get contract: its result has a cell for every key of etcd's state, and it takes keys-only gets, whose
+  leases etcd clears. `NewSession` asked for a whole lease client and a `*cancelCtx`.
+- **Evidence**: `kv_get_reads` (`client/v3/KMGet.lean`) proves such a result only for a non-empty prefix and exact linearizable gets;
+  `issues/etcd-range-keys-only-lease.md`; `session.go` calls `Grant` and `KeepAlive` only.
+- **Change**: a get is exact and linearizable (`OpFull.getServed`, a new premise on leasing's gets) and its server answer is
+  `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
+- **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".

@@ -11,6 +11,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Base
 public import Perennial.Proof.context.Link
+public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Perennial.Proof.strconv.Link
@@ -20,6 +21,8 @@ public import Proof.github_com.anishathalye.porcupine.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Init
@@ -31,7 +34,9 @@ public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Init
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Init
+public import Proof.go_etcd_io.etcd.client.v3.leasing.Init
 public import Proof.go_etcd_io.etcd.client.v3.mirror.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.endpoints.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.resolver.Init

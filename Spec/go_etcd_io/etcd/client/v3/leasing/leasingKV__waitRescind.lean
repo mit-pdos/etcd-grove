@@ -28,11 +28,11 @@ a delete event or the watch's end, and returns `ctx.Err()`. An error, or `nil` a
 (the lease key absent at a revision above `rev`, `leaseKeyDeleted`), **or `nil` with no promise**:
 the watch channel closed without a delete event while `ctx` is not done (the watch was canceled,
 e.g. its start revision compacted, or the client closed), so the lease key may still exist (a
-finding, `STATUS.md`). The context must be cancelable (`WithCancel(ctx)`). -/
+finding, `STATUS.md`). The context is any one (`isContext`: a `WithTimeout`'s too, done or not). -/
 abbrev leasingKV.waitRescind.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (rev : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       ⌜0 ≤ sint.Z rev ∧ sint.Z rev < 2 ^ 63 - 1 ∧ key.length ≤ opKeyMax⌝ }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"waitRescind")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #rev))
   {{ (err : GoInterface), RET #err;

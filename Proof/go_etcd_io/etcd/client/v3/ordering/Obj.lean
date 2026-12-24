@@ -311,7 +311,7 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
       (fun hw => by rw [← Hsucc]; exact Hlease hw)
     -- the update at `σ`: the caller's `Q σ` and `ordQ`'s extras
     ihave HQ' : iprop((if txn.txnReadonly (txnWireOf (t.pfx pfx)) then
-          (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
+          (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(client.kvPast γ σ) else iprop(□ Q σ))
          else Q σ) ∗ □ R (txnRevOf (txnWireOf (t.pfx pfx)) σ) ∗
         (⌜prev ≤ txnRevOf (txnWireOf (t.pfx pfx)) σ⌝ ∨ □ V)) $$ [HQ]
     · unfold commitArm at harm
@@ -326,6 +326,7 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
         simp only [hro, ↓reduceIte]
         by_cases hs : txn.txnServedLocally (txnWireOf (t.pfx pfx)) = true
         · simp only [hs, ↓reduceIte]
+          iframe HQ
           iframe #
         · simp only [hs, Bool.false_eq_true, ↓reduceIte]
           iframe #
@@ -340,19 +341,20 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
         iframe #
     icases HQ' with ⟨HQ, #HR, #Hor⟩
     iunfold txnRespMsgK at Hm
-    icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhf, #Hsuc, #Hrs, #Hsl, Hops⟩
-    isplitl [Hops HQ]
+    icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhf, Hsuc, #Hrs, #Hsl, Hops⟩
+    isplitl [Hops HQ Hsuc]
     · ileft
       isplitr
       · ipureintro; exact Herr
       iexists m, σ
       iframe HQ
       iframe #
-      isplitl [Hops]
+      isplitl [Hops Hsuc]
       · iunfold txnRespMsgK
         isplitr
         · ipureintro; exact Hnn
         iexists h, sl, ps
+        iframe Hsuc
         iframe #
         iexact Hops
       ipureintro; exact ⟨Hsucc, Hresps, Hrev, Hfit, Hlog, Hlog2, Href, Hlease, Hrefusal⟩

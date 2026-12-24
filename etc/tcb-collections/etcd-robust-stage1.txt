@@ -13,9 +13,9 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom AlarmMember.String.implOk 4215209495409208963
-axiom EtcdServer.leaseTimeToLive.implOk 13803585170350871155
-axiom EtcdServer.monitorClusterVersions.implOk 5748369899221570718
-axiom EtcdServer.monitorStorageVersion.implOk 9728842961361736911
+axiom EtcdServer.leaseTimeToLive.implOk 9655869728860687888
+axiom EtcdServer.monitorClusterVersions.implOk 4257067904903281897
+axiom EtcdServer.monitorStorageVersion.implOk 4289177762087837660
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -87,7 +87,7 @@ axiom http.ReqContext_implOk 710257154242651150
 axiom http.RespCloseAny_implOk 2741366687283441385
 axiom http.RespClose_implOk 8322441278370724197
 axiom http.RespHeader_implOk 3161622086836866759
-axiom http.Serve_implOk 13704867023385840234
+axiom http.Serve_implOk 5205943218403538204
 axiom http.URLStringAny_ok 9011380388339361788
 axiom http.URLString_okP 16032540298047634522
 axiom http.WithContext_implOk 10817387730686059217
@@ -104,7 +104,7 @@ axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 7922675437509769401
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
-axiom membership.RaftCluster.String.implOk 12166607745827288134
+axiom membership.RaftCluster.String.implOk 12288284424954490985
 axiom netutil.normalizeHost.implOk 7100753274176064936
 axiom os.Getpagesize.implOk 6839866974052735962
 axiom otelgrpc.NewServerHandler.implOk 2697113469199296152
@@ -161,7 +161,7 @@ axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
 axiom pbTxnRequestT_reg 17793081642492058137
-axiom pbTxnResponseT_reg 7323078456117874747
+axiom pbTxnResponseT_reg 17275162431380741825
 axiom probing.NewHandler.implOk 1941245723690623864
 axiom prometheus.CounterVec.With.implOk 12836628973970343133
 axiom prometheus.CounterVec.WithLabelValues.implOk 13829217054615214557
@@ -188,17 +188,17 @@ axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 478559786696264206
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 17450356739740664437
 axiom snap.Snapshotter.SaveDBFrom.implOk 15220350242928351941
-axiom storage.NewBackendQuota.wp_proof 16398671176890752230
+axiom storage.NewBackendQuota.wp_proof 17248979933647813665
 axiom streamKeyFromCtx.implOk 14572347684748769517
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 10648426035939026882
-axiom txn.WarnOfExpensiveRequest.implOk 151746710245762733
-axiom txn.WarnOfFailedRequest.implOk 2154268835364914383
+axiom txn.WarnOfExpensiveRequest.implOk 6976177445814585318
+axiom txn.WarnOfFailedRequest.implOk 5598555043427857336
 axiom txnRequestStringer.String.implOk 11439480183521670203
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 9773036505987215165
+axiom v3rpc.logUnaryRequestStats.implOk 6341312146468095494
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
