@@ -45,7 +45,7 @@ Connection:
 * `Close()`: any thread, any number of times.
 * `SetReadDeadline`, `SetWriteDeadline`, `SetDeadline`: any thread, at any time, also while another is blocked in
   `Read` (http's `abortPendingRead`, grpc's drain).
-* `LocalAddr()`, `RemoteAddr()`, their `String()`, `Network()`: `netAddrOk`; always the same value.
+* `LocalAddr()`, `RemoteAddr()`, their `String()`, `Network()`: `connAddrsOk`, the network connection's own addresses.
 * A read's error: `err == io.EOF` (`io.ptrTyped`), `err.(net.Error)` and `Timeout()`, `err.(*net.OpError)` and its
   field `Op`: `netErrOk`. http gives a handler the error of a read of the body and of a write as it is, and the handler may
   ask `errors.Is`/`errors.As` of it: `connErrOk`.
@@ -227,6 +227,18 @@ def connOptOk (ii : GoInterfaceOk) (cn : Nat) : IProp GF :=
 instance connOptOk_persistent (ii : GoInterfaceOk) (cn : Nat) : Persistent (connOptOk (GF := GF) ii cn) := by
   unfold connOptOk; infer_instance
 
+/-- **`LocalAddr()` and `RemoteAddr()` of the connection `cn`**: the network connection's own addresses (each a
+`*net.TCPAddr`), the same at every call. Both servers hand them on: http gives a handler `RemoteAddr().String()`, which its
+boundary says is ASCII, and grpc puts both in the handler's `peer.Peer`, which its boundary says are `*net.TCPAddr`s. -/
+def connAddrsOk (ii : GoInterfaceOk) (cn : Nat) : IProp GF :=
+  iprop(∃ (t : Loc) (a : GoString) (la ra : GoInterface), net.connAt (GF := GF) t cn true a la ra ∗
+    netAddrOk la ∗ netAddrOk ra ∗
+    □ {{ (True : IProp GF) }} (App (Val #(methods ii.ty go!"LocalAddr" ii.v)) (Val #())) {{ RET #la; True }} ∗
+    □ {{ (True : IProp GF) }} (App (Val #(methods ii.ty go!"RemoteAddr" ii.v)) (Val #())) {{ RET #ra; True }})
+
+instance connAddrsOk_persistent (ii : GoInterfaceOk) (cn : Nat) : Persistent (connAddrsOk (GF := GF) ii cn) := by
+  unfold connAddrsOk; infer_instance
+
 /-- What was read of the direction towards the acceptor was sent, by the protocol `P` (up to extension, a step later). -/
 def connReadLaw (cn : Nat) (P : Proto GF) (Rd : List w8 → IProp GF) : IProp GF :=
   iprop(□ ∀ R, Rd R -∗ Rd R ∗ ▷ protoPrefix P cn R ∗ sentLb (Gg := hG.goose_globalGS) cn false R)
@@ -242,7 +254,7 @@ def connOk (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IP
     errMethodOk ii go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗
     deadlineMethodOk ii go!"SetDeadline" ∗ deadlineMethodOk ii go!"SetReadDeadline" ∗
     deadlineMethodOk ii go!"SetWriteDeadline" ∗
-    addrMethodOk ii go!"LocalAddr" ∗ addrMethodOk ii go!"RemoteAddr" ∗ connOptOk ii cn)
+    connAddrsOk ii cn ∗ connOptOk ii cn)
 
 instance connOk_persistent (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
     Persistent (connOk ii cn P Q Rd) := by

@@ -471,19 +471,18 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
     iapply HΦ
     iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
   isplitr
-  · unfold addrMethodOk
-    iexists la
+  · unfold connAddrsOk
+    iexists t, a, la, ra
+    iframe Hc
     isplitr
     · iapply netAddr_netAddrOk $$ Hla
-    iintro !> !> %Φ - HΦ
-    iapply net.Conn.LocalAddr.wp_proof t cn true a la ra $$ Hc HΦ
-  isplitr
-  · unfold addrMethodOk
-    iexists ra
     isplitr
     · iapply netAddr_netAddrOk $$ Hra
-    iintro !> !> %Φ - HΦ
-    iapply net.Conn.RemoteAddr.wp_proof t cn true a la ra $$ Hc HΦ
+    isplitr
+    · iintro !> !> %Φ - HΦ
+      iapply net.Conn.LocalAddr.wp_proof t cn true a la ra $$ Hc HΦ
+    · iintro !> !> %Φ - HΦ
+      iapply net.Conn.RemoteAddr.wp_proof t cn true a la ra $$ Hc HΦ
   unfold connOptOk
   isplitr
   · iright

@@ -52,7 +52,7 @@ theorem transport.timeoutConn_connOk
     · method_fwd transport.timeoutConn.ty
     · method_fwd transport.timeoutConn.ty
   iunfold connOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, -, -⟩
+  icases H with ⟨#HR, #HL, #HW, #HC, -⟩
   iframe HL
   isplit
   · iunfold connReadOk

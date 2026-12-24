@@ -45,7 +45,7 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
   iunfold connOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, -, #HO⟩
+  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, #HO⟩
   iframe HL
   isplit
   · iapply connReadOk_fwd

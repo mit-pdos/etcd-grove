@@ -48,7 +48,7 @@ theorem transport.limitConn_connOk
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
   iunfold connOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, -, -⟩
+  icases H with ⟨#HR, #HL, #HW, #HC, -⟩
   iframe HL
   isplit
   · iapply connReadOk_fwd

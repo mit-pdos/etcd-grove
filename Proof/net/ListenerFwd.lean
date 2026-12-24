@@ -89,6 +89,21 @@ theorem addrMethodOk_fwd (ii' ii : GoInterfaceOk) (m : GoString) :
   iapply Hf $$ %_ %_ %(isPanic_intoVal _)
   iapply H $$ HP HΦ
 
+theorem connAddrsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) :
+    methodFwd ii' ii go!"LocalAddr" ∗ methodFwd ii' ii go!"RemoteAddr" ∗ connAddrsOk ii cn ⊢
+      connAddrsOk (GF := GF) ii' cn := by
+  unfold methodFwd connAddrsOk
+  iintro ⟨#F1, #F2, ⟨%t, %a, %la, %ra, #Hc, #Hl, #Hr, #H1, #H2⟩⟩
+  iexists t, a, la, ra
+  iframe Hc Hl Hr
+  isplit
+  · iintro !> !> %Φ HP HΦ
+    iapply F1 $$ %_ %_ %(isPanic_intoVal _)
+    iapply H1 $$ HP HΦ
+  · iintro !> !> %Φ HP HΦ
+    iapply F2 $$ %_ %_ %(isPanic_intoVal _)
+    iapply H2 $$ HP HΦ
+
 theorem connPromoted_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (m : GoString)
     (h : methodSet ii.ty !! m = none → methodSet ii'.ty !! m = none) :
     methodFwd ii' ii m ∗ connPromoted ii cn m ⊢ connPromoted (GF := GF) ii' cn m := by
@@ -131,7 +146,7 @@ theorem connOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' 
       errMethodOk ii' go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗ connOptOk ii' cn ⊢
       connOk ii' cn P Q Rd' := by
   unfold connOk
-  iintro ⟨⟨-, -, -, -, #D1, #D2, #D3, #A1, #A2, -⟩, ⟨#F1, #F2, #F3, #F4, #F5⟩, #HR, #HL, #HW, #HC, #HO⟩
+  iintro ⟨⟨-, -, -, -, #D1, #D2, #D3, #A, -⟩, ⟨#F1, #F2, #F3, #F4, #F5⟩, #HR, #HL, #HW, #HC, #HO⟩
   iframe HR HL HW HC HO
   isplit
   · iapply deadlineMethodOk_fwd $$ [$F1 $D1]
@@ -139,9 +154,7 @@ theorem connOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' 
   · iapply deadlineMethodOk_fwd $$ [$F2 $D2]
   isplit
   · iapply deadlineMethodOk_fwd $$ [$F3 $D3]
-  isplit
-  · iapply addrMethodOk_fwd $$ [$F4 $A1]
-  · iapply addrMethodOk_fwd $$ [$F5 $A2]
+  iapply connAddrsOk_fwd $$ [$F4 $F5 $A]
 
 /-- What a listener wrapper that promotes `Close` and `Addr` has, its value comparable. (It embeds a `net.Listener`, so it
 does not promote the wrapped value's `SyscallConn`.) -/
