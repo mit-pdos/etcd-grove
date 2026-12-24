@@ -23,7 +23,7 @@ public import Perennial.Proof.sort.Link
 public import Proof.errors.IsErrno
 public import Proof.errors.IsPathErrnoNotExist
 public import Proof.errors.IsPathErrnoTerm
-public import Proof.fmt.ErrorfErrs
+public import Proof.fmt.ErrorfWraps
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
@@ -668,9 +668,9 @@ theorem syscall.wp_Flock :
     _root_.Perennial.EtcdGrove.syscall.Flock.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.syscall.Flock.wp_proof
 
-theorem fmt.wp_ErrorfErrs :
-    _root_.Perennial.EtcdGrove.fmt.ErrorfErrs.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.fmt.ErrorfErrs.wp_proof
+theorem fmt.wp_ErrorfWraps :
+    _root_.Perennial.EtcdGrove.fmt.ErrorfWraps.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.fmt.ErrorfWraps.wp_proof
 
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.spec (GF := GF) (hG := hG) :=
@@ -678,7 +678,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile [ExtSemantics cloc
     _root_.Perennial.EtcdGrove.walTester.os.File.wp_Fd
     _root_.Perennial.EtcdGrove.walTester.os.File.wp_Close
     _root_.Perennial.EtcdGrove.walTester.syscall.wp_Flock
-    _root_.Perennial.EtcdGrove.walTester.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walTester.fmt.wp_ErrorfWraps
     _root_.Perennial.EtcdGrove.walTester.errors.wp_IsErrno
 
 theorem os.wp_RemoveFileSncN :

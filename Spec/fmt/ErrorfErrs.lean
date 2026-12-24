@@ -116,8 +116,8 @@ theorem errOk_of_fmtErrorOkOrNil (e : GoInterfaceOk) :
 theorem fmtErrorOk_of_errOk (e : GoInterfaceOk) :
     errOk (GF := GF) e ⊢ fmtErrorOk (.ok e) := (errOk_iff e).1
 
-/-- **`err` is `nil` or `errOk`** (persistent; 2026-11-18): what the writer contract `io.writerStreamP`
-says of a failed `Write`'s error, and what the page writer and the encoder pass on. -/
+/-- **`err` is `nil` or `errOk`** (persistent; 2026-11-18): an error `fmt` formats by its
+`Error()` alone (the writer contract `io.writerStreamP` says more since 2026-12-24: `errReadableOrNil`). -/
 def errOkOrNil : GoInterface → IProp GF
   | .nil => iprop(True)
   | .ok e => errOk e

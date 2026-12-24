@@ -186,7 +186,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openLast.wp_proof
     iunfold fileutil.lockPost at Hpost
     icases Hpost with ⟨%u, Hpost⟩
     icases Hpost with (⟨%herr, ⟨Hpd, Hj, Hperm⟩, %f, %fd, %i, %k, ⟨%hfd, %hi⟩, #Hlf, Hf, Hoff, Hfd, Hlk, #Hkind⟩ |
-      ⟨⟨%herr, %hlf⟩, %bb, Hpd, Hj, Hperm⟩)
+      ⟨⟨%herr, %hlf⟩, -, %bb, Hpd, Hj, Hperm⟩)
     · subst hi herr
       try wp_auto
       iapply HΦ

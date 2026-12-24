@@ -68,7 +68,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.wp_proofOffline
     rw [show entryType = W64 2 from rfl]
     iframe «$v0» Hd
     ipureintro; exact Hdn
-  icases Hr with (⟨%ys, ⟨%herr, %heq⟩, Hout⟩ | ⟨%a, %b, -, Hbad⟩)
+  icases Hr with (⟨%ys, ⟨%herr, %heq⟩, Hout⟩ | ⟨%a, %b, -, -, Hbad⟩)
   rotate_left
   · ihave %hbad := Hbad
     exact absurd hNI hbad
@@ -130,7 +130,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.wp_proofOffline
     rw [show stateType = W64 3 from rfl]
     iframe «$v0» Hd
     ipureintro; exact Hdn
-  icases Hr with (⟨%ys, ⟨%herr, %heq⟩, Hout⟩ | ⟨%a, %b, -, Hbad⟩)
+  icases Hr with (⟨%ys, ⟨%herr, %heq⟩, Hout⟩ | ⟨%a, %b, -, -, Hbad⟩)
   rotate_left
   · ihave %hbad := Hbad
     exact absurd hNI hbad

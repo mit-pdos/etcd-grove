@@ -239,7 +239,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofShared
       · ipureintro; exact Hdn
       · iexact Hd
     · ipureintro; simp
-  icases Hres with (⟨%out', %sz', ⟨%herr, %heq, %hs1, %hs2⟩, Htw⟩ | %herr)
+  icases Hres with (⟨%out', %sz', ⟨%herr, %heq, %hs1, %hs2⟩, Htw⟩ | ⟨%herr, -⟩)
   rotate_left
   · -- the encode failed (only when not covered, and then with the whole share)
     rcases err with ei | _
@@ -339,7 +339,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofShared
     (try wp_auto)
     wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir h2 hrest3 hsat) $$ [Hh2] as %err Hres
     · iframe Harea Hh2
-    icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
+    icases Hres with (⟨%herr, Hh, #Hsyn⟩ | ⟨%herr, -⟩)
     · -- synced: the handle back
       iapply fupd_wp
       imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr Hdrop] with ⟨Hw, Hown⟩
@@ -573,7 +573,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPre
       · ipureintro; exact Hdn
       · iexact Hd
     · ipureintro; simp
-  icases Hres with (⟨%ys, ⟨%Herr, %Hys⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr, %Hpe, %Hab⟩, Hbad⟩)
+  icases Hres with (⟨%ys, ⟨%Herr, %Hys⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr, %Hpe, %Hab⟩, -, Hbad⟩)
   rotate_left
   · -- the encode failed
     rcases err with ei | _

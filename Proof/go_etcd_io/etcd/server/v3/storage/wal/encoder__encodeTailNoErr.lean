@@ -64,7 +64,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofTailNoErr
     refine ⟨hys.1, by rw [List.append_assoc, hys.2, List.append_assoc], Nat.le_max_right _ _, ?_⟩
     have : maxBytes = 0xffffffff000 := rfl
     omega
-  · iexfalso; iexact HB
+  · icases HB with ⟨-, HB⟩
+    iexfalso; iexact HB
 
 end proof
 

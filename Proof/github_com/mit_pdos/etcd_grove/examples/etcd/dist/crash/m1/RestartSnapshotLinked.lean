@@ -70,12 +70,12 @@ theorem restart_clean_pin :
     walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission
     zap.wp_Error
     zap.Logger.wp_Warn
-    walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDir
-    walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot
+    (walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirErr errReadable)
+    (walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRootErr errReadable)
     walfs.os.wp_StatAboveRoot
     walfs.filepath.wp_Join
     walfs.filepath.wp_Abs
-    walfs.os.File.wp_Close
+    (walfs.os.File.wp_CloseErr errReadable)
     _root_.Perennial.sort.wp_Strings
     walfs.filepath.wp_Ext
     walfs.fmt.wp_ErrorfStrs

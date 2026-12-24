@@ -67,7 +67,8 @@ theorem wp_open_part [os.Assumptions] [go.BasicIntoValInj]
       iexact Hfd
     iapply trFile_mono i (interface.nil = interface.nil) True (fun _ => rfl) $$ Htr
   · iright
-    iframe Hfe
+    ihave #Hfe' := errReadableOrNil_fmt err $$ Hfe
+    iframe Hfe'
     isplitr
     · ipureintro; exact ⟨herr.1, herr.2, hfail⟩
     ihave Htr := os.crTr_false _ o $$ Htr

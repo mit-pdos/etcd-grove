@@ -167,6 +167,24 @@ theorem errReadable_errorString (x : Loc) :
   · refine ⟨?_, ?_, ?_⟩ <;> err_method
   · intro X _; exact ⟨x, rfl⟩
 
+/-- An error a program can read may be wrapped by `fmt.Errorf` (`errOk`). -/
+theorem errOk_of_errReadable (e : GoInterfaceOk) : errReadable (GF := GF) (GoInterface.ok e) ⊢ errOk e :=
+  (errReadable_fmtErrorOk _).trans (errOk_of_fmtErrorOk e)
+
+/-- **An `*errors.errorString`** known only as `errOk` (its `Error()` returns). -/
+theorem errReadable_errorString_errOk (x : Loc) :
+    errOk (GF := GF) ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩ ⊢
+      errReadable (GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩) := by
+  iintro #H
+  iapply errReadable_errorString x
+  iunfold errOk at H
+  icases H with ⟨%h, #HE⟩
+  unfold interface.mkOk fmtErrorOk fmt.stringMethodSpec
+  isplitr
+  · ipureintro; exact h
+  imodintro
+  iexact HE
+
 /-- An `errors.New` package variable's error (`errors.newVar`). -/
 theorem errReadable_newVar (X msg : GoString) (v : GoInterface) :
     _root_.Perennial.errors.newVar (GF := GF) X msg ∗ globalAddr X ↦□ v ⊢ errReadable v := by
@@ -268,6 +286,10 @@ instance osErr_errReadable : OsErr (errReadable (GF := GF) (hG := hG)) where
       itrivial
     · iapply errReadable_tree; iexact H
 
+theorem errReadableOrNil_errOrNil (err : GoInterface) :
+    errOrNil (errReadable (GF := GF) (hG := hG)) err ⊢ errReadableOrNil err := by
+  cases err <;> exact .rfl
+
 /-- **An error of a known shape** (`osErrKnown`: an `Errno`, or a `*PathError` of one) can be read. -/
 theorem errReadableOrNil_osErrKnown (err : GoInterface) :
     syscall.errnoOk (GF := GF) ∗ osErrKnown err ⊢ errReadableOrNil err := by
@@ -280,6 +302,25 @@ theorem errReadableOrNil_osErrKnown (err : GoInterface) :
     iapply (osErr_errReadable.errno e he) $$ Hsys
   · iapply errReadableOrNil_of
     iapply (errnoPathErr_osErr (errReadable (GF := GF) (hG := hG)) err e he) $$ Hsys Hp
+
+/-- An error of a known shape (`osErrKnown`) that is not `nil` can be read. -/
+theorem errReadable_osErrKnown (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    syscall.errnoOk (GF := GF) ∗ osErrKnown err ⊢ errReadable err :=
+  (errReadableOrNil_osErrKnown err).trans (errReadableOrNil_ne err hne)
+
+/-- `errnoErr e` of a nonzero `e` can be read. -/
+theorem errReadable_errnoErr (e : w64) (he : e ≠ 0) :
+    syscall.errnoOk (GF := GF) ⊢ errReadable (errnoErr e) :=
+  osErr_errReadable.errno e he
+
+/-- The `Errno` environment an open file's predicate holds. -/
+theorem os.ownFile_errnoOk (f : Loc) (fd : w64) (name : GoString) (dq : DFrac) :
+    os.ownFile (GF := GF) f fd name dq ⊢ os.ownFile f fd name dq ∗ syscall.errnoOk := by
+  unfold os.ownFile
+  iintro ⟨%inner, #Hf, Hfd, #Hn, #Hn0b, #Hap0, #Hsys⟩
+  isplitl
+  · iexists inner; iframe; iframe #
+  · iexact Hsys
 
 end oserr
 

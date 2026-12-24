@@ -127,9 +127,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofUnnamed
     iframe Hlg Hzap Hdir Hdf Hdff Hmd Hmds Hsp Hst Hdec Hrc Hns Hmu Henti Hsnapi He Henc Htw Hdh
       Hlocks Hls Hcap Hlks Hltf Hfp Henv Hcrc Hwpk Hopen
     ipureintro; exact ⟨Hen, Hlt, Hpure⟩
-  icases Hpost with (⟨%Herr, Hh, #Hsy⟩ | ⟨%Herr, #Hek, Hlk⟩)
+  icases Hpost with (⟨%Herr, Hh, #Hsy⟩ | ⟨%Herr, #Hrd, Hlk⟩)
   rotate_left
   · -- the sync failed: returned before the locks
+    ihave #Hek := errReadable_fmtErrorOk _ $$ Hrd
     rcases err with ei | _
     rotate_left
     · exact absurd rfl Herr

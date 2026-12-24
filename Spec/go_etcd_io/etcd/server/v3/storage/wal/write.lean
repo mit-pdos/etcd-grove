@@ -45,7 +45,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.write.spec : Prop :=
           ((∃ ys : List w8, ⌜err = GoInterface.nil ∧ ys ++ pend' = pend ++ u64Le lenField ++ ds⌝ ∗
               W (out ++ ys)) ∨
            (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-              a ++ b <+: pend ++ u64Le lenField ++ ds⌝ ∗ B (out ++ a) b)) }}
+              a ++ b <+: pend ++ u64Le lenField ++ ds⌝ ∗ errReadable err ∗ B (out ++ a) b)) }}
 
 /-- `spec` over a writer called only with bytes (`io.writerStreamPNE`, unit `noioerr`). -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.write.specNE : Prop :=
@@ -63,7 +63,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.write.specNE : Prop :=
           ((∃ ys : List w8, ⌜err = GoInterface.nil ∧ ys ++ pend' = pend ++ u64Le lenField ++ ds⌝ ∗
               W (out ++ ys)) ∨
            (∃ a b : List w8, ⌜err ≠ GoInterface.nil ∧ pend' = [] ∧
-              a ++ b <+: pend ++ u64Le lenField ++ ds⌝ ∗ B (out ++ a) b)) }}
+              a ++ b <+: pend ++ u64Le lenField ++ ds⌝ ∗ errReadable err ∗ B (out ++ a) b)) }}
 
 end spec
 

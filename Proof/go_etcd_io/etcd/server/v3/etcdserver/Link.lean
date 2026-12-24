@@ -3171,11 +3171,11 @@ theorem httputil.wp_GracefulClose :
     httputil.GracefulClose.spec (GF := GF) (hG := hG) :=
   httputil.GracefulClose.wp_proof io.wp_CopyDrain http.RespCloseAny_ok
 
-theorem leasehttp.wp_readResponse :
+theorem leasehttp.wp_readResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasehttp.readResponse.spec (GF := GF) (hG := hG) :=
   leasehttp.readResponse.wp_proof http.respRead_ok http.respReadAny_of_ok http.RespClose_ok httputil.wp_GracefulClose _root_.Perennial.io.wp_ReadAll fmt.wp_ErrorfPlain
 
-theorem leasehttp.wp_RenewHTTP :
+theorem leasehttp.wp_RenewHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasehttp.RenewHTTP.spec (GF := GF) (hG := hG) :=
   leasehttp.RenewHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalKeepAliveResp pbLeaseKeepAliveReqC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.Header.Set.wp_proof http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain fmt.wp_ErrorfPlainB fmt.wp_ErrorfErrsNotB
 
@@ -4873,11 +4873,11 @@ theorem wp_bootstrapBackendExistNamed [ExtSemantics clockExt] [ClockSemOk] [HasE
 
 theorem wp_bootstrapSnapDirClean [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapSnapDirClean.spec (GF := GF) (hG := hG) :=
-  bootstrapSnapDirClean.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist _root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean _root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap.wp_Error zap.Logger.wp_Warn _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join _root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close _root_.Perennial.sort.wp_Strings _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap.wp_String zap.Logger.wp_Error
+  bootstrapSnapDirClean.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist _root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean _root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap.wp_Error zap.Logger.wp_Warn (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirErr errReadable) (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRootErr errReadable) _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join _root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs (_root_.Perennial.EtcdGrove.walfs.os.File.wp_CloseErr errReadable) _root_.Perennial.sort.wp_Strings _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap.wp_String zap.Logger.wp_Error
 
 theorem wp_bootstrapSnapshotPre [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapSnapshot.specPre (GF := GF) (hG := hG) :=
-  bootstrapSnapshot.wp_proofPre config.ServerConfig.wp_SnapDir _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap.wp_New zap.Logger.wp_Fatal zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error wp_bootstrapSnapDirClean strings.wp_ToLower _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix
+  bootstrapSnapshot.wp_proofPre config.ServerConfig.wp_SnapDir (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllErr errReadable) _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap.wp_New zap.Logger.wp_Fatal zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error wp_bootstrapSnapDirClean strings.wp_ToLower _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix
 
 theorem schema.membershipBackend.wp_MustSaveClusterVersionToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     schema.membershipBackend.MustSaveClusterVersionToBackend.spec (GF := GF) (hG := hG) :=
@@ -4979,7 +4979,7 @@ theorem lease.lessor.wp_Revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     lease.lessor.Revoke.spec (GF := GF) (hG := hG) :=
   lease.lessor.Revoke.wp_proof lease.Lease.wp_Keys sort.StringSlice.wp_Sort schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccBackend_isBackend_law_holds mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
 
-theorem leasehttp.wp_TimeToLiveHTTP :
+theorem leasehttp.wp_TimeToLiveHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) :=
   leasehttp.TimeToLiveHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalPb pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.Header.Set.wp_proof http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain
 

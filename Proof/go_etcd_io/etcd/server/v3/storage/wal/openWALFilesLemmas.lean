@@ -4,6 +4,7 @@ in a module of their own so that `openLastHeld.lean` imports them without the pr
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.closeAll
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile
@@ -359,7 +360,7 @@ theorem walOpen_triple [os.Assumptions] (R : Roots) (d b : GoString) (dq : DFrac
   iapply HΦ
   iunfold fileutil.openPost
   iexists ()
-  icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, Herr, -⟩)
+  icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, -, %ee, %hee, #Hpe, -⟩)
   · ileft
     isplitr
     · ipureintro; exact hh.1
@@ -370,7 +371,11 @@ theorem walOpen_triple [os.Assumptions] (R : Roots) (d b : GoString) (dq : DFrac
     isplitr
     · ipureintro; exact hh
     simp only []
-    iframe
+    ihave #Hrd : errReadableOrNil (GF := GF) err $$ []
+    · iapply errReadableOrNil_errOrNil
+      iapply (errnoPathErr_osErrOrNil (errReadable (GF := GF) (hG := hG)) err ee hee) $$ [] Hpe
+      iapply syscall.errnoOk_of_isPkgInit; iPkgInit
+    iframe; iframe Hrd
 
 /-- `walOpen_triple`, a failed open witnessed (wal-fsfix2): the file system can fail on `d/b`, or the
 path does not fit (`os.OpenFile.wp_proofFileS`'s error arm). -/
@@ -394,7 +399,7 @@ theorem walOpen_tripleW [os.Assumptions] (R : Roots) (d b : GoString) (dq : DFra
   iapply HΦ
   iunfold fileutil.openPost
   iexists ()
-  icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, Herr, %ee, -, -, %hW⟩)
+  icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, -, %ee, %hee, #Hpe, %hW⟩)
   · ileft
     isplitr
     · ipureintro; exact hh.1
@@ -407,7 +412,11 @@ theorem walOpen_tripleW [os.Assumptions] (R : Roots) (d b : GoString) (dq : DFra
     isplitr
     · ipureintro; exact hh
     simp only []
-    iframe
+    ihave #Hrd : errReadableOrNil (GF := GF) err $$ []
+    · iapply errReadableOrNil_errOrNil
+      iapply (errnoPathErr_osErrOrNil (errReadable (GF := GF) (hG := hG)) err ee hee) $$ [] Hpe
+      iapply syscall.errnoOk_of_isPkgInit; iPkgInit
+    iframe; iframe Hrd
     ipureintro; exact fun _ => hW
 
 end proof

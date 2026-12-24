@@ -14,6 +14,7 @@ lending (`walInv_lendOther`/`walInv_unlendOther`, to learn that it is a file), i
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PurgeOther
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PurgeLend
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.BrokenLend
@@ -130,7 +131,7 @@ theorem purge_openTriple (R : Roots) (d b : GoString) (dq : DFrac) (j i : Ino)
   iapply HΦ
   iunfold fileutil.openPost
   iexists ()
-  icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, Herr, -⟩)
+  icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, -, %ee, %hee, #Hpe, -⟩)
   · ileft
     isplitr
     · ipureintro; exact hh.1
@@ -141,7 +142,11 @@ theorem purge_openTriple (R : Roots) (d b : GoString) (dq : DFrac) (j i : Ino)
     isplitr
     · ipureintro; exact hh
     simp only []
-    iframe
+    ihave #Hrd : errReadableOrNil (GF := GF) err $$ []
+    · iapply errReadableOrNil_errOrNil
+      iapply (errnoPathErr_osErrOrNil (errReadable (GF := GF) (hG := hG)) err ee hee) $$ [] Hpe
+      iapply syscall.errnoOk_of_isPkgInit; iPkgInit
+    iframe; iframe Hrd
 
 end triple
 

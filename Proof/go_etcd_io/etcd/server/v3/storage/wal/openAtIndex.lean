@@ -12,6 +12,8 @@ specs: `WalDecEnvSupply` (the decoder's environment from the package's initializ
 -/
 module
 
+public import Proof.errors.ErrReadable
+public import Spec.fmt.ErrorfWraps
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFilesAbsent
@@ -71,7 +73,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     (wp_Base : filepath.Base.spec (GF := GF) (hG := hG))
     (wp_parse : go_etcd_io.etcd.server.v3.storage.wal.parseWALName.spec (GF := GF) (hG := hG))
     (wp_pipe : go_etcd_io.etcd.server.v3.storage.wal.newFilePipeline.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (wp_Stat : os.File.Stat.spec (GF := GF) (hG := hG))
     (wp_Size : os.fileStat.Size.spec (GF := GF) (hG := hG))
     (wp_FName : os.fileStat.Name.spec (GF := GF) (hG := hG)) :
@@ -108,7 +110,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     have hdc := dir_child hin
     subst hdc
     wp_apply wp_selectAbs lg r nm sp' R jr (DFrac.own qp) 1 N (DFrac.own (1 : Qp).half) h hnmO hNnm hcn
-      $$ [Hp Hperm HN] as %rr %kk %err ⟨Hp, Hperm, HN, %e, %herr, #He⟩
+      $$ [Hp Hperm HN] as %rr %kk %err ⟨Hp, Hperm, HN, %e, %herr, #He, #Hrd⟩
     · rw [hkd]; iframe; iframe #
     rw [← hkd]
     subst herr
@@ -117,8 +119,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
-    wp_apply wp_Errorf _ _ [interface.ok e] [e] ?wf $$ [Hasl] as %e1 #He1
+    wp_apply wp_Errorf _ _ [interface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
     case wf => errargs_wf
+    case ww => wraps_err
     · iframe
       iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
       iexact He
@@ -135,7 +138,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     iframe Hu Hperm
     iexists e1
     iframe He1
-    ipureintro; rfl
+    isplitr
+    · ipureintro; rfl
+    iapply errReadable_wrapsTo e1 _; iframe HwE He1 Hrd
   · unfold walPinOut
     icases Hpin with ⟨%lay, %X, %hj, %hfacts, #Hkey, ⟨%Il, Hl, %hIl⟩, Htf, Ho, HS, Hj, Ht⟩
     subst hIl
@@ -164,7 +169,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     wp_apply wp_select lg dir sp' s R lay.j (DFrac.own qd) 1 (.except X) (DFrac.own (1 : Qp).half) hj hdn
       $$ [Hpd Hperm Hj] as %rr %kk %err ⟨Hpd, Hperm, Hj, Hsel⟩
     · iframe; iframe #
-    icases Hsel with (⟨%ws, ⟨%herr, %hk0, %hsel⟩, Hws⟩ | ⟨%e, %herr, #He⟩)
+    icases Hsel with (⟨%ws, ⟨%herr, %hk0, %hsel⟩, Hws⟩ | ⟨%e, %herr, #He, #Hrd⟩)
     rotate_left
     · -- `selectWALFiles` failed: the halves back
       subst herr
@@ -182,8 +187,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
         with ⟨Hnc, Hu⟩
       imodintro
       iframe Hnc
-      wp_apply wp_Errorf _ _ [interface.ok e] [e] ?wf $$ [Hasl] as %e1 #He1
+      wp_apply wp_Errorf _ _ [interface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
       case wf => errargs_wf
+      case ww => wraps_err
       · iframe
         iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
         iexact He
@@ -200,7 +206,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
       iframe Hu Hperm
       iexists e1
       iframe He1
-      ipureintro; rfl
+      isplitr
+      · ipureintro; rfl
+      iapply errReadable_wrapsTo e1 _; iframe HwE He1 Hrd
     obtain ⟨hout, hsearch, -⟩ := hsel
     have hws : ws = lay.segs.map (·.name) :=
       walNamesOut_segs hX hsn habs.names.1 hnd habs.names.2 hnmf hout
@@ -219,7 +227,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
       (by simp [hwl]) hdl (walOpenNames_ok (sint.nat kk) hX hsn hnmf hout hws)
       $$ [Hpd Hperm Hj Hws] as %rsl %lsl %clo %err2 ⟨Hpd, Hperm, Hj, Hws, Hopen⟩
     · iframe; iframe #
-    icases Hopen with (⟨%frs, %lfs, ⟨%herr2, %hfl, %hll⟩, Hrsl, Hrc, Hlsl, Hlc, Hfiles, -⟩ | ⟨%e, %herr, #He, -⟩)
+    icases Hopen with (⟨%frs, %lfs, ⟨%herr2, %hfl, %hll⟩, Hrsl, Hrc, Hlsl, Hlc, Hfiles, -⟩ | ⟨%e, %herr, #He, #Hrd, -⟩)
     rotate_left
     · -- `openWALFiles` failed: the halves back
       obtain ⟨-, rfl⟩ : True ∧ err2 = GoInterface.ok e := ⟨trivial, herr⟩
@@ -237,8 +245,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
         with ⟨Hnc, Hu⟩
       imodintro
       iframe Hnc
-      wp_apply wp_Errorf _ _ [interface.ok e] [e] ?wf $$ [Hasl] as %e1 #He1
+      wp_apply wp_Errorf _ _ [interface.ok e] [e] e ?wf ?ww (by simp) $$ [Hasl] as %e1 ⟨#He1, #HwE⟩
       case wf => errargs_wf
+      case ww => wraps_err
       · iframe
         iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
         iexact He
@@ -255,7 +264,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
       iframe Hu Hperm
       iexists e1
       iframe He1
-      ipureintro; rfl
+      isplitr
+      · ipureintro; rfl
+      iapply errReadable_wrapsTo e1 _; iframe HwE He1 Hrd
     subst herr2
     -- the decoder over the opened files
     rw [hws, ← List.map_drop, ← List.map_drop] at *
