@@ -6,7 +6,9 @@ the map of the features set. Go prints it by reflection (`printValue`: the struc
 with its keys sorted), calls no method (the field is unexported) and only reads the map, which nothing writes.
 
 Perennial's `fmt` cannot run it: `printValue` calls `reflect.Value.Field`, whose model is stuck on an in-range
-field, and past that `internal/fmtsort.Sort`, stuck on a map (`notes/perennial-changes.md`). Lean-first.
+field, and past that `internal/fmtsort.Sort`, stuck on a map (`notes/perennial-changes.md`). So with today's model
+the law does not hold (by reading the model, not shown in Lean), and a theorem that takes it says nothing yet; what
+it checks is that this call is all that is missing. Lean-first.
 -/
 module
 
