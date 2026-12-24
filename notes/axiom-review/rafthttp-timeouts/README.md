@@ -5,13 +5,14 @@ rafthttp's package fact, which now lets `main` store the two variables until its
 may load either while it runs. The ten are about six functions: `leaseTimeToLive` has two axioms and `bootstrap` four.
 
 - **Tool:** `etc/global-readers` (what it does and does not see: the header of `main.go`; self-test: `go test`).
-- **Run:** `etc/global-readers/run-rafthttp-timeouts.sh [etcdmain] [-plain]`, at the pins of `examples/go.mod`, go1.27.3 (2026-12-24).
+- **Run:** `etc/global-readers/run-rafthttp-timeouts.sh [k8s|etcdmain] [-plain]`, at the pins of `examples/go.mod`, go1.27.3 (2026-12-24).
 
 | program | calls of func parameters | loads reached from the six functions | output |
 |---|---|---|---|
-| today's: all of `examples/etcd` and `examples/k8s` | by caller | **none** | `today.txt` |
-| the same | VTA only | one, from `monitorClusterVersions` only | `today-plain.txt` |
-| the same with etcd's own main (`etcdmain`) | by caller | none directly; **one through a pointer, from all six** | `etcdmain.txt` |
+| today's, `examples/etcd` | by caller | **none** | `today.txt` |
+| today's, the members with `examples/k8s/dist` (a Go module of its own) | by caller | **none** | `k8s.txt` |
+| `examples/etcd` | VTA only | one, from `monitorClusterVersions` only | `today-plain.txt` |
+| `examples/etcd` with etcd's own main (`etcdmain`) | by caller | none directly; **one through a pointer, from all six** | `etcdmain.txt` |
 | the same | VTA only | both of the above | `etcdmain-plain.txt` |
 
 Every control (functions known to read the variables) is reported in each run.
