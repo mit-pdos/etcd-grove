@@ -35,16 +35,27 @@ open Iris Iris.BI go_etcd_io.etcd.client.v3.concurrency go_etcd_io.etcd.api.v3
 at): `own x`, a predicate the caller keeps (in an invariant, when it is shared), for the state shown
 by `x` (`shows x s`: the key-values are `s`), and the mask at which the client runs its callers'
 updates. For a client over a KV whose current key-values under the prefix are owned as
-`cur s`: `X := List EtcdKv`, `own := cur`, `shows x s := x = s`. -/
+`cur s`: `X := List EtcdKv`, `own := cur`, `shows x s := x = s`. `lease l`: its callers' transactions may attach the lease `l` to a put (by default
+only `0`, none: what a KV whose lease mode has no leases answers). -/
 structure EtcdView (GF : BundledGFunctors) where
   X : Type
   own : X → IProp GF
   shows : X → List EtcdKv → Prop
   mask : CoPset
+  lease : w64 → Prop := fun l => l = W64 0
 
 /-- The view of a client whose callers own nothing of the current state. -/
 def EtcdView.blind {GF : BundledGFunctors} : EtcdView GF :=
-  { X := Unit, own := fun _ => iprop(True), shows := fun _ _ => True, mask := ⊤ }
+  { X := Unit, own := fun _ => iprop(True), shows := fun _ _ => True, mask := ⊤, lease := fun _ => True }
+
+/-- **An operation of a builder whose puts attach leases of `P`** (`0`: none), and keep no key's lease. -/
+def _root_.Perennial.EtcdGrove.TxnOp.LeaseIn (P : w64 → Prop) : TxnOp → Prop
+  | .get _ => True
+  | .delete _ => True
+  | .put _ _ l => P l
+  | .putIgnVal _ l => ∃ l', l = some l' ∧ P l'
+  | .putKeep _ _ => False
+  | .txn _ _ _ => False
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -109,7 +120,7 @@ def txnCommitResultU (pfx : GoString) (lo : w64) (t : TxnModel) (Pre : IProp GF)
 
 /-- **The builder** `t`, whose `Commit()` takes the caller's update: `If`, `Then` and `Else` as
 `txnBuilderSpec`'s; `Commit()`, for a transaction under `pfx` whose gets read the transaction's
-revision and are `getExact`, takes `Pre` and the update of the state the transaction makes
+revision and are `getExact`, and whose puts attach leases the client's view admits, takes `Pre` and the update of the state the transaction makes
 (`txnStep`), and returns `txnCommitResultU`. -/
 def txnBuilderSpecU (V : EtcdView GF) (t : GoInterfaceOk) (pfx : GoString)
     (B : TxnBuild → IProp GF) : IProp GF :=
@@ -138,6 +149,7 @@ def txnBuilderSpecU (V : EtcdView GF) (t : GoInterfaceOk) (pfx : GoString)
           ⌜b.model.Under pfx ∧ txnSizeOk b.model ∧
             ∀ o : OpFull, TxnOp.get o ∈ b.model.thenOps ++ b.model.elseOps →
               o.base.rev = W64 0 ∧ o.getExact⌝ ∗
+          ⌜∀ op ∈ b.model.thenOps ++ b.model.elseOps, op.LeaseIn V.lease⌝ ∗
           Pre ∗ etcdUpdate V Pre (txnStep pfx lo b.model) Post }}
         (App (Val #(methods t.ty go!"Commit" t.v)) (Val #()))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -236,7 +248,7 @@ theorem isEtcdTxnKVU_of_txnKV (kv : GoInterfaceOk) (pfx : GoString) :
   unfold txnBuilderSpecU
   iframe HIf HThen HElse
   iclear HIf HThen HElse
-  iintro !> %b %lo %Pre %Post %Ψ !> ⟨Hlt, HB, #Hlo, %Hb, HPre, #Hupd⟩ HΨ
+  iintro !> %b %lo %Pre %Post %Ψ !> ⟨Hlt, HB, #Hlo, %Hb, -, HPre, #Hupd⟩ HΨ
   iapply wp_fupd
   ihave #Hc := HCommit $$ %b %lo
   iapply Hc $$ [Hlt HB] [HPre HΨ]

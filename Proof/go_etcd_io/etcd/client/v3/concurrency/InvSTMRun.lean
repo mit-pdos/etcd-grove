@@ -96,7 +96,7 @@ theorem stmMethods_stm
     iframe
     iframe #
     isplitl <;> ipureintro
-    · exact ⟨Hgs, trivial, STMSizeOk_reads Hsz Hc Hpost.2.1⟩
+    · exact ⟨Hgs, trivial, STMStOk_reads Hsz Hc Hpost.2.1⟩
     · exact Hpost
   isplitr
   · imodintro
@@ -107,7 +107,7 @@ theorem stmMethods_stm
     iapply HΦ
     iframe
     iframe #
-    ipureintro; exact ⟨trivial, STMSizeOk_put _ Hsz Hc⟩
+    ipureintro; exact ⟨trivial, STMStOk_put Hsz Hc.1 Hc.2⟩
   isplitr
   · imodintro
     iintro %st %k
@@ -129,7 +129,7 @@ theorem stmMethods_stm
     iframe
     iframe #
     isplitl <;> ipureintro
-    · exact ⟨Hgs, trivial, STMSizeOk_reads Hsz Hc Hpost.1⟩
+    · exact ⟨Hgs, trivial, STMStOk_reads Hsz Hc Hpost.1⟩
     · exact ⟨rfl, Hpost.1, rfl, Hpost.2⟩
   isplitr
   · imodintro
@@ -140,7 +140,7 @@ theorem stmMethods_stm
     iapply HΦ
     iframe
     iframe #
-    ipureintro; exact ⟨trivial, STMSizeOk_del Hsz Hc⟩
+    ipureintro; exact ⟨trivial, STMStOk_del Hsz Hc⟩
   isplitr
   · imodintro
     iintro %st %lo %Pre %Post
@@ -170,7 +170,7 @@ theorem stmMethods_stm
     simp only [STMSt.empty]
     iframe
     iframe #
-    ipureintro; exact ⟨trivial, STMSizeOk_empty⟩
+    ipureintro; exact ⟨trivial, STMStOk_empty _⟩
 
 /-- **The methods of a `*stmSerializable`** (the serializable levels): `Get`, `Rev`, `commit` its
 own, `Put`, `Del`, `reset` the embedded `stm`'s (promoted). -/
@@ -216,7 +216,7 @@ theorem stmMethods_ser
     iframe #
     isplitl <;> ipureintro
     · exact Hgs'
-    · exact ⟨preOk_insert_write st pre k _ Hpok, STMSizeOk_put _ Hsz Hc⟩
+    · exact ⟨preOk_insert_write st pre k _ Hpok, STMStOk_put Hsz Hc.1 Hc.2⟩
   isplitr
   · imodintro
     iintro %st %k
@@ -242,7 +242,7 @@ theorem stmMethods_ser
     iframe #
     isplitl <;> ipureintro
     · exact Hgs'
-    · exact ⟨preOk_insert_write st pre k _ Hpok, STMSizeOk_del Hsz Hc⟩
+    · exact ⟨preOk_insert_write st pre k _ Hpok, STMStOk_del Hsz Hc⟩
   isplitr
   · imodintro
     iintro %st %lo %Pre %Post
@@ -266,7 +266,7 @@ theorem stmMethods_ser
     iframe #
     isplitl <;> ipureintro
     · exact Hgs'
-    · exact ⟨preOk_empty pre, STMSizeOk_empty⟩
+    · exact ⟨preOk_empty pre, STMStOk_empty _⟩
 
 /-- `append(sl1, sl2...)` of two comparison slices (the first one's capacity owned). -/
 theorem wp_cmps_append (sl1 sl2 : GoSlice) (ms1 ms2 : List CmpModel) :
