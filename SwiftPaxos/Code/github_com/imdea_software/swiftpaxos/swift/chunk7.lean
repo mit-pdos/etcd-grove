@@ -1175,11 +1175,13 @@ noncomputable def DelayLog.Tick.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d")) (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.time.Duration.ty))) (Pair (Val THRESHOLD) (Val PING_DELAY))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"badCount"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"badCount"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i")))))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"badCount"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i"))))))) (Val #(W64 1)))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"badCount"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i"))))))) (Val #(W64 0)))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"badCount"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"badCount"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i")))))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef DelayEntry.ty go!"badCount"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType DelayEntry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType DelayEntry.ty)))) (App (Val (GoInstruction (StructFieldRef DelayLog.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DelayLog.ty)))) (Var "dl")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (Var "i"))))))) (Val #(W64 1)))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1))))))))
   (App (Val doExecute)
   (Val #())))))))
   (App (Val doExecute)
@@ -5112,6 +5114,45 @@ noncomputable def sortedProposes.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore CommandId.ty))) (Pair (Var "id") (Var "$key")))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType CommandId.ty)))) (Pair (Var "ids") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType CommandId.ty)))) (Var "$res0")))))
+
+/-- syncOrder is the MSync's commands in their dependencies' order
+    (recOrder's: smallest id first among the ready ones).
+
+    go: recovery.go:742:6 -/
+noncomputable def syncOrder.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "msg"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType CommandId.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType CommandId.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "msg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType MSync.ty)))) (Var "msg"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))]))) (Val #())) (Val #()))
+  (Let "kept" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))
+  (App (App (Val (GoInstruction (FuncResolve sortedIds []))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve recOrder []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType CommandId.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty go.int)))) (App (Val (GoInstruction (StructFieldRef MSync.ty go!"Phases"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (Var "msg"))))
+  (Let "cmdId" (App (Val (GoInstruction (GoAlloc CommandId.ty))) (App (Val (GoInstruction (GoZeroVal CommandId.ty))) (Val #())))
+  (App (App (Val (map.forRange CommandId.ty go.int)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc recEntry.ty))) (Let "$v0" (App (App (Val (map.lookup1 CommandId.ty _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty)))) (App (Val (GoInstruction (StructFieldRef MSync.ty go!"Cmds"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (Var "msg"))))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId")))
+  (Let "$v1" (App (App (Val (map.lookup1 CommandId.ty Dep.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty Dep.ty)))) (App (Val (GoInstruction (StructFieldRef MSync.ty go!"Deps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MSync.ty)))) (Var "msg"))))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId")))
+  (App (Val (GoInstruction (CompositeLiteral recEntry.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"cmd")) (ElementExpression _root_.Perennial.github_com.imdea_software.swiftpaxos.state.Command.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"dep")) (ElementExpression Dep.ty (Var "$v1")))])))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert CommandId.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Var "kept"))) (App (Val (GoInstruction (GoLoad CommandId.ty))) (Var "cmdId"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore CommandId.ty))) (Pair (Var "cmdId") (Var "$key")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType CommandId.ty (go.GoType.PointerType recEntry.ty))))) (Pair (Var "kept") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType CommandId.ty)))) (Var "$res0")))))
 
 end github_com.imdea_software.swiftpaxos.swift

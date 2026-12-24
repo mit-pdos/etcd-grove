@@ -703,12 +703,14 @@ noncomputable def learner.chosen.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve accept.ty go!"proposalNumber"))) (App (Val (GoInstruction (GoLoad accept.ty))) (Var "accepted"))) (Val #())) (Val #(W64 0))))))
+  (Let "$lm0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int go.int)))) (Var "counts"))
+  (Let "$lk0" (App (App (Val (GoInstruction (MethodResolve accept.ty go!"proposalNumber"))) (App (Val (GoInstruction (GoLoad accept.ty))) (Var "accepted"))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad accept.ty))) (Var "accepted"))
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.int)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int accept.ty)))) (Var "accepteds"))) (App (App (Val (GoInstruction (MethodResolve accept.ty go!"proposalNumber"))) (App (Val (GoInstruction (GoLoad accept.ty))) (Var "accepted"))) (Val #()))) (Var "$r0"))))))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert go.int)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int go.int)))) (Var "counts"))) (App (App (Val (GoInstruction (MethodResolve accept.ty go!"proposalNumber"))) (App (Val (GoInstruction (GoLoad accept.ty))) (Var "accepted"))) (Val #()))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (map.lookup1 go.int go.int)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.int go.int)))) (Var "counts"))) (App (App (Val (GoInstruction (MethodResolve accept.ty go!"proposalNumber"))) (App (Val (GoInstruction (GoLoad accept.ty))) (Var "accepted"))) (Val #()))) (Val #(W64 1)))))))
+  (App (App (App (Val (map.insert go.int)) (Var "$lm0")) (Var "$lk0")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (App (Val (map.lookup1 go.int go.int)) (Var "$lm0")) (Var "$lk0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -1268,8 +1270,9 @@ noncomputable def decision.set.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef decision.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decision.ty)))) (Var "d"))) (Var "$r0"))))))))
   (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef decision.ty go!"known"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decision.ty)))) (Var "d"))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef decision.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decision.ty)))) (Var "d")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "v"))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef decision.ty go!"changes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decision.ty)))) (Var "d")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef decision.ty go!"changes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decision.ty)))) (Var "d"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef decision.ty go!"changes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decision.ty)))) (Var "d")))) (Val #(W64 1)))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2068,6 +2071,7 @@ noncomputable def proposer.prepare.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType message.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType message.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType proposer.ty)))) (Var "p"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef proposer.ty go!"lastSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType message.ty)]))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType proposer.ty) go!"majority"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p"))) (Val #())))
   (Let "ms" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType message.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType message.ty)))) (Val #())))
@@ -2110,7 +2114,7 @@ noncomputable def proposer.prepare.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType message.ty)))) (Pair (Var "ms") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef proposer.ty go!"lastSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef proposer.ty go!"lastSeq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType proposer.ty)))) (Var "p")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType message.ty)))) (Var "$res0"))))))
 
 /-- go: proposer.go:104:20 -/

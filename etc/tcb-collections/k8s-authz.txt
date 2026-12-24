@@ -14,7 +14,7 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/(Results|TopLevel
 axiom Perennial.net.http.init_0_implOk 7895107505231742037
 axiom Perennial.net.http.init_1_implOk 1149701615966632341
 axiom validation.IsDNS1123Subdomain.implOk 15987027090531557985
-axiom validation.IsDomainPrefixedKey.implOk 6779454809647955182
+axiom validation.IsDomainPrefixedKey.implOk 18277608490436051967
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

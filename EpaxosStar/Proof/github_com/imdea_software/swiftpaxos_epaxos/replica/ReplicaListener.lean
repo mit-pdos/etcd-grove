@@ -318,7 +318,6 @@ theorem replica.Replica.replicaListener.wp_proofHolds
       have h1 := Hll.1; rw [Hlen.2.2.2, HL.1] at h1; have h2 := Hll.2; ep_n; unfold nRep at h1; word
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.lat.len by omega)]
     wp_auto
-    rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.lat.len by omega)]
     have hlj : ls[j]? = some (ls.getD j (W64 0)) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
     wp_apply wp_load_slice_index p.lat (j : Int) ls (DFrac.own 1) (ls.getD j (W64 0)) (by omega)
