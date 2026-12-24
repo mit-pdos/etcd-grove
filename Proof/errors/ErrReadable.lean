@@ -14,6 +14,7 @@ public import Spec.errors.ErrReadable
 public import Proof.errors.ErrTree
 public import Proof.errors.ErrKnown
 public import Proof.errors.ErrorStringOk
+public import Proof.errors.OsErr
 
 @[expose] public section
 
@@ -218,41 +219,54 @@ theorem errTreeAs_errno (e : w64) (he : e ≠ 0) : ⊢ errTreeAs (GF := GF) (err
   · refine ⟨?_, ?_, ?_⟩ <;> err_method
   · intro X h; exact absurd h (errno_ne_ptr X)
 
-/-- **A formatted error of a known shape** (`osErrKnown`: an `Errno`, or a `*PathError` of one) can be read. -/
-theorem errReadableOrNil_osErrKnown (err : GoInterface) :
-    fmtErrorOkOrNil (GF := GF) err ∗ osErrKnown err ⊢ errReadableOrNil err := by
-  iintro ⟨#Hf, #Hk⟩
-  iunfold osErrKnown at Hk
-  icases Hk with (%h | ⟨%e, %he, (%h | #Hp)⟩)
-  · subst h; iapply errReadableOrNil_nil
-  · have hen : errnoErr e = interface.mkOk syscall.Errno.ty #e := by
-      unfold errnoErr; simp only [he, ↓reduceIte]
+/-- **The OS's errors can be read**: an `Errno`; a `*PathError` of a readable error. -/
+instance osErr_errReadable : OsErr (errReadable (GF := GF) (hG := hG)) where
+  pers := inferInstance
+  fmt := errReadable_fmtErrorOk
+  errno := by
+    intro e he
+    have hen : errnoErr e = GoInterface.ok ⟨syscall.Errno.ty, #e⟩ := by
+      unfold errnoErr; simp only [he, ↓reduceIte, interface.mkOk]
+    iintro #Hsys
+    ihave #Hf := errnoErr_fmtErrorOk e he $$ Hsys
     ihave #Ht := errTreeAs_errno (GF := GF) e he
-    subst h
     rw [hen]
-    unfold interface.mkOk errReadableOrNil
     iapply errReadable_intro _ (by err_method)
     isplitr
-    · iapply fmtErrorOkOrNil_ne (GoInterface.ok _) (fun h => nomatch h); iexact Hf
+    · iexact Hf
     · iexact Ht
-  · iunfold os.errnoPathErr at Hp
-    icases Hp with ⟨%pe, %op, %path, %h, -, -, #Herr⟩
-    subst h
-    unfold interface.mkOk errReadableOrNil
+  pathErr := by
+    intro pe op path err
+    iintro #Op #Path #Err #H
+    unfold interface.mkOk
     iapply errReadable_intro _ (by err_method)
     isplitr
-    · iapply fmtErrorOkOrNil_ne (GoInterface.ok _) (fun h => nomatch h); iexact Hf
-    iapply errTreeAs_wrap io.fs.PathError.ty pe (errnoErr e)
+    · iapply (os.pathError_fmtErrorOk pe op path err) $$ Op Path Err
+      iapply errReadable_fmtErrorOk; iexact H
+    iapply errTreeAs_wrap io.fs.PathError.ty pe err
     · err_method
     · err_method
     isplitr
     · imodintro
       iintro %Φ !> - HΦ
-      wp_apply wp_pathError_Unwrap pe (errnoErr e) $$ [Herr]
-      · iexact Herr
+      wp_apply wp_pathError_Unwrap pe err $$ [Err]
+      · iexact Err
       iapply HΦ
       itrivial
-    · iapply errTreeAs_errno e he
+    · iapply errReadable_tree; iexact H
+
+/-- **An error of a known shape** (`osErrKnown`: an `Errno`, or a `*PathError` of one) can be read. -/
+theorem errReadableOrNil_osErrKnown (err : GoInterface) :
+    syscall.errnoOk (GF := GF) ∗ osErrKnown err ⊢ errReadableOrNil err := by
+  iintro ⟨#Hsys, #Hk⟩
+  iunfold osErrKnown at Hk
+  icases Hk with (%h | ⟨%e, %he, (%h | #Hp)⟩)
+  · subst h; iapply errReadableOrNil_nil
+  · subst h
+    iapply errReadableOrNil_of
+    iapply (osErr_errReadable.errno e he) $$ Hsys
+  · iapply errReadableOrNil_of
+    iapply (errnoPathErr_osErr (errReadable (GF := GF) (hG := hG)) err e he) $$ Hsys Hp
 
 end oserr
 
