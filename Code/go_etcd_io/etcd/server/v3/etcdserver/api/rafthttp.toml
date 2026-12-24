@@ -12,7 +12,7 @@ translate = ["*",
   # (mustreg, 2026-11-20) metrics.go's `init.0` (`prometheus.MustRegister` of the metrics), translated (no longer
   # `!init.*`):
   # proved by `etc/gen-init.py` over `MustRegister`'s spec with the names' registration rights
-  "!addPeerToProber", "!monitorProbingStatus",
+  "!addPeerToProber",
   "!NewListener",
   # (rafthttpfix, 2026-11-20) `NewRoundTripper` and `newStreamRoundTripper` translated, over
   # `transport.NewTimeoutTransport`'s spec (until then each an axiom)

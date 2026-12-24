@@ -1117,6 +1117,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newPeerStatus_unfold : FuncUnfold newPeerStatus [] newPeerStatus.impl
   waitSchedule_unfold : FuncUnfold waitSchedule [] waitSchedule.impl
   addPeerToProber_unfold : FuncUnfold addPeerToProber [] addPeerToProber.impl
+  monitorProbingStatus_unfold : FuncUnfold monitorProbingStatus [] monitorProbingStatus.impl
   startRemote_unfold : FuncUnfold startRemote [] startRemote.impl
   newSnapshotSender_unfold : FuncUnfold newSnapshotSender [] newSnapshotSender.impl
   createSnapBody_unfold : FuncUnfold createSnapBody [] createSnapBody.impl
@@ -1210,6 +1211,7 @@ attribute [instance] Assumptions.encoder_instance
   Assumptions.newPeerStatus_unfold
   Assumptions.waitSchedule_unfold
   Assumptions.addPeerToProber_unfold
+  Assumptions.monitorProbingStatus_unfold
   Assumptions.startRemote_unfold
   Assumptions.newSnapshotSender_unfold
   Assumptions.createSnapBody_unfold
