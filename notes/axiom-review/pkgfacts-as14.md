@@ -14,19 +14,22 @@ the reachability walk over the 59 top-level statements.
 Each is proved by the package's `wp_initialize'`. The entailments are in `pkgfacts-as14/FactEntail.lean` (axioms `propext`,
 `Classical.choice`, `Quot.sound` only).
 
-**Axioms** (40 reach one of the facts; on lean `6a871a51d1c`).
+**Axioms** (43 reach one of the facts; on the merge with lean `244a2f5791a`).
 
 | Fact | In a precondition only (assumes more) | Postcondition, `isPkgInit` required | Postcondition, not required (claims more) | Registry equation |
 |---|---|---|---|---|
 | `io/ioutil` (6) | 0 | 0 | **0** | 6 |
 | `types` (15) | 15 | 0 | **0** | 0 |
-| `net` (40) | 34 | 0 | **0** | 6 |
+| `net` (43) | 37 (two of them also in a hypothesis, below) | 0 | **0** | 6 |
 | `zerolog` (0) | 0 | 0 | **0** | 0 |
 
 - `types`' 15: `bootstrap.wp_proof{One,Restart,Unserved,_dist}`, `EtcdServer.leaseTimeToLive.implOk{,_peerProto}`,
   `EtcdServer.monitor{ClusterVersions,StorageVersion}.implOk`, `storage.NewBackendQuota.wp_proof`,
   `txn.WarnOf{Expensive,Failed}Request.implOk`, `v3rpc.logUnaryRequestStats.implOk`, `rafthttp.addPeerToProber.implOk`,
   `membership.RaftCluster.String.implOk`, `netutil.normalizeHost.implOk`. The server's own fact already held `net`'s (`srv_net`).
+- `bootstrap.wp_proof_dist` and `bootstrap.wp_proofUnserved` also have `net`'s fact, through `net/http`'s, in the precondition of
+  `bootstrap.clientGetQ`, which they take as a hypothesis (the walk marks it "claims more": a hypothesis with a stronger precondition
+  is easier to meet). It is no change: `net`'s fact gains only `internal/bytealg`'s, which it held (`os_bytealg`).
 - **The six equations** are raxos's `pb*T_reqReg`/`pb*T_repReg`. The fact is `isPkgInit` of `raxos/replica/src`, in the model's
   `send` only (`pmSend`, `dReqSend`, `decsSend`, `rrSend`, `dRespSend`, `emptySend`); no `recv` has it. So a sender must have the
   stronger fact, and a receiver gains nothing.
