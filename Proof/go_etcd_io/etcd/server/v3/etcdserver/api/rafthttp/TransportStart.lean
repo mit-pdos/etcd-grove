@@ -199,7 +199,7 @@ theorem rafthttp.Transport.Start_coreErr (Er : GoInterface → IProp GF) [hA : E
     ipureintro; rfl
 
 /-- **`t.Start()`** on the fields it reads (`TLSInfo`, with no certificate: `transport.tlsEmpty`;
-`DialTimeout`) and writes, for the network `H`: an error (the round trippers' fields written), or the two round trippers of `H`, the two maps
+`DialTimeout`) and writes, for the network `H`, once the program's start is over: an error (the round trippers' fields written), or the two round trippers of `H`, the two maps
 empty, the two probers and a dial-retry rate. -/
 theorem rafthttp.Transport.Start_core
     (hNSRT : rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG))
@@ -209,7 +209,7 @@ theorem rafthttp.Transport.Start_core
     (H : http.HttpNet GF) (t : Loc) (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo)
     (dt : w64) (dq1 dq2 : DFrac) (srt0 prt0 pp0 sp0 : GoInterface) (pm0 rm0 : Loc) (drf0 : w64)
     (Htls : transport.tlsEmpty tls) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver ∗
         t.[rafthttp.Transport, go!"TLSInfo"] ↦{dq1} tls ∗
         t.[rafthttp.Transport, go!"DialTimeout"] ↦{dq2} dt ∗
         t.[rafthttp.Transport, go!"streamRt"] ↦ srt0 ∗
