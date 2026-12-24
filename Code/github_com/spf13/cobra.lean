@@ -123,13 +123,17 @@ opaque BashCompSubdirsInDir [GooseExts] [GoGlobalContext] : val
 
 opaque cbn [GooseExts] [GoGlobalContext] : val
 
-opaque defaultPrefixMatching [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def defaultPrefixMatching [GooseExts] [GoGlobalContext] : val :=
+  #false
 
-opaque defaultCommandSorting [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def defaultCommandSorting [GooseExts] [GoGlobalContext] : val :=
+  #true
 
-opaque defaultCaseInsensitive [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def defaultCaseInsensitive [GooseExts] [GoGlobalContext] : val :=
+  #false
 
-opaque defaultTraverseRunHooks [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def defaultTraverseRunHooks [GooseExts] [GoGlobalContext] : val :=
+  #false
 
 opaque FlagSetByCobraAnnotation [GooseExts] [GoGlobalContext] : val
 
