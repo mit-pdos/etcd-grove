@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom AlarmMember.String.implOk 4215209495409208963
 axiom DescribeConfChange.wp_proof 6636944059994422109
-axiom EtcdServer.leaseTimeToLive.implOk 13803585170350871155
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 7622020484117928015
-axiom EtcdServer.monitorClusterVersions.implOk 5748369899221570718
-axiom EtcdServer.monitorStorageVersion.implOk 9728842961361736911
+axiom EtcdServer.leaseTimeToLive.implOk 9655869728860687888
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 12284445238360362696
+axiom EtcdServer.monitorClusterVersions.implOk 4257067904903281897
+axiom EtcdServer.monitorStorageVersion.implOk 4289177762087837660
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
 axiom Perennial.encoding.gob.NewDecoder.implOk 8880311021165707057
@@ -89,10 +89,10 @@ axiom auth.tokenSimple.genTokenPrefix.implOk 4855310427475553430
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom bcrypt.noCollision_aaPw 2036927048460340664
-axiom bootstrap.wp_proofOne 5649601418556045484
-axiom bootstrap.wp_proofRestart 770569835444485116
-axiom bootstrap.wp_proofUnserved 12034550569005000237
-axiom bootstrap.wp_proof_dist 12335965488489616977
+axiom bootstrap.wp_proofOne 11758148855658920799
+axiom bootstrap.wp_proofRestart 13150430601839607167
+axiom bootstrap.wp_proofUnserved 6277529173595686266
+axiom bootstrap.wp_proof_dist 1907511194465875138
 axiom bridge.New.wp_proof 16649156252949787425
 axiom bridge.bridge.Blackhole.wp_proof 16777400857135011886
 axiom bridge.bridge.DropConnections.wp_proof 14766640273952172516
@@ -176,7 +176,7 @@ axiom labels.LabelSelectorAsSelector.implOk 17553911805037800457
 axiom labels.reqsValid 9108706694665027454
 axiom leasehttp.ClientDo.implOk 7922675437509769401
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
-axiom membership.RaftCluster.String.implOk 12166607745827288134
+axiom membership.RaftCluster.String.implOk 12288284424954490985
 axiom meta.SetList.implOk_objList 10845485818713619451
 axiom metrics.NewEtcdMetricsTracker.implOk 13829064310854150926
 axiom metrics.OperationLatencyTracker.Record.implOk 2846014092780483992
@@ -288,8 +288,8 @@ axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 478559786696264206
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 17450356739740664437
 axiom snap.Snapshotter.SaveDBFrom.implOk 15220350242928351941
-axiom storage.NewBackendQuota.wp_proof 16398671176890752230
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 14453898252653304987
+axiom storage.NewBackendQuota.wp_proof 17248979933647813665
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 16823899983551505748
 axiom streamKeyFromCtx.implOk 14572347684748769517
 axiom strings.ToLower.implOk 14179716517871294689
 axiom time.Time.Format.implOkBroken 15260306610824272553
@@ -300,20 +300,20 @@ axiom tracing.Span.End.implOk 8298176701941336550
 axiom tracing.Start.implOk 793141865428508789
 axiom transport.NewTimeoutTransport.implOk 10648426035939026882
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 151746710245762733
-axiom txn.WarnOfFailedRequest.implOk 2154268835364914383
+axiom txn.WarnOfExpensiveRequest.implOk 6976177445814585318
+axiom txn.WarnOfFailedRequest.implOk 5598555043427857336
 axiom txnRequestStringer.String.implOk 11439480183521670203
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 9773036505987215165
+axiom v3rpc.logUnaryRequestStats.implOk 6341312146468095494
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134
 axiom v3rpc.wp_WithTimeout_weak 18035356594131124206
 axiom validation.IsDNS1123Subdomain.implOk 15987027090531557985
-axiom validation.IsDomainPrefixedKey.implOk 18277608490436051967
+axiom validation.IsDomainPrefixedKey.implOk 6605443137040382104
 axiom zap.Stack.implOk 13176719928661168257
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

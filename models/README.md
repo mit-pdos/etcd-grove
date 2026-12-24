@@ -107,6 +107,31 @@ etcd, which translates from a git checkout (`etc/goose.py`'s `jsonmodel_roots`),
 materialize a module-cache package that has a `[model]` outside GOMODCACHE, as `goroot.py farm` does
 for GOROOT's.
 
+## Streaming JSON without a registered codec
+
+`Decoder.Decode` in `encoding/json/` first looks up the registered scanner under
+the registry mutex. If the registry is empty, it can use a generated
+`JSONModelScan` method directly on a pointer to a root type. The scanner
+ignores its receiver. Even a typed nil destination must go through framing
+and reading before Go can report an invalid destination.
+
+**Known gap.** Without a registered scanner, a type that only acquires the
+method by embedding another type is unsupported. The model gets stuck before
+the first read, including on empty input where Go would return `io.EOF`.
+A promoted method can dereference the outer pointer before reaching the
+scanner. The model probes with a typed nil pointer and catches a panic only
+inside this generated scanner call. A panic in the reader or unmarshaler is
+outside that guard. Non-pointer destinations and destinations without the
+generated methods also get stuck on this path.
+
+`internal/jsonstreamtest/run.sh -race` runs `internal/jsonpkgtest/dispatch_decoder_test.go`
+against both Go 1.27.3 and the overlay. Both builds check the same 33 calls
+across 11 streams against Go's transcript, including offsets, buffered data,
+read sizes and errors. Separate tests cover the promoted scanner, reader panics,
+mixed destinations and registry precedence. In the promoted `UnmarshalJSON`
+test, Go panics on a nil embedded pointer only after reading a complete value.
+The model stops before the read because this destination is unsupported.
+
 ## The grpc model (`grpc/`)
 
 `grpc/` is grpc-go v1.84.0 (the version `examples/go.mod` pins), the packages a program of this
