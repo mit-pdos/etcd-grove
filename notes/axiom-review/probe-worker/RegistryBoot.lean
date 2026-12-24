@@ -10,16 +10,6 @@ set_option linter.iris.style.nameCheck false
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
-/-- A process which will never call SetCodec can freeze the spare half at
-nil. Every decoder can then use the same fact, including concurrent readers. -/
-def codecDirect : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-    (∃ γm, sync.isMutex γm (globalAddr encoding.json.codecMu) codecInv) ∗
-    globalAddr encoding.json.codec ↦□ (null : Loc))
-
-instance codecDirect_persistent : Persistent (codecDirect (GF := GF)) := by
-  unfold codecDirect; infer_instance
-
 /-- The nil fact fixes the value read under the lock. Give the entire
 lock invariant back so a later reader can use the same argument. -/
 theorem codecDirect_read (c : Loc) :

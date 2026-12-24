@@ -33,7 +33,7 @@ theorem probing.prober.AddHTTP.wp_proof
     (hWorker : probing.prober.workerSpec (GF := GF) (hG := hG)) :
     probing.prober.AddHTTP.spec (GF := GF) (hG := hG) := by
   intro p id endpoints ss rt hne hplain
-  wp_start as ⟨#Htr, #Hrt, ⟨%γ, #Hmu⟩, Heps⟩
+  wp_start as ⟨#Hdirect, #Htr, #Hrt, ⟨%γ, #Hmu⟩, Heps⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
@@ -80,7 +80,7 @@ theorem probing.prober.AddHTTP.wp_proof
         (WP (probing.prober.worker p_ptr endpoints_ptr s_ptr ticker_ptr) {{ v, ⌜val.isPanic v = false⌝ }})
       iapply hWorker p_ptr endpoints_ptr s_ptr ticker_ptr p s t tch γt endpoints ss rt hne hplain
       iframe p endpoints s ticker Heps
-      iframe Htr Hrt Hi Ht
+      iframe Hdirect Htr Hrt Hi Ht
       iunfold probing.observed
       iexists sc, γs
       iframe #

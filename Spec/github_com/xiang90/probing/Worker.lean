@@ -60,7 +60,7 @@ abbrev probing.newProbeDecoder.spec (fresh : GoInterface → IProp GF)
 
 abbrev probing.decodeProbe.spec (decoder : Loc → IProp GF) : Prop :=
   ∀ (d hh : Loc),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ decoder d ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ encoding.json.codecDirect ∗ decoder d ∗
        hh ↦ zero_val github_com.xiang90.probing.Health }}
       (App (Val (d @!! go.GoType.PointerType encoding.json.Decoder.ty @!! go!"Decode"))
         (Val #(interface.mkOk (go.GoType.PointerType github_com.xiang90.probing.Health.ty) #hh)))

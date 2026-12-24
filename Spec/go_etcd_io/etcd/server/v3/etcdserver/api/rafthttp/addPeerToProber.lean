@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport
 public import Spec.go_uber_org.zap.Defs
+public import Proof.encoding.json.Registry
 public import Spec.github_com.xiang90.probing.NewProber
 public import Proof.github_com.prometheus.client_golang.prometheus.Labels
 public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
@@ -42,6 +43,19 @@ abbrev rafthttp.addPeerToProber.spec : Prop :=
   ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.histVecOk (GF := GF) h [go!"To"] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       zapLoggerOrNil lg ∗ probing.proberOk p ∗ us ↦*{dq} ss }}
+    (App (App (App (App (App (App (Val (@! rafthttp.addPeerToProber)) (Val #lg)) (Val #p))
+      (Val #id)) (Val #us)) (Val #name)) (Val #h))
+  {{ RET #(); us ↦*{dq} ss }}
+
+/-- The direct decoder needs the read-only nil codec observation retained
+by a process that never calls SetCodec. The ordinary caller still has
+to supply this additional fact. -/
+abbrev rafthttp.addPeerToProber.directSpec : Prop :=
+  ∀ (lg : Loc) (p : GoInterface) (id : GoString) (us : GoSlice) (dq : DFrac) (ss : List GoString)
+    (name : GoString) (h : Loc),
+  ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.histVecOk (GF := GF) h [go!"To"] →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
+      encoding.json.codecDirect ∗ zapLoggerOrNil lg ∗ probing.proberOk p ∗ us ↦*{dq} ss }}
     (App (App (App (App (App (App (Val (@! rafthttp.addPeerToProber)) (Val #lg)) (Val #p))
       (Val #id)) (Val #us)) (Val #name)) (Val #h))
   {{ RET #(); us ↦*{dq} ss }}

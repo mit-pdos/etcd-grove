@@ -1,3 +1,4 @@
+import Proof.github_com.xiang90.probing.DirectDecode
 import Code.go_etcd_io.etcd.server.v3.etcdserver
 import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber
 import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.monitorProbingStatus
@@ -234,7 +235,7 @@ theorem rafthttp.addPeerToProber.conditional
     (hGet : probing.literalGET (GF := GF))
     (hTrip : probing.namesGET fresh)
     (hDecode : probing.decodeProbe.spec (hG := hG) (probing.probeDecoder fresh)) :
-    rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) :=
+    rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) :=
   rafthttp.addPeerToProber.wp_proof
     (probing.prober.AddHTTP.wp_proof time.wp_NewTicker
       (probing.prober.worker.wp_proof
@@ -263,7 +264,7 @@ theorem rafthttp.addPeerToProber.ofHTTP
       probing.readBodies probing.closeBodies probing.upgradeClose)
     (hDecode : probing.decodeProbe.spec (hG := hG)
       (probing.probeDecoder (probing.fresh probing.readBodies))) :
-    rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) := by
+    rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) := by
   letI : MethodUnfold (go.GoType.PointerType net.http.readWriteCloserBody.ty) go!"Close"
       probing.upgradeClose := net.http.readWriteCloserBody.TypeAssumptions.ptr_Close_unfold
   exact rafthttp.addPeerToProber.conditional _ (probing.getOfImpl hMake)
@@ -369,3 +370,49 @@ theorem readValueOfRead (rd : GoInterfaceOk) (dec c : Loc) (fs : GoFunc) :
 
 #print axioms readValueOfRead
 end Perennial.EtcdGrove.probing
+
+namespace Perennial.EtcdGrove
+open Iris Iris.BI Iris.ProofMode
+open scoped Perennial.EtcdGrove.http
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [HasExt reflectExt]
+
+/-- A successful GET starts with a fresh reader. The first Decode can consume
+that permission. Its separate Close right stays with the worker. -/
+theorem probing.decodeProbe.direct [github_com.xiang90.probing.Assumptions]
+    (htime : probing.timeSpec (hG := hG)) :
+    probing.decodeProbe.spec (hG := hG)
+      (probing.probeDecoder (probing.fresh probing.readBodies)) := by
+  intro d hh
+  iintro %Φ ⟨#Hpkg, #Hdir, Hd, Hh⟩ HΦ
+  iunfold probing.probeDecoder at Hd
+  icases Hd with ⟨%rd, Hd, Hr⟩
+  ihave #Hjson : isPkgInit (PROP := IProp GF) pkg_id.encoding.json $$ []
+  · iPkgInit
+  ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
+  · iPkgInit
+  ihave #Ht : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+  · iPkgInit
+  iapply probing.decodeHealth rd (probing.atRead probing.readBodies (.ok rd))
+    (probing.readOfImpl rd) htime d hh $$ [Hd Hr Hh]
+  · iframe Hjson Hdir Hd Hr Hstr Ht Hh
+  iexact HΦ
+
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+
+/-- The caller passes the read-only registry observation from boot. The
+two HTTP contracts and the time parser are the remaining external calls. -/
+theorem rafthttp.addPeerToProber.direct
+    (hMake : probing.literalImpl net.http.NewRequest.impl (httpPredsLit : http.HttpPreds GF))
+    (hTrip : probing.tripImpl net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)
+      probing.readBodies probing.closeBodies probing.upgradeClose)
+    (htime : probing.timeSpec (hG := hG)) :
+    rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) :=
+  rafthttp.addPeerToProber.ofHTTP hMake hTrip (probing.decodeProbe.direct htime)
+
+#print axioms probing.decodeProbe.direct
+#print axioms rafthttp.addPeerToProber.direct
+end Perennial.EtcdGrove

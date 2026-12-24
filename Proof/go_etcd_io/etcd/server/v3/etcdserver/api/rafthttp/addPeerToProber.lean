@@ -32,9 +32,9 @@ theorem rafthttp.addPeerToProber.wp_proof
     (hString : zap.String.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
-    rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) := by
+    rafthttp.addPeerToProber.directSpec (GF := GF) (hG := hG) := by
   intro lg p id us dq ss name h Hne Hpl Hid Hh
-  wp_start as ⟨#Hlg, #Hp, Hus⟩
+  wp_start as ⟨#Hdirect, #Hlg, #Hp, Hus⟩
   ihave Hri : (rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, #Hprefix, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,

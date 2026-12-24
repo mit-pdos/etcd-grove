@@ -69,7 +69,7 @@ theorem probing.prober.worker.wp_proof
     (hFailure : probing.status.recordFailure.spec (GF := GF) (hG := hG)) :
     probing.prober.workerSpec (GF := GF) (hG := hG) := by
   intro pp ep sp tp p s t tch γt endpoints ss rt hne hplain
-  iintro ⟨#Hpkg, Hp, Hep, Hs, Ht, #Htr, #Hrt, #Hobs, #Htick, Heps⟩
+  iintro ⟨#Hpkg, #Hdirect, Hp, Hep, Hs, Ht, #Htr, #Hrt, #Hobs, #Htick, Heps⟩
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -148,7 +148,7 @@ theorem probing.prober.worker.wp_proof
       simp only [↓reduceIte] at *
       icases Hrights with ⟨#Hclose, Hfresh⟩
       wp_apply (hNewDecoder rd) $$ [$Hfresh] as %d Hd
-      wp_apply (hDecode d _) $$ [$Hd $hh] as %de ⟨#Hde, %v, Hhh⟩
+      wp_apply (hDecode d _) $$ [$Hdirect $Hd $hh] as %de ⟨#Hde, %v, Hhh⟩
       wp_apply (hClose _ rd rfl) $$ [$Hclose] as %_ -
       iStructNamed Hhh
       rcases de with de | _

@@ -92,6 +92,16 @@ instance codecFnsWith_persistent fm fu (c : Loc) :
 def codecInv : IProp GF :=
   iprop(∃ c : Loc, typedPointsto (globalAddr encoding.json.codec) c (DFrac.own (1 : Qp).half))
 
+/-- A process which will never call SetCodec can freeze the spare half at
+nil. Every decoder can then use the same fact, including concurrent readers. -/
+def codecDirect : IProp GF :=
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
+    (∃ γm, sync.isMutex γm (globalAddr encoding.json.codecMu) codecInv) ∗
+    globalAddr encoding.json.codec ↦□ (null : Loc))
+
+instance codecDirect_persistent : Persistent (codecDirect (GF := GF)) := by
+  unfold codecDirect; infer_instance
+
 /-- No codec is registered yet (the package's initial state): the other half, at `nil`. What a
 deployment that registers a codec takes from its boot, with `codecMu`'s mutex. -/
 def codecUnset : IProp GF :=

@@ -5,6 +5,7 @@ existing status in place. The caller looks up the live status separately.
 module
 
 public import Perennial.Proof.time.Base
+public import Proof.encoding.json.Registry
 public import Spec.github_com.xiang90.probing.Status
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
 
@@ -29,7 +30,7 @@ can retain the entire endpoint slice for the lifetime of the target. -/
 abbrev probing.prober.AddHTTP.spec : Prop :=
   ∀ (p : Loc) (id : GoString) (endpoints : GoSlice) (ss : List GoString) (rt : GoInterface),
   ss ≠ [] → (∀ s ∈ ss, types.plainPeerURL s) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ encoding.json.codecDirect ∗
      structFieldRef pr go!"tr" p ↦□ rt ∗ probing.rtProbeOk rt ∗
      (∃ γ, sync.isMutex γ (structFieldRef pr go!"mu" p) (probing.targets p)) ∗
      endpoints ↦* (ss.map fun x => x ++ go!"/raft/probing") }}
@@ -62,7 +63,7 @@ abbrev probing.prober.workerSpec : Prop :=
   ∀ (pp ep sp tp p s t tch : Loc) (γt : ChanNames)
     (endpoints : GoSlice) (ss : List GoString) (rt : GoInterface),
   ss ≠ [] → (∀ u ∈ ss, types.plainPeerURL u) →
-  isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗
+  isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ encoding.json.codecDirect ∗
     pp ↦ p ∗ ep ↦ endpoints ∗ sp ↦ s ∗ tp ↦ t ∗
     structFieldRef github_com.xiang90.probing.prober go!"tr" p ↦□ rt ∗ probing.rtProbeOk rt ∗
     probing.observed s ∗ time.isTicker t tch γt ∗

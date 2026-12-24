@@ -1,18 +1,30 @@
 # Peer probe worker review
 
-Run from this branch with the libraries built.
+This is a conditional proof on a review branch. Run from the repository
+root on the build VM.
 
 ```
-lake env lean notes/axiom-review/probe-worker/ProbeCheck.lean
+p=notes/axiom-review/probe-worker
+lake build +Proof.github_com.xiang90.probing.Init $(sed -n 's/^import /+/p' "$p/ProbeCheck.lean")
+lake env lean "$p/ProbeCheck.lean"
+lake env lean "$p/DirectDecode.lean"
 lake env lean notes/axiom-review/probe-worker/RegistryBoot.lean
 GOTOOLCHAIN=go1.27.3 go test -race -count 20 notes/axiom-review/probe-worker/probe_test.go
 ```
 
-The conditional theorem in ProbeCheck.lean composes the two generated
-goroutines with registration. Its conclusion is the existing
-`rafthttp.addPeerToProber.spec`. Lean reports the three standard axioms
-and `http.RespCloseAny_implOk`. There are three explicit hypotheses to
-discharge before this proof can replace the axiom in the linked server.
+The theorem `rafthttp.addPeerToProber.direct` in ProbeCheck.lean
+composes registration, both goroutines, the HTTP reader and the
+[generated Health decoder](DirectDecode.md). Lean reports only its
+three standard axioms and the existing `http.RespCloseAny_implOk`.
+The decoder specialization itself uses only the standard three.
+
+The theorem proves `addPeerToProber.directSpec`. Compared with the
+ordinary spec, its caller also supplies `codecDirect`, a persistent fact
+obtained when a process leaves the codec registry empty. The registration
+proof passes it to AddHTTP, which can give the same fact to every forked
+worker. No HTTP method has to know about JSON registration. The current
+transport caller still needs this extra fact. There are also three
+explicit method contracts.
 
 * `literalImpl` must allow the literal probe path and return the original
   Background context. Existing NewRequest admits only two other literal
@@ -22,18 +34,15 @@ discharge before this proof can replace the axiom in the linked server.
   an empty body and the names-only request predicate. It supplies no
   registration evidence for the host. The worker uses the status text
   for diagnostics. Only a 200 reply needs fresh reader permission.
-* `decodeProbe.spec` consumes that permission through a fresh decoder.
-  The current stream model fetches the global codec before the first
-  read. The etcd deployment leaves the registry unset. The constructor
-  proof works independently of registration, and the proof for a
-  registered codec cannot be applied here. The direct scanner and
-  decoding Health, including its time field, remain open.
+* `timeSpec` covers UnmarshalText on a temporary zero time with a fresh
+  byte copy. The generated decoder installs it only on success.
 
 ## The two HTTP premises
 
 `ofHTTP` specializes the conditional proof to the concrete method bodies.
 The proposed `literalImpl` and `tripImpl` are hypotheses for review. The
-registered-address contract is unchanged. The decoder premise remains open.
+registered-address contract is unchanged. The theorem
+`probing.decodeProbe.direct` supplies the decoder premise using `timeSpec`.
 
 The response exposes only StatusCode, Status and Body. A non-200 response
 provides one copy of an existential precondition and a Close triple that
@@ -83,9 +92,10 @@ unsupported case in the Go model. A successful call returns an owned valid
 JSON slice. Every returned error supports the probe’s diagnostics. Lean
 reports only propext, Classical.choice and Quot.sound for this theorem.
 
-It remains to obtain the Scan field from the proposed unregistered
-`decoderCodec` path and decode the value into Health, including its time
-field. This proof uses the current readValue body shared by both paths.
+The direct decoder proof gets the Scan field from the unregistered
+`decoderCodec` path. The worker retains the separate Close permission
+while Decode consumes the reader. It closes the response even on a
+read, syntax or destination error.
 
 ## Establishing an empty registry
 
@@ -97,8 +107,13 @@ lock its half back. A process that registers a codec needs the writable
 half for `SetCodec` and must keep its existing initialization proof.
 
 The ownership argument is independent of the scanner change in #102.
-The proof below carries the fact through server initialization. Passing it
-to the worker and verifying the unregistered scanner remain open.
+The proof below carries the fact through distributed server initialization.
+The worker proof uses it from peer registration onward. The remaining
+gap is the path between these two points. One option is to carry the fact
+from member startup into Transport.Start and store it with the two
+probers in `trProbers`. Transport.AddPeer already opens that predicate
+before the two registration calls. After a crash the replacement process
+must obtain its own fact from its new initializer.
 
 ## Why close alone on a failed probe
 
@@ -129,9 +144,12 @@ The distributed Kubernetes proof runs the etcd server as a separate process.
 
 ## Checking the distributed server initializer
 
-Run from a built checkout with the distributed server proofs available.
+Run with the package tables generated for this branch.
 
 ```
+python3 etc/gen-init.py --check
+srv=Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
+lake build +$srv.InitLinked +$srv.PkgTable
 python3 notes/axiom-review/probe-worker/server_boot.py > .lake/JsonBootServer.lean
 lake env lean .lake/JsonBootServer.lean
 ```
