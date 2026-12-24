@@ -9,6 +9,7 @@ the unknown fields (`smDecStep`); as `raftpb.ConfChangeV2`'s.
 -/
 module
 
+public import Proof.AbstractBullets
 public import RaftTla.Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__PbModelDecodeField
 public import Net.Spec.models_lab.pbcodec.ConsumeVarint
 public import Net.Spec.models_lab.pbcodec.ConsumeBytes
@@ -17,6 +18,10 @@ public import Net.Spec.models_lab.pbcodec.SkipField
 public import Net.Spec.models_lab.pbcodec.AppendTag
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7.9% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 
