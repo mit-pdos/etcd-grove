@@ -67610,7 +67610,8 @@ The two production deployment statements are unchanged.
   key-values are `client.kvIsO`, and `kvIsO_kvIsK` gives `kvIsK`. `unprefixGetResponse`'s spec asks only for the `Key`
   fields (`kvsKeyOwn`), at any fraction of the slice.
 - **Evidence.** `pbTxnResponseT_repSat` re-proved; `examples/axiomcx/respkvown/txnowned_test.go` under `-race`.
-- **Decision.** Coordinator E approved the direction (#102 8027603887); landing waits for the measured row and the diff.
+- **Decision.** Coordinator E approved the direction (#102 8027603887) and the measured row (8028670683). The argument is
+  in `notes/axiom-review/txn-reply-owned.md`.
 ### 2026-12-24, `NewSTM`, `runSTM`, `stm.commit`, `stmSerializable.commit` (`Spec/`): a commit whose reply is lost
 
 - **Defect.** On an error the specs said nothing, although the attempt may have committed; and `commit`'s `resp = null` case did not
@@ -67649,3 +67650,15 @@ The two production deployment statements are unchanged.
 - **Change**: a token per key in the pre and post of each function (`leasingToks`), the step of each key's entry in the post
   (`ToksWrote`, `ToksDeleted`), and the laws of `InvLeaseExact.lean`. `notes/decisions.md`, "Leasing: a token per key".
 - **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24, #102 item 14, leasing's client contract, and `NewSession`
+
+- **Specs**: `isLeasingEtcdClient`, `isLeasingKV` (`isEtcdKV kv []`, `isEtcdDoKV kv []`), `leasingKV.Get.spec`, `leasingKV.get.spec`,
+  `leasingKV.Do.spec`; `concurrency.NewSession.spec`.
+- **Defect**: no client meets the get contract: its result has a cell for every key of etcd's state, and it takes keys-only gets, whose
+  leases etcd clears. `NewSession` asked for a whole lease client and a `*cancelCtx`.
+- **Evidence**: `kv_get_reads` (`client/v3/KMGet.lean`) proves such a result only for a non-empty prefix and exact linearizable gets;
+  `issues/etcd-range-keys-only-lease.md`; `session.go` calls `Grant` and `KeepAlive` only.
+- **Change**: a get is exact and linearizable (`OpFull.getServed`, a new premise on leasing's gets) and its server answer is
+  `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
+- **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".

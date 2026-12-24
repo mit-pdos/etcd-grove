@@ -5,7 +5,7 @@
 
 **The leasing KV** (`isLeasingKV lkv γ pfx`, persistent): its immutable fields (`cl`, `kv`,
 `pfx`, `ctx`, `cancel`, `sessionOpts`), the client contracts on `lkv.kv` at the whole keyspace
-(prefix `[]`: the leasing KV's data keys and lease keys are anywhere): gets (`isEtcdKV`), `Do` of
+(prefix `[]`: the leasing KV's data keys and lease keys are anywhere): gets (`isEtcdGetKV`), `Do` of
 a get (`isEtcdDoKV`), the transactions leasing sends (`leasingTxn`, `InvLeasingShapes.lean`), with
 nested operations and owned responses (`isEtcdTxnKVOn`), those leasing sends of its own (`leasingOwn`);
 what the monitors (unit 5) use of the client (`isLeasingClient`: its range watcher, its leases, a
@@ -452,7 +452,7 @@ trust boundary about the client, as the cache's `isEtcdClient`): its `KV` field'
 get over the whole keyspace, transactions with the right `R` to each, which anyone has to those
 leasing sends of its own (`leasingOwn`; a KV that takes shapes `P` meets this at `shapeRight P`,
 `isEtcdTxnKVOn_right`), what the monitors use (`isLeasingClient`: the
-watcher, the leases, a session client whose options give a cancelable context), and its context
+watcher, and what starts a session), and its context
 (the `ctx` field `cl.Ctx()` returns), any context.
 The client's context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
 def isLeasingEtcdClient (cl : Loc) (osl : GoSlice) (pfx : GoString) (R : TxnRight GF) :
