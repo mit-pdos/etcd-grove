@@ -7,6 +7,7 @@ module
 public import Spec.github_com.xiang90.probing.Worker
 public import Spec.encoding.json.Codec.getCodec
 public import Spec.encoding.json.Codec.unmarshalElems
+public import Spec.encoding.json.Codec.Decoder__readValue_reader
 
 @[expose] public section
 noncomputable section
@@ -178,10 +179,10 @@ theorem probing.Decoder.Decode.wp_proofProbe (reader : GoInterface → IProp GF)
 when the reader supplies no bytes at all. -/
 theorem probing.ioErrors :
     isPkgInit (PROP := IProp GF) pkg_id.encoding.json ⊢
-      ∃ e u : GoInterface,
-        globalAddr _root_.Perennial.io.EOF ↦□ e ∗
-        globalAddr _root_.Perennial.io.ErrUnexpectedEOF ↦□ u ∗
-        http.errStrOk e ∗ http.errStrOk u ∗ ⌜e ≠ .nil ∧ u ≠ .nil⌝ := by
+      ∃ x y : Loc,
+        globalAddr _root_.Perennial.io.EOF ↦□ encoding.json.Decoder.ioErr x ∗
+        globalAddr _root_.Perennial.io.ErrUnexpectedEOF ↦□ encoding.json.Decoder.ioErr y ∗
+        http.errStrOk (encoding.json.Decoder.ioErr x) ∗ http.errStrOk (encoding.json.Decoder.ioErr y) := by
   iintro #Hjson
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
@@ -192,9 +193,8 @@ theorem probing.ioErrors :
   icases Hu with ⟨%y, #Hyu, -, #Hmy⟩
   ihave #Hx := http.errorString_errStrOk x _ $$ Hmx
   ihave #Hy := http.errorString_errStrOk y _ $$ Hmy
-  iexists _, _
+  iexists x, y
   iframe Hxe Hyu Hx Hy
-  ipureintro; simp [interface.mkOk]
 
 /-- Erase the protocol parameters of a still-exclusive HTTP reader. The
 probe does not rely on any particular response prefix. -/

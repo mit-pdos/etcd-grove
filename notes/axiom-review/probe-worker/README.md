@@ -72,8 +72,20 @@ caller can use the resulting error for diagnostics.
 `ScanFirst.lean` proves that on Done the signed indices in the first
 readValue select one nonempty valid JSON value, even before EOF. The
 proof skips the leading whitespace, shifts the scan to offset zero, and
-cuts off anything after the value. Connecting the call to Scan and the
-rest of the readValue loop to these lemmas remains open.
+cuts off anything after the value.
+
+`readValueOfRead` applies the entire translated `readValue` loop to the
+200 response reader. It takes a Scan field satisfying `scanOk JsonScan.scanF`.
+Each iteration retains all bytes read so far and the reader state agrees
+with the EOF flag. After a number at EOF, another fetch can return an error
+or keep retrying, but it cannot produce data. This rules out the explicit
+unsupported case in the Go model. A successful call returns an owned valid
+JSON slice. Every returned error supports the probe’s diagnostics. Lean
+reports only propext, Classical.choice and Quot.sound for this theorem.
+
+It remains to obtain the Scan field from the proposed unregistered
+`decoderCodec` path and decode the value into Health, including its time
+field. This proof uses the current readValue body shared by both paths.
 
 ## Establishing an empty registry
 

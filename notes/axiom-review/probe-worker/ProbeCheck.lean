@@ -12,6 +12,8 @@ import Proof.net.http.AxiomsCore
 import Proof.encoding.json.Codec.Decoder__fetch_conn
 import Proof.encoding.json.Codec.Decoder__badStart_reader
 import Proof.encoding.json.ScanFirst
+import Proof.encoding.json.Codec.Decoder__readValue_reader
+import Proof.encoding.json.Codec.endsInNumber
 import Proof.encoding.json.Codec.isSpace
 import Proof.encoding.json.Codec.skipSpace
 import Proof.fmt.Link
@@ -318,4 +320,52 @@ theorem badStartOfRead (rd : GoInterfaceOk)
 
 #print axioms badStartOfRead
 #print axioms encoding.json.firstValue_slice
+
+/-- For one probe the Scan field is enough to run readValue. On success
+Health can consume the valid bytes. On error the caller can log it. -/
+theorem readValueOfRead (rd : GoInterfaceOk) (dec c : Loc) (fs : GoFunc) :
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗
+       structFieldRef Codec go!"Scan" c ↦□ fs ∗ models_lab.jsoncodec.scanOk JsonScan.scanF fs ∗
+       dec ↦ Decoder.mk (.ok rd) slice.nil 0 0 0 .nil false ∗ fresh readBodies (.ok rd) }}
+      (App (Val (dec @!! go.GoType.PointerType Decoder.ty @!! go!"readValue")) (Val #c))
+    {{ (b : GoSlice) (err : GoInterface), RET (PairV #b #err);
+      ∃ d : Decoder, dec ↦ d ∗ ⌜d.r' = .ok rd ∧ d.err' = .nil⌝ ∗
+        ((⌜err = .nil⌝ ∗ ∃ bs : List w8, b ↦* bs ∗ ⌜models_lab.jsoncodec.jsonValid JsonScan.scanF bs⌝) ∨
+         (⌜err ≠ .nil⌝ ∗ http.errStrOk err)) }} := by
+  iintro %Φ !> ⟨#Hp, #Hfs, #Hscan, Hd, Hr⟩ HΦ
+  icases ioErrors $$ Hp with ⟨%xe, %xu, #He, #Hu, #Hpe, #Hpu⟩
+  have hskip := skipSpace.wp_proof (hG := hG) isSpace.wp_proof
+  have hfetch := fetchOfRead (hG := hG) rd
+  have hbad := Decoder.firstBadStart rd _ _ hfetch hskip
+  have hrv := Decoder.firstReadValue rd _ _ hfetch hskip endsInNumber.wp_proof hbad
+  iapply wp_fupd
+  wp_apply hrv dec c fs xe xu $$ [Hd Hr] as %b %err ⟨%d, Hd, %Hd0, H⟩
+  · iframe Hd Hr Hfs Hscan He Hu
+  icases H with (Hok | ⟨%Hne, Herr⟩)
+  · imodintro
+    iapply HΦ
+    iexists d
+    iframe Hd
+    isplitr
+    · ipureintro; exact Hd0
+    ileft; iexact Hok
+  ihave Hprint : (|==> http.errStrOk (GF := GF) err) $$ [Herr]
+  · icases Herr with (%Hio | HE | ⟨%x, %e, Hx, %Heq⟩)
+    · imodintro
+      rcases Hio with rfl | rfl
+      · iexact Hpe
+      · iexact Hpu
+    · imodintro; iexact HE
+    · subst err; iapply SyntaxError.Error.wp_proof x e $$ Hx
+  imod Hprint
+  imodintro
+  iapply HΦ
+  iexists d
+  iframe Hd
+  isplitr
+  · ipureintro; exact Hd0
+  iright; iframe
+  ipureintro; exact Hne
+
+#print axioms readValueOfRead
 end Perennial.EtcdGrove.probing
