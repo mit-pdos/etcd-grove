@@ -149,5 +149,15 @@ allow Proof.net.ListenerServe Proof.net.http.WitSrv
 sealed Proof.net.ListenerServeClose
 sealed Proof.net.http.WitSrv
 
+# (real start-up, 2026-12-24) the right to serve a listener value (`lisServe`, for any `net.Listener`), sealed for the same
+# reason. The allowed files each build it by consuming a listener's: the TCP listener's law, and the constructors of
+# etcd's wrappers. A new wrapper's constructor is added here, if its `Accept` is of the wrapped listener's right.
+sealed Proof.net.ListenerOk
+allow Proof.net.ListenerOk Proof.net.ListenerTcpLinked
+allow Proof.net.ListenerOk Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewKeepAliveListener
+allow Proof.net.ListenerOk Proof.go_etcd_io.etcd.client.pkg.v3.transport.LimitListener
+# cmux's `Match`: the listener it makes accepts from a channel of its own; `A` is a new exclusive token.
+allow Proof.net.ListenerOk Proof.github_com.soheilhy.cmux.cMux__MatchWithWriters
+
 # (2026-12-24) files that are not modules see every sealed body of what they import, directly or not: none, but
 nonmodule Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.G1Replay

@@ -31,19 +31,28 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.newServer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.newServerMode
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Add
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__AddFlag
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Enabled
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__GetAll
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeatures
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Set
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
+public import Proof.fmt.ErrorfErrs
 public import Proof.google_golang_org.grpc.KeepaliveEnforcementPolicy
 public import Proof.google_golang_org.grpc.Server__Serve
 public import Proof.google_golang_org.grpc.WithNoProxy
 public import Proof.maps.Copy
 public import Proof.net.Listen
 public import Proof.net.ListenHttp
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetAlphaGates
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetBetaGates
 public import Proof.strconv.FormatUint
 public import Proof.go_uber_org.zap.NewNop
 public import Net.Proof.net.Listen
+public import Proof.flag.Link
 public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.context.Link
@@ -103,6 +112,10 @@ theorem wp_MaxRev :
 theorem strconv.wp_FormatUint :
     EtcdGrove.strconv.FormatUint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strconv.FormatUint.wp_proof
+
+theorem fmt.wp_ErrorfErrs :
+    EtcdGrove.fmt.ErrorfErrs.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.fmt.ErrorfErrs.wp_proof
 
 end links
 
@@ -258,6 +271,34 @@ theorem wp_StartServerAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 theorem wp_Writer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcdstart.Writer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Writer.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client.client_Put_kv_law_holds
+
+theorem featuregate.featureGate.wp_KnownFeatures [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.KnownFeatures.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.KnownFeatures.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings
+
+theorem featuregate.featureGate.wp_String [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.String.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join
+
+theorem featuregate.featureGate.wp_AddFlag [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.AddFlag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.AddFlag.wp_proof featuregate.featureGate.wp_KnownFeatures featuregate.featureGate.wp_String _root_.Perennial.strings.wp_Join EtcdGrove.flag.FlagSet.wp_Var
+
+theorem featuregate.wp_setUnsetAlphaGates :
+    EtcdGrove.featuregate.setUnsetAlphaGates.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.setUnsetAlphaGates.wp_proof
+
+theorem featuregate.wp_setUnsetBetaGates :
+    EtcdGrove.featuregate.setUnsetBetaGates.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.setUnsetBetaGates.wp_proof
+
+theorem featuregate.featureGate.wp_SetFromMapErr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.SetFromMap.specErr (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.SetFromMap.wp_proofErr maps.wp_Copy featuregate.wp_setUnsetAlphaGates featuregate.wp_setUnsetBetaGates fmt.wp_ErrorfErrs _root_.Perennial.fmt.wp_Sprintf zap.Logger.wp_Warn zap.Logger.wp_Info
+
+theorem featuregate.featureGate.wp_SetErr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.Set.specErr (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.Set.wp_proofErr _root_.Perennial.strings.wp_Split _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_TrimSpace _root_.Perennial.strconv.wp_ParseBool _root_.Perennial.strconv.NumError.wp_Error fmt.wp_ErrorfErrs featuregate.featureGate.wp_SetFromMapErr
 
 end links_hasLC
 

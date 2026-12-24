@@ -1,0 +1,43 @@
+# The functions linked in `Proof/go_etcd_io/etcd/pkg/v3/flags/Link.lean` (all Lean-first), read by `etc/gen-link.py
+# --flags`: `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace `flags`.
+# (real start-up, 2026-12-24)
+#
+# Not linked: `FlagToEnv`, `setFlagFromEnv` and `SetFlagsFromEnv`: they rest on `strings.ToUpper` and
+# `strings.ReplaceAll`, which Perennial does not translate (`Spec/strings/{ToUpper,ReplaceAll}.lean`,
+# `notes/perennial-changes.md`).
+#
+IgnoredFlag__IsBoolFlag:
+IgnoredFlag__String:
+IsSet: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Visit
+NewSelectiveStringValue:
+NewStringsValue:
+NewUint32Value:
+NewUniqueStringsValue: UniqueStringsValue__Set
+NewUniqueURLsWithExceptions: UniqueURLs__Set
+SelectiveStringValue__Set:
+SelectiveStringValue__String:
+SelectiveStringValue__Valids: =_root_.Perennial.sort.wp_Strings
+StringsFromFlag: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Lookup
+StringsValue__String: =_root_.Perennial.strings.wp_Join
+Uint32FromFlag: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Lookup
+UniqueStringsFromFlag: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Lookup UniqueStringsValue__stringSlice
+UniqueStringsMapFromFlag: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Lookup
+UniqueStringsValue__Set: =_root_.Perennial.strings.wp_Split
+UniqueStringsValue__String: UniqueStringsValue__stringSlice =_root_.Perennial.strings.wp_Join
+UniqueStringsValue__stringSlice: =_root_.Perennial.sort.wp_Strings
+UniqueURLsFromFlag: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Lookup
+UniqueURLsMapFromFlag: =_root_.Perennial.EtcdGrove.flag.FlagSet.wp_Lookup
+UniqueURLs__Set: =_root_.Perennial.strings.wp_Split =EtcdGrove.types.NewURLs.wp_linked =_root_.Perennial.net.url.URL.String.wp
+UniqueURLs__String: =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
+uint32Value__String:
+verifyEnv: =_root_.Perennial.strings.wp_SplitN =_root_.Perennial.strings.wp_HasPrefix zap_String zap_Logger__Warn zap_Logger__Fatal
+# zap, as `verifyEnv` calls it
+zap_String:
+zap_Logger__Warn: zap_Logger__check zapcore_CheckedEntry__Write
+zap_Logger__check:
+zapcore_CheckedEntry__Write: pool_Pool__Put
+pool_Pool__Put:
+zap_Logger__Fatal: pool_Pool__Get os_Exit
+pool_Pool__Get:
+os_Exit: syscall_Exit
+syscall_Exit:

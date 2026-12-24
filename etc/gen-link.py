@@ -25,6 +25,8 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --ordering > Proof/go_etcd_io/etcd/client/v3/ordering/Link.lean
        etc/gen-link.py --naming > Proof/go_etcd_io/etcd/client/v3/naming/Link.lean
        etc/gen-link.py --mirror > Proof/go_etcd_io/etcd/client/v3/mirror/Link.lean
+       etc/gen-link.py --transport > Proof/go_etcd_io/etcd/client/pkg/v3/transport/Link.lean
+       etc/gen-link.py --cmux > Proof/github_com/soheilhy/cmux/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -65,6 +67,8 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --k8s-etcd3 > Proof/k8s_io/apiserver/pkg/storage/etcd3/Link.lean
        etc/gen-link.py --cacher > Proof/k8s_io/apiserver/pkg/storage/cacher/Link.lean
        etc/gen-link.py --k8setcd3 > Proof/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/Link.lean
+       etc/gen-link.py --flag > Proof/flag/Link.lean
+       etc/gen-link.py --flags > Proof/go_etcd_io/etcd/pkg/v3/flags/Link.lean
        etc/gen-link.py --common > Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Link.lean
        etc/gen-link.py --cluster3 > Proof/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/Link.lean
        etc/gen-link.py --workqueue > Proof/k8s_io/client_go/util/workqueue/Link.lean
@@ -114,6 +118,12 @@ package's assumptions; its results are in the namespace `«namespace»`, a clien
 etc/link-lean-first-naming.txt, as `--namespace`; its results are in the namespace `naming`.
 `--ordering` links the proofs of `client/v3/ordering` (the revision-ordering wrapper, #101 item 8) from
 etc/link-lean-first-ordering.txt, as `--namespace`; its results are in the namespace `ordering`.
+`--transport` links the proofs of the listeners of `client/pkg/v3/transport` (keep-alive, limited,
+timeout, `NewListenerWithOpts`) over the net extension, from etc/link-lean-first-transport.txt; its
+results are in the namespace `transport`.
+`--cmux` links the proofs of `github.com/soheilhy/cmux` (the port multiplexer of etcd's peer and client
+ports) over the net extension, from etc/link-lean-first-cmux.txt; its results are in the namespace
+`cmux_links`, those that reach `bytes.Buffer.Cap` over its spec as a hypothesis.
 `--mirror` links the proofs of `client/v3/mirror` (the prefix syncer, #102 item 8) from
 etc/link-lean-first-mirror.txt, as `--ordering`; its results are in the namespace `mirror`.
 
@@ -959,7 +969,7 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.reflect.DeepEqualK8s", "Proof.maps.Keys",
                                 "Proof.maps.Equal", "Proof.github_com.google.go_cmp.cmp.Diff",
                                 "Proof.k8s_io.apimachinery.pkg.api.meta.SetList",
                                 "Perennial.Proof.strconv.Link"]
-EXTRA_IMPORTS.setdefault("--common", []).extend(["Proof.go_etcd_io.etcd.client.v3.ServeFromStart",
+EXTRA_IMPORTS.setdefault("--common", []).extend(["Proof.flag.Link", "Proof.go_etcd_io.etcd.client.v3.ServeFromStart",
                              "Proof.go_etcd_io.etcd.client.v3.ClientPutGet"])
 EXTRA_IMPORTS.setdefault("--linkv3p", []).append(
     "Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.WatchWritesLinked")
@@ -1075,6 +1085,39 @@ NAMESPACED["--k8s-authz"] = "k8s_authz"
 EXTRA_IMPORTS["--k8s-authz"] = ["Perennial.Proof.errors.Link", "Perennial.Proof.context.Link",
                                 "Perennial.Proof.strings.Link", "Perennial.Proof.fmt.Link",
                                 "Perennial.Proof.slices.Link"]
+# Go's `flag` package (real start-up, 2026-12-24), with what its proofs need of `slices` and `strconv`
+# that Perennial does not have: `slices.SortFunc` over a comparison right only on the slice's elements,
+# `strconv.ParseUint` in base 0
+LEAN_FIRST["--flag"] = ("link-lean-first-flag.txt", "_root_.Perennial.flag", "_root_.Perennial.flag.Assumptions",
+                        "The proofs of Go's `flag` package", [""])
+NAMESPACED["--flag"] = "flag"
+EXTRA_IMPORTS["--flag"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.math.bits.Link",
+                           "Perennial.Proof.slices.Link", "Proof.time.Duration__String"]
+# etcd's `pkg/v3/flags` (real start-up, 2026-12-24), over `--flag`'s results and zap's logger
+LEAN_FIRST["--flags"] = ("link-lean-first-flags.txt", "go_etcd_io.etcd.pkg.v3.flags", "go_etcd_io.etcd.pkg.v3.flags.Assumptions",
+                         "The proofs of etcd's flag values (`pkg/v3/flags`)", [""])
+NAMESPACED["--flags"] = "flags"
+EXTRA_IMPORTS["--flags"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.sort.Link", "Proof.flag.Link",
+                            "Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked", "Proof.net.url.Results"]
+# (2026-12-24, the etcd program's startup) `client/pkg/v3/transport`'s listeners over the net extension
+# (`Proof/net/ListenerOk.lean`)
+LEAN_FIRST["--transport"] = ("link-lean-first-transport.txt", "go_etcd_io.etcd.client.pkg.v3.transport",
+                             "go_etcd_io.etcd.client.pkg.v3.transport.Assumptions",
+                             "The proofs of the listeners of etcd's `client/pkg/v3/transport`", [""])
+NAMESPACED["--transport"] = "transport"
+EXTS["--transport"] = "[HasExt Net.netExt]"
+PKG_ASMS["--transport"] = "[π : Net.NetProtoGS]"
+EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
+                                "Net.Proof.net.TCPConn__SetKeepAlivePeriod", "Perennial.Proof.time.Link",
+                                "Proof.fmt.ErrorfWraps", "Proof.net.ListenerTcpLinked", "Proof.time.NowLoc"]
+# (2026-12-24, the etcd program's startup) `github.com/soheilhy/cmux` over the net extension
+LEAN_FIRST["--cmux"] = ("link-lean-first-cmux.txt", "github_com.soheilhy.cmux",
+                        "github_com.soheilhy.cmux.Assumptions",
+                        "The proofs of `github.com/soheilhy/cmux` (the port multiplexer of etcd's server)", [""])
+NAMESPACED["--cmux"] = "cmux_links"
+EXTS["--cmux"] = "[HasExt Net.netExt]"
+PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
+EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Spec.bytes.Buffer__Cap"]
 mode =LEAN_FIRST.get(sys.argv[1]) if len(sys.argv) > 1 else None
 if mode is None:
     sys.exit(f"usage: etc/gen-link.py MODE [--skip-unproved] (modes: {' '.join(LEAN_FIRST)} {' '.join(PART_ALIASES)})")

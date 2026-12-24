@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
+
+- **`slices.SortFunc` over a comparison right only on the slice's elements.** Perennial's spec asks the comparison to be right on every value
+  of the element type; one that dereferences pointers (`flag.sortFlags`) is right only on the slice's elements. Workaround: copies of the
+  sort's proofs relative to a predicate (`{Spec,Proof}/slices/*CmpFuncOn.lean`, `SortFuncOn.lean`, `Proof/slices/SortOn{Defs,Lemmas}.lean`).
+  General fix: state Perennial's specs that way; its present ones are the case `P := True`.
+- **`strconv.ParseUint` in base 0.** Perennial's spec covers bases 2 to 36; `flag`'s integer values parse in base 0. Workaround:
+  `ParseUint.specBase0`, on a number's decimal text (`{Spec,Proof}/{internal/strconv/ParseUintAtBase0,strconv/ParseUintBase0}.lean`).
+  `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
+- **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+  `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
+  `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
+  that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
+
 ### `fmt`'s model does not format maps (2026-12-23, the audit of axioms about translated bodies, F12)
 
 - **Gap.** `Errorf` runs the model printer (`printmodel.go`), whose `visitKind` calls `notModelled()` for an argument whose kind is neither a
@@ -25,6 +39,11 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Needed by.** `cache.wp_Errorf_setArgs` (`Proof/k8s_io/client_go/tools/cache/ErrorfSet.lean`, for `storeIndex.addIndexers`) and
   `appslisters.wp_Errorf_labelArgs` (`Proof/k8s_io/client_go/listers/apps/v1/ErrorfLabels.lean`, for `GetPodDaemonSets` and
   `GetHistoryDaemonSets`). Both axioms promise a return where the model has none, and wait for this. No closed theorem rests on them.
+- **Also** (2026-12-24, p2-su-gate): `Sprintf("feature gates: %v", f.enabled)`, the last log of featuregate's `SetFromMap`
+  (`pkg/featuregate/feature_gate.go:246`). `f.enabled` is an `atomic.Value`, a struct holding the map: `printValue` is stuck one step earlier,
+  at `reflect.Value.Field` (its model is `Stuck()` for a field in range, `goose/model/overlay/reflect/format_struct.go`), then at `fmtsort.Sort`.
+  No axiom: `SetFromMap.wp_proof` takes the call as a law (`featuregate.sprintfEnabled.law`), and is not linked. A change of etcd's log line to
+  `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
 - **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
 - **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
   without a spec.
@@ -6322,3 +6341,22 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`ownSlice_length_lt_maxAddr_of_cellsF`, same proof), and an instance-level lemma giving such a cell for every
   `TypedPointsto` of a nonzero-size type (a struct's first field, an integer's first byte). General: every
   `SortFunc` of a slice built elsewhere needs it.
+
+## Goose evaluates a `case` list from right to left (2026-12-24, real start-up, a soundness gap)
+
+- **Where.** `goose/goose.go`, `switchStmt` (line 1399 at `cef3bd01c`): the condition of `case e0, e1` is built as
+  `getCond(1) || getCond(0)`, so `e1` is evaluated first, and `e0` not at all when `e1` matches. Go evaluates them from
+  left to right and stops at the first match.
+- **Why it matters.** `var a []int; switch 0 { case a[0], 0: }` panics in Go; its translation tests `0` first and does
+  not. Seen in etcd's `newListener` (`client/pkg/transport/listener.go:66`, `case lnOpts.IsTimeout(),
+  lnOpts.IsSocketOpts():`), where both calls only read, so its proof is right either way.
+- **Workaround here.** None needed. Read from the translator's code and the generated `newListener`; no Go program was run.
+- **Proposed change.** `X: cond, Y: getCond(i)` in that loop. Every translated `case` with a list changes.
+
+## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux)
+
+- **Where.** cmux v0.1.5's `bufferedReader.Read` (`buffer.go`), which every connection of a cmux listener reads through:
+  once sniffing is over it tests `s.buffer.Cap() != 0`. Perennial lists the methods of `bytes` it translates
+  (`Perennial/Code/bytes.toml`), and `Cap` is not one, so the call is stuck.
+- **Proposed change.** Add `"Buffer.Cap"` to that list, with a spec: under `bytes.ownBuffer l bs`, it returns some
+  `n` with `bs.length <= n`, and gives the buffer back. The body is `return cap(b.buf)`; nothing trusted.

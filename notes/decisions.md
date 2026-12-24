@@ -46038,6 +46038,59 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
 
+## The contract of a `net.Listener` value and its connections (2026-12-24, real start-up, `p2-su-lis`)
+
+**Context.** `embed` serves on wrapped listeners (cmux over a timeout listener over a keep-alive listener over the
+`*net.TCPListener`). The http and grpc servers' trusted `Serve` specs do not cover such a value, and a spec cannot name
+every wrapper.
+
+**Decision.** `Proof/net/ListenerOk.lean`: `lisServe l C`, the exclusive right to serve the listener value `l`, whose
+`Accept` gives connections meeting `C`; `netAccepted la P Q`, the `C` of a network listener; `connOk`, the methods of
+one connection. No premise names a type: an optional method is absent, or behaves as stated (`connOptOk`).
+* The reader's state `Rd` is an index of `connOk` with a law (what was read was sent by the protocol), not the
+  extension's own token, so a wrapper that has read ahead keeps the bytes in its own `Rd`.
+* `Read` returns bytes and `nil`, or no byte and an error. That is what the net extension gives, and what a replaying
+  reader needs.
+* Closing is persistent (`lisClosable`), apart from the right to serve, so any thread may close a listener that is
+  being served (as #102's `Serve` change needs).
+* `lisServe` is sealed, as `netListenerServe` is and for its reason (`Proof/net/ListenerServe.lean`): a server is claimed
+  safe only if no other thread accepts, and whoever sees the body can keep a way to accept. The TCP listener's `Accept`
+  takes an exclusive token. The files that build it (`etc/import-all.txt`): the TCP law and the wrappers' constructors.
+  Both rights start from the same `netListenerOpen` (`netListenerOpen_share`, `netListenerOpen_lisServe`); there is no
+  law from `netListenerServe` to `lisServe` yet.
+* The keep-alive listener needs its inner connections to be `*net.TCPConn`s (`tcpAccepted`), since it asserts the type.
+  Every other wrapper takes any `C` of the form `netAccepted`.
+
+**Proved.** The `*net.TCPListener` meets it (`netListenerOpenOn_lisServe`), and so do the keep-alive, limited and timeout
+listeners of `client/pkg/v3/transport` over a listener that does (`etc/gen-link.py --transport`).
+**Open.** `newListener.spec` covers no timeout and no socket option; the peer port's timeout goes through
+`(*net.ListenConfig).Listen`, which the net model does not have. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needs `bufio`'s `Reader.ReadLine` and
+`http.ParseHTTPVersion` with bodies (`Code/bufio.toml`, `Code/net/http.toml`, with `strings` and `strconv` imported):
+left names only, since translating them changes the meaning of 40 axiom rows (generated `Assumptions` classes).
+
+## cmux: a mux's phases, its matchers and the bytes they read (2026-12-24, real start-up, `p2-su-lis`)
+
+**Context.** `embed` serves its peer port on `Match(Any())` and its client port on `Match(HTTP1())` and `Match(HTTP2())` of
+a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in others, and any of them closes `l`.
+
+**Decision** (`Proof/github_com/soheilhy/cmux/Defs.lean`).
+* Two phases: `muxOpen m l la P Q`, exclusive, which `Match` takes and returns; `muxOpen_start` turns it into the right to call
+  `Serve` once (`muxServe`) and `muxClosable`, persistent. `Match` writes `m.sls` without the mutex, so it cannot overlap `Serve`.
+* A matcher is specified over any reader (`connReadOk r S`), with `V`, what is known of the bytes a client sends, and `M`, what
+  a match shows of those it read. The listener `Match` returns meets the listener contract (`lisServe`, `lisClosable`) for
+  `muxAccepted la P Q M`, which implies `netAccepted`.
+* What clients send is `sentOk la P V`, a premise of `Match` on the protocol `P`; `Any` and `HTTP2` need none. For `HTTP1`,
+  `V` is `prefaceOk` (a prefix of the HTTP/2 preface, or starting with it) and `M` is `False`: its listener gives no connection.
+* The replaying reader `bufferedReader` is one more `Rd` of the connection contract (`sniffRd`): what it returned is a prefix of
+  what the source did, so the law of `connReadLaw` carries over.
+* The channel of a mux listener is closed only by who holds `entryClose`, after the wait group has given back every token of
+  `ownTokAuth γs`: no goroutine sends on a closed channel.
+
+**Proved.** Every function `embed` reaches but `HTTP1` (`cmux/Link.lean`, `etc/gen-link.py --cmux`). `cMux.Serve`, `cMux.serve`,
+`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it.
+**Open.** `HTTP1` is specified only: it needs `bufio.(*Reader).ReadLine` and `http.ParseHTTPVersion` with bodies. `HandleError` and
+`SetReadTimeout` have no spec; `embed` calls neither.
+
 ## The kube workload: the counters' sum is a log of numbered requests (2026-12-24 · #102 item 15, branch `d4-kube-proof/2026-12-24`)
 
 `RunKube` (`examples/etcd/dist/client/kube.go`, kind 22) lets four clients increment and delete shared counters with

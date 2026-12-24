@@ -799,6 +799,7 @@ PROJECTS = [
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
+                    "github.com/soheilhy/cmux=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
                     "models.lab=Net",
@@ -977,7 +978,7 @@ PROJECTS = [
             "hash/crc32", "bufio", "path/filepath", "internal/filepathlite",
             "go.etcd.io/etcd/client/pkg/v3/transport",
             "go.etcd.io/etcd/pkg/v3/featuregate",
-            # (featuregate-3) names only, but for its initializers and `init` (Code/flag.toml)
+            # (featuregate-3; with bodies since the real start-up, 2026-12-24: Code/flag.toml)
             "flag",
             "go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery",
             # (go.etcd.io/bbolt, etcd's go.mod: v1.5.0, is the bbolt project's translation, from
@@ -1200,8 +1201,13 @@ PROJECTS = [
             # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
             "internal/godebug",
             "net/netip",
+            # (real start-up, 2026-12-24) etcd's flag values, with bodies (notes/real-startup-plan.md)
+            "go.etcd.io/etcd/pkg/v3/flags",
+            # (real start-up, 2026-12-24: notes/real-startup-plan.md, piece E) the multiplexer of `embed`'s ports
+            "github.com/soheilhy/cmux",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
+               os.path.join("github_com", "soheilhy"),
                os.path.join("github_com", "prometheus"),
                os.path.join("github_com", "Masterminds"),
                os.path.join("k8s_io", "utils", "third_party"), "google_golang_org", "go_uber_org",
