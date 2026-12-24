@@ -32,6 +32,15 @@ abbrev flag.FlagSet.Var.spec : Prop :=
     (App (App (App (Val (f @!! go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty @!! go!"Var")) (Val #value)) (Val #name)) (Val #usage))
   {{ RET #(); flag.ownFlagSet f (st.add ⟨name, usage, value, text⟩) ∗ P }}
 
+/-- `Var` of a value whose text is not known: some text with `T` (`valueText`). `Var.spec` is its case of one text. -/
+abbrev flag.FlagSet.Var.specText : Prop :=
+  ∀ (f : Loc) (st : flag.FlagSetSt) (value : GoInterface) (name usage : GoString) (T : GoString → Prop) (P : IProp GF),
+  flag.nameOk name → name ∉ st.flags.map (·.Name') →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.flag ∗ flag.ownFlagSet f st ∗ flag.isFlagValue value ∗
+      flag.valueText value T P ∗ P }}
+    (App (App (App (Val (f @!! go.GoType.PointerType _root_.Perennial.flag.FlagSet.ty @!! go!"Var")) (Val #value)) (Val #name)) (Val #usage))
+  {{ (text : GoString), RET #(); ⌜T text⌝ ∗ flag.ownFlagSet f (st.add ⟨name, usage, value, text⟩) ∗ P }}
+
 end spec
 
 end EtcdGrove

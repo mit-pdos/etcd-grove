@@ -27,7 +27,7 @@ variable [package_sem : slices.Assumptions]
 abbrev slices.SortFunc.specOn : Prop :=
   ∀ {E : Type} [ZeroVal E] [TypedPointsto (GF := GF) E] {Et : go.GoType}
     [IntoValTyped (GF := GF) E Et] (P : E → Prop) (R : E → E → Prop) {S : go.GoType} [S ↓u go.SliceType Et]
-    (data : GoSlice) (cmp_code : GoFunc) (xs : List E) (SWO : StrictWeakOrder R)
+    (data : GoSlice) (cmp_code : GoFunc) (xs : List E) (_SWO : StrictWeakOrder R)
       (_HP : ∀ x ∈ xs, P x := by sort_on),
     {{ isPkgInit (PROP := IProp GF) pkg_id.slices ∗
         "Hxs" ∷ data ↦* xs ∗

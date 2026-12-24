@@ -26,8 +26,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.flag.Assumptions]
 
-theorem flag.FlagSet.Var.wp_proof : flag.FlagSet.Var.spec (GF := GF) (hG := hG) := by
-  intro f st value name usage text P Hname Hfresh
+theorem flag.FlagSet.Var.wp_proofText : flag.FlagSet.Var.specText (GF := GF) (hG := hG) := by
+  intro f st value name usage T P Hname Hfresh
   wp_start as ⟨H, #Hval, #Hstr, HP⟩
   unfold flag.ownFlagSet
   icases H with ⟨%v, %fm, %am, H⟩
@@ -44,11 +44,11 @@ theorem flag.FlagSet.Var.wp_proof : flag.FlagSet.Var.spec (GF := GF) (hG := hG) 
   wp_apply strings.wp_Contains
   rw [decide_eq_false Hname.2]
   wp_auto
-  unfold flag.valueString
+  unfold flag.valueText
   icases Hstr with ⟨%ii, %hii, #Hstr⟩
   subst hii
   wp_auto
-  wp_apply Hstr $$ HP as HP
+  wp_apply Hstr $$ HP as %text ⟨%HT, HP⟩
   wp_apply flag.wp_lookup2N $$ Hformal as Hformal
   rw [hnone]
   wp_auto
@@ -61,8 +61,10 @@ theorem flag.FlagSet.Var.wp_proof : flag.FlagSet.Var.spec (GF := GF) (hG := hG) 
         v'.args' = v.args' ∧ v'.actual' = v.actual'⌝ → f ↦ v' -∗
         v'.formal' ↦$ (<[name := «$r0_ptr»]> fm) -∗ Φ #()) $$ [HΦ Hactual HP]
   · iintro %v' %hv' Hf Hm
-    iapply HΦ
+    iapply HΦ $$ %text
     iframe HP
+    isplitr
+    · ipureintro; exact HT
     iexists v', _, am
     unfold named
     iframe Hf
@@ -125,6 +127,19 @@ theorem flag.FlagSet.Var.wp_proof : flag.FlagSet.Var.spec (GF := GF) (hG := hG) 
     iapply Hfin $$ [] Hf Hm
     ipureintro
     exact ⟨Hu, Hpa, rfl, rfl⟩
+
+theorem flag.FlagSet.Var.wp_proof : flag.FlagSet.Var.spec (GF := GF) (hG := hG) := by
+  intro f st value name usage text P Hname Hfresh
+  iintro %Φ ⟨#Hpkg, H, #Hval, #Hstr, HP⟩ HΦ
+  iapply flag.FlagSet.Var.wp_proofText f st value name usage (fun t => t = text) P Hname Hfresh $$ [H HP]
+  · iframe H HP
+    iframe #
+    iapply flag.valueText_of_string $$ Hstr
+  inext
+  iintro %t ⟨%ht, H, HP⟩
+  subst ht
+  iapply HΦ
+  iframe
 
 end proof
 
