@@ -9,6 +9,7 @@ import Proof.github_com.xiang90.probing.ProbeHTTP
 import Proof.github_com.xiang90.probing.ProbeDecoder
 import Proof.net.http.Proved
 import Proof.net.http.AxiomsCore
+import Proof.encoding.json.Codec.Decoder__fetch_conn
 import Proof.fmt.Link
 import Proof.go_uber_org.zap.Duration
 import Proof.go_uber_org.zap.String
@@ -264,3 +265,21 @@ theorem rafthttp.addPeerToProber.ofHTTP
 
 #print axioms rafthttp.addPeerToProber.ofHTTP
 end Perennial.EtcdGrove
+
+namespace Perennial.EtcdGrove.probing
+open Iris Iris.BI
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [github_com.xiang90.probing.Assumptions]
+
+/-- The 200 response read permission suffices for the translated fetch
+loop, including any zero-length reads before it returns. -/
+theorem fetchOfRead (rd : GoInterfaceOk) :
+    encoding.json.Decoder.fetch_reader.spec rd
+      (atRead readBodies (.ok rd)) (http.errStrOk (GF := GF)) :=
+  encoding.json.Decoder.fetch_reader.wp_proof rd _ _ (readOfImpl rd)
+
+#print axioms fetchOfRead
+#print axioms encoding.json.Decoder.fetch_conn.wp_proof
+end Perennial.EtcdGrove.probing

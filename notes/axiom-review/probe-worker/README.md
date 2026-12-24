@@ -27,9 +27,8 @@ discharge before this proof can replace the axiom in the linked server.
   The current stream model fetches the global codec before the first
   read. The etcd deployment leaves the registry unset. The constructor
   proof works independently of registration, and the proof for a
-  registered codec cannot be applied here. A working scanner also
-  needs a proof of fetch, a scanner and
-  a decoder for Health including its time field.
+  registered codec cannot be applied here. The direct scanner and
+  decoding Health, including its time field, remain open.
 
 ## The two HTTP premises
 
@@ -55,6 +54,13 @@ number. In Go 1.27.3, see net/http/transport.go lines 3250–3271 for
 bodyEOFSignal and 3346–3373 for gzip initialization errors, and
 compress/gzip/gunzip.go lines 245–284 for gzip read errors. The reader
 does not grant a protocol fact, a byte limit, or a prediction of contents.
+
+`fetchOfRead` instantiates the translated `Decoder.fetch` proof with
+the 200 response reader. It covers buffer compaction, growth, retry on
+zero bytes with no error, and a final read that returns data and an error
+together. An empty EOF becomes unexpected EOF. Other errors keep their
+pointer typing for Go equality. The existing connection proof and this
+one share the same allocation and copy steps.
 
 Buffer.lean derives the first Decode's fetch size bounds from the live
 slice and its capacity. The same argument applies to the error path in
