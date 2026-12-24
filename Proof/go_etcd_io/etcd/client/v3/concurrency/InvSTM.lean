@@ -26,17 +26,23 @@ commit's success gives `stmOutcome`: a revision `R`, the state `s` the transacti
 `ReadCommitted`) every read is `s`'s key-value of its key (`ReadsAgree`, from the comparisons and
 the mod-revision history law `etcdState_modrev_det`).
 
-**The STM's state** (`stmState lvl pfx p st`, exclusive): the fields of the `*stm` (or of the
+**The STM's state** (`stmState V lvl pfx p st`, exclusive): the fields of the `*stm` (or of the
 `*stmSerializable`'s embedded `stm`, and its `prefetch`) holding the attempt `st`, for the
 client's prefix `pfx` (`isEtcdSTMClient`). `stmStale` is the state before `reset` (after `mkSTM`
 the read and write sets are nil maps; after a failed `stmSerializable.commit` the read set is the
-prefetch map). `stmMethods lvl pfx p` (persistent) are the triples of the interface's methods,
+prefetch map). `stmMethods V lvl pfx p` (persistent) are the triples of the interface's methods,
 which `mkSTM` proves for both implementations.
 
-**The closure** (`applySpec pfx apply Q`, persistent): for any STM (any level, any state) with
+**The closure** (`applySpec V pfx apply Q`, persistent): for any STM (any level, any state) with
 `stmMethods`, `apply` returns an error or `nil` with the attempt's state, and `nil` means the
 attempt's state satisfies `Q`. `NewSTM` returns, on `nil`, a committed attempt's state `st`
 with `Q st` and `stmOutcome`.
+
+**The caller's update** (`stmUpdate`, `InvTxnUpdate.lean`). An attempt may commit and its reply be
+lost, so what the caller owns of etcd's current state changes when etcd commits, not when `NewSTM`
+returns: the caller gives `Pre` and, for every attempt with `Q`, an atomic update from `Pre` to
+`Post` of the step the commit makes (`stmStep`). `Pre` passes from an attempt to the next while the
+comparisons fail (which leaves the state unchanged).
 
 **Aborts.** `stm.fetch` and the commits `panic(stmError{err})` on a client error, which
 `runSTM`'s deferred function recovers into the returned error (`with_defer_recover:`). A panic is
@@ -47,7 +53,7 @@ the closure say what they return or that they abort (`stmRet`: the panic `stmAbo
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvMutexLemmas
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvTxnUpdate
 
 @[expose] public section
 
@@ -340,18 +346,19 @@ instance stmOptsAt_persistent (sl : GoSlice) (gs : List (STMOpts → STMOpts)) :
 
 /-! ## The client -/
 
-/-- **The client, as an STM uses it** (persistent): its `KV` answers transactions
-(`isEtcdTxnKV`, the commit) and read transactions (`isEtcdReadTxnKV`, the gets), for the prefix
+/-- **The client, as an STM uses it** (persistent), whose callers see etcd's current state through
+the view `V`: its `KV` answers transactions, running their caller's update (`isEtcdTxnKVU`, the
+commit), and read transactions (`isEtcdReadTxnKV`, the gets), for the prefix
 `pfx`; its `ctx` field holds a context (`client.Ctx()`, `NewSTM`'s default).
 The context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
-def isEtcdSTMClient (client : Loc) (pfx : GoString) : IProp GF :=
+def isEtcdSTMClient (V : EtcdView GF) (client : Loc) (pfx : GoString) : IProp GF :=
   iprop(∃ (kv cctx : GoInterfaceOk) (ccs : context.ContextDesc (IProp GF)),
-    clientKVAddr client ↦□ GoInterface.ok kv ∗ isEtcdTxnKV kv pfx ∗ isEtcdReadTxnKV kv pfx ∗
+    clientKVAddr client ↦□ GoInterface.ok kv ∗ isEtcdTxnKVU V kv pfx ∗ isEtcdReadTxnKV kv pfx ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" client ↦□ GoInterface.ok cctx ∗
     context.isContext cctx ccs ∗ metadata.outgoingCtxOkC cctx)
 
-instance isEtcdSTMClient_persistent (client : Loc) (pfx : GoString) :
-    Persistent (isEtcdSTMClient (GF := GF) client pfx) := by
+instance isEtcdSTMClient_persistent (V : EtcdView GF) (client : Loc) (pfx : GoString) :
+    Persistent (isEtcdSTMClient (GF := GF) V client pfx) := by
   unfold isEtcdSTMClient; infer_instance
 
 /-! ## Reads and writes, in Go -/
@@ -438,13 +445,13 @@ instance writesAt_persistent (pfx : GoString) (wsMap : GMap GoString stmPut)
 /-- The `stm` (struct) at `b`: its client and context (read-only), the client's contract for
 `pfx` (persistent).
 The context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
-def stmEnv (pfx : GoString) (b : Loc) : IProp GF :=
+def stmEnv (V : EtcdView GF) (pfx : GoString) (b : Loc) : IProp GF :=
   iprop(∃ (c : Loc) (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)),
-    structFieldRef stm go!"client" b ↦□ c ∗ isEtcdSTMClient c pfx ∗
+    structFieldRef stm go!"client" b ↦□ c ∗ isEtcdSTMClient V c pfx ∗
     structFieldRef stm go!"ctx" b ↦□ GoInterface.ok ctx ∗ context.isContext ctx cs ∗
     metadata.outgoingCtxOkC ctx)
 
-instance stmEnv_persistent (pfx : GoString) (b : Loc) : Persistent (stmEnv (GF := GF) pfx b) := by
+instance stmEnv_persistent (V : EtcdView GF) (pfx : GoString) (b : Loc) : Persistent (stmEnv (GF := GF) V pfx b) := by
   unfold stmEnv; infer_instance
 
 /-- The read set of the `stm` at `b` (its field and its map, owned) holds `reads`. -/
@@ -496,8 +503,8 @@ def PreOk (st : STMSt) (pre : GMap GoString ReadM) : Prop :=
 /-- **The STM's state** (exclusive): the STM `p` of level `lvl`, for the client's prefix `pfx`,
 holds the attempt `st` (its read and write sets), get options of its level, its conflicts
 closure, and (serializable levels) prefetched reads (`PreOk`). -/
-def stmState (lvl : w64) (pfx : GoString) (p : Loc) (st : STMSt) : IProp GF :=
-  iprop(stmEnv pfx (stmBase lvl p) ∗ stmRsetOwn pfx (stmBase lvl p) st.reads ∗
+def stmState (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) (st : STMSt) : IProp GF :=
+  iprop(stmEnv V pfx (stmBase lvl p) ∗ stmRsetOwn pfx (stmBase lvl p) st.reads ∗
     stmWsetOwn pfx (stmBase lvl p) st.writes ∗
     (∃ gs : List (OpFull → OpFull), stmOptsOwn (stmBase lvl p) gs ∗ ⌜GetOptsOk lvl gs⌝) ∗
     stmConflictsAt lvl pfx (stmBase lvl p) ∗
@@ -506,8 +513,8 @@ def stmState (lvl : w64) (pfx : GoString) (p : Loc) (st : STMSt) : IProp GF :=
 
 /-- **The STM's state before `reset`**: as `stmState`, but the read and write set fields hold
 anything (nil maps after `mkSTM`; the prefetch map after a failed serializable commit). -/
-def stmStale (lvl : w64) (pfx : GoString) (p : Loc) : IProp GF :=
-  iprop(stmEnv pfx (stmBase lvl p) ∗
+def stmStale (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) : IProp GF :=
+  iprop(stmEnv V pfx (stmBase lvl p) ∗
     (∃ m : Loc, structFieldRef stm go!"rset" (stmBase lvl p) ↦ m) ∗
     (∃ m : Loc, structFieldRef stm go!"wset" (stmBase lvl p) ↦ m) ∗
     (∃ gs : List (OpFull → OpFull), stmOptsOwn (stmBase lvl p) gs ∗ ⌜GetOptsOk lvl gs⌝) ∗
@@ -516,30 +523,60 @@ def stmStale (lvl : w64) (pfx : GoString) (p : Loc) : IProp GF :=
 
 /-! ## A committed attempt -/
 
-/-- **What a successful commit gives** (persistent), for the attempt `st` of level `lvl`, called
-knowing that etcd has reached `lo`: a revision `R`, the state `s` the transaction ran on and the
+/-- **What etcd does committing the attempt `st`** of level `lvl`, when it writes: at revision `R`,
+from `s` to `s'` (`STMCommitted`: all levels but `ReadCommitted`, on a state that agrees with the
+attempt's reads). The caller's update runs on it (`etcdUpdate`). -/
+def stmStep (pfx : GoString) (lvl lo : w64) (st : STMSt) (R : w64) (s s' : List EtcdKv) : IProp GF :=
+  iprop(⌜∃ ops : List TxnOp, STMCommitted pfx lvl lo st R s s' ops ∧
+    txnWrote (runOps R s ops).2 = true⌝)
+
+/-- **The caller's update for a transaction** whose attempts satisfy `Q` (persistent: one per
+attempt): from `Pre` to `Post st`, for the attempt `st` that commits. -/
+def stmUpdate (V : EtcdView GF) (pfx : GoString) (lvl lo : w64) (Q : STMSt → Prop) (Pre : IProp GF)
+    (Post : STMSt → w64 → List EtcdKv → List EtcdKv → IProp GF) : IProp GF :=
+  iprop(□ ∀ st : STMSt, ⌜Q st⌝ -∗ etcdUpdate V Pre (stmStep pfx lvl lo st) (Post st))
+
+instance stmUpdate_persistent (V : EtcdView GF) (pfx : GoString) (lvl lo : w64) (Q : STMSt → Prop)
+    (Pre : IProp GF) (Post : STMSt → w64 → List EtcdKv → List EtcdKv → IProp GF) :
+    Persistent (stmUpdate V pfx lvl lo Q Pre Post) := by
+  unfold stmUpdate; infer_instance
+
+/-- **What a successful commit gives**, for the attempt `st` of level `lvl`, called
+knowing that etcd has reached `lo`, with the update from `Pre` to `Post`: a revision `R`, the state
+`s` the transaction ran on and the
 state `s'` it left (`txnStates`: if it wrote, etcd's states at `R - 1` and `R`; otherwise `s = s'`
 is etcd's state at `R`), the operations `ops` of the write set, `STMCommitted`, the reads' facts,
-and the response (`resp`'s header revision `R`, `Succeeded`, the puts' responses). -/
-def stmOutcome (pfx : GoString) (lvl lo : w64) (st : STMSt) (resp : Loc) : IProp GF :=
+the response (`resp`'s header revision `R`, `Succeeded`, the puts' responses), and `Post` if it
+wrote, `Pre` back otherwise. -/
+def stmOutcome (pfx : GoString) (lvl lo : w64) (st : STMSt) (Pre : IProp GF)
+    (Post : w64 → List EtcdKv → List EtcdKv → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ (R : w64) (s s' : List EtcdKv) (ops : List TxnOp),
     txnStates pfx R s s' (txnWrote (runOps R s ops).2) ∗ etcdReached R ∗
     readFacts pfx st.reads ∗ ⌜STMCommitted pfx lvl lo st R s s' ops⌝ ∗
-    txnRespAt resp R true ops (runOps R s ops).2)
+    txnRespAt resp R true ops (runOps R s ops).2 ∗
+    (if txnWrote (runOps R s ops).2 then Post R s s' else Pre))
 
-instance stmOutcome_persistent (pfx : GoString) (lvl lo : w64) (st : STMSt) (resp : Loc) :
-    Persistent (stmOutcome (GF := GF) pfx lvl lo st resp) := by
+instance stmOutcome_persistent (pfx : GoString) (lvl lo : w64) (st : STMSt) (Pre : IProp GF)
+    (Post : w64 → List EtcdKv → List EtcdKv → IProp GF) (resp : Loc) [Persistent Pre]
+    [∀ R s s', Persistent (Post R s s')] :
+    Persistent (stmOutcome (GF := GF) pfx lvl lo st Pre Post resp) := by
+  have h (b : Bool) (R : w64) (s s' : List EtcdKv) :
+      Persistent (if b then Post R s s' else Pre) := by cases b <;> infer_instance
   unfold stmOutcome; infer_instance
 
-/-- **What `NewSTM` (and `runSTM`) return**: an error; or `nil` with a committed attempt whose
+/-- **What `NewSTM` (and `runSTM`) return**, called with the update from `Pre` to `Post`: an error
+(the attempt may have committed, with the caller's update); or `nil` with a committed attempt whose
 state `st` satisfies the closure's `Q`. -/
-def stmResult (pfx : GoString) (lvl lo : w64) (Q : STMSt → Prop) (resp : Loc)
+def stmResult (pfx : GoString) (lvl lo : w64) (Q : STMSt → Prop) (Pre : IProp GF)
+    (Post : STMSt → w64 → List EtcdKv → List EtcdKv → IProp GF) (resp : Loc)
     (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ GoInterface.nil⌝ ∨
-    (⌜err = GoInterface.nil⌝ ∗ ∃ st : STMSt, ⌜Q st⌝ ∗ stmOutcome pfx lvl lo st resp))
+    (⌜err = GoInterface.nil⌝ ∗ ∃ st : STMSt, ⌜Q st⌝ ∗ stmOutcome pfx lvl lo st Pre (Post st) resp))
 
-instance stmResult_persistent (pfx : GoString) (lvl lo : w64) (Q : STMSt → Prop) (resp : Loc)
-    (err : GoInterface) : Persistent (stmResult (GF := GF) pfx lvl lo Q resp err) := by
+instance stmResult_persistent (pfx : GoString) (lvl lo : w64) (Q : STMSt → Prop) (Pre : IProp GF)
+    (Post : STMSt → w64 → List EtcdKv → List EtcdKv → IProp GF) (resp : Loc) (err : GoInterface)
+    [Persistent Pre] [∀ st R s s', Persistent (Post st R s s')] :
+    Persistent (stmResult (GF := GF) pfx lvl lo Q Pre Post resp err) := by
   unfold stmResult; infer_instance
 
 /-! ## The interface's methods and the closure -/
@@ -568,49 +605,51 @@ theorem stmRet_abort {V : Type} (err : GoInterface) (h : err ≠ GoInterface.nil
 /-- **The STM's methods** (persistent): the triples of the `STM` interface's methods on the STM
 `p` of level `lvl` (`stmIface`), over its state. `Get(keys...)` (keys under `pfx`): `GetPost`;
 `Put(k, v, opts...)`: the write set gets the put; `Rev(k)`: `RevPost`; `Del(k)`: the write set
-gets the delete; `commit()`: `nil` (failed) or a response with `stmOutcome`, leaving the state
-stale; `reset()`: from a stale state, a fresh attempt. A client error aborts `Get`, `Rev` and
+gets the delete; `commit()`, with the caller's update of the committed attempt's step (`stmStep`):
+`nil` (failed: the update did not run) or a response with `stmOutcome`, leaving the state stale; `reset()`: from a stale state, a fresh attempt. A client error aborts `Get`, `Rev` and
 `commit` (`stmRet`: the panic `runSTM` recovers). Each of `Get`, `Put`, `Rev`, `Del` takes a call
 that fits the attempt (`STMCallOk`: keys and values within `stmKeyMax`, the count within
 `stmCallMax`) and advances the count by the keys it names. `Get`, `Rev` and `commit` call the
 connection: they take a level-0 thread token and give it back (decision 1b, 2026-11-24). -/
-def stmMethods (lvl : w64) (pfx : GoString) (p : Loc) : IProp GF :=
+def stmMethods (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) : IProp GF :=
   iprop(
     (□ ∀ (st : STMSt) (sl : GoSlice) (ks : List GoString),
-      {{ levelTok 0 ∗ stmState lvl pfx p st ∗ sl ↦*□ ks ∗ ⌜∀ k ∈ ks, pfx <+: k⌝ ∗
+      {{ levelTok 0 ∗ stmState V lvl pfx p st ∗ sl ↦*□ ks ∗ ⌜∀ k ∈ ks, pfx <+: k⌝ ∗
           ⌜STMCallOk st ks []⌝ }}
         (App (Val #(methods (stmIface lvl p).ty go!"Get" (stmIface lvl p).v)) (Val #sl))
       {{ (r : val), RET r; levelTok 0 ∗ stmRet r fun v : GoString => iprop(
-          ∃ st', stmState lvl pfx p st' ∗ ⌜GetPost ks st v st'⌝) }}) ∗
+          ∃ st', stmState V lvl pfx p st' ∗ ⌜GetPost ks st v st'⌝) }}) ∗
     (□ ∀ (st : STMSt) (k v : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)),
-      {{ stmState lvl pfx p st ∗ optsAt sl gs ∗ ⌜pfx <+: k ∧ PutOptsOk k v gs⌝ ∗
+      {{ stmState V lvl pfx p st ∗ optsAt sl gs ∗ ⌜pfx <+: k ∧ PutOptsOk k v gs⌝ ∗
           ⌜STMCallOk st [k] [v]⌝ }}
         (App (App (App (Val #(methods (stmIface lvl p).ty go!"Put" (stmIface lvl p).v))
           (Val #k)) (Val #v)) (Val #sl))
-      {{ RET #(); stmState lvl pfx p
+      {{ RET #(); stmState V lvl pfx p
           { st with writes := GMap.insert k (.put v (opPutModel k v gs).leaseID) st.writes,
                     n := st.n + 1 } }}) ∗
     (□ ∀ (st : STMSt) (k : GoString),
-      {{ levelTok 0 ∗ stmState lvl pfx p st ∗ ⌜pfx <+: k⌝ ∗ ⌜STMCallOk st [k] []⌝ }}
+      {{ levelTok 0 ∗ stmState V lvl pfx p st ∗ ⌜pfx <+: k⌝ ∗ ⌜STMCallOk st [k] []⌝ }}
         (App (Val #(methods (stmIface lvl p).ty go!"Rev" (stmIface lvl p).v)) (Val #k))
       {{ (r : val), RET r; levelTok 0 ∗ stmRet r fun rev : w64 => iprop(
-          ∃ st', stmState lvl pfx p st' ∗ ⌜RevPost k st rev st'⌝) }}) ∗
+          ∃ st', stmState V lvl pfx p st' ∗ ⌜RevPost k st rev st'⌝) }}) ∗
     (□ ∀ (st : STMSt) (k : GoString),
-      {{ stmState lvl pfx p st ∗ ⌜pfx <+: k⌝ ∗ ⌜STMCallOk st [k] []⌝ }}
+      {{ stmState V lvl pfx p st ∗ ⌜pfx <+: k⌝ ∗ ⌜STMCallOk st [k] []⌝ }}
         (App (Val #(methods (stmIface lvl p).ty go!"Del" (stmIface lvl p).v)) (Val #k))
-      {{ RET #(); stmState lvl pfx p
+      {{ RET #(); stmState V lvl pfx p
           { st with writes := GMap.insert k .del st.writes, n := st.n + 1 } }}) ∗
-    (□ ∀ (st : STMSt) (lo : w64),
-      {{ levelTok 0 ∗ stmState lvl pfx p st ∗ etcdReached lo }}
+    (□ ∀ (st : STMSt) (lo : w64) (Pre : IProp GF)
+        (Post : w64 → List EtcdKv → List EtcdKv → IProp GF),
+      {{ levelTok 0 ∗ stmState V lvl pfx p st ∗ etcdReached lo ∗
+          Pre ∗ etcdUpdate V Pre (stmStep pfx lvl lo st) Post }}
         (App (Val #(methods (stmIface lvl p).ty go!"commit" (stmIface lvl p).v)) (Val #()))
-      {{ (r : val), RET r; levelTok 0 ∗ stmRet r fun resp : Loc => iprop(stmStale lvl pfx p ∗
-          (⌜resp = null⌝ ∨ ⌜resp ≠ null⌝ ∗ stmOutcome pfx lvl lo st resp)) }}) ∗
-    (□ {{ stmStale lvl pfx p }}
+      {{ (r : val), RET r; levelTok 0 ∗ stmRet r fun resp : Loc => iprop(stmStale V lvl pfx p ∗
+          (⌜resp = null⌝ ∗ Pre ∨ ⌜resp ≠ null⌝ ∗ stmOutcome pfx lvl lo st Pre Post resp)) }}) ∗
+    (□ {{ stmStale V lvl pfx p }}
         (App (Val #(methods (stmIface lvl p).ty go!"reset" (stmIface lvl p).v)) (Val #()))
-      {{ RET #(); stmState lvl pfx p STMSt.empty }}))
+      {{ RET #(); stmState V lvl pfx p STMSt.empty }}))
 
-instance stmMethods_persistent (lvl : w64) (pfx : GoString) (p : Loc) :
-    Persistent (stmMethods (GF := GF) (hG := hG) lvl pfx p) := by
+instance stmMethods_persistent (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) :
+    Persistent (stmMethods (GF := GF) (hG := hG) V lvl pfx p) := by
   unfold stmMethods; infer_instance
 
 /-- **The user's closure** `apply` (`func(STM) error`; persistent: `runSTM` calls it once per
@@ -620,15 +659,15 @@ method's abort (`stmRet`), which it does not recover. It may only use the STM th
 `Put`, `Rev`, `Del` (it has no triple of `commit`/`reset`). It starts from an attempt whose count is
 at most `P` (`NewSTM`'s `WithPrefetch` keys are fetched in the attempt before the closure runs).
 It is lent the caller's level-0 thread token, for the methods (decision 1b, 2026-11-24). -/
-def applySpec (pfx : GoString) (P : Nat) (apply : GoFunc) (Q : STMSt → Prop) : IProp GF :=
-  iprop(□ ∀ (lvl : w64) (p : Loc) (st : STMSt), stmMethods lvl pfx p -∗
-    {{ levelTok 0 ∗ stmState lvl pfx p st ∗ ⌜st.n ≤ P⌝ }}
+def applySpec (V : EtcdView GF) (pfx : GoString) (P : Nat) (apply : GoFunc) (Q : STMSt → Prop) : IProp GF :=
+  iprop(□ ∀ (lvl : w64) (p : Loc) (st : STMSt), stmMethods V lvl pfx p -∗
+    {{ levelTok 0 ∗ stmState V lvl pfx p st ∗ ⌜st.n ≤ P⌝ }}
       (App (Val #apply) (Val #(GoInterface.ok (stmIface lvl p))))
     {{ (r : val), RET r; levelTok 0 ∗ stmRet r fun err : GoInterface => iprop(
-        ∃ st', stmState lvl pfx p st' ∗ ⌜err = GoInterface.nil → Q st'⌝) }})
+        ∃ st', stmState V lvl pfx p st' ∗ ⌜err = GoInterface.nil → Q st'⌝) }})
 
-instance applySpec_persistent (pfx : GoString) (P : Nat) (apply : GoFunc) (Q : STMSt → Prop) :
-    Persistent (applySpec (GF := GF) (hG := hG) pfx P apply Q) := by
+instance applySpec_persistent (V : EtcdView GF) (pfx : GoString) (P : Nat) (apply : GoFunc) (Q : STMSt → Prop) :
+    Persistent (applySpec (GF := GF) (hG := hG) V pfx P apply Q) := by
   unfold applySpec; infer_instance
 
 end defs
@@ -844,12 +883,34 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 
 /-- The STM's state keeps the attempt's sizes. -/
-theorem stmState_sizeOk (lvl : w64) (pfx : GoString) (p : Loc) (st : STMSt) :
-    stmState (GF := GF) lvl pfx p st ⊢ stmState lvl pfx p st ∗ ⌜STMSizeOk st⌝ := by
+theorem stmState_sizeOk (V : EtcdView GF) (lvl : w64) (pfx : GoString) (p : Loc) (st : STMSt) :
+    stmState (GF := GF) V lvl pfx p st ⊢ stmState V lvl pfx p st ∗ ⌜STMSizeOk st⌝ := by
   unfold stmState
   iintro ⟨H1, H2, H3, H4, H5, H6, %Hsz⟩
   iframe
   ipureintro; exact ⟨Hsz, Hsz⟩
+
+/-- **Any client** whose `KV` answers transactions (`isEtcdTxnKV`) is an STM's client, with callers
+that own nothing of the current state. -/
+theorem isEtcdSTMClient_of_txnKV (client : Loc) (pfx : GoString) (kv cctx : GoInterfaceOk)
+    (ccs : context.ContextDesc (IProp GF)) :
+    clientKVAddr client ↦□ GoInterface.ok kv ∗ isEtcdTxnKV kv pfx ∗ isEtcdReadTxnKV kv pfx ∗
+      structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" client ↦□ GoInterface.ok cctx ∗
+      context.isContext cctx ccs ∗ metadata.outgoingCtxOkC cctx ⊢
+    isEtcdSTMClient EtcdView.blind client pfx := by
+  iintro ⟨#Hkv, #Htxn, #Hrtxn, #Hcf, #Hcc, #HccC⟩
+  ihave #Htxn' := isEtcdTxnKVU_of_txnKV kv pfx $$ Htxn
+  unfold isEtcdSTMClient
+  iexists kv, cctx, ccs
+  iframe #
+
+/-- Their update: none. -/
+theorem stmUpdate_blind (pfx : GoString) (lvl lo : w64) (Q : STMSt → Prop) :
+    ⊢ stmUpdate (GF := GF) EtcdView.blind pfx lvl lo Q iprop(True) (fun _ _ _ _ => iprop(True)) := by
+  unfold stmUpdate
+  imodintro
+  iintro %st -
+  iapply etcdUpdate_blind
 
 /-- A read added to the read set. -/
 theorem readsAt_insert (pfx k : GoString) (rsMap : GMap GoString Loc)
