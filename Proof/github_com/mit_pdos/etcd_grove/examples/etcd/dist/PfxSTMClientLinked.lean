@@ -192,9 +192,10 @@ variable [api_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- **A client `New` returned for endpoints of the cluster runs STMs on an owned prefix** (see the file header; the
 callers' updates run at `(kvPfxView γ Γ.kv.lm).mask`, `kvPfxView_mask`). -/
 theorem isEtcdSTMClient_of_new [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [π : NetProtoGS]
-    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
-    (cl : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (hauth : Γ.auth = false) (γr : ServerRaftNames)
-    (p : GoString) (γ γh : GName) (σ₀ : KVState) (h0 : KVFresh σ₀) (hlog0 : 1 < Γ.kv.log0.length) :
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (γr : ServerRaftNames)
+    (p : GoString) (γ γh : GName) (σ₀ : KVState) (hauth : Γ.auth = false) (h0 : KVFresh σ₀)
+    (hlog0 : 1 < Γ.kv.log0.length)
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isNewClient cl eps V ∗ clientNoProxy cl ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ∗ kvInv γr Γ.kv ∗
       kvPfxH (Gg := hG.goose_globalGS) Γ.kv p γ (fun _ => True) γh σ₀ ⊢
