@@ -50,7 +50,8 @@ public import Proof.errors.IsPathErrnoNotExist
 public import Proof.errors.IsPathErrnoTerm
 public import Proof.fmt.ErrorfErrs
 public import Proof.fmt.ErrorfErrsNot
-public import Proof.fmt.ErrorfErrsTerm
+public import Proof.fmt.ErrorfPlain
+public import Proof.fmt.ErrorfPlainRd
 public import Proof.fmt.ErrorfStrs
 public import Proof.fmt.ErrorfWraps
 public import Proof.fmt.SprintfBroken
@@ -616,9 +617,10 @@ theorem zap.Logger.wp_Warn :
     _root_.Perennial.EtcdGrove.walfs.zapcore.CheckedEntry.wp_Write
 
 omit W in
-theorem os.wp_OpenFileCreateTruncSncN :
-    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateTruncSncN
+theorem os.wp_OpenFileCreateTruncSncNErr
+    (E : GoInterface → IProp GF) [OsErr E] :
+    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateTruncSncNErr (GF := GF) (hG := hG) E :=
+  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateTruncSncNErr E
 
 omit W in
 theorem os.File.wp_Close :
@@ -629,8 +631,8 @@ omit W in
 theorem os.wp_WriteFileEmptySncN :
     _root_.Perennial.EtcdGrove.os.WriteFile.specEmptySncN (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.WriteFile.wp_proofEmptySncN
-    _root_.Perennial.EtcdGrove.walfs.os.wp_OpenFileCreateTruncSncN
-    _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
+    (_root_.Perennial.EtcdGrove.walfs.os.wp_OpenFileCreateTruncSncNErr (fmtErrorOk (GF := GF) (hG
+    := hG))) _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
 
 omit W in
 theorem os.wp_WriteFileTruncS :
@@ -824,12 +826,6 @@ theorem os.wp_MkdirAllSErr
   _root_.Perennial.EtcdGrove.os.MkdirAll.wp_proofSErr E
 
 omit W in
-theorem os.wp_OpenFileCreateTruncSncNErr
-    (E : GoInterface → IProp GF) [OsErr E] :
-    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateTruncSncNErr (GF := GF) (hG := hG) E :=
-  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateTruncSncNErr E
-
-omit W in
 theorem os.File.wp_CloseErr
     (E : GoInterface → IProp GF) [OsErr E] :
     _root_.Perennial.EtcdGrove.os.File.Close.specErr (GF := GF) (hG := hG) E :=
@@ -919,9 +915,15 @@ theorem fmt.wp_ErrorfErrsNot :
   _root_.Perennial.EtcdGrove.fmt.ErrorfErrsNot.wp_proof
 
 omit W in
-theorem fmt.wp_ErrorfErrsTerm :
-    _root_.Perennial.EtcdGrove.fmt.ErrorfErrsTerm.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.fmt.ErrorfErrsTerm.wp_proof
+theorem fmt.wp_ErrorfPlain :
+    _root_.Perennial.EtcdGrove.fmt.ErrorfPlain.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.fmt.ErrorfPlain.wp_proof
+
+omit W in
+theorem fmt.wp_ErrorfPlainRd :
+    _root_.Perennial.EtcdGrove.fmt.ErrorfPlainRd.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.fmt.ErrorfPlainRd.wp_proof
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfPlain
 
 omit W in
 theorem fmt.wp_ErrorfWraps :
@@ -1033,7 +1035,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_LockFile :
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
     _root_.Perennial.EtcdGrove.walfs.syscall.wp_Flock
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
 
 omit W in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_NewFileBufReader :
@@ -1141,7 +1143,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile :
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close
     _root_.Perennial.EtcdGrove.walfs.syscall.wp_Flock
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsErrno
 
 omit W in
@@ -1554,9 +1556,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_checkWALNames :
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
 omit W in
-theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNames :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
+theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesRd :
+    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proofRd
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirRd
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_checkWALNames
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
@@ -1582,16 +1584,17 @@ omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_selectWALFiles :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNames
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesRd
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_searchIndex
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_isValidSeq
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfPlainRd
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
 
 omit W in
-theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsent :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specAbsent (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proofAbsent
+theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsentRd :
+    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specAbsentRd (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proofAbsentRd
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirAbsentRd
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
 
@@ -1599,8 +1602,8 @@ omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_selectWALFilesAbsent :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.specAbsent (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proofAbsent
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsent
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsentRd
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
 
 omit W in
 theorem os.File.wp_CloseLe :
@@ -1623,7 +1626,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFiles :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_NewFileReader
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_closeAll
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
     _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoTerm
 
@@ -1998,7 +2000,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_dropStart :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.dropStart.wp_proof
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsTerm
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_sync [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (P : WalPbIn GF) (Mr : WalMarshal) :
@@ -2441,6 +2443,21 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flush :
     _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.ioutil.PageWriter.wp_FlushNE
 
+omit W in
+theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNames :
+    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirRd
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_checkWALNames
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
+
+omit W in
+theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsent :
+    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specAbsent (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proofAbsent
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirAbsentRd
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
+
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openLast
     (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openLast.spec (W := W) Mr :=
@@ -2456,33 +2473,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openLastHeld :
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNames
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_LockFile
-
-omit W in
-theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFilesRd :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.specRd (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proofRd
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_NewFileReader
-    _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_closeAll
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
-    _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoTerm
-
-omit W in
-theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesAbsentRd :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specAbsentRd (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proofAbsentRd
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirAbsentRd
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
-
-omit W in
-theorem go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesRd :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specRd (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proofRd
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDirRd
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_checkWALNames
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
 
 omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_syncDirNE :
@@ -2564,6 +2554,11 @@ omit W in
 theorem os.wp_OpenFileCreateSnc :
     _root_.Perennial.EtcdGrove.os.OpenFile.specCreateSnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateSnc
+
+omit W in
+theorem os.wp_OpenFileCreateTruncSncN :
+    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateTruncSncN
 
 omit W in
 theorem os.wp_RemoveAllAbsentS :
@@ -2764,7 +2759,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_openAtIndex [HasExt reflectExt]
     _root_.Perennial.EtcdGrove.walfs.filepath.wp_Base
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_parseWALName
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_newFilePipeline
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_Stat
     _root_.Perennial.EtcdGrove.walfs.os.fileStat.wp_Size
     _root_.Perennial.EtcdGrove.walfs.os.fileStat.wp_Name
@@ -2776,7 +2771,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_Open [ExtSemantics clockExt] [C
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_openAtIndex Mr
     h_WalDecEnvSupply)
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Close
-    WalFs.walPbNone Mr) _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrs
+    WalFs.walPbNone Mr) _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_OpenForRead [HasExt reflectExt]
     (Mr : WalMarshal) (h_WalDecEnvSupply : WalDecEnvSupply (GF := GF)) :
@@ -2838,7 +2833,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReadAll
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.pbutil.wp_MustUnmarshalMessageWalSnap
     U) h_WalPbIn_UnmarshalEntLaw h_WalPbIn_GetIndexLaw h_WalPbIn_GetTermLaw h_WalPbIn_CloneStLaw
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
-    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfErrsTerm
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfWraps
+    _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfPlainRd
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ZeroToEndWalTail
     Mr)
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FdatasyncWalPend
@@ -3036,7 +3032,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_validSnapshotEntriesPinned
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoEof
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoTerm
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesRd
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFilesRd
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFiles
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_NewDecoder
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_Decode
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_LastCRC
@@ -3060,7 +3056,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.wp_validSnapshotEntriesPinnedRd
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoEof
     _root_.Perennial.EtcdGrove.walfs.errors.wp_IsPathErrnoTerm
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_readWALNamesRd
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFilesRd
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_openWALFiles
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_NewDecoder
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_Decode
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.decoder.wp_LastCRC

@@ -50,7 +50,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTail (Mr : WalMa
             out' ++ pend' = out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩) ∧
             o0 + out'.length ≤ sz' ∧ sz' ≤ 0xffffffff000⌝ ∗
             walTailW (W := W) f fd name dir γ i H md cuts o0 sz' out' TailMetaW) ∨
-         ⌜err ≠ GoInterface.nil⌝) }}
+         ⌜err ≠ GoInterface.nil⌝ ∗ errReadable err) }}
 
 end spec
 

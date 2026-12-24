@@ -343,6 +343,9 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunST
 # (#102 item 13, 2026-12-24) the stm workload's `receiptBound GF ≤ 2 ^ 56`: the accounts' puts are counted by receipts, one per
 # put (`stmLedger`), so their sum stays in an int64. The orchestrator's (`orchMachinePure`), discharged at its boot, as `RunWatch`'s above.
 spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(RunSTM|stmTransfer|stmAudit)\.lean$
+# (#102 item 15, 2026-12-24) the kube workload, `RunKube`: `threadBound GF ≤ 2 ^ 30` is `kubernetes.New`'s (`clientv3.New`'s),
+# passed on, and discharged by the client machine's boot, as the helpers above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunKube\.lean$ decl=^RunKube\.spec$
 # (K12a-7 S5, 2026-11-29; allowed K12a-8) k8s-dist's client-machine helpers in `examples/etcd/dist/client`:
 # `ConnectRetry` (`newClient` until one succeeds) and `AwaitCluster` (`newClient`, then the reads of `dist/ready`).
 # Their `threadBound GF ≤ 2 ^ 30` is only `newClient`'s (`NewClients`' premise), passed on: the client machine's,

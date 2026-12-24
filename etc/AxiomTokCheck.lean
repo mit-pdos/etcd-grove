@@ -75,6 +75,12 @@ its arguments), and so is any application in consumed position of a variable the
 count (an `∃`-picked `Spec`, an axiom-picked family): it consumes the atoms among its arguments
 (`consArgs`; rule 3: the user's `Φ` in `Spec md m Φ Ψe`).
 
+**Conditions.** An `if` is one scenario per branch, tagged with its condition; the same condition
+elsewhere takes the same branch. When the condition is literally `true = true` or `false = true`
+(`boolLitCond?`) only the scenarios of the branch it takes are kept: the other's cannot happen. (The
+other branch is still walked, so what the walk records outside the scenarios, such as rule 7's `∃`
+binders and the truncations, is reported as before.)
+
 **Scenario sets.** Past `PRUNEAT` scenarios, the ones another scenario dominates (produces no less,
 consumes no more, the opaque and callback-return counts equal, under fewer conditions) are dropped
 (`Res.prune`): every step of the walk and every rule is monotone in that order, so the verdict does
@@ -449,6 +455,19 @@ def ppS (e : Expr) : MetaM String := do
 
 def ppKey (e : Expr) : MetaM String := do
   return toString (← withOptions (fun o => o.setBool `pp.fieldNotation true) (ppExpr e))
+
+/-- The value of an `if`'s condition that is, as written, the literal `true = true` or `false = true`
+(`if b then … else …` at a literal `b`). Syntactic: nothing is unfolded or evaluated, so a condition
+that only computes to a literal is `none`. -/
+def boolLitCond? (e : Expr) : Option Bool :=
+  let isLit (e : Expr) (n : Name) := e.consumeMData.isConstOf n
+  match e.consumeMData.eq? with
+  | some (_, l, r) =>
+    if !isLit r ``Bool.true then none
+    else if isLit l ``Bool.true then some true
+    else if isLit l ``Bool.false then some false
+    else none
+  | none => none
 
 /-- Whether a type carries `IProp`: a function into `IProp`, or a structure with such a field, or a
 container of such (depth-limited). -/
@@ -908,6 +927,11 @@ partial def walkI (cfg : Cfg) (e : Expr) (pol : Pol) (d : Nat) : W Res := do
           openBody args[3]! fun n ty b => bindVar n ty (fun _ _ => pure .ax) pol fun x => walkI cfg (b x) pol d
         let f ← if c == ``ite then walkI cfg args[4]! pol d else
           openBody args[4]! fun n ty b => bindVar n ty (fun _ _ => pure .ax) pol fun x => walkI cfg (b x) pol d
+        -- a literal condition takes one branch: the other's scenarios cannot happen
+        match boolLitCond? args[1]! with
+        | some true => return t
+        | some false => return f
+        | none => pure ()
         return (t.withCond cond true).union (f.withCond cond false)
     if c == ``cond && args.size == 4 then
       let k ← ppKey args[1]!

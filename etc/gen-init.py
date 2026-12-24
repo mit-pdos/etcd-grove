@@ -6839,6 +6839,15 @@ SPECIAL['go_uber_org.zap.zapgrpc'] = dict(
 literal of four levels).""",
     alloc_types=_ALLOC_ANY,
     before={'_grpcToZapLevel': map_lit_steps('Hgz', 'w64', 'w8', 'go.int', '_root_.Perennial.go_uber_org.zap.zapcore.Level.ty', 4)})
+SPECIAL['github_com.spf13.cobra'] = dict(
+    doc=_START_DOC + """: constants, an empty map and a
+mutex. `templateFuncs` and `configEnvVarPrefixSubstRegexp` are goose `[[skip]]`s.""",
+    alloc_types=_ALLOC_ANY,
+    before={'EnablePrefixMatching': ['unfold defaultPrefixMatching defaultCommandSorting defaultCaseInsensitive '
+                                     'defaultTraverseRunHooks', 'try wp_auto'],
+            'flagCompletionFunctions': map_lit_steps('Hfc', 'Loc', 'GoFunc',
+                '(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.Flag.ty)',
+                '_root_.Perennial.github_com.spf13.cobra.CompletionFunc.ty', 0)})
 _EMB_ERRF = {
     'ErrConflictBootstrapFlags': 'multiple discovery or bootstrap flags are set. Choose one of "initial-cluster", '
                                  '"discovery-endpoints" or "discovery-srv"',
@@ -10180,7 +10189,7 @@ ROOTS += [*_GWS, _OTLPC, 'google_golang_org.genproto.googleapis.api.httpbody',
           'github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule',
           *(f'google_golang_org.protobuf.types.known.{x}' for x in ('emptypb', 'fieldmaskpb', 'wrapperspb'))]
 # (real start-up, 2026-12-24) the smaller packages `embed` and `etcdmain` import
-ROOTS += ['github_com.coreos.go_systemd.v22.daemon', 'github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors',
+ROOTS += ['github_com.spf13.cobra', 'github_com.coreos.go_systemd.v22.daemon', 'github_com.grpc_ecosystem.go_grpc_middleware.v2.interceptors',
           'github_com.tmc.grpc_websocket_proxy.wsproxy', 'go_etcd_io.etcd.client.pkg.v3.srv',
           'go_etcd_io.etcd.client.pkg.v3.tlsutil', 'go_etcd_io.etcd.pkg.v3.debugutil', 'go_etcd_io.etcd.pkg.v3.flags',
           'go_etcd_io.etcd.pkg.v3.osutil', 'go_etcd_io.etcd.server.v3.etcdserver.api.v3client',

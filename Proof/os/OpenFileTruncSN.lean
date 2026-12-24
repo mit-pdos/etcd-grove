@@ -5,6 +5,7 @@ The proof of `Spec/os/OpenFileTruncSN.lean`: `Proof/os/OpenFileTruncS.lean`'s pr
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.errors.OsErr
 public import Proof.os.OpenFileTruncLemmas
 public import Spec.os.OpenFileTruncSN
@@ -279,7 +280,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncNErr (E : GoInterface → IProp GF) [O
       iapply (errOrNil_of E _) $$ Hok
 
 theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG) :=
-  os.OpenFile.wp_proofCreateTruncSncNErr (fmtErrorOk (GF := GF) (hG := hG))
+  os.OpenFile.wp_proofCreateTruncSncNErr (errReadable (GF := GF) (hG := hG))
 
 end proof
 

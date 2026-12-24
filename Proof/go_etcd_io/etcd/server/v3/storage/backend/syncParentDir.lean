@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.PkgInit
 public import Proof.path.filepath.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PipeLemmas
 public import Proof.path.filepath.Names
+public import Proof.errors.ErrReadable
 
 @[expose] public section
 
@@ -66,6 +67,9 @@ theorem backend.syncParentDir.wp_proof
   ihave ⟨Hp, %hd⟩ := spd_osPathS_cleanAbs R d dq j $$ Hp
   ihave #Hfupkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil $$ []
   · iPkgInit
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   ihave #Hfppkg : isPkgInit (PROP := IProp GF) pkg_id.path.filepath $$ []
   · iPkgInit
   try wp_auto
@@ -75,12 +79,12 @@ theorem backend.syncParentDir.wp_proof
   try wp_auto
   wp_apply wp_OpenDir d R j dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; iframe #
-  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, #Hfe, -⟩)
+  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, -, #Hek⟩)
   · subst herr
     try wp_auto
     wp_apply wp_Fsync f fd d (DFrac.own 1) R j .idle n $$ [Hf Hfd] as %e ⟨Hf, Hfd, He⟩
     · iframe; iframe #
-    icases He with (⟨%he, #Hfe, #Hek⟩ | ⟨%he, #Hc⟩)
+    icases He with (⟨%he, -, #Hek⟩ | ⟨%he, #Hc⟩)
     · cases e with
       | nil => exact absurd rfl he.1
       | ok i =>
@@ -89,16 +93,16 @@ theorem backend.syncParentDir.wp_proof
         · iframe; iframe #
         iapply HΦ
         isplitr
-        · iapply fmtErrorOkOrNil_of $$ Hfe
+        · iapply errReadableOrNil_osErrKnown; iframe #
         iframe
         ileft; ipureintro; exact he.1
     · subst he
       try wp_auto
-      wp_apply os.File.Close.wp_proofDirS f fd d j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', -⟩
+      wp_apply os.File.Close.wp_proofDirS f fd d j .idle $$ [Hf Hfd] as %e' ⟨-, #Hek'⟩
       · iframe; iframe #
       iapply HΦ
       isplitr
-      · iexact Hfe'
+      · iapply errReadableOrNil_osErrKnown; iframe #
       iframe
       by_cases he' : e' = interface.nil
       · iright; isplitr
@@ -112,7 +116,7 @@ theorem backend.syncParentDir.wp_proof
       try wp_auto
       iapply HΦ
       isplitr
-      · iexact Hfe
+      · iapply errReadableOrNil_osErrKnown; iframe #
       iframe
       ileft; ipureintro; exact herr
 

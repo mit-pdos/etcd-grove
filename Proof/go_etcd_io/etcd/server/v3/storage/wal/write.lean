@@ -61,7 +61,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
   iunfold wal.histSpec at Hhspec
   icases Hhspec with ⟨#Hhspec, -⟩
   wp_apply Hgspec
-  icases Hres with (⟨%ys, ⟨%Herr, %hr1, -⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr, %hp1, %hab⟩, Hbad⟩)
+  icases Hres with (⟨%ys, ⟨%Herr, %hr1, -⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr, %hp1, %hab⟩, #Hrd, Hbad⟩)
   rotate_left
   · -- the length word's write failed
     rcases err with ei | _
@@ -73,7 +73,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
     iframe Hpw Hu Hd
     iright
     iexists a, b
-    iframe Hbad
+    iframe Hrd Hbad
     ipureintro
     exact ⟨fun h => (nomatch h), hp1, hab.trans (List.prefix_append _ _)⟩
   subst Herr
@@ -97,7 +97,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
   iapply HΦ
   iexists pend2
   iframe Hpw Hu Hd
-  icases Hres2 with (⟨%ys2, ⟨%Herr2, %hr2, -⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr2, %hp2, %hab⟩, Hbad⟩)
+  icases Hres2 with (⟨%ys2, ⟨%Herr2, %hr2, -⟩, Hout⟩ | ⟨%a, %b, ⟨%Herr2, %hp2, %hab⟩, #Hrd, Hbad⟩)
   · ileft
     iexists ys ++ ys2
     rw [← List.append_assoc]
@@ -108,7 +108,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
   · iright
     iexists ys ++ a, b
     rw [← List.append_assoc]
-    iframe Hbad
+    iframe Hrd Hbad
     ipureintro
     refine ⟨fun h => Herr2 h, hp2, ?_⟩
     have : ys ++ (a ++ b) <+: (ys ++ pend1) ++ ds := by

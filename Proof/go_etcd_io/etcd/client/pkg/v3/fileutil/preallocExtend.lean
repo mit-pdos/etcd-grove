@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/preallocExtend.lean`.
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtendTrunc
 public import Spec.os.File__Fd
@@ -54,6 +55,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
     wp_auto
     iapply HΦ
     iframe
+    isplitl []
+    · iapply errReadableOrNil_nil
     iexists sz.toNat
     isplitr
     · ipureintro; exact ⟨hle, Nat.le_refl _, fun _ => rfl, fun h => absurd rfl h⟩
@@ -79,6 +82,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
       · ipureintro; omega
       iapply rsDone_preGrown (hsz := Or.inl hw.1) (hle := by omega) (hZ := False.elim) $$ Hd
   icases Hg with ⟨%w0, %hw0, Hg⟩
+  have hneE : errnoErr e = interface.ok ⟨syscall.Errno.ty, #e⟩ := if_neg he
+  icases os.ownFile_errnoOk f fd name _ $$ Hf with ⟨Hf, #Hsys⟩
+  ihave #Hrd : errReadableOrNil (GF := GF) (interface.ok ⟨syscall.Errno.ty, #e⟩) $$ []
+  · rw [← hneE]; iapply errReadableOrNil_of; iapply (errReadable_errnoErr e he); iexact Hsys
   rw [show errnoErr e = interface.ok ⟨syscall.Errno.ty, #e⟩ from if_neg he]
   wp_auto
   ihave #Htree := errno_errTree (GF := GF) e
@@ -88,7 +95,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
   cases b
   · wp_auto
     iapply HΦ
-    iframe Hf Ho Hfd
+    iframe Hf Ho Hfd Hrd
     iexists w0
     isplitr
     · ipureintro; exact ⟨hw0.1, hw0.2, fun h => (by cases h), fun _ => hne⟩
@@ -100,10 +107,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
       icases (preGrown_unfold _ _ _ _).1 $$ Hg with ⟨%m1, %hm1, Hm1, Hz⟩
       obtain ⟨rfl, hmm, hcz1, hg1⟩ := hm1
       wp_apply wp_trunc f fd name dqf dq d m1 o sz hfd hwr (hmm.trans hmaps) ho0 ho1 (by omega)
-          hsz1 hw0.2 $$ [Hf Ho Hfd Hm1] as %err ⟨Hf, Ho, Hfd, %w, %hw, Hg'⟩
+          hsz1 hw0.2 $$ [Hf Ho Hfd Hm1] as %err ⟨Hf, Ho, Hfd, #Hrd2, %w, %hw, Hg'⟩
       · iframe; iexact Hinv
       iapply HΦ
-      iframe Hf Ho Hfd
+      iframe Hf Ho Hfd Hrd2
       iexists w
       isplitr
       · ipureintro; exact ⟨by omega, hw.2.1, hw.2.2, fun _ => hne⟩
@@ -118,10 +125,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
         icases (preGrown_unfold _ _ _ _).1 $$ Hg with ⟨%m1, %hm1, Hm1, Hz⟩
         obtain ⟨rfl, hmm, hcz1, hg1⟩ := hm1
         wp_apply wp_trunc f fd name dqf dq d m1 o sz hfd hwr (hmm.trans hmaps) ho0 ho1 (by omega)
-            hsz1 hw0.2 $$ [Hf Ho Hfd Hm1] as %err ⟨Hf, Ho, Hfd, %w, %hw, Hg'⟩
+            hsz1 hw0.2 $$ [Hf Ho Hfd Hm1] as %err ⟨Hf, Ho, Hfd, #Hrd2, %w, %hw, Hg'⟩
         · iframe; iexact Hinv
         iapply HΦ
-        iframe Hf Ho Hfd
+        iframe Hf Ho Hfd Hrd2
         iexists w
         isplitr
         · ipureintro; exact ⟨by omega, hw.2.1, hw.2.2, fun _ => hne⟩
@@ -131,7 +138,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
       · try rw [decide_eq_false h4]
         wp_auto
         iapply HΦ
-        iframe Hf Ho Hfd
+        iframe Hf Ho Hfd Hrd
         iexists w0
         isplitr
         · ipureintro; exact ⟨hw0.1, hw0.2, fun h => (by cases h), fun _ => hne⟩

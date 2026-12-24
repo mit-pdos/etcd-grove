@@ -6,6 +6,7 @@ Lean-first.
 -/
 module
 
+public import Spec.errors.ErrReadable
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Defs
 
 @[expose] public section
@@ -33,7 +34,8 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed.spec : Prop :=
       os.ownFile (GF := GF) f fd name dqf ∗ osFd (GF := GF) fd dq d }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.preallocFixed)) (Val #f))
       (Val #sz))
-  {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ osFd fd dq d }}
+  {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ osFd fd dq d ∗
+      errReadableOrNil err }}
 
 end spec
 

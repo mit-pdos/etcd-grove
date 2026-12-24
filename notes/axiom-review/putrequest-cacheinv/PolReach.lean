@@ -1,6 +1,9 @@
 import Lean
 open Lean
-/-! Which exported statements and axioms mention a predicate, in which direction, and through what
+/-! **Replaced by `etc/polwalk.py` (`etc/PolWalk.lean`, 2026-12-24)**, which counts an invariant's body at both signs: this walk
+gives it the invariant's sign, so its `-` under an `inv` or a lock is really ±. Kept for the reviews that cite its output.
+
+Which exported statements and axioms mention a predicate, in which direction, and through what
 (`notes/axiom-review/putrequest-cacheinv.md`; run by `polrun.py` beside it). Not part of the development.
 
 From the type of every axiom of this repository and of every theorem of a `Results`, `TopLevelRobustness`,

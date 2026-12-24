@@ -61,7 +61,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofTail
   iapply HΦ
   iexists pend'
   iframe Henc Hro
-  icases Hres with (⟨%ys, %hys, HW⟩ | ⟨%a, %b, %hab, -⟩)
+  icases Hres with (⟨%ys, %hys, HW⟩ | ⟨%a, %b, %hab, #Hrd, -⟩)
   · ileft
     iunfold walTailWS at HW
     icases HW with ⟨HW, %hb⟩
@@ -72,6 +72,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofTail
     have : maxBytes = 0xffffffff000 := rfl
     omega
   · iright
+    iframe Hrd
     ipureintro; exact hab.1
 
 end proof

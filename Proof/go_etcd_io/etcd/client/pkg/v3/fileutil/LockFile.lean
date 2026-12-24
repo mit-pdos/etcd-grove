@@ -5,6 +5,8 @@ fact's lock function.
 -/
 module
 
+public import Proof.errors.ErrReadable
+public import Spec.fmt.ErrorfWraps
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile
 public import Spec.os.File__Fd
 public import Spec.os.File__Close
@@ -38,7 +40,7 @@ theorem fileutil.pkgInit_fact :
 theorem fileutil.ofdLockFile.wp_proof
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (path : GoString) (flag : w64) (perm : w32) (P : IProp GF) (X : Type)
     (A : X → Bool → IProp GF) (C : X → Ino → Prop)
     (hopen : fileutil.OpenTriple P path flag perm A C)
@@ -66,18 +68,24 @@ theorem fileutil.ofdLockFile.wp_proof
     isplitr
     · ipureintro; rfl
     iintro %sl2 ⟨Hsl2, -⟩
-    wp_apply wp_Errorf _ _ [interface.mkOk go.string #path, GoInterface.ok ie] [ie] ?wf $$ [Hsl2] as %err2 #Herr2
+    unfold errReadableOrNil
+    ihave #Hfe := errReadable_fmtErrorOk _ $$ Herr
+    wp_apply wp_Errorf _ _ [interface.mkOk go.string #path, GoInterface.ok ie] [ie] ie ?wf ?ww (by simp) $$ [Hsl2]
+      as %err2 ⟨#Herr2, #Hw2⟩
     case wf => errargs_wf
+    case ww => wraps_err
     · iframe
       iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
-      iapply errOk_of_fmtErrorOkOrNil
-      iexact Herr
+      iapply errOk_of_fmtErrorOk
+      iexact Hfe
     iapply HΦ
     unfold fileutil.lockPostW
     iexists x
     iright
     isplitr
     · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+    isplitr
+    · iapply (errReadable_wrapsTo err2 (GoInterface.ok ie)); iframe Hw2 Herr2 Herr
     iexists false
     iframe HA
     ipureintro; nofun
@@ -114,6 +122,7 @@ theorem fileutil.ofdLockFile.wp_proof
   · have hne : errnoErr e = interface.mkOk syscall.Errno.ty #e := by unfold errnoErr; simp only [he, ↓reduceIte]
     rw [hne]
     wp_auto
+    icases os.ownFile_errnoOk f fd path _ $$ Hf with ⟨Hf, #Hsys⟩
     wp_apply wp_Close f fd path _ $$ [Hinv Hf Hfd Hlt] as %cerr ⟨Hf, -⟩
     · iframe; iexact Hinv
     iapply HΦ
@@ -122,6 +131,8 @@ theorem fileutil.ofdLockFile.wp_proof
     iright
     isplitr
     · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+    isplitr
+    · rw [← hne]; iapply (errReadable_errnoErr e he); iexact Hsys
     iexists true
     iframe HA
     ipureintro; exact fun _ => hW rfl he
@@ -156,6 +167,8 @@ theorem fileutil.flockLockFile.wp_proof
     iright
     isplitr
     · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+    isplitr
+    · unfold errReadableOrNil; iexact Herr
     iexists false
     iframe HA
     ipureintro; nofun
@@ -192,6 +205,7 @@ theorem fileutil.flockLockFile.wp_proof
       unfold errnoErr; simp only [he, ↓reduceIte]
     rw [hne]
     wp_auto
+    icases os.ownFile_errnoOk f fd path _ $$ Hf with ⟨Hf, #Hsys⟩
     wp_apply wp_Close f fd path _ $$ [Hinv Hf Hfd Hlt] as %cerr ⟨Hf, -⟩
     · iframe; iexact Hinv
     iapply HΦ
@@ -200,6 +214,8 @@ theorem fileutil.flockLockFile.wp_proof
     iright
     isplitr
     · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+    isplitr
+    · rw [← hne]; iapply (errReadable_errnoErr e he); iexact Hsys
     iexists true
     iframe HA
     ipureintro
@@ -213,7 +229,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile.wp_proof
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_Flock : syscall.Flock.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
+    (wp_Errorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile.spec (GF := GF) (hG := hG) := by
   intro path flag perm P X A C hopen hwr
   wp_start as ⟨#Hinv, #Hpkg, HP⟩

@@ -5,6 +5,7 @@ errno witnessed (`wp_osOpenCreateSNQ` with `EINTR` or the witness, as `wp_osOpen
 -/
 module
 
+public import Proof.errors.ErrReadable
 public import Proof.os.OpenFileTruncLemmas
 public import Spec.os.OpenFileTruncSNW
 public import GooseLang.Ext.Fs.NoErrSpecsTrunc
@@ -111,7 +112,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncNW : os.OpenFile.specCreateTruncSncNW 
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -126,7 +127,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncNW : os.OpenFile.specCreateTruncSncNW 
           rcases hpe he0 with h4 | hW
           · exact absurd h4 he4
           · exact hW
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (errReadableOrNil_of _) $$ Hok
       · obtain ⟨rfl, hfd0⟩ := he
         try wp_auto
         os_newfile
@@ -186,7 +187,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncNW : os.OpenFile.specCreateTruncSncNW 
         try wp_auto
         wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -202,7 +203,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncNW : os.OpenFile.specCreateTruncSncNW 
           rcases hpe he0 with h4 | hW
           · exact absurd h4 he4
           · exact hW
-        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+        iapply (errReadableOrNil_of _) $$ Hok
   · obtain ⟨x, sx, i⟩ := xs
     have hi : (h.log x (crEnt j b i sx) (<[b := .file i]> h.cur)).cur !! b = some (.file i) := by
       simp only [NamesH.log]; exact GMap.lookup_insert _ _ _
@@ -282,7 +283,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncNW : os.OpenFile.specCreateTruncSncNW 
       try wp_auto
       wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply modelPathError_osErr (errReadable (GF := GF) (hG := hG)) _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -298,7 +299,7 @@ theorem os.OpenFile.wp_proofCreateTruncSncNW : os.OpenFile.specCreateTruncSncNW 
         · exact absurd h0 he0
         · exact absurd h4 he4
         · exact hW
-      iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+      iapply (errReadableOrNil_of _) $$ Hok
 
 end proof
 
