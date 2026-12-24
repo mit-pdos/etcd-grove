@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
 	"models.lab/internal/stuck"
+	"models.lab/jsoncodec"
 )
 
 // No codec is registered in this process. Compare each observable call
@@ -127,10 +129,28 @@ func TestDispatchDecoderUnsupported(t *testing.T) {
 func TestDispatchDecoderPromotedScanner(t *testing.T) {
 	var w *Wrap
 	if modelBuild {
-		m := any(w).(interface {
-			JSONModelScan([]byte, bool) (uint64, uint64)
-		})
-		if o, _ := stuck.Run(func() { m.JSONModelScan(nil, false) }); o != stuck.Panicked {
+		// The generated method names are reserved for the model. Identify
+		// the promoted scanner by its unique signature on *Wrap.
+		type scanner = func(*Wrap, []byte, bool) (uint64, uint64)
+		var scan scanner
+		typ := reflect.TypeFor[*Wrap]()
+		for i := range typ.NumMethod() {
+			if f, ok := typ.Method(i).Func.Interface().(scanner); ok {
+				if scan != nil {
+					t.Fatal("ambiguous promoted scanner")
+				}
+				scan = f
+			}
+		}
+		if scan == nil {
+			t.Fatal("missing promoted scanner")
+		}
+		// Call the same method on both receivers. Only the second can panic.
+		b := []byte("{}")
+		if status, n := scan(&Wrap{}, b, false); status != jsoncodec.Done || n != 2 {
+			t.Fatalf("promoted scanner on non-nil wrapper: got (%d, %d)", status, n)
+		}
+		if o, _ := stuck.Run(func() { scan(w, b, false) }); o != stuck.Panicked {
 			t.Fatalf("unguarded promoted scanner: %v, want panic", o)
 		}
 	}
