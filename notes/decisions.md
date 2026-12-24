@@ -46050,6 +46050,11 @@ one connection. No premise names a type: an optional method is absent, or behave
   reader needs.
 * Closing is persistent (`lisClosable`), apart from the right to serve, so any thread may close a listener that is
   being served (as #102's `Serve` change needs).
+* `lisServe` is sealed, as `netListenerServe` is and for its reason (`Proof/net/ListenerServe.lean`): a server is claimed
+  safe only if no other thread accepts, and whoever sees the body can keep a way to accept. The TCP listener's `Accept`
+  takes an exclusive token. The files that build it (`etc/import-all.txt`): the TCP law and the wrappers' constructors.
+  Both rights start from the same `netListenerOpen` (`netListenerOpen_share`, `netListenerOpen_lisServe`); there is no
+  law from `netListenerServe` to `lisServe` yet.
 * The keep-alive listener needs its inner connections to be `*net.TCPConn`s (`tcpAccepted`), since it asserts the type.
   Every other wrapper takes any `C` of the form `netAccepted`.
 
@@ -46057,7 +46062,9 @@ one connection. No premise names a type: an optional method is absent, or behave
 listeners of `client/pkg/v3/transport` over a listener that does (`etc/gen-link.py --transport`).
 **Open.** `newListener.spec` covers no timeout and no socket option; the peer port's timeout goes through
 `(*net.ListenConfig).Listen`, which the net model does not have. cmux is translated and its initializer proved; its
-functions are not. The two `Serve` axioms are not restated yet.
+functions are not. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needs `bufio`'s `Reader.ReadLine` and
+`http.ParseHTTPVersion` with bodies (`Code/bufio.toml`, `Code/net/http.toml`, with `strings` and `strconv` imported):
+left names only, since translating them changes the meaning of 40 axiom rows (generated `Assumptions` classes).
 
 ## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
 
