@@ -805,7 +805,7 @@ PROJECTS = [
                     "github.com/jonboulle/clockwork=",
                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
                     "internal/godebug=", "net/netip=",
-                    "encoding/hex=", "container/heap=",
+                    "encoding/hex=", "container/heap=", "container/list=",
                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
                     "crypto/tls=",
@@ -863,8 +863,12 @@ PROJECTS = [
             "go.etcd.io/etcd/client/v3/snapshot",
             "go.etcd.io/etcd/etcdutl/v3/snapshot",
             "go.etcd.io/etcd/server/v3/verify",
-            # #102 item 1. KV request conversions in the gRPC proxy.
+            # #102 item 1. KV request conversions and write forwarding in the gRPC proxy.
             "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy/cache",
+            "k8s.io/utils/lru",
+            "k8s.io/utils/internal/third_party/forked/golang/golang-lru",
+            "container/list",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
             # priority queue, RWMutex
             "go.etcd.io/etcd/client/v3/experimental/recipes",
@@ -1204,7 +1208,9 @@ PROJECTS = [
                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
                os.path.join("internal", "godebug"), os.path.join("net", "netip"),
                os.path.join("crypto", "tls"), os.path.join("mime", "multipart"),
-               os.path.join("container", "heap"),
+               os.path.join("container", "heap"), os.path.join("container", "list"),
+               os.path.join("k8s_io", "utils", "lru"),
+               os.path.join("k8s_io", "utils", "internal", "third_party", "forked", "golang", "golang_lru"),
                os.path.join("github_com", "dustin"), os.path.join("github_com", "jonboulle"),
                os.path.join("golang_org", "x", "time"),
                os.path.join("golang_org", "x", "crypto"),

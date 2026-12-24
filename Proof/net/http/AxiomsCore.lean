@@ -482,7 +482,7 @@ def respReadAny_of_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
 
 def ReadAll_any_specP (Q : HttpPreds GF) : Prop :=
   ∀ (rd : GoInterface),
-    ⊢ {{ respReadAnyP Q rd }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReadAnyP Q rd }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErrP Q err }}

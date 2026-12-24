@@ -59,8 +59,8 @@ theorem v3Manager.Restore.wp_proof
           ⌜go.typeSetContains h.ty _root_.Perennial.syscall.Conn.ty = false ∧
             go.typeSetContains h.ty _root_.Perennial.io.ReaderFrom.ty = false⌝ ∗
           hashState h [] ∗ hashWrite h hashState ∗ hashSum h hashState digest }})
-    (size id : w64) (v : GoString) (hsize : sint.Z size ≤ 0xFFFFFFFFFFFF)
-    (hmem : bktEnts (bktOf D mvcc.membersBI.name) = [(types.idStr id, v)])
+    (size : w64) (old : Option w64) (hsize : sint.Z size ≤ 0xFFFFFFFFFFFF)
+    (hmem : sourceMembers D old)
     (hrem : bktEnts (bktOf D mvcc.membersRemovedBI.name) = [])
     (name url token : GoString) (peers : GoSlice)
     (hcomma : W8 44 ∉ name) (heq : W8 61 ∉ name) (hurl : types.plainPeerURL url)
@@ -91,7 +91,7 @@ theorem v3Manager.Restore.wp_proof
   {{ (err : GoInterface), RET #err;
      ⌜err ≠ GoInterface.nil⌝ ∨ (∃ jp : Ino,
        restoreDone s lg (child (child root go!"member") go!"snap") (child (child root go!"member") go!"wal")
-         (child root go!"member") go!"wal" size R jp D id
+         (child root go!"member") go!"wal" size R jp D old
          (membership.clusterIdOf [(singleMember name url token).id]) (singleMember name url token)) }} := by
   wp_start as ⟨Hs, Hpeers, %hoff, Htok, #Hlg, #Hi, #Hsi, #Ha, HT, Hd, Hc, Hn, Hm, Hb, Hr, Hrn⟩
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
@@ -196,7 +196,7 @@ theorem v3Manager.Restore.wp_proof
     simp only [NamesH.restrict, hempty]; rfl
   wp_apply (v3Manager.saveDB.wp_withDirectory s lg d b (child root go!"member") go!"snap"
     R j i qd 1 ht m file hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew
-    size id v hsize hmem hrem _ _ (createSameRoot lg R jr d root qr _ hsnap hfresh hne htouch hk))
+    size old hsize hmem hrem _ _ (createSameRoot lg R jr d root qr _ hsnap hfresh hne htouch hk))
     $$ [lgM srcDbPathM snapDirM skipHashCheckM initialMmapSizeM Htok HT Hd Hc Hn Hm Hb Hr Hrm]
     as %dbErr Hres
   · iunfold newMemberDir
@@ -220,7 +220,7 @@ theorem v3Manager.Restore.wp_proof
   let sd := child (child root go!"member") go!"snap"
   let parent := child root go!"member"
   wp_apply (v3Manager.saveWALAndSnap.wp_proof ms mm (by simp [mm, singleMember, membership.memberOfURLs])
-    cid (W64 0) s lg c sd (D.insert mvcc.membersBI.name ∅) size GoInterface.nil hclean hsnap hsize
+    cid (W64 0) s lg c sd (trimmedData D old) size GoInterface.nil hclean hsnap hsize
     R parent go!"wal" jp a hw (by decide) hwfree.1 hne hparent hwd hwt hx hwfree.2
     hshort htmp htt hts hpf hctxlen)
     $$ [Hlog Hsnap Hsize walDirM nameM clM Hbe Hmu Hmem Htok Hfile Hp Hpc Hw Hx]
@@ -245,7 +245,7 @@ theorem v3Manager.Restore.wp_proof
   icases split.1 $$ Hperm with ⟨Hperm, Hread⟩
   ihave Hdb := loanFile_fileHolds R parent _ _ (1 : Qp).half hne $$ [$Hdb $Hperm]
   wp_apply (v3Manager.updateCIndex.wp_proof s lg sd
-      (Restore.membership (D.insert mvcc.membersBI.name ∅) [] [] [mm]) size (W64 1) (W64 1)
+      (Restore.membership (trimmedData D old) [] [] [mm]) size (W64 1) (W64 1)
       hclean hsnap hsize (by decide) (by decide)) $$ [Hlog Hsnap Hsize Htok Hdb]
     as ⟨Hlog, Hsnap, Hsize, Htok, Hdb⟩
   · iframe; iframe #
@@ -276,17 +276,17 @@ theorem v3Manager.Restore.wp_proof
   iright
   iexists jp
   iunfold restoreDone
-  have hout : indexed (Restore.membership (D.insert go!"members" ∅) [] [] [mm]) (W64 1) (W64 1) =
-      restoredData D id mm := by
-    change indexed (Restore.membership (D.insert mvcc.membersBI.name ∅) [] [] [mm])
+  have hout : indexed (Restore.membership (trimmedData D old) [] [] [mm]) (W64 1) (W64 1) =
+      restoredData D old mm := by
+    change indexed (Restore.membership (trimmedData D old) [] [] [mm])
       (W64 ([mm].length : Int)) (W64 1) = _
-    rw [indexed_membership _ _ _ _ (by simp), trimRewritten D id v hmem [mm]]
+    rw [indexed_membership _ _ _ _ (by simp), trimSource_rewritten D old hmem [mm]]
     rfl
   isimp only [hout] at Hdb
   iframe Hlog Hsnap Hsize Hwal Htok Hdb Hread
   isplit
   · ipureintro
-    exact ⟨Restore.history_eq _ _ _ _, Restore.index D [types.idStr id] [] [mm] (by simp) (by simp)⟩
+    exact ⟨Restore.history_eq _ _ _ _, Restore.index D (old.toList.map types.idStr) [] [mm] (by simp) (by simp)⟩
   iexists a
   iexact Hnamed
 

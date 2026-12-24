@@ -31,7 +31,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `maintenance.Status` on a member's client, at the two Status registrations, for any service
 at the members' endpoints that answers Status with `etcdStatusSpecV`. -/
-theorem v3.maintenance.wp_Status [HasExt reflectExt] (Member : GoString → IProp GF)
+theorem v3.maintenance.wp_Status [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Member : GoString → IProp GF)
     [∀ ep, Persistent (Member ep)] (P : GoString → StatusRespC → IProp GF)
     (svc : ∀ ep, Member ep ⊢ isGrpcRpcsMd (Req := pbStatusRequest) (Rep := pbStatusResponse)
       [ep] go!"/etcdserverpb.Maintenance/Status" (maintSpecMd (etcdStatusSpecV (P ep)))) :

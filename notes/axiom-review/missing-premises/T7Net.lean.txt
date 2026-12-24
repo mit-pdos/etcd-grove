@@ -1,0 +1,41 @@
+module
+public import Net.Proof.net.http.Serve
+public import Net.Proof.net.http.ServeMux__ServeHTTP
+public import Net.Proof.net.http.ReadResponse
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.Server
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.session
+
+/-! F4, Net's three: the instances on the axiom, its spec unchanged. -/
+@[expose] public section
+noncomputable section
+namespace Perennial
+open Iris Iris.BI Net
+namespace net.http
+section a
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
+
+def axprem.Serve [π : NetProtoGS] [hπ : HttpProtoGS] : Prop :=
+  ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt], Serve.spec (GF := GF) (hG := hG)
+theorem axprem.Serve_less [π : NetProtoGS] [hπ : HttpProtoGS] (h : Serve.spec (GF := GF) (hG := hG)) :
+    axprem.Serve (GF := GF) (hG := hG) := by intro _ _ _ _; exact h
+def axprem.ServeHTTP : Prop :=
+  ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt], ServeMux.ServeHTTP.spec (GF := GF) (hG := hG)
+theorem axprem.ServeHTTP_less (h : ServeMux.ServeHTTP.spec (GF := GF) (hG := hG)) :
+    axprem.ServeHTTP (GF := GF) (hG := hG) := by intro _ _ _ _; exact h
+end a
+section b
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
+def axprem.ReadResponse : Prop :=
+  ∀ [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt], ReadResponse.spec_resp (GF := GF) (hG := hG)
+theorem axprem.ReadResponse_less (h : ReadResponse.spec_resp (GF := GF) (hG := hG)) :
+    axprem.ReadResponse (GF := GF) (hG := hG) := by intro _ _ _ _; exact h
+end b
+end net.http
+end Perennial
+#print axioms Perennial.net.http.axprem.Serve_less
+#print axioms Perennial.net.http.axprem.ServeHTTP_less
+#print axioms Perennial.net.http.axprem.ReadResponse_less

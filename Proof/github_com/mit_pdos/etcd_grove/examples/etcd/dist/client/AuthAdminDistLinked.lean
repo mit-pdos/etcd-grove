@@ -44,37 +44,37 @@ variable [esrv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem wp_Auth_UserAdd_distO [HasExt reflectExt] : etcd_dist.authd.Auth_UserAdd_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_UserAdd_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_UserAdd_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserAdd_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_UserAdd
 
-theorem wp_Auth_UserGrantRole_distO [HasExt reflectExt] : etcd_dist.authd.Auth_UserGrantRole_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_UserGrantRole_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_UserGrantRole_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserGrantRole_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_UserGrantRole
 
-theorem wp_Auth_RoleAdd_distO [HasExt reflectExt] : etcd_dist.authd.Auth_RoleAdd_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_RoleAdd_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_RoleAdd_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_RoleAdd_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_RoleAdd
 
-theorem wp_Auth_RoleGrantPermission_distO [HasExt reflectExt] : etcd_dist.authd.Auth_RoleGrantPermission_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_RoleGrantPermission_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_RoleGrantPermission_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_RoleGrantPermission
 
-theorem wp_Auth_AuthEnable_distO [HasExt reflectExt] : etcd_dist.authd.Auth_AuthEnable_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_AuthEnable_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_AuthEnable_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_AuthEnable_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_AuthEnable
 
-theorem wp_Auth_AuthDisable_distO [HasExt reflectExt] : etcd_dist.authd.Auth_AuthDisable_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_AuthDisable_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_AuthDisable_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_AuthDisable_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_AuthDisable
 
-theorem wp_Auth_UserDelete_distO [HasExt reflectExt] : etcd_dist.authd.Auth_UserDelete_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_UserDelete_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_UserDelete_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserDelete_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_UserDelete
 
-theorem wp_Auth_UserRevokeRole_distO [HasExt reflectExt] : etcd_dist.authd.Auth_UserRevokeRole_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_UserRevokeRole_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_UserRevokeRole_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserRevokeRole_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_UserRevokeRole
 
-theorem wp_Auth_RoleRevokePermission_distO [HasExt reflectExt] : etcd_dist.authd.Auth_RoleRevokePermission_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_RoleRevokePermission_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_RoleRevokePermission_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_RoleRevokePermission_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_RoleRevokePermission
 
-theorem wp_Auth_RoleDelete_distO [HasExt reflectExt] : etcd_dist.authd.Auth_RoleDelete_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_RoleDelete_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_RoleDelete_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_RoleDelete_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_RoleDelete
 
-theorem wp_Auth_UserChangePassword_distO [HasExt reflectExt] : etcd_dist.authd.Auth_UserChangePassword_dist.specO (GF := GF) (hG := hG) :=
+theorem wp_Auth_UserChangePassword_distO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_dist.authd.Auth_UserChangePassword_dist.specO (GF := GF) (hG := hG) :=
   etcd_dist.authd.Auth_UserChangePassword_dist.wp_proofO Perennial.EtcdGrove.client.v3.authClient.wp_UserChangePassword
 
 end links

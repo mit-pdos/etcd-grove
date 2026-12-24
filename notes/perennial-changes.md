@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `fmt`'s model does not format maps (2026-12-23, the audit of axioms about translated bodies, F12)
+
+- **Gap.** `Errorf` runs the model printer (`printmodel.go`), whose `visitKind` calls `notModelled()` for an argument whose kind is neither a
+  string nor an integer. A map is one, so `Errorf` of a map under `%v` is stuck in the model, where Go prints it. The translated `printValue`
+  does not help: on a map it goes through `internal/fmtsort.Sort`, which is stuck too.
+- **Needed by.** `cache.wp_Errorf_setArgs` (`Proof/k8s_io/client_go/tools/cache/ErrorfSet.lean`, for `storeIndex.addIndexers`) and
+  `appslisters.wp_Errorf_labelArgs` (`Proof/k8s_io/client_go/listers/apps/v1/ErrorfLabels.lean`, for `GetPodDaemonSets` and
+  `GetHistoryDaemonSets`). Both axioms promise a return where the model has none, and wait for this. No closed theorem rests on them.
+- **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
+- **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
+  without a spec.
+- **Proposed change.** Model map formatting in Perennial's `fmt` (the printer's map case, with the keys in `fmtsort`'s order) and give `Errorf`
+  a spec that takes the map's ownership; the two axioms are then proved from it. Status: not proposed yet.
+
 ### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
 
 - **Gap.** Since Perennial `b2c4e69a6` (`sync.Mutex` verified, ghost-name-indexed `isMutex γ m R`/`ownMutex γ m`),
@@ -5800,7 +5814,9 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `append_ = true`, and `small`) and `AppendBool` (two `append`s): small. `AppendFloat` is `genericFtoa`
   (Ryu, `%e`/`%f`/`%g` formatting, the decimal fallback): large; a spec "appends some bytes" over a model of
   it, or its translation, reviewed on its own.
-- **Status.** Open.
+- **Status.** Resolved. `Event.Bool` uses Perennial's `AppendBool` spec; since the pin `1d74e75ce` (2026-12-23,
+  Perennial #767), `Event.Int` and `Event.Uint32` use its `AppendInt`/`AppendUint` specs (base 10; the local copies
+  are gone). Perennial has an `AppendFloat` spec too (`Perennial/Spec/strconv/AppendFloat.lean`).
 
 ## `io.isInit` hides `io.Discard`'s value (2026-11-26, dsv-retire-3, #49 step 3)
 

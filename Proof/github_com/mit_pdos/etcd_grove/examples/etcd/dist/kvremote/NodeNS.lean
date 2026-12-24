@@ -83,6 +83,147 @@ theorem slotUpd_linNs (R : RBase GF GSt InM (VIn G) VOut) (x : VIn G) (Ψ : VOut
   · iintro H; iexact H
   · iintro #H; iexact H
 
+/-- An operation at the namespaced view, shared by the direct and proxied clients.
+The view already includes the ordering check at the cluster's revision counter. -/
+theorem wp_callSlotNs (wp_Call : Call_ns.spec (GF := GF) (hG := hG))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
+    (cl : Loc) (γk : KVNames) (γr : GName) (y : Input) (x : VIn G) (Ψ : VOut → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      inOwn y x.1 ∗ kvCliNs cl γk (revSeen (GF := GF) γr) ∗ sortNamesOk ∗
+      slotUpd (Gg := hG.goose_globalGS) (kvR G (sysNs γk γr) kvEop) x Ψ }}
+      (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Call)) (Val #cl))
+        (Val #(boxIn y)))
+    {{ (v : GoInterface), RET #v; levelTok 0 ∗
+      ((∃ o, (kvR G (sysNs γk γr) kvEop).ovAt v o ∗ Ψ o) ∨
+        ⌜v = (kvR (GF := GF) G (sysNs γk γr) kvEop).unk x⌝) }} := by
+  iintro %Φr ⟨#Ptl, #Pcli, Hlt, #Hy, #Hkc, #Hsn, Hupd⟩ HΦr
+  have hg : GenIn x.1 := x.2.1
+  by_cases hs : staticRef x.1
+  · ------------------------------------------------------------------------------------------
+    -- a transaction the handler's check refuses: `call` given `Q` false
+    obtain ⟨-, -, -, -, hser, -⟩ := genIn_txn x.1 hg hs.1
+    ihave Hau := callUpdNs_ref (GF := GF) γk (revSeen (GF := GF) γr) x.1 (fun _ => iprop(False)) hg hs
+    iapply wp_fupd
+    wp_apply (wp_Call cl γk (revSeen (GF := GF) γr) y x.1 (fun _ => iprop(False)) hAs hg) $$ [Hlt Hau]
+      as %v ⟨Hlt, Hv⟩
+    · iframe #
+      iframe
+    icases Hv with ⟨%y', %Hv, Hv⟩
+    subst Hv
+    icases Hv with (%Hv | ⟨%ym, #Hym, Hv⟩)
+    · subst Hv
+      imodintro
+      iapply HΦr
+      iframe Hlt
+      iright; ipureintro; rfl
+    icases Hv with (%Hst | ⟨%σ, HQ, -⟩)
+    rotate_left
+    · iexfalso
+      iapply callResNs_false x.1 σ hs hser
+      iexact HQ
+    obtain ⟨-, hsh, hall⟩ := Hst
+    ihave HL := slotUpd_linNs _ x Ψ $$ Hupd
+    ihave HL := lin_stayNs γk γr x Ψ (fun st => (hall st).1) $$ HL
+    ihave HL := fupd_mask_mono (E1 := ⊤ \ (kvR (GF := GF) G (sysNs γk γr) kvEop).Eop)
+      CoPset.subseteq_top $$ HL
+    imod HL with ⟨%st, #HA, %hgs⟩
+    imod (node_answerNs γk γr x Ψ st y' ym hgs (hall st).2 hsh) $$ HA Hym with HR
+    imodintro
+    iapply HΦr
+    iframe Hlt
+    ileft; iexact HR
+  have hK : ¬ txnKeepW x.1 := not_txnKeepW x.1 hg
+  by_cases hrd : x.1.kind = W64 0 ∨ (x.1.kind = W64 3 ∧ txn.txnReadonly (txW x.1) = true)
+  · ------------------------------------------------------------------------------------------
+    -- a read: the persistent read update
+    have hrd' : x.1.kind = W64 0 ∨ (x.1.kind = W64 3 ∧ txn.txnReadonly (txW x.1) = true ∧
+        txn.txnServedLocally (txW x.1) = false) := by
+      rcases hrd with h | ⟨hk, hro⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨hk, hro, (genIn_txn x.1 hg hk).2.2.2.2.1⟩
+    have hwk : isWriteK x.1 = false := by
+      rcases hrd with h | ⟨hk, hro⟩
+      · exact isWriteK_range x h
+      · rw [isWriteK_gen x.1 hg]
+        exact genIn_readonly_imp x.1 (genIn_chk x.1 hg hk).1 hk hro
+    rw [slotUpd_read (kvR (GF := GF) G (sysNs γk γr) kvEop) hwk]
+    icases Hupd with #HL
+    ihave Hau : callUpdNs γk (revSeen (GF := GF) γr) x.1 (nodeRQNs γk γr x Ψ) $$ []
+    · iapply callUpdNs_read γk (revSeen (GF := GF) γr) x.1 _ hrd'
+      iapply lin_getUpdO γk γr x Ψ hwk
+      imodintro
+      iexact HL
+    iapply wp_fupd
+    wp_apply (wp_Call cl γk (revSeen (GF := GF) γr) y x.1 (nodeRQNs γk γr x Ψ) hAs hg) $$ [Hlt Hau]
+      as %v ⟨Hlt, Hv⟩
+    · iframe #
+      iframe
+    icases Hv with ⟨%y', %Hv, Hv⟩
+    subst Hv
+    icases Hv with (%Hv | ⟨%ym, #Hym, Hv⟩)
+    · subst Hv
+      imodintro
+      iapply HΦr
+      iframe Hlt
+      iright; ipureintro; rfl
+    icases Hv with (%Hst | ⟨%σ, HQ, %Hσ⟩)
+    · exact absurd Hst.1 hs
+    ihave #HQ := callResNs_read x.1 _ σ hrd' $$ HQ
+    iunfold nodeRQNs at HQ
+    icases HQ with ⟨#HA, %hgs⟩
+    obtain ⟨ho, hsh⟩ := Hσ hgs.2.1 hs hgs.1.1 hgs.2.2
+    imod (node_answerNs γk γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
+    imodintro
+    iapply HΦr
+    iframe Hlt
+    ileft; iexact HR
+  · ------------------------------------------------------------------------------------------
+    -- a write: the update by its operation, fired at most once
+    have hk0 : x.1.kind ≠ W64 0 := fun h => hrd (Or.inl h)
+    have hr : x.1.kind = W64 3 → client.txnRefusal (txW x.1) = none :=
+      fun hk => Classical.byContradiction fun h => hs ⟨hk, h⟩
+    have h3 : x.1.kind = W64 3 → txn.txnReadonly (txW x.1) = false ∧ txn.txnPlainK (txW x.1) := by
+      intro hk
+      have hro : txn.txnReadonly (txW x.1) = false := by
+        cases h : txn.txnReadonly (txW x.1)
+        · rfl
+        · exact absurd (Or.inr ⟨hk, h⟩) hrd
+      refine ⟨hro, Classical.byContradiction fun hp => hK ⟨hk, hr hk, hro, hp⟩⟩
+    ihave HL := slotUpd_linNs _ x Ψ $$ Hupd
+    ihave Hau : callUpdNs γk (revSeen (GF := GF) γr) x.1 (nodeRQNs γk γr x Ψ) $$ [HL]
+    · by_cases hk3 : x.1.kind = W64 3
+      · iapply callUpdNs_txnW γk (revSeen (GF := GF) γr) x.1 _ hk3 (h3 hk3)
+        iapply lin_opAuO γk γr x Ψ hk0 hr
+        iexact HL
+      · iapply callUpdNs_write γk (revSeen (GF := GF) γr) x.1 _ hg hk0 hk3
+        iapply lin_opAuNs γk γr x Ψ hk0 hr
+        iexact HL
+    iapply wp_fupd
+    wp_apply (wp_Call cl γk (revSeen (GF := GF) γr) y x.1 (nodeRQNs γk γr x Ψ) hAs hg) $$ [Hlt Hau]
+      as %v ⟨Hlt, Hv⟩
+    · iframe #
+      iframe
+    icases Hv with ⟨%y', %Hv, Hv⟩
+    subst Hv
+    icases Hv with (%Hv | ⟨%ym, #Hym, Hv⟩)
+    · subst Hv
+      imodintro
+      iapply HΦr
+      iframe Hlt
+      iright; ipureintro; rfl
+    icases Hv with (%Hst | ⟨%σ, HQ, %Hσ⟩)
+    · exact absurd Hst.1 hs
+    ihave HQ := callResNs_write x.1 _ σ hg hk0 (fun hk => (h3 hk).1) $$ HQ
+    iunfold nodeRQNs at HQ
+    icases HQ with ⟨#HA, %hgs⟩
+    obtain ⟨ho, hsh⟩ := Hσ hgs.2.1 hs hgs.1.1 hgs.2.2
+    imod (node_answerNs γk γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
+    imodintro
+    iapply HΦr
+    iframe Hlt
+    ileft; iexact HR
+
 theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_NewClients : etcdstart.NewClients.specO (GF := GF) (hG := hG))
     (wp_Ordered : Ordered.spec (GF := GF) (hG := hG))
@@ -177,150 +318,16 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     isimp only [kvR] at Hiv
     icases Hiv with ⟨%y, %Hxv, #Hy⟩
     subst Hxv
-    have hg : GenIn x.1 := x.2.1
     wp_auto
-    by_cases hs : staticRef x.1
-    · ------------------------------------------------------------------------------------------
-      -- a transaction the handler's check refuses: `call` given `Q` false
-      obtain ⟨-, -, -, -, hser, -⟩ := genIn_txn x.1 hg hs.1
-      ihave Hau := callUpdNs_ref (GF := GF) Γ.kv (revSeen (GF := GF) γr) x.1 (fun _ => iprop(False)) hg hs
-      iapply wp_fupd
-      wp_apply (wp_Call cl Γ.kv (revSeen (GF := GF) γr) y x.1 (fun _ => iprop(False)) hAs hg) $$ [Hlt Hau]
-        as %v ⟨Hlt, Hv⟩
-      · iframe #
-        iframe
-      icases Hv with ⟨%y', %Hv, Hv⟩
-      subst Hv
-      icases Hv with (%Hv | ⟨%ym, #Hym, Hv⟩)
-      · subst Hv
-        imodintro
-        iapply HΦr
-        dsimp only
-        iframe Hlt
-        isplitr
-        · ipureintro; rfl
-        iright; ipureintro; rfl
-      icases Hv with (%Hst | ⟨%σ, HQ, -⟩)
-      rotate_left
-      · iexfalso
-        iapply callResNs_false x.1 σ hs hser
-        iexact HQ
-      obtain ⟨-, hsh, hall⟩ := Hst
-      ihave HL := slotUpd_linNs _ x Ψ $$ Hupd
-      ihave HL := lin_stayNs Γ.kv γr x Ψ (fun st => (hall st).1) $$ HL
-      ihave HL := fupd_mask_mono (E1 := ⊤ \ (kvR (GF := GF) G (sysNs Γ.kv γr) kvEop).Eop)
-        CoPset.subseteq_top $$ HL
-      imod HL with ⟨%st, #HA, %hgs⟩
-      imod (node_answerNs Γ.kv γr x Ψ st y' ym hgs (hall st).2 hsh) $$ HA Hym with HR
-      imodintro
-      iapply HΦr
-      dsimp only
-      iframe Hlt
-      isplitr
-      · ipureintro; rfl
-      ileft; iexact HR
-    have hK : ¬ txnKeepW x.1 := not_txnKeepW x.1 hg
-    by_cases hrd : x.1.kind = W64 0 ∨ (x.1.kind = W64 3 ∧ txn.txnReadonly (txW x.1) = true)
-    · ------------------------------------------------------------------------------------------
-      -- a read: the persistent read update
-      have hrd' : x.1.kind = W64 0 ∨ (x.1.kind = W64 3 ∧ txn.txnReadonly (txW x.1) = true ∧
-          txn.txnServedLocally (txW x.1) = false) := by
-        rcases hrd with h | ⟨hk, hro⟩
-        · exact Or.inl h
-        · exact Or.inr ⟨hk, hro, (genIn_txn x.1 hg hk).2.2.2.2.1⟩
-      have hwk : isWriteK x.1 = false := by
-        rcases hrd with h | ⟨hk, hro⟩
-        · exact isWriteK_range x h
-        · rw [isWriteK_gen x.1 hg]
-          exact genIn_readonly_imp x.1 (genIn_chk x.1 hg hk).1 hk hro
-      rw [slotUpd_read (kvR (GF := GF) G (sysNs Γ.kv γr) kvEop) hwk]
-      icases Hupd with #HL
-      ihave Hau : callUpdNs Γ.kv (revSeen (GF := GF) γr) x.1 (nodeRQNs Γ.kv γr x Ψ) $$ []
-      · iapply callUpdNs_read Γ.kv (revSeen (GF := GF) γr) x.1 _ hrd'
-        iapply lin_getUpdO Γ.kv γr x Ψ hwk
-        imodintro
-        iexact HL
-      iapply wp_fupd
-      wp_apply (wp_Call cl Γ.kv (revSeen (GF := GF) γr) y x.1 (nodeRQNs Γ.kv γr x Ψ) hAs hg) $$ [Hlt Hau]
-        as %v ⟨Hlt, Hv⟩
-      · iframe #
-        iframe
-      icases Hv with ⟨%y', %Hv, Hv⟩
-      subst Hv
-      icases Hv with (%Hv | ⟨%ym, #Hym, Hv⟩)
-      · subst Hv
-        imodintro
-        iapply HΦr
-        dsimp only
-        iframe Hlt
-        isplitr
-        · ipureintro; rfl
-        iright; ipureintro; rfl
-      icases Hv with (%Hst | ⟨%σ, HQ, %Hσ⟩)
-      · exact absurd Hst.1 hs
-      ihave #HQ := callResNs_read x.1 _ σ hrd' $$ HQ
-      iunfold nodeRQNs at HQ
-      icases HQ with ⟨#HA, %hgs⟩
-      obtain ⟨ho, hsh⟩ := Hσ hgs.2.1 hs hgs.1.1 hgs.2.2
-      imod (node_answerNs Γ.kv γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
-      imodintro
-      iapply HΦr
-      dsimp only
-      iframe Hlt
-      isplitr
-      · ipureintro; rfl
-      ileft; iexact HR
-    · ------------------------------------------------------------------------------------------
-      -- a write: the update by its operation, fired at most once
-      have hk0 : x.1.kind ≠ W64 0 := fun h => hrd (Or.inl h)
-      have hr : x.1.kind = W64 3 → client.txnRefusal (txW x.1) = none :=
-        fun hk => Classical.byContradiction fun h => hs ⟨hk, h⟩
-      have h3 : x.1.kind = W64 3 → txn.txnReadonly (txW x.1) = false ∧ txn.txnPlainK (txW x.1) := by
-        intro hk
-        have hro : txn.txnReadonly (txW x.1) = false := by
-          cases h : txn.txnReadonly (txW x.1)
-          · rfl
-          · exact absurd (Or.inr ⟨hk, h⟩) hrd
-        refine ⟨hro, Classical.byContradiction fun hp => hK ⟨hk, hr hk, hro, hp⟩⟩
-      ihave HL := slotUpd_linNs _ x Ψ $$ Hupd
-      ihave Hau : callUpdNs Γ.kv (revSeen (GF := GF) γr) x.1 (nodeRQNs Γ.kv γr x Ψ) $$ [HL]
-      · by_cases hk3 : x.1.kind = W64 3
-        · iapply callUpdNs_txnW Γ.kv (revSeen (GF := GF) γr) x.1 _ hk3 (h3 hk3)
-          iapply lin_opAuO Γ.kv γr x Ψ hk0 hr
-          iexact HL
-        · iapply callUpdNs_write Γ.kv (revSeen (GF := GF) γr) x.1 _ hg hk0 hk3
-          iapply lin_opAuNs Γ.kv γr x Ψ hk0 hr
-          iexact HL
-      iapply wp_fupd
-      wp_apply (wp_Call cl Γ.kv (revSeen (GF := GF) γr) y x.1 (nodeRQNs Γ.kv γr x Ψ) hAs hg) $$ [Hlt Hau]
-        as %v ⟨Hlt, Hv⟩
-      · iframe #
-        iframe
-      icases Hv with ⟨%y', %Hv, Hv⟩
-      subst Hv
-      icases Hv with (%Hv | ⟨%ym, #Hym, Hv⟩)
-      · subst Hv
-        imodintro
-        iapply HΦr
-        dsimp only
-        iframe Hlt
-        isplitr
-        · ipureintro; rfl
-        iright; ipureintro; rfl
-      icases Hv with (%Hst | ⟨%σ, HQ, %Hσ⟩)
-      · exact absurd Hst.1 hs
-      ihave HQ := callResNs_write x.1 _ σ hg hk0 (fun hk => (h3 hk).1) $$ HQ
-      iunfold nodeRQNs at HQ
-      icases HQ with ⟨#HA, %hgs⟩
-      obtain ⟨ho, hsh⟩ := Hσ hgs.2.1 hs hgs.1.1 hgs.2.2
-      imod (node_answerNs Γ.kv γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
-      imodintro
-      iapply HΦr
-      dsimp only
-      iframe Hlt
-      isplitr
-      · ipureintro; rfl
-      ileft; iexact HR
+    wp_apply (wp_callSlotNs wp_Call hAs cl Γ.kv γr y x Ψ) $$ [$Ptl $Pcli $Hlt $Hy $Hkc $Hsn $Hupd]
+      as %v ⟨Hlt, Hv⟩
+    iapply HΦr
+    dsimp only
+    iframe Hlt
+    isplitr
+    · ipureintro; rfl
+    iExactEq Hv
+    rfl
   · -- the client's system: the client
     iintro %Φr HΦr
     wp_auto

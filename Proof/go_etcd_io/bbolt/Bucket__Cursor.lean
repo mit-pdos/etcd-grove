@@ -8,7 +8,7 @@ module
 
 public import Spec.go_etcd_io.bbolt.Bucket__Cursor
 public import Proof.go_etcd_io.bbolt.Bucket__Cursor_iSpec
-public import Proof.go_etcd_io.bbolt.Read.Pub
+public import Proof.go_etcd_io.bbolt.Read.PubR
 import all Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
@@ -30,11 +30,19 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Bucket.Cursor_i.spec (GF := GF) (hG := hG)) :
-    Bucket.Cursor.spec (GF := GF) (hG := hG) := by
+omit package_sem in
+/-- Keep the cursor's bucket origin when the reader needs to distinguish
+plain values from the root cursor's nested buckets. -/
+theorem Bucket.Cursor.wp_proofBkt (plain : Bool)
+    (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Bucket.Cursor_i.spec (GF := GF) (hG := hG)) :
+    ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp)
+      (T : TxView) (b : Loc) (n : GoString) (m : BktData),
+  {{ boltTx (GF := GF) tx γ q T ∗ boltBkt tx γ b n (T.gen n) ∗ ⌜T.cur.lookup n = some m⌝ }}
+    (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"Cursor")) (Val #()))
+  {{ (c : Loc), RET #c; boltTx tx γ q T ∗ rdCursor plain (bnsOf γ.gs γ.lvl) tx c T (bktEnts m) none }} := by
   intro _ _ _ tx γ q T b n m
   iintro %Φ ⟨Ht, #Hb, %Hm⟩ HΦ
-  unfold boltTx boltBkt boltCur boltTxDef boltBktDef boltCurDef boltCurBktDef at *
+  unfold boltTx boltBkt boltTxDef boltBktDef rdCursor boltCurBktDef at *
   icases Hb with ⟨%r', #Hreg', #Hbtx, #Hh, Hrb⟩
   split
   · rename_i hrw
@@ -118,6 +126,10 @@ theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasEx
     · unfold rBktP; iexact Hp
     ipureintro
     exact ⟨Hbe, rfl⟩
+
+theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Bucket.Cursor_i.spec (GF := GF) (hG := hG)) :
+    Bucket.Cursor.spec (GF := GF) (hG := hG) :=
+  Bucket.Cursor.wp_proofBkt false hcur
 
 end proof
 

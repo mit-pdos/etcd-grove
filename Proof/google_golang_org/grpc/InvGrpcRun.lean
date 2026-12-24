@@ -11,7 +11,8 @@ listener at `a`, `a` serving `Svc`, and `grpcServes Svc`: a clause per entry kin
 unary entry naming no stream (C3) and met by the handler `gs` registers under its name as a run
 (`grpcRunOkMd`, the run contract: a run is given the fork's thread token without its top level, `threadTokBelowTop`, and one later
 credit, returns that token; the top level backs the goroutine's unit of `handlersWG`, F4), a stream entry naming no unary method (C3's mirror) and met by the stream `gs` registers
-under its name as a run (`grpcStreamRunOk`), through the conversions between the entry's content and
+under its name as a run (`grpcStreamRunOk`, or `grpcStreamRunEndOk` for a stream with a completion
+predicate), through the conversions between the entry's content and
 the handler's own. `Serve`'s post is `True`; its axiom says the server meets `Svc` on every connection
 to `a`, as the opaque protocols `grpcCliPI Svc`/`grpcSrvPI Svc` state it: no program but grpc's
 transport writes or reads such a connection meaningfully (`notes/axiom-review/s2-interface.md`, C1 and
@@ -138,6 +139,43 @@ instance grpcSrvStreamChainAll_persistent (sics : List GoFunc) (si : GoFunc) :
     Persistent (grpcSrvStreamChainAll (GF := GF) sics si) := by
   unfold grpcSrvStreamChainAll; infer_instance
 
+/-- A synchronous stream run with a completion predicate. The entire chain returns the sender's
+token on success, so the transport can check the exact list against its half of the authority.
+The persistent `finish` concerns that same list, even if the interceptor never called the handler.
+
+A non-nil return after any response must have a nonzero status code. Before the first
+response the exclusive send token at [] also suffices. Even an OK status there cannot
+produce a nonempty received prefix. `srvErrOk` alone does not exclude a
+`*status.Error` holding code zero. The model sends the status returned by `FromError` directly
+(`models/grpc/server.go:1276-1287`, `status/status.go:96-110`), and the client treats code zero
+as success (`stream.go:926-934`). The fallback `FromContextError` maps non-nil errors to
+Canceled, DeadlineExceeded or Unknown. An error needs no completion evidence. -/
+def grpcStreamRunEndOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
+    (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep)
+    (finish : StreamNames → List Rep.M → IProp GF) : IProp GF :=
+  iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
+      grpcStreamSpecAt Spec ci γ Dn -∗ threadTokBelowTop -∗ £ 1 -∗
+      ⌜∃ ls : Loc, st = interface.mkOk
+        (go.GoType.PointerType google_golang_org.grpc.serverStream.ty) #ls⌝ -∗
+      srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
+      srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
+      srvStreamInfoIs info -∗
+      srvStreamChainWP iprop(True) #info sics mh #srv #st
+        (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗
+          callerSupplied (go_etcd_io.etcd.cache.v3.srvErrOk err) ∗ threadTokBelowTop ∗
+          ((⌜err ≠ GoInterface.nil⌝ ∗
+             (srvSendTok (Rep := Rep) γ [] ∨
+               ∃ c : w32, ⌜c ≠ W32 0⌝ ∗ go_etcd_io.etcd.cache.v3.statusCodeIs err c)) ∨
+            (⌜err = GoInterface.nil⌝ ∗ ∃ xs : List Rep.M,
+              srvSendTok (Rep := Rep) γ xs ∗ □ finish γ xs)))))
+
+instance grpcStreamRunEndOk_persistent {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
+    (sics : List GoFunc) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep)
+    (finish : StreamNames → List Rep.M → IProp GF) :
+    Persistent (grpcStreamRunEndOk mh srv sics Up Spec finish) := by
+  unfold grpcStreamRunEndOk; infer_instance
+
 /-- **What `gs` serves for the entry `ent` of the name `name`**: a clause per kind.
 * A unary entry names no stream (C3 of `notes/axiom-review/s2-interface.md`: a unary call of a
   stream's name would run the stream's handler), and a unary method `gs` registers under its name has
@@ -151,6 +189,8 @@ instance grpcSrvStreamChainAll_persistent (sics : List GoFunc) (si : GoFunc) :
   the handler's `Up`, the handler's specification holds at its own response content `Dns`, which gives
   the entry's `dn₀`, and the handler meets `Spec` as a run (`grpcStreamRunOk`). The server's own `Up`,
   `Spec` and `Dns` may mention its heap; the entry's do not.
+* A `streamEnd` entry additionally requires the intercepted run to establish the entry's completion
+  predicate on success (`grpcStreamRunEndOk`).
 An entry `gs` does not register gets grpc's `Unimplemented` (no handler's description). -/
 def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (name : GoString) : GrpcSvcEntry GF → IProp GF
@@ -172,6 +212,20 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
         (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
         (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
         grpcStreamRunOk #mh srv sics Up Spec)
+  | .streamEnd e finish => iprop(⌜name ∉ regs.map Prod.fst⌝ ∗ ∀ (mh : GoFunc) (srv : GoInterface),
+      ⌜(name, mh, srv) ∈ sregs⌝ -∗
+      ∃ (Req Rep : StreamMsgT GF) (up₀ : Nat → Req.M → IProp GF)
+        (dn₀ : GrpcMd → StreamNames → Nat → Rep.M → IProp GF)
+        (spec₀ : GrpcMd → StreamSpec Rep.toStreamMsg) (Up : Nat → Req.M → IProp GF)
+        (Spec : GrpcMd → StreamSpec Rep.toStreamMsg)
+        (Dns : GrpcMd → StreamNames → Nat → Rep.M → IProp GF)
+        (finish₀ : StreamNames → List Rep.M → IProp GF),
+        ⌜streamReqModelOf GF Req.ty = some Req ∧ streamRepModelOf GF Rep.ty = some Rep ∧
+          GrpcSvcEntry.streamEnd e finish =
+            .streamEnd ⟨Req.wire, Rep.wire, up₀, dn₀, spec₀⟩ finish₀⌝ ∗
+        (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
+        (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
+        grpcStreamRunEndOk #mh srv sics Up Spec finish₀)
 
 /-- **`gs` serves the table `Svc` with Go's chains `ics`, `sics`, methods `regs` and streams `sregs`**
 (persistent; a clause per entry kind, `grpcServesEnt`). -/
@@ -208,6 +262,8 @@ def grpcRepliesBounded (Svc : GrpcSvc GF) : IProp GF :=
     | .unary e => ∀ Rep : ProtoMsgT GF, ⌜grpcRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
         □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
     | .stream e => ∀ Rep : StreamMsgT GF, ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
+        □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
+    | .streamEnd e _ => ∀ Rep : StreamMsgT GF, ⌜streamRepModelOf GF Rep.ty = some Rep ∧ Rep.ty = e.Wp.ty⌝ -∗
         □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝)
 
 instance grpcRepliesBounded_persistent (Svc : GrpcSvc GF) :

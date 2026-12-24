@@ -21,15 +21,15 @@ set_option maxHeartbeats 8000000
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 32768
 set_option autoImplicit false
-def restoredData [GooseExts] (D : Data) (id : w64) (mm : apply.MemberM) : Data :=
-  Restore.rewritten D [types.idStr id] [] [mm]
+def restoredData [GooseExts] (D : Data) (old : Option w64) (mm : apply.MemberM) : Data :=
+  Restore.rewritten D (old.toList.map types.idStr) [] [mm]
 
 theorem restoredData_image [GooseExts] [GooseInterp] {GF : BundledGFunctors}
-    [GooseGlobalGS HasLC.hasLC GF] (D : Data) (id : w64) (mm : apply.MemberM)
+    [GooseGlobalGS HasLC.hasLC GF] (D : Data) (old : Option w64) (mm : apply.MemberM)
     {L : mvcc.Log} {rev : Int} {u : Bool} :
     mvcc.api.mvccImage (GF := GF) D L rev u ⊢
-      mvcc.api.mvccImage (restoredData D id mm) L rev u :=
-  Restore.mvccImage D [types.idStr id] [] [mm]
+      mvcc.api.mvccImage (restoredData D old mm) L rev u :=
+  Restore.mvccImage D (old.toList.map types.idStr) [] [mm]
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
@@ -44,12 +44,12 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [HasExt idIssueExt]
 
 
 def restoreDone (s lg : Loc) (sd wd parent name : GoString) (size : w64)
-    (R : Roots) (jp : Ino) (D : Data) (id cid : w64) (mm : apply.MemberM) : IProp GF :=
+    (R : Roots) (jp : Ino) (D : Data) (old : Option w64) (cid : w64) (mm : apply.MemberM) : IProp GF :=
   iprop(s.[v3Manager, go!"lg"] ↦ lg ∗ s.[v3Manager, go!"snapDir"] ↦ sd ∗
     s.[v3Manager, go!"initialMmapSize"] ↦ size ∗ s.[v3Manager, go!"walDir"] ↦ wd ∗
-    threadTok ∗ fileHolds (child sd go!"db") (restoredData D id mm) ∗
-    ⌜Restore.history (restoredData D id mm) = Restore.history D ∧
-      metaIs (restoredData D id mm) (W64 1, W64 1)⌝ ∗
+    threadTok ∗ fileHolds (child sd go!"db") (restoredData D old mm) ∗
+    ⌜Restore.history (restoredData D old mm) = Restore.history D ∧
+      metaIs (restoredData D old mm) (W64 1, W64 1)⌝ ∗
     osCallPerm (callKey R parent) (1 : Qp).half ∗ ∃ a : Qp, namedWal R parent name jp a mm.id cid (apply.memberEnc mm))
 
 theorem v3Manager.saveWALAndSnap.wp_thenIndex
@@ -184,7 +184,7 @@ theorem v3Manager.saveDB.wp_thenWalIndex
     HT, Hd, Hc, Hn, Hm, Hb, HP, Hwal, Hname, Hcl, Hbe, Hmu, Hmem, #Hclg, #Hcid, #Hlid⟩ HΦ
   wp_apply (v3Manager.saveDB.wp_withDirectory s lg d b parent name R j i qd qc ht m file
     hb hi hlen hne hdb hsnap htouch D T digest him hashState hcmp hNew
-    size id v hsize hmem hrem P (walNamesFree wn) hcreate)
+    size (some id) hsize ⟨v, hmem⟩ hrem P (walNamesFree wn) hcreate)
     $$ [Hlog Hsrc Hsnap Hskip Hsize Htok HT Hd Hc Hn Hm Hb HP] as %err Hres
   · iframe; iframe #
     ipureintro; exact hoff

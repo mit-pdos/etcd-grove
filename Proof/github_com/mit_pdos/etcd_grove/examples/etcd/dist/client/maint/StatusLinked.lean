@@ -19,7 +19,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem wp_maintenance_Status_registered [HasExt reflectExt] (Member : GoString → IProp GF)
+theorem wp_maintenance_Status_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (Member : GoString → IProp GF)
     [∀ ep, Persistent (Member ep)] (P : GoString → StatusRespC → IProp GF)
     (svc : ∀ ep, Member ep ⊢ isGrpcRpcsMd (Req := pbStatusRequest) (Rep := pbStatusResponse)
       [ep] go!"/etcdserverpb.Maintenance/Status" (maintSpecMd (etcdStatusSpecV (P ep))))

@@ -171,7 +171,7 @@ theorem premises_of_specOne [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
     ⟨boot, by rw [hps, hctxs]; exact hf.log, hboot⟩ (by rw [hboot]; exact hmem)) $$ [Hpre] HΦ
   isplitr
   · iexact Hpkg
-  · icases Hpre with ⟨H0, H1, H2, H3, H4, H5, H6, H7, H8, H9⟩
+  · icases Hpre with ⟨-, H0, H1, H2, H3, H4, H5, H6, H7, H8, H9⟩
     iframe H0 H1 H2 H3 H4 H5 H6 H7 H8 H9
 
 end bridge

@@ -9,7 +9,9 @@
 //     without TLS, otelgrpc's stats handler, a client deadline and grpc-prometheus's interceptor;
 //     no link is at one of the keys net/http's client reads (T-h0, http.netCtxOkC), through Serve
 //     and through ServeHTTP; nor in a unary handler's context (TestRunCtxChainUnary, T-h6's
-//     grpcRunCtx clause). (#101 item 7, srvRawStreamIs's chain-form TraceKey conjunct) No link is at
+//     grpcRunCtx clause). The unary handler sees the client's metadata as incoming only. There
+//     is no link at grpc's outgoing key all the way to Background() (#102, outgoingCtxOkC).
+//     (#101 item 7, srvRawStreamIs's chain-form TraceKey conjunct) No link is at
 //     etcd's traceutil.TraceKey and ctx.Value(traceutil.TraceKey{}) is nil at the handler's context, in
 //     every configuration above and through a real etcd server's stream interceptor chain
 //     (embed.StartEtcd, a stream service registered by cfg.ServiceRegister behind etcd's
@@ -56,6 +58,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -92,6 +95,11 @@ func startServer(t *testing.T, opts []grpc.ServerOption, h grpc.StreamHandler) *
 		HandlerType: (*any)(nil),
 		Streams:     []grpc.StreamDesc{{StreamName: "S", Handler: h, ServerStreams: true, ClientStreams: true}},
 	}, struct{}{})
+	return serveTCP(t, s)
+}
+
+func serveTCP(t *testing.T, s *grpc.Server) *grpc.ClientConn {
+	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +124,11 @@ func startServerHTTP(t *testing.T, opts []grpc.ServerOption, h grpc.StreamHandle
 		HandlerType: (*any)(nil),
 		Streams:     []grpc.StreamDesc{{StreamName: "S", Handler: h, ServerStreams: true, ClientStreams: true}},
 	}, struct{}{})
+	return serveHTTP(t, s)
+}
+
+func serveHTTP(t *testing.T, s *grpc.Server) *grpc.ClientConn {
+	t.Helper()
 	hs := httptest.NewUnstartedServer(s)
 	hs.EnableHTTP2 = true
 	hs.StartTLS()
@@ -383,54 +396,109 @@ func TestRunCtxChainEtcdInterceptor(t *testing.T) {
 	t.Logf("etcd interceptor: %s over %v keys %v; Value(TraceKey{}) = %v", s.ty, s.inner, s.keys, s.val)
 }
 
-// TestRunCtxChainUnary: a unary handler's context (grpcRunCtx's unary claim, T-h6) has no link at
-// one of net/http's client keys either, with and without otelgrpc's stats handler.
+// Use etcd's generated unary handler so the interceptor, when configured, runs.
+type unaryProbe struct {
+	pb.UnimplementedKVServer
+	observe func(context.Context)
+}
+
+func (p *unaryProbe) Range(ctx context.Context, _ *pb.RangeRequest) (*pb.RangeResponse, error) {
+	p.observe(ctx)
+	return &pb.RangeResponse{}, nil
+}
+
+// checkUnaryChain checks grpcRunCtx's net/http keys (T-h6) and outgoing metadata
+// (#102) on the live handler context. A failed FromOutgoingContext alone could
+// mean a value of the wrong type, or a chain ending in an opaque wrapper.
+func checkUnaryChain(t *testing.T, ctx context.Context) {
+	t.Helper()
+	tys, keys := chain(ctx), chainKeys(ctx)
+	t.Logf("chain %v keys %v", tys, keys)
+	if len(tys) == 0 || tys[len(tys)-1] != "context.backgroundCtx" {
+		t.Errorf("chain does not end at Background(): %v", tys)
+	}
+	for _, ty := range tys {
+		if !chainTys[ty] {
+			t.Errorf("unexpected link of type %s", ty)
+		}
+	}
+	for _, k := range keys {
+		if netKeyTys[k] || k == "metadata.mdOutgoingKey" {
+			t.Errorf("unexpected link at %s", k)
+		}
+	}
+	in, ok := metadata.FromIncomingContext(ctx)
+	if !ok || !slices.Equal(in.Get("x-probe"), []string{"client"}) {
+		t.Errorf("missing incoming client marker: %v", in)
+	}
+	if out, ok := metadata.FromOutgoingContext(ctx); ok || out != nil {
+		t.Errorf("unexpected outgoing metadata: %v, %v", out, ok)
+	}
+
+	// Obtain the actual private key from a positive control. grpc itself
+	// installs a rawMD on this child. The parent must have no value at all.
+	child := metadata.NewOutgoingContext(ctx, metadata.Pairs("x-probe", "server"))
+	key, ok := field(reflect.ValueOf(child).Elem(), "key")
+	if !ok || fmt.Sprintf("%T", key.Interface()) != "metadata.mdOutgoingKey" {
+		t.Error("cannot identify grpc's outgoing key")
+		return
+	}
+	if raw := child.Value(key.Interface()); fmt.Sprintf("%T", raw) != "metadata.rawMD" {
+		t.Errorf("grpc installed %T, want metadata.rawMD", raw)
+	}
+	if out, ok := metadata.FromOutgoingContext(child); !ok || !slices.Equal(out.Get("x-probe"), []string{"server"}) {
+		t.Errorf("missing outgoing control marker: %v", out)
+	}
+	if raw := ctx.Value(key.Interface()); raw != nil {
+		t.Errorf("Value(mdOutgoingKey{}) = %T, want nil", raw)
+	}
+}
+
 func TestRunCtxChainUnary(t *testing.T) {
-	for _, otel := range []bool{false, true} {
-		var opts []grpc.ServerOption
-		if otel {
-			opts = append(opts, grpc.StatsHandler(otelgrpc.NewServerHandler(
-				otelgrpc.WithTracerProvider(sdktrace.NewTracerProvider()))))
-		}
-		got := make(chan []string, 1)
-		keys := make(chan []string, 1)
-		ctxs := make(chan context.Context, 1)
-		s := grpc.NewServer(opts...)
-		s.RegisterService(&grpc.ServiceDesc{ServiceName: "t.U", HandlerType: (*any)(nil),
-			Methods: []grpc.MethodDesc{{MethodName: "M", Handler: func(_ any, ctx context.Context,
-				dec func(any) error, _ grpc.UnaryServerInterceptor) (any, error) {
-				in := new(emptypb.Empty)
-				if err := dec(in); err != nil {
-					return nil, err
+	for _, viaHTTP := range []bool{false, true} {
+		for _, prom := range []bool{false, true} {
+			for _, otel := range []bool{false, true} {
+				for _, dl := range []bool{false, true} {
+					name := fmt.Sprintf("http=%v prom=%v otel=%v deadline=%v", viaHTTP, prom, otel, dl)
+					t.Run(name, func(t *testing.T) {
+						testRunCtxChainUnary(t, viaHTTP, prom, otel, dl)
+					})
 				}
-				got <- chain(ctx)
-				keys <- chainKeys(ctx)
-				ctxs <- ctx
-				return new(emptypb.Empty), nil
-			}}}}, struct{}{})
-		l, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		go s.Serve(l)
-		cc, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := cc.Invoke(context.Background(), "/t.U/M", new(emptypb.Empty), new(emptypb.Empty)); err != nil {
-			t.Fatal(err)
-		}
-		tys, ks := <-got, <-keys
-		checkCauseAfter(t, fmt.Sprintf("unary otel=%v", otel), <-ctxs)
-		for _, k := range ks {
-			if netKeyTys[k] {
-				t.Errorf("otel=%v: a link at net/http's key %s", otel, k)
 			}
 		}
-		t.Logf("otel=%v: chain %v keys %v", otel, tys, ks)
-		cc.Close()
-		s.Stop()
 	}
+}
+
+func testRunCtxChainUnary(t *testing.T, viaHTTP, prom, otel, dl bool) {
+	var opts []grpc.ServerOption
+	if prom {
+		opts = append(opts, grpc.ChainUnaryInterceptor(grpcprom.NewServerMetrics().UnaryServerInterceptor()))
+	}
+	if otel {
+		opts = append(opts, grpc.StatsHandler(otelgrpc.NewServerHandler(
+			otelgrpc.WithTracerProvider(sdktrace.NewTracerProvider()))))
+	}
+	s := grpc.NewServer(opts...)
+	ctxs := make(chan context.Context, 1)
+	pb.RegisterKVServer(s, &unaryProbe{observe: func(ctx context.Context) {
+		checkUnaryChain(t, ctx)
+		ctxs <- ctx
+	}})
+	serve := serveTCP
+	if viaHTTP {
+		serve = serveHTTP
+	}
+	cc := serve(t, s)
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "x-probe", "client")
+	if dl {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+	}
+	if _, err := pb.NewKVClient(cc).Range(ctx, &pb.RangeRequest{Key: []byte("k")}); err != nil {
+		t.Fatal(err)
+	}
+	checkCauseAfter(t, t.Name(), <-ctxs)
 }
 
 // cancellableContext is etcd's require-leader wrapper (v3rpc/interceptor.go), its methods but Err

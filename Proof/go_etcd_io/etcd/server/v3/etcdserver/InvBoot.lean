@@ -785,12 +785,16 @@ the member's (`srvWalDirOf`, under its own `fsExt` root) and that WAL area fresh
 what `wal.Create` takes of it), over layer 1's resources; until then the data directory alone, no
 dedicated WAL directory. (d6 §13.12.3 step (i), 2026-12-06; ledger) At every link `Lk` and row `Ir` the caller
 gives (`Lk.B`, `∀ γB, Ir γB`), as the `bootstrap.spec*` axioms: until then at `bootOk`'s defaults (`TLink.triv`,
-`fun _ => True`), so the server could not hand `bootstrap` its own link. -/
+`fun _ => True`), so the server could not hand `bootstrap` its own link. (#102 item 11, 2026-12-22) The package's
+`isPkgInit` is in the precondition, as in the `bootstrap.spec*`: `bootOk` holds the `isPkgInit` of packages it imports
+(the WAL's), so until then the contract gave facts it had not asked for. -/
 def bootstrapContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) :
     IProp GF :=
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
-      ({{ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+      ({{ -- (#102 item 11, 2026-12-22) the package's initialization, whose facts `bootOk` gives back in part
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         -- (sweep repairs 1, L4) a zap logger
         zapLoggerOk cfg.Logger' ∗
@@ -825,7 +829,8 @@ def bootstrapContractF (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
     (dir : w64 → List GoString) : IProp GF :=
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
-      ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+      ({{ R ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗

@@ -96,3 +96,14 @@ results), which would drop the axiom; not done here (the package is names-only, 
 
 `features.init_0_ok` and `DefaultMutableFeatureGate_init` (the `featureGate` translation) moved to the
 dyn agent (`p2-pindyn/2026-12-15`).
+
+## 2026-12-23 (#102 item 12)
+
+- `wait.Jitter.implOk` is gone: goose translates `Jitter`, and `wait.Jitter.wp_proof` proves it over its body, from
+  `rand.Float64`'s spec and wait's package fact (`waitInit`: `jitterRand` holds `rand.Float64`).
+- `audit.GetAuditIDTruncated.implOk` stays an axiom. Its premise lets the context hold any value at the audit key. Go's
+  typing makes it true, but the premise does not carry that, so it is not provable as stated. Narrowing
+  `k8sctx.k8sCtxOk` to contexts with no `*AuditContext` would prove it, and was refused: real API server requests carry
+  one, so the exported k8s specs would lose the case that matters. A spec that gives the `AuditContext`'s contents (its
+  lock and event) could be added beside it later.
+- The three `DeepCopyObject` axioms have no witness; the reason is in each one's docstring.

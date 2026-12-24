@@ -23,7 +23,7 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [api_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem isQueueKV_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames)
+theorem isQueueKV_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KMNames)
     (pfx : GoString) (hp : pfx ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
       kmInv γ ∗ ctxErrClientAll ∗ sortNamesOk ⊢

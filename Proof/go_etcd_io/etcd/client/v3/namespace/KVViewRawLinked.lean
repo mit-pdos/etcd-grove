@@ -33,7 +33,7 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **The raw `*kv` is the view at the empty prefix**, linked. -/
-theorem client.kvViewRaw_law_holds [HasExt reflectExt] : client.kvViewRaw.law (GF := GF) (hG := hG) :=
+theorem client.kvViewRaw_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client.kvViewRaw.law (GF := GF) (hG := hG) :=
   client.kvViewRaw_law_of
     (kv.Get.wp_proofO client.v3.wp_NewOp client.v3.kv.wp_Do client.v3.wp_ContextError)
     (kv.Put.wp_proofO client.v3.wp_OpPut client.v3.kv.wp_Do client.v3.wp_ContextError)

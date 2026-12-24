@@ -8,15 +8,15 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update (none yet: no Link.lean).
 roots ^Proof/go_etcd_io/etcd/client/v3/experimental/recipes/(Link|Results)\.lean$
 axiom fmt.Sscanf.implOk 11943292000790109661
-axiom grpc.ClientConn.Invoke.wp_proof 5223664327862034717
+axiom grpc.ClientConn.Invoke.wp_proof 15581144367044957870
 axiom pbDeleteRangeRequestT_reg 3385837090526552138
-axiom pbDeleteRangeResponseT_reg 8619083954558821747
+axiom pbDeleteRangeResponseT_reg 16559877429602189109
 axiom pbPutRequestT_reg 3712289332428228597
-axiom pbPutResponseT_reg 4252572750464588996
-axiom pbRangeRequestT_reg 12617113888110351836
-axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 17595002064513674215
-axiom pbTxnResponseT_reg 1762389727721305260
+axiom pbPutResponseT_reg 5264055414405486900
+axiom pbRangeRequestT_reg 510104307286044570
+axiom pbRangeResponseT_reg 10098669835461710559
+axiom pbTxnRequestT_reg 9204391492580519837
+axiom pbTxnResponseT_reg 7323078456117874747
 axiom proto.EqualStatus.implOk 10522554373769022884
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

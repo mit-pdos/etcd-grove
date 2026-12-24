@@ -10,7 +10,6 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/daemonset/apimodel/Link
 axiom appsv1.DaemonSet.DeepCopyObject.implOk 6961053184838572011
 axiom corev1.Node.DeepCopyObject.implOk 4257561288572082481
 axiom corev1.Pod.DeepCopyObject.implOk 10110486049106340034
-axiom rand.Int63n.wp_proof 553358378012113509
 opaque Perennial.k8s_io.api.apps.v1.DaemonSet.DeepCopyObject.impl
 opaque Perennial.k8s_io.api.apps.v1.Resource.impl
 opaque Perennial.k8s_io.api.core.v1.Node.DeepCopyObject.impl
