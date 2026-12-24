@@ -15,6 +15,9 @@
 // model takes only from phase 7 S1 (U2); and rafthttp's client side (pipeline, stream, snapshot:
 // http.Transport.RoundTrip, chunked bodies) is phase 7 S5.
 //
+// Since 2026-12-24 the machine's program (MainDeployment) picks at random, at every boot, between Main
+// and etcd's own main (EtcdMain, etcdmain.go); why both, for now: MainDeploymentLogger.
+//
 // Nothing here is a copy of a driver's code: etcdstart's newServerMode is unexported and fixes the
 // snapshot and token-provider settings, so the configuration is built here (the same fields, the
 // examples' fixed values for the others: plan Q9).
@@ -26,6 +29,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/goose-lang/primitive"
 	"go.uber.org/zap"
 
 	"go.etcd.io/etcd/client/pkg/v3/types"
@@ -101,13 +105,24 @@ func MainDeployment(d deployment.Deployment, i int) {
 }
 
 // MainDeploymentLogger is member i's machine of the deployment d, logging to lg: if d is well
-// formed (deployment.WellFormed) and has a member i, MainLogger of member i's configuration
-// (ConfigOf); otherwise it returns at once.
+// formed (deployment.WellFormed) and has a member i, member i's configuration (ConfigOf) run either by
+// MainLogger, our own start of etcd, or by etcd's own main (EtcdMain), which logs its errors to standard
+// error, not to lg; otherwise it returns at once. The choice is made at every boot, so a member can crash
+// under one and recover under the other.
 func MainDeploymentLogger(d deployment.Deployment, i int, lg *zap.Logger) {
 	if deployment.WellFormed(d) != nil || i < 0 || i >= len(d.Members) {
 		return
 	}
-	MainLogger(ConfigOf(d, i), lg)
+	c := ConfigOf(d, i)
+	// TODO: run etcd's own main only, and remove MainLogger. For now a random choice between the two,
+	// because MainLogger checks one thing etcd's main does not: it panics if the initial corruption
+	// check fails, so the theorem rules that failure out. etcd's main logs the error and exits, which
+	// the theorem allows, so running it alone would lose the check.
+	if primitive.RandomUint64()%2 == 0 {
+		MainLogger(c, lg)
+		return
+	}
+	EtcdMain(c)
 }
 
 // MainBootOnly is member i's machine of the deployment d up to etcd's NewServer, for the boot-only
