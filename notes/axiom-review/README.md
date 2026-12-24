@@ -6,6 +6,7 @@ axioms) or every attack tried. The verdicts are also in `notes/audit.md`'s table
 
 | report | axioms | verdict |
 |---|---|---|
+| [http-serve-close](http-serve-close.md) | `http.Serve_implOk` over a listener that another thread may close (#102 item 6) | **sound with caveats** (2026-12-24): its soundness depends on the seal of `Proof/net/ListenerServe.lean`, enforced by `etc/import-all-check.py` in `etc/gates.sh`, not by the kernel; with the definitions exposed it was unsound. Follow-up: a net-model resource that permits `Close` but not `Accept` |
 | [snapshot-library](snapshot-library.md) | `Sha256Stream.streaming` and `reflect.DeepEqual.implOk_bytes32` | **survive** (2026-12-23, Go 1.27.3), with explicit digest method bindings still required |
 | [user-role-codec](user-role-codec/README.md) | `proto.{MarshalUser,UnmarshalUser,MarshalRole,UnmarshalRole}.wp_proof` (landing B2 of #91) | **retired: theorems** (2026-12-23); the two marshals were false at 2^48 bytes and take a size premise |
 | [string-unknown-fields](string-unknown-fields.md) | `txnRequestStringer.String.implOk`, `RangeRequest.String.implOk` on malformed unknown fields | **both false of Go**: the first fixed (2026-12-23, a premise its caller has; approved by coordinator-E, #102 8003388412), the second fixed too (2026-12-23, `p2-as-rangestr`: exported theorems about calling `Range` gain the premise: [the list](string-unknown-fields-range.md); approved, #102 8004514291) |

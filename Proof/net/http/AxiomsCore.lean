@@ -612,7 +612,10 @@ the opaque bodies, so that the statement names each opaque it speaks of (pin gat
 theorem `Serve_implOk_lit`.
 (#102 item 6, 2026-12-24) Of a listener whose state is shared (`httpListenerServe`, exclusive: the right to serve it
 once), so that another thread may close it, and only close it: `Serve` then returns `Accept`'s error
-(`Serve_sharedSpecOf`: what this claims of Go, the evidence, and that it relies on the seal of `netListenerServe`).
+(`Serve_sharedSpecOf`: what this claims of Go, and the evidence).
+**This axiom's soundness depends on the seal of `Proof/net/ListenerServe.lean`**, which the kernel does not check: it is
+enforced by `etc/import-all-check.py` (run by `etc/gates.sh` and CI). A proof that sees inside that module can serve a
+listener and accept from it at once, which panics in Go (`notes/axiom-review/http-serve-close.md`).
 The postcondition says nothing of the error; in Go it is not nil. Until then of `httpListenerAt`, the
 listener's state `Serve`'s own, whose statement follows (`Serve_specOf_of_shared`). -/
 axiom Serve_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :

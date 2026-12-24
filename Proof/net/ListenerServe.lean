@@ -16,8 +16,8 @@ the bodies were visible, a program could make the invariant itself, keep it (it 
 from `netListenerOpen_share`, which takes the listener's exclusive `netLis` and gives nothing that opens it.
 **Three things bypass the seal**: `import all` of this module; a file that is not a `module` importing it; and `import
 all` of a file that itself does the first (`ListenerServeClose.lean`, `http/WitSrv.lean`). `etc/import-all.txt` names the
-two files that may do the first, and seals both of them (`etc/import-all-check.py`, in the gates and CI). A law added here or there must give no
-access to `netLis`.
+two files that may do the first, and nobody may do the others: `etc/import-all-check.py` (in the gates and CI) reads the
+imports of every file and follows the chains. A law added here or there must give no access to `netLis`.
 
 A second line, inside the seal: the closer's view of the state (`netLisCloser`) must be given back closed, which no
 `Accept` can do; it limits who holds it, not who builds it.
