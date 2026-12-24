@@ -3,7 +3,7 @@ The results of the encoding/json model's translated part (`models/encoding/json`
 `Code/encoding/json`; mit-pdos/etcd-grove#24, J2/J3): each proved spec with its callees' proofs
 plugged in (Perennial's `sync.Mutex`), restated, with `#print axioms` of each.
 
-* the codec registry: `SetCodec`, `getCodec` (`Registry.lean`: `codecInv`, `codecUnset`,
+* the codec registry: `SetCodec`, `getCodec`, registered `decoderCodec` (`Registry.lean`: `codecInv`, `codecUnset`,
   `codecSetWith`);
 * validity: `isSpace`, `skipSpace`, `valid` (over the registered codec's `Scan`, `scanOk F`);
 * the stream decoder's pieces: `endsInNumber`, and `NewDecoder` at the model's decoder
@@ -73,6 +73,9 @@ variable [encoding.json.Assumptions] [sync.Assumptions] [reflect.Assumptions]
 theorem getCodec.wp : getCodec.spec (GF := GF) (hG := hG) :=
   getCodec.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 
+theorem decoderCodec.wp : decoderCodec.spec (GF := GF) (hG := hG) :=
+  decoderCodec.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+
 theorem SetCodec.wp : SetCodec.spec (GF := GF) (hG := hG) :=
   SetCodec.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 
@@ -128,6 +131,7 @@ end encoding.json
 end Perennial
 
 #print axioms Perennial.encoding.json.getCodec.wp
+#print axioms Perennial.encoding.json.decoderCodec.wp
 #print axioms Perennial.encoding.json.SetCodec.wp
 #print axioms Perennial.encoding.json.isSpace.wp
 #print axioms Perennial.encoding.json.skipSpace.wp

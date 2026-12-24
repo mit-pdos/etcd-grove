@@ -33,7 +33,7 @@ axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 16398671176890752230
+axiom storage.NewBackendQuota.wp_proof 17248979933647813665
 axiom streamKeyFromCtx.implOk 14572347684748769517
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
