@@ -75,6 +75,7 @@ def typedW (w : Workload) : typed.Workload :=
   else if w.kind = W64 16 then .mirror
   else if w.kind = W64 17 then .health c o
   else if w.kind = W64 19 then .recipes
+  else if w.kind = W64 20 then .stm c o
   else .leasing c o
 
 /-- The typed server configuration. -/
@@ -95,18 +96,13 @@ def typedOf (d : Deployment) : typed.Deployment where
   workloads := d.workloads.map typedW
   nodes := d.nodes
 
-/-- Kinds 18 and 20 have no names yet, so the checked table skips those slots. -/
+/-- Kind 18 has no name, so the checked table skips its slot. -/
 theorem kindKnown_cases (k : w64) (h : kindKnown k) :
     k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 3 ∨ k = W64 4 ∨ k = W64 5 ∨ k = W64 6 ∨
     k = W64 7 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 10 ∨ k = W64 11 ∨ k = W64 12 ∨ k = W64 13 ∨
-    k = W64 14 ∨ k = W64 15 ∨ k = W64 16 ∨ k = W64 17 ∨ k = W64 19 ∨ k = W64 21 := by
+    k = W64 14 ∨ k = W64 15 ∨ k = W64 16 ∨ k = W64 17 ∨ k = W64 19 ∨ k = W64 20 ∨ k = W64 21 := by
   obtain ⟨h0, h20, hname⟩ := h
   have h18 : k ≠ W64 18 := by
-    intro he
-    apply hname
-    rw [he]
-    rfl
-  have h20' : k ≠ W64 20 := by
     intro he
     apply hname
     rw [he]
@@ -115,7 +111,7 @@ theorem kindKnown_cases (k : w64) (h : kindKnown k) :
 
 /-- The typed workload's kind is the Go kind's number. -/
 theorem typedW_kind (w : Workload) (h : kindKnown w.kind) : (typedW w).kind = uint.nat w.kind := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.kind]
 
 /-- The typed workload's predicates are the Go kind's. -/
@@ -126,7 +122,7 @@ theorem typedW_preds (w : Workload) (h : kindKnown w.kind) :
     (typedW w).grantsLeases = kindGrantsLeases w.kind ∧
     ((typedW w = .compact) ↔ w.kind = W64 3) ∧
     ((typedW w).needsHealth = true ↔ w.kind = W64 17) := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.writesKeys, typed.Workload.needsSoleWriter,
       typed.Workload.alone, typed.Workload.needsAuth, typed.Workload.grantsLeases, typed.Workload.needsHealth,
       kindWritesKeys, kindNeedsSoleWriter, kindAlone, kindGrantsLeases]
@@ -157,7 +153,7 @@ bounds. -/
 theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk) :
     (typedW w).Encodes w ∧ (typedW w).BoundsOk := by
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, ↓reduceIte, true_or, or_true] at hb ⊢ <;>
     simp only [typed.Workload.Encodes, typed.Workload.BoundsOk, e, true_and, and_true]
   · obtain ⟨h1, h2, h3, h4⟩ := hb
@@ -168,6 +164,8 @@ theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk)
     exact ⟨⟨by omega, by omega⟩, by omega, toNat_mul_lt _ _ (2 ^ 62) (by decide) h1 h3 h4⟩
   · obtain ⟨h1, h2⟩ := hb
     exact ⟨by omega, by omega⟩
+  · obtain ⟨h1, h2, h3⟩ := hb
+    exact ⟨⟨by omega, by omega⟩, by omega⟩
   · obtain ⟨h1, h2, h3⟩ := hb
     exact ⟨⟨by omega, by omega⟩, by omega⟩
   · obtain ⟨h1, h2, h3⟩ := hb
@@ -213,7 +211,7 @@ theorem typedW_nodeCount (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsO
     (hn : W64 n = w.goNodeCount) (hlt : n < 2 ^ 63) : (typedW w).nodeCount = n := by
   unfold Workload.goNodeCount at hn
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, typed.Workload.nodeCount, ↓reduceIte,
       true_or, or_true] at hn hb ⊢
   · obtain ⟨h1, -⟩ := hb

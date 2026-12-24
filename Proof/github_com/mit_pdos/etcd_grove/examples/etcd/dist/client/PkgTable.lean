@@ -1363,7 +1363,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h264 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h51, h108, h126, h239, h238, h18, h114, h74, h214, h70, h10, h240, h237, h130, h50, h37, h151, h241, h249, h250, h251, h256, h113, h112, h257, h259, h260, h78, h244, h247, h262, h23, h263, h245, h246, h248, True.intro⟩
+    exact ⟨h12, h11, h51, h108, h126, h239, h238, h18, h114, h74, h214, h70, h10, h240, h237, h130, h50, h37, h151, h241, h249, h250, h251, h256, h113, h112, h257, h259, h260, h78, h244, h247, h262, h5, h23, h263, h245, h246, h248, True.intro⟩
   exact h264
 
 end table

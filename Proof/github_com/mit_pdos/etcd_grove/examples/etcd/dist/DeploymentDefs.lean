@@ -119,6 +119,10 @@ inductive Workload where
   | health (loops rounds : Nat)
   /-- Queue FIFO, reader/writer lock and barrier checks. -/
   | recipes
+  /-- (#102 item 13) Concurrent loops that move money between accounts under `st/`, each transfer one transaction
+  of client/v3/concurrency's STM (`RunSTM`), each loop running this many rounds: the accounts' total never changes
+  and no transfer that returned success is lost. -/
+  | stm (loops rounds : Nat)
   /-- (#102 item 14) Two clients with etcd leasing KVs (client/v3/leasing) over one prefix (`RunLeasing`): concurrent
   loops, each running this many rounds, every round on a key of its own; a Get answered from the cache while the
   key's lease record is there is what etcd holds. -/
@@ -130,7 +134,7 @@ def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11 | .authAdmin => 12 | .locks => 13 | .moveLeader .. => 14 | .naming => 15 | .mirror => 16
-  | .health .. => 17 | .recipes => 19 | .leasing .. => 21
+  | .health .. => 17 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -175,6 +179,7 @@ def Workload.BoundsOk : Workload → Prop
   | .maint c _ => c < 2 ^ 31
   | .moveLeader c _ => c < 2 ^ 31
   | .health c _ => c < 2 ^ 31
+  | .stm c _ => c < 2 ^ 31
   | .leasing c _ => c < 2 ^ 31
   | _ => True
 
@@ -363,6 +368,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .naming, w => w.kind = W64 15
   | .mirror, w => w.kind = W64 16
   | .health c o, w => w.kind = W64 17 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .stm c o, w => w.kind = W64 20 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .leasing c o, w => w.kind = W64 21 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the

@@ -36,7 +36,7 @@ def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
     go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
     go!"authAdmin", go!"locks", go!"moveLeader", go!"naming", go!"mirror", go!"health",
-    go!"", go!"recipes", go!"", go!"leasing"]
+    go!"", go!"recipes", go!"stm", go!"leasing"]
 
 theorem kindNameList_length : kindNameList.length = 22 := rfl
 
@@ -78,7 +78,7 @@ def Workload.goBoundsOk (w : Workload) : Prop :=
   else if w.kind = W64 1 ∨ w.kind = W64 2 then
     0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o ∧ (c = 0 ∨ o ≤ (2 ^ 62 - 1) / c)
   else if w.kind = W64 10 then 0 ≤ c ∧ c ≤ 256
-  else if w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 21 then 0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o
+  else if w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 20 ∨ w.kind = W64 21 then 0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o
   else True
 
 instance (w : Workload) : Decidable w.goBoundsOk := by unfold Workload.goBoundsOk; infer_instance

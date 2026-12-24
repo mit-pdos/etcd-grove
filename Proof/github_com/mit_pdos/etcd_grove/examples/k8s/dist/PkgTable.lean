@@ -1412,7 +1412,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h264 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h113, h95, h126, h239, h238, h18, h114, h60, h214, h56, h6, h240, h237, h130, h54, h34, h151, h241, h249, h250, h251, h256, h100, h99, h257, h259, h260, h64, h244, h247, h262, h23, h263, h245, h246, h248, True.intro⟩
+    exact ⟨h12, h11, h113, h95, h126, h239, h238, h18, h114, h60, h214, h56, h6, h240, h237, h130, h54, h34, h151, h241, h249, h250, h251, h256, h100, h99, h257, h259, h260, h64, h244, h247, h262, h10, h23, h263, h245, h246, h248, True.intro⟩
   have h265 : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.runtime.schema (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
