@@ -49,7 +49,8 @@ theorem leasingKV.rescind.wp_proof
   ihave #Hstep : □ (∀ (st' : LeaseCacheSt) (tt : time.Time), leasingX lkv γ st' 1 ={⊤}=∗
       leasingX lkv γ (st'.evict key tt) 1 ∗ (fun _ => iprop(True)) st') $$ []
   · iintro !> %st' %tt HX
-    imod leasingX_step (GF := GF) lkv γ st' (st'.evict key tt) $$ HX with ⟨HX, -⟩
+    imod leasingX_step (GF := GF) lkv γ st' (st'.evict key tt)
+      (keepKeys_evict key tt st') $$ HX with ⟨HX, -⟩
     imodintro
     iframe
   (try wp_auto)
@@ -149,7 +150,7 @@ theorem leasingKV.rescind.wp_proof
     · (try iframe Hlt)
       ipureintro
       refine ⟨TxnModel.under_nil _, ?_, by
-        have h := leasingTxn.rescind (pfx := pfx) (U := γ.adm) key rev
+        have h := leasingTxn.rescind (pfx := pfx) (U := fun _ => False) key rev
         rw [leaseGuard_key] at h; exact h⟩
       simp [txnSizeOk, txnWireLen, cmpWireLen, TxnOp.wireLen, opWireLen, wireSlack, TxnBuild.empty,
         TxnModel.empty, compareM, cmpKeyM, op_simps]

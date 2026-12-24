@@ -6,8 +6,9 @@ The transactions the leasing KV sends (`kv.go`, `txn.go`), as a predicate on the
 A KV whose history keeps an invariant accepts only transactions that keep it, so `isLeasingKV` asks
 its KV for these shapes and no others, as `concurrency.contenderTxn` does for the lock and election
 recipes. Two things in a shape are the user's: the operation (or transaction) itself, which the
-predicate `U` admits, and nothing else. `U` is fixed when the leasing KV is made
-(`LeasingNames.adm`); `fun _ => True` admits everything.
+predicate `U` admits, and nothing else. `leasingOwn` (`U` false) is what leasing sends of its own; a
+method that sends a user's write takes the right to its shapes (`keyWrites`, `deleteWrites`,
+`isServerTxnOf`) from its caller.
 
 What the shapes do **not** say, because the code does not ensure it: how often a write is sent (`put`
 and `delete` may commit one operation twice, `issues/leasing-modify-uncached-once.md`), that a guard's
@@ -78,39 +79,48 @@ theorem leaseGuard_range (pfx k e : GoString) (g : w64) (he : e ≠ []) :
       compareM (cmpWithRangeM (pfx ++ e) (cmpKeyM .create (pfx ++ k))) .lt (.num g) := by
   simp [leaseGuard, leaseEnd, he]
 
-/-- `gs` has the guard of what the operation `o` writes (`o.t = W64 1`: a get). -/
-def guardsOp (pfx : GoString) (gs : List CmpModel) (o : OpFull) : Prop :=
-  o.t ≠ W64 1 → ∃ g, leaseGuard pfx o.key o.base.rangeEnd g ∈ gs
+/-- `gs` has the guard of what the operation `o` writes (`o.t = W64 1`: a get); `G k g`: what is
+known of the revision `g` in the guard of a single key `k`. -/
+def guardsOp (pfx : GoString) (G : GoString → w64 → Prop) (gs : List CmpModel) (o : OpFull) : Prop :=
+  o.t ≠ W64 1 → ∃ g, leaseGuard pfx o.key o.base.rangeEnd g ∈ gs ∧ (o.base.rangeEnd = [] → G o.key g)
 
 /-- `gs` guards those of the first `n` operations of `os` that satisfy `P` (a guard loop's progress). -/
-def guardsUpTo (P : OpFull → Prop) (pfx : GoString) (gs : List CmpModel) (os : List OpFull) (n : Nat) :
-    Prop := ∀ i o, i < n → os[i]? = some o → P o → guardsOp pfx gs o
+def guardsUpTo (P : OpFull → Prop) (pfx : GoString) (G : GoString → w64 → Prop)
+    (gs : List CmpModel) (os : List OpFull) (n : Nat) :
+    Prop := ∀ i o, i < n → os[i]? = some o → P o → guardsOp pfx G gs o
 
-theorem guardsUpTo_zero (P : OpFull → Prop) (pfx : GoString) (gs : List CmpModel) (os : List OpFull) :
-    guardsUpTo P pfx gs os 0 := fun _ _ h => absurd h (Nat.not_lt_zero _)
+theorem guardsUpTo_zero (P : OpFull → Prop) (pfx : GoString) (G : GoString → w64 → Prop)
+    (gs : List CmpModel) (os : List OpFull) : guardsUpTo P pfx G gs os 0 := fun _ _ h => absurd h (Nat.not_lt_zero _)
 
-theorem guardsUpTo_step {P : OpFull → Prop} {pfx : GoString} {gs gs' : List CmpModel}
-    {os : List OpFull} {n n' : Nat} {o : OpFull} (h : guardsUpTo P pfx gs os n)
-    (hs : ∀ c ∈ gs, c ∈ gs') (hi : os[n]? = some o) (ho : P o → guardsOp pfx gs' o)
-    (hn : n' = n + 1) : guardsUpTo P pfx gs' os n' := by
+theorem guardsUpTo_step {P : OpFull → Prop} {pfx : GoString} {G : GoString → w64 → Prop}
+    {gs gs' : List CmpModel} {os : List OpFull} {n n' : Nat} {o : OpFull}
+    (h : guardsUpTo P pfx G gs os n)
+    (hs : ∀ c ∈ gs, c ∈ gs') (hi : os[n]? = some o) (ho : P o → guardsOp pfx G gs' o)
+    (hn : n' = n + 1) : guardsUpTo P pfx G gs' os n' := by
   intro i o' hlt hi' hP
   by_cases hin : i = n
   · subst hin; rw [hi] at hi'; cases hi'; exact ho hP
   · intro ht
     obtain ⟨g, hg⟩ := h i o' (by omega) hi' hP ht
-    exact ⟨g, hs _ hg⟩
+    exact ⟨g, hs _ hg.1, hg.2⟩
 
-theorem guardsUpTo_all {P : OpFull → Prop} {pfx : GoString} {gs : List CmpModel} {os : List OpFull}
-    {n : Nat} (h : guardsUpTo P pfx gs os n) (hn : os.length ≤ n) : ∀ o ∈ os, P o → guardsOp pfx gs o := by
+theorem guardsUpTo_all {P : OpFull → Prop} {pfx : GoString} {G : GoString → w64 → Prop}
+    {gs : List CmpModel} {os : List OpFull} {n : Nat} (h : guardsUpTo P pfx G gs os n)
+    (hn : os.length ≤ n) : ∀ o ∈ os, P o → guardsOp pfx G gs o := by
   intro o ho
   obtain ⟨i, hi, he⟩ := List.getElem_of_mem ho
   exact h i o (by omega) (by rw [List.getElem?_eq_getElem hi, he])
 
 /-- `gs` has a guard for everything the transaction `t` writes, in either branch, and `t` has no
-nested transaction. -/
-def guardsTxn (pfx : GoString) (gs : List CmpModel) (t : TxnModel) : Prop :=
+nested transaction (`G`: as in `guardsOp`). -/
+def guardsTxn (pfx : GoString) (G : GoString → w64 → Prop) (gs : List CmpModel) (t : TxnModel) : Prop :=
   ∀ op ∈ t.thenOps ++ t.elseOps, (∀ cs ts es, op ≠ .txn cs ts es) ∧
-    ∀ k e, opTarget op = some (k, e) → ∃ g, leaseGuard pfx k e g ∈ gs
+    ∀ k e, opTarget op = some (k, e) → ∃ g, leaseGuard pfx k e g ∈ gs ∧ (e = [] → G k g)
+
+theorem guardsTxn_mono {pfx : GoString} {G G' : GoString → w64 → Prop} {gs : List CmpModel}
+    {t : TxnModel} (hG : ∀ k g, G k g → G' k g) (h : guardsTxn pfx G gs t) :
+    guardsTxn pfx G' gs t := fun op hop =>
+  ⟨(h op hop).1, fun k e hk => let ⟨g, h1, h2⟩ := (h op hop).2 k e hk; ⟨g, h1, fun he => hG k g (h2 he)⟩⟩
 
 /-- `fallback`'s get of the lease keys of `[k, e)`. -/
 def leaseKeysGet (pfx k e : GoString) : OpFull :=
@@ -158,21 +168,57 @@ inductive leasingTxn (pfx : GoString) (U : TxnModel → Prop) : TxnModel → Pro
                          thenOps := [.delete (opDeleteModel (pfx ++ k) [])], elseOps := [] }
   /-- `serverTxn`: the user's transaction nested, every write guarded, else gets of lease keys. -/
   | user (t : TxnModel) (gs : List CmpModel) (fs : List OpFull) (hU : U t)
-      (hg : guardsTxn pfx gs t) (hf : ∀ f ∈ fs, ∃ k e, f = leaseKeysGet pfx k e) :
+      (hg : guardsTxn pfx (fun _ _ => True) gs t) (hf : ∀ f ∈ fs, ∃ k e, f = leaseKeysGet pfx k e) :
       leasingTxn pfx U { cmps := gs, thenOps := [.txn t.cmps t.thenOps t.elseOps],
                          elseOps := fs.map .get }
 
 /-- `t` is what `serverTxn` sends for the user's transaction `u`: nested, every write guarded, else
-gets of lease keys (`leasingTxn.user`'s shape). The guards' revisions are the cache's. -/
-def isServerTxnOf (pfx : GoString) (u t : TxnModel) : Prop :=
+gets of lease keys (`leasingTxn.user`'s shape). `G`: what is known of the guards' revisions. -/
+def isServerTxnOf (pfx : GoString) (G : GoString → w64 → Prop) (u t : TxnModel) : Prop :=
   ∃ (gs : List CmpModel) (fs : List OpFull),
     t = { cmps := gs, thenOps := [.txn u.cmps u.thenOps u.elseOps], elseOps := fs.map .get } ∧
-    guardsTxn pfx gs u ∧ ∀ f ∈ fs, ∃ k e, f = leaseKeysGet pfx k e
+    guardsTxn pfx G gs u ∧ ∀ f ∈ fs, ∃ k e, f = leaseKeysGet pfx k e
 
-theorem isServerTxnOf.leasing {pfx : GoString} {U : TxnModel → Prop} {u t : TxnModel}
-    (h : isServerTxnOf pfx u t) (hU : U u) : leasingTxn pfx U t := by
+theorem isServerTxnOf.leasing {pfx : GoString} {G : GoString → w64 → Prop} {U : TxnModel → Prop} {u t : TxnModel}
+    (h : isServerTxnOf pfx G u t) (hU : U u) : leasingTxn pfx U t := by
   obtain ⟨gs, fs, rfl, hg, hf⟩ := h
-  exact .user u gs fs hU hg hf
+  exact .user u gs fs hU (guardsTxn_mono (fun _ _ _ => trivial) hg) hf
+
+/-- What leasing sends of its own: `acquire`, `rescind`, and `revoke` with a get. -/
+abbrev leasingOwn (pfx : GoString) : TxnModel → Prop := leasingTxn pfx (fun _ => False)
+
+/-- `tryModifyOp`'s transaction. -/
+abbrev modifyTxn (pfx k : GoString) (top : TxnOp) (g : w64) : TxnModel :=
+  { cmps := [leaseGuard pfx k [] g], thenOps := [top], elseOps := [] }
+
+/-- `revoke`'s transaction. -/
+abbrev revokeTxn (pfx k : GoString) (top : TxnOp) (g : w64) : TxnModel :=
+  { cmps := [leaseGuard pfx k [] g], thenOps := [top], elseOps := [.putKeep (pfx ++ k) go!"REVOKE"] }
+
+/-- **What a put or delete `top` of the single key `k` sends**: `tryModifyOp`'s and `revoke`'s
+transactions, with guards whose revisions `g` satisfy `G k g`. -/
+def keyWrites (pfx k : GoString) (top : TxnOp) (G : GoString → w64 → Prop) (t : TxnModel) : Prop :=
+  ∃ g, G k g ∧ (t = modifyTxn pfx k top g ∨ t = revokeTxn pfx k top g)
+
+/-- **What a delete `o` sends**: `keyWrites` for a single key; for a range `deleteRangeRPC`'s
+transaction, guarded at any revision. -/
+def deleteWrites (pfx : GoString) (o : OpFull) (G : GoString → w64 → Prop) (t : TxnModel) : Prop :=
+  (o.base.rangeEnd = [] ∧ keyWrites pfx o.key (.delete o) G t) ∨
+    (o.base.rangeEnd ≠ [] ∧ ∃ m, t = drpcTxn pfx o.key o.base.rangeEnd m)
+
+theorem keyWrites.leasing {pfx k : GoString} {top : TxnOp} {G : GoString → w64 → Prop} {t : TxnModel}
+    {U : TxnModel → Prop} (h : keyWrites pfx k top G t) (hw : writesKey k top)
+    (hU : U (singleTxn top)) : leasingTxn pfx U t := by
+  obtain ⟨g, -, rfl | rfl⟩ := h
+  · exact .modify k top g hw hU
+  · exact .revoke k top g (Or.inr ⟨hw, hU⟩)
+
+theorem deleteWrites.leasing {pfx : GoString} {o : OpFull} {G : GoString → w64 → Prop} {t : TxnModel}
+    {U : TxnModel → Prop} (h : deleteWrites pfx o G t) (ho : o.t = W64 3)
+    (hU : admitsDelete U o.key o.base.rangeEnd) : leasingTxn pfx U t := by
+  rcases h with ⟨he, h⟩ | ⟨he, m, rfl⟩
+  · exact h.leasing (by simp only [writesKey, opTarget, he]) (hU o ho rfl rfl)
+  · exact .deleteRange _ _ m he hU
 
 /-- Admitting more user writes admits more transactions. -/
 theorem leasingTxn_mono {pfx : GoString} {U V : TxnModel → Prop} (h : ∀ t, U t → V t) {t : TxnModel}
@@ -244,12 +290,12 @@ theorem opTarget_of {o : OpFull} {op : TxnOp} (h : txnOpOf o = some op)
   · cases h
 
 /-- **The guards of the operations guard the transaction** they make. -/
-theorem guardsTxn_of (pfx : GoString) (gs : List CmpModel) (cs : List CmpModel)
+theorem guardsTxn_of (pfx : GoString) (G : GoString → w64 → Prop) (gs : List CmpModel) (cs : List CmpModel)
     (os1 os2 : List OpFull) (tops eops : List TxnOp)
     (h1 : os1.mapM txnOpOf = some tops) (h2 : os2.mapM txnOpOf = some eops)
     (hp : ∀ o ∈ os1 ++ os2, o.t = W64 2 → o.base.rangeEnd = [])
-    (hg : ∀ o ∈ os1 ++ os2, guardsOp pfx gs o) :
-    guardsTxn pfx gs { cmps := cs, thenOps := tops, elseOps := eops } := by
+    (hg : ∀ o ∈ os1 ++ os2, guardsOp pfx G gs o) :
+    guardsTxn pfx G gs { cmps := cs, thenOps := tops, elseOps := eops } := by
   have hm : ∀ (os : List OpFull) (ops : List TxnOp), os.mapM txnOpOf = some ops →
       ∀ op ∈ ops, ∃ o ∈ os, txnOpOf o = some op := by
     intro os

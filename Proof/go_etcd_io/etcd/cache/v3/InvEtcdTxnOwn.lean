@@ -620,29 +620,6 @@ theorem txnCommitResultOWith_drop (pfx : GoString) (lo : w64) (t : TxnModel)
     iexists r, s, hm
     iexact H
 
-/-- `txnCommitResult` (the response read-only) with `Φ r s` on success. -/
-def txnCommitResultWith (pfx : GoString) (lo : w64) (t : TxnModel)
-    (Φ : w64 → List EtcdKv → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil⌝ ∨
-    (⌜err = GoInterface.nil⌝ ∗ ∃ (r : w64) (s : List EtcdKv),
-      txnRespAt resp r (runTxn r s t).1 (t.branch (runTxn r s t).1) (runTxn r s t).2.2 ∗
-      etcdReached r ∗
-      ⌜(t.linearizable = true → sint.Z lo ≤ sint.Z r) ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧
-        EtcdStateWf pfx s⌝ ∗
-      txnStates pfx r s (runTxn r s t).2.1 (txnWrote (runTxn r s t).2.2) ∗ Φ r s))
-
-theorem txnCommitResultWith_drop (pfx : GoString) (lo : w64) (t : TxnModel)
-    (Φ : w64 → List EtcdKv → IProp GF) (resp : Loc) (err : GoInterface) :
-    txnCommitResultWith pfx lo t Φ resp err ⊢ txnCommitResult pfx lo t resp err := by
-  unfold txnCommitResultWith txnCommitResult
-  iintro (%h | ⟨%h, %r, %s, H1, H2, H3, H4, -⟩)
-  · ileft; ipureintro; exact h
-  · iright
-    isplitr
-    · ipureintro; exact h
-    iexists r, s
-    iframe
-
 /-! ## The builder with nested operations and owned responses -/
 
 /-- **The builder** `t` with abstract state `B`, with nested operations (see the module docstring;

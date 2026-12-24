@@ -83,14 +83,14 @@ variable [sem : go.Semantics]
 /-- **A guarded transaction's owned result**: its `Succeeded` field, and if it is true, the
 committed `top` (`opCommitted`, given the field back). -/
 theorem txnCommitOk_guarded (lo : w64) (cs : List CmpModel) (top : TxnOp) (els : List TxnOp)
-    (resp : Loc) (hlin : (TxnModel.linearizable ⟨cs, [top], els⟩) = true) :
+    (resp : Loc) (G : List EtcdKv → Prop) (hcs : ∀ s, cs.all (cmpHolds s) = true → G s) (hlin : (TxnModel.linearizable ⟨cs, [top], els⟩) = true) :
     txnCommitOk (GF := GF) [] lo ⟨cs, [top], els⟩ resp ⊢
       ∃ (ok : Bool) (hdr : Loc) (hm : HdrM),
         structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ hdr ∗ hdrFull hdr hm ∗
         ⌜0 < sint.Z hm.revision ∧ sint.Z hm.revision < 2 ^ 63 - 1⌝ ∗
         structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦ ok ∗
         (if ok then (structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦ true -∗
-          opCommitted lo top resp) else iprop(True)) := by
+          opCommitted lo top G resp) else iprop(True)) := by
   unfold txnCommitOk txnCommitAt txnRespOwn
   iintro ⟨%r, %s, %hm, %Hhm, ⟨%hdr, %sl, %ps, #HH, #Hhf, HS, #HR, #Hps, Hops⟩, #Hr, %Hf, #Hts⟩
   cases hok : (runTxn r s ⟨cs, [top], els⟩).1
@@ -117,12 +117,38 @@ theorem txnCommitOk_guarded (lo : w64) (cs : List CmpModel) (top : TxnOp) (els :
     iframe
     iframe #
     ipureintro
-    exact ⟨Hhm, Hf.1 hlin, Hf.2.1, Hf.2.2.1, Hf.2.2.2⟩
+    exact ⟨Hhm, Hf.1 hlin, Hf.2.1, Hf.2.2.1, Hf.2.2.2, hcs s hok⟩
+
+/-- **A put's step on the tokens** (`ToksWrote`): the key's value was `F`'s, or gone (`v`), when the
+guard held, and followed the put. -/
+theorem toksWrote_put {γ : LeasingNames} {pfx : GoString} {K : GoString → Bool}
+    {F : GoString → Option LeaseVal} {o : OpFull} {v v' : Option LeaseVal} {hm : HdrM}
+    {s : List EtcdKv} (ht : o.t = W64 2) (hv : v = F o.key ∨ v = none)
+    (hg : ToksGuard γ pfx K (tokSet F o.key v) o.key s)
+    (h : v' = none ∨ ∃ w, v = some w ∧ v' = some (w.upd hm o.key o.val)) :
+    ToksWrote γ pfx K [o] hm s F (tokSet F o.key v') := by
+  intro k hk hKk
+  by_cases hkk : k = o.key
+  · subst hkk
+    have h' : tokOps hm o.key [o] v v' := by
+      rcases h with h | ⟨w, hw, h⟩
+      · exact Or.inl h
+      · refine Or.inr ⟨w, hw, ?_⟩
+        rw [h, ← LeaseVal.op_put hm w ht]; rfl
+    have hg' := hg hk hKk
+    rw [tokSet_same] at hg' ⊢
+    rcases hv with rfl | rfl
+    · exact ⟨h', fun _ _ _ => hg'⟩
+    · exact ⟨tokOps_of_none h' _, fun _ _ _ => keyGuarded_none hg' _⟩
+  · rw [tokSet_ne F hkk]
+    refine ⟨tokOps_same (fun o' ho' => ?_) _, fun o' ho' hn => ?_⟩
+    · rw [List.mem_singleton.1 ho', opTouches_put ht]; exact fun h => hkk h.symm
+    · rw [List.mem_singleton.1 ho'] at hn; exact absurd hn.2.2.symm hkk
 
 /-- **A committed put's response** (owned): the header, `Succeeded`, the put's response with its
 `Header` field owned. -/
-theorem opCommitted_put (lo : w64) (top : TxnOp) (resp : Loc) (htop : putKind top = true) :
-    opCommitted (GF := GF) lo top resp ⊢
+theorem opCommitted_put (lo : w64) (top : TxnOp) (G : List EtcdKv → Prop) (resp : Loc) (htop : putKind top = true) :
+    opCommitted (GF := GF) lo top G resp ⊢
       ∃ (r : w64) (s : List EtcdKv) (hm : HdrM) (hdr : Loc) (rsl : GoSlice) (p0 w pr h0 : Loc),
         ⌜hm.revision = r⌝ ∗
         structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ hdr ∗ hdrFull hdr hm ∗
@@ -134,7 +160,7 @@ theorem opCommitted_put (lo : w64) (top : TxnOp) (resp : Loc) (htop : putKind to
         structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" w ↦□ pr ∗ ⌜pr ≠ null⌝ ∗
         structFieldRef etcdserverpb.PutResponse go!"Header" pr ↦ h0 ∗
         etcdReached r ∗
-        ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s⌝ ∗
+        ⌜sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf [] s ∧ G s⌝ ∗
         txnStates [] r s (applyTxnOp r s top).1 true := by
   unfold opCommitted txnRespOwn
   iintro ⟨%r, %s, %hm, %Hhm, ⟨%hdr, %sl, %ps, #HH, #Hhf, HS, #HR, #Hps, Hops⟩, #Hr, %Hf, #Hts⟩

@@ -38,24 +38,27 @@ theorem leasingKV.tryModifyOp.wp_proof
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
     (hEvict : leaseCache.Evict.spec (GF := GF) (hG := hG)) :
     leasingKV.tryModifyOp.spec (GF := GF) (hG := hG) := by
-  intro lkv γ pfx ctx cs opv o top lo
-  wp_start as ⟨Hlt, #Hlkv, #Hctx, #HctxC, #Hop, #Hlo, %Hpre⟩
-  obtain ⟨Htop, Hw, Hsh, Hadm⟩ := Hpre
-  have Hot := writesKey_kind Htop Hw
+  intro lkv γ pfx ctx cs opv o top lo K F
+  wp_start as ⟨Hlt, ⟨#Hlkv, #Hctx, #HctxC, #Hop, #Hlo, %Hpre⟩, #Hsend, Ht, %HK⟩
+  obtain ⟨Htop, Hot, Hsh⟩ := Hpre
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
-  icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hcl, #Hkvf, #Hpfxf, #Hctxf,
-    #Hcan, #Hosl, #HKV, #HDo, #HTxn, #HLC, #Hlctx, #Hlcc, #HlctxC, #Hcache, #Hwg, #Hwginv, #Hpool, %Hbound⟩
+  icases Hlkv' with ⟨%cl, %kv0, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hcl, -, #Hpfxf, #Hctxf,
+    #Hcan, #Hosl, #HKV, #HDo, -, #HLC, #Hlctx, #Hlcc, #HlctxC, #Hcache, #Hwg, #Hwginv, #Hpool, %Hbound⟩
+  iunfold lkvSends at Hsend
+  icases Hsend with ⟨%kv, #Hkvf, #HTxn⟩
   ihave #Hpeek := leasingX_peek (GF := GF) lkv γ
-  ihave #Hwaitc := leasingX_waitc (GF := GF) lkv γ
+  ihave Hlk := leasingX_lock_step lkv γ K F o.key HK $$ Ht
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   (try wp_auto)
   wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
   wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
   (try wp_auto)
-  wp_apply (hLock (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) o.key)
-    $$ [$Hcache $Hpeek $Hwaitc] as %wc %rv ⟨%st, %Hrv, -, -, Hwcres⟩
+  wp_apply (hLock (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) o.key
+    (lockToks γ K F o.key)) $$ [$Hcache $Hpeek $Hlk] as %wc %rv ⟨%st, %Hrv, -, -, Ht, Hwcres⟩
+  unfold lockToks
+  icases Ht with ⟨%v, Ht, %Hv⟩
   (try wp_auto)
   wp_apply hCR (pfx ++ o.key) $$ [$Hcv] as %c0 #Hc0
   (try wp_auto)
@@ -122,40 +125,45 @@ theorem leasingKV.tryModifyOp.wp_proof
   wp_apply HCommit $$ %_ %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    refine ⟨TxnModel.under_nil _, ?_, by
-      have h := leasingTxn.modify (pfx := pfx) (U := γ.adm) o.key top (rv + W64 1) Hw Hadm
-      rw [leaseGuard_key] at h; exact h⟩
+    refine ⟨TxnModel.under_nil _, ?_, rv + W64 1,
+      tokGuard_set Hv.1 (fun hin _ => by rw [tokSet_same, Hrv]; exact (Hv.2.1 hin).guardRev),
+      by rw [modifyTxn, leaseGuard_key]⟩
     have hw := txnOpOf_wireLen_le Htop
     obtain ⟨h1, h2, h3⟩ := Hsh
     simp only [opWireLen, wireSlack] at hw
     simp [txnSizeOk, txnWireLen, cmpWireLen, TxnOp.wireLen, compareM, cmpKeyM, wireSlack]
     word
-  ihave #Hstep : □ (∀ (st' : LeaseCacheSt) (tt : time.Time), leasingX lkv γ st' 1 ={⊤}=∗
-      leasingX lkv γ (st'.evict o.key tt) 1 ∗ (fun _ => iprop(True)) st') $$ []
-  · iintro !> %st' %tt HX
-    imod leasingX_step (GF := GF) lkv γ st' (st'.evict o.key tt) $$ HX with ⟨HX, -⟩
-    imodintro
-    iframe
   iunfold txnCommitResultO at Hres
   icases Hres with (⟨%Hne, -⟩ | ⟨%Heq, Hok⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
       cases err with
       | nil => exact absurd rfl Hne
       | ok e => exact ⟨e, rfl⟩
+    ihave Hstep := leasingX_evict_step lkv γ K (tokSet F o.key v) o.key HK $$ Ht
     (try wp_auto)
     wp_apply (hEvict (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingSeen γ) o.key
-      (fun _ => iprop(True))) $$ [$Hcache $Hpeek $Hstep] as %_ -
+      (fun _ => leasingToks γ K (tokSet (tokSet F o.key v) o.key none))) $$ [$Hcache $Hpeek $Hstep]
+      as %_ ⟨%_, -, -, -, Ht⟩
+    rw [tokSet_set]
     icases Hwcres with (⟨%Hn, %Hwc⟩ | ⟨%Hs, Hwc⟩)
     · subst Hwc
       (try wp_auto)
       iapply HΦ
       iframe Hlt
-      ileft; ipureintro; exact ⟨rfl, rfl⟩
+      iexists none
+      iframe Ht
+      isplitr
+      · ipureintro; right; rfl
+      ileft; ipureintro; exact ⟨rfl, rfl, fun _ => rfl⟩
     · (try wp_auto)
       wp_if_destruct
       · iapply HΦ
         iframe Hlt
-        ileft; ipureintro; exact ⟨rfl, rfl⟩
+        iexists none
+        iframe Ht
+        isplitr
+        · ipureintro; right; rfl
+        ileft; ipureintro; exact ⟨rfl, rfl, fun _ => rfl⟩
       · unfold waitcClose
         icases Hwc with ⟨%γch, Hwc⟩
         wp_apply wp_broadcast_chan_close $$ [$Hwc] as -
@@ -163,11 +171,23 @@ theorem leasingKV.tryModifyOp.wp_proof
         (try wp_auto)
         iapply HΦ
         iframe Hlt
-        ileft; ipureintro; exact ⟨rfl, rfl⟩
+        iexists none
+        iframe Ht
+        isplitr
+        · ipureintro; right; rfl
+        ileft; ipureintro; exact ⟨rfl, rfl, fun _ => rfl⟩
   subst Heq
+  have HG : ∀ s, [compareM (cmpKeyM .create (pfx ++ o.key)) .lt (.num (rv + W64 1))].all (cmpHolds s)
+      = true → ToksGuard γ pfx K (tokSet F o.key v) o.key s := by
+    intro s hs hin _
+    rw [tokSet_same]
+    refine keyGuarded_of_cmp (Hv.2.1 hin) ?_
+    rw [← Hrv]
+    exact List.all_eq_true.1 hs _ List.mem_cons_self
   have Hlin : (TxnModel.linearizable ⟨[compareM (cmpKeyM .create (pfx ++ o.key)) .lt (.num (rv + W64 1))], [top], []⟩) = true := by
     simp [TxnModel.linearizable, txnOpOf_write_lin Htop Hot]
-  icases txnCommitOk_guarded lo _ top [] resp Hlin $$ Hok with ⟨%ok, %hdr, %hm, -, -, -, HS, Hok⟩
+  icases txnCommitOk_guarded lo _ top [] resp
+    (ToksGuard γ pfx K (tokSet F o.key v) o.key) HG Hlin $$ Hok with ⟨%ok, %hdr, %hm, -, -, -, HS, Hok⟩
   (try wp_auto)
   cases ok
   · (try wp_auto)
@@ -176,12 +196,20 @@ theorem leasingKV.tryModifyOp.wp_proof
       (try wp_auto)
       iapply HΦ
       iframe Hlt
-      ileft; ipureintro; exact ⟨rfl, rfl⟩
+      iexists v
+      iframe Ht
+      isplitr
+      · ipureintro; exact Hv.1
+      ileft; ipureintro; exact ⟨rfl, rfl, fun h => absurd rfl h⟩
     · (try wp_auto)
       wp_if_destruct
       · iapply HΦ
         iframe Hlt
-        ileft; ipureintro; exact ⟨rfl, rfl⟩
+        iexists v
+        iframe Ht
+        isplitr
+        · ipureintro; exact Hv.1
+        ileft; ipureintro; exact ⟨rfl, rfl, fun h => absurd rfl h⟩
       · unfold waitcClose
         icases Hwc with ⟨%γch, Hwc⟩
         wp_apply wp_broadcast_chan_close $$ [$Hwc] as -
@@ -189,19 +217,30 @@ theorem leasingKV.tryModifyOp.wp_proof
         (try wp_auto)
         iapply HΦ
         iframe Hlt
-        ileft; ipureintro; exact ⟨rfl, rfl⟩
+        iexists v
+        iframe Ht
+        isplitr
+        · ipureintro; exact Hv.1
+        ileft; ipureintro; exact ⟨rfl, rfl, fun h => absurd rfl h⟩
   · simp only [↓reduceIte]
     (try wp_auto)
     iapply HΦ
     iframe Hlt
+    iexists v
+    iframe Ht
+    isplitr
+    · ipureintro; exact Hv.1
     iright
     isplitr
     · ipureintro; rfl
     isplitl [Hok HS]
     · iapply Hok $$ HS
     icases Hwcres with (⟨%Hn, %Hwc⟩ | ⟨%Hs, Hwc⟩)
-    · ileft; ipureintro; exact Hwc
-    · iright; iexact Hwc
+    · ileft; ipureintro; exact ⟨Hwc, Hv.2.2 Hn⟩
+    · iright
+      isplitr
+      · ipureintro; exact Hs.2
+      iexact Hwc
 
 end proof
 

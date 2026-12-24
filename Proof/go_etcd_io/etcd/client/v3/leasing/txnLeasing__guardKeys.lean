@@ -4,6 +4,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingKVLemmas
 public import Spec.go_etcd_io.etcd.client.v3.leasing.txnLeasing__guardKeys
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leaseCache__Rev
 public import Spec.go_etcd_io.etcd.client.v3.Op__IsGet
@@ -39,8 +40,8 @@ theorem txnLeasing.guardKeys.wp_proof
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG)) :
     txnLeasing.guardKeys.spec (GF := GF) (hG := hG) := by
-  intro txn lkv γ pfx dq sl os
-  wp_start as ⟨Hlkvf, #HLKV, Hrd, #Hops⟩
+  intro txn lkv γ pfx dq sl os K F
+  wp_start as ⟨Hlkvf, #HLKV, Hrd, #Hops, HT⟩
   ihave #HLKV' := HLKV
   unfold isLeasingKV
   icases HLKV' with ⟨%cl, %kv, %ctx, %cs, %cancel, %osl, %Hpfx, -, -, #Hpfxf, -, -, -, -, -, -, -, -,
@@ -53,13 +54,7 @@ theorem txnLeasing.guardKeys.wp_proof
   ihave %Hsl := ownSlice_len _ _ _ $$ Hvs
   ihave #Hcv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
-  ihave #Hpeek : lcPeek (GF := GF) (leasingX lkv γ) (fun _ => iprop(True)) $$ []
-  · unfold lcPeek
-    imodintro
-    iintro %st %q HX
-    iframe HX
-    imodintro
-    itrivial
+  ihave #Hpeek := leasingX_peekT (GF := GF) lkv γ K F
   wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := Bool) go.string go.bool) as %mref Hm
   (try wp_auto)
@@ -71,9 +66,10 @@ theorem txnLeasing.guardKeys.wp_proof
       "Hlkvf" ∷ structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝ ∗
       "%Hg" ∷ ⌜ms.length ≤ sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
-      "%Hc" ∷ ⌜guardsUpTo (fun o => o.base.rangeEnd = []) pfx ms os (sint.nat n) ∧
-        ∀ k, m !! k = some true → ∃ g, leaseGuard pfx k [] g ∈ ms⌝)
-      $$ [i op cmps Hm Hrd Hlkvf]
+      "HT" ∷ leasingToks γ K F ∗
+      "%Hc" ∷ ⌜guardsUpTo (fun o => o.base.rangeEnd = []) pfx (tokGuard γ K F) ms os (sint.nat n) ∧
+        ∀ k, m !! k = some true → ∃ g, leaseGuard pfx k [] g ∈ ms ∧ tokGuard γ K F k g⌝)
+      $$ [i op cmps Hm Hrd Hlkvf HT]
   · iexists W64 0, _, slice.nil, [], [], ∅
     simp only [named]
     iframe
@@ -88,7 +84,7 @@ theorem txnLeasing.guardKeys.wp_proof
     isplitr
     · ipureintro; simp
     ipureintro
-    exact ⟨guardsUpTo_zero _ _ _ _, by simp⟩
+    exact ⟨guardsUpTo_zero _ _ _ _ _, by simp⟩
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < vs.length := by word
@@ -130,8 +126,10 @@ theorem txnLeasing.guardKeys.wp_proof
         generalize hbs : (m !! o.key).getD (zero_val Bool) = bs
         cases bs
         · (try wp_auto)
-          wp_apply (hRev (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (fun _ => iprop(True)) o.key)
-            $$ [$Hcache $Hrd $Hpeek] as %r ⟨Hrd, -⟩
+          wp_apply (hRev (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (leasingToks γ K F)
+            (leasingSeenT γ K F) o.key) $$ [$Hcache $Hrd $Hpeek $HT] as %r ⟨Hrd, HT, %st, %Hr, -, #Hseen⟩
+          unfold leasingSeenT
+          icases Hseen with ⟨-, %Hok⟩
           (try wp_auto)
           wp_apply hCR $$ [$Hcv] as %c0 #Hc0
           (try wp_auto)
@@ -175,14 +173,16 @@ theorem txnLeasing.guardKeys.wp_proof
           have Hnew : leaseGuard pfx o.key [] (r + W64 1) ∈
               ms ++ [compareM (cmpKeyM .create (pfx ++ o.key)) .lt (.num (r + W64 1))] := by
             rw [leaseGuard_key]; simp
+          have Hgr : tokGuard γ K F o.key (r + W64 1) :=
+            fun hin hK => by rw [Hr]; exact (Hok _ hin hK).guardRev
           refine ⟨guardsUpTo_step Hc.1 (fun _ h => List.mem_append_left _ h) Hoi
-            (fun he _ => ⟨_, he ▸ Hnew⟩) (by word), ?_⟩
+            (fun he _ => ⟨_, he ▸ Hnew, fun _ => Hgr⟩) (by word), ?_⟩
           intro k hk
           by_cases hko : o.key = k
-          · subst hko; exact ⟨_, Hnew⟩
+          · subst hko; exact ⟨_, Hnew, Hgr⟩
           · rw [GMap.lookup_insert_ne m true hko] at hk
             obtain ⟨g, hg⟩ := Hc.2 k hk
-            exact ⟨g, List.mem_append_left _ hg⟩
+            exact ⟨g, List.mem_append_left _ hg.1, hg.2⟩
         · (try wp_auto)
           wp_for_post
           iframe
@@ -200,7 +200,9 @@ theorem txnLeasing.guardKeys.wp_proof
             | none => rw [h] at hbs; cases hbs
             | some b => rw [h] at hbs; exact congrArg some hbs
           refine ⟨guardsUpTo_step Hc.1 (fun _ h => h) Hoi (fun he _ => ?_) (by word), Hc.2⟩
-          rw [show o.base.rangeEnd = [] from he]; exact Hc.2 _ hmk
+          obtain ⟨g, h1, h2⟩ := Hc.2 _ hmk
+          rw [show o.base.rangeEnd = [] from he]
+          exact ⟨g, h1, fun _ => h2⟩
       · (try wp_auto)
         wp_for_post
         iframe
@@ -226,7 +228,7 @@ theorem txnLeasing.guardKeys.wp_proof
       iframe #
     iframe
     ipureintro
-    refine ⟨?_, Hg.2, guardsUpTo_all Hc.1 (by rw [← Hlen]; word)⟩
+    refine ⟨⟨?_, Hg.2⟩, guardsUpTo_all Hc.1 (by rw [← Hlen]; word)⟩
     have := Hg.1
     rw [← Hlen]
     word

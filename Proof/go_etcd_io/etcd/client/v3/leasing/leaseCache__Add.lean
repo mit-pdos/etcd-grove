@@ -99,7 +99,7 @@ theorem leaseCache.Add.wp_proof (hget : leaseKey.get.spec (GF := GF) (hG := hG))
     iframe #
     ipureintro; exact Hlinn
   imod entries_insert_freeze st.entries key _ $$ [$Hents $Hentry] with ⟨Hents, Hold⟩
-  imod Hstep $$ %st %li %ch HX with ⟨HX, HQ⟩
+  imod Hstep $$ %st %li %ch %(add_wf key _ st Hwf Hfr1 Hfr2 Hlinn hmap) HX with ⟨HX, HQ⟩
   imod monoListAuthOwn_update_app [(key, li)] $$ Hinst with ⟨Hinst, -⟩
   obtain ⟨hemap', -, -, hinst'⟩ := add_other key ({ e0 with li := li, waitc := ch } : LeaseEntry) st
   have hready' : (st.add key ({ e0 with li := li, waitc := ch } : LeaseEntry)).readyN =

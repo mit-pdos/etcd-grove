@@ -4,6 +4,8 @@ Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingKVLemmas
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingCommitLemmas
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__revokeLeaseKvs
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__leaseID
 public import Spec.go_etcd_io.etcd.client.v3.leasing.leasingKV__revoke
@@ -100,18 +102,23 @@ theorem leasingKV.revokeLeaseKvs.wp_proof
     wp_apply hGet (strings.trimPrefix v.key pfx) slice.nil [] $$ [$Hnil] as %opv #Hopv
     · ipureintro; simp [opGetPanics, op_simps]
     ihave #H0 := etcdReached_zero (GF := GF)
+    ihave #Hown := isLeasingKV_sends $$ Hlkv
+    ihave #Hsend := lkvSends_mono lkv (T' := fun t => ∃ g,
+        tokGuard γ (fun _ => false) (fun _ => none) (strings.trimPrefix v.key pfx) g ∧
+        t = revokeTxn pfx (strings.trimPrefix v.key pfx)
+          (.get (opGetModel (strings.trimPrefix v.key pfx) [])) g)
+      (fun t ⟨g, _, ht⟩ => ht ▸ .revoke _ _ g (Or.inl ⟨_, rfl, latestGet_opGet _⟩)) $$ Hown
+    ihave HT0 := leasingToks_nil (GF := GF) γ (fun _ => none)
     wp_apply hRev lkv γ pfx ctx cs (strings.trimPrefix v.key pfx) opv
         (opGetModel (strings.trimPrefix v.key pfx) []) (.get (opGetModel (strings.trimPrefix v.key pfx) []))
-        (W64 0) $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hopv $H0]
-      as %resp %err ⟨Hlt, Hrd, -⟩
+        (W64 0) (fun _ => false) (fun _ => none)
+        $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hopv $H0 $Hsend $HT0] as %resp %err ⟨Hlt, Hrd, -, -⟩
     · ipureintro
-      have Hrok : revokeOk γ.adm (strings.trimPrefix v.key pfx)
-          (.get (opGetModel (strings.trimPrefix v.key pfx) [])) := Or.inl ⟨_, rfl, latestGet_opGet _⟩
       have Hk : v.key.length ≤ 2 ^ 27 := by
         have := Hkeys v (List.mem_of_getElem? Hvi); unfold etcdKeyMax at this; omega
       have Ht : (strings.trimPrefix v.key pfx).length ≤ 2 ^ 27 := by
         unfold strings.trimPrefix; split <;> (try simp only [List.length_drop]) <;> omega
-      refine ⟨by simp [op_simps], Ht, ?_, Hrok⟩
+      refine ⟨by simp [op_simps], Ht, ?_⟩
       simp only [OpShape]
       refine ⟨by simpa [op_simps, opKeyMax] using Ht, by simp [op_simps], by simp [op_simps]⟩
     rcases err with e | _
