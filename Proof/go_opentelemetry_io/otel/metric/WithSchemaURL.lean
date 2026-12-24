@@ -27,15 +27,8 @@ theorem otel.metric.WithSchemaURL.wp_proof : otel.metric.WithSchemaURL.spec (GF 
   intro s
   wp_start
   wp_auto
-  ipersist schemaURL
-  wp_auto
+  rw [recv_eq_func_mk BAnon (BNamed "config")]
   iapply HΦ
-  imodintro
-  iintro %c %Ψ
-  imodintro
-  iintro - HΨ
-  wp_auto
-  iapply HΨ
   itrivial
 
 end proof

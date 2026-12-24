@@ -1,5 +1,6 @@
 /-
-`metric.WithSchemaURL(s)` (`config.go`): the option of a meter that sets its schema URL to `s`
+`metric.WithSchemaURL(s)` (`config.go`): the option of a meter that sets its schema URL to `s`; what the option does to a
+`MeterConfig` is not stated: goose does not translate that type
 (real start-up's initializers, 2026-12-24). Lean-first (no Rocq counterpart).
 -/
 module
@@ -29,9 +30,7 @@ abbrev otel.metric.WithSchemaURL.spec : Prop :=
   ∀ (s : GoString),
   {{ (True : IProp GF) }}
     (App (Val (@! go_opentelemetry_io.otel.metric.WithSchemaURL)) (Val #s))
-  {{ (f : GoFunc), RET #(interface.mkOk go_opentelemetry_io.otel.metric.meterOptionFunc.ty #f);
-      □ (∀ c : go_opentelemetry_io.otel.metric.MeterConfig,
-        {{ True }} (App (Val #f) (Val #c)) {{ RET #({ c with schemaURL' := s }); True }}) }}
+  {{ (f : GoFunc), RET #(interface.mkOk go_opentelemetry_io.otel.metric.meterOptionFunc.ty #f); True }}
 
 end spec
 

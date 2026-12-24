@@ -28,7 +28,7 @@ variable [package_sem : go_opentelemetry_io.otel.semconv.v1_43_0.otelconv.Assump
 abbrev otel.otelconv.SDKProcessorSpanProcessed.AttrErrorType.spec : Prop :=
   ∀ (r : go_opentelemetry_io.otel.semconv.v1_43_0.otelconv.SDKProcessorSpanProcessed) (v : GoString),
   {{ (True : IProp GF) }}
-    (App (Val (methods go_opentelemetry_io.otel.semconv.v1_43_0.otelconv.SDKProcessorSpanProcessed.ty go!"AttrErrorType" #r)) (Val #v))
+    (App (Val #(methods go_opentelemetry_io.otel.semconv.v1_43_0.otelconv.SDKProcessorSpanProcessed.ty go!"AttrErrorType" #r)) (Val #v))
   {{ (kv : go_opentelemetry_io.otel.«attribute».KeyValue), RET #kv; ⌜kv.Key' = go!"error.type" ∧ kv.Value'.stringly' = v⌝ }}
 
 end spec

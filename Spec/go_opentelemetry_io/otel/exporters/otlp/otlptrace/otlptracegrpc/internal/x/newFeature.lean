@@ -27,11 +27,12 @@ variable [package_sem : go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptr
 
 /-- See the file header. -/
 abbrev otel.otlptracegrpc.internal.x.newFeature.spec : Prop :=
-  ∀ (T : go.GoType) (V : Type) [ZeroVal V] [TypeRepr T V] (sl : GoSlice) (dq : DFrac) (suffix : List GoString) (parse : GoFunc),
-  {{ sl ↦*{dq} suffix }}
+  ∀ (T : go.GoType) (V : Type) [ZeroVal V] [TypeRepr T V] [TypedPointsto (GF := GF) V]
+    [IntoValTyped (GF := GF) V T] (sl : GoSlice) (dq : DFrac) (suffix : List GoString) (parse : GoFunc),
+  {{ (sl ↦*{dq} suffix : IProp GF) }}
     (App (App (Val #(functions _root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.x.newFeature [T])) (Val #sl)) (Val #parse))
   {{ (keys : GoSlice), RET #(_root_.Perennial.go_opentelemetry_io.otel.exporters.otlp.otlptrace.otlptracegrpc.internal.x.Feature.mk («T#tp» := V) keys parse);
-      keys ↦* suffix.map (go!"OTEL_GO_X_" ++ ·) }}
+      keys ↦* (suffix.map (go!"OTEL_GO_X_" ++ ·) : List GoString) }}
 
 end spec
 

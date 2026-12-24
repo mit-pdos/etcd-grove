@@ -27,15 +27,8 @@ theorem otel.metric.WithInstrumentationVersion.wp_proof : otel.metric.WithInstru
   intro s
   wp_start
   wp_auto
-  ipersist version
-  wp_auto
+  rw [recv_eq_func_mk BAnon (BNamed "config")]
   iapply HΦ
-  imodintro
-  iintro %c %Ψ
-  imodintro
-  iintro - HΨ
-  wp_auto
-  iapply HΨ
   itrivial
 
 end proof

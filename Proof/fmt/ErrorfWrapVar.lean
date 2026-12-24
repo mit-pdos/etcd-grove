@@ -41,12 +41,15 @@ theorem fmt.wp_Errorf_wrapVar (format msg : GoString) (x : Loc) (args_sl : GoSli
           GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩ }} := by
   iintro %Φ ⟨#Hpkg, Hsl, #Hx⟩ HΦ
   ihave #He := errorString_errOk x msg $$ Hx
-  wp_apply (fmt.wp_Errorf_wrap1 format args_sl _
+  have hw : fmt.errArgsWf [⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩] format
+      [GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩] :=
+    ⟨h0, _, hd, Or.inr ⟨List.mem_singleton.2 rfl, by decide, rfl⟩, trivial⟩
+  wp_apply (fmt.wp_Errorf_wrap1 format args_sl
+    [GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩]
     [⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩]
     ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩
-    (fmt.errArgsWf_intro h0 hd ⟨Or.inr ⟨List.mem_singleton.2 rfl, by simp [fmt.errArgVerbs], rfl⟩, trivial⟩)
-    ⟨_, 0, hd, by rfl, rfl⟩ (List.mem_singleton.2 rfl)) $$ [$Hpkg $Hsl]
-  · simp only [BigSepL.bigSepL_singleton]
+    hw ⟨_, 0, hd, by rfl, rfl⟩ (List.mem_singleton.2 rfl)) $$ [$Hpkg $Hsl]
+  · iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
     iexact He
   iexact HΦ
 
