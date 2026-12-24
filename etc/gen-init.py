@@ -599,7 +599,8 @@ trust-boundary axioms `<X>_init`).''',
             'ipersist HErrClusterIDMismatch', 'ipersist HerrStopped', 'ipersist HerrMemberRemoved',
             'ipersist HRaftPrefix', 'ipersist HProbingPrefix', 'ipersist HRaftStreamPrefix',
             'ipersist HRaftSnapshotPrefix', 'ipersist HConnReadTimeout', 'ipersist HConnWriteTimeout',
-            'ipersist HlinkHeartbeatSize',
+            'ipersist HlinkHeartbeatSize', 'ipersist HproberInterval',
+            'ipersist HstatusErrorInterval', 'ipersist HstatusMonitoringInterval',
             'ipersist HreadBytesLimit', 'ipersist HerrUnsupportedStreamType',
             'ipersist HsupportedStream', 'ipersist HsnapResponseReadTimeout', 'ipersist HerrMemberNotFound',
             'ipersist Hss'] + [f'ipersist Sss{i}' for i in range(13)] + [
@@ -4127,7 +4128,7 @@ _SV['alloc_types']['monitorVersionInterval'] = 'w64'
 _SV['before']['monitorVersionInterval'] = [
     'ihave Hrhi : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []',
     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp}',
-    'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT⟩',
+    'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT, -⟩',
     'try wp_auto']
 _SV['doc'] += """ (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
 `learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`),

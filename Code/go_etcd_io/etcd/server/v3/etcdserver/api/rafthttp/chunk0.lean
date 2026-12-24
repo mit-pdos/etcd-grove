@@ -33,7 +33,6 @@ public import Code.go_etcd_io.etcd.client.pkg.v3.transport
 public import Code.net.url
 public import Net.Code.net
 public import Perennial.Golang.Defn
-public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 
 @[expose] public section
 

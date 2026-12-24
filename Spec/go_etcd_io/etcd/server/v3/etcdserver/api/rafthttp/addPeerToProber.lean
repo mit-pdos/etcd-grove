@@ -1,6 +1,5 @@
 /-
-`addPeerToProber(lg, p, id, us, name, rttSec)` (`probing_status.go`, untranslated; rafthttp stage 6c):
-the trust boundary (D39, the user's choice: the prober an axiom). Lean-first.
+Register a peer with the HTTP prober and monitor its status (probing_status.go).
 -/
 module
 

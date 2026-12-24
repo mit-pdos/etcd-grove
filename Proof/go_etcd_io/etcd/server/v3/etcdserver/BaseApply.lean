@@ -227,9 +227,13 @@ abbrev rafthttpInit : IProp GF :=
     (∃ e : GoInterface, globalAddr errMemberNotFound ↦□ e) ∗
     -- (prove-etcdserver, 2026-11-20) the connections' write timeout (`peer.go`, translated):
     -- `DefaultConnWriteTimeout`, five seconds, read-only for good (tests change it), which the
-    -- server's `monitorVersionInterval` reads at its initialization (last, so that the positional
+    -- server's `monitorVersionInterval` reads at its initialization (the positional
     -- patterns before it keep their places)
-    globalAddr ConnWriteTimeout ↦□ (W64 5000000000))
+    globalAddr ConnWriteTimeout ↦□ (W64 5000000000) ∗
+    -- Intervals initialized in probing_status.go, retained by the timer and monitor.
+    globalAddr proberInterval ↦□ (W64 5000000000 - W64 1000000000) ∗
+    globalAddr statusErrorInterval ↦□ (W64 5 * W64 1000000000) ∗
+    globalAddr statusMonitoringInterval ↦□ (W64 30 * W64 1000000000))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp :=
   define_is_pkg_init rafthttpInit

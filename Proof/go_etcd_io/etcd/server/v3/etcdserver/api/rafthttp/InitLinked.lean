@@ -685,6 +685,9 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HConnReadTimeout
   ipersist HConnWriteTimeout
   ipersist HlinkHeartbeatSize
+  ipersist HproberInterval
+  ipersist HstatusErrorInterval
+  ipersist HstatusMonitoringInterval
   ipersist HreadBytesLimit
   ipersist HerrUnsupportedStreamType
   ipersist HsupportedStream
