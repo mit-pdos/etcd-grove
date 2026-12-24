@@ -30,6 +30,13 @@ abbrev probing.getProbe.spec : Prop :=
         http.reqOwn r (http.getReq (s.drop 7) go!"/raft/probing") ∗ http.reqStream r (.fixed []) ∗
         http.reqCtx r _root_.Perennial.context.backgroundCtxVal }}
 
+/-- A 101 response can carry a readWriteCloserBody, outside the registered
+protocol's four HTTP reader types. Only a 200 needs a fresh reader. -/
+def probing.probeBody (fresh : GoInterface → IProp GF) (code : w64) (rd : GoInterfaceOk) : IProp GF :=
+  if code = W64 200 then iprop(http.respCloser (.ok rd) ∗ fresh (.ok rd))
+  else iprop({{ True }} (App (Val #(methods rd.ty go!"Close" rd.v)) (Val #()))
+    {{ (e : GoInterface), RET #e; True }})
+
 abbrev probing.tripProbe.spec (fresh : GoInterface → IProp GF) : Prop :=
   ∀ (s : GoString) (tr : GoInterfaceOk) (r : Loc), types.plainPeerURL s →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing ∗ probing.rtProbeOk (.ok tr) ∗
@@ -41,7 +48,7 @@ abbrev probing.tripProbe.spec (fresh : GoInterface → IProp GF) : Prop :=
        ⌜err = GoInterface.nil⌝ ∗ ∃ (code : w64) (msg : GoString) (rd : GoInterfaceOk),
          http.respF go!"StatusCode" resp ↦□ code ∗ http.respF go!"Status" resp ↦□ msg ∗
          http.respF go!"Body" resp ↦□ GoInterface.ok rd ∗
-         http.respCloser (.ok rd) ∗ fresh (.ok rd) }}
+         probing.probeBody fresh code rd }}
 
 abbrev probing.newProbeDecoder.spec (fresh : GoInterface → IProp GF)
     (decoder : Loc → IProp GF) : Prop :=

@@ -133,7 +133,7 @@ theorem probing.prober.worker.wp_proof
       rw [List.getElem?_map, Hu_lookup]; rfl
     wp_apply (hGet u hu) as %r ⟨Hr, Hstream, #Hctx⟩
     wp_apply (hTrip u tr r hu) $$ [$Hrt $Hr $Hstream $Hctx] as %resp %err Hresp
-    icases Hresp with (⟨%herr, #He⟩ | ⟨%herr, %code, %msg, %rd, #Hcode, #Hmsg, #Hbody, #Hclose, Hfresh⟩)
+    icases Hresp with (⟨%herr, #He⟩ | ⟨%herr, %code, %msg, %rd, #Hcode, #Hmsg, #Hbody, Hrights⟩)
     · rcases err with e | _
       · wp_auto
         wp_apply (hFailure s _) $$ [$Hobs $He]
@@ -144,6 +144,9 @@ theorem probing.prober.worker.wp_proof
     wp_if_destruct
     · -- HTTP 200. Even when decoding fails, close before changing endpoints.
       try wp_auto
+      iunfold probing.probeBody at Hrights
+      simp only [↓reduceIte] at *
+      icases Hrights with ⟨#Hclose, Hfresh⟩
       wp_apply (hNewDecoder rd) $$ [$Hfresh] as %d Hd
       wp_apply (hDecode d _) $$ [$Hd $hh] as %de ⟨#Hde, %v, Hhh⟩
       wp_apply (hClose _ rd rfl) $$ [$Hclose] as %_ -
@@ -177,7 +180,9 @@ theorem probing.prober.worker.wp_proof
     iintro %sl ⟨Hsl, -⟩
     wp_apply hError _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide) $$ [Hsl] as %x ⟨-, %txt, -, -, #HE⟩
     · iframe; fmt_args_ok
-    wp_apply (hClose _ rd rfl) $$ [$Hclose] as %_ -
+    iunfold probing.probeBody at Hrights
+    simp only [↓reduceIte, *]
+    wp_apply Hrights as %_ -
     ihave #HErr := http.errorString_errStrOk _ _ $$ HE
     wp_apply (hFailure s _) $$ [$Hobs $HErr]
     advance_probe

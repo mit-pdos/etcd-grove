@@ -63,9 +63,9 @@ abbrev probing.namesGET (fresh : GoInterface → IProp GF) : Prop :=
       (App (Val (tr @!! go.GoType.PointerType _root_.Perennial.net.http.Transport.ty @!! go!"RoundTrip")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
        (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err) ∨
-       ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (msg : GoString) (rd : GoInterface),
-         http.respAt resp st rd (fun _ => True) ∗ http.respF go!"Status" resp ↦□ msg ∗
-         http.respCloser rd ∗ fresh rd }}
+       ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (msg : GoString) (rd : GoInterfaceOk),
+         http.respAt resp st (.ok rd) (fun _ => True) ∗ http.respF go!"Status" resp ↦□ msg ∗
+         probing.probeBody fresh st rd }}
 
 theorem probing.tripProbe.wp_of_names (fresh : GoInterface → IProp GF)
     (hTrip : probing.namesGET (GF := GF) fresh) :
@@ -80,18 +80,15 @@ theorem probing.tripProbe.wp_of_names (fresh : GoInterface → IProp GF)
   wp_apply (hTrip t r _ hhost hn) $$ [Ht Hreq Hbody Hctx] as %resp %err Hres
   · iframe
   iapply HΦ
-  icases Hres with (Herr | ⟨%he, %code, %msg, %rd, Hresp, Hmsg, Hcl, Hfresh⟩)
+  icases Hres with (Herr | ⟨%he, %code, %msg, %rd, Hresp, Hmsg, Hrights⟩)
   · ileft; iexact Herr
   iright
   iunfold http.respAt at Hresp
-  icases Hresp with ⟨Hcode, -, Hrd, %hne⟩
-  cases rd with
-  | nil => contradiction
-  | ok rd =>
-    isplitr
-    · ipureintro; exact he
-    iexists code, msg, rd
-    iframe
+  icases Hresp with ⟨Hcode, -, Hrd, -⟩
+  isplitr
+  · ipureintro; exact he
+  iexists code, msg, rd
+  iframe
 
 end proof
 end Perennial.EtcdGrove
