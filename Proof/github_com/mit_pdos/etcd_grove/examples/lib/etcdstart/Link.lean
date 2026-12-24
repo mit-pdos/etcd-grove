@@ -40,7 +40,6 @@ public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
-public import Proof.flag.FlagSet__Var
 public import Proof.fmt.ErrorfErrs
 public import Proof.google_golang_org.grpc.KeepaliveEnforcementPolicy
 public import Proof.google_golang_org.grpc.Server__Serve
@@ -53,6 +52,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetBetaGates
 public import Proof.strconv.FormatUint
 public import Proof.go_uber_org.zap.NewNop
 public import Net.Proof.net.Listen
+public import Proof.flag.Link
 public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.context.Link
@@ -112,10 +112,6 @@ theorem wp_MaxRev :
 theorem strconv.wp_FormatUint :
     EtcdGrove.strconv.FormatUint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strconv.FormatUint.wp_proof
-
-theorem flag.FlagSet.wp_Var :
-    EtcdGrove.flag.FlagSet.Var.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.flag.FlagSet.Var.wp_proof
 
 theorem fmt.wp_ErrorfErrs :
     EtcdGrove.fmt.ErrorfErrs.spec (GF := GF) (hG := hG) :=
@@ -286,7 +282,7 @@ theorem featuregate.featureGate.wp_String [HasExt reflectExt] :
 
 theorem featuregate.featureGate.wp_AddFlag [HasExt reflectExt] :
     EtcdGrove.featuregate.featureGate.AddFlag.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.featuregate.featureGate.AddFlag.wp_proof featuregate.featureGate.wp_KnownFeatures featuregate.featureGate.wp_String _root_.Perennial.strings.wp_Join flag.FlagSet.wp_Var
+  EtcdGrove.featuregate.featureGate.AddFlag.wp_proof featuregate.featureGate.wp_KnownFeatures featuregate.featureGate.wp_String _root_.Perennial.strings.wp_Join EtcdGrove.flag.FlagSet.wp_Var
 
 theorem featuregate.wp_setUnsetAlphaGates :
     EtcdGrove.featuregate.setUnsetAlphaGates.spec (GF := GF) (hG := hG) :=

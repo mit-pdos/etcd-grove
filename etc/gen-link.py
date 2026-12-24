@@ -960,7 +960,7 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.reflect.DeepEqualK8s", "Proof.maps.Keys",
                                 "Proof.maps.Equal", "Proof.github_com.google.go_cmp.cmp.Diff",
                                 "Proof.k8s_io.apimachinery.pkg.api.meta.SetList",
                                 "Perennial.Proof.strconv.Link"]
-EXTRA_IMPORTS.setdefault("--common", []).extend(["Proof.go_etcd_io.etcd.client.v3.ServeFromStart",
+EXTRA_IMPORTS.setdefault("--common", []).extend(["Proof.flag.Link", "Proof.go_etcd_io.etcd.client.v3.ServeFromStart",
                              "Proof.go_etcd_io.etcd.client.v3.ClientPutGet"])
 EXTRA_IMPORTS.setdefault("--linkv3p", []).append(
     "Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.WatchWritesLinked")

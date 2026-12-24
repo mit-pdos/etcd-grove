@@ -32,8 +32,7 @@ featureGate__SetFromMap+Err: maps_Copy setUnsetAlphaGates setUnsetBetaGates fmt_
 featureGate__Set+Err: =_root_.Perennial.strings.wp_Split =_root_.Perennial.strings.wp_SplitN =_root_.Perennial.strings.wp_TrimSpace =_root_.Perennial.strconv.wp_ParseBool =_root_.Perennial.strconv.NumError.wp_Error fmt_ErrorfErrs featureGate__SetFromMap+Err
 featureGate__String: =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
 featureGate__KnownFeatures: =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings
-flag_FlagSet__Var:
-featureGate__AddFlag: featureGate__KnownFeatures featureGate__String =_root_.Perennial.strings.wp_Join flag_FlagSet__Var
+featureGate__AddFlag: featureGate__KnownFeatures featureGate__String =_root_.Perennial.strings.wp_Join =EtcdGrove.flag.FlagSet.wp_Var
 # (periodic mode, 2026-11-02) `newServer` is `newServerMode` in revision mode
 etcdstart_newServerMode: features_NewDefaultServerFeatureGate etcdserver_NewServer+G
 etcdstart_newServer: etcdstart_newServerMode
