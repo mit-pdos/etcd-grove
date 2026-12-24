@@ -13,6 +13,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.embed
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ClusterStr
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostDefs
 public import Proof.net.http.Boundary
+public import Spec.go_etcd_io.etcd.client.pkg.v3.tlsutil.GetTLSVersion
 
 @[expose] public section
 
@@ -42,6 +43,45 @@ theorem embed.ipv4Host_ne_localhost {h : GoString} (hh : netutil.ipv4Host h) : �
   rintro rfl
   rcases netutil.ipv4Host_bytes hh (W8 108) (by decide) with h | h <;> revert h <;> decide
 
+/-- `c'` is `c` but for the fields `setupLogging` sets: the logger, its builder, the outputs, and the TLS configurations'
+handshake callbacks. -/
+def embed.sameButLogging [GooseExts] (c c' : go_etcd_io.etcd.server.v3.embed.Config) : Prop :=
+  c' = { c with
+    logger' := c'.logger', LogOutputs' := c'.LogOutputs', ZapLoggerBuilder' := c'.ZapLoggerBuilder'
+    ClientTLSInfo' := { c.ClientTLSInfo' with HandshakeFailure' := c'.ClientTLSInfo'.HandshakeFailure' }
+    PeerTLSInfo' := { c.PeerTLSInfo' with HandshakeFailure' := c'.PeerTLSInfo'.HandshakeFailure' } }
+
+/-- **What `Validate` tests of the fields but the URLs, the logging and the feature gate**, with no discovery and no
+tracing. -/
+structure embed.validCfg [GooseExts] (c : go_etcd_io.etcd.server.v3.embed.Config) : Prop where
+  clusterState : c.ClusterState' = go!"new" ∨ c.ClusterState' = go!"existing"
+  noDNS : c.DNSCluster' = go!""
+  noEndpoints : c.DiscoveryCfg'.ConfigSpec'.Endpoints'.len = W64 0
+  noDiscoveryToken : c.DiscoveryCfg'.Token' = go!""
+  tick : 0 < uint.Z c.TickMs'
+  election : 5 * uint.Z c.TickMs' ≤ uint.Z c.ElectionMs' ∧ uint.Z c.ElectionMs' ≤ 50000
+  advertiseClient : c.AdvertiseClientUrls' ≠ slice.nil
+  compactionMode : c.AutoCompactionMode' = go!"revision" ∨ c.AutoCompactionMode' = go!"periodic"
+  noTracing : c.EnableDistributedTracing' = false
+  compactHashCheck : 0 < sint.Z c.CompactHashCheckTime'
+  tlsVersions : ∃ v w, tlsutil.versionOf c.TlsMinVersion' = some v ∧ tlsutil.versionOf c.TlsMaxVersion' = some w ∧
+    (w = W16 0 ∨ uint.Z v ≤ uint.Z w)
+  noCiphers : c.CipherSuites'.len = W64 0
+
+theorem embed.validCfg_same [GooseExts] {c c' : go_etcd_io.etcd.server.v3.embed.Config}
+    (h : embed.sameButLogging c c') (hc : embed.validCfg c) : embed.validCfg c' := by
+  unfold embed.sameButLogging at h
+  rw [h]
+  exact { hc with }
+
+/-- The configuration after `UpdateDefaultClusterFromName(dflt)`, of the advertised peer URLs `us`: the initial cluster
+is this member's own when a name was set and the cluster is still the default `dflt`. -/
+def embed.defaultedCluster [GooseExts] (c : go_etcd_io.etcd.server.v3.embed.Config) (dflt : GoString)
+    (us : List _root_.Perennial.net.url.URL) : go_etcd_io.etcd.server.v3.embed.Config :=
+  { c with InitialCluster' := if c.Name' ≠ go!"default" ∧ c.InitialCluster' = dflt then
+      types.clusterStr (us.map fun u => (if c.Name' = go!"" then go!"default" else c.Name', embed.urlStr u))
+    else c.InitialCluster' }
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -58,6 +98,20 @@ def embed.varsInit : IProp GF :=
     globalAddr go_etcd_io.etcd.server.v3.embed.DefaultAdvertiseClientURLs ↦□ go!"http://localhost:2379" ∗
     (∃ h : GoString, globalAddr go_etcd_io.etcd.server.v3.embed.defaultHostname ↦□ h) ∗
     ∃ st : GoInterface, globalAddr go_etcd_io.etcd.server.v3.embed.defaultHostStatus ↦□ st)
+
+theorem embed.varsInit_modes : embed.varsInit (GF := GF) (hG := hG) ⊢ iprop(
+    globalAddr go_etcd_io.etcd.server.v3.embed.CompactorModePeriodic ↦□ go!"periodic" ∗
+    globalAddr go_etcd_io.etcd.server.v3.embed.CompactorModeRevision ↦□ go!"revision") := by
+  unfold embed.varsInit
+  iintro ⟨#H1, #H2, -⟩
+  iframe #
+
+theorem embed.varsInit_host : embed.varsInit (GF := GF) (hG := hG) ⊢ iprop(
+    (∃ h : GoString, globalAddr go_etcd_io.etcd.server.v3.embed.defaultHostname ↦□ h) ∗
+    ∃ st : GoInterface, globalAddr go_etcd_io.etcd.server.v3.embed.defaultHostStatus ↦□ st) := by
+  unfold embed.varsInit
+  iintro ⟨-, -, -, -, H⟩
+  iexact H
 
 instance embed.varsInit_persistent : Persistent (embed.varsInit (GF := GF)) := by
   unfold embed.varsInit; infer_instance
