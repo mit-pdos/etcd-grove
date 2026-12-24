@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: `NewServer`'s error can be read at a restart (`p2-su-err2/2026-12-24`)
+
+- **Specs.** Variants beside the guarded restart's specs, the chain the closed deployment theorem uses (`X04.newServer_law_imageGuarded_lx`,
+  `X04.coreGuarded`, `X04.restart_linkedPreH_lx`): `NewServer.specRCoreGuarded`, `bootContractRCQPreH`, `imgRestartPreH.law`, the walk
+  (`bootstrap.wp_proofRestartWalkPreH`, `RestartHypsPreH`), `finalizePreHSpec`, `clusterRun`/`clusterWithRun`/`runProbe`,
+  `dataR.{touchDir,memberWritable}.spec`, `dataR.bootstrapBackend.specRtWired`, `bootstrapBackend.specVseSelTMGH`,
+  `recoverSnapshot.specVseSelTMGH`, `wal.ValidSnapshotEntries.specVse` and the reads under it. No existing statement changes.
+- **Defect.** The first start's (entry below), at a restart: on failure these specs say `err ≠ nil` only, and etcd's `main` reads the error.
+- **Evidence.** Read. The errors of `bootstrap` at a restart: `TouchDirAll` (data and member directories), `NewRoundTripper`, `bootstrapBackend`
+  (`recoverSnapshot`: `ValidSnapshotEntries`, `RecoverSnapshotBackend`; `schema.Validate`), `bootstrapCluster` (`IsDirWriteable`,
+  `ValidateMaxLearnerConfig`) and `Finalize` (`databaseFileMissing`, `ValidateMaxLearnerConfig`). `IsDirWriteable(cfg.WALDir())` returns nil in this
+  walk, and the WAL's open and read return no error (`bootstrapWALFromSnapshot` ends the process with `lg.Fatal`). The chain does not go through
+  `bootstrapBackendRestartAt`, `bootstrapRestartBranch` or `RestartWalOpenLent`, which older theorems use: they get no variant.
+- **Change.** As below: the same specs with `Er err` for `err ≠ nil`, `Er` a parameter; each old statement keeps its text and is derived at `errNe`.
+- **Decision.** The form is the one approved below; restart was named in its scope. The task from the start-up proof's lead asks for it.
+
 ## 2026-12-24: `NewServer`'s error can be read (`p2-su-err/2026-12-24`)
 
 - **Specs.** Variants beside `bootstrap`'s first-start and restart specs and their callees' (`TouchDirAll`, `IsDirWriteable`, `removeBackendDurably`,
