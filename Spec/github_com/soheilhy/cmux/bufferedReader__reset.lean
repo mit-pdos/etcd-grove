@@ -23,10 +23,10 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.bufferedReader.reset.spec : Prop :=
-  ∀ (b : Loc) (Rd : List w8 → IProp GF) (snif : Bool),
+  ∀ (b : Loc) (Rd : Bool → List w8 → IProp GF) (snif : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.sniffReady b Rd }}
     (App (Val (b @!! go.GoType.PointerType cmux.bufferedReader.ty @!! go!"reset")) (Val #snif))
-  {{ RET #(); cmux.sniffRd b Rd snif [] }}
+  {{ RET #(); cmux.sniffRd b Rd snif false [] }}
 
 end spec
 

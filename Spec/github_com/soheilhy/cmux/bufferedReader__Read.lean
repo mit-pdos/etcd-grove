@@ -24,14 +24,12 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.bufferedReader.Read.spec : Prop :=
-  ∀ (b : Loc) (ii : GoInterfaceOk) (Rd : List w8 → IProp GF) (sn : Bool) (R : List w8) (p : GoSlice) (xs : List w8),
+  ∀ (b : Loc) (ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF) (sn e : Bool) (R : List w8) (p : GoSlice) (xs : List w8),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isBufSrc b ii ∗ connReadOk ii Rd ∗ ⌜0 < xs.length⌝ ∗
-      cmux.sniffRd b Rd sn R ∗ p ↦* xs }}
+      cmux.sniffRd b Rd sn e R ∗ p ↦* xs }}
     (App (Val (b @!! go.GoType.PointerType cmux.bufferedReader.ty @!! go!"Read")) (Val #p))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
-        p ↦* (ys ++ xs.drop ys.length) ∗ cmux.sniffRd b Rd sn (R ++ ys) ∗
-        (⌜err = interface.nil ∧ ys ≠ []⌝ ∨ ⌜ys = []⌝ ∗ netErrOk err) }}
+      connReadPost (cmux.sniffRd b Rd sn) e R p xs n err }}
 
 end spec
 

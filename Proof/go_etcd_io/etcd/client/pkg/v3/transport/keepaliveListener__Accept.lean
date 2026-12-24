@@ -27,12 +27,12 @@ variable [package_sem : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 variable [π : NetProtoGS]
 
 /-- A `*keepAliveConn` has the contract of the `*net.TCPConn` it embeds. -/
-theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
+theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
     k.[transport.keepAliveConn, go!"TCPConn"] ↦□ t ∗
-      connOk ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd ⊢
-      connOk (GF := GF) ⟨go.GoType.PointerType transport.keepAliveConn.ty, #k⟩ cn P Q Rd := by
+      connMethodsOk ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd ⊢
+      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.keepAliveConn.ty, #k⟩ cn P Q Rd := by
   iintro ⟨#Hk, #H⟩
-  iapply connOk_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd Rd
   iframe H
   isplit
   · isplit
@@ -44,8 +44,8 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     isplit
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
-  iunfold connOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, -, #HO⟩
+  iunfold connMethodsOk at H
+  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, #HO⟩
   iframe HL
   isplit
   · iapply connReadOk_fwd
@@ -60,7 +60,7 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     iframe HC
     method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
   iunfold connOptOk at HO
-  icases HO with ⟨#HO1, #HO2, #HO3, #HO4, -⟩
+  icases HO with ⟨#HO1, #HO2, #HOw, #HO3, #HO4, -⟩
   unfold connOptOk
   isplit
   · icases HO1 with (%h | #HO1)
@@ -76,6 +76,15 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     iframe HO2
     method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
   isplit
+  · iright
+    icases HOw with (%h | #HOw)
+    · exfalso
+      revert h
+      method_set_some (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"ReadFrom"
+    iapply connPromoted_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn _ (by method_set_some (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Write")
+    iframe HOw
+    method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
+  isplit
   · iapply connPromoted_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn _ (by method_set_some (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"WriteTo")
     iframe HO3
     method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
@@ -84,9 +93,11 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     iframe HO4
     method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
   ipureintro
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · method_set (go.GoType.PointerType transport.keepAliveConn.ty) go!"ConnectionState"
   · method_set (go.GoType.PointerType transport.keepAliveConn.ty) go!"HandshakeContext"
+  · method_set (go.GoType.PointerType transport.keepAliveConn.ty) go!"ReadOnReady"
+  · method_set (go.GoType.PointerType transport.keepAliveConn.ty) go!"PassServerTransport"
   · unfold transport.keepAliveConn.ty crypto.tls.Conn.ty
     intro h; cases h
 

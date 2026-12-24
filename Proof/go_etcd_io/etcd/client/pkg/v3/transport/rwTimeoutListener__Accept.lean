@@ -29,17 +29,17 @@ theorem transport.timeoutConn_connOk
     (hRead : transport.timeoutConn.Read.spec (GF := GF) (hG := hG))
     (hWrite : transport.timeoutConn.Write.spec (GF := GF) (hG := hG))
     (tc : transport.timeoutConn) (ii : GoInterfaceOk) (htc : tc.Conn' = GoInterface.ok ii)
-    (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ connOk ii cn P Q Rd ⊢ connOk (GF := GF) ⟨transport.timeoutConn.ty, #tc⟩ cn P Q Rd := by
+    (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ connMethodsOk ii cn P Q Rd ⊢ connMethodsOk (GF := GF) ⟨transport.timeoutConn.ty, #tc⟩ cn P Q Rd := by
   obtain ⟨c0, wt, rt⟩ := tc
   simp only at htc
   subst htc
   iintro ⟨#Hi, #H⟩
   ihave ⟨#HD1, #HD2⟩ : (deadlineMethodOk ii go!"SetReadDeadline" ∗ deadlineMethodOk ii go!"SetWriteDeadline") $$ []
-  · iunfold connOk at H
+  · iunfold connMethodsOk at H
     icases H with ⟨-, -, -, -, -, #H1, #H2, -⟩
     iframe H1 H2
-  iapply connOk_fwd _ ii cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ii cn P Q Rd Rd
   iframe H
   isplit
   · isplit
@@ -51,13 +51,13 @@ theorem transport.timeoutConn_connOk
     isplit
     · method_fwd transport.timeoutConn.ty
     · method_fwd transport.timeoutConn.ty
-  iunfold connOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, -, -⟩
+  iunfold connMethodsOk at H
+  icases H with ⟨#HR, #HL, #HW, #HC, -⟩
   iframe HL
   isplit
   · iunfold connReadOk
-    iintro !> %R %p %xs !> %Φ ⟨%hpos, HP, Hp⟩ HΦ
-    iapply hRead ii wt rt Rd R p xs $$ [HP Hp] HΦ
+    iintro !> %e %R %p %xs !> %Φ ⟨%hpos, HP, Hp⟩ HΦ
+    iapply hRead ii wt rt Rd e R p xs $$ [HP Hp] HΦ
     iframe Hi HD1 HP Hp
     isplit
     · iexact HR
@@ -75,13 +75,15 @@ theorem transport.timeoutConn_connOk
   iapply connOptOk_none
   · intro m hm
     simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · method_set (transport.timeoutConn.ty) go!"CloseWrite"
     · method_set (transport.timeoutConn.ty) go!"ReadFrom"
     · method_set (transport.timeoutConn.ty) go!"WriteTo"
     · method_set (transport.timeoutConn.ty) go!"SyscallConn"
     · method_set (transport.timeoutConn.ty) go!"ConnectionState"
     · method_set (transport.timeoutConn.ty) go!"HandshakeContext"
+    · method_set (transport.timeoutConn.ty) go!"ReadOnReady"
+    · method_set (transport.timeoutConn.ty) go!"PassServerTransport"
   · unfold transport.timeoutConn.ty crypto.tls.Conn.ty
     intro h; cases h
 

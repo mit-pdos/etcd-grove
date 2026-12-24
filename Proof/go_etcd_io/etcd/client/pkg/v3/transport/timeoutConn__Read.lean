@@ -26,7 +26,7 @@ variable [π : NetProtoGS]
 theorem transport.timeoutConn.Read.wp_proof
     (hNow : time.Now.specLoc (GF := GF) (hG := hG)) :
     transport.timeoutConn.Read.spec (GF := GF) (hG := hG) := by
-  intro cii wt rt Rd R p xs
+  intro cii wt rt Rd ed R p xs
   wp_start as ⟨#HR, #HD, %hpos, HP, Hp⟩
   iunfold connReadOk at HR
   iunfold deadlineMethodOk at HD
@@ -38,33 +38,36 @@ theorem transport.timeoutConn.Read.wp_proof
     iapply HD $$ %tm' []
     · itrivial
     iintro !> %e #He
-    iunfold netErrOrNil at He
+    iunfold connErrOrNil at He
     icases He with (%h | #He)
     · subst h
       wp_auto
       wp_bind (App (Val #(methods cii.ty go!"Read" cii.v)) (Val #p))
-      iapply HR $$ %R %p %xs [HP Hp]
+      iapply HR $$ %ed %R %p %xs [HP Hp]
       · iframe HP Hp
         ipureintro; exact hpos
       iintro !> %n %err H
       wp_auto
       iapply HΦ $$ H
-    · ihave %hne := netErrOk_ne_nil _ $$ He
+    · ihave #He' := connErrOk_netErrOk _ $$ He
+      ihave %hne := netErrOk_ne_nil _ $$ He'
       obtain ⟨ei, rfl⟩ : ∃ ei, e = GoInterface.ok ei := by
         cases e with
         | nil => exact absurd rfl hne
         | ok ei => exact ⟨ei, rfl⟩
       wp_auto
       iapply HΦ
-      iexists []
+      unfold connReadPost
+      iexists [], ed
       simp only [List.append_nil, List.nil_append, List.length_nil, List.drop_zero]
       iframe HP Hp
       isplit
       · ipureintro; exact ⟨rfl, Nat.zero_le _⟩
-      iright
+      iright; ileft
       iframe He
+      ipureintro; trivial
   · wp_bind (App (Val #(methods cii.ty go!"Read" cii.v)) (Val #p))
-    iapply HR $$ %R %p %xs [HP Hp]
+    iapply HR $$ %ed %R %p %xs [HP Hp]
     · iframe HP Hp
       ipureintro; exact hpos
     iintro !> %n %err H

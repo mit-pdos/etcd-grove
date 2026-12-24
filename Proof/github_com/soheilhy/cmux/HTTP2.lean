@@ -33,9 +33,9 @@ theorem cmux.HTTP2.wp_proof
   iintro !> %r %S !> %Ψ ⟨#HR, -, HS⟩ HΨ
   iapply hP r S $$ [HS]
   · iframe Hpkg HR HS
-  iintro !> %b ⟨%R, HS, %h⟩
+  iintro !> %b ⟨%e, %R, HS, %h⟩
   iapply HΨ
-  iexists R
+  iexists e, R
   iframe HS
   ipureintro; exact h.1
 

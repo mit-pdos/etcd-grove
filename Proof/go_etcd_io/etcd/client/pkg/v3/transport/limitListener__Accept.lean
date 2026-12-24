@@ -28,14 +28,14 @@ variable [π : NetProtoGS]
 /-- A `*limitListenerConn` has the contract of the connection it wraps. -/
 theorem transport.limitConn_connOk
     (hClose : transport.limitListenerConn.Close.spec (GF := GF) (hG := hG))
-    (lc : Loc) (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ transport.isLimitConn lc ii ∗ connOk ii cn P Q Rd ⊢
-      connOk (GF := GF) ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩ cn P Q Rd := by
+    (lc : Loc) (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ transport.isLimitConn lc ii ∗ connMethodsOk ii cn P Q Rd ⊢
+      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩ cn P Q Rd := by
   iintro ⟨#Hi, #Hlc, #H⟩
   ihave #Hl2 := Hlc
   iunfold transport.isLimitConn at Hl2
   icases Hl2 with ⟨%rel, #HConn, -⟩
-  iapply connOk_fwd _ ii cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ii cn P Q Rd Rd
   iframe H
   isplit
   · isplit
@@ -47,8 +47,8 @@ theorem transport.limitConn_connOk
     isplit
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
-  iunfold connOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, -, -⟩
+  iunfold connMethodsOk at H
+  icases H with ⟨#HR, #HL, #HW, #HC, -⟩
   iframe HL
   isplit
   · iapply connReadOk_fwd
@@ -67,13 +67,15 @@ theorem transport.limitConn_connOk
   iapply connOptOk_none
   · intro m hm
     simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
-    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"CloseWrite"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"ReadFrom"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"WriteTo"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"SyscallConn"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"ConnectionState"
     · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"HandshakeContext"
+    · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"ReadOnReady"
+    · method_set (go.GoType.PointerType transport.limitListenerConn.ty) go!"PassServerTransport"
   · unfold transport.limitListenerConn.ty crypto.tls.Conn.ty
     intro h; cases h
 
