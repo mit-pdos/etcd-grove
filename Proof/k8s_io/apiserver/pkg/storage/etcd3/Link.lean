@@ -384,7 +384,7 @@ theorem reflect.Type.wp_Elem [HasExt reflectExt] :
     EtcdGrove.reflect.Type.Elem.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Type.Elem.wp_proof
 
-theorem reflect.wp_New :
+theorem reflect.wp_New [HasExt reflectExt] :
     EtcdGrove.reflect.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.New.wp_proof
 
@@ -400,7 +400,7 @@ theorem reflect.Value.wp_Len [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Len.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Len.wp_proof
 
-theorem reflect.Value.wp_Set :
+theorem reflect.Value.wp_Set [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Set.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Set.wp_proof
 

@@ -2563,7 +2563,9 @@ noncomputable def Decoder.fetch.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.cap [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))))) (Val #(W64 4)))))) (Val #false)))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"baseOffset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevEnd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 0))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2626,9 +2628,9 @@ noncomputable def Decoder.fetch.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevStart"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevEnd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevEnd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevStart"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec"))))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevStart"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec")))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"baseOffset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"baseOffset"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec")))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevStart"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec")))))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"prevStart"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec"))))))))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "grow"))
   (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.byte)]))) (Val #())) (Val #(W64 0))) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Decoder.ty go!"buf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Decoder.ty)))) (Var "dec"))))
   (App (App (Val (GoInstruction (FuncResolve go.cap [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val growthSizeFactor)))))

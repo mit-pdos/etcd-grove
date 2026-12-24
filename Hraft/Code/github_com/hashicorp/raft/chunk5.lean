@@ -16,23 +16,6 @@ noncomputable section
 
 namespace github_com.hashicorp.raft
 
-/-- ID returns the ID of the SnapshotMeta
-
-    go: inmem_snapshot.go:106:29 -/
-noncomputable def InmemSnapshotSink.ID.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef SnapshotMeta.ty go!"ID"))) (App (Val (GoInstruction (StructFieldRef InmemSnapshotSink.ty go!"meta"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InmemSnapshotSink.ty)))) (Var "s")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
-
 /-- Cancel returns successfully with a nil error
 
     go: inmem_snapshot.go:111:29 -/
@@ -1392,6 +1375,7 @@ noncomputable def countingReader.Read.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef countingReader.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType countingReader.ty)))) (Var "r")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
@@ -1407,7 +1391,7 @@ noncomputable def countingReader.Read.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef countingReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType countingReader.ty)))) (Var "r")))) (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef countingReader.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType countingReader.ty)))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef countingReader.ty go!"bytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType countingReader.ty)))) (Var "r")))) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef countingReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType countingReader.ty)))) (Var "r")))) (Val #()))))))
   (App (Val doExecute)

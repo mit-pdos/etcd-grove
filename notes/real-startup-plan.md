@@ -126,7 +126,7 @@ Each goes to coordinator-E on its own before it is on a landing branch.
 | T2a | Replace the axiom on `http.Serve` by one on `(*http.Server).Serve`, for any listener that meets a contract (`Accept`, `Close`, `Addr`, and the connection methods the server calls); prove `http.Serve` from its body, and the contract for `*net.TCPListener` | `embed` calls `(*http.Server).Serve` with a cmux listener over timeout and keep-alive listeners. The present axiom accepts only a `*net.TCPListener`. To combine with d4's `Serve_implOk` change, which edits the same statement | 0 net |
 | T2b | The same generalisation of `grpc.Server.Serve`'s axiom | the same reason; the listener is cmux's over `LimitListener` | 0 net |
 | T2c | A law of the opaque client protocol: what a client sends on a gRPC address starts with the HTTP/2 client preface, or is a prefix of it | cmux sorts connections by their first bytes. Without it a connection could be sent to the HTTP/1 server. The grpc model writes the 24 bytes first. Only the converse law (the preface may be sent) exists today | +1 |
-| T3 | `syscall.runtime_envs` returns the entries of the machine's environment, the one `Getenv` reads | finding 8, and E's guidance, point 3: a model over the primitive. A Perennial change. Without it `EtcdMain` would have to test each of the roughly 120 `ETCD_*` names with `os.Getenv` | 0 |
+| T3 | `os.Environ` returns the entries of the machine's environment, the one `Getenv` reads (text: section 11) | finding 8, and E's guidance, point 3: a model over the primitive. A change to `fsExt`'s semantics here, and the same fix proposed for Perennial. Without it `EtcdMain` would have to test each of the roughly 120 `ETCD_*` names with `os.Getenv` | 0 |
 | T4 | `netutil.GetDefaultHost` returns any string and error | runs in `embed`'s `init`; netlink system calls. Its result is not used under `Args` | +1, or a Go model with 0 |
 | T5 | `daemon.SdNotify`'s send to `NOTIFY_SOCKET` | with the variable unset it returns at once, which is provable. Otherwise it dials a unix datagram socket, which the network model lacks. Alternative with nothing trusted: `EtcdMain` also returns when `NOTIFY_SOCKET` is set | +1 or 0 |
 | T6 | `os/signal.Notify` | section 3: an extension (A) or an environment assumption (B) | either |
@@ -137,8 +137,7 @@ Each goes to coordinator-E on its own before it is on a landing branch.
 `client/pkg/v3/srv`, `pkg/v3/debugutil`, otel's `sdk/trace`, `crypto/x509` and `pkix`, lumberjack, the grpc middleware's
 `interceptors`, and, until piece H translates what they need, cobra and pflag; of `tlsutil`, all but `GetTLSVersion`.
 Dropped from the imports altogether: the journal, `x/net/trace`, `x/net/http2`, the gateway stubs, the OTLP exporters, yaml. Dropping an
-import also drops that package's initializer from the model. That claim needs its own argument, package by package, in the
-request.
+import also drops that package's initializer from the model. Section 10 has the argument, package by package.
 
 **`trusted` functions in the five packages**: none in `embed`, `etcdmain`, `flags` and `cmux`. In `osutil`, at most `dflSignal`
 (a raw `rt_sigaction` system call), and only with option A.
@@ -169,12 +168,9 @@ touch the most existing files. F as soon as d4's `Serve_implOk` change lands. G,
 ## 6. What the plan does not know yet
 
 - Whether the health client's proof goes through for a member with no health listener (section 3).
-- Whether main can still get the exclusive resource of package initialization that finding 7's fix wants. It exists while
-  initializers run (`ownInitLb`); no proof hands it to a program's main today.
 - What the http and grpc servers do with a connection that is not a `*net.TCPConn`. Both test for optional methods such as
   `CloseWrite`, which cmux's connection lacks. T2's contract has to cover those paths.
-- How large finding 5 is, until one `NewServer` proof has been changed.
-- Initializers of the packages left out (section 4).
+- How long finding 5 takes: section 8 has its extent; no `NewServer` proof has been changed yet.
 
 ## 7. Requests on the Go text
 
@@ -182,3 +178,121 @@ touch the most existing files. F as soon as d4's `Serve_implOk` change lands. G,
 2. Return from `EtcdMain` when `NOTIFY_SOCKET` is set? It avoids T5.
 
 `--log-level=error` can stay: with T1 the level no longer matters to the proof.
+
+## 8. Finding 5 sized: `NewServer`'s error (nothing changed; needs a ledger entry and a go-ahead)
+
+**What main does with the error**: `errors.AsType[*DiscoveryError](err)`, `err.Error()`, and `zap.Error(err)` in `lg.Fatal`.
+
+**Proposed post**: in the error case, `errReadable err` beside `err ≠ nil`, persistent. It is `fmtErrorOk err` (`Spec/fmt/ErrorOk.lean`:
+`Error()` returns a string) and "a walk of the error's tree returns", as `errTreeTerm` (`Spec/errors/ErrTree.lean`) says for `errors.Is`.
+`AsType` needs the same for its own walk (`As` and `Unwrap` methods), which no predicate here states. No new axiom is expected for the
+predicate.
+
+**Where an error can come from under `Args`** (first start and restart), by the specs as they are:
+
+| Source | Says today | Needed |
+|---|---|---|
+| `TouchDirAll`, `IsDirWriteable`, `removeBackendDurably`, `wal.Discard` | `fmtErrorOk` | the tree law, for the OS errors and for `fmt.Errorf`'s `%w` wrapper |
+| `NewRoundTripper`, `Transport.Start`, from `NewTimeoutTransport` | `err ≠ nil`, from the axiom `NewTimeoutTransport.implOk` | **trusted**: either a readable error in the axiom, or `err = nil`. By reading `ClientConfig` and `NewTransport`, a `TLSInfo` with no certificate, CA, local address or `EmptyCN` gives no error. Not proved, since the body is `trusted` |
+| `VerifyBootstrap`, `bootstrapNewClusterNoWAL`, `ValidateMaxLearnerConfig`, `Finalize` | `err ≠ nil`, or nothing | reprove; their errors are `fmt.Errorf`'s or package variables |
+| `ValidSnapshotEntries` in `recoverSnapshot`, `schema.Validate` | `err ≠ nil`, or nothing | reprove; not yet read down to every leaf |
+| `NewTokenProvider`, `v3compactor.New` | nothing on the error | for the deployment's token and modes, no error is returned |
+| `NewClusterFromURLsMap`, `syncBackendDir`, `restoreAlarms`, `bootstrapWALFromSnapshot` | `err = nil` | nothing |
+| `JoinCluster` (`DiscoveryError`), `bootstrapExistingClusterNoWAL` | | unreachable: no discovery flag, `--initial-cluster-state=new` |
+
+**Statements that change**
+- The bootstrap chain: `bootstrapBackend`, `bootstrapBackendRestartAt`, `bootstrapCluster`, `bootstrapClusterWithWAL`,
+  `bootstrapNewClusterNoWAL`, `bootstrappedCluster__Finalize`, `bootstrapRestartBranch`, `bootstrap`, and the fresh start's `bootFreshK.law`.
+- `NewServer`, first start: `specFreshK`. Restart: `specRCoreSelRt`, `specRCoreGuarded`.
+- The deployment's interface to it: `MainLogger.nsStepB`, `nsStepB0` and `MemberDiskI.newServer.law` (`crash/robust/NewServerFacade.lean`).
+
+**Proofs that change**: `skel/NewServerFreshCore.lean` (3,606 lines) and `m1/NewServerRestartCoreSelRt.lean` (3,473), each only in its
+few error returns; `bootstrapBackend.lean` (4,108) and `bootstrapRestartBranch.lean` (1,424); the adapters `NewServerFreshGuardedLinked`,
+`NewServerRestartGuardedLinked`, `NewServerImageLaw4*`. The other `NewServer` variants (`specG`, `specGAt`, `specGAtA`, `specCase`, `specR`,
+`specC`, `specG_dist`, `specRCore`, `specRCoreSel`) can stay as they are, unless a shared proof forces them.
+
+**To keep it small**: state the new posts as variants beside the old ones, the old ones following by dropping the fact, so that MainLogger's path
+does not change.
+
+## 9. Finding 7: ownership of the variables main writes. A prototype works
+
+Branch `p2-su-own/2026-12-24`, commit `c6421eabe02`, built on the VM. It has no axiom or `sorry` of its own. It is a prototype: the
+callers of the changed specs are not adapted, so the whole tree does not build there.
+
+`Proof/runtime/StartCell.lean`: `startCell a v` (persistent) says that variable `a` holds `v`. The holder of the package state
+(`ownInitializing`), which main still has after its imports' initialization, may store `v` again or load it. `startOver` (persistent) says that
+main has given the package state up; from then on `startCell a v` gives `a ↦□ v`. A plain persistent fact is not enough, because GooseLang's store takes
+two steps and needs the variable to itself.
+
+Checked on `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`:
+- rafthttp's fact holds the two start cells, and its generated initializer allocates them;
+- etcdserver's initializer, which reads one, still proves;
+- the readers `newStreamRoundTripper` and `streamWriter.run` prove with `startOver` as one more premise;
+- a small main (`api/rafthttp/StartDemo.lean`) stores both, ends the start and calls `newStreamRoundTripper`.
+
+It covers only stores of the value the variable already has. That is what main does under `Args`.
+
+**Cost of landing it**: `startOver` becomes a premise of the readers' callers: `Transport.Start`, `startStreamWriter`, `startPeer`, `AddPeer`, `EtcdServer.adjustTicks`,
+`EtcdServer.start`/`Start` and every `NewServer` variant used. 142 files name a `NewServer` spec or proof; most only pass it on. Every program that calls `NewServer`
+ends its own start first, one step in its adequacy proof, where the package state is dropped today. `startOver` can sit inside
+the predicates `Transport.Start` and `NewServer` return, so that only those two take it as a premise. Best done together with section 8, which touches
+the same statements.
+
+**`grpc.EnableTracing`**: no translated code reads it. The text of an axiom on grpc (`InvGrpc.lean:921`) relies on grpc's package fact that it is
+false. That fact would become a start cell, so the axioms it supports need rereading: a statement review for coordinator-E, not a new axiom.
+
+`grpclog`'s logger already has this form (`hookCell`), and `SetLoggerV2` is proved with it.
+
+## 10. Packages left out entirely
+
+`etcdmain`'s Go import closure has 583 packages; that of the deployment's present main has 507. The model initializes 242 packages today and 267 with
+`etcdmain`, and loses none. Of the packages it does not initialize, 268 are already in the present main's closure and are not a new omission. **54
+are new**, listed below (computed with cgo off; script `/shared/tmp/ps2/realmain/omitted.py`).
+
+**Common argument.** Each initializer below was read. It takes no input except where the table says so, starts no goroutine and does no I/O. So it does the same
+thing at every start, and etcd's start in the coverage run executed all of them without a panic. That is a measurement, not a proof. The second
+half is that nothing outside the package sees its effect. The last two rows are the exceptions, and are what to review.
+
+| Packages | What the initializer does | Why leaving it out hides no failure |
+|---|---|---|
+| `client/v3/namespace`, `naming/endpoints` and its `internal`, `proxy/tcpproxy`, `client/pkg/v3/systemd`, `go-systemd/v22/journal`, `x/net/context`, `os/user`, `backoff/v5`, gateway `utilities` and `httprule`, `otel/sdk`, `sdk/instrumentation`, `sdk/trace/internal/env`, `sigs.k8s.io/yaml`, `otlptrace/internal/tracetransform`, `otlptracegrpc`'s `internal`, `counter`, `envconfig`, `observ`, `otlpconfig`, `retry` | nothing, or constant literals | nothing runs |
+| `client/v3/ordering`, `client/v3/leasing`, `gorilla/websocket`, `runtime/trace`, `internal/profile`, `otlptrace`, `otlptracegrpc` | `errors.New` or `fmt.Errorf` of constants; `leasing` makes and closes a channel; `websocket` adds a dialer to its own table | cannot fail; only the package's own variables |
+| `golang/protobuf/jsonpb`, `logrus`, `google/uuid`, `otel/semconv/v1.40.0`, `otelconv`, `sdk/internal/attrnorm`, `sdk/internal/x`, `otlptracegrpc/internal/x`, `sdk/trace/internal/observ` | maps, `reflect.TypeFor`, attribute sets, `uuid.Must(Parse(constant))`, a logger value | own variables; `Must` on constants, the same at every start |
+| `otel/sdk/resource`, `go.yaml.in/yaml/v2` | `regexp.MustCompile` of constants, lookup tables | the same |
+| `etcdserverpb/gw`, `v3electionpb/gw`, `v3lockpb/gw`, `proto/otlp/collector/trace/v1`'s gateway part | `runtime.MustPattern(NewPattern(constants))` | the same; the patterns are used only by the gateway, off under `Args` |
+| `emptypb`, `fieldmaskpb`, `wrapperspb`, `httpbody`, `errdetails`, `proto/otlp/{common,resource,trace,collector/trace}/v1` | register their descriptors in protobuf's **global** registry | registration panics on a name registered twice. The names are fixed in the binary, so it is the same at every start. No verified code looks these names up |
+| **`net/http/pprof`** | reads `GODEBUG` (`httpmuxgo121`) and adds five handlers to `http.DefaultServeMux` | depends on the environment, but only in the pattern's text (`GET ` prefix or not). A second registration of a pattern would panic; no other package registers these. `embed` serves its own mux, and adds pprof's handlers to it only with `--enable-pprof` |
+| **`grpc/encoding/gzip`** | registers the `gzip` compressor in grpc's **global** table | cannot panic, but it is visible: the real server then accepts a gzip-compressed request, where the model has no such compressor and would refuse it. The deployment's clients never compress. Safer to include this package (its initializer is five lines) than to argue it away |
+
+Recommendation: include `grpc/encoding/gzip`, leave out the other 53.
+
+## 11. Finding 8: the environment. The change proposed (not made)
+
+**Problem.** `syscall.Environ` returns the package variable `envs`, set at initialization by `runtime_envs`, whose model returns arbitrary strings.
+`Getenv`'s model reads the machine's `OsState.env`. In Go both read the same list.
+
+**Minimal program** (runs without a panic in Go; not provable today):
+
+```go
+for _, e := range os.Environ() {
+	if strings.HasPrefix(e, "ETCD_") { return }
+}
+if os.Getenv("ETCD_NAME") != "" { panic("unreachable") }
+```
+
+**Real program**: etcd's `flags.SetFlagsFromEnv`, which reads `os.Getenv` for each flag and then checks `os.Environ`; and `EtcdMain`'s `etcdEnvSet`.
+
+**Change in this repository** (`fsExt` and its `syscall`):
+1. `OsState` holds the launch environment as a list, `environ : List GoString`. `OsState.env` becomes a definition, Go's `copyenv` rule: for a
+   non-empty key without `=`, the text after the first `=` of the first entry whose key it is, else `""`. Statements over `st.env` keep their
+   text. They range over environments with finitely many entries, which every real one is.
+2. One new operation, `EnvAt(i)`: the `i`th entry and whether there is one. `Getenv` is unchanged.
+3. `syscall.Environ` gets a Go model over it, as `Getenv` has one over `envGet` (`models/syscall/model.go`): the non-empty entries, in order, later
+   duplicates of a key left out, as `copyenv` blanks them. `runtime_envs` stays as it is, so a program with no OS extension still initializes.
+4. An example in `examples/osfs/semantics/` beside `env_getenv.go`, with the measurement on configuration C.
+
+**Change in Perennial** (the same general fix): its `syscall` overlay models `Environ` over a primitive `envAt`, by name `ExternalOp "os" "EnvAt"`, as
+`Getenv` is modelled over `envGet`. Entry in `notes/perennial-changes.md`.
+
+It is a change to trusted semantics, with no axiom. **Without it**, `EtcdMain` can test each `ETCD_*` name with `os.Getenv`; `verifyEnv`'s own read of
+`os.Environ` then needs nothing, since its only effects are log lines and `Fatal`, which exits.
