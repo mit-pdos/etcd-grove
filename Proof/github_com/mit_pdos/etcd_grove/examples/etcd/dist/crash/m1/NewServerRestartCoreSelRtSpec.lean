@@ -244,6 +244,7 @@ abbrev NewServer.specRCoreSelRt : Prop :=
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       "Hlw" ∷ srvLateFresh ρ ∗
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      "#Hcodec" ∷ encoding.json.codecDirect ∗
       "#Hnet" ∷ netHttpOk γn id ∗
       "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗

@@ -320,6 +320,7 @@ abbrev NewServer.specG : Prop :=
       -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
       -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
       "#Hpao" ∷ peerAddrsOk γn ∗
+      "#Hcodec" ∷ encoding.json.codecDirect ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory, empty, at the names the
       -- cluster gives the member (raft's `RaftNames.reSnapLoc` until 2026-10-27; until then `NewServer` allocated it,
@@ -480,6 +481,7 @@ abbrev NewServer.specGAt : Prop :=
       -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
       -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
       "#Hpao" ∷ peerAddrsOk γn ∗
+      "#Hcodec" ∷ encoding.json.codecDirect ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
@@ -595,6 +597,7 @@ abbrev NewServer.specGAtA : Prop :=
       -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
       -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
       "#Hpao" ∷ peerAddrsOk γn ∗
+      "#Hcodec" ∷ encoding.json.codecDirect ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗

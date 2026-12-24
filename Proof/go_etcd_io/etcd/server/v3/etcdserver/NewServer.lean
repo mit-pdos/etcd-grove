@@ -412,6 +412,7 @@ theorem NewServer.wp_proofGAtA_keeps
         -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
         -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
         "#Hpao" ∷ peerAddrsOk γn ∗
+        "#Hcodec" ∷ encoding.json.codecDirect ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
@@ -1565,7 +1566,7 @@ theorem NewServer.wp_proofGAtA_keeps
   · iframe «$r0»
     simp only
     rw [Hid]
-    iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI
+    iframe Hnro Hss Hsdir HpU Hnet Hcodec Hlsi Hlsf HrPool Hzlg HssI
     ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
   icases Htres with (%Hterr | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
   · -- the transport could not start: the error returned, the store and `b` closed

@@ -344,6 +344,7 @@ abbrev NewServer.specRAt : Prop :=
       -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
       -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
       "#Hpao" ∷ peerAddrsOk γn ∗
+      "#Hcodec" ∷ encoding.json.codecDirect ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
