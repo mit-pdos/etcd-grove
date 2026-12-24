@@ -202,7 +202,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
     ihave #Hp1 := Hprem₁ hG
     ihave #Hp2 := Hprem₂ hG
-    iintro #Hinit Htok ⟨⟨Hms, Hbs⟩, Hreg⟩
+    iintro #Hinit Htok - ⟨⟨Hms, Hbs⟩, Hreg⟩
     icases Hms with ⟨Hms1, Hms2⟩
     icases Hbs with ⟨Hbs1, Hbs2⟩
     unfold k8s_etcd3N.startAddrs k8s_compactorN.startAddrs
@@ -248,7 +248,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
       github_com.mit_pdos.etcd_grove.examples.k8s.all.getIsPkgInit_wf, ?_⟩
     ihave #Hp1 := Hprem₁ hG
     ihave #Hp2 := Hprem₂ hG
-    iintro #Hinit Htok ⟨-, Hreg⟩
+    iintro #Hinit Htok - ⟨-, Hreg⟩
     haveI : ThreadBoundLe k8sGF (2 ^ 28) := ⟨by rw [HT]; word⟩
     haveI : ReceiptBoundLe k8sGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
     haveI : ReceiptBoundLe k8sGF (n + 1) := ⟨by rw [HN]; omega⟩

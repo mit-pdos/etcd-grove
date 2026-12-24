@@ -117,7 +117,7 @@ theorem MainLogger.wp_proof
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
-  wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, %Hvoff, Hwa, Hshare⟩
+  wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, %Hvoff, #Hover, Hwa, Hshare⟩
   -- the configuration: member `i`'s
   iunfold configRepr at Hcfg
   icases Hcfg with ⟨%m', %Hm', #Hcl⟩
@@ -286,6 +286,8 @@ theorem MainLogger.wp_proof
         rw [← kvWlIsM_false]
         iapply (etcdstart.clusterFacts_pin c.γ c.γk c.issued c.cnt c.wn c.fs c.gen false)
         iexact Hcf
+      isplitr
+      · iexact Hover
       -- the `NewServer` step: `NewServer_dist` at auth off, its post made `memberBuiltLK false`
       iunfold MainLogger.nsStepC
       iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩ HΦe
@@ -389,7 +391,7 @@ theorem MainLogger.wp_proof
             iexists γn
             isplitr
             · iexact Hpeers
-            · iexact Hnp
+            · iapply noProxyEnv_http $$ Hnp
         isplitr
         · iExactEq Hzlg; rfl
         isplitr
@@ -548,7 +550,8 @@ theorem MainLogger.wp_proof
     · (try wp_auto)
       iapply HΦ; itrivial
     try simp only [Bool.false_eq_true, ↓reduceIte]
-    icases Hnp with #Hnp
+    icases Hnp with #Hnp0
+    ihave #Hnp := noProxyEnv_intro $$ [$Hnp0 $Hover]
     (try wp_auto)
     -- `!inCluster(c)`: return
     wp_apply (wp_inCluster _ (d.members.map peerOf)) $$ [] as %bc -
@@ -676,7 +679,7 @@ theorem MainLogger.wp_proof
           iexists γn
           isplitr
           · iexact Hpeers
-          · iexact Hnp
+          · iapply noProxyEnv_http $$ Hnp
       isplitr
       · iExactEq Hzlg; rfl
       isplitr

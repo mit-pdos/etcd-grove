@@ -41,9 +41,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **The start bundle of a member that listens on no address** (`memberStartRes_intro` at one member and
 no address): `ETCD_VERIFY` off and its WAL area and data directory fresh (since 2026-11-24 no
-`dataDirFresh`: `bootstrap`'s slot no longer takes it). -/
+`dataDirFresh`: `bootstrap`'s slot no longer takes it); and the program's start is over (`startOver`, 2026-12-24). -/
 theorem memberStartRes_one (n : GoString) :
-    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir n) ⊢
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir n) ∗ startOver ⊢
       memberStartRes (GF := GF) n {} := memberStartRes_areas n
 
 end bundle
@@ -94,8 +94,9 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
       (fun _ h => h) (fun _ h => h) $$ Hboot
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
+  icases memberStartRes_over _ _ $$ Hstart with ⟨#Hover, Hstart⟩
   imod (alloc1_falseW hne id ctxs boot Hbf (dir1 peer id) (dirOne_member id _)
-      (by omega) (by omega)) $$ Hmarsh
+      (by omega) (by omega)) $$ Hover Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by

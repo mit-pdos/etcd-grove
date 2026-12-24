@@ -335,6 +335,7 @@ theorem Run.wp_proof
   imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
       ((members k).map (fun m => (m.Name', m.Peer', (none : Option GoString)))) Hdok.1
       (fun i h hm => by rw [List.map_map]; exact etcd_putgetN.dirN_host _ ids i h hm)
+      (by rw [List.length_map]; exact Hmlen)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩

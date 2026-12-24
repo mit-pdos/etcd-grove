@@ -682,8 +682,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HProbingPrefix
   ipersist HRaftStreamPrefix
   ipersist HRaftSnapshotPrefix
-  ipersist HConnReadTimeout
-  ipersist HConnWriteTimeout
+  imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnReadTimeout with #HConnReadTimeout
+  imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnWriteTimeout with #HConnWriteTimeout
   ipersist HlinkHeartbeatSize
   ipersist HreadBytesLimit
   ipersist HerrUnsupportedStreamType

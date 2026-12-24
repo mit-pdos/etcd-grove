@@ -106,8 +106,10 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
   have Hγn : γn.N = srvNet { c.γ with reg := c.reg id } ∧ γn.dir = dir1 peer id := ⟨rfl, rfl⟩
   ihave #Hnet : netHttpOk γn id $$ []
   · iapply netHttpOk_single γn id (fun f hf => dirOne_member id _ f hf)
-    iunfold peerRegInv at Hgr
-    iExactEq Hgr; rfl
+    isplitr
+    · iunfold peerRegInv at Hgr
+      iExactEq Hgr; rfl
+    iapply noProxyEnv_over $$ Hnp
   -- (lease 7(b) Phase B) the member's own peer URL answers the network's raft protocol: the start set it
   -- (`peerAddrG`), and the process uses no proxy (`noProxyEnv`, from the machine's initial environment)
   ihave #Hpao : peerAddrsOk γn $$ []

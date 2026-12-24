@@ -112,6 +112,7 @@ theorem Member.wp_proof
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
   -- `StartServer(Name, peer, client, lg)`
+  ihave #Hover := etcd_dist.noProxyEnv_over $$ Hnp
   ihave Hstart := etcdstart.memberStartRes_one (GF := GF) name $$ [Hwa]
   · iframe; iframe #
   wp_apply (etcd_dist.wp_StartServer1_slice wp_StartServer wp_MarshalBoot hne (2 ^ 48 - 1) name peer client lg id
