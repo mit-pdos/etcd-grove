@@ -98,10 +98,14 @@ theorem flag.FlagSet.Parse.wp_proof
     have hstop : flag.stopsParse (S sets.length).args := by
       simp only [S, List.drop_length, List.map_nil, List.nil_append]; exact Hrest
     wp_apply wp_parseOne.2 f (S sets.length) hstop $$ [H] as H
+    · iexact H
     wp_for_post
     have hS : S sets.length = { st.setAll (sets.map Prod.fst) with args := rest, parsed := true } := by
       simp only [S, List.drop_length, List.map_nil, List.nil_append, List.take_length]
     rw [hS]
+    iapply HΦ
+    iframe HP
+    unfold flag.ownFlagSet
     iexact H
 
 end proof
