@@ -23,7 +23,7 @@ then by the deployment's class (`class_authOff`):
   `bootSt_cache`; with the cache's pending writes `pendH_alloc`); the client machines'
   `∃ γc, kvNodePreT cacheG (cacheT γc)`;
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
-  `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`).
+  `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`; the later workloads' prefixes `mi/`, `nm/svc/` and `st/` likewise, `pRes`).
 The workloads' exclusive shares go to the orchestrators by kind (`distribute`: the kinds are distinct,
 `kinds_nodup`); every other workload of a class is a lease workload, whose share is persistent.
 
