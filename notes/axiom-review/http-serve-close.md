@@ -32,7 +32,8 @@ True but left out of the postcondition: the error is not nil, and the listener i
 
 ## The check since then
 
-The reviewer wrote these changes, so nobody independent has reviewed them yet.
+The reviewer wrote these changes. Session etcd-grove-d4's coordinator, who did not, then read the parser and the checker and
+tried 13 more hostile headers: each hidden import was reported, rejected, or left after the header, where no import can stand.
 
 - Imports are parsed by Lean's grammar (`etc/lean_header.py`), not matched as text; what cannot be parsed is a violation.
 - Chains of `import all` are followed for every sealed module, as `importModulesCore` does. A file without the `module`
