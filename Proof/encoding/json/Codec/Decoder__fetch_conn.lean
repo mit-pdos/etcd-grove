@@ -1,4 +1,7 @@
 /-
+The second proof, Decoder.fetch_reader.wp_proof, uses the same buffer steps
+but allows a reader to return zero bytes, overwrite scratch, or return bytes
+with an error. Its terminal state is enough for readValue to fetch again.
 The proof of `Decoder.fetch_conn.spec` (`Spec/encoding/json/Codec/Decoder__fetch_conn.lean`): the
 buffer's first allocation (64 bytes), the move of the kept bytes to the front (grown: `make` and
 `append`; in place: `copy(buf[:cap], buf[prevStart:])`, a copy within one array,
@@ -10,6 +13,7 @@ returns bytes or an error, and the loop ends after one read. Lean-first (no Rocq
 module
 
 public import Spec.encoding.json.Codec.Decoder__fetch_conn
+public import Spec.encoding.json.Codec.Decoder__fetch_reader
 public import Net.Spec.net.Conn__Read
 public import Proof.net.ErrOrNil
 public import Proof.encoding.json.NetInit
@@ -27,12 +31,6 @@ namespace Perennial
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 namespace encoding.json
-
-section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [package_sem : encoding.json.Assumptions]
-variable [HasExt netExt] [net.Assumptions] [π : NetProtoGS]
 
 /-- The capacity bound after growing (`cap*2`): the capacity was small, or three quarters of it
 are kept bytes, fewer than `2^60`. -/
@@ -57,10 +55,11 @@ theorem copy_front_contents (bs vc : List w8) (k len cap n : Nat) (hlen : bs.len
   simp only [subslice, List.drop_zero, List.append_assoc]
   rw [List.take_append_of_le_length (by simp; omega), List.take_of_length_le (by simp; omega)]
 
-theorem Decoder.fetch_conn.wp_proof (wp_Read : net.Conn.Read.specLc (GF := GF) (hG := hG)) :
-    Decoder.fetch_conn.spec (GF := GF) (hG := hG) := by
-  intro dec d bs cn s a P R dead ue Hok Hkept
-  wp_start as ⟨#Hue, #Hc, Hd, Hb, Hcap, Htok, Hdead⟩
+/- The shared buffer tactic starts after wp_start with d, bs, Hok, Hkept,
+   dec, Hd, Hb and Hcap. It leaves the compacted buffer b2 with room
+   for the next read and bounds Hb2. -/
+set_option hygiene false in
+local macro "wp_fetch_buffer" : tactic => `(tactic| (
   ihave %Hbl := ownSlice_len _ _ _ $$ Hb
   ihave %Hcw := ownSliceCap_wf _ _ $$ Hcap
   wp_auto
@@ -282,6 +281,166 @@ theorem Decoder.fetch_conn.wp_proof (wp_Read : net.Conn.Read.specLc (GF := GF) (
         have hb : (bs.length : Int) = sint.Z b1.len := by rw [Hbl1.1]; word
         omega
     · word
+  ))
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : encoding.json.Assumptions]
+
+/-- Fetch over an arbitrary reader with no protocol on response bytes.
+The two paths share the same buffer allocation, growth and copy proof. -/
+theorem Decoder.fetch_reader.wp_proof (rd : GoInterfaceOk)
+    (S : Bool → IProp GF) (E : GoInterface → IProp GF)
+    (hread : Decoder.fetch_reader.readSpec rd S E) :
+    Decoder.fetch_reader.spec rd S E := by
+  intro dec d bs dead xe ue Hct Hne Hok Hkept
+  wp_start as ⟨#Hue, #Heof, Hd, Hb, Hcap, Htok⟩
+  wp_fetch_buffer
+  ihave HI : (dec_ptr ↦ dec ∗
+      dec ↦ Decoder.mk d.r' b2 (W64 0) (d.prevEnd' - d.prevStart') (d.baseOffset' + d.prevStart') d.err' d.useNumber' ∗
+      b2 ↦* bs.drop (sint.nat d.prevStart') ∗ ownSliceCap w8 b2 (DFrac.own 1) ∗
+      S dead ∗
+      «$res0_ptr» ↦ GoInterface.nil : IProp GF) $$ [dec Hd Hb Hcap Htok «$res0»]
+  · iframe
+  wp_for HI
+  icases HI with ⟨dec, Hd, Hb, Hcap, Htok, Hres⟩
+  ihave %Hbl2 := ownSlice_len _ _ _ $$ Hb
+  wp_auto
+  have hb2c : 0 ≤ sint.Z b2.len ∧ sint.Z b2.len ≤ sint.Z b2.cap ∧ sint.Z b2.cap ≤ sint.Z b2.cap :=
+    ⟨Hbl2.2, Int.le_of_lt Hb2.2, Int.le_refl _⟩
+  rw [ite_eq_left hb2c]
+  icases ownSliceCap_split (V := w8) b2.cap b2 $$ [Hcap] with ⟨%vs0, Hfree, Hcap⟩
+  · iframe Hcap; ipureintro; exact ⟨Int.le_of_lt Hb2.2, Int.le_refl _⟩
+  ihave %Hfl := ownSlice_len _ _ _ $$ Hfree
+  rw [Hct]
+  wp_auto
+  have hsl : (slice.slice b2 w8 b2.len b2.cap).len = b2.cap - b2.len := rfl
+  have hLZ : sint.Z (b2.cap - b2.len) = sint.Z b2.cap - sint.Z b2.len := by
+    have := Hbl2.2; have := Hb2.2; word
+  have hnn : 0 ≤ sint.Z (b2.cap - b2.len) := by rw [hLZ]; have := Hb2.2; omega
+  wp_apply (hread dead _ vs0 _ ue) $$ [$Htok $Hfree $Heof $Hue]
+    as %k %er ⟨%got, %bs', %Hgot, Hfree, HE, HrT⟩
+  obtain ⟨hkZ, ⟨hprefix, hlen⟩, hterminal, hty⟩ := Hgot
+  have hgl : got.length ≤ vs0.length := hlen ▸ hprefix.length_le
+  wp_if_destruct
+  · have hpos : 0 < got.length := by rw [show sint.Z (W64 0) = 0 from rfl] at Hif; omega
+    have hn : got ≠ [] := List.ne_nil_of_length_pos hpos
+    have hd : dead = false := Bool.eq_false_iff.mpr (fun h => hn (hterminal h))
+    simp only [hd, hn, decide_false, Bool.false_and, Bool.false_or]
+    have hv : (vs0.length : Int) = sint.Z b2.cap - sint.Z b2.len := by
+      rw [Hfl.1, hsl, show sint.nat (b2.cap - b2.len) = (sint.Z (b2.cap - b2.len)).toNat from rfl,
+        Int.toNat_of_nonneg hnn, hLZ]
+    have hglZ : (got.length : Int) ≤ vs0.length := Int.ofNat_le.mpr hgl
+    have hbk : sint.Z (b2.len + k) = sint.Z b2.len + got.length := by
+      have := Hbl2.2; have := Hb2.2; rw [← hkZ]; word
+    have h00 : sint.Z (W64 0) = 0 := rfl
+    rw [ite_eq_left ⟨Int.le_refl _, by rw [h00, hbk]; have := Hbl2.2; omega,
+      by rw [hbk]; omega⟩]
+    wp_auto
+    wp_for_post
+    -- the read bytes join the kept ones
+    have hkn : sint.nat k = got.length := by
+      rw [show sint.nat k = (sint.Z k).toNat from rfl, hkZ]; simp
+    have hsl0 : sint.Z (slice.slice b2 w8 b2.len b2.cap).len = sint.Z b2.cap - sint.Z b2.len := by
+      rw [hsl, hLZ]
+    icases ownSlice_slice_with_cap (W64 0) k (slice.slice b2 w8 b2.len b2.cap) bs'
+      ⟨Int.le_refl _, by rw [h00, hkZ]; omega, by rw [hsl0, hkZ]; omega⟩ $$ [Hfree Hcap]
+      with ⟨-, Hnew, Hncap⟩
+    · iframe
+    have hov : 0 ≤ sint.Z b2.len + sint.Z (W64 0) ∧ sint.Z b2.len + sint.Z (W64 0) < 2 ^ 63 := by
+      rw [h00]; have := Hbl2.2; have := Hb2.2; omega
+    rw [slice_slice b2 b2.len b2.cap (W64 0) k hov, show b2.len + W64 0 = b2.len by word]
+      at *
+    have hgot : subslice (sint.nat (W64 0)) (sint.nat k) bs' = got := by
+      rw [hkn, show sint.nat (W64 0) = 0 from rfl]
+      obtain ⟨tail, rfl⟩ := hprefix
+      simp [subslice]
+    rw [hgot]
+    ihave Hb := (ownSlice_trivial_slice b2 _ _).1 $$ Hb
+    have hbll : (List.drop (sint.nat d.prevStart') bs).length = sint.nat b2.len - sint.nat (W64 0) := by
+      rw [Hbl2.1]; rfl
+    ihave Hall := ownSlice_combine b2.len b2 (DFrac.own 1) _ got (W64 0) (b2.len + k)
+      ⟨hbll, Int.le_refl _, by rw [h00]; exact Hbl2.2, by rw [hbk]; omega⟩ $$ Hb Hnew
+    ihave Hncap := ownSliceCap_slice_change_first b2 b2.len (W64 0) (b2.len + k) _
+      ⟨by rw [hbk]; omega, Hbl2.2, by rw [hbk]; omega, Int.le_refl _, by rw [h00, hbk]; omega⟩
+      $$ Hncap
+    iapply HΦ
+    iexists (Decoder.mk (.ok rd)
+      (slice.slice b2 w8 (W64 0) (b2.len + k)) (W64 0) (d.prevEnd' - d.prevStart')
+      (d.baseOffset' + d.prevStart') d.err' d.useNumber'), got, false
+    iframe Hd Hall Hncap HrT
+    isplitr
+    · ipureintro
+      refine ⟨rfl, rfl, rfl, rfl, rfl, ?_⟩
+      show 3 * sint.Z (b2.cap - W64 0) < 2 ^ 63
+      rw [show b2.cap - W64 0 = b2.cap by word]; exact Hb2.1
+    ileft
+    ipureintro; exact ⟨rfl, hn, trivial, rfl⟩
+  have hempty : got = [] := List.eq_nil_of_length_eq_zero (by
+    rw [show sint.Z (W64 0) = 0 from rfl] at Hif; omega)
+  subst got
+  ihave Hcap := ownSliceCap_restore b2 _ ⟨Hbl2.2, Int.le_of_lt Hb2.2⟩ $$ [Hfree Hcap]
+  · iframe
+  cases er with
+  | nil =>
+    wp_auto
+    wp_for_post
+    simp [named, interface.mkOk, Ne.symm Hne]
+    iframe
+  | ok ei =>
+    wp_auto
+    by_cases hh : ei.ty = go.GoType.PointerType errors.errorString.ty
+    · obtain ⟨l, hl⟩ := hty ei _ rfl hh
+      obtain ⟨ty, v⟩ := ei
+      simp only at hh hl
+      subst hh hl
+      simp only [↓reduceIte]
+      wp_auto
+      wp_if_destruct
+      · wp_for_post
+        subst l
+        simp only [interface.mkOk, decide_true, Bool.true_and, Bool.true_or, Bool.or_true]
+        iapply HΦ
+        iexists (Decoder.mk (.ok rd) b2 (W64 0) (d.prevEnd' - d.prevStart') (d.baseOffset' + d.prevStart') d.err' d.useNumber'), [], true
+        simp only [List.append_nil]
+        iframe Hd Hb Hcap HrT
+        isplitr
+        · ipureintro; exact ⟨trivial, trivial, rfl, trivial, trivial, Hb2.1⟩
+        iright; isplitr
+        · ipureintro; exact ⟨trivial, Hne, fun _ => trivial⟩
+        ileft; ipureintro; trivial
+      · wp_for_post
+        iapply HΦ
+        iexists (Decoder.mk (.ok rd) b2 (W64 0) (d.prevEnd' - d.prevStart') (d.baseOffset' + d.prevStart') d.err' d.useNumber'), [], _
+        simp only [List.append_nil]
+        iframe Hd Hb Hcap HrT
+        isplitr
+        · ipureintro; exact ⟨trivial, trivial, rfl, trivial, trivial, Hb2.1⟩
+        iright; isplitr
+        · ipureintro; exact ⟨trivial, by simp, fun he => by simp [← he]⟩
+        iright; iframe HE; ipureintro; exact hty
+    · simp only [hh, ↓reduceIte]
+      wp_auto
+      wp_for_post
+
+      iapply HΦ
+      iexists (Decoder.mk (.ok rd) b2 (W64 0) (d.prevEnd' - d.prevStart') (d.baseOffset' + d.prevStart') d.err' d.useNumber'), [], _
+      simp only [List.append_nil]
+      iframe Hd Hb Hcap HrT
+      isplitr
+      · ipureintro; exact ⟨trivial, trivial, rfl, trivial, trivial, Hb2.1⟩
+      iright; isplitr
+      · ipureintro; exact ⟨trivial, by simp, fun he => by simp [← he]⟩
+      iright; iframe HE; ipureintro; exact hty
+
+variable [HasExt netExt] [net.Assumptions] [π : NetProtoGS]
+
+theorem Decoder.fetch_conn.wp_proof (wp_Read : net.Conn.Read.specLc (GF := GF) (hG := hG)) :
+    Decoder.fetch_conn.spec (GF := GF) (hG := hG) := by
+  intro dec d bs cn s a P R dead ue Hok Hkept
+  wp_start as ⟨#Hue, #Hc, Hd, Hb, Hcap, Htok, Hdead⟩
+  wp_fetch_buffer
   -- the reads
   ihave ⟨%ed, #Hed⟩ := ed_of_net $$ Hpkg2
   ihave ⟨%xe, #Heof⟩ := eof_of_net $$ Hpkg2
