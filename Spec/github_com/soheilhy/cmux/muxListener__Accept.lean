@@ -24,8 +24,8 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.muxListener.Accept.spec : Prop :=
-  ∀ (v : cmux.muxListener) (γs : GName) (C : GoInterface → IProp GF) (γd : ChanNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isConnc v.connc' γs C ∗
+  ∀ (v : cmux.muxListener) (γ : ChanNames) (γs γc : GName) (C : GoInterface → IProp GF) (γd : ChanNames),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isConnc v.connc' γ γs γc C ∗
       ownBroadcastChan v.donec' γd iprop(True) .Unknown }}
     (App (Val (v @!! cmux.muxListener.ty @!! go!"Accept")) (Val #()))
   {{ (c : GoInterface) (err : GoInterface), RET (PairV #c #err);

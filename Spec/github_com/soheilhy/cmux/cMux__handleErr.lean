@@ -24,9 +24,10 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.cMux.handleErr.spec : Prop :=
-  ∀ (m : Loc) (l : GoInterface) (donec : Loc) (err : GoInterface),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.muxFields m l donec ∗ netErrOk err }}
-    (App (Val (m @!! go.GoType.PointerType cmux.cMux.ty @!! go!"handleErr")) (Val #err))
+  ∀ (m : Loc) (l : GoInterface) (donec : Loc) (ii : GoInterfaceOk),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.muxFields m l donec ∗
+      boolMethodOk ii go!"Temporary" }}
+    (App (Val (m @!! go.GoType.PointerType cmux.cMux.ty @!! go!"handleErr")) (Val #(GoInterface.ok ii)))
   {{ (b : Bool), RET #b; True }}
 
 end spec

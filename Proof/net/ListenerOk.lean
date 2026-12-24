@@ -349,6 +349,29 @@ theorem lisServe_closable (l : GoInterface) (C : GoInterface → IProp GF) :
     iframe Hs
     ipureintro; exact h
 
+/-- **`Accept`, by who has the right to serve the listener**, which it keeps. -/
+theorem lisServe_accept (l : GoInterface) (C : GoInterface → IProp GF) :
+    lisServe l C ⊢ ∃ ii : GoInterfaceOk, ⌜l = GoInterface.ok ii⌝ ∗ ∀ Φ : val → IProp GF,
+      ▷ (∀ (c : GoInterface) (err : GoInterface),
+          lisServe l C ∗ ((⌜err = interface.nil⌝ ∗ C c) ∨ netErrOk err) -∗ Φ (PairV #c #err)) -∗
+      WP (App (Val #(methods ii.ty go!"Accept" ii.v)) (Val #())) {{ Φ }} := by
+  unfold lisServe
+  iintro ⟨%ii, %A, %h, #Hs, #Ha, HA⟩
+  iexists ii
+  isplitr
+  · ipureintro; exact h
+  iintro %Φ HΦ
+  ihave #Ha' := Ha
+  iunfold lisAcceptOk at Ha'
+  iapply Ha' $$ HA
+  iintro !> %c %err ⟨HA, H⟩
+  iapply HΦ
+  isplitl [HA]
+  · iexists ii, A
+    iframe Hs Ha HA
+    ipureintro; exact h
+  · iexact H
+
 theorem tcpAccepted_netAccepted [net.Assumptions] (la : GoString) (P Q : GoString → Proto GF) (c : GoInterface) :
     tcpAccepted la P Q c ⊢ netAccepted la P Q c := by
   unfold tcpAccepted netAccepted

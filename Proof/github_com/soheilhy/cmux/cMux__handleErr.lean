@@ -22,13 +22,10 @@ variable [package_sem : github_com.soheilhy.cmux.Assumptions]
 variable [π : NetProtoGS]
 
 theorem cmux.cMux.handleErr.wp_proof : cmux.cMux.handleErr.spec (GF := GF) (hG := hG) := by
-  intro m l donec err
-  wp_start as ⟨#Hf, #He⟩
+  intro m l donec ii
+  wp_start as ⟨#Hf, #HT⟩
   iunfold cmux.muxFields at Hf
   icases Hf with ⟨%errh, %γd, -, -, #Hh, -, -, -, -, #Hherr⟩
-  iunfold netErrOk at He
-  icases He with ⟨%ii, %h, -, -, #HT, -⟩
-  obtain ⟨rfl, -⟩ := h
   wp_auto
   wp_bind (App (Val #errh) _)
   iapply Hherr

@@ -168,32 +168,37 @@ instance cmux.isMuxConn_persistent (mc : Loc) (ii : GoInterfaceOk) : Persistent 
 /-! ### The mux -/
 
 /-- The invariant of a mux listener's channel of connections: its buffer's connections, each with `C`. It is closed only
-when no goroutine that sends to it is left (`γs` counts them). -/
-def cmux.conncInv (γ : ChanNames) (γs : GName) (C : GoInterface → IProp GF) : IProp GF :=
+when no goroutine that sends to it is left (`γs` counts them), by the holder of `γc`. -/
+def cmux.conncInv (γ : ChanNames) (γs γc : GName) (C : GoInterface → IProp GF) : IProp GF :=
   iprop(∃ s : ChanState GoInterface, ownChan γ GoInterface s ∗
     match s with
     | .Buffered vs => iprop([∗list] v ∈ vs, C v)
-    | .Closed vs => iprop(([∗list] v ∈ vs, C v) ∗ ownTokAuthDfrac γs DFrac.discard 0)
+    | .Closed vs => iprop(([∗list] v ∈ vs, C v) ∗ ownTokAuthDfrac γs DFrac.discard 0 ∗ ghostVar γc 1 ())
     | _ => iprop(False))
 
 /-- `ch`, a mux listener's channel of connections. -/
-def cmux.isConnc (ch : Loc) (γs : GName) (C : GoInterface → IProp GF) : IProp GF :=
-  iprop(∃ γ : ChanNames, isChan ch γ GoInterface ∗ inv nroot (cmux.conncInv γ γs C))
+def cmux.isConnc (ch : Loc) (γ : ChanNames) (γs γc : GName) (C : GoInterface → IProp GF) : IProp GF :=
+  iprop(isChan ch γ GoInterface ∗ inv nroot (cmux.conncInv γ γs γc C))
 
-instance cmux.isConnc_persistent (ch : Loc) (γs : GName) (C : GoInterface → IProp GF) :
-    Persistent (cmux.isConnc ch γs C) := by
+instance cmux.isConnc_persistent (ch : Loc) (γ : ChanNames) (γs γc : GName) (C : GoInterface → IProp GF) :
+    Persistent (cmux.isConnc ch γ γs γc C) := by
   unfold cmux.isConnc; infer_instance
 
 /-- One element of `m.sls`: a listener made by `Match`, and its matchers. -/
 def cmux.isEntry (l : GoInterface) (γs : GName) (la : GoString) (P Q : GoString → Proto GF)
     (e : cmux.matchersListener) : IProp GF :=
-  iprop(∃ (V M : List w8 → Prop) (fs : List cmux.MatchWriter), ⌜e.l'.Listener' = l⌝ ∗
-    cmux.isConnc e.l'.connc' γs (cmux.muxAccepted la P Q M) ∗
+  iprop(∃ (V M : List w8 → Prop) (fs : List cmux.MatchWriter) (γ : ChanNames) (γc : GName), ⌜e.l'.Listener' = l⌝ ∗
+    cmux.isConnc e.l'.connc' γ γs γc (cmux.muxAccepted la P Q M) ∗
     e.ss' ↦*□ fs ∗ ([∗list] f ∈ fs, cmux.matchWriterOk f V M) ∗ cmux.sentOk la P V)
 
 instance cmux.isEntry_persistent (l : GoInterface) (γs : GName) (la : GoString) (P Q : GoString → Proto GF)
     (e : cmux.matchersListener) : Persistent (cmux.isEntry l γs la P Q e) := by
   unfold cmux.isEntry; infer_instance
+
+/-- The right to close the element's channel of connections (exclusive), which `Serve` does as it returns. -/
+def cmux.entryClose (γs : GName) (la : GoString) (P Q : GoString → Proto GF) (e : cmux.matchersListener) : IProp GF :=
+  iprop(∃ (M : List w8 → Prop) (γ : ChanNames) (γc : GName),
+    cmux.isConnc e.l'.connc' γ γs γc (cmux.muxAccepted la P Q M) ∗ ghostVar γc 1 ())
 
 /-- The channels `closeDoneChans` closes. -/
 def cmux.donecs (donec : Loc) (es : List cmux.matchersListener) : List Loc :=
@@ -223,7 +228,8 @@ def cmux.muxOpen (m : Loc) (l : GoInterface) (la : GoString) (P Q : GoString →
     cmux.muxFields m l donec ∗ m.[cmux.cMux, go!"mu"] ↦ (zero_val sync.Mutex) ∗
     m.[cmux.cMux, go!"sls"] ↦ sls ∗ sls ↦* es ∗ ownSliceCap cmux.matchersListener sls (DFrac.own 1) ∗
     ([∗list] e ∈ es, cmux.isEntry l γs la P Q e) ∗
-    ([∗list] d ∈ cmux.donecs donec es, cmux.donecSt d) ∗ ownTokAuth γs 0 ∗ lisServe l (netAccepted la P Q))
+    ([∗list] d ∈ cmux.donecs donec es, cmux.donecSt d) ∗ ([∗list] e ∈ es, cmux.entryClose γs la P Q e) ∗ ownTokAuth γs 0 ∗
+    lisServe l (netAccepted la P Q))
 
 /-- The mux once no listener is added (persistent). -/
 def cmux.isMux (m : Loc) (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF) (γs : GName) (donec : Loc)
@@ -239,7 +245,7 @@ instance cmux.isMux_persistent (m : Loc) (l : GoInterface) (la : GoString) (P Q 
 /-- **The right to call `m.Serve()`**, once (exclusive). -/
 def cmux.muxServe (m : Loc) (la : GoString) (P Q : GoString → Proto GF) : IProp GF :=
   iprop(∃ (l : GoInterface) (γs : GName) (donec : Loc) (es : List cmux.matchersListener),
-    cmux.isMux m l la P Q γs donec es ∗ ownTokAuth γs 0 ∗ lisServe l (netAccepted la P Q))
+    cmux.isMux m l la P Q γs donec es ∗ ([∗list] e ∈ es, cmux.entryClose γs la P Q e) ∗ ownTokAuth γs 0 ∗ lisServe l (netAccepted la P Q))
 
 /-- **Any thread may call `m.Close()`**, at any time and any number of times (persistent). -/
 def cmux.muxClosable (m : Loc) : IProp GF :=
@@ -253,7 +259,7 @@ instance cmux.muxClosable_persistent (m : Loc) : Persistent (cmux.muxClosable (G
 theorem cmux.muxOpen_start (m : Loc) (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF) :
     cmux.muxOpen m l la P Q ⊢ |={⊤}=> cmux.muxServe m la P Q ∗ cmux.muxClosable m := by
   unfold cmux.muxOpen
-  iintro ⟨%donec, %sls, %es, %γs, #Hf, Hmu, Hsls, Hes, -, #HE, Hd, Ht, Hl⟩
+  iintro ⟨%donec, %sls, %es, %γs, #Hf, Hmu, Hsls, Hes, -, #HE, Hd, Hc, Ht, Hl⟩
   ipersist Hsls
   ipersist Hes
   imod sync.init_Mutex iprop([∗list] d ∈ cmux.donecs donec es, cmux.donecSt d) ⊤ _ $$ Hmu [Hd] with ⟨%γm, #Hm⟩
@@ -266,7 +272,7 @@ theorem cmux.muxOpen_start (m : Loc) (l : GoInterface) (la : GoString) (P Q : Go
   isplitl
   · unfold cmux.muxServe
     iexists l, γs, donec, es
-    iframe HM Ht Hl
+    iframe HM Hc Ht Hl
   · unfold cmux.muxClosable
     iexists l, la, P, Q, γs, donec, es
     iexact HM
@@ -275,7 +281,7 @@ theorem cmux.muxOpen_start (m : Loc) (l : GoInterface) (la : GoString) (P Q : Go
 theorem cmux.muxOpen_root (m : Loc) (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF) :
     cmux.muxOpen m l la P Q ⊢ lisServe l (netAccepted la P Q) := by
   unfold cmux.muxOpen
-  iintro ⟨%donec, %sls, %es, %γs, -, -, -, -, -, -, -, -, Hl⟩
+  iintro ⟨%donec, %sls, %es, %γs, -, -, -, -, -, -, -, -, -, Hl⟩
   iexact Hl
 
 end defs
