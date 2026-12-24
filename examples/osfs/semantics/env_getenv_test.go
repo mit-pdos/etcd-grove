@@ -106,6 +106,13 @@ func runEnvChild(t *testing.T, envp []string, keys []string) []string {
 	for _, k := range keys {
 		argv = append(argv, hex.EncodeToString([]byte(k)))
 	}
+	return forkEnv(t, bin, argv, envp)
+}
+
+// forkEnv runs argv with the environment envp, passed to execve as it is; it returns the lines the
+// child writes to its standard output.
+func forkEnv(t *testing.T, bin string, argv, envp []string) []string {
+	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

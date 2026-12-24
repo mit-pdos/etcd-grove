@@ -198,12 +198,14 @@ theorem noMapLockErr_keeps (S : IoSet) : StepKeeps (NoMapLockErr S) := by
   rotate_left
   · exact ⟨e', h', st', hs, fun hc' hex => absurd ⟨hc', hex⟩ hc⟩
   obtain ⟨hcov, e'', st'', hs'', hz⟩ := hc
-  rcases hs with hs | ⟨ho, -, -, he, -, -⟩ | ⟨hGe, -⟩
+  rcases hs with hs | ⟨ho, -, -, he, -, -⟩ | ⟨hGe, -⟩ | ⟨hGe, -⟩
   rotate_left
   · -- `mmap`'s step to itself is `MapLockOk`
     subst ho
     exact absurd (by simp only [MapLockOk]; exact Or.inr he) hok
   · -- `Getenv` has no `IsFsStep`
+    subst hGe; simp [IsFsStep] at hs''
+  · -- nor has `EnvAt`
     subst hGe; simp [IsFsStep] at hs''
   obtain ⟨hst, hfr, hr⟩ := hs
   unfold MapLockCovers at hcov

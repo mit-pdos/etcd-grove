@@ -1266,6 +1266,22 @@ noncomputable def Getenv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.testlog.Getenv []))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
+/-- Environ returns a copy of strings representing the environment,
+    in the form "key=value".
+
+    go: env.go:139:6 -/
+noncomputable def Environ.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.syscall.Environ []))) (Val #())) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")))))
+
 /-- go: error.go:30:6 -/
 noncomputable def errNoDeadline.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -8237,6 +8253,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   File_instance : File.TypeAssumptions
   fileStat_instance : fileStat.TypeAssumptions
   Getenv_unfold : FuncUnfold Getenv [] Getenv.impl
+  Environ_unfold : FuncUnfold Environ [] Environ.impl
   errNoDeadline_unfold : FuncUnfold errNoDeadline [] errNoDeadline.impl
   errDeadlineExceeded_unfold : FuncUnfold errDeadlineExceeded [] errDeadlineExceeded.impl
   NewSyscallError_unfold : FuncUnfold NewSyscallError [] NewSyscallError.impl
@@ -8364,6 +8381,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.File_instance
   Assumptions.fileStat_instance
   Assumptions.Getenv_unfold
+  Assumptions.Environ_unfold
   Assumptions.errNoDeadline_unfold
   Assumptions.errDeadlineExceeded_unfold
   Assumptions.NewSyscallError_unfold

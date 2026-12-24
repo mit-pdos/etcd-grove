@@ -68,6 +68,9 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   # `testlog.Getenv(key)` (Perennial's translation; its logger is nil in its `isPkgInit`), then
   # syscall's `Getenv` (its Go model over the environment primitive `envGet`, Code/syscall.toml)
   "Getenv",
+  # (2026-12-24) `Environ` with its body, `return syscall.Environ()`: its Go model over the environment
+  # primitive `envAt` (Code/syscall.toml), the same launch environment `Getenv` reads
+  "Environ",
   # the model's own declarations (its Go, translated)
   "modelCloseFd", "modelCopyFileRangeRound", "modelCreatePerm", "modelErrno", "modelGcErrno",
   "modelHandleCopyFileRangeErr", "modelMaxRW", "modelReqSize", "modelMode", "modelOffMax", "modelOpenFlags",

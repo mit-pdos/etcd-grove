@@ -10,11 +10,12 @@ import "os"
 // environment of the first: whatever restarts the program relaunches it with
 // its launch environment (a supervisor with a fixed unit; etcd-grove's
 // robustness harness passes the same cmd.Env to every start,
-// examples/lib/robust/run.go). A crash keeps env.
+// examples/lib/robust/run.go). A crash keeps the list of its entries, so what
+// Getenv and Environ read.
 //
-// Lean: MachineCrash's last conjunct `st'.env = st.env`
+// Lean: MachineCrash's last conjunct `st'.environ = st.environ`
 // (GooseLang/Ext/Fs/Impl.lean, header "Restarts"); in the ghost state,
-// osLocalCrashStart's `hL'.env = hL.env` (CrashTok.lean), so a restarted
+// osLocalCrashStart's `hL'.environ = hL.environ` (CrashTok.lean), so a restarted
 // generation reads the values its statement's premise names of the initial
 // state.
 //
