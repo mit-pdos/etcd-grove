@@ -36,7 +36,7 @@ theorem NewKV.wp_proof
     (hClose : leasingKV.Close.spec (GF := GF) (hG := hG))
     (hWS : leasingKV.waitSession.spec (GF := GF) (hG := hG)) :
     NewKV.spec (GF := GF) (hG := hG) := by
-  intro _ cl pfx osl
+  intro _ cl pfx osl adm
   wp_start as ⟨#Hcci, #Hcl, %Hpre0⟩
   have Hpre : pfx ≠ [] ∧ pfx.length ≤ 2 ^ 26 ∧ threadBound GF ≤ 2 ^ 30 - 1 :=
     ⟨Hpre0.1, Hpre0.2, by have := ThreadBoundLe.le (GF := GF) (2 ^ 29); omega⟩
@@ -84,7 +84,8 @@ theorem NewKV.wp_proof
   have Hwgb : threadBound GF + leasingWgOwedMax ≤ 2 ^ 31 := by
     have := Hpre.2.2; unfold leasingWgOwedMax; omega
   obtain ⟨γ, hγ⟩ : ∃ γ : LeasingNames, γ = ⟨⟨γst, γready, γinst⟩, γsess, γlog, γwg, γwr, γwo, γwc,
-      γop, γrp⟩ := ⟨_, rfl⟩
+      γop, γrp, adm⟩ := ⟨_, rfl⟩
+  have hadm : γ.adm = adm := by rw [hγ]
   -- `sessionc`, a broadcast channel announcing `sessionReadyQ γ`
   imod alloc_broadcast_chan (sessionReadyQ γ) γsc sc $$ Hsc Hsoc with Hpend
   icases ownBroadcastChan_open _ _ _ _ $$ Hpend with ⟨%γch, #Hint, Hown⟩
@@ -141,6 +142,8 @@ theorem NewKV.wp_proof
   ipersist CsessionOpts
   ipersist lkv
   ipersist cctx
+  ihave #HTxn' : isEtcdTxnKVOn (GF := GF) kv [] (leasingTxn pfx γ.adm) $$ []
+  · rw [hadm]; iexact HTxn
   ihave #Hlkv : isLeasingKV «$r0_ptr» γ pfx $$ []
   · unfold isLeasingKV
     iexists cl, kv, ictx, _, cancel, osl
@@ -204,6 +207,8 @@ theorem NewKV.wp_proof
   iexists «$r0_ptr», γ
   isplitr
   · ipureintro; rfl
+  isplitr
+  · ipureintro; exact hadm
   iframe Hlkv
   iframe Hop
   isplitr

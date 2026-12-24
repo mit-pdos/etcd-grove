@@ -29,13 +29,6 @@ namespace leasing
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.leasing go_etcd_io.etcd.api.v3
 
-/-- `deleteRangeRPC`'s transaction: the keys-only get and the delete of `[key, e)`, if every lease
-key of `[pfx ++ key, pfx ++ e)` was created at or before `m`. -/
-def drpcTxn (pfx key e : GoString) (m : w64) : TxnModel :=
-  { cmps := [compareM (cmpWithRangeM (pfx ++ e) (cmpKeyM .create (pfx ++ key))) .lt (.num (m + W64 1))],
-    thenOps := [.get (opGetModel key [withRangeM e, withKeysOnlyM]), .delete (rangeDeleteOp key e)],
-    elseOps := [] }
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -129,9 +122,9 @@ theorem leasingKV.deleteRangeRPC.wp_proof
   iintro %slC ⟨HslC, -⟩
   ipersist HslC
   (try wp_auto)
-  iunfold isEtcdTxnKVO at HTxn
+  iunfold isEtcdTxnKVOn at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpecO at HBs
+  iunfold txnBuilderSpecOn at HBs
   icases HBs with ⟨#HIf, #HThen, -, #HCommit⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %_
       %([compareM (cmpWithRangeM (pfx ++ e) (cmpKeyM .create (pfx ++ key))) .lt
@@ -185,7 +178,7 @@ theorem leasingKV.deleteRangeRPC.wp_proof
   ihave HB := txnBuild_conv B _ (TxnBuild.mk (drpcTxn pfx key e maxLeaseRev) true true false) (by rfl) $$ HB
   wp_apply_raw HCommit $$ %_ %lo [$Hlt $HB $Hlo]
   · ipureintro
-    refine ⟨TxnModel.under_nil _, ?_⟩
+    refine ⟨TxnModel.under_nil _, ?_, .deleteRange key e maxLeaseRev Hke.2.2.1 Hke.2.2.2⟩
     simp [txnSizeOk, txnWireLen, drpcTxn, cmpWireLen, TxnOp.wireLen, opWireLen, wireSlack, compareM,
       cmpKeyM, cmpWithRangeM, rangeDeleteOp, op_simps]
     word

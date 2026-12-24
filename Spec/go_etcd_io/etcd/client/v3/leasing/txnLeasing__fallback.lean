@@ -32,7 +32,8 @@ abbrev txnLeasing.fallback.spec : Prop :=
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"fallback")) (Val #sl))
   {{ (fb : GoSlice), RET #fb; structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       ∃ fos : List OpFull, opsAt fb fos ∗ ⌜(∀ o ∈ fos, txnOpOf o = some (.get o)) ∧
-        fos.length ≤ os.length ∧ ∀ f ∈ fos, guardOf pfx os f.key f.base.rangeEnd f.val⌝ }}
+        fos.length ≤ os.length ∧ (∀ f ∈ fos, guardOf pfx os f.key f.base.rangeEnd f.val) ∧
+        ∀ f ∈ fos, ∃ k e, f = leaseKeysGet pfx k e⌝ }}
 
 end spec
 

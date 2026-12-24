@@ -58,7 +58,8 @@ theorem txnLeasing.serverTxn.wp_proof
     (hrfb : txnLeasing.revokeFallback.spec (GF := GF) (hG := hG)) :
     txnLeasing.serverTxn.spec (GF := GF) (hG := hG) := by
   intro txn lkv γ pfx ctx cs b lo
-  wp_start as ⟨Hlt, Htxn, Hrd, #Hcc, #Hlo, %Hsz⟩
+  wp_start as ⟨Hlt, Htxn, Hrd, #Hcc, #Hlo, %Hsz0⟩
+  obtain ⟨Hsz, Hadm⟩ := Hsz0
   unfold ownTxnLeasing
   icases Htxn with ⟨%t0, %B0, %csl, %tsl, %esl, %tops, %eops, -, -, -, Hl, #Hlkv, Hc, #Hctx, #HctxC,
     Hcs, Hcso, Hts, Htso, Hes, Heso, %Hops⟩
@@ -110,7 +111,7 @@ theorem txnLeasing.serverTxn.wp_proof
   wp_apply hOpTxn $$ [$Hcv3 $Hcmps] as %uv ⟨#Huv, #Huvc, %Huvs⟩
   ihave #Htree := userTxn_tree uv b.cmps tsl esl b.thenOs b.elseOs tops eops Ht He Huvs $$ [$Huv $Huvc $Hthen $Helse]
   wp_apply hfb $$ [$Hl $Hlkv $Huopsat] as %fb ⟨Hl, %fos, #Hfos, %Hfb⟩
-  obtain ⟨Hfosget, Hfosl, Hfosg⟩ := Hfb
+  obtain ⟨Hfosget, Hfosl, Hfosg, Hfosk⟩ := Hfb
   ihave #Hcache := isLeasingKV_cache $$ Hlkv
   ihave #Hwaitc := leasingX_waitc (GF := GF) lkv γ
   wp_apply hlwo $$ [$Hcache $Hwaitc $Huopsat] as %wsl ⟨%wcs, Hwsl, Hwcap, Hwcs⟩
@@ -122,7 +123,7 @@ theorem txnLeasing.serverTxn.wp_proof
   wp_for IH
   wp_apply hguard $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Huopsat] as %cmps %gerr ⟨Hlt, Hl, Hc, Hrd, Hg⟩
   · ipureintro; exact LTxnBuild.sizeOk_ops Hsz
-  icases Hg with (%Hgerr | ⟨%Hgerr, %ms, #Hms, %Hmsg⟩)
+  icases Hg with (%Hgerr | ⟨%Hgerr, %ms, #Hms, %Hmsg0⟩)
   · cases gerr with
     | nil => exact absurd rfl Hgerr
     | ok e =>
@@ -138,8 +139,9 @@ theorem txnLeasing.serverTxn.wp_proof
       unfold txnCommitResult
       ileft; ipureintro; simp
   · subst Hgerr
+    have Hmsg := And.intro Hmsg0.1 Hmsg0.2.1
     wp_auto
-    iunfold isEtcdTxnKVO at HTxn
+    iunfold isEtcdTxnKVOn at HTxn
     wp_apply wp_slice_literal (l := [uv])
     isplitr
     · ipureintro; rfl
@@ -147,7 +149,7 @@ theorem txnLeasing.serverTxn.wp_proof
     ipersist Husl
     wp_auto
     wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-    iunfold txnBuilderSpecO at HBs
+    iunfold txnBuilderSpecOn at HBs
     icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
     wp_apply_raw HIf $$ %TxnBuild.empty %cmps %ms [$HB]
     · isplitl
@@ -183,7 +185,11 @@ theorem txnLeasing.serverTxn.wp_proof
     wp_auto
     wp_apply_raw HCommit $$ %_ %lo [$Hlt $HB $Hlo]
     · ipureintro
-      refine ⟨TxnModel.under_nil _, ?_⟩
+      refine ⟨TxnModel.under_nil _, ?_, by
+        have h := leasingTxn.user (pfx := pfx) (U := γ.adm) (b.model tops eops) ms fos
+          (Hadm.2 tops eops Ht He)
+          (guardsTxn_of pfx ms b.cmps b.thenOs b.elseOs tops eops Ht He Hadm.1 Hmsg0.2.2) Hfosk
+        simpa [TxnBuild.empty, TxnModel.empty, LTxnBuild.model] using h⟩
       simpa [TxnBuild.empty, TxnModel.empty] using
         serverTxn_sizeOk pfx b tops eops ms fos Hsz Ht He Hmsg ⟨Hfosl, Hfosg⟩
     inext

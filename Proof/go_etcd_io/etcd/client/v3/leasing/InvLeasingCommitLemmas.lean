@@ -362,7 +362,8 @@ theorem isLeasingKV_cache (lkv : Loc) (γ : LeasingNames) (pfx : GoString) :
 /-- The leasing KV's client `KV`, with its transactions, and its prefix. -/
 theorem isLeasingKV_kv (lkv : Loc) (γ : LeasingNames) (pfx : GoString) :
     isLeasingKV (GF := GF) lkv γ pfx ⊢ ∃ kv : GoInterfaceOk,
-      structFieldRef leasingKV go!"kv" lkv ↦□ GoInterface.ok kv ∗ isEtcdTxnKVO kv [] ∗
+      structFieldRef leasingKV go!"kv" lkv ↦□ GoInterface.ok kv ∗ 
+      isEtcdTxnKVOn kv [] (leasing.leasingTxn pfx γ.adm) ∗
       structFieldRef leasingKV go!"pfx" lkv ↦□ pfx ∗ ⌜pfx ≠ [] ∧ pfx.length ≤ 2 ^ 26⌝ := by
   unfold isLeasingKV
   iintro ⟨%cl, %kv, %ctx, %cs, %cancel, %osl, %Hp, -, #Hkv, #Hpfx, -, -, -, -, -, #Htxn, -⟩

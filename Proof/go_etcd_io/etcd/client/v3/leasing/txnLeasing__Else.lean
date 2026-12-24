@@ -41,7 +41,7 @@ theorem txnLeasing.Else.wp_proof : txnLeasing.Else.spec (GF := GF) (hG := hG) :=
   wp_apply (wp_slice_append_persistent esl vs sl vs2 DFrac.discard) $$ [$Hvs $Hcap $Hsl] as %sl' ⟨#Hvs', Hcap', -⟩
   (try wp_auto)
   ihave #HBs' := HBs
-  iunfold txnBuilderSpecO at HBs'
+  iunfold txnBuilderSpecOn at HBs'
   icases HBs' with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   wp_apply_raw HElse $$ %(b.inner tops eops) %sl %(os.map OpT.leaf) %ops [$HB $HosT]
   · ipureintro; exact ⟨txnOps_leaves os ops Hmap, Hb1⟩

@@ -23,9 +23,6 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 
-/-- The `Op` of `deleteRangeRPC`'s delete, `OpDelete(key, WithRange(end))`. -/
-def rangeDeleteOp (key e : GoString) : OpFull := opDeleteModel key [withRangeM e]
-
 /-- **`lkv.deleteRangeRPC(ctx, maxLeaseRev, key, end)`**: deletes the range `[key, end)` in a
 transaction guarded by every lease key of `[pfx ++ key, pfx ++ end)` created at or before
 `maxLeaseRev`, then deletes the deleted keys' entries from the cache. Returns `(nil, err)` on an
@@ -35,7 +32,7 @@ abbrev leasingKV.deleteRangeRPC.spec : Prop :=
   ∀ (lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (maxLeaseRev : w64) (key e : GoString) (lo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ etcdReached lo ∗
-      ⌜key.length ≤ opKeyMax ∧ e.length ≤ opKeyMax⌝) }}
+      ⌜key.length ≤ opKeyMax ∧ e.length ≤ opKeyMax ∧ e ≠ [] ∧ admitsDelete γ.adm key e⌝) }}
     (App (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"deleteRangeRPC")) (Val #(GoInterface.ok ctx))) (Val #maxLeaseRev)) (Val #key)) (Val #e))
   {{ (dr : Loc) (err : GoInterface), RET (PairV #dr #err); levelTok 0 ∗ (⌜dr = null⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ deleteCommitted lo (rangeDeleteOp key e) dr)) }}
 

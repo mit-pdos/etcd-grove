@@ -36,7 +36,8 @@ abbrev txnLeasing.guard.spec : Prop :=
   {{ (cmps : GoSlice) (err : GoInterface), RET (PairV #cmps #err); levelTok 0 ∗ (structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       structFieldRef txnLeasing go!"ctx" txn ↦{dq} GoInterface.ok ctx ∗ lkvReader lkv γ pfx ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ ∃ ms : List CmpModel, cmpsAt cmps ms ∗
-        ⌜ms.length ≤ 3 * os.length ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝))) }}
+        ⌜ms.length ≤ 3 * os.length ∧ (∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val) ∧
+          ∀ o ∈ os, guardsOp pfx ms o⌝))) }}
 
 end spec
 

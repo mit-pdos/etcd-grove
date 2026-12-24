@@ -70,7 +70,9 @@ theorem txnLeasing.guardKeys.wp_proof
       "#Hrelc" ∷ listRel cmpAt cvs ms ∗ "Hm" ∷ mref ↦$ m ∗ "Hrd" ∷ lkvReader lkv γ pfx ∗
       "Hlkvf" ∷ structFieldRef txnLeasing go!"lkv" txn ↦{dq} lkv ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝ ∗
-      "%Hg" ∷ ⌜ms.length ≤ sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝)
+      "%Hg" ∷ ⌜ms.length ≤ sint.nat n ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝ ∗
+      "%Hc" ∷ ⌜guardsUpTo (fun o => o.base.rangeEnd = []) pfx ms os (sint.nat n) ∧
+        ∀ k, m !! k = some true → ∃ g, leaseGuard pfx k [] g ∈ ms⌝)
       $$ [i op cmps Hm Hrd Hlkvf]
   · iexists W64 0, _, slice.nil, [], [], ∅
     simp only [named]
@@ -83,7 +85,10 @@ theorem txnLeasing.guardKeys.wp_proof
     · iapply listRel_nil
     isplitr
     · ipureintro; constructor <;> word
-    ipureintro; simp
+    isplitr
+    · ipureintro; simp
+    ipureintro
+    exact ⟨guardsUpTo_zero _ _ _ _, by simp⟩
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < vs.length := by word
@@ -112,14 +117,17 @@ theorem txnLeasing.guardKeys.wp_proof
       iframe #
       isplitr
       · ipureintro; constructor <;> word
-      ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      isplitr
+      · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+      ipureintro
+      exact ⟨guardsUpTo_step Hc.1 (fun _ h => h) Hoi (fun _ ht => absurd (by assumption) ht) (by word), Hc.2⟩
     · wp_apply hRange $$ [$Hbase] as %esl #He
       ihave %Hel := ownSlice_len _ _ _ $$ He
       (try wp_auto)
       wp_if_destruct
       · (try wp_auto)
         wp_apply (wp_map_lookup1 go.string go.bool mref m o.key (DFrac.own 1)) $$ [$Hm] as Hm
-        generalize (m !! o.key).getD (zero_val Bool) = bs
+        generalize hbs : (m !! o.key).getD (zero_val Bool) = bs
         cases bs
         · (try wp_auto)
           wp_apply (hRev (lkvLeases lkv) γ.lc pfx (leasingX lkv γ) (fun _ => iprop(True)) o.key)
@@ -154,14 +162,27 @@ theorem txnLeasing.guardKeys.wp_proof
             iexact Hc1
           isplitr
           · ipureintro; constructor <;> word
+          isplitr
+          · ipureintro
+            refine ⟨by simp only [List.length_append, List.length_singleton]; have := Hg.1; word, ?_⟩
+            intro c hc
+            simp only [List.mem_append, List.mem_singleton] at hc
+            rcases hc with hc | rfl
+            · exact Hg.2 c hc
+            · exact ⟨o, List.mem_of_getElem? Hoi, by simp [compareM, cmpKeyM], by simp [compareM, cmpKeyM],
+                by simp [compareM, cmpKeyM]⟩
           ipureintro
-          refine ⟨by simp only [List.length_append, List.length_singleton]; have := Hg.1; word, ?_⟩
-          intro c hc
-          simp only [List.mem_append, List.mem_singleton] at hc
-          rcases hc with hc | rfl
-          · exact Hg.2 c hc
-          · exact ⟨o, List.mem_of_getElem? Hoi, by simp [compareM, cmpKeyM], by simp [compareM, cmpKeyM],
-              by simp [compareM, cmpKeyM]⟩
+          have Hnew : leaseGuard pfx o.key [] (r + W64 1) ∈
+              ms ++ [compareM (cmpKeyM .create (pfx ++ o.key)) .lt (.num (r + W64 1))] := by
+            rw [leaseGuard_key]; simp
+          refine ⟨guardsUpTo_step Hc.1 (fun _ h => List.mem_append_left _ h) Hoi
+            (fun he _ => ⟨_, he ▸ Hnew⟩) (by word), ?_⟩
+          intro k hk
+          by_cases hko : o.key = k
+          · subst hko; exact ⟨_, Hnew⟩
+          · rw [GMap.lookup_insert_ne m true hko] at hk
+            obtain ⟨g, hg⟩ := Hc.2 k hk
+            exact ⟨g, List.mem_append_left _ hg⟩
         · (try wp_auto)
           wp_for_post
           iframe
@@ -171,7 +192,15 @@ theorem txnLeasing.guardKeys.wp_proof
           iframe #
           isplitr
           · ipureintro; constructor <;> word
-          ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+          isplitr
+          · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+          ipureintro
+          have hmk : m !! o.key = some true := by
+            cases h : m !! o.key with
+            | none => rw [h] at hbs; cases hbs
+            | some b => rw [h] at hbs; exact congrArg some hbs
+          refine ⟨guardsUpTo_step Hc.1 (fun _ h => h) Hoi (fun he _ => ?_) (by word), Hc.2⟩
+          rw [show o.base.rangeEnd = [] from he]; exact Hc.2 _ hmk
       · (try wp_auto)
         wp_for_post
         iframe
@@ -181,7 +210,12 @@ theorem txnLeasing.guardKeys.wp_proof
         iframe #
         isplitr
         · ipureintro; constructor <;> word
-        ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        isplitr
+        · ipureintro; exact ⟨by have := Hg.1; word, Hg.2⟩
+        ipureintro
+        refine ⟨guardsUpTo_step Hc.1 (fun _ h => h) Hoi (fun he => ?_) (by word), Hc.2⟩
+        have he' : o.base.rangeEnd = [] := he
+        rw [he'] at Hel; simp only [List.length_nil] at Hel; exact absurd (by word) Hif
   · (try wp_auto)
     iapply HΦ
     iframe
@@ -192,7 +226,7 @@ theorem txnLeasing.guardKeys.wp_proof
       iframe #
     iframe
     ipureintro
-    refine ⟨?_, Hg.2⟩
+    refine ⟨?_, Hg.2, guardsUpTo_all Hc.1 (by rw [← Hlen]; word)⟩
     have := Hg.1
     rw [← Hlen]
     word

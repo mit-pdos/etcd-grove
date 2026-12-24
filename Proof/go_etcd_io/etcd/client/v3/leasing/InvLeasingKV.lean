@@ -6,7 +6,8 @@
 **The leasing KV** (`isLeasingKV lkv γ pfx`, persistent): its immutable fields (`cl`, `kv`,
 `pfx`, `ctx`, `cancel`, `sessionOpts`), the client contracts on `lkv.kv` at the whole keyspace
 (prefix `[]`: the leasing KV's data keys and lease keys are anywhere): gets (`isEtcdKV`), `Do` of
-a get (`isEtcdDoKV`), transactions with nested operations and owned responses (`isEtcdTxnKVO`);
+a get (`isEtcdDoKV`), the transactions leasing sends (`leasingTxn`, `InvLeasingShapes.lean`), with
+nested operations and owned responses (`isEtcdTxnKVOn`), the user's own writes those `γ.adm` admits;
 what the monitors (unit 5) use of the client (`isLeasingClient`: its range watcher, its leases, a
 session client); its context (a `*cancelCtx`); the lease cache `lkv.leases` (`isLeaseCache`) with
 the KV's part of the cache's lock invariant (`leasingX`); and the wait group `lkv.wg`
@@ -41,6 +42,7 @@ transaction can run, `txnOpOf`).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeaseEval
+public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingShapes
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvSession
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Perennial.Proof.sync
@@ -60,7 +62,7 @@ open Iris Iris.BI go_etcd_io.etcd.client.v3.leasing go_etcd_io.etcd.api.v3
 /-! ## Ghost names -/
 
 /-- The ghost names of a leasing KV: its cache's, the session's readiness, the log of the cache's
-states, and the wait group's. -/
+states, and the wait group's; and `adm`, the user transactions its client `KV` takes, fixed by `NewKV`. -/
 structure LeasingNames where
   lc : LeaseCacheNames
   sess : GName
@@ -72,6 +74,9 @@ structure LeasingNames where
   op : GName
   /-- The pool of the cache's reader slots (`threadPool`; `isLeasingKV`). -/
   rp : GName
+  /-- The user's transactions the client `KV` admits (a put or delete `top` as `singleTxn top`):
+  `fun _ => True` for a KV that takes any; a KV whose history keeps an invariant admits fewer. -/
+  adm : TxnModel → Prop
 
 /-- The number of goroutines `NewKV` starts on the wait group keeping their own thread token (the
 session monitor and `clearOldRevokes`). -/
@@ -258,7 +263,8 @@ def isLeasingKV (lkv : Loc) (γ : LeasingNames) (pfx : GoString) : IProp GF :=
     structFieldRef leasingKV go!"ctx" lkv ↦□ GoInterface.ok ctx ∗
     structFieldRef leasingKV go!"cancel" lkv ↦□ cancel ∗
     structFieldRef leasingKV go!"sessionOpts" lkv ↦□ osl ∗
-    isEtcdKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVO kv [] ∗ isLeasingClient cl kv osl ∗
+    isEtcdKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVOn kv [] (leasing.leasingTxn pfx γ.adm) ∗
+    isLeasingClient cl kv osl ∗
     context.isContext ctx cs ∗ context.isCancelCtxCtx ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
     lkvCache lkv γ pfx ∗
     sync.isWaitGroup (lkvWg lkv) γ.wg leasingWgWGN ∗ inv leasingWgN (leasingWgInv γ) ∗
@@ -293,18 +299,22 @@ instance isLeasingCancel_persistent (lkv : Loc) : Persistent (isLeasingCancel (G
 
 /-- **What `NewKV` assumes of the client** `cl` and the session options `osl` (persistent; the
 trust boundary about the client, as the cache's `isEtcdClient`): its `KV` field's gets, `Do`s of a
-get and transactions over the whole keyspace, what the monitors use (`isLeasingClient`: the
+get over the whole keyspace, the transactions a leasing KV of prefix `pfx` sends (`leasingTxn`), its
+user's own writes those `adm` admits (`isEtcdTxnKVOn_of_full`: a KV that takes every transaction
+meets this for any `adm`), what the monitors use (`isLeasingClient`: the
 watcher, the leases, a session client whose options give a cancelable context), and its context
 (the `ctx` field `cl.Ctx()` returns) a cancelable one (`newClient` makes it with `WithCancel`).
 The client's context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
-def isLeasingEtcdClient (cl : Loc) (osl : GoSlice) : IProp GF :=
+def isLeasingEtcdClient (cl : Loc) (osl : GoSlice) (pfx : GoString) (adm : TxnModel → Prop) :
+    IProp GF :=
   iprop(∃ (kv : GoInterfaceOk) (cctx : GoInterfaceOk) (ccs : context.ContextDesc (IProp GF)),
-    isEtcdKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVO kv [] ∗ isLeasingClient cl kv osl ∗
+    isEtcdKV kv [] ∗ isEtcdDoKV kv [] ∗ isEtcdTxnKVOn kv [] (leasing.leasingTxn pfx adm) ∗
+    isLeasingClient cl kv osl ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" cl ↦□ GoInterface.ok cctx ∗
     context.isContext cctx ccs ∗ context.isCancelCtxCtx cctx ccs ∗ metadata.outgoingCtxOkC cctx)
 
-instance isLeasingEtcdClient_persistent (cl : Loc) (osl : GoSlice) :
-    Persistent (isLeasingEtcdClient (GF := GF) cl osl) := by
+instance isLeasingEtcdClient_persistent (cl : Loc) (osl : GoSlice) (pfx : GoString)
+    (adm : TxnModel → Prop) : Persistent (isLeasingEtcdClient (GF := GF) cl osl pfx adm) := by
   unfold isLeasingEtcdClient; infer_instance
 
 /-- The `v3.KV` interface value of a `*leasingKV`. -/
@@ -317,11 +327,11 @@ def leasingCloseFn (cf : GoFunc) (γ : LeasingNames) : IProp GF :=
   iprop(□ ∀ Φ : val → IProp GF, leasingOpen γ 1 -∗ ▷ Φ #() -∗ WP (App (Val #cf) (Val #())) {{ Φ }})
 
 /-- **What `NewKV` returns** for the prefix `pfx`: the `KV` interface value of a leasing KV `lkv`
-(`isLeasingKV`, whose pool holds the cache's reader slots) with the whole "open" token, the close
+(`isLeasingKV`, whose pool holds the cache's reader slots, and whose user writes `adm` admits) with the whole "open" token, the close
 function's spec, and the error of `waitSession` (`nil`: a session was set). -/
-def newKVResult (pfx : GoString) (kv : GoInterface) (cf : GoFunc) (err : GoInterface) : IProp GF :=
+def newKVResult (pfx : GoString) (adm : TxnModel → Prop) (kv : GoInterface) (cf : GoFunc) (err : GoInterface) : IProp GF :=
   iprop(∃ (lkv : Loc) (γ : LeasingNames), ⌜kv = GoInterface.ok (lkvIface lkv)⌝ ∗
-    isLeasingKV lkv γ pfx ∗ leasingOpen γ 1 ∗ leasingCloseFn cf γ ∗
+    ⌜γ.adm = adm⌝ ∗ isLeasingKV lkv γ pfx ∗ leasingOpen γ 1 ∗ leasingCloseFn cf γ ∗
     (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ sessionReadyQ γ)))
 
 /-- **A lease key deleted** after `rev` (what `waitRescind` waits for): etcd's whole keyspace at a
@@ -398,7 +408,7 @@ def ownTxnLeasing (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : Go
   iprop(∃ (t : GoInterfaceOk) (B : TxnBuild → IProp GF) (csl tsl esl : GoSlice)
       (tops eops : List TxnOp),
     structFieldRef txnLeasing go!"Txn" txn ↦ GoInterface.ok t ∗ B (b.inner tops eops) ∗
-    txnBuilderSpecO t [] B ∗
+    txnBuilderSpecOn t [] (leasing.leasingTxn pfx γ.adm) B ∗
     structFieldRef txnLeasing go!"lkv" txn ↦ lkv ∗ isLeasingKV lkv γ pfx ∗
     structFieldRef txnLeasing go!"ctx" txn ↦ GoInterface.ok ctx ∗ context.isContext ctx cs ∗
     metadata.outgoingCtxOkC ctx ∗ structFieldRef txnLeasing go!"cs" txn ↦ csl ∗ cmpsOwn csl b.cmps ∗
@@ -513,6 +523,12 @@ def evalResult (γ : LeasingNames) (b : LTxnBuild) (resp : Loc) : IProp GF :=
 /-- The transaction `b` describes, if its operations are ones a transaction can run. -/
 def LTxnBuild.model (b : LTxnBuild) (tops eops : List TxnOp) : TxnModel :=
   { cmps := b.cmps, thenOps := tops, elseOps := eops }
+
+/-- **`U` admits the user's transaction `b`** (what `Commit` takes): the transaction it describes,
+whose puts have no range end (`OpPut` panics on one). -/
+def LTxnBuild.admitted (U : TxnModel → Prop) (b : LTxnBuild) : Prop :=
+  (∀ o ∈ b.thenOs ++ b.elseOs, o.t = W64 2 → o.base.rangeEnd = []) ∧
+    ∀ tops eops, b.thenOps = some tops → b.elseOps = some eops → U (b.model tops eops)
 
 /-- **What `Commit` returns** for the transaction `b` (called knowing that etcd reached `lo`): the
 cache's evaluation (`evalResult`), or what the client's `Commit` would return for the

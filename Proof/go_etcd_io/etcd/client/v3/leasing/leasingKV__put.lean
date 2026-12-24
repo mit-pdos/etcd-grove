@@ -45,7 +45,8 @@ theorem leasingKV.put.wp_proof
     leasingKV.put.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs opv o top lo
   wp_start as ⟨Hlt, #Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hpre⟩
-  obtain ⟨Hot, Htop, Hsh⟩ := Hpre
+  obtain ⟨Hot, Htop, Hsh, Hadm⟩ := Hpre
+  have Hw := writesKey_put Htop Hot
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hcl, #Hkvf, #Hpfxf, #Hctxf,
@@ -92,7 +93,7 @@ theorem leasingKV.put.wp_proof
   simp only [goose_wp_simp_extra, ↓reduceIte]
   (try wp_auto)
   wp_apply (hTry lkv γ pfx ctx cs opv o top lo) $$ [$Hlt $Hlkv $Hctx $HctxC $Hop $Hlo] as %resp1 %wc %err1 ⟨Hlt, Htry⟩
-  · ipureintro; exact ⟨Htop, Or.inl Hot, Hsh⟩
+  · ipureintro; exact ⟨Htop, Hw, Hsh, Hadm⟩
   (try wp_auto)
   wp_join iprop(∃ (resp : Loc) (err : GoInterface), "resp" ∷ resp_ptr ↦ resp ∗ "err" ∷ err_ptr ↦ err ∗
       "Hrd" ∷ lkvReader lkv γ pfx ∗ "op" ∷ op_ptr ↦ opv ∗ "ctx" ∷ ctx_ptr ↦ GoInterface.ok ctx ∗
@@ -112,7 +113,7 @@ theorem leasingKV.put.wp_proof
         (try wp_auto)
         wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
           as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
-        · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
+        · ipureintro; exact ⟨Htop, Hsh.1, Hsh, Or.inr ⟨Hw, Hadm⟩⟩
         (try wp_auto)
         wp_join_done
         iexists resp2, err2
@@ -125,7 +126,7 @@ theorem leasingKV.put.wp_proof
         (try wp_auto)
         wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
           as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
-        · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
+        · ipureintro; exact ⟨Htop, Hsh.1, Hsh, Or.inr ⟨Hw, Hadm⟩⟩
         (try wp_auto)
         wp_join_done
         iexists resp2, err2
@@ -140,7 +141,7 @@ theorem leasingKV.put.wp_proof
         (try wp_auto)
         wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
           as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
-        · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
+        · ipureintro; exact ⟨Htop, Hsh.1, Hsh, Or.inr ⟨Hw, Hadm⟩⟩
         (try wp_auto)
         wp_join_done
         iexists resp2, err2
@@ -154,7 +155,7 @@ theorem leasingKV.put.wp_proof
           (try wp_auto)
           wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
             as %resp2 %err2 ⟨Hlt, Hrd, Hr2⟩
-          · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
+          · ipureintro; exact ⟨Htop, Hsh.1, Hsh, Or.inr ⟨Hw, Hadm⟩⟩
           (try wp_auto)
           wp_join_done
           iexists resp2, err2

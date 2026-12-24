@@ -32,7 +32,8 @@ abbrev txnLeasing.Commit.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ ownTxnLeasing txn lkv γ pfx ctx cs b ∗ threadTok ∗ context.isCancelCtxCtx ctx cs ∗ etcdReached lo ∗
-      ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx⌝ }}
+      ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx ∧
+        b.admitted γ.adm⌝ }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"Commit")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); threadTok ∗
       commitOutcome γ lo b resp err }}

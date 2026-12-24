@@ -38,7 +38,8 @@ abbrev txnLeasing.guardRanges.spec : Prop :=
       structFieldRef txnLeasing go!"ctx" txn ↦{dq} GoInterface.ok ctx ∗ lkvReader lkv γ pfx ∗
       (⌜err ≠ GoInterface.nil ∧ cmps = slice.nil⌝ ∨
        (⌜err = GoInterface.nil⌝ ∗ ∃ ms : List CmpModel, cmpsAt cmps ms ∗
-        ⌜ms.length ≤ 2 * os.length ∧ ∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val⌝))) }}
+        ⌜ms.length ≤ 2 * os.length ∧ (∀ c ∈ ms, guardOf pfx os c.key c.rangeEnd c.val) ∧
+          ∀ o ∈ os, o.base.rangeEnd ≠ [] → guardsOp pfx ms o⌝))) }}
 
 end spec
 

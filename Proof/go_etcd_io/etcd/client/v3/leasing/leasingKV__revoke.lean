@@ -72,9 +72,9 @@ theorem leasingKV.revoke.wp_proof
   iintro %slC ⟨HslC, -⟩
   ipersist HslC
   (try wp_auto)
-  iunfold isEtcdTxnKVO at HTxn
+  iunfold isEtcdTxnKVOn at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpecO at HBs
+  iunfold txnBuilderSpecOn at HBs
   icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %_ %([compareM (cmpKeyM .create (pfx ++ key)) .lt (.num (rv + W64 1))] : List CmpModel) [$HB]
   · isplitl
@@ -167,9 +167,11 @@ theorem leasingKV.revoke.wp_proof
   wp_apply HCommit $$ %_ %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    refine ⟨TxnModel.under_nil _, ?_⟩
+    refine ⟨TxnModel.under_nil _, ?_, by
+      have h := leasingTxn.revoke (pfx := pfx) (U := γ.adm) key top (rv + W64 1) Htop.2.2.2
+      rw [leaseGuard_key] at h; exact h⟩
     have hw := txnOpOf_wireLen_le Htop.1
-    obtain ⟨h1, h2, h3⟩ := Htop.2.2
+    obtain ⟨h1, h2, h3⟩ := Htop.2.2.1
     have hk := Htop.2.1
     simp only [opWireLen, wireSlack] at hw
     simp [txnSizeOk, txnWireLen, cmpWireLen, TxnOp.wireLen, compareM, cmpKeyM, wireSlack]

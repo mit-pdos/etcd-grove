@@ -35,7 +35,8 @@ abbrev leasingKV.Delete.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ threadTok ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
       optsAt sl gs ∗ etcdReached lo ∗
       ⌜¬ opDeletePanics key gs ∧ (opDeleteModel key gs).t = W64 3 ∧
-        OpShape opKeyMax opKeyMax opValMax (opDeleteModel key gs)⌝ }}
+        OpShape opKeyMax opKeyMax opValMax (opDeleteModel key gs) ∧
+        admitsDelete γ.adm (opDeleteModel key gs).key (opDeleteModel key gs).base.rangeEnd⌝ }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Delete")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
   {{ (dr : Loc) (err : GoInterface), RET (PairV #dr #err); threadTok ∗
       (⌜err ≠ GoInterface.nil ∧ dr = null⌝ ∨

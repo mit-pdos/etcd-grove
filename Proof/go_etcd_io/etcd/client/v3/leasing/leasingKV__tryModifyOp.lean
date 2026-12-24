@@ -40,7 +40,8 @@ theorem leasingKV.tryModifyOp.wp_proof
     leasingKV.tryModifyOp.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs opv o top lo
   wp_start as ⟨Hlt, #Hlkv, #Hctx, #HctxC, #Hop, #Hlo, %Hpre⟩
-  obtain ⟨Htop, Hot, Hsh⟩ := Hpre
+  obtain ⟨Htop, Hw, Hsh, Hadm⟩ := Hpre
+  have Hot := writesKey_kind Htop Hw
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hcl, #Hkvf, #Hpfxf, #Hctxf,
@@ -75,9 +76,9 @@ theorem leasingKV.tryModifyOp.wp_proof
   iintro %slC ⟨HslC, -⟩
   ipersist HslC
   (try wp_auto)
-  iunfold isEtcdTxnKVO at HTxn
+  iunfold isEtcdTxnKVOn at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpecO at HBs
+  iunfold txnBuilderSpecOn at HBs
   icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %_ %([compareM (cmpKeyM .create (pfx ++ o.key)) .lt (.num (rv + W64 1))] : List CmpModel) [$HB]
   · isplitl
@@ -120,7 +121,9 @@ theorem leasingKV.tryModifyOp.wp_proof
   wp_apply HCommit $$ %_ %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    refine ⟨TxnModel.under_nil _, ?_⟩
+    refine ⟨TxnModel.under_nil _, ?_, by
+      have h := leasingTxn.modify (pfx := pfx) (U := γ.adm) o.key top (rv + W64 1) Hw Hadm
+      rw [leaseGuard_key] at h; exact h⟩
     have hw := txnOpOf_wireLen_le Htop
     obtain ⟨h1, h2, h3⟩ := Hsh
     simp only [opWireLen, wireSlack] at hw

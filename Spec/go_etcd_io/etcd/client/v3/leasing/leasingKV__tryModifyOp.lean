@@ -34,7 +34,8 @@ abbrev leasingKV.tryModifyOp.spec : Prop :=
     (cs : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
     (top : TxnOp) (lo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ opFullAt opv o ∗ etcdReached lo ∗
-      ⌜txnOpOf o = some top ∧ (o.t = W64 2 ∨ o.t = W64 3) ∧ OpShape opKeyMax opKeyMax opValMax o⌝) }}
+      ⌜txnOpOf o = some top ∧ writesKey o.key top ∧ OpShape opKeyMax opKeyMax opValMax o ∧
+        γ.adm (singleTxn top)⌝) }}
     (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"tryModifyOp")) (Val #(GoInterface.ok ctx))) (Val #opv))
   {{ (resp : Loc) (wc : GoChan) (err : GoInterface), RET (PairV (PairV #resp #wc) #err); levelTok 0 ∗ (⌜resp = null ∧ wc = null⌝ ∨
       (⌜err = GoInterface.nil⌝ ∗ opCommitted lo top resp ∗

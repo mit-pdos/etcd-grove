@@ -54,7 +54,9 @@ theorem leasingKV.acquire.wp_proof
     (hFE : EtcdGrove.status.FromError.spec (GF := GF) (hG := hG)) :
     leasingKV.acquire.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs key opv o lo
-  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hctx, #HctxC, #Hop, #Hlo, %Ho⟩
+  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hctx, #HctxC, #Hop, #Hlo, %Ho0⟩
+  obtain ⟨Hop0, Hlg, Hsz0⟩ := Ho0
+  have Ho := And.intro Hop0 (And.intro Hlg.1 (And.intro Hlg.2.1 Hsz0))
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hclf, #Hkvf, #Hpfxf, #Hctxf,
@@ -175,9 +177,9 @@ theorem leasingKV.acquire.wp_proof
   ipersist HslC
   (try wp_auto)
   -- the builder
-  iunfold isEtcdTxnKVO at HTxn
+  iunfold isEtcdTxnKVOn at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpecO at HBs
+  iunfold txnBuilderSpecOn at HBs
   icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   have hlk : key ≠ pfx ++ key := by
     intro h
@@ -252,7 +254,7 @@ theorem leasingKV.acquire.wp_proof
   wp_apply HCommit $$ %_ %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    refine ⟨TxnModel.under_nil _, ?_⟩
+    refine ⟨TxnModel.under_nil _, ?_, .acquire key id o Hid Hlg⟩
     obtain ⟨h1, h2, h3⟩ := Ho.2.2.2
     have hk : key.length ≤ 2 ^ 27 := Ho.2.1 ▸ h1
     have hp := Hpfx.2

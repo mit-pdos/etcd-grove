@@ -33,7 +33,7 @@ abbrev txnLeasing.serverTxn.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (ownTxnLeasing txn lkv γ pfx ctx cs b ∗ lkvReader lkv γ pfx ∗ context.isCancelCtxCtx ctx cs ∗ etcdReached lo ∗
-      ⌜b.sizeOk pfx⌝) }}
+      ⌜b.sizeOk pfx ∧ b.admitted γ.adm⌝) }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"serverTxn")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (lkvReader lkv γ pfx ∗
       ∃ tops eops : List TxnOp, ⌜b.thenOps = some tops ∧ b.elseOps = some eops⌝ ∗

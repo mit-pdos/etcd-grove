@@ -105,11 +105,13 @@ theorem leasingKV.revokeLeaseKvs.wp_proof
         (W64 0) $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hopv $H0]
       as %resp %err ⟨Hlt, Hrd, -⟩
     · ipureintro
+      have Hrok : revokeOk γ.adm (strings.trimPrefix v.key pfx)
+          (.get (opGetModel (strings.trimPrefix v.key pfx) [])) := Or.inl ⟨_, rfl, latestGet_opGet _⟩
       have Hk : v.key.length ≤ 2 ^ 27 := by
         have := Hkeys v (List.mem_of_getElem? Hvi); unfold etcdKeyMax at this; omega
       have Ht : (strings.trimPrefix v.key pfx).length ≤ 2 ^ 27 := by
         unfold strings.trimPrefix; split <;> (try simp only [List.length_drop]) <;> omega
-      refine ⟨by simp [op_simps], Ht, ?_⟩
+      refine ⟨by simp [op_simps], Ht, ?_, Hrok⟩
       simp only [OpShape]
       refine ⟨by simpa [op_simps, opKeyMax] using Ht, by simp [op_simps], by simp [op_simps]⟩
     rcases err with e | _

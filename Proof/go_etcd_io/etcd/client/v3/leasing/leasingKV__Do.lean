@@ -68,7 +68,7 @@ theorem leasingKV.Do.wp_proof
     leasingKV.Do.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs opv o lo q
   wp_start as ⟨#Hlkv, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, Hopen, Htok, %Hpre, Htxn⟩
-  obtain ⟨Hput, Hshp⟩ := Hpre
+  obtain ⟨Hput, Hdel, Hshp⟩ := Hpre
   wp_auto
   ipersist lkv
   ipersist op
@@ -93,7 +93,7 @@ theorem leasingKV.Do.wp_proof
   wp_apply hIsPut $$ [$Hcv $Hop]
   by_cases h2 : o.t = W64 2
   · simp only [decide_eq_true h2]
-    obtain ⟨top, htop⟩ := Option.ne_none_iff_exists'.1 (Hput h2)
+    obtain ⟨top, htop, hadm⟩ := Hput h2
     iapply wp_fupd
     iapply fupd_wp
     imod lkv_borrow lkv γ pfx $$ [Hlkv Htok] with ⟨Hrd, Hloan, Hlt, Hrest⟩
@@ -102,7 +102,7 @@ theorem leasingKV.Do.wp_proof
     wp_auto
     wp_apply hput lkv γ pfx ctx cs opv o top lo $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
       as %pr %err ⟨Hlt, Hrd, Hout⟩
-    · ipureintro; exact ⟨h2, htop, Hshp (fun h => absurd (h2.symm.trans h) (by decide))⟩
+    · ipureintro; exact ⟨h2, htop, Hshp (fun h => absurd (h2.symm.trans h) (by decide)), hadm⟩
     try wp_auto
     wp_apply hPOR $$ [$Hcv]
     try wp_auto
@@ -132,7 +132,7 @@ theorem leasingKV.Do.wp_proof
     wp_auto
     wp_apply hdel lkv γ pfx ctx cs opv o lo $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo]
       as %dr %err ⟨Hlt, Hrd, Hout⟩
-    · ipureintro; exact ⟨h3, Hshp (fun h => absurd (h3.symm.trans h) (by decide))⟩
+    · ipureintro; exact ⟨h3, Hshp (fun h => absurd (h3.symm.trans h) (by decide)), Hdel h3⟩
     try wp_auto
     wp_apply hDOR $$ [$Hcv]
     try wp_auto

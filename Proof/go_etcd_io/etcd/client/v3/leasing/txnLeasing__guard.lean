@@ -70,11 +70,17 @@ theorem txnLeasing.guard.wp_proof
       iapply listRel_app
       iframe #
     ipureintro
-    refine ⟨by simp only [List.length_append]; omega, ?_⟩
-    intro c hc
-    rcases List.mem_append.1 hc with h | h
-    · exact Hg1.2 c h
-    · exact Hg2.2 c h
+    refine ⟨by simp only [List.length_append]; omega, ?_, ?_⟩
+    · intro c hc
+      rcases List.mem_append.1 hc with h | h
+      · exact Hg1.2.1 c h
+      · exact Hg2.2.1 c h
+    · intro o ho ht
+      by_cases he : o.base.rangeEnd = []
+      · obtain ⟨g, hg⟩ := Hg1.2.2 o ho he ht
+        exact ⟨g, List.mem_append_left _ hg⟩
+      · obtain ⟨g, hg⟩ := Hg2.2.2 o ho he ht
+        exact ⟨g, List.mem_append_right _ hg⟩
 
 end proof
 

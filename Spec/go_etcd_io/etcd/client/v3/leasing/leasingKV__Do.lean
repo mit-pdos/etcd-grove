@@ -26,11 +26,12 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 /-- What `Do` needs of a nested transaction `op` (`OpTxn(cmps, thenOps, elseOps)`): comparisons
 with their operands set, plain operations a transaction can run (fewer than `2^63` in all, for
 `Commit`'s `make`). -/
-def doTxnPre (pfx : GoString) (opv : go_etcd_io.etcd.client.v3.Op) : IProp GF :=
+def doTxnPre (adm : TxnModel → Prop) (pfx : GoString) (opv : go_etcd_io.etcd.client.v3.Op) : IProp GF :=
   iprop(∃ (ms : List CmpModel) (tos eos : List OpFull) (tops eops : List TxnOp),
     cmpsSetAt opv.cmps' ms ∗ opsAt opv.thenOps' tos ∗ opsAt opv.elseOps' eos ∗
     ⌜tos.map txnOpOf = tops.map some ∧ eos.map txnOpOf = eops.map some ∧
-      (tos.length : Int) + eos.length < 2 ^ 63 ∧ (LTxnBuild.mk ms tos eos true true true).sizeOk pfx⌝)
+      (tos.length : Int) + eos.length < 2 ^ 63 ∧ (LTxnBuild.mk ms tos eos true true true).sizeOk pfx ∧
+      (LTxnBuild.mk ms tos eos true true true).admitted adm⌝)
 
 /-- **`lkv.Do(ctx, op)`**, by the kind of `op` (`o.t`): a get answers as `get` (in the
 `OpResponse`'s `get`), a put as `put`, a delete as `delete`, a transaction as `Txn(ctx).If(...)
@@ -45,8 +46,10 @@ abbrev leasingKV.Do.spec : Prop :=
     (lo : w64) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ isLeasingKV lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
       opFullAt opv o ∗ etcdReached lo ∗ leasingOpen γ q ∗ threadTok ∗
-      ⌜(o.t = W64 2 → txnOpOf o ≠ none) ∧ (o.t ≠ W64 4 → OpShape opKeyMax opKeyMax opValMax o)⌝ ∗
-      (⌜o.t = W64 4⌝ -∗ doTxnPre pfx opv) }}
+      ⌜(o.t = W64 2 → ∃ top, txnOpOf o = some top ∧ γ.adm (singleTxn top)) ∧
+        (o.t = W64 3 → admitsDelete γ.adm o.key o.base.rangeEnd) ∧
+        (o.t ≠ W64 4 → OpShape opKeyMax opKeyMax opValMax o)⌝ ∗
+      (⌜o.t = W64 4⌝ -∗ doTxnPre γ.adm pfx opv) }}
     (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"Do")) (Val #(GoInterface.ok ctx))) (Val #opv))
   {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err);
       leasingOpen γ q ∗ threadTok ∗

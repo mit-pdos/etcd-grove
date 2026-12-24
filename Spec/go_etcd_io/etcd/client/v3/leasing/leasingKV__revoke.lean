@@ -35,7 +35,8 @@ abbrev leasingKV.revoke.spec : Prop :=
     (o : OpFull) (top : TxnOp) (lo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ lkvReader lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
       opFullAt opv o ∗ etcdReached lo ∗
-      ⌜txnOpOf o = some top ∧ key.length ≤ opKeyMax ∧ OpShape opKeyMax opKeyMax opValMax o⌝) }}
+      ⌜txnOpOf o = some top ∧ key.length ≤ opKeyMax ∧ OpShape opKeyMax opKeyMax opValMax o ∧
+        revokeOk γ.adm key top⌝) }}
     (App (App (App (Val (lkv @!! go.GoType.PointerType leasingKV.ty @!! go!"revoke")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opv))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (lkvReader lkv γ pfx ∗
       (⌜err ≠ GoInterface.nil⌝ ∨

@@ -25,7 +25,7 @@ and the top-level operations' responses (a range response's header, key-values, 
 leasing KV writes these fields (`resp.Succeeded = ...`, `getResp.Header = resp.Header`) and caches
 a range response. The response header carries all five fields (`hdrFull`, read-only).
 
-**The builder with nested operations** (`isEtcdTxnKVO`): as `isEtcdTxnKV`, but `Then`/`Else` take
+**The builder with nested operations** (`isEtcdTxnKVOn`; `isEtcdTxnKVO` admits every transaction): as `isEtcdTxnKV`, but `Then`/`Else` take
 operation trees (`opsTAt`, with `OpT.txnOps`) and `Commit` returns `txnCommitResultO`.
 
 **`Do`** (`isEtcdDoKV`): `kv.Do(ctx, op)` of a get answers as `kv.Get` does (`kvGetResult`), in
@@ -595,9 +595,10 @@ def txnCommitResultO (pfx : GoString) (lo : w64) (t : TxnModel) (resp : Loc) (er
 
 /-- **The builder** `t` with abstract state `B`, with nested operations and owned responses (see
 the module docstring; `txnBuilderSpec`'s `If`, its `Then`/`Else` on operation trees, its `Commit`
-with `txnCommitResultO`). The request fits a gRPC message (`Commit`: `txnSizeOk`; 2026-10-30, `notes/decisions.md`, "The
+with `txnCommitResultO`), committing the transactions `P` admits. The request fits a gRPC message (`Commit`: `txnSizeOk`; 2026-10-30, `notes/decisions.md`, "The
 encoded-size bound at grpc's send side"). -/
-def txnBuilderSpecO (t : GoInterfaceOk) (pfx : GoString) (B : TxnBuild → IProp GF) : IProp GF :=
+def txnBuilderSpecOn (t : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop)
+    (B : TxnBuild → IProp GF) : IProp GF :=
   iprop(
     (□ ∀ (b : TxnBuild) (sl : GoSlice) (ms : List CmpModel),
       {{ B b ∗ cmpsAt sl ms ∗ ⌜b.cif = false ∧ b.cthen = false ∧ b.celse = false⌝ }}
@@ -617,27 +618,62 @@ def txnBuilderSpecO (t : GoInterfaceOk) (pfx : GoString) (B : TxnBuild → IProp
           B { b with model := { b.model with elseOps := b.model.elseOps ++ ops },
                      celse := true } }}) ∗
     (□ ∀ (b : TxnBuild) (lo : w64),
-      {{ levelTok 0 ∗ B b ∗ etcdReached lo ∗ ⌜b.model.Under pfx ∧ txnSizeOk b.model⌝ }}
+      {{ levelTok 0 ∗ B b ∗ etcdReached lo ∗
+          ⌜b.model.Under pfx ∧ txnSizeOk b.model ∧ P b.model⌝ }}
         (App (Val #(methods t.ty go!"Commit" t.v)) (Val #()))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (txnCommitResultO pfx lo b.model resp err) }}))
 
-instance txnBuilderSpecO_persistent (t : GoInterfaceOk) (pfx : GoString)
-    (B : TxnBuild → IProp GF) : Persistent (txnBuilderSpecO t pfx B) := by
-  unfold txnBuilderSpecO; infer_instance
+instance txnBuilderSpecOn_persistent (t : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop)
+    (B : TxnBuild → IProp GF) : Persistent (txnBuilderSpecOn t pfx P B) := by
+  unfold txnBuilderSpecOn; infer_instance
 
-/-- **The client's transactions, with nested operations and owned responses** (`clientv3.KV`'s
-`Txn`; a definition, the assumption a caller makes of `client.KV`, beside `isEtcdTxnKV`):
-`kv.Txn(ctx)` returns a builder in its empty state. -/
-def isEtcdTxnKVO (kv : GoInterfaceOk) (pfx : GoString) : IProp GF :=
+/-- **The client's transactions of the shapes `P`, with nested operations and owned responses**
+(`clientv3.KV`'s `Txn`; a definition, the assumption a caller makes of `client.KV`, beside
+`isEtcdTxnKV`): `kv.Txn(ctx)` returns a builder in its empty state, whose `Commit` takes a
+transaction `P` admits. A KV whose history must keep an invariant can meet it only for the
+transactions that keep the invariant; a caller names in `P` those it sends (2026-12-24). -/
+def isEtcdTxnKVOn (kv : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)),
     {{ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx }}
       (App (Val #(methods kv.ty go!"Txn" kv.v)) (Val #(GoInterface.ok ctx)))
     {{ (t : GoInterfaceOk), RET #(GoInterface.ok t);
-        ∃ B : TxnBuild → IProp GF, B TxnBuild.empty ∗ txnBuilderSpecO t pfx B }})
+        ∃ B : TxnBuild → IProp GF, B TxnBuild.empty ∗ txnBuilderSpecOn t pfx P B }})
 
-instance isEtcdTxnKVO_persistent (kv : GoInterfaceOk) (pfx : GoString) :
-    Persistent (isEtcdTxnKVO (GF := GF) kv pfx) := by
-  unfold isEtcdTxnKVO; infer_instance
+instance isEtcdTxnKVOn_persistent (kv : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop) :
+    Persistent (isEtcdTxnKVOn (GF := GF) kv pfx P) := by
+  unfold isEtcdTxnKVOn; infer_instance
+
+/-- **A KV that accepts every transaction** (under `pfx`). -/
+abbrev isEtcdTxnKVO (kv : GoInterfaceOk) (pfx : GoString) : IProp GF :=
+  isEtcdTxnKVOn kv pfx (fun _ => True)
+
+/-- A KV that takes the transactions of `P` takes those of any `Q` that `P` admits. -/
+theorem isEtcdTxnKVOn_mono (kv : GoInterfaceOk) (pfx : GoString) (P Q : TxnModel → Prop)
+    (h : ∀ t, Q t → P t) :
+    isEtcdTxnKVOn (GF := GF) kv pfx P ⊢ isEtcdTxnKVOn kv pfx Q := by
+  unfold isEtcdTxnKVOn
+  iintro #H !> %ctx %cs %Φ !> Hpre HΦ
+  ihave #HT := H $$ %ctx %cs
+  iapply HT $$ Hpre [HΦ]
+  inext
+  iintro %t ⟨%B, HB, #Hs⟩
+  iapply HΦ
+  iexists B
+  iframe HB
+  iunfold txnBuilderSpecOn at Hs
+  icases Hs with ⟨#Hif, #Hthen, #Helse, #Hcom⟩
+  iunfold txnBuilderSpecOn
+  iframe Hif Hthen Helse
+  iintro !> %b %lo %Ψ !> ⟨Hl, Hb, #Hlo, %Hu⟩ HΨ
+  ihave #Hc := Hcom $$ %b %lo
+  iapply Hc $$ [Hl Hb] HΨ
+  iframe Hl Hb Hlo
+  ipureintro; exact ⟨Hu.1, Hu.2.1, h _ Hu.2.2⟩
+
+/-- A KV that accepts every transaction takes any shapes. -/
+theorem isEtcdTxnKVOn_of_full (kv : GoInterfaceOk) (pfx : GoString) (P : TxnModel → Prop) :
+    isEtcdTxnKVO (GF := GF) kv pfx ⊢ isEtcdTxnKVOn kv pfx P :=
+  isEtcdTxnKVOn_mono kv pfx _ P fun _ _ => trivial
 
 /-! ## `Do` -/
 
