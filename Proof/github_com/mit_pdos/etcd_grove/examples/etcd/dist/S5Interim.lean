@@ -21,8 +21,9 @@ is vacuous. No axiom, no premise.
   unused by `netHttpOk`); (#99 mux, 2026-12-20) its `hkv` claim is the cluster's hash answer contract at the history
   names `⟨γ, [], 0⟩`, `γk` (`memberHkv`: `hkvBodyOk (CorruptionCheck.hkvMemberAns ⟨γ, [], W64 0⟩ γk)`; until then
   `True`), which the corruption checker's client learns of a peer's `200` at `/members/hashkv` (`memberNet_htie`);
-* `noProxyEnv`: the member's process has no HTTP proxy variable set (four `Fs.fsEnv k = ""`), which the program checks
-  first (`examples/etcd/dist/server`'s `proxyEnvSet`); `noProxyEnv_http`: it is net/http's `http.noProxyEnv`;
+* `noProxyEnv`: the member's process is past its start (`startOver`, 2026-12-24) and has no HTTP proxy variable set
+  (net/http's `http.noProxyEnv`, four `Fs.fsEnv k = ""`, which the program checks first: `examples/etcd/dist/server`'s
+  `proxyEnvSet`); `noProxyEnv_intro`, and its two halves `noProxyEnv_http` and `noProxyEnv_over`;
 * `bootRTOk`: the round-tripper contract of the interim `bootstrap.wp_proof_dist`.
 Defined here: no axiom, no opaque (the peer handler's `peerHandlerRaw`/`peerHandlerOf` deleted by #84 S4 track B).
 -/
@@ -196,14 +197,16 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 def proxyEnvKeys : List GoString :=
   [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
 
-/-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (`Fs.fsEnv k = ""`, the Linux extension's, under every registration of it, `Fs.EnvAll`, #80; from the
+/-- **This process's start is over, and it uses no HTTP proxy** (persistent). The start being over (`startOver`,
+2026-12-24): nothing writes the variables a program sets before its first goroutine (rafthttp's `ConnReadTimeout`)
+any more, which the member's transport reads. No proxy (net/http's `http.noProxyEnv`): each proxy variable is unset or
+empty in the process's environment (`Fs.fsEnv k = ""`, the Linux extension's, under every registration of it, `Fs.EnvAll`, #80; from the
 program's own check through `os.Getenv`'s spec; env80, 2026-12-02: until then four `osEnvIs k ""`, over the opaque
 `osEnvRaw`). Go evidence:
 `examples/etcd/dist/server`'s `TestProxyEnvSet` (with the four empty, `httpproxy.FromEnvironment` proxies no peer
 URL; with each one set, it proxies the peer URL of its scheme). -/
 def noProxyEnv : IProp GF :=
-  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
+  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝ ∗ startOver)
 
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance
@@ -221,7 +224,7 @@ contract of the interim `bootstrap.wp_proof_dist`): for one network names `γn` 
 `memberNet gr dir γ`), every other peer `pid` of the cluster `γ` (not `id`) whose directory entry is `http://a` has its
 address `a` set to the raft protocol of that network (`httpProtoAtG a (raftProto (netRh γn))`, the start's
 `peerAddrG`), and this process uses no HTTP proxy
-(`noProxyEnv`). `bootstrap` (`bootstrap.go:72`, `rafthttp.NewRoundTripper`) makes the round tripper with which
+(net/http's `http.noProxyEnv`). `bootstrap` (`bootstrap.go:72`, `rafthttp.NewRoundTripper`) makes the round tripper with which
 `isMemberBootstrapped` (`cluster_util.go:41`) sends `GET <url>/members` to each other member's peer URL. (#84 S4,
 2026-12-04: until then `httpAddrAt γ pid a`, the opaque `httpPeerSvc γ.cl pid`, which only etcd's peer handler served;
 `notes/net-http-multimachine-axioms.md` §1.8: open point O-2, `raftProto`'s `/members` clause, track A's.)
@@ -232,12 +235,22 @@ def bootRTOk (γ : SrvRaft) (id : w64) (dir : w64 → List GoString) : IProp GF 
   iprop(∃ γn : NetNames GF, (□ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
       http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn))) ∗
-    noProxyEnv (hG := hG))
+    http.noProxyEnv (hG := hG))
 
-/-- `noProxyEnv` is net/http's `http.noProxyEnv` (#84 S3 made a copy of it there). -/
-theorem noProxyEnv_http : noProxyEnv (hG := hG) ⊢ http.noProxyEnv (hG := hG) := by
+/-- `noProxyEnv` from its two halves: net/http's `http.noProxyEnv` (`proxyEnvSet`'s post) and the start being over. -/
+theorem noProxyEnv_intro : http.noProxyEnv (hG := hG) ∗ startOver ⊢ noProxyEnv (hG := hG) := by
   unfold noProxyEnv http.noProxyEnv proxyEnvKeys http.proxyEnvKeys
   exact .rfl
+
+/-- `noProxyEnv` gives net/http's `http.noProxyEnv`. -/
+theorem noProxyEnv_http : noProxyEnv (hG := hG) ⊢ http.noProxyEnv (hG := hG) := by
+  unfold noProxyEnv http.noProxyEnv proxyEnvKeys http.proxyEnvKeys
+  exact sep_elim_left
+
+/-- `noProxyEnv` gives that the program's start is over. -/
+theorem noProxyEnv_over : noProxyEnv (hG := hG) ⊢ startOver := by
+  unfold noProxyEnv
+  exact sep_elim_right
 
 instance bootRTOk_persistent (γ : SrvRaft) (id : w64) (dir : w64 → List GoString) :
     Persistent (bootRTOk (hG := hG) γ id dir) := by

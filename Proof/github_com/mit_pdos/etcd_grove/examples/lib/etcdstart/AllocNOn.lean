@@ -134,6 +134,8 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
     (dir : w64 → List GoString) (ms : List (GoString × GoString × Option GoString))
     (Hd0 : dir 0 = [])
     (Hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ dir i → h ∈ ms.map (·.2.1))
+    -- a member per id: at least one, whose start bundle says that the start is over (for `netHttpOk`)
+    (hlen : ms.length = ids.length)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hap : lm = .revocable → leaseIdsApart ids)
@@ -165,6 +167,11 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   have Hpsne : ps ≠ [] := fun h => by rw [h] at hperm; exact absurd (hperm.symm.subset hid0) (by simp)
   have Hnz : W64 0 ∉ ps := fun h => Hbc.lowNz _ h (by decide)
   iintro #Htie #Hmarsh Hss
+  -- the start is over: some member's bundle says it
+  have hms : ms ≠ [] := fun h => by
+    rw [h] at hlen; exact absurd hid0 (by rw [List.length_eq_zero_iff.1 hlen.symm]; simp)
+  ihave Hss := memberStartRes_overs ms hms $$ Hss
+  icases Hss with ⟨#Hover, Hss⟩
   ihave Hss := BigSepL.bigSepL_mono (fun {k m} _ => memberStartRes_split (GF := GF) m.1 m.2.1 m.2.2) $$ Hss
   ihave Hss := BigSepL.bigSepL_sep_eqv.1 $$ Hss
   icases Hss with ⟨Hfs, Hws⟩
@@ -193,7 +200,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
   imod (netHttp_reserveLP γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
-    $$ Hreg Hfs with ⟨#Hnet, #Hpao, Hos⟩
+    $$ Hover Hreg Hfs with ⟨#Hnet, #Hpao, Hos⟩
   rw [BigSepL.bigSepL_map] at *
   ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
   · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws
@@ -224,6 +231,8 @@ theorem allocNOn (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm 
     (dir : w64 → List GoString) (ms : List (GoString × GoString × Option GoString))
     (Hd0 : dir 0 = [])
     (Hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ dir i → h ∈ ms.map (·.2.1))
+    -- a member per id: at least one, whose start bundle says that the start is over (for `netHttpOk`)
+    (hlen : ms.length = ids.length)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61) :
     ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
       ([∗list] m ∈ ms, memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ={⊤}=∗
@@ -241,7 +250,7 @@ theorem allocNOn (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm 
   iintro #Hm Hs
   -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
-  imod (allocNOnM hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 .none
+  imod (allocNOnM hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost hlen Hrb Hrb2 .none
       lease.runCfg_none (fun h => nomatch h)) $$ Htie Hm Hs
     with ⟨%γ, %γk, %Φs, %γn, %gs, Hp, -, Hr⟩
   imodintro

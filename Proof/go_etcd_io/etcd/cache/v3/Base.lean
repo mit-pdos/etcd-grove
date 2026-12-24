@@ -13,7 +13,7 @@ cache's `ErrNotReady` (`fmt.Errorf` at init), `ErrUnsupportedRequest` and
 Perennial's own packages state their globals), and `ErrCompacted.Error()` returns some string
 (`errorStringSpec`: it is an `EtcdError`, whose `Error` returns its description), as do the
 cache's `ErrKeyRangeInvalid.Error()` and `ErrUnsupportedRequest.Error()`;
-grpc's `EnableTracing` holds `false` for good (`grpcInit`);
+grpc's `EnableTracing` always holds `false` (`grpcInit`; `main` may store `false` to it at its start);
 `clientv3`'s `noPrefixEnd` points for good to a slice holding the byte `0`. Everything here is an assumption about
 package initialization, as in `Proof/go_etcd_io/raft/v3/Base.lean`: nothing proves it from `initialize'`.
 -/
@@ -55,6 +55,7 @@ public import Proof.runtime.InitInv
 public import Proof.path.PkgInit
 -- (pinEb, 2026-12-16) `client/v3`'s `withVersion` reads `version.APIVersion`: its package is a dependency
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
+public import Proof.runtime.StartCell
 
 @[expose] public section
 
@@ -992,10 +993,12 @@ instance statusErrOk_persistent (err : GoInterface) : Persistent (statusErrOk (G
   unfold statusErrOk; infer_instance
 
 /-- grpc's package fact (k8s 7e-1, 2026-11-10): `EnableTracing` (`var EnableTracing bool`, `trace.go:33`
-at v1.84.0, no initializer) holds `false` for good. Go allocates it zero-valued before grpc's first
+at v1.84.0, no initializer) always holds `false` (`startFlag`, `Proof/runtime/StartCell.lean`; 2026-12-24: until then
+the cell was read-only). Go allocates it zero-valued before grpc's first
 initializer runs; grpc's generated `Init.lean` takes the cell from the trust-boundary axiom
-`DefaultBackoffConfig_init` and persists it. No translated code writes it; a program that sets it
-(etcd's `embed` at log level debug) gets no proof. Read by the reply-ownership claim of
+`DefaultBackoffConfig_init` and puts it in the flag's invariant. A program may store `false` to it before its start is
+over (etcd's `main`, `server/etcdmain/etcd.go:44`: `wp_startFlag_store`); one that stores `true` (etcd's `embed` at log
+level debug) gets no proof. Read by the reply-ownership claim of
 `grpcInvokerOk`/`RepSat` (`InvGrpc.lean`): with tracing on, grpc keeps every reply.
 
 (W1, 2026-11-26, one batch, `notes/phase7-endstate.md` §4) Also, each for good, read-only: the cell
@@ -1036,7 +1039,7 @@ status (`status.Error(codes.Canceled, …)`), both translated initializers never
 `ClientConn.exitIdleMode` and `onCallBegin` return; (#102 item 12, 2026-12-22) one grpc's `status` accepts
 (`statusErrOk`), as `ClientConn.Close` returns it to clientv3's `ContextError`. -/
 abbrev grpcInit : IProp GF :=
-  iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
+  iprop(EtcdGrove.startFlag (globalAddr google_golang_org.grpc.EnableTracing) false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
       (functions google_golang_org.grpc.metadata.fromOutgoingContextRaw [] : GoFunc) ∗
     globalAddr google_golang_org.grpc.globalServerOptions ↦□ (zero_val GoSlice) ∗

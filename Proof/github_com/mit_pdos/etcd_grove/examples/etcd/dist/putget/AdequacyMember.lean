@@ -140,9 +140,6 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit (GF := putgetGF)) $$ Hgs
   ihave #Hvoff : ⌜EtcdVerifyOff (GF := putgetGF)⌝ $$ []
   · ipureintro; exact etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
-  -- no HTTP proxy variable set (`noProxyEnv`): the statement's `HProxy`
-  ihave #Hnp : etcd_dist.noProxyEnv (hG := hG) $$ []
-  · iunfold etcd_dist.noProxyEnv; ipureintro; exact Fs.envAll_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
   imod etcdNetFs_start σm Hm.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
@@ -158,8 +155,19 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   unfold bootMember
   wp_apply (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _
     github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit_wf) $$ [Hown Hns]
-    as ⟨-, #Hpkg⟩
+    as ⟨Hown, #Hpkg⟩
   · iframe
+  -- the package state given up: the program's start is over (`startOver`)
+  ihave Hown := (ownInitializing_lb github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit) $$ Hown
+  iapply fupd_wp
+  imod (startOver_intro ⊤ github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit ∅) $$ Hown with #Hover
+  imodintro
+  -- no HTTP proxy variable set (`http.noProxyEnv`): the statement's `HProxy`; with the start over, `noProxyEnv`
+  ihave #Hnp : etcd_dist.noProxyEnv (hG := hG) $$ []
+  · iapply etcd_dist.noProxyEnv_intro
+    isplitr
+    · iunfold http.noProxyEnv; ipureintro; exact Fs.envAll_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
+    iexact Hover
   (try wp_auto)
   -- `putget.Member(peer, client)`
   -- (2026-11-24) `bootstrap`'s contract from the interim bootstrap axiom at Go's values (until then the

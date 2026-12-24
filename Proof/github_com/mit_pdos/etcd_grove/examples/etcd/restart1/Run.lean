@@ -84,8 +84,9 @@ theorem Run.wp_proof
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
+  icases etcdstart.memberStartRes_over _ _ $$ Hstart with ⟨#Hover, Hstart⟩
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (dir id) (dirOne_member id _)
-      (by omega) (by omega)) $$ Hmarsh
+      (by omega) (by omega)) $$ Hover Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, -⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by

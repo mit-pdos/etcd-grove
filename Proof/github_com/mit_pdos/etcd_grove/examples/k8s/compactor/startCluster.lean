@@ -110,6 +110,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (etcd_putgetN.dirN (members k) ids)
       (k8s_etcd3N.startOf (members k)) Hdok.1
       (fun i h hm => by rw [k8s_etcd3N.startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
+      (by have h := congrArg List.length (k8s_etcd3N.startOf_peers (members k)); rw [List.length_map, List.length_map] at h; exact h.trans Hmlen)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h) 0)
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩

@@ -115,8 +115,13 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) server.regQs $$ Hregs
     ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
     unfold bootOnlyProg
-    wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+    wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
     · iframe
+    -- the package state given up: the program's start is over (`startOver`)
+    ihave Hown := (ownInitializing_lb server.getIsPkgInit) $$ Hown
+    iapply fupd_wp
+    imod (startOver_intro ⊤ server.getIsPkgInit ∅) $$ Hown with #Hover
+    imodintro
     wp_bind (deploymentLit d)
     -- (P4-21, B4R-10) the literal's six later credits, for the generation slot's opening at `NewServer`
     iapply wp_deploymentLit_lc10
@@ -125,7 +130,7 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     let Rg : IProp etcdDistGF := iprop(memberDistFacts (GF := etcdDistGF) c d boot i ∗
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
       Robust.memberGenSlotR I (memberClD c d boot) γh γb ⟨fl, lctx, nh, gs, th, cr⟩ ∗
-      token (GF := etcdDistGF) γb ∗ £ 10)
+      token (GF := etcdDistGF) γb ∗ £ 10 ∗ startOver)
     -- `MainBootOnly(d, i)`: the deployment's check, member `i`'s configuration, the proxy and cluster checks, a
     -- logger, the configuration, then `NewServer`'s step over the generation slot (as `member_crash_boot_R`'s), and
     -- it returns: the built server (`memberBuiltLK`) and the goroutines `NewServer` started are left as they are
@@ -136,7 +141,7 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
         {{ RET #(); True }} := by
       wp_start as ⟨Htok, #Hrepr, HRg⟩
       iunfold Rg at HRg
-      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4⟩
+      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4, #Hover⟩
       ihave #Hpk : isPkgInit (PROP := IProp etcdDistGF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server $$ []
       · iPkgInit
@@ -206,7 +211,8 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       · (try wp_auto)
         iapply HΦ; itrivial
       try simp only [Bool.false_eq_true, ↓reduceIte]
-      icases Hnp with #Hnp
+      icases Hnp with #Hnp0
+      ihave #Hnp := noProxyEnv_intro $$ [$Hnp0 $Hover]
       (try wp_auto)
       -- `!inCluster(c)`: return
       wp_apply (server.inCluster.wp_proof cv (d.members.map peerOf)) $$ [] as %bc -
@@ -330,7 +336,7 @@ theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       · iexact Hdf
       isplitr
       · iexact Hcf
-      iframe Htkb Hlc4
+      iframe Htkb Hlc4 Hover
       iunfold Robust.memberGenSlotR
       iexact Hslot
     ipureintro

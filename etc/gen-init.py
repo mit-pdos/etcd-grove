@@ -2029,8 +2029,9 @@ initializer was untranslated, the trust-boundary axiom `DefaultFeatureGate_init`
 # goose `[[skip]]` entry (`Code/github_com/spf13/pflag.toml`; #23, 2026-11-22), not `opaqueInitsOk`'s.
 
 # (k8s 7e-1, 2026-11-10, decided by etcd-grove-81) grpc's fact: `EnableTracing` holds `false`
+ENTR_CELL = 'imod (EtcdGrove.startFlag_alloc ⊤ _ _) $$ HEnableTracing with #HEnableTracing'
 SPECIAL['google_golang_org.grpc'] = dict(
-    doc='''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good. Its
+    doc='''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start). Its
 initializer initializes its imports, allocates `EnableTracing` (`var EnableTracing bool`,
 `trace.go:33` at v1.84.0: translated, no initializer, so its cell holds `false`), runs the
 untranslated initializers of its other variables (`X.init`, axioms of the translation), which the
@@ -2038,9 +2039,9 @@ trust-boundary axiom `opaqueInitsOk` says run without panicking, and its untrans
 functions, which the trust-boundary axiom `initFuncsOk` says return. (Until 2026-11-19 the cell
 came from the trust-boundary axiom `DefaultBackoffConfig_init`.) No translated code writes
 `EnableTracing`; a program that writes it (etcd's `embed` at log level debug, grpc-proxy `--debug`)
-gets no proof: it would need the cell, which `finish` makes persistent.''',
+gets no proof: the flag's invariant (`finish`) lets a program store only `false`, before its start is over.''',
     alloc_types={'EnableTracing': 'Bool'},
-    finish=['ipersist HEnableTracing'] + FIN_PRE[:6],
+    finish=[ENTR_CELL] + FIN_PRE[:6],
 )
 # (phase 7 S2 core, 2026-11-23, notes/phase7-plan.md §0a) the variables the client attempt's code
 # reads, translated with their initializers (until then goose `[[skip]]`s): `errors.New` of
@@ -2095,8 +2096,8 @@ _G['imports'].append('Proof.google_golang_org.grpc.internal.FromOutRaw')
 # value (the load above), `globalServerOptions` (nil, no initializer) and `defaultServerOptions` (its
 # literal, translated: until then a goose `[[skip]]`), the last two read by `NewServer`'s proof
 _CB = '_root_.Perennial.go_etcd_io.etcd.cache.v3'
-_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good.''',
-    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; and (W1,
+_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start).''',
+    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start); and (W1,
 2026-11-26) `metadataFromOutgoingContextRaw` holds `metadata.fromOutgoingContextRaw`,
 `globalServerOptions` the nil slice and `defaultServerOptions` its literal (`grpcDefaultSrvOpts`), each
 read-only for good. It runs `defaultServerOptions`' translated initializer, a struct literal of
@@ -2106,7 +2107,7 @@ _G['alloc_types']['defaultServerOptions'] = 'google_golang_org.grpc.serverOption
 _G['before']['defaultServerOptions'] = ['try wp_auto']
 # (#81 group D stage 3, 2026-12-03) and `globalDialOptions`, `globalPerTargetDialOptions` (nil, no
 # initializer; written only by the closures in `internal`'s write-only hooks), read by `NewClient`
-_G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingContextRaw',
+_G['finish'] = ([ENTR_CELL, 'ipersist HmetadataFromOutgoingContextRaw',
                  'ipersist HglobalServerOptions', 'ipersist HdefaultServerOptions',
                  'ipersist HglobalDialOptions', 'ipersist HglobalPerTargetDialOptions',
                  'ipersist HerrNoTransportSecurity', 'ipersist HerrTransportCredsAndBundle',
@@ -2136,8 +2137,8 @@ _G['finish'] = (['ipersist HEnableTracing', 'ipersist HmetadataFromOutgoingConte
 # (#81 grpc registry, 2026-12-03) grpc's initializer freezes `resolver`'s registry, after its imports
 # `internal/resolver/passthrough` and `unix` (called through their `_done` forms: lower bounds of them
 # initialized), and its fact gains the frozen map (`resolverRegistry`, `regFrozen`), which `NewClient` reads
-_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good;''',
-    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` holds `false` for good; (#81 grpc
+_G['doc'] = _G['doc'].replace('''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start);''',
+    '''Its fact (`grpcInit`, `cache/v3/Base.lean`): `EnableTracing` always holds `false` (`startFlag`: `main` may store `false` to it at its start); (#81 grpc
 registry, 2026-12-03) `resolver`'s registry is frozen (`resolverRegistry`, `regFrozen`): its initializer
 calls `internal/resolver/passthrough`'s and `unix`'s through their `_done` forms and, at its end, takes the
 map out of `resolver`'s init-time invariant for good (`resolver_freeze`);''')
@@ -5250,7 +5251,7 @@ _i = _G['finish'].index('iframe Hreg')
 _G['finish'][_i + 1:_i + 1] = ['isplitl [Hlogger]',
                                '· obtain ⟨plogger, Hpl⟩ := Hllogger',
                                '  rw [Hpl]; iexists plogger; iexact Hlogger']
-_j = _G['finish'].index('ipersist HEnableTracing')
+_j = _G['finish'].index(ENTR_CELL)
 _G['finish'][_j + 1:_j + 1] = ['ipersist Hlogger']
 _G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 nc, 2026-12-03) `logger` holds a
 `*componentData` (`Component`'s result), read-only for good; `resolver`'s registry is frozen''')
@@ -6269,7 +6270,7 @@ _G['doc'] = _G['doc'].replace('''`resolver`'s registry is frozen''', '''(#81 gro
 `transportFailureCodes` holds its literal's codes (`grpcTransportFailureCodes`) and `errTransportClosing` its
 `connectionError`, read-only for good; `resolver`'s registry is frozen''')
 assert '(#81 group C, 2026-12-04)' in _G['doc']
-_j = _G['finish'].index('ipersist HEnableTracing')
+_j = _G['finish'].index(ENTR_CELL)
 _G['finish'][_j + 1:_j + 1] = ['ipersist HtransportFailureCodes', 'ipersist StransportFailureCodes',
                                'ipersist HerrTransportClosing']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
@@ -6297,7 +6298,7 @@ _G['before']['http2ErrConvTab'] = [
     f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrConvTab)); isplitr; (· ipureintro; rfl); '
     'iintro %shttp2ErrConvTab ⟨Shttp2ErrConvTab, -⟩',
     'try wp_auto']
-_j = _G['finish'].index('ipersist HEnableTracing')
+_j = _G['finish'].index(ENTR_CELL)
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrStreamDone', 'ipersist HerrHeaderListTooLarge',
                                'ipersist HerrMalformedFrame', 'ipersist Hhttp2ErrConvTab',
                                'ipersist Shttp2ErrConvTab', 'ipersist HgrpcStatusDetailsBinHeader']
@@ -6318,7 +6319,7 @@ _G['before']['errIllegalHeaderWrite'] = [
     'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rerrIllegalHeaderWrite '
     '⟨%HneIHW, -, -, %HtyIHW, %HlIHW, -, %HgsIHW⟩',
     '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
-_j = _G['finish'].index('ipersist HEnableTracing')
+_j = _G['finish'].index(ENTR_CELL)
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrIllegalHeaderWrite']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []',
@@ -6336,7 +6337,7 @@ _G['before']['http2ErrCodeNames'] = [
     f'wp_apply (wp_slice_literal (l := {_CB}.grpcHttp2ErrCodeNames)); isplitr; (· ipureintro; rfl); '
     'iintro %shttp2ErrCodeNames ⟨Shttp2ErrCodeNames, -⟩',
     'try wp_auto']
-_j = _G['finish'].index('ipersist HEnableTracing')
+_j = _G['finish'].index(ENTR_CELL)
 _G['finish'][_j + 1:_j + 1] = ['ipersist Hhttp2ErrCodeNames', 'ipersist Shttp2ErrCodeNames']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []', '· iexists _; iframe Hhttp2ErrCodeNames Shttp2ErrCodeNames']
@@ -6357,7 +6358,7 @@ _G['before']['ErrClientConnClosing'] = [
     'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrClientConnClosing '
     '⟨%HneCCC, #HsokCCC, -, %HtyCCC, %HlCCC, -, %HgsCCC⟩',
     '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)']
-_j = _G['finish'].index('ipersist HEnableTracing')
+_j = _G['finish'].index(ENTR_CELL)
 _G['finish'][_j + 1:_j + 1] = ['ipersist HerrConnClosing', 'ipersist HErrClientConnClosing']
 _i = _G['finish'].index('iexists _; iframe HdefaultServerOptions')
 _G['finish'][_i:_i] = ['isplitl []', '· iexists xerrConnClosing; iframe HerrConnClosing FerrConnClosing',

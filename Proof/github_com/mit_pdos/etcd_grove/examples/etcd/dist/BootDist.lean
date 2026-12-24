@@ -77,7 +77,7 @@ instance bootPremiseDist_persistent (N : Nat) (ps : List w64) (bootLog : List En
 /-- (hNS H7 (n), 2026-12-09, the ledger's entry of that date) **`bootNetOk` from the round tripper's contract**, at
 `raftHttpNet (netRh γn)` for `bootRTOk`'s `γn`: each other peer's address `a` is registered (`httpProtoAtG`, so valid,
 `addrProto`'s `addrTok`, hence `http.urlHostOk a` by `addrOk_plainHostPort`), its protocol answers `GET /members`
-(`raftHttpNet_membersOk`), and this process uses no proxy (`noProxyEnv`). -/
+(`raftHttpNet_membersOk`), and this process uses no proxy (`http.noProxyEnv`). -/
 theorem bootNetOk_of_bootRTOk (γ : SrvRaft) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken') :
     bootRTOk (hG := hG) γ (bootGo.id cfg U) (bootGo.dir U cfg.InitialClusterToken') ⊢
@@ -113,7 +113,6 @@ theorem bootNetOk_of_bootRTOk (γ : SrvRaft) (cfg : go_etcd_io.etcd.server.v3.co
       ipureintro; exact ⟨by rw [hvs]; exact hp, hne, hd⟩
     · iunfold http.proxyOk
       iright
-      iapply noProxyEnv_http
       iexact Hnp
 
 /-- **`bootstrapContract` at Go's values, from `bootstrap.specDist`**: for raft names `γ` meeting the spec's

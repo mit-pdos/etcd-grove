@@ -127,7 +127,7 @@ theorem RunHealth.wp_proof [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
     (try wp_auto)
     iapply HΦ; iframe Hlt
   simp only [Bool.false_eq_true, ↓reduceIte]
-  ihave #Hnp := noProxyEnv_http $$ Hpx
+  icases Hpx with #Hnp
   (try wp_auto)
   wp_apply (wp_slice_make2 (V := Loc) eps.len) as %clsl ⟨Hclsl, -⟩
   · ipureintro; word

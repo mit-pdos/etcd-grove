@@ -13,7 +13,9 @@ What a member's starters take of the program's start resources, as three sealed 
   `bootstrap`'s slot no longer takes: program start's tokens are dropped, `memberStartRes_intro`), and, for each address the
   program listens on for the member (`a : MemberAddrs`), the right to listen on it (`netAddrFree`);
   the peer address also dialed directly (`http.proxyOk`, a loopback literal; until #84 S3, 2026-12-04, its HTTP
-  protocol unregistered, `httpProtoFree`).
+  protocol unregistered, `httpProtoFree`); and (2026-12-24) the program's start is over (`startOver`:
+  adequacy gives the package state up after the program's initialization), so that the variables `main` may set at its
+  start (rafthttp's timeouts) are read-only.
 * `memberFreshRes name a γn`: what a first-start starter takes, after the cluster's network
   allocation (`alloc1`, `alloc3`): the same, the peer address's protocol reserved for the raft
   protocol of the network `γn` (`http.httpProtoAtG p (raftProto (netRh γn))`; until 2026-12-04 the right `httpProtoOwn`), and (2026-11-24) its net
@@ -29,7 +31,7 @@ closed theorems' address lists (`HAs`) name only what the program listens on.
 
 **The laws.** The introduction from program start's three lists, up to order
 (`memberStartRes_intro`, D2; packaged as `etcd_adequate_members`, `AdequacyMembers.lean`); the network's
-allocation (`alloc3`, `Alloc3.lean`, and `memberStartRes_fresh` for a member without a peer
+allocation (`alloc3`, `Alloc3.lean`, `memberStartRes_over` for the start being over, and `memberStartRes_fresh` for a member without a peer
 address); narrow eliminations into what each consumer takes (`_client`: the client address's
 listen right, to `Serve`; `_peer`: the peer address's listen right and protocol, to the member's
 raft listener; `_raft`: the raft names a restart bundle's image
@@ -42,6 +44,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Stream
 public import Proof.net.InvNet
+public import Proof.runtime.StartCell
 public import Proof.net.http.AddrNet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MemberNet
 
@@ -79,7 +82,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 @[no_expose] def memberStartRes (name : GoString) (a : MemberAddrs) : IProp GF :=
   iprop(⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (memberDataDir name) ∗
     (match a.peer with | some p => netAddrFree p ∗ http.proxyOk p | none => emp) ∗
-    (match a.client with | some c => netAddrFree c | none => emp))
+    (match a.client with | some c => netAddrFree c | none => emp) ∗ startOver)
 
 end start
 
@@ -127,7 +130,7 @@ theorem memberStartRes_fresh (n : GoString) (a : MemberAddrs) (γn : NetNames GF
     memberStartRes (GF := GF) n a ∗ peerAddrsOk γn ⊢ memberFreshRes n a γn := by
   unfold memberStartRes memberFreshRes
   rw [h]
-  iintro ⟨⟨#Hv, Ha, Hp, Hc⟩, #Hpao⟩
+  iintro ⟨⟨#Hv, Ha, Hp, Hc, -⟩, #Hpao⟩
   iframe; try iframe #
 
 /-- **The client address's listen right, out of a fresh bundle** (to the member's client
@@ -227,7 +230,7 @@ theorem memberStartRes_fresh1 (n p : GoString) (c : Option GoString) (γn : NetN
     memberStartRes (GF := GF) n ⟨some p, c⟩ ={⊤}=∗ memberFreshRes n ⟨none, c⟩ γn := by
   unfold memberStartRes memberFreshRes
   simp only
-  iintro ⟨#Hv, Ha, ⟨Hf, #Hx⟩, Hc⟩
+  iintro ⟨#Hv, Ha, ⟨Hf, #Hx⟩, Hc, -⟩
   imod (http.reserveAddr_at ⊤ p (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Hf Hx
     with ⟨#Hat, -, -⟩
   imodintro
@@ -284,17 +287,25 @@ theorem memberStartRes_client (n : GoString) (a : MemberAddrs) (c : GoString)
     memberStartRes (GF := GF) n a ⊢ netAddrFree c ∗ memberStartRes n { a with client := none } := by
   unfold memberStartRes
   rw [h]
-  iintro ⟨#Hv, Ha, Hp, Hc⟩
+  iintro ⟨#Hv, Ha, Hp, Hc, #Hover⟩
+  iframe; try iframe #
+
+/-- (2026-12-24) **The program's start is over, out of a start bundle** (persistent; to the network's allocation, for
+`netHttpOk`). -/
+theorem memberStartRes_over (n : GoString) (a : MemberAddrs) :
+    memberStartRes (GF := GF) n a ⊢ startOver ∗ memberStartRes n a := by
+  unfold memberStartRes
+  iintro ⟨#Hv, Ha, Hp, Hc, #Hover⟩
   iframe; try iframe #
 
 /-- **The start bundle of a member that listens on no address, from its areas** (2026-11-24):
-`ETCD_VERIFY` off and the member's fresh areas (`StartOne.lean`'s `memberStartRes_one`). -/
+`ETCD_VERIFY` off, the member's fresh areas and the start being over (`StartOne.lean`'s `memberStartRes_one`). -/
 theorem memberStartRes_areas (n : GoString) :
-    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir n) ⊢
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir n) ∗ startOver ⊢
       memberStartRes (GF := GF) n {} := by
   unfold memberStartRes
   simp only
-  iintro ⟨#Hv, Ha⟩
+  iintro ⟨#Hv, Ha, #Hover⟩
   iframe Ha; iframe #
   try isplitl
   all_goals iempintro
@@ -305,19 +316,19 @@ theorem memberStartRes_areas (n : GoString) :
 private theorem memberStartRes_of_lists (n : GoString) (a : MemberAddrs) :
     ([∗list] x ∈ a.addrs, netAddrFree (GF := GF) x) ∗ ([∗list] x ∈ a.addrs, http.proxyOk (GF := GF) x) ∗
       dataDirFresh (GF := GF) (memberDataDir n) ∗ memberAreasFresh (GF := GF) (memberDataDir n) ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ⊢ memberStartRes n a := by
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ startOver ⊢ memberStartRes n a := by
   unfold memberStartRes MemberAddrs.addrs
   obtain ⟨p, c⟩ := a
   cases p <;> cases c <;>
     simp only [Option.toList, List.nil_append, List.cons_append]
-  · iintro ⟨-, -, -, Ha, #Hv⟩
+  · iintro ⟨-, -, -, Ha, #Hv, #Hover⟩
     iframe; try iframe #
     iframe #; isplitl <;> iempintro
-  · iintro ⟨⟨Hc, -⟩, -, -, Ha, #Hv⟩
+  · iintro ⟨⟨Hc, -⟩, -, -, Ha, #Hv, #Hover⟩
     iframe; try iframe #
-  · iintro ⟨⟨Hp, -⟩, ⟨Hf, -⟩, -, Ha, #Hv⟩
+  · iintro ⟨⟨Hp, -⟩, ⟨Hf, -⟩, -, Ha, #Hv, #Hover⟩
     iframe; try iframe #
-  · iintro ⟨⟨Hp, Hc, -⟩, ⟨Hf, -⟩, -, Ha, #Hv⟩
+  · iintro ⟨⟨Hp, Hc, -⟩, ⟨Hf, -⟩, -, Ha, #Hv, #Hover⟩
     iframe; try iframe #
 
 /-- The members' start bundles from their shares of program start's lists, member by member. -/
@@ -326,13 +337,13 @@ private theorem memberStartRes_of_lists_all (ms : List (GoString × MemberAddrs)
       ([∗list] x ∈ ms.flatMap (fun m => m.2.addrs), http.proxyOk (GF := GF) x) ∗
       ([∗list] d ∈ ms.map (fun m => memberDataDir m.1), dataDirFresh (GF := GF) d) ∗
       ([∗list] d ∈ ms.map (fun m => memberDataDir m.1), memberAreasFresh (GF := GF) d) ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ⊢
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ startOver ⊢
       [∗list] m ∈ ms, memberStartRes m.1 m.2 := by
   induction ms with
   | nil => iintro -; iapply BigSepL.bigSepL_nil.2; iempintro
   | cons m ms ih =>
     simp only [List.flatMap_cons, List.map_cons]
-    iintro ⟨Ha, Hf, Hd, Hw, #Hv⟩
+    iintro ⟨Ha, Hf, Hd, Hw, #Hv, #Hover⟩
     icases BigSepL.bigSepL_append.1 $$ Ha with ⟨Ha1, Ha2⟩
     icases BigSepL.bigSepL_append.1 $$ Hf with ⟨Hf1, Hf2⟩
     icases BigSepL.bigSepL_cons.1 $$ Hd with ⟨Hd1, Hd2⟩
@@ -349,15 +360,16 @@ of `As` free, with its HTTP protocol unregistered, and every directory of `Ds` f
 the WAL area of every directory of `Ds` fresh (`WalAreas.lean`'s allocation) give the start
 bundles of the members `ms` and the listen rights of the other addresses `Bs` (a cluster's bridges),
 when the members' addresses and `Bs` are `As` up to order and the members' data directories are `Ds`
-up to order. The client addresses' (and `Bs`') unregistered protocols are dropped. -/
+up to order, once the start is over (`startOver`, which adequacy gives after the program's initialization). The client
+addresses' (and `Bs`') unregistered protocols are dropped. -/
 theorem memberStartRes_intro (ms : List (GoString × MemberAddrs)) (Bs As Ds : List GoString)
     (hA : (ms.flatMap (fun m => m.2.addrs) ++ Bs).Perm As)
     (hD : (ms.map (fun m => memberDataDir m.1)).Perm Ds) :
     (([∗list] a ∈ As, netAddrFree (GF := GF) a) ∗ ([∗list] a ∈ As, http.proxyOk (GF := GF) a) ∗
         ([∗list] d ∈ Ds, dataDirFresh (GF := GF) d) ∗ ⌜EtcdVerifyOff (GF := GF)⌝) ∗
         ([∗list] d ∈ Ds, memberAreasFresh (GF := GF) d) ⊢
-      ([∗list] m ∈ ms, memberStartRes m.1 m.2) ∗ [∗list] b ∈ Bs, netAddrFree b := by
-  iintro ⟨⟨Ha, Hf, Hd, #Hv⟩, Hw⟩
+      startOver -∗ ([∗list] m ∈ ms, memberStartRes m.1 m.2) ∗ [∗list] b ∈ Bs, netAddrFree b := by
+  iintro ⟨⟨Ha, Hf, Hd, #Hv⟩, Hw⟩ #Hover
   ihave Ha := (BigSepL.bigSepL_perm hA).2 $$ Ha
   ihave Hf := (BigSepL.bigSepL_perm hA).2 $$ Hf
   ihave Hd := (BigSepL.bigSepL_perm hD).2 $$ Hd

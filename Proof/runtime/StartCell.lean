@@ -15,6 +15,10 @@ That is the permission to write such a variable. Giving it up for good is what e
 * `wp_startCell_store`, `wp_startCell_load`: with the package state, a store of `v` and a load.
 * `startOver_intro`: the holder of the package state ends the start.
 * `startCell_over`: when the start is over, `startCell a v` gives `a ↦□ v`.
+* `startFlag a v`: persistent, for a `Bool`: the variable holds `v` at every step, for good, and the holder of the
+  package state may store `v` again (`wp_startFlag_store`). `startCell` lends the variable whole (`startCell_acc`), so
+  a holder that never gives it back may leave another value in it; code that relies on the value with no
+  `startOver` (grpc's axioms on `EnableTracing`) needs `startFlag`.
 -/
 module
 
@@ -288,6 +292,95 @@ theorem wp_startCell_load {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] {t
   iapply wp_fupd
   wp_apply (IntoValTyped.wp_load (V := V) (t := t) _ _ _) $$ Hc as Hc
   imod Hback $$ Hc with Hg
+  imodintro
+  iapply HΦ
+  iexists σ; iframe Hg Hok; ipureintro; exact Hle
+
+/-- The invariant of a flag: the variable holds `v`, free, or (`Writing`) between the two steps of a store of `v`
+by the holder of the package state, which the store lends. -/
+def startFlagInv (a : Loc) (v : Bool) (γI : GName) : IProp GF :=
+  iprop((a ↦ v ∗ ∃ x : GMap GoString Bool, ghost_var γI (DFrac.own 1) x) ∨
+    (∃ σ : GMap GoString Bool, ownGoState σ ∗ ghost_var γI (DFrac.own (1 : Qp).half) σ ∗ ⌜a ≠ null⌝ ∗
+      naHeapPointstoSt WSt a (.own 1) #v ∗
+      (∀ v', naHeapPointsto a (.own 1) v' -∗ heapPointsto a (.own 1) v')))
+
+/-- **A `Bool` variable set at the start, that always holds `v`**: the holder of the package state may store `v`,
+and nothing else, in it. -/
+def startFlag (a : Loc) (v : Bool) : IProp GF :=
+  iprop(∃ γI : GName, inv startCellN (startFlagInv a v γI))
+
+instance startFlag_persistent (a : Loc) (v : Bool) : Persistent (startFlag (hG := hG) a v) := by
+  unfold startFlag; infer_instance
+
+/-- A freshly allocated variable gives its `startFlag`. -/
+theorem startFlag_alloc (E : CoPset) (a : Loc) (v : Bool) :
+    ⊢ (a ↦ v : IProp GF) ={E}=∗ startFlag (hG := hG) a v := by
+  iintro Hc
+  imod ghost_var_alloc (A := GMap GoString Bool) ∅ with ⟨%γI, HI⟩
+  imod inv_alloc startCellN E (startFlagInv a v γI) $$ [Hc HI] with #Hinv
+  · inext
+    unfold startFlagInv
+    ileft
+    iframe Hc
+    iexists ∅
+    iexact HI
+  imodintro
+  unfold startFlag
+  iexists γI
+  iexact Hinv
+
+/-- **A store of its value in a flag set at the start.** -/
+theorem wp_startFlag_store (a : Loc) (v : Bool) (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
+    {{ startFlag a v ∗ ownInitLb g σ0 }}
+      (App (Val (GoInstruction (GoStore go.bool))) (Val (PairV #a #v)))
+    {{ RET #(); ownInitLb g σ0 }} := by
+  wp_start as ⟨#Hcell, Hown⟩
+  unfold ownInitLb startFlag
+  icases Hown with ⟨%σ, Hg, #Hok, %Hle⟩
+  icases Hcell with ⟨%γI, #Hinv⟩
+  wp_pures
+  unfold Store
+  wp_call
+  wp_bind (PrepareWrite _)
+  iinv Hinv with Hi Hclose
+  unfold startFlagInv
+  imod Hi with Hi
+  icases Hi with (⟨Hc, %x, HI⟩ | ⟨%σ', Hg', -⟩)
+  rotate_left
+  · iexfalso
+    iapply ownGoState_excl_of σ σ' $$ Hg Hg'
+  rw [typedPointsto_unseal]
+  icases Hc with ⟨Hc, %Hnn⟩
+  imod ghost_var_update σ γI x $$ HI with HI
+  rw [grpcInternal.half_add_half_own]
+  ihave ⟨HI1, HI2⟩ := ghost_var_split γI σ _ _ $$ HI
+  wp_apply_core wp_prepare_write a #v $$ Hc
+  iintro ⟨Hw, Hrest⟩
+  imod Hclose $$ [Hg HI1 Hw Hrest] with -
+  · inext; iright; iexists σ; iframe; ipureintro; exact Hnn
+  imodintro
+  wp_pures
+  iapply wp_fupd
+  iinv Hinv with Hi Hclose
+  unfold startFlagInv
+  imod Hi with Hi
+  icases Hi with (⟨-, %x', HI0⟩ | ⟨%σ', Hg, HI', -, Hw, Hrest⟩)
+  · icases ghost_var_valid_2 $$ HI0 HI2 with %H
+    exfalso
+    have := DFrac.valid_own_op H.1
+    simp at this
+  icases ghost_var_agree $$ HI2 HI' with %Hσ
+  subst Hσ
+  icombine HI2 HI' as HI
+  wp_apply_core wp_finish_store a #v #v $$ [Hw Hrest]
+  · iframe
+  iintro Hc
+  imod Hclose $$ [Hc HI] with -
+  · inext; ileft
+    rw [typedPointsto_unseal]
+    isplitl [Hc]
+    · iframe Hc; ipureintro; exact Hnn
+    iexists σ; iexact HI
   imodintro
   iapply HΦ
   iexists σ; iframe Hg Hok; ipureintro; exact Hle

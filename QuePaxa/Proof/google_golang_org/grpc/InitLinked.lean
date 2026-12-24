@@ -383,7 +383,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #Hptf : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.resolver.passthroughInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd17
   imod (EtcdGrove.grpcResolver.resolver_freeze _ _) $$ Hptf Hlb17 Hlb18 Hown with ⟨Hown, #Hreg⟩
-  ipersist HEnableTracing
+  imod (EtcdGrove.startFlag_alloc ⊤ _ _) $$ HEnableTracing with #HEnableTracing
   ipersist HerrConnClosing
   ipersist HErrClientConnClosing
   ipersist Hhttp2ErrCodeNames

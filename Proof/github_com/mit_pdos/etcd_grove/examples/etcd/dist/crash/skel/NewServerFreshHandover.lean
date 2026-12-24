@@ -609,7 +609,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iexists memberNet (hG := hG) c.net (dirD d) c.γ c.γk
     isplitr
     · iexact Hpeers
-    iexact Hnp
+    iapply noProxyEnv_http $$ Hnp
   -- (#90 pg13) at the mode `none` no registration right (as `CompFirst.compCodeRows_first`)
   ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := ρ.rd.kv) (memberIdD d i) (ρ.rd.kv.lm = .revocable)
     (by rw [hlmρ]; exact fun h => nomatch h)
