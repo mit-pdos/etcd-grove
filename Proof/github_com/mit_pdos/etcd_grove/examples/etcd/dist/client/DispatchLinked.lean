@@ -101,7 +101,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           unfold etcdLeaseGrantSpecLiveV
           iintro H
           iright
-          iexact H)) wp_RunLocks wp_RunRecipes wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
+          iexact H)) wp_RunLocks wp_RunRecipes wp_RunLeasing wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
         wp_RunAuthAdmin
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
@@ -123,9 +123,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           · iapply (statusRpcs_of_addr ep Γ none mid H fl ha) $$ Ha
           · iapply (moveLeaderService_of_addr _ Γ none mid H fl ha) $$ Ha)
         -- health (#102 item 9): `HealthLinked`
-        wp_RunHealth
-        -- leasing (#102 item 14): `RunLeasingLinked`
-        wp_RunLeasing))
+        wp_RunHealth))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=
