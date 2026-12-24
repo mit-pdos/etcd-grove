@@ -11,6 +11,9 @@ public import Proof.flag.PkgInit
 public import Proof.go_uber_org.zap.PkgInit
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.maps.Base
+public import Perennial.Proof.sort.Base
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.strings.Base
 
 @[expose] public section
 

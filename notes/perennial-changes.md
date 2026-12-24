@@ -25,6 +25,11 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Needed by.** `cache.wp_Errorf_setArgs` (`Proof/k8s_io/client_go/tools/cache/ErrorfSet.lean`, for `storeIndex.addIndexers`) and
   `appslisters.wp_Errorf_labelArgs` (`Proof/k8s_io/client_go/listers/apps/v1/ErrorfLabels.lean`, for `GetPodDaemonSets` and
   `GetHistoryDaemonSets`). Both axioms promise a return where the model has none, and wait for this. No closed theorem rests on them.
+- **Also** (2026-12-24, p2-su-gate): `Sprintf("feature gates: %v", f.enabled)`, the last log of featuregate's `SetFromMap`
+  (`pkg/featuregate/feature_gate.go:246`). `f.enabled` is an `atomic.Value`, a struct holding the map: `printValue` is stuck one step earlier,
+  at `reflect.Value.Field` (its model is `Stuck()` for a field in range, `goose/model/overlay/reflect/format_struct.go`), then at `fmtsort.Sort`.
+  No axiom: `SetFromMap.wp_proof` takes the call as a law (`featuregate.sprintfEnabled.law`), and is not linked. A change of etcd's log line to
+  `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
 - **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
 - **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
   without a spec.
