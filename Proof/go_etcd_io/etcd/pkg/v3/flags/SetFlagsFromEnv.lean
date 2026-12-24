@@ -37,7 +37,7 @@ theorem flags.SetFlagsFromEnv.wp_proof
     (wp_setFlagFromEnv : flags.setFlagFromEnv.spec (GF := GF) (hG := hG))
     (wp_verifyEnv : flags.verifyEnv.spec (GF := GF) (hG := hG)) :
     flags.SetFlagsFromEnv.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ env lg f pre st henv hb hn hunset
+  intro _ _ _ lg f pre st hb hn hunset
   wp_start as ⟨#Hlg, Hf⟩
   wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := Bool) go.string go.bool) as %ms Hms
@@ -93,7 +93,7 @@ theorem flags.SetFlagsFromEnv.wp_proof
       · iframe Hms
       iapply HΦ'
       iframe
-  wp_apply wp_verifyEnv env lg pre mu ms _ _ henv $$ [Hmu Hms] as ⟨Hmu, Hms⟩
+  wp_apply wp_verifyEnv lg pre mu ms _ _ $$ [Hmu Hms] as ⟨Hmu, Hms⟩
   · iframe
     iexact Hlg
   wp_auto

@@ -147,33 +147,33 @@ theorem isFsStep_commitGrows {o : String} {v : val} {st st' : OsState} {e' : Exp
 /-! ## The environment -/
 
 @[simp] theorem env_setFile (st : OsState) (i : Ino) (f : OsFile) :
-    (st.setFile i f).env = st.env := rfl
+    (st.setFile i f).environ = st.environ := rfl
 @[simp] theorem env_stampFile (st : OsState) (i : Ino) (g : Nat → OsFile) :
-    (st.stampFile i g).env = st.env := rfl
+    (st.stampFile i g).environ = st.environ := rfl
 @[simp] theorem env_setProc (st : OsState) (p : ProcState) :
-    (st.setProc p).env = st.env := rfl
+    (st.setProc p).environ = st.environ := rfl
 @[simp] theorem env_metaEnd (st : OsState) (t : Nat) :
-    (st.metaEnd t).env = st.env := rfl
+    (st.metaEnd t).environ = st.environ := rfl
 @[simp] theorem env_metaDo (st : OsState) (o : MetaOp) (start : Nat) :
-    (st.metaDo o start).env = st.env := rfl
+    (st.metaDo o start).environ = st.environ := rfl
 @[simp] theorem env_takeIno (st : OsState)  :
-    (st.takeIno ).env = st.env := rfl
+    (st.takeIno ).environ = st.environ := rfl
 @[simp] theorem env_commitAll (st : OsState)  :
-    (st.commitAll ).env = st.env := rfl
+    (st.commitAll ).environ = st.environ := rfl
 @[simp] theorem env_addOfd (st : OsState) (fd : w64) :
-    (st.addOfd fd).env = st.env := rfl
+    (st.addOfd fd).environ = st.environ := rfl
 @[simp] theorem env_delOfd (st : OsState) (fd : w64) :
-    (st.delOfd fd).env = st.env := rfl
+    (st.delOfd fd).environ = st.environ := rfl
 @[simp] theorem env_doneInflight (st : OsState) (t : Nat) :
-    (st.doneInflight t).env = st.env := rfl
+    (st.doneInflight t).environ = st.environ := rfl
 @[simp] theorem env_addInflight (st : OsState) (t : Nat) (c : OsChange) :
-    (st.addInflight t c).env = st.env := rfl
+    (st.addInflight t c).environ = st.environ := rfl
 @[simp] theorem env_setFd (st : OsState) (fd : w64) (d : OsFd) :
-    (st.setFd fd d).env = st.env := rfl
+    (st.setFd fd d).environ = st.environ := rfl
 
 theorem openEffect_env {st : OsState} {p : GoString} {acc : Nat} {creat trunc : Bool}
     {start : Nat} {st1 : OsState} {tgt : Node} (h : OpenEffect st p acc creat trunc start st1 tgt) :
-    st1.env = st.env := by
+    st1.environ = st.environ := by
   unfold OpenEffect at h
   split at h
   · rw [h.2.2.2.1]
@@ -182,9 +182,9 @@ theorem openEffect_env {st : OsState} {p : GoString} {acc : Nat} {creat trunc : 
   · obtain ⟨-, j, b, -, rfl, -⟩ := h
     rfl
 
-/-- **No step changes the environment** (`OsState.env`: `Getenv` reads it, no step writes it). -/
+/-- **No step changes the environment** (`OsState.environ`: `Getenv` and `EnvAt` read it, no step writes it). -/
 theorem isFsStep_env {o : String} {v : val} {st st' : OsState} {e' : Expr}
-    (h : IsFsStep o v st e' st') : st'.env = st.env := by
+    (h : IsFsStep o v st e' st') : st'.environ = st.environ := by
   unfold IsFsStep at h
   split at h
   · rcases h with ⟨p, fl, t, start, -, -, -, -, -, hc⟩ | ⟨p, fl, t, start, -, -, -, -, -, hc⟩
@@ -209,9 +209,10 @@ theorem isFsStep_env {o : String} {v : val} {st st' : OsState} {e' : Expr}
 /-- **No step changes the environment** (`FsStep`). -/
 theorem fsStep_env {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hs : FsStep o v h st () e' h' st' ()) :
-    st'.env = st.env := by
-  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
+    st'.environ = st.environ := by
+  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
   · exact isFsStep_env hs.1
+  · rfl
   · rfl
   · rfl
 
@@ -219,27 +220,32 @@ theorem fsStep_env {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st'
 theorem fsStep_commitGrows {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hs : FsStep o v h st () e' h' st' ()) :
     CommitGrows st st' := by
-  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
+  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
   · exact isFsStep_commitGrows hs.1
   · exact commitGrows_refl _
   · exact commitGrows_refl _
+  · exact commitGrows_refl _
 
-/-- A step is an `IsFsStep`, or one that changes nothing: `mmap`'s step to itself (`MmapStall`), `Getenv`'s. -/
+/-- A step is an `IsFsStep`, or one that changes nothing: `mmap`'s step to itself (`MmapStall`), `Getenv`'s and
+`EnvAt`'s. -/
 theorem fsStep_cases {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hs : FsStep o v h st () e' h' st' ()) :
     IsFsStep o v st e' st' ∨ st' = st := by
-  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
+  rcases hs with hs | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩ | ⟨-, -, -, -, -, rfl⟩
   · exact .inl hs.1
   · exact .inr rfl
   · exact .inr rfl
+  · exact .inr rfl
 
-/-- A step of an operation other than `mmap` and `Getenv` is an `FsStepV`. -/
+/-- A step of an operation other than `mmap`, `Getenv` and `EnvAt` is an `FsStepV`. -/
 theorem fsStepV_of_ne {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st st' : OsState}
     {e' : Expr} {h' : GMap Loc (NonAtomic val)} (hM : o ≠ "Mmap")
     (hs : FsStep o v h st () e' h' st' ())
-    (hG : o ≠ "Getenv" := by first | decide | (rintro rfl; simp_all [DataOp])) :
+    (hG : o ≠ "Getenv" := by first | decide | (rintro rfl; simp_all [DataOp]))
+    (hE : o ≠ "EnvAt" := by first | decide | (rintro rfl; simp_all [DataOp])) :
     FsStepV o v h st () e' h' st' () :=
-  hs.resolve_right (fun hm => hm.elim (fun hm => hM hm.1) (fun hg => hG hg.1))
+  hs.resolve_right (fun hm => hm.elim (fun hm => hM hm.1)
+    (fun hg => hg.elim (fun hg => hG hg.1) (fun hg => hE hg.1)))
 
 end
 

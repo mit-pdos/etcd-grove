@@ -40,7 +40,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hbc : BootCore [id] ctxs boot)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61) :
-    ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    ⊢ startOver -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (σ₀ : KVState),
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
@@ -49,7 +49,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       etcdstart.memberBootOn γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv σ₀ ∗ authHistView ρ.rd.kv [srvAuthSt0] := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
-  iintro #Hmarsh
+  iintro #Hover #Hmarsh
   imod newServerNames_alloc (GF := GF) with ⟨%idx, %cok, %rev, Hidx, Hcok, Hrev⟩
   -- (R9, the `lean` merge) the stand-in's store name, any (`envAgree` does not read it)
   have γm : mvcc.api.MvccName := Classical.choice hne.1
@@ -84,7 +84,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · rw [hiss', hcnt, hwn', hfs', hgen', hiss, hwn, hfs, hgen]; iexact Hcl
   imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN⟩
   ihave #Hnet := netHttpOk_single γn id
-    (fun f hf => dirOne_member id _ f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
+    (fun f hf => dirOne_member id _ f (by rw [Hγn.2] at hf; exact hf)) $$ [$HregN $Hover]
   have hσ : stateHistOk (kvStateOf (kvModel γk (bootEntries γ.boot))) :=
     stateHistOk_boot γk [id] γ.boot
       (by rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ Hbc.boot) hlog

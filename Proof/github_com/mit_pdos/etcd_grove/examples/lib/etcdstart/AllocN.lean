@@ -48,7 +48,7 @@ of addresses; probe A): the network's HTTP side for every member, every listed p
 reserved for HTTP (its net protocols net/http's, 2026-11-24: `http.reserveAddr_at`) and its protocol (`http.httpProtoAtG`, #84 S3, 2026-12-04). -/
 theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
-    ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+    ⊢ startOver -∗ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
       ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗ peerAddrsOk γn ∗
         [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
@@ -79,14 +79,14 @@ theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.di
         · iapply Hats $$ %h %hm'
       · iapply BigSepL.bigSepL_cons.2
         iframe
-  iintro #Hreg Hfs
+  iintro #Hover #Hreg Hfs
   imod (hres As) $$ Hfs with ⟨#Hats, Hos⟩
   imodintro
   iframe Hos
   isplitl
   · iintro !> %lid
     iapply netHttpOk_of_dir γn lid hd0 $$ [Hreg]
-    iframe Hreg
+    iframe Hreg Hover
     iintro !> %i %h %Hm
     iapply Hats $$ %h %(hhost i h Hm.2)
   · iunfold peerAddrsOk
@@ -96,12 +96,12 @@ theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.di
 /-- `netHttp_reserveLP` without the peer URLs' protocol (`peerAddrsOk`): today's `NewServer` arms' `#Hnet`. -/
 theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
-    ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+    ⊢ startOver -∗ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
       ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
         [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
-  iintro #Hreg Hfs
-  imod (netHttp_reserveLP γn As hd0 hhost) $$ Hreg Hfs with ⟨#Hn, -, Hos⟩
+  iintro #Hover #Hreg Hfs
+  imod (netHttp_reserveLP γn As hd0 hhost) $$ Hover Hreg Hfs with ⟨#Hn, -, Hos⟩
   imodintro
   isplitr [Hos]
   · iexact Hn
@@ -666,10 +666,24 @@ theorem memberStartRes_split (n p : GoString) (c : Option GoString) :
         (http.httpAddrFree p ∗ http.httpProtoAtG p (raftProto (netRh γn))) -∗
           peerAddrsOk γn -∗ memberFreshRes n ⟨some p, c⟩ γn) := by
   simp only [memberStartRes, memberFreshRes]
-  iintro ⟨#Hv, WaHw, Hf, Hc⟩
+  iintro ⟨#Hv, WaHw, Hf, Hc, -⟩
   iframe Hf
   iintro %γn Ho #Hpao
   iframe; iframe #
+
+/-- **The start is over, out of the start bundles of at least one member** (persistent). -/
+theorem memberStartRes_overs (ms : List (GoString × GoString × Option GoString)) (hms : ms ≠ []) :
+    ([∗list] m ∈ ms, memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ⊢
+      startOver ∗ [∗list] m ∈ ms, memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ := by
+  cases ms with
+  | nil => exact absurd rfl hms
+  | cons m ms =>
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hm, H⟩
+    icases memberStartRes_over _ _ $$ Hm with ⟨#Hover, Hm⟩
+    iframe Hover
+    iapply BigSepL.bigSepL_cons.2
+    iframe
 
 /-- **What `Main` takes of the ghost state, for a cluster of any size** (see the file header):
 `alloc3` for the members `ms` (each its name, its peer address and its optional client address),
@@ -680,6 +694,8 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
     (dir : w64 → List GoString) (ms : List (GoString × GoString × Option GoString))
     (Hd0 : dir 0 = [])
     (Hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ dir i → h ∈ ms.map (·.2.1))
+    -- a member per id: at least one, whose start bundle says that the start is over (for `netHttpOk`)
+    (hlen : ms.length = ids.length)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hap : lm = .revocable → leaseIdsApart ids)
@@ -704,6 +720,11 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   obtain ⟨Hpnd, -, -⟩ := idPfxsOf_ok ps Hbc.lowNodup Hbc.lowNz
   have Hipnd : (idPfxsOf ids).Nodup := (hperm.map _).nodup_iff.1 Hpnd
   iintro #Htie #Hmarsh Hss
+  -- the start is over: some member's bundle says it
+  have hms : ms ≠ [] := fun h => by
+    rw [h] at hlen; exact absurd hid0 (by rw [List.length_eq_zero_iff.1 hlen.symm]; simp)
+  ihave Hss := memberStartRes_overs ms hms $$ Hss
+  icases Hss with ⟨#Hover, Hss⟩
   -- each start bundle's HTTP protocol, apart
   ihave Hss := BigSepL.bigSepL_mono (fun {k m} _ => memberStartRes_split (GF := GF) m.1 m.2.1 m.2.2) $$ Hss
   ihave Hss := BigSepL.bigSepL_sep_eqv.1 $$ Hss
@@ -727,7 +748,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
   imod (netHttp_reserveLP γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
-    $$ Hreg Hfs with ⟨#Hnet, #Hpao, Hos⟩
+    $$ Hover Hreg Hfs with ⟨#Hnet, #Hpao, Hos⟩
   rw [BigSepL.bigSepL_map] at *
   ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
   · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws
@@ -754,6 +775,8 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
     (dir : w64 → List GoString) (ms : List (GoString × GoString × Option GoString))
     (Hd0 : dir 0 = [])
     (Hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ dir i → h ∈ ms.map (·.2.1))
+    -- a member per id: at least one, whose start bundle says that the start is over (for `netHttpOk`)
+    (hlen : ms.length = ids.length)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hap : lm = .revocable → leaseIdsApart ids)
@@ -774,7 +797,7 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
       etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0))) := by
   iintro #Htie #Hmarsh Hss
-  imod (allocNW hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 lm hrun hap cret clk)
+  imod (allocNW hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost hlen Hrb Hrb2 lm hrun hap cret clk)
     $$ Htie Hmarsh Hss with ⟨%γ, %γk, %Φs, %γn, %gs, -, H⟩
   imodintro
   iexists γ, γk, Φs, γn, gs

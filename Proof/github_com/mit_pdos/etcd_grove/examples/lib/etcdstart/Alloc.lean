@@ -50,7 +50,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
     (hlg : lease.runCfg (GF := GF) lm m)
     -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
     (clk : GName := 0) :
-    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    ⊢ startOver -∗ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
       -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
@@ -61,7 +61,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
-  iintro #Htie #Hmarsh
+  iintro #Hover #Htie #Hmarsh
   imod newServerNames_alloc (GF := GF) with ⟨%γs, %cok, %rev, Hidx, Hcok, Hrev⟩
   -- (R9, the `lean` merge) the stand-in's store name, any (`envAgree` does not read it)
   have γm : mvcc.api.MvccName := Classical.choice hne.1
@@ -107,7 +107,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   -- register (until then the member's slot)
   imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN⟩
   ihave #Hnet := netHttpOk_single γn id
-    (fun f hf => Hone f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
+    (fun f hf => Hone f (by rw [Hγn.2] at hf; exact hf)) $$ [$HregN $Hover]
   imodintro
   iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd), Φs, γn
   iframe Hnet
@@ -147,7 +147,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
     (hlg : lease.runCfg (GF := GF) lm m)
     -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
     (clk : GName := 0) :
-    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    ⊢ startOver -∗ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
@@ -155,8 +155,8 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
-  iintro #Htie #Hmarsh
-  imod (alloc1W hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret lm m hlg clk) $$ Htie Hmarsh
+  iintro #Hover #Htie #Hmarsh
+  imod (alloc1W hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret lm m hlg clk) $$ Hover Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, -, H⟩
   imodintro
   iexists γ, ρ, E₀, Φs, γn
@@ -169,7 +169,7 @@ theorem alloc1_falseW (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : Lis
     (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (cret : Nat := 0) :
-    ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    ⊢ startOver -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
       kvWlIs ρ.kv none ∗
@@ -180,10 +180,10 @@ theorem alloc1_falseW (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : Lis
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have h := alloc1W (GF := GF) hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret .none
     .none lease.runCfg_none
-  iintro #Hmarsh
+  iintro #Hover #Hmarsh
   -- (#90 pg26, S7a) the lease mode `none`: no mirror to give
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
-  imod h $$ Htie Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hetcd⟩
+  imod h $$ Hover Htie Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hetcd⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := Hal
   imodintro
   iexists γ, ρ, E₀, Φs, γn
@@ -197,7 +197,7 @@ theorem alloc1_false (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List
     (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (cret : Nat := 0) :
-    ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    ⊢ startOver -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
@@ -205,8 +205,8 @@ theorem alloc1_false (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List
         ρ.rd.kv.cret = cret⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
-  iintro #Hmarsh
-  imod (alloc1_falseW hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret) $$ Hmarsh
+  iintro #Hover #Hmarsh
+  imod (alloc1_falseW hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret) $$ Hover Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, -, H⟩
   imodintro
   iexists γ, ρ, E₀, Φs, γn

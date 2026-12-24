@@ -3,7 +3,8 @@
 * `TrN`: the transport's names: its member, the receiver's snapshot directory, the resource its
   `Raft`'s calls borrow, and its lock's two ghost records.
 * `netHttpOk` (persistent): the network's streams' registry and every member's hosts registered
-  with the raft protocol (the program's start, D39a), what a transport's peers post to.
+  with the raft protocol (the program's start, D39a), what a transport's peers post to; and the
+  program's start is over (`startOver`), so that rafthttp's timeouts are read-only.
 * `trState` (persistent): a started transport: its fixed fields (`trFixed`), probers, stop rights'
   invariant, the guard of its lock, the snapshotter's directory; `trLive` with the half of `γr`
   that `AddPeer`/`AddRemote` update; `trFrozen` after the freeze (`trRemotesFrozen`); `transportTok`, a
@@ -48,10 +49,12 @@ variable [sem : go.Semantics]
 
 /-- **The network's HTTP side, ready for the member `lid`** (persistent): the streams' registry,
 and every other member's hosts registered with the raft protocol (`pipeReg`: the program's start
-reserves them, D39a), what the member's peers post to. -/
+reserves them, D39a), what the member's peers post to; and (2026-12-24) the program's start is over
+(`startOver`): `ConnReadTimeout` and `ConnWriteTimeout`, which `main` may set at its start, are
+read-only from here on (`startCell_over`). -/
 def netHttpOk (γn : NetNames GF) (lid : w64) : IProp GF :=
   iprop(streamRegInv (netRh γn) ∗
-    □ ∀ pid : w64, ⌜(netRh γn).member pid ∧ pid ≠ lid⌝ -∗ pipeReg (netRh γn) pid)
+    (□ ∀ pid : w64, ⌜(netRh γn).member pid ∧ pid ≠ lid⌝ -∗ pipeReg (netRh γn) pid) ∗ startOver)
 
 instance netHttpOk_persistent (γn : NetNames GF) (lid : w64) : Persistent (netHttpOk γn lid) := by
   unfold netHttpOk; infer_instance
@@ -65,15 +68,17 @@ theorem netRh_owner_mem (γn : NetNames GF) (h : GoString) (pid : w64) (hd0 : γ
 
 /-- **The network's HTTP side from its directory** (stage 6d): the streams' registry and every host
 of another member's peer URL registered with the raft protocol (the program's start reserves
-each, `http.reserve`), with no member `0` (the owner the directory gives an unknown host). -/
+each, `http.reserve`), with no member `0` (the owner the directory gives an unknown host), once the start is over. -/
 theorem netHttpOk_of_dir (γn : NetNames GF) (lid : w64) (hd0 : γn.dir 0 = []) :
     inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) ∗
       □ (∀ (id : w64) (h : GoString), ⌜id ≠ lid ∧ go!"http://" ++ h ∈ γn.dir id⌝ -∗
-        http.httpProtoAt h (raftProto (netRh γn))) ⊢ netHttpOk γn lid := by
-  iintro ⟨#Hreg, #Hdir⟩
+        http.httpProtoAt h (raftProto (netRh γn))) ∗ startOver ⊢ netHttpOk γn lid := by
+  iintro ⟨#Hreg, #Hdir, #Hover⟩
   iunfold netHttpOk
   isplitr
   · iapply streamRegInv_netRh γn $$ Hreg
+  isplitl; rotate_left
+  · iexact Hover
   imodintro
   iintro %pid %Hm
   iunfold pipeReg
@@ -92,14 +97,14 @@ protocols set to net/http's, 2026-11-24: `http.reserveAddr_at`) and its raft pro
 address dialed directly (`http.proxyOk`, program start's loopback literals; until 2026-12-04 the right `httpProtoFree`). -/
 theorem netHttp_reserve3 (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h = a₁ ∨ h = a₂ ∨ h = a₃) :
-    ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+    ⊢ startOver -∗ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
       (netAddrFree a₁ ∗ http.proxyOk a₁) -∗ (netAddrFree a₂ ∗ http.proxyOk a₂) -∗
       (netAddrFree a₃ ∗ http.proxyOk a₃) ={⊤}=∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
         (http.httpAddrFree a₁ ∗ http.httpProtoAtG a₁ (raftProto (netRh γn))) ∗
         (http.httpAddrFree a₂ ∗ http.httpProtoAtG a₂ (raftProto (netRh γn))) ∗
         (http.httpAddrFree a₃ ∗ http.httpProtoAtG a₃ (raftProto (netRh γn))) := by
-  iintro #Hreg ⟨Ha₁, Hf₁⟩ ⟨Ha₂, Hf₂⟩ ⟨Ha₃, Hf₃⟩
+  iintro #Hover #Hreg ⟨Ha₁, Hf₁⟩ ⟨Ha₂, Hf₂⟩ ⟨Ha₃, Hf₃⟩
   imod (http.reserveAddr_at ⊤ a₁ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₁ Hf₁ with ⟨#Hat₁, Ha₁, Ho₁⟩
   imod (http.reserveAddr_at ⊤ a₂ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₂ Hf₂ with ⟨#Hat₂, Ha₂, Ho₂⟩
   imod (http.reserveAddr_at ⊤ a₃ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₃ Hf₃ with ⟨#Hat₃, Ha₃, Ho₃⟩
@@ -107,7 +112,7 @@ theorem netHttp_reserve3 (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 : 
   iframe Ha₁ Ho₁ Ha₂ Ho₂ Ha₃ Ho₃
   iintro !> %lid
   iapply netHttpOk_of_dir γn lid hd0 $$ [Hreg]
-  iframe Hreg
+  iframe Hreg Hover
   iintro !> %i %h %Hm
   rcases hhost i h Hm.2 with rfl | rfl | rfl
   · iexact Hat₁
@@ -115,15 +120,17 @@ theorem netHttp_reserve3 (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 : 
   · iexact Hat₃
 
 /-- **The network's HTTP side of a one-member network** (stage 6d): no other member, so nothing to
-register but the streams' registry. -/
+register but the streams' registry; once the start is over. -/
 theorem netHttpOk_single (γn : NetNames GF) (lid : w64)
     (hone : ∀ f, γn.dir f ≠ [] → f = lid) :
-    inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) ⊢
+    inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) ∗ startOver ⊢
       netHttpOk γn lid := by
-  iintro #Hreg
+  iintro ⟨#Hreg, #Hover⟩
   iunfold netHttpOk
   isplitr
   · iapply streamRegInv_netRh γn $$ Hreg
+  isplitl; rotate_left
+  · iexact Hover
   imodintro
   iintro %pid %Hm
   exact absurd (hone pid Hm.1) Hm.2
@@ -235,6 +242,8 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
   wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, #HrPool⟩
   iStructNamed Ht
   obtain ⟨Hssnn, Hlsnn, Hmu0, Hmem, HLnd, Hturls, Htls⟩ := Hpre
+  iunfold netHttpOk at Hnet
+  icases Hnet with ⟨#Hreg, #Hpreg, #Hover⟩
   iapply wp_fupd
   wp_apply (rafthttp.Transport.Start_coreErr Er hNSRT hNRT hNewProber hEvery (raftHttpNet (netRh γn)) t
       tv.TLSInfo' tv.DialTimeout' (DFrac.own 1) (DFrac.own 1) tv.streamRt' tv.pipelineRt'
@@ -242,7 +251,7 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
     $$ [TLSInfo DialTimeout streamRt pipelineRt peers remotes pipelineProber streamProber
       DialRetryFrequency]
     as %err ⟨TLSInfo, DialTimeout, Hres⟩
-  · iframe
+  · iframe; iexact Hover
   icases Hres with (⟨He, -⟩ | ⟨%Heq, %srt, %prt, %pp, %sp, %pm, %rm, %drf, Hsrt, #Hsrtok, Hprt,
     #Hprtok, Hpm, Hpmm, Hrm, Hrmm, Hpp, #Hppok, Hsp, #Hspok, Hdrf⟩)
   · imodintro
@@ -304,8 +313,6 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
   ipersist Logger; ipersist ID; ipersist URLs; ipersist ClusterID; ipersist Raft
   ipersist ErrorC; ipersist Hsrt; ipersist Hprt; ipersist Hdrf
   ipersist ServerStats; ipersist Hpp; ipersist Hsp; ipersist Snapshotter
-  iunfold netHttpOk at Hnet
-  icases Hnet with ⟨#Hreg, #Hpreg⟩
   imodintro
   iapply HΦ
   iright

@@ -354,11 +354,18 @@ theorem trState_net_gen (hSend : rafthttp.Transport.Send.spec (GF := GF) (hG := 
       wp_apply (hAS γn t c id) $$ [Htok] as %tm Htok
       · iframe #; iframe
       iapply HΦ; iexact Htok
+    isplitr
     · imodintro
       iintro %Φ !> Htok HΦ
       wp_apply (hAP γn t c) $$ [Htok] as %n Htok
       · iframe #; iframe
       iapply HΦ; iexact Htok
+    · iunfold trState at Hst
+      icases Hst with ⟨#Hfix, -⟩
+      iunfold trFixed at Hfix
+      icases Hfix with ⟨%_, %_, %_, %_, %_, %_, %_, %_, %_, %_, %_, %_, %_, -, -, -, -, -, -, -, -, -, -, -, -,
+        -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hover⟩
+      iexact Hover
 
 /-- **A frozen transport is the network's** (stage 6d): `trState_net_gen` with `Stop` taking the
 frozen transport's stop token (`Stop_full`; D43 M5e, 2026-10-26, the user's (B): until then free). -/

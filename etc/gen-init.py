@@ -604,7 +604,10 @@ trust-boundary axioms `<X>_init`).''',
     finish=['ipersist HErrExceedSizeLimit', 'ipersist HerrIncompatibleVersion',
             'ipersist HErrClusterIDMismatch', 'ipersist HerrStopped', 'ipersist HerrMemberRemoved',
             'ipersist HRaftPrefix', 'ipersist HProbingPrefix', 'ipersist HRaftStreamPrefix',
-            'ipersist HRaftSnapshotPrefix', 'ipersist HConnReadTimeout', 'ipersist HConnWriteTimeout',
+            'ipersist HRaftSnapshotPrefix', 
+            # (2026-12-24, start-up variables) `main` sets them before it starts: `startCell`
+            'imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnReadTimeout with #HConnReadTimeout',
+            'imod (EtcdGrove.startCell_alloc ⊤ _ _) $$ HConnWriteTimeout with #HConnWriteTimeout',
             'ipersist HlinkHeartbeatSize',
             'ipersist HreadBytesLimit', 'ipersist HerrUnsupportedStreamType',
             'ipersist HsupportedStream', 'ipersist HsnapResponseReadTimeout', 'ipersist HerrMemberNotFound',
@@ -4165,7 +4168,8 @@ _SV['before']['monitorVersionInterval'] = [
     'ihave Hrhi : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []',
     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp}',
     'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT⟩',
-    'try wp_auto']
+    'imod (EtcdGrove.startCell_borrow ⊤ CoPset.subseteq_top _ _ _ (EtcdGrove.ownInitResL_state _ _)) $$ HCWT Hown with ⟨HCWTc, HCWTb⟩',
+    'try wp_auto', 'imod HCWTb $$ HCWTc with Hown']
 _SV['doc'] += """ (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
 `learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`),
 and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;

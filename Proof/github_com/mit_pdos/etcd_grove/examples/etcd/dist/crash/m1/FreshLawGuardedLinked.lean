@@ -308,7 +308,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     iexists memberNet (hG := hG) c.net (dirD d) c.γ c.γk
     isplitr
     · iexact Hpeers
-    iexact Hnp
+    iapply noProxyEnv_http $$ Hnp
   ihave Hsp0 := spenderRun_open (γ := c.γ) ρ (memberIdD d i) (memberDataNU c d bl i).γr γr hcg hraft $$ [Hsp]
   · iExactEq Hsp; rfl
   iapply wp_notCrashed_acc _ _ rfl

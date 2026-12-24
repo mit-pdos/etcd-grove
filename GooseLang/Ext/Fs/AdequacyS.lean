@@ -80,6 +80,7 @@ theorem fs_startS (SQ : StepAssumption) (Q : OsState → OsState → Prop) (hk :
   icases Hl $$ Hs with Hs
   unfold osLocalStart
   icases Hs with ⟨%Henv, Hs⟩
+  replace Henv := congrArg envOf Henv
   unfold osStart osStartF treeStart bytesMap metaMap
   icases Hs with ⟨⟨Hb, Hm, Hv⟩, Hd⟩
   ihave Hfs := start_files (gooseOsGS (L := hG.goose_localGS)) hdisk $$ [Hb Hm]
@@ -170,7 +171,7 @@ theorem fsSQ_crash_adequacy (SQ : StepAssumption) (Q : OsState → OsState → P
     imod Hcrash $$ %L' %V' Hcr Hinv Hr Hgs Hlc with HP
     imodintro
     iframe HP
-    ipureintro; rw [Henv']; exact Henv
+    ipureintro; exact (congrArg envOf Henv').trans Henv
 
 
 /-- `fsSQ_crash_adequacy` with the thread bound on the execution (Perennial's
@@ -244,7 +245,7 @@ theorem fsSQ_crash_adequacy_below (SQ : StepAssumption) (Q : OsState → OsState
     imod Hcrash $$ %L' %V' Hcr Hinv Hr Hgs Hlc with HP
     imodintro
     iframe HP
-    ipureintro; rw [Henv']; exact Henv
+    ipureintro; exact (congrArg envOf Henv').trans Henv
 
 end adequacySQ
 

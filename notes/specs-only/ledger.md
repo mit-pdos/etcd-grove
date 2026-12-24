@@ -74,6 +74,18 @@ One entry per defect, newest first, in this format:
   (`X04.fresh_callWriter`, `NewServer.wp_proofFreshGuarded`), not of `NewServer.specFreshK`, which an older theorem uses. Restart is not done.
 - **Decision.** approved in this form (variants beside the old specs, that row an explicit hypothesis) by the coordinator, as given in the task from the
   start-up proof's lead.
+## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
+
+- **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).
+- **Defect.** Both took a premise `flags.environIs env`: a triple of `os.Environ`, and that its entries are short enough for
+  `strings.SplitN`. It was there because `os.Environ` had no spec, and it tied `env` to nothing `os.Getenv` reads.
+- **Evidence.** `os.Environ.spec` is proved (`Proof/os/EnvironLinked.lean`): it returns `envList` of the machine's environment, each entry
+  no longer than the address space.
+- **Change.** `os.Environ.spec` is a callee of `verifyEnv`'s proof; the premise, `env` and the definition `environIs` go. `verifyEnv.spec`
+  is over every registration of the Linux extension, as `SetFlagsFromEnv.spec` was. The premise that the variable of each flag not set
+  is empty stays, and the posts are unchanged.
+- **Decision.** Ours: a premise removed from proved specs; no axiom's text changes. `SpecPlan/` has neither function.
+
 ## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
 
 - **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'
@@ -120,6 +132,31 @@ One entry per defect, newest first, in this format:
   With auth on, `Txn_CommitOn_dist.spec` still admits a linearizable read-only transaction only, as `Get`'s does.
 - **Left open.** `txnModelIn` (a premise of the same specs): lifted by the entry above.
 - **Decision.** Ours: a strengthened post of proved specs; no axiom's text changes.
+## 2026-12-24: the variables a program sets at its start (`p2-su-own/2026-12-24`)
+
+- **Specs.** `rafthttp.newStreamRoundTripper.spec`, `rafthttp.startStreamWriter.spec`, `rafthttp.streamWriter.run.spec`; the predicates
+  `netHttpOk`, `trFixed`, `rafthttp.isTransporter`, `etcdstart.memberStartRes`, `etcd_dist.noProxyEnv`; the package facts `rafthttpInit`
+  (`ConnReadTimeout`, `ConnWriteTimeout`).
+- **Defect.** The package facts say `ConnReadTimeout ↦□ 5s`, `ConnWriteTimeout ↦□ 5s` and `EnableTracing ↦□ false`. etcd's `main` stores in the
+  three variables after its imports are initialized and before it starts a goroutine, so with those facts its code has no proof.
+- **Evidence.** Read: `server/etcdmain/etcd.go:44` (`grpc.EnableTracing = false`), `server/embed/config.go:631` (the flag's `DurationVar` stores the default
+  5s) and `server/etcdmain/config.go:180` (raises a smaller value to it); `notes/real-startup-plan.md`, section 9 (branch `p2-startup`).
+- **Change, rafthttp.** Its two clauses become `startCell (globalAddr X) 5s` (`Proof/runtime/StartCell.lean`): the holder of the package state may
+  store in the variable, and once the start is over (`startOver`, persistent) it is read-only for good. The three stream specs gain the premise
+  `startOver`. `netHttpOk`, `trFixed` and `isTransporter` carry it, so `Transport.Start`, every `NewServer` variant and `adjustTicks` keep their
+  text. A program has it from `memberStartRes` (one process) or `noProxyEnv` (a member's machine, whose three `Main` specs gain the
+  premise; `proxyEnvSet`'s two posts and `bootRTOk` now name net/http's `http.noProxyEnv`, what `noProxyEnv` said before). The adequacy proofs
+  supply it where they dropped the package state. No top-level statement changes.
+- **grpc, no change.** `grpcInit` keeps `EnableTracing ↦□ false`. A version that let the holder of the package state store `false` again
+  (`startFlag`, branch `p2-su-own/2026-12-24`) was taken out before review: a goroutine started before `main`'s store could be inside
+  `ClientConn.Invoke`, `ClientConn.NewStream` or `Server.Serve`, whose axioms ask only for `isPkgInit`, while the store runs. Real grpc-go v1.84.0
+  reads the variable there (`stream.go:579`, `server.go:1547`; `NewServer` at `server.go:733`; our Go model leaves the reads out), a data race on a
+  store of the same value. An independent review called those three axioms unjustified under that fact. etcd's `main` cannot be proved until the
+  store has a rule that excludes such a goroutine (a connection and a server's right to serve carrying `startOver`).
+- **Effect on axioms.** No axiom's text changes. An axiom whose statement holds `isPkgInit` of a package that imports rafthttp assumes a weaker fact
+  than before: the two timeouts may still be stored to until the start is over. No axiomatized body reads either (call graph of the Go code and an
+  independent reading, 2026-12-24).
+- **Decision.** the design, by the start-up proof's lead, 2026-12-24; the changed fact under the axioms is open, for coordinator-E.
 
 ## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
 

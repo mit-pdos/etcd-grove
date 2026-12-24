@@ -106,6 +106,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Termios_instance : Termios.TypeAssumptions
   runtime_envs_unfold : FuncUnfold runtime_envs [] runtime_envs.impl
   Getenv_unfold : FuncUnfold Getenv [] Getenv.impl
+  Environ_unfold : FuncUnfold Environ [] Environ.impl
   FcntlFlock_unfold : FuncUnfold FcntlFlock [] FcntlFlock.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   Getpagesize_unfold : FuncUnfold Getpagesize [] Getpagesize.impl
@@ -134,6 +135,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   fsRmdir_unfold : FuncUnfold fsRmdir [] fsRmdir.impl
   fsPathKind_unfold : FuncUnfold fsPathKind [] fsPathKind.impl
   envGet_unfold : FuncUnfold envGet [] envGet.impl
+  envAt_unfold : FuncUnfold envAt [] envAt.impl
   import_gomodel_Assumption : _root_.Perennial.internal.gomodel.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
@@ -226,6 +228,7 @@ attribute [instance] Assumptions.SysProcIDMap_instance
   Assumptions.Termios_instance
   Assumptions.runtime_envs_unfold
   Assumptions.Getenv_unfold
+  Assumptions.Environ_unfold
   Assumptions.FcntlFlock_unfold
   Assumptions.«init.0_unfold»
   Assumptions.Getpagesize_unfold
@@ -254,6 +257,7 @@ attribute [instance] Assumptions.SysProcIDMap_instance
   Assumptions.fsRmdir_unfold
   Assumptions.fsPathKind_unfold
   Assumptions.envGet_unfold
+  Assumptions.envAt_unfold
   Assumptions.import_gomodel_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_errors_Assumption

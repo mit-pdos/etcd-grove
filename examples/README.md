@@ -82,6 +82,7 @@ listing omits its lease.
 | dir | was | what it is |
 |---|---|---|
 | `osfs/bboltfs` | `bboltfs` | minibolt, the file extension's acceptance test |
+| `osfs/envagree` | `envagree` | the smallest program that needs `os.Environ` and `os.Getenv` to read one environment |
 | `osfs/crashlog` | `crashlog` | the smallest crash-safe program: a commit flag guarding 8 bytes |
 | `osfs/semantics` | – | not a program: one Go example per decision of the file extension's semantics, saying why (not translated) |
 

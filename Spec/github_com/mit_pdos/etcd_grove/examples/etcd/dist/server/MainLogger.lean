@@ -62,8 +62,8 @@ abbrev MainLogger.spec : Prop :=
   v3rpc.ServerMethodSets →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
       zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
-      -- the machine's start
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+      -- the machine's start, its package state given up (`startOver`, 2026-12-24)
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ startOver ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
       -- its share of the cluster's start
       ∃ c : ClusterNames,
         authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i }}

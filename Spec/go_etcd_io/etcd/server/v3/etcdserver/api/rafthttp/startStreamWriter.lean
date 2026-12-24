@@ -23,12 +23,12 @@ variable [sem : go.Semantics]
 
 /-- **`startStreamWriter(lg, local, id, status, fs, r)`** of a writer of type `ty` from `lid` to
 `pid` (a zap logger, a peer status, non-`nil` follower stats with their mutex, a `Raft` whose calls take one
-of the resources `Rr`): the writer, started, and the right to stop it. (Until J8a-6, 2026-11-01, it
+of the resources `Rr`), once the program's start is over (the writer reads `ConnReadTimeout`): the writer, started, and the right to stop it. (Until J8a-6, 2026-11-01, it
 took one `Rr` for the goroutine, which never uses it: the writer calls only `ReportUnreachable`.) -/
 abbrev rafthttp.startStreamWriter.spec : Prop :=
   ∀ (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (Rr : IProp GF) (lg ps fs : Loc)
     (r : GoInterface) (γd : GName),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗ startOver ∗
       zapLoggerOk lg ∗ peerStatusOk ps ∗ ⌜fs ≠ null⌝ ∗ v2stats.isFollowerStats fs ∗
       netRaftOk Rh.γn lid γd Rr r }}
     (App (App (App (App (App (App (Val (@! rafthttp.startStreamWriter)) (Val #lg)) (Val #lid))

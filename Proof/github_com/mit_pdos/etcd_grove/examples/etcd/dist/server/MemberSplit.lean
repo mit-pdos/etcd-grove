@@ -227,6 +227,9 @@ theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (γk : KVNames) (d : Depl
     icases Hpf with ⟨Hr, -⟩
     iunfold peerRegInv at Hr
     iExactEq Hr; rfl
+  isplitl []
+  rotate_left
+  · iapply noProxyEnv_over $$ Hnp
   imodintro
   iintro %id %h %hh
   iunfold http.httpProtoAt

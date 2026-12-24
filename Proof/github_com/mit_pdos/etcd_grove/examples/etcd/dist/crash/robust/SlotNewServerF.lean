@@ -322,7 +322,7 @@ theorem slotNS_fresh
         iexists γn
         isplitr
         · iexact Hpeers
-        · iexact Hnp
+        · iapply noProxyEnv_http $$ Hnp
     isplitl [Htok]
     · iexact Htok
     -- the data directory held by the generation's keep slot (`srvMemberDir (gen …) (fresh _)`)
