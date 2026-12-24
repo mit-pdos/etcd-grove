@@ -21,14 +21,15 @@ import (
 // (os.Setenv, Unsetenv, Clearenv, syscall's) have no translation or model: a
 // program that reaches one is stuck.
 //
-// Lean: OsState.env (GooseLang/Ext/Fs/Impl.lean, its docstring states the
-// value above); the operation Getenv (IsFsStep "Getenv": returns st.env k,
+// Lean: OsState.env (GooseLang/Ext/Fs/Impl.lean), defined since 2026-12-24 by
+// the rule above from OsState.environ, the list of envp's entries, which
+// os.Environ reads too (env_environ.go); the operation Getenv (IsFsStep "Getenv": returns st.env k,
 // nothing changes); the trusted model of syscall's primitive stub envGet
 // (TrustedCode/syscall.lean: ExternalOp Fs.fsExt.name "Getenv"), under
 // syscall.Getenv's Go model (models/syscall/model.go) and os.Getenv's real
-// body (translated). FsInit puts no condition on env: the semantics allows any
-// function, including ones no real envp produces, so a theorem over every env
-// covers every real one (GODEBUG apart: the runtime's settings are read without
+// body (translated). FsInit puts no condition on environ: the semantics allows
+// any finite list, including ones execve cannot pass, so a theorem over every
+// environ covers every real one (GODEBUG apart: the runtime's settings are read without
 // Getenv; e.g. crypto/fips140's has its own opaque value and premise,
 // crypto.fips140.godebugFips140, while net/url's two are read from env by
 // internal/godebug's Go model, models/internal/godebug); a statement names a condition on a key as a premise

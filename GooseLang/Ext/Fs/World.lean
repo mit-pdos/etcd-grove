@@ -95,6 +95,12 @@ abbrev fsEnv [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [Ha
     {GF : BundledGFunctors} [L : GooseLocalGS GF] (k : GoString) : GoString :=
   (extLocalGS fsExt (L := L)).env k
 
+/-- The entries of the environment the program was launched with (`OsState.environ`, the extension's
+`EnvAt`, `wp_osEnvAt`), the generation's; `fsEnv k` is `envOf` of them. -/
+abbrev fsEnviron [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [HasExt fsExt]
+    {GF : BundledGFunctors} [L : GooseLocalGS GF] : List GoString :=
+  (extLocalGS fsExt (L := L)).environ
+
 /-- The environment does not depend on which instance registers the extension: a semantics registered
 for it is the registered one (`HasExt.sem_eq`), and the rest is proofs. -/
 theorem fsEnv_indep [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
@@ -138,7 +144,7 @@ abbrev gooseOsGS : OsGS GF := extLocalGS fsExt
 
 theorem os_local_ctx_eq (st : OsState) :
     ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ⊣⊢
-      iprop(⌜(gooseOsGS (L := L)).env = st.env⌝ ∗ osCtx (gooseOsGS (L := L)) st) :=
+      iprop(⌜(gooseOsGS (L := L)).environ = st.environ⌝ ∗ osCtx (gooseOsGS (L := L)) st) :=
   .rfl
 
 /-- Byte `b` of the file `i` is `x.1` in the page cache, and its crash candidates are `x.2`. -/
@@ -886,6 +892,7 @@ theorem wp_fs_stepMX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   inext
   iintro %e' %h' %σ' %g' %Hst -
   have Hst2 := And.intro (fsStepV_of_ne hM (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst hn)
+    (by rintro rfl; obtain ⟨_, _, _, hx, -, -⟩ := Hex; simp [IsFsStep] at hx)
     (by rintro rfl; obtain ⟨_, _, _, hx, -, -⟩ := Hex; simp [IsFsStep] at hx)) Hst
   have Hst := Hst2.1
   imod Hcont $$ %e' %h' %σ' %Hst2 with ⟨%Γb', %Γm', %Γf', %Γt', Hw, Hn, Hwp⟩
