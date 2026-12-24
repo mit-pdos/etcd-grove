@@ -106,3 +106,24 @@ func TestMismatch(t *testing.T) {
 		}()
 	}
 }
+
+// Break the private-directory precondition to force failures after Save.
+// A skipped comparison here would let a broken backup pass unnoticed.
+func TestFailureAfterSave(t *testing.T) {
+	c := start(t, filepath.Join(t.TempDir(), "source"), "source", "http://127.0.0.1:2380", true)
+	for _, name := range []string{"before", "out/existing"} {
+		t.Run(name, func(t *testing.T) {
+			work := t.TempDir()
+			check(t, os.Mkdir(filepath.Join(work, "out"), 0700))
+			check(t, os.Mkdir(filepath.Join(work, name), 0700))
+			defer func() {
+				if recover() == nil {
+					t.Fatal("expected a panic after Save")
+				}
+				_, err := os.Stat(filepath.Join(work, "db"))
+				check(t, err)
+			}()
+			Run(c.Endpoints()[0], work)
+		})
+	}
+}

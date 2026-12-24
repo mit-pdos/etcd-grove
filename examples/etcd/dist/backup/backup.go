@@ -16,7 +16,9 @@ import (
 )
 
 // Run needs a private directory containing only an empty subdirectory out.
-// False means that a call failed and the comparison did not run.
+// Run returns false if Save fails. Once Save succeeds, a failure to
+// restore or compare the backup is a test failure, including local I/O
+// errors. The checker assumes a working filesystem.
 func Run(addr, dir string) bool {
 	lg := zap.NewNop()
 	m := snapshot.NewV3(lg)
@@ -24,12 +26,15 @@ func Run(addr, dir string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	_, err := m.Save(ctx, clientv3.Config{Endpoints: []string{addr}, Logger: lg}, src)
 	cancel()
-	if err != nil || !copyImage(src, dir+"/before") {
+	if err != nil {
 		return false
+	}
+	if !copyImage(src, dir+"/before") {
+		panic("cannot copy saved snapshot or strip its checksum")
 	}
 	before, ok := history(dir + "/before")
 	if !ok {
-		return false
+		panic("cannot read saved snapshot")
 	}
 	const peer = "http://127.0.0.1:2381"
 	err = m.Restore(snapshot.RestoreConfig{
@@ -38,11 +43,17 @@ func Run(addr, dir string) bool {
 		PeerURLs: []string{peer}, InitialCluster: "copy=" + peer,
 	})
 	if err != nil {
-		return false
+		panic(err)
 	}
-	after, ok := history(dir + "/out/member/snap/db")
+	// Writable bbolt Open would create a missing database. Check the
+	// private output path before letting history open it.
+	dst := dir + "/out/member/snap/db"
+	if _, err := os.Stat(dst); err != nil {
+		panic(err)
+	}
+	after, ok := history(dst)
 	if !ok {
-		return false
+		panic("cannot read restored database")
 	}
 	checkHistory(before, after)
 	return true
@@ -56,7 +67,7 @@ func copyImage(src, dst string) bool {
 		return false
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	out, err := os.OpenFile(dst, os.O_RDWR|os.O_CREATE, 0600)
 	if err != nil {
 		return false
 	}
