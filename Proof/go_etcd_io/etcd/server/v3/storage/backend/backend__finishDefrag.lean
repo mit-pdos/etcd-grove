@@ -36,6 +36,7 @@ public import Perennial.Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Since
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BeginCtx
+public import Proof.go_uber_org.zap.zapcore.ErrEncodable
 
 @[expose] public section
 
@@ -429,16 +430,19 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     subst hdbp'
     try wp_auto
     -- (5') `syncParentDir(dbp)`: an error is `lg.Fatal`
-    wp_apply (hSPD d' bnm' Rr' J dq' qc' nlb hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err ⟨-, Hpp, Hcp, -⟩
+    wp_apply (hSPD d' bnm' Rr' J dq' qc' nlb hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err ⟨#Hee, Hpp, Hcp, -⟩
     rcases err with ei | _
     · wp_auto
-      wp_apply hZErr as %f -
+      ihave #Hen := zapcore.errEncodable_of_known _ (by simp) $$ Hee
+      wp_apply hZErr as %f %hf
       wp_apply wp_slice_literal
       try (isplitr; (ipureintro; rfl))
-      try iintro %_ ⟨_, -⟩
+      try iintro %_ ⟨Hfs, -⟩
       try wp_auto
-      wp_apply hFatal lg $$ [] as %v Hf
-      · iexact Hlgok
+      wp_apply hFatal lg $$ [Hfs] as %v Hf
+      · iframe Hlgok
+        subst hf
+        zap_fields_ok Hfs
       iexfalso
       iexact Hf
     try wp_auto
@@ -714,16 +718,19 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
     imod osNames_histCoh Rr' J (.only [bnm']) (DFrac.own (1 : Qp).half) hh' CoPset.subseteq_top
       $$ Hsh' Hnm with ⟨Hnm, %hcoh⟩
     wp_apply (hSPD d' bnm' Rr' J dq' qc' hh'.next hbnm') $$ [$Hosinv' $Hsh' $Hpp $Hcp $Hlb] as %err
-      ⟨-, Hpp, Hcp, Hsyr⟩
+      ⟨#Hee, Hpp, Hcp, Hsyr⟩
     rcases err with ei | _
     · wp_auto
-      wp_apply hZErr as %f -
+      ihave #Hen := zapcore.errEncodable_of_known _ (by simp) $$ Hee
+      wp_apply hZErr as %f %hf
       wp_apply wp_slice_literal
       try (isplitr; (ipureintro; rfl))
-      try iintro %_ ⟨_, -⟩
+      try iintro %_ ⟨Hfs, -⟩
       try wp_auto
-      wp_apply hFatal lg $$ [] as %v Hf
-      · iexact Hlgok
+      wp_apply hFatal lg $$ [Hfs] as %v Hf
+      · iframe Hlgok
+        subst hf
+        zap_fields_ok Hfs
       iexfalso
       iexact Hf
     icases Hsyr with (%hne | ⟨-, #Hcmx⟩)

@@ -79,6 +79,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Un
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.bucket__ID
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.bucket__Name
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.bucket__IsSafeRangeBucket
+public import Proof.errors.ErrReadable
 
 @[expose] public section
 
@@ -530,8 +531,19 @@ theorem bucketIs_isBucket (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
   · iintro !> %Φ !> - HΦ
     wp_apply (hName _)
     iapply HΦ; iexact Hs
+  isplitr
   · iintro !> %Φ !> - HΦ
     wp_apply (hSafe _)
+    iapply HΦ; itrivial
+  isplitr
+  · ipureintro; err_method
+  · -- `bucket.String`: `string(b.Name())`
+    iintro !> %Φ !> - HΦ
+    wp_method_call
+    wp_call
+    wp_auto
+    wp_apply hName
+    wp_apply wp_bytes_to_string $$ [$Hs] as -
     iapply HΦ; itrivial
 
 /-- schema's `Key` bucket is the `Bucket` `keyBI`. -/

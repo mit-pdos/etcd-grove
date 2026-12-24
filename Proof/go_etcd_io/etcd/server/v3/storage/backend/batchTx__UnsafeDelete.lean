@@ -13,6 +13,7 @@ public import Spec.go_uber_org.zap.Logger__Fatal
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.Tx__Bucket
 public import Spec.go_etcd_io.bbolt.Bucket__Delete
+public import Proof.go_uber_org.zap.zapcore.ErrEncodable
 
 @[expose] public section
 
@@ -114,7 +115,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proofG
   unfold btWWith writerG
   icases Hw with ⟨Htx, Hpend, ⟨Hwtx, #Hwr⟩⟩
   unfold isBucket
-  icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
+  icases Hbk with ⟨%bo, %Hbo, #-, #HName, -, %HStr, #HString⟩
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
@@ -123,14 +124,16 @@ theorem backend.batchTx.UnsafeDelete.wp_proofG
   · obtain ⟨Hn, Hnil⟩ := Hn
     subst Hnil
     wp_auto
-    wp_apply hStringer as %f1 -
-    wp_apply hStack as %f2 -
-    wp_apply wp_slice_literal
+    wp_apply hStringer as %f1 %hf1
+    wp_apply hStack as %f2 %hf2
+    wp_apply wp_slice_literal (V := _root_.Perennial.go_uber_org.zap.zapcore.Field) [f1, f2]
     try (isplitr; (ipureintro; rfl))
-    try iintro %_ ⟨_, -⟩
+    try iintro %_ ⟨Hfs, -⟩
     try wp_auto
-    wp_apply hFatal lg $$ [] as %v Hf
-    · iexact Hlgn
+    ihave #Hf1 := zapcore.fieldOk_stringer f1 bo hf1.1 hf1.2 HStr $$ HString
+    wp_apply hFatal lg $$ [Hfs] as %v Hf
+    · iframe Hlgn
+      zap_fields_ok Hfs
     iexfalso
     iexact Hf
   obtain ⟨Hn, Hnn⟩ := Hn

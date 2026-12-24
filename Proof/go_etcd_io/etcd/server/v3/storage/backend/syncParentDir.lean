@@ -75,7 +75,7 @@ theorem backend.syncParentDir.wp_proof
   try wp_auto
   wp_apply wp_OpenDir d R j dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; iframe #
-  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, #Hfe, -⟩)
+  icases Hr with (⟨%fd, %herr, Hf, Hfd⟩ | ⟨%herr, #Hfe, #Hek⟩)
   · subst herr
     try wp_auto
     wp_apply wp_Fsync f fd d (DFrac.own 1) R j .idle n $$ [Hf Hfd] as %e ⟨Hf, Hfd, He⟩
@@ -89,16 +89,17 @@ theorem backend.syncParentDir.wp_proof
         · iframe; iframe #
         iapply HΦ
         isplitr
-        · iapply fmtErrorOkOrNil_of $$ Hfe
+        · iframe Hek
+          iapply fmtErrorOkOrNil_of $$ Hfe
         iframe
         ileft; ipureintro; exact he.1
     · subst he
       try wp_auto
-      wp_apply os.File.Close.wp_proofDirS f fd d j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', -⟩
+      wp_apply os.File.Close.wp_proofDirS f fd d j .idle $$ [Hf Hfd] as %e' ⟨#Hfe', #Hek'⟩
       · iframe; iframe #
       iapply HΦ
       isplitr
-      · iexact Hfe'
+      · iframe Hfe' Hek'
       iframe
       by_cases he' : e' = interface.nil
       · iright; isplitr
@@ -112,7 +113,7 @@ theorem backend.syncParentDir.wp_proof
       try wp_auto
       iapply HΦ
       isplitr
-      · iexact Hfe
+      · iframe Hfe Hek
       iframe
       ileft; ipureintro; exact herr
 

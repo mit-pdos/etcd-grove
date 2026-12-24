@@ -14,6 +14,7 @@ module
 public import Spec.go_etcd_io.bbolt.DB__Begin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
+public import Proof.go_uber_org.zap.zapcore.ErrEncodable
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ reader holds a share of the current generation (`genCurAt`, its share of `b.mu`'
 `db` it read from `b.db`: its share agrees with the commit invariant's, so bbolt's update is at the current
 generation's names `nm`, which the transaction is at. -/
 theorem bbolt.beginGlue_DBBeginWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) :
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
@@ -66,7 +67,7 @@ theorem bbolt.beginGlue_DBBeginWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsE
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   intro db γ P W Pk path qo qg i n R Q hns hl0
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · iintro %Φ ⟨Hg, -⟩ HΦ
@@ -164,7 +165,7 @@ theorem bbolt.beginGlue_DBBeginWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsE
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
     icases splitReaderFrame F gd.names hlg $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
-    icases Hr with (⟨%He, #Htxdb, %D, Htx, %ν, ⟨Hgc, Hq⟩, -⟩ | ⟨%He, -, -⟩)
+    icases Hr with (⟨%He, #Htxdb, %D, Htx, %ν, ⟨Hgc, Hq⟩, -⟩ | ⟨%He, #Hee, -⟩)
     · iapply HΦ
       ileft
       isplitr; · ipureintro; exact He
@@ -177,7 +178,8 @@ theorem bbolt.beginGlue_DBBeginWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsE
       iframe Hgc Hga
       ipureintro; exact hgd
     · iapply HΦ
-      iright; ipureintro; exact He.1
+      iright; isplitr; (ipureintro; exact He.1)
+      iapply zapcore.errEncodable_of_storage $$ Hee
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- Borrow the record at the version that bbolt actually opens. The
@@ -185,7 +187,7 @@ registration is for this same image, even if another commit intervened
 since the caller forced its batch. Both the record and the registration
 remain untouched on an aborted atomic update. -/
 theorem bbolt.beginGlue_DBBeginLastWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
     (γt : GName) (Last : Data → IProp GF) (htLast : ∀ D, Timeless (Last D)) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
@@ -201,7 +203,7 @@ theorem bbolt.beginGlue_DBBeginLastWith (F : IProp GF) (h : ∀ [ExtSemantics Fs
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   intro db γ P W Pk path qo qg i n R Q hns hl0
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · iintro %Φ ⟨Hg, -⟩ HΦ
@@ -337,7 +339,7 @@ theorem bbolt.beginGlue_DBBeginLastWith (F : IProp GF) (h : ∀ [ExtSemantics Fs
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D))
       iapply Hau
       iexact Hnc
-    icases Hr with (⟨%He, #Htxdb, %D, Htx, %ν, ⟨Hgc, Hq⟩, -⟩ | ⟨%He, -, -⟩)
+    icases Hr with (⟨%He, #Htxdb, %D, Htx, %ν, ⟨Hgc, Hq⟩, -⟩ | ⟨%He, #Hee, -⟩)
     · iapply HΦ
       ileft
       isplitr; · ipureintro; exact He
@@ -350,14 +352,15 @@ theorem bbolt.beginGlue_DBBeginLastWith (F : IProp GF) (h : ∀ [ExtSemantics Fs
       iframe Hgc Hga
       ipureintro; exact hgd
     · iapply HΦ
-      iright; ipureintro; exact He.1
+      iright; isplitr; (ipureintro; exact He.1)
+      iapply zapcore.errEncodable_of_storage $$ Hee
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1, 2026-11-28) **`snapGlue_DBBegin` in crash mode**: the record lends its half at its version, of which a
 quarter is given to bbolt's read update (unversioned) and a quarter kept, whose agreement recovers the version when
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
 theorem bbolt.beginGlue_DBBeginKWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
@@ -371,7 +374,7 @@ theorem bbolt.beginGlue_DBBeginKWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fs
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   intro db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0
   iintro %Φ ⟨Hg, Htok, #Hinv, Hopen, Hrg, #Hlb, Hlc1, Hlc2, #Hu⟩ HΦ
   iunfold cmtInvKcH at Hinv
@@ -389,7 +392,7 @@ theorem bbolt.beginGlue_DBBeginKWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fs
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1) **`snapGlue_DBBegin` in the backend's mode**. -/
 theorem bbolt.beginGlue_DBBeginMWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
@@ -401,7 +404,7 @@ theorem bbolt.beginGlue_DBBeginMWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fs
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   cases md with
   | plain => simp only [cmtInvMH]; exact fun db γ P W Pk _ _ => bbolt.beginGlue_DBBeginWith F h B db γ P W Pk
   | crash i0 KB IC Out gic gout γt gq _ _ => simp only [cmtInvMH]; exact bbolt.beginGlue_DBBeginKWith F h B KB IC Out gic gout γt Hk
@@ -418,7 +421,7 @@ def backend.readObservation (γ : BNames) (P : BParams) (W Pk : IProp GF)
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 theorem bbolt.beginGlue_DBBeginObservedWith (F : IProp GF) (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
@@ -430,7 +433,7 @@ theorem bbolt.beginGlue_DBBeginObservedWith (F : IProp GF) (h : ∀ [ExtSemantic
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ (F ∗ ⌜nm.lvl = 0⌝) ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   intro db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0
   iintro %Φ ⟨Hg, Htok, #Hinv, Hopen, Hrg, #Hlb, Hlc1, Hlc2, #Hobs⟩ HΦ
   iunfold readObservation at Hobs
@@ -443,7 +446,7 @@ theorem bbolt.beginGlue_DBBeginObservedWith (F : IProp GF) (h : ∀ [ExtSemantic
 /- Specializing the frame to the remaining levels recovers the whole-thread APIs. -/
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) :
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
@@ -454,7 +457,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   intro db γ P W Pk path qo qg i n R Q hns hl0
   unfold rdRest
   iintro %Φ ⟨Hg, Htok, Hrest⟩ HΦ
@@ -465,7 +468,7 @@ theorem bbolt.beginGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [H
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
@@ -479,7 +482,7 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   intro db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0
   unfold rdRest
   iintro %Φ ⟨Hg, Htok, Hrest⟩ HΦ
@@ -490,7 +493,7 @@ theorem bbolt.beginGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 theorem bbolt.beginGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) (B : backend.Data → IProp GF) (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (path : GoString) (qo qg : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
@@ -502,7 +505,7 @@ theorem bbolt.beginGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [
       (⌜err = GoInterface.nil⌝ ∗ ∃ (nm : DBNames) (D : backend.Data), ⌜nm.ns = γ.db.ns ∧ nm.lvl = 0⌝ ∗
         txLive tx nm 1 (bbolt.TxView.ro D) ∗ rdRest nm ∗ backend.txDB tx nm db ∗ backend.isDB db nm ∗ genCurAt γ.db qg db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝ ∗ B D) ∨
-      ⌜err ≠ GoInterface.nil⌝ }} := by
+      ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err }} := by
   intro db γ P W Pk Pkh Pr path qo qg i n R Q hns hl0
   unfold rdRest
   iintro %Φ ⟨Hg, Htok, Hrest⟩ HΦ

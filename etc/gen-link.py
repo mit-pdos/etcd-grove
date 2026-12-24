@@ -914,6 +914,8 @@ if ALIAS is None:
 EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProcLinked"]
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
+# `zap.Stack` over the real code (`=zap.stacktrace.wp_Take_linked`)
+EXTRA_IMPORTS["--backend"] = EXTRA_IMPORTS.get("--backend", []) + ["Proof.go_uber_org.zap.StackLinked"]
 # (#88 W2) the etcd-API workload's checker talks over the net extension: its wire proofs take
 # `net.Conn.Read`/`Write`'s proofs (`=`-callees) and the sections its `HasExt` and protocol names.
 EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.net.Conn__Read", "Net.Proof.net.Conn__Write", "Net.Proof.net.Conn__SetWriteDeadline", "Net.Proof.net.Conn__SetReadDeadline", "Perennial.Proof.time.Link", "Perennial.Proof.math.rand.Link", "Net.Proof.net.DialTimeout", "Net.Proof.net.Conn__Close", "Perennial.Proof.sync.Link", "Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link", "Proof.github_com.anishathalye.porcupine.Link", "Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WitnessLaw", "Proof.os.RemoveAbsentS", "Proof.os.Remove", "Proof.os.RemoveDirS", "Proof.os.OpenFileExclS", "Proof.os.File__Close", "Proof.os.File__SyncS", "Proof.os.RenameS", "Proof.net.ListenProto", "Net.Proof.net.Listen", "Net.Proof.net.Listener__Accept"]

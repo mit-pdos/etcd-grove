@@ -125,14 +125,15 @@ theorem flags.verifyEnv.wp_proof
     wp_apply wp_load_slice_index kv (sint.Z (W64 0)) (k0 :: kr) _ k0 (by decide) $$ [Hkv] as Hkv
     · iframe Hkv
       ipureintro; rfl
-    wp_apply wp_String as %fd -
+    wp_apply wp_String as %fd %hfd
     wp_apply wp_slice_literal (V := _root_.Perennial.go_uber_org.zap.zapcore.Field) [fd]
     isplitr
     · ipureintro; rfl
-    iintro %lit -
+    iintro %lit ⟨Hfs, -⟩
     wp_auto
-    wp_apply wp_Fatal lg $$ [] as %rv Hfalse
-    · iexact Hlg
+    wp_apply wp_Fatal lg $$ [Hfs] as %rv Hfalse
+    · iframe Hlg
+      zap_fields_ok Hfs
     iexfalso
     iexact Hfalse
   wp_auto

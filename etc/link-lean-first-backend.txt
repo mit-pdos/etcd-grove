@@ -59,7 +59,7 @@ zap_Logger__Error: zap_Logger__check zapcore_CheckedEntry__Write
 zap_Logger__Panic: pool_Pool__Get
 zap_NewNop:
 zap_String:
-zap_Stack:
+zap_Stack: =_root_.Perennial.EtcdGrove.zap.stacktrace.wp_Take_linked
 zap_Stringer:
 BackendConfig__mmapSize: 
 backend_New: backend_newBackend
@@ -80,7 +80,7 @@ backend__SizeInUse:
 backend__UnlockForSafeRangeDelete: 
 backend__begin: backend__unsafeBegin bbolt_Tx__Size bbolt_Tx__DB bbolt_DB__Stats bbolt_DB__Info
 backend__run: batchTx__safePending batchTx__lock batchTxBuffered__commit batchTx__Unlock batchTxBuffered__CommitAndStop
-backend__unsafeBegin: bbolt_DB__Begin zap_Error zap_Logger__Fatal
+backend__unsafeBegin: =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage zap_Error zap_Logger__Fatal
 baseReadTx__UnsafeForEach: txReadBuffer__ForEach unsafeForEach
 baseReadTx__UnsafeRange: txReadBuffer__Range bbolt_Tx__Bucket bbolt_Bucket__Cursor unsafeRange
 batchTxBuffered__Commit: batchTx__lock batchTxBuffered__commit batchTx__Unlock
@@ -110,10 +110,10 @@ batchTx__UnsafeForEach: unsafeForEach
 batchTx__UnsafePut: batchTx__unsafePut
 batchTx__UnsafeRange: bbolt_Tx__Bucket zap_Stringer zap_Stack zap_Logger__Fatal bbolt_Bucket__Cursor unsafeRange
 batchTx__UnsafeSeqPut: batchTx__unsafePut
-batchTx__commit: bbolt_Tx__Commit bbolt_Tx__Stats =_root_.Perennial.time.Duration.wp_Seconds zap_Error zap_Logger__Fatal backend__begin
+batchTx__commit: =_root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt_Tx__Stats =_root_.Perennial.time.Duration.wp_Seconds zap_Error zap_Logger__Fatal backend__begin
 batchTx__lock: 
 batchTx__safePending: 
-batchTx__unsafePut: bbolt_Tx__Bucket zap_Stringer zap_Stack zap_Logger__Fatal bbolt_Bucket__Put zap_Error
+batchTx__unsafePut: bbolt_Tx__Bucket zap_Stringer zap_Stack zap_Logger__Fatal =_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage zap_Error
 bucketBuffer__CopyUsed: verify_Assert
 bucketBuffer__ForEach: 
 bucketBuffer__Len: 
@@ -168,7 +168,7 @@ newBoltLoggerZap: zap_Logger__Named zap_AddCallerSkip zap_Logger__WithOptions za
 # (D22 S-f, 2026-10-19) the snapshot path's backend boundary (InvSnapshot.lean): `backend.Snapshot`
 # (a read transaction begun outside the batch lock), an axiom (translated since S4b, 2026-11-18, not
 # proved: `notes/bbolt-integration-plan.md`, "S4b"). Linked for the sender (D22 S-h).
-backend__Snapshot: batchTxBuffered__Commit+Cnt bbolt_DB__Begin zap_Error zap_Logger__Fatal bbolt_Tx__Size =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.time.wp_Since zap_Duration zap_Int64 go_humanize_Bytes zap_String zap_Logger__Warn =_root_.Perennial.time.Duration.wp_Seconds
+backend__Snapshot: batchTxBuffered__Commit+Cnt =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage zap_Error zap_Logger__Fatal bbolt_Tx__Size =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.time.wp_Since zap_Duration zap_Int64 go_humanize_Bytes zap_String zap_Logger__Warn =_root_.Perennial.time.Duration.wp_Seconds
 # (S4b, 2026-11-18; axioms until then, D22 S-f/S-h) the snapshot's `WriteTo` and `Size` (bbolt's
 # `Tx.WriteTo`/`Tx.Size`, promoted) and `Close` (its channels, bbolt's `Tx.Rollback`), proved
 snapshot__WriteTo: bbolt_Tx__WriteTo

@@ -176,6 +176,7 @@ public import Proof.go_uber_org.zap.SugaredLogger__Warnf
 public import Proof.go_uber_org.zap.SugaredLogger__log
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.os.RemoveAllFileS
+public import Proof.go_uber_org.zap.StackLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
@@ -317,7 +318,7 @@ theorem zap.Logger.wp_Fatal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 
 theorem backend.wp_unsafeBegin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.unsafeBegin.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.unsafeBegin.wp_proof bbolt.DB.wp_Begin zap.wp_Error zap.Logger.wp_Fatal
+  EtcdGrove.backend.backend.unsafeBegin.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage zap.wp_Error zap.Logger.wp_Fatal
 
 theorem backend.wp_begin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.begin.spec (GF := GF) (hG := hG) :=
@@ -349,7 +350,7 @@ theorem readTx.wp_reset :
 
 theorem batchTx.wp_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.batchTx.commit.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.batchTx.commit.wp_proof bbolt.Tx.wp_Commit bbolt.Tx.wp_Stats _root_.Perennial.time.Duration.wp_Seconds zap.wp_Error zap.Logger.wp_Fatal backend.wp_begin
+  EtcdGrove.backend.batchTx.commit.wp_proof _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt.Tx.wp_Stats _root_.Perennial.time.Duration.wp_Seconds zap.wp_Error zap.Logger.wp_Fatal backend.wp_begin
 
 theorem batchTxBuffered.wp_unsafeCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) :=
@@ -681,7 +682,7 @@ theorem batchTxBuffered.wp_UnsafeCreateBucket [ExtSemantics clockExt] [ClockSemO
 
 theorem zap.wp_Stack :
     EtcdGrove.zap.Stack.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Stack.wp_proof
+  EtcdGrove.zap.Stack.wp_proof _root_.Perennial.EtcdGrove.zap.stacktrace.wp_Take_linked
 
 theorem batchTx.wp_UnsafeDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG) :=
@@ -709,7 +710,7 @@ theorem batchTxBuffered.wp_UnsafeForEach :
 
 theorem batchTx.wp_unsafePut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.unsafePut.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.batchTx.unsafePut.wp_proof bbolt.Tx.wp_Bucket zap.wp_Stringer zap.wp_Stack zap.Logger.wp_Fatal bbolt.Bucket.wp_Put zap.wp_Error
+  EtcdGrove.backend.batchTx.unsafePut.wp_proof bbolt.Tx.wp_Bucket zap.wp_Stringer zap.wp_Stack zap.Logger.wp_Fatal _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage zap.wp_Error
 
 theorem batchTx.wp_UnsafePut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG) :=
@@ -868,7 +869,7 @@ theorem backend.wp_Defrag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 theorem backend.wp_Snapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.Snapshot.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.Snapshot.wp_proof batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin zap.wp_Error zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since zap.wp_Duration zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Warn _root_.Perennial.time.Duration.wp_Seconds
+  EtcdGrove.backend.backend.Snapshot.wp_proof batchTxBuffered.wp_CommitCnt _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage zap.wp_Error zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since zap.wp_Duration zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Warn _root_.Perennial.time.Duration.wp_Seconds
 
 theorem snapshot.wp_Close [HasExt reflectExt] :
     EtcdGrove.backend.snapshot.Close.spec (GF := GF) (hG := hG) :=

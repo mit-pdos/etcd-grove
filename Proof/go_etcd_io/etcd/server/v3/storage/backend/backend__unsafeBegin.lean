@@ -9,6 +9,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Fatal
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.DB__Begin
+public import Proof.go_uber_org.zap.zapcore.ErrEncodable
 
 @[expose] public section
 
@@ -33,12 +34,12 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (S3e) bbolt's canonical spec in the backend's vocabulary, at `theFs` (until then the
 `_kv` spec `DB.Begin_kv`). -/
 private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG)) :
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG)) :
   ∀ (db : Loc) (γv : VDB) (γ : DBNames) (D : backend.Data) (w : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDBN db γv γ D ∗ (if w then wrTok γ else threadTok) }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err); ownDBN db γv γ D ∗ isDB db γ ∗
-      ((⌜err ≠ GoInterface.nil⌝ ∗ (if w then wrTok γ else threadTok)) ∨
+      ((⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err ∗ (if w then wrTok γ else threadTok)) ∨
        (⌜err = GoInterface.nil⌝ ∗ backend.txDB tx γ db ∗
         (if w then ownWTx tx γ D D else txLive tx γ 1 (bbolt.TxView.ro D) ∗ rdRest γ))) }} := by
   intro db γv γ D w
@@ -59,7 +60,7 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
       simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
       iapply wp_fupd
       wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
-      icases Hr with (⟨%He, #Htd, %D', Htx, %ν, ⟨Hs, %HD⟩, -⟩ | ⟨%He, -, Htok, Hau⟩)
+      icases Hr with (⟨%He, #Htd, %D', Htx, %ν, ⟨Hs, %HD⟩, -⟩ | ⟨%He, #Hee, Htok, Hau⟩)
       · subst HD
         imodintro
         ihave Hown := Hrest $$ %_ Hs
@@ -71,7 +72,8 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
         imodintro
         ihave Hown := Hrest $$ %_ Hs
         iapply HΦ; iframe Hown Hdb
-        ileft; iframe Htok; ipureintro; exact He.1
+        ileft; iframe Htok; isplitr; (ipureintro; exact He.1)
+        iapply zapcore.errEncodable_of_storage $$ Hee
     · simp only [backend.wrTok, backend.wTxWr, onFs_some hfs]
       iintro %Φ ⟨-, Hown, Hwr⟩ HΦ
       icases ownDBN_acc db γv γ D $$ Hown with ⟨#Hdb, %hl, Hs, Hrest⟩
@@ -79,7 +81,7 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
       simp only [↓reduceIte, Bool.false_eq_true] at h'
       rw [← bbolt.boltWr_eq_M] at h'
       wp_apply h' $$ [$Hdb $Hwr] as %tx %err Hr
-      icases Hr with (⟨%He, #Htd, %D', Htx, #Hw, -⟩ | ⟨%He, -, Hwr, -, -⟩)
+      icases Hr with (⟨%He, #Htd, %D', Htx, #Hw, -⟩ | ⟨%He, #Hee, Hwr, -, -⟩)
       · icases persistent_entails_right (bbolt.boltTx_base tx γ 1 (1 : Qp).half (TxView.wr D') D) $$ [Htx Hs]
           with ⟨%Hb, Htx, Hs⟩
         · iframe Htx Hs
@@ -94,11 +96,12 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
         iframe Htx Hw
       · ihave Hown := Hrest $$ %_ Hs
         iapply HΦ; iframe Hown Hdb
-        ileft; iframe Hwr; ipureintro; exact He.1
+        ileft; iframe Hwr; isplitr; (ipureintro; exact He.1)
+        iapply zapcore.errEncodable_of_storage $$ Hee
 
 theorem backend.backend.unsafeBegin.wp_proof
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
     backend.backend.unsafeBegin.spec (GF := GF) (hG := hG) := by
@@ -109,16 +112,18 @@ theorem backend.backend.unsafeBegin.wp_proof
   icases Hb with ⟨%lg, #Hlg, #Hlgn, #-⟩
   wp_auto
   wp_apply (hBegin db γv γd D w) $$ [$Hown $Hwr] as %tx %err ⟨Hown, #Hisdb, Hr⟩
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, #Htxdb, Htx⟩)
+  icases Hr with (⟨%Herr, #Hee, -⟩ | ⟨%Herr, #Htxdb, Htx⟩)
   · rcases err with ei | _
     · wp_auto
-      wp_apply hError as %f -
+      wp_apply hError as %f %hf
       wp_apply wp_slice_literal
       try (isplitr; (ipureintro; rfl))
-      try iintro %_ ⟨_, -⟩
+      try iintro %_ ⟨Hfs, -⟩
       try wp_auto
-      wp_apply hFatal lg $$ [] as %v Hf
-      · iexact Hlgn
+      wp_apply hFatal lg $$ [Hfs] as %v Hf
+      · iframe Hlgn
+        subst hf
+        zap_fields_ok Hfs
       iexfalso
       iexact Hf
     · exact absurd rfl Herr

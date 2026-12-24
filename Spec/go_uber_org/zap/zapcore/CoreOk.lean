@@ -97,6 +97,23 @@ theorem zapcore.fieldOk_error (R : IProp GF) (key : GoString) (err : GoInterface
     · ipureintro; rfl
     · unfold zapcore.errorField; iexact H
 
+/-- A `Stringer` field whose `String()` returns. -/
+theorem zapcore.fieldOk_stringer (f : zap.zapcore.Field) (ii : GoInterfaceOk) (ht : f.Type' = W8 25)
+    (hi : f.Interface' = GoInterface.ok ii) (hm : methodSet ii.ty !! go!"String" = some fmt.noArgStringSig) :
+    □ ({{ True }} (App (Val #(methods ii.ty go!"String" ii.v)) (Val #())) {{ (s : GoString), RET #s; True }}) ⊢
+      zapcore.fieldOk (GF := GF) iprop(True) f := by
+  unfold zapcore.fieldOk
+  iintro #H
+  iright; iright; ileft
+  isplitr
+  · ipureintro; exact ht
+  iexists ii
+  isplitr
+  · ipureintro; exact ⟨hi, hm⟩
+  iintro !> %Φ - HΦ
+  wp_apply H as %s -
+  iapply HΦ; itrivial
+
 /-- A call without fields. -/
 theorem zapcore.fieldsOk_nil : ⊢ zapcore.fieldsOk (GF := GF) iprop(True) (DFrac.own 1) slice.nil [] := by
   unfold zapcore.fieldsOk

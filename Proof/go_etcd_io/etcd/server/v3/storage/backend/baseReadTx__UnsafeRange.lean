@@ -68,7 +68,7 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
     %Hwf⟩
   ihave %Hel := ownSlice_len _ _ _ $$ He
   unfold isBucket
-  icases Hbk with ⟨%bo, %hbo, #Hid, #Hname, #Hsafe'⟩
+  icases Hbk with ⟨%bo, %hbo, #Hid, #Hname, #Hsafe', #Hrest'⟩
   subst hbo
   wp_auto
   -- the limit: `rangeLimit`

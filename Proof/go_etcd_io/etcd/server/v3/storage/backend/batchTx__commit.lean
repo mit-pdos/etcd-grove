@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitK
 public import Spec.go_etcd_io.bbolt.Tx__Commit
 public import Spec.go_etcd_io.bbolt.Tx__Stats
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
+public import Proof.go_uber_org.zap.zapcore.ErrEncodable
 
 @[expose] public section
 
@@ -40,7 +41,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt Fs in
 /-- `Tx.Commit.spec` at `R :=` the update, with the identity wand (ledger 2026-12-06, the resource-to-update form):
 the update in the pre, and back on the uncommitted error arm. -/
 private theorem bbolt.Tx.Commit.spec_upd (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG)) :
+, bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG)) :
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (tx : Loc) (γ : bbolt.BoltName) (T : bbolt.TxView)
     (Q : Nat → IProp GF),
   {{ bbolt.boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗
@@ -49,7 +50,7 @@ private theorem bbolt.Tx.Commit.spec_upd (h : ∀ [ExtSemantics Fs.fsExt] [Fs.Fs
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; bbolt.txDone tx ∗ (∃ q, bbolt.txWr tx γ q ∗ bbolt.boltWr γ q false) ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ bbolt.boltSynced γ ν) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗
+       (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗
          ((∃ ν, Q ν) ∨ bbolt.ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : bbolt.Data) (ν : Nat), bbolt.boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
                 <{ ⌜D' = T.base⌝ ∗ bbolt.boltSynced γ ν ∗ bbolt.boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q))) }} := by
   intro _ _ _ nc tx γ T Q
@@ -78,7 +79,7 @@ stopping commit (paid with the rest of the open flag, `stopPay`) stops the backe
 invariant's half out (`dbHalf`, for `Close`), leaving `bStopped` in its place. (#92 landing 1) At the batch
 lock's generation, whose names `nm` the write transaction is at. -/
 private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG)) :
+, bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG)) :
   ∀ (db tx : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (stop : Bool) (nm : DBNames)
     (D S : backend.Data) (n : Nat) (F : IProp GF),
   armStep γ P W Pk γ.db.ns F S n →
@@ -95,7 +96,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         (if stop then iprop(bStopped γ ∗ dbHalf γ.db S)
          else iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗
            cntLb γ (n + 1)))) ∨
-        ⌜err ≠ GoInterface.nil⌝) }} := by
+        ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err) }} := by
   intro db tx γ P W Pk path stop nm D S n F hA hns o' X' hb hs
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
@@ -186,13 +187,14 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
       iapply HΦ; iframe Hdn
-      icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb', Hdp⟩, -⟩ | ⟨%He, -⟩)
+      icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb', Hdp⟩, -⟩ | ⟨%He, #Hee, -⟩)
       · ileft; isplitr; · ipureintro; exact He
         iframe Hopn Hi Hlb' Hdp
         isplitl [Hback Hgc Hs]
         · iapply Hback $$ Hgc Hs
         iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
-      · iright; ipureintro; exact He
+      · iright; isplitr; (ipureintro; exact He)
+        first | iexact Hee | iapply zapcore.errEncodable_of_storage $$ Hee
     · -- the stop's commit: the backend stopped there, the invariant's half taken out
       simp only [↓reduceIte]
       ihave Hau : AU <{ ∃∃ (D' : backend.Data), bbolt.boltState gd.names 1 D' }> @ ⊤ \ ↑gd.names.ns, ∅
@@ -266,7 +268,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
       wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
       all_goals try (ipureintro; first | trivial | rfl)
       iapply HΦ; iframe Hdn
-      icases Hr with (⟨%He, %νc, ⟨Hgc, Hw, #Hbs, Hhb, Hdp⟩, -⟩ | ⟨%He, -⟩)
+      icases Hr with (⟨%He, %νc, ⟨Hgc, Hw, #Hbs, Hhb, Hdp⟩, -⟩ | ⟨%He, #Hee, -⟩)
       · ileft; isplitr; · ipureintro; exact He
         icases (backend.boltState_halves gd.names S).1 $$ Hw with ⟨Hs, Hh⟩
         iframe Hbs Hdp
@@ -275,7 +277,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.
         isplitl [Hw1 Hwq]
         · iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
         iapply Hhb $$ Hh
-      · iright; ipureintro; exact He
+      · iright; isplitr; (ipureintro; exact He)
+        first | iexact Hee | iapply zapcore.errEncodable_of_storage $$ Hee
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (S3e) bbolt's canonical spec in the backend's vocabulary, at `theFs` (until then the
@@ -362,7 +365,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 the commit point is `CommitK.lean`'s (`cmtK_commitAU`, `cmtK_stopAU`: bbolt's versioned update through the record),
 and a stopping commit hands nothing out (the record stays in the invariant). -/
 private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG)) (md : BMode hlc GF) :
+, bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG)) (md : BMode hlc GF) :
   ∀ (db tx : Loc) (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (path : GoString) (stop : Bool)
     (nm : DBNames) (D S : backend.Data) (n : Nat) (F : IProp GF),
   armStep γ P W Pk γ.db.ns F S n →
@@ -383,7 +386,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         (if stop then iprop(bStopped γ ∗ stopOutM γ md.tagOf S ∗ F)
          else iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗
            cntLb γ (n + 1)))) ∨
-        ⌜err ≠ GoInterface.nil⌝) }} := by
+        ⌜err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err) }} := by
   cases md with
   | plain =>
     simp only [cmtInvMH, stopOutM, BMode.tagOf, cmtCertR, Option.isNone_none, ↓reduceIte]
@@ -399,7 +402,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       iintro %err ⟨Hdn, Hr⟩
       iapply HΦ
       iframe Hdn
-      icases Hr with (⟨%He, Hown, Hwr, Hdp, Hx⟩ | %He)
+      icases Hr with (⟨%He, Hown, Hwr, Hdp, Hx⟩ | ⟨%He, #Hee⟩)
       · ileft
         iframe Hown Hwr Hx
         isplitr
@@ -407,7 +410,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         iexists (some X')
         iframe Hdp
         ipureintro; intro X hX; cases hX; rfl
-      · iright; ipureintro; exact He
+      · iright; isplitr; (ipureintro; exact He)
+        first | iexact Hee | iapply zapcore.errEncodable_of_storage $$ Hee
     · simp only [↓reduceIte]
       icases Hsp with ⟨Hsp, HF⟩
       have h0 := bbolt.kvGlue_Tx__Commit_kv h db tx γ P W Pk path true nm D S n F hA hns o' X' hb hs
@@ -419,7 +423,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       iapply HΦ
       iframe Hdn
       try simp only [↓reduceIte]
-      icases Hr with (⟨%He, Hown, Hwr, Hdp, Hbs, Hh⟩ | %He)
+      icases Hr with (⟨%He, Hown, Hwr, Hdp, Hbs, Hh⟩ | ⟨%He, #Hee⟩)
       · ileft
         iframe Hown Hwr Hbs Hh HF
         isplitr
@@ -427,7 +431,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         iexists (some X')
         iframe Hdp
         ipureintro; intro X hX; cases hX; rfl
-      · iright; ipureintro; exact He
+      · iright; isplitr; (ipureintro; exact He)
+        first | iexact Hee | iapply zapcore.errEncodable_of_storage $$ Hee
   | crash i0 KB IC Out gic gout γt gq hh hKBt =>
     simp only [cmtInvMH, stopOutM, BMode.tagOf, cmtCertR, Option.isNone_some, Bool.false_eq_true, ↓reduceIte]
     subst hh
@@ -459,7 +464,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb', Hdp⟩, -⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, Hopn, Hi, #Hlb', Hdp⟩, -⟩ | ⟨%He, #Hee, -⟩)
         · ileft; isplitr; · ipureintro; exact He
           isplitl [Hdp]
           · iexists (some X'); iframe Hdp; ipureintro; intro X hX; cases hX; rfl
@@ -467,7 +472,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
           isplitl [Hback Hgc Hs]
           · iapply Hback $$ Hgc Hs
           iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
-        · iright; ipureintro; exact He
+        · iright; isplitr; (ipureintro; exact He)
+          first | iexact Hee | iapply zapcore.errEncodable_of_storage $$ Hee
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
         icases Hsp with ⟨Hsp, HF⟩
@@ -480,7 +486,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hwq, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, #Hbs, Hct, HF, Hdp⟩, -⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, %νc, ⟨Hgc, Hs, #Hbs, Hct, HF, Hdp⟩, -⟩ | ⟨%He, #Hee, -⟩)
         · ileft; isplitr; · ipureintro; exact He
           isplitl [Hdp]
           · iexists (some X'); iframe Hdp; ipureintro; intro X hX; cases hX; rfl
@@ -488,7 +494,8 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
           isplitl [Hback Hgc Hs]
           · iapply Hback $$ Hgc Hs
           iapply (backend.boltWr_back tx gd.names) $$ Hw1 Hwq
-        · iright; ipureintro; exact He
+        · iright; isplitr; (ipureintro; exact He)
+          first | iexact Hee | iapply zapcore.errEncodable_of_storage $$ Hee
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (G1) **`cmt_arm_noop` in the backend's mode `md`**. -/
@@ -600,7 +607,7 @@ private abbrev commitSpecG0 : Prop :=
 
 private theorem commit_wp_proofG0
     (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
+, bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
     (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Stats.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
@@ -676,7 +683,7 @@ private theorem commit_wp_proofG0
     wp_apply hSeconds as %f4 -
     wp_apply Hs4
     wp_apply (wp_commitsAdd b (W64 1)) $$ [$Hmi] as %nc -
-    icases Hr with (⟨%Herr, ⟨%o'', %hb'', Hdp⟩, Hown, Hwr, Hx⟩ | %Herr)
+    icases Hr with (⟨%Herr, ⟨%o'', %hb'', Hdp⟩, Hown, Hwr, Hx⟩ | ⟨%Herr, #Hee⟩)
     · subst Herr
       ihave Hdpd := Hdback $$ %o'' %hb'' Hdp
       wp_auto
@@ -696,13 +703,15 @@ private theorem commit_wp_proofG0
       iframe Htag Hso
     · rcases err with ei | _
       · wp_auto
-        wp_apply hError as %f -
+        wp_apply hError as %f %hf
         wp_apply wp_slice_literal
         try (isplitr; (ipureintro; rfl))
-        try iintro %_ ⟨_, -⟩
+        try iintro %_ ⟨Hfs, -⟩
         try wp_auto
-        wp_apply hFatal lg $$ [] as %v Hf
-        · iexact Hlgn
+        wp_apply hFatal lg $$ [Hfs] as %v Hf
+        · iframe Hlgn
+          subst hf
+          zap_fields_ok Hfs
         iexfalso
         iexact Hf
       · exact absurd rfl Herr
@@ -723,7 +732,7 @@ private theorem commit_wp_proofG0
     wp_apply hSeconds as %f4 -
     wp_apply Hs4
     wp_apply (wp_commitsAdd b (W64 1)) $$ [$Hmi] as %nc -
-    icases Hr with (⟨%Herr, ⟨%o'', %hb'', Hdp⟩, Hown, Hwr, Hx⟩ | %Herr)
+    icases Hr with (⟨%Herr, ⟨%o'', %hb'', Hdp⟩, Hown, Hwr, Hx⟩ | ⟨%Herr, #Hee⟩)
     · subst Herr
       ihave Hdpd := Hdback $$ %o'' %hb'' Hdp
       wp_auto
@@ -766,13 +775,15 @@ private theorem commit_wp_proofG0
         iframe Htag Hso
     · rcases err with ei | _
       · wp_auto
-        wp_apply hError as %f -
+        wp_apply hError as %f %hf
         wp_apply wp_slice_literal
         try (isplitr; (ipureintro; rfl))
-        try iintro %_ ⟨_, -⟩
+        try iintro %_ ⟨Hfs, -⟩
         try wp_auto
-        wp_apply hFatal lg $$ [] as %v Hf
-        · iexact Hlgn
+        wp_apply hFatal lg $$ [Hfs] as %v Hf
+        · iframe Hlgn
+          subst hf
+          zap_fields_ok Hfs
         iexfalso
         iexact Hf
       · exact absurd rfl Herr
@@ -782,7 +793,7 @@ committed whatever is pending, at an ordinary commit point (the registrations ar
 begun. -/
 private theorem commit_wp_keepOpenG
     (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
+, bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
     (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Stats.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
@@ -846,7 +857,7 @@ private theorem commit_wp_keepOpenG
     wp_apply hSeconds as %f4 -
     wp_apply Hs4
     wp_apply (wp_commitsAdd b (W64 1)) $$ [$Hmi] as %nc -
-    icases Hr with (⟨%Herr, ⟨%o'', %hb'', Hdp⟩, Hown, Hwr, Hx⟩ | %Herr)
+    icases Hr with (⟨%Herr, ⟨%o'', %hb'', Hdp⟩, Hown, Hwr, Hx⟩ | ⟨%Herr, #Hee⟩)
     · subst Herr
       ihave Hdpd := Hdback $$ %o'' %hb'' Hdp
       wp_auto
@@ -857,20 +868,22 @@ private theorem commit_wp_keepOpenG
       iframe Htxf
     · rcases err with ei | _
       · wp_auto
-        wp_apply hError as %f -
+        wp_apply hError as %f %hf
         wp_apply wp_slice_literal
         try (isplitr; (ipureintro; rfl))
-        try iintro %_ ⟨_, -⟩
+        try iintro %_ ⟨Hfs, -⟩
         try wp_auto
-        wp_apply hFatal lg $$ [] as %v Hf
-        · iexact Hlgn
+        wp_apply hFatal lg $$ [Hfs] as %v Hf
+        · iframe Hlgn
+          subst hf
+          zap_fields_ok Hfs
         iexfalso
         iexact Hf
       · exact absurd rfl Herr
 
 theorem backend.batchTx.commit.wp_proofG
     (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
+, bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
     (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Stats.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
@@ -904,7 +917,7 @@ theorem backend.batchTx.commit.wp_proofG
 
 theorem backend.batchTx.commit.wp_proof
     (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
+, bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
     (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Stats.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))

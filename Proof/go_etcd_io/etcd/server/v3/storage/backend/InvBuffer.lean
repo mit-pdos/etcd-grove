@@ -145,7 +145,10 @@ def isBucket (b : GoInterface) (bi : BucketInfo) : IProp GF :=
     □ ({{ True }} (App (Val #(methods bo.ty go!"Name" bo.v)) (Val #()))
       {{ (s : GoSlice), RET #s; s ↦*□ bi.name }}) ∗
     □ ({{ True }} (App (Val #(methods bo.ty go!"IsSafeRangeBucket" bo.v)) (Val #()))
-      {{ RET #bi.safe; True }}))
+      {{ RET #bi.safe; True }}) ∗
+    ⌜methodSet bo.ty !! go!"String" = some fmt.noArgStringSig⌝ ∗
+    □ ({{ True }} (App (Val #(methods bo.ty go!"String" bo.v)) (Val #()))
+      {{ (s : GoString), RET #s; True }}))
 
 instance isBucket_persistent (b : GoInterface) (bi : BucketInfo) :
     Persistent (isBucket (GF := GF) b bi) := by

@@ -12,6 +12,7 @@ public import Spec.go_uber_org.zap.Logger__Fatal
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.Tx__Bucket
 public import Spec.go_etcd_io.bbolt.Bucket__Put
+public import Proof.go_uber_org.zap.zapcore.ErrEncodable
 
 @[expose] public section
 
@@ -66,7 +67,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- (S3e) bbolt's canonical spec in the backend's vocabulary, at `theFs` (until then the
 `_kv` spec `Bucket.Put_kv`). -/
 private theorem bbolt.kvGlue_Bucket__Put_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Bucket.Put.spec (GF := GF) (hG := hG)) :
+, bbolt.Bucket.Put_storage.spec (GF := GF) (hG := hG)) :
   ∀ (tx : Loc) (γ : DBNames) (D S : backend.Data) (G : GoString → Nat) (b : Loc) (n : GoString) (g : Nat)
     (m : backend.BktData) (key value : GoSlice) (kb vb : GoString) (dk : DFrac),
   G n = g → S.lookup n = some m → 0 < kb.length → kb.length ≤ backend.maxKeySize →
@@ -75,7 +76,7 @@ private theorem bbolt.kvGlue_Bucket__Put_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   {{ (err : GoInterface), RET #err; key ↦*{dk} kb ∗
       ((⌜kb.length + vb.length ≤ bbolt.bboltEntryMax ∧ err = GoInterface.nil⌝ ∗
           ownWTxG tx γ D (S.insert n (m.insert kb vb)) G) ∨
-       (⌜bbolt.bboltEntryMax < kb.length + vb.length ∧ err ≠ GoInterface.nil⌝ ∗ ownWTxG tx γ D S G)) }} := by
+       (⌜bbolt.bboltEntryMax < kb.length + vb.length ∧ err ≠ GoInterface.nil⌝ ∗ zapcore.errEncodable err ∗ ownWTxG tx γ D S G)) }} := by
   intro tx γ D S G b n g m key value kb vb dk hg hm hk0 hk1
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.ownWTxG, backend.txLive, backend.wBkt, onFs_none hfs]
@@ -90,8 +91,9 @@ private theorem bbolt.kvGlue_Bucket__Put_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs
     · ipureintro; exact ⟨trivial, hm⟩
     by_cases hbig : bbolt.bboltEntryMax < kb.length + vb.length
     · rw [if_pos (Or.inr (Or.inr hbig))]
-      icases Hres with ⟨%He, -, Hl⟩
-      iapply HΦ; iframe Hk; iright; iframe Hl; ipureintro; exact ⟨hbig, He⟩
+      icases Hres with ⟨%He, #Hee, -, Hl⟩
+      iapply HΦ; iframe Hk; iright; iframe Hl; isplitr; (ipureintro; exact ⟨hbig, He⟩)
+      iapply zapcore.errEncodable_of_storage $$ Hee
     have hne : ¬ (kb.length = 0 ∨ bbolt.maxKeySize < kb.length ∨ bbolt.bboltEntryMax < kb.length + vb.length) := by
       unfold backend.maxKeySize at hk1; unfold bbolt.maxKeySize; omega
     rw [if_neg hne]
@@ -105,7 +107,7 @@ theorem backend.batchTx.unsafePut.wp_proof
     (hStack : zap.Stack.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hPut : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Bucket.Put.spec (GF := GF) (hG := hG))
+, bbolt.Bucket.Put_storage.spec (GF := GF) (hG := hG))
     (_hError : zap.Error.spec (GF := GF) (hG := hG)) :
     backend.batchTx.unsafePut.spec (GF := GF) (hG := hG) := by
   replace hBucket := bbolt.kvGlue_Tx__Bucket_kvw hBucket
@@ -118,7 +120,7 @@ theorem backend.batchTx.unsafePut.wp_proof
   unfold btW
   icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   unfold isBucket
-  icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
+  icases Hbk with ⟨%bo, %Hbo, #-, #HName, -, %HStr, #HString⟩
   subst Hbo
   wp_auto
   wp_apply HName as %ns #Hns
@@ -127,14 +129,16 @@ theorem backend.batchTx.unsafePut.wp_proof
   · obtain ⟨Hn, Hnil⟩ := Hn
     subst Hnil
     wp_auto
-    wp_apply hStringer as %f1 -
-    wp_apply hStack as %f2 -
-    wp_apply wp_slice_literal
+    wp_apply hStringer as %f1 %hf1
+    wp_apply hStack as %f2 %hf2
+    wp_apply wp_slice_literal (V := _root_.Perennial.go_uber_org.zap.zapcore.Field) [f1, f2]
     try (isplitr; (ipureintro; rfl))
-    try iintro %_ ⟨_, -⟩
+    try iintro %_ ⟨Hfs, -⟩
     try wp_auto
-    wp_apply hFatal lg $$ [] as %v Hf
-    · iexact Hlgn
+    ihave #Hf1 := zapcore.fieldOk_stringer f1 bo hf1.1 hf1.2 HStr $$ HString
+    wp_apply hFatal lg $$ [Hfs] as %v Hf
+    · iframe Hlgn
+      zap_fields_ok Hfs
     iexfalso
     iexact Hf
   obtain ⟨Hn, Hnn⟩ := Hn
@@ -148,7 +152,7 @@ theorem backend.batchTx.unsafePut.wp_proof
     wp_join_done
   wp_apply (hPut st.tx st.nm st.C st.S G bkt bi.name (G bi.name) m key value kb vb dk rfl Hm Hk0 Hk1)
     $$ [$Hwtx $Hwb $Hkey $Hval] as %err ⟨Hkey, Hres⟩
-  icases Hres with (⟨%Hok, Hwtx⟩ | ⟨%Hbig, -⟩)
+  icases Hres with (⟨%Hok, Hwtx⟩ | ⟨%Hbig, #Hee, -⟩)
   rotate_left
   · -- an entry above bbolt's bound: `Put` refuses it and the backend exits (`lg.Fatal`)
     obtain ⟨-, Hne⟩ := Hbig
@@ -157,14 +161,17 @@ theorem backend.batchTx.unsafePut.wp_proof
       | nil => exact absurd rfl Hne
       | ok eo => exact ⟨eo, rfl⟩
     wp_auto
-    wp_apply hStringer as %f1 -
-    wp_apply _hError as %f2 -
-    wp_apply wp_slice_literal
+    wp_apply hStringer as %f1 %hf1
+    wp_apply _hError as %f2 %hf2
+    wp_apply wp_slice_literal (V := _root_.Perennial.go_uber_org.zap.zapcore.Field) [f1, f2]
     try (isplitr; (ipureintro; rfl))
-    try iintro %_ ⟨_, -⟩
+    try iintro %_ ⟨Hfs, -⟩
     try wp_auto
-    wp_apply hFatal lg $$ [] as %v Hf
-    · iexact Hlgn
+    ihave #Hf1 := zapcore.fieldOk_stringer f1 bo hf1.1 hf1.2 HStr $$ HString
+    wp_apply hFatal lg $$ [Hfs] as %v Hf
+    · iframe Hlgn
+      subst hf2
+      zap_fields_ok Hfs
     iexfalso
     iexact Hf
   obtain ⟨Hfit, rfl⟩ := Hok

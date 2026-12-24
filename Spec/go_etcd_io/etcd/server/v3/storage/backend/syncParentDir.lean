@@ -40,7 +40,7 @@ abbrev backend.syncParentDir.spec : Prop :=
       osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osPathS (GF := GF) R d dq j ∗
       osCallPerm (GF := GF) (callKey R d) qc ∗ osLogLb (GF := GF) n }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.syncParentDir)) (Val #(child d b)))
-  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+  {{ (err : GoInterface), RET #err; (fmtErrorOkOrNil err ∗ osErrKnown err) ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       (⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
 
 end spec

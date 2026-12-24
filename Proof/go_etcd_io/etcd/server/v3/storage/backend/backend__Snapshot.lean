@@ -33,6 +33,7 @@ public import Perennial.Spec.time.Ticker__Stop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BeginGlue
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 import Perennial.Golang.Theory.FloatRound
+public import Proof.go_uber_org.zap.zapcore.ErrEncodable
 
 @[expose] public section
 
@@ -81,7 +82,7 @@ theorem backend.backend.Snapshot.wp_proofObserved [ExtSemantics clockExt] [Clock
     (F G Ret : IProp GF) (hjoin : levelTok 1 ∗ F ⊢ G ∗ Ret)
     (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hSize : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -162,18 +163,20 @@ theorem backend.backend.Snapshot.wp_proofObserved [ExtSemantics clockExt] [Clock
   -- (4) `b.db.Begin(false)`, its update fired from the commit invariant
   wp_apply (hBegin dbr γ P W Pk Pkh' Pr path qo _ i n R Q hns hl0.2) $$
     [$Hgq $Htok $Hcmt $Hopen $Hrg $Hlb' $Hlc1 $Hlc2 $Hread] as %tx %err Hr
-  icases Hr with (⟨%Herr, %nm, %D, %hnm, Htx, Hrr, #Htxdb, #Hisdb, Hgq, Hopen, HR, #Hfk, %HQ, %HA⟩ | %Herr)
+  icases Hr with (⟨%Herr, %nm, %D, %hnm, Htx, Hrr, #Htxdb, #Hisdb, Hgq, Hopen, HR, #Hfk, %HQ, %HA⟩ | ⟨%Herr, #Hee⟩)
   rotate_left
   · -- an error: `lg.Fatal`
     rcases err with ei | _
     · wp_auto
-      wp_apply hError as %f -
+      wp_apply hError as %f %hf
       wp_apply wp_slice_literal
       try (isplitr; (ipureintro; rfl))
-      try iintro %_ ⟨_, -⟩
+      try iintro %_ ⟨Hfs, -⟩
       try wp_auto
-      wp_apply hFatal lg $$ [] as %v Hf
-      · iexact Hlgn
+      wp_apply hFatal lg $$ [Hfs] as %v Hf
+      · iframe Hlgn
+        subst hf
+        zap_fields_ok Hfs
       iexfalso
       iexact Hf
     · exact absurd rfl Herr
@@ -317,7 +320,7 @@ theorem backend.backend.Snapshot.wp_proofObserved [ExtSemantics clockExt] [Clock
 theorem backend.backend.Snapshot.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+, bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hSize : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
