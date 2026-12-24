@@ -5528,7 +5528,7 @@ noncomputable def Getenv.impl [GooseExts] [GoGlobalContext] : val :=
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))
 
 /-- MODEL: Environ (env_unix.go). Go's body, over envs = runtime_envs(), read at package initialization
-    (the environment the process was launched with, entry by entry as the kernel handed it over):
+    (the environment the process starts with, entry by entry):
     copyenv() (once), then under envLock.RLock the non-empty strings of envs, in order, in a fresh slice
     of capacity len(envs). The model is that code, statement for statement, but for three things:
       - envs is a local copy, read here through the primitive envAt, since the package variable's model
