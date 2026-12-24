@@ -135,7 +135,7 @@ attribute [irreducible] Deployment.ty
 @[reducible] noncomputable def Leasing [GooseExts] [GoGlobalContext] : val :=
   #(W64 21)
 
-/-- client/v3/kubernetes: concurrent optimistic puts and deletes, lists, pages and counts (#102 item 15; 18 to 21 are other proposals') -/
+/-- client/v3/kubernetes: concurrent optimistic puts and deletes, lists, pages and counts (#102 item 15) -/
 @[reducible] noncomputable def Kube [GooseExts] [GoGlobalContext] : val :=
   #(W64 22)
 
