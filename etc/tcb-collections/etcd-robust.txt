@@ -6,9 +6,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-robust.txt --check
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/Results\.lean$
 axiom AlarmMember.String.implOk 15783529964891505652
-axiom EtcdServer.leaseTimeToLive.implOk 4823153536436577418
-axiom EtcdServer.monitorClusterVersions.implOk 8945511614922750185
-axiom EtcdServer.monitorStorageVersion.implOk 1201017143884753232
+axiom EtcdServer.leaseTimeToLive.implOk 4747581789479389858
+axiom EtcdServer.monitorClusterVersions.implOk 5116591426273509504
+axiom EtcdServer.monitorStorageVersion.implOk 8009860648965044912
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -100,7 +100,7 @@ axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom membership.RaftCluster.String.implOk 16626511724129195254
 axiom netutil.normalizeHost.implOk 10665481125517251591
 axiom os.Getpagesize.implOk 5636875454447865757
-axiom otelgrpc.NewServerHandler.implOk 2697113469199296152
+axiom otelgrpc.NewServerHandler.implOk 7178515967218889999
 axiom pbAuthDisableRequestT_reg 11668424442619174046
 axiom pbAuthDisableResponseT_reg 12821773742141274376
 axiom pbAuthEnableRequestT_reg 1858371192864631156
@@ -181,7 +181,7 @@ axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 4124667897807829865
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 10983135503051515531
 axiom snap.Snapshotter.SaveDBFrom.implOk 1849912207444266159
-axiom storage.NewBackendQuota.wp_proof 5190585289994767909
+axiom storage.NewBackendQuota.wp_proof 11000365787169227698
 axiom streamKeyFromCtx.implOk 1132776832556162526
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
@@ -192,7 +192,7 @@ axiom txn.WarnOfFailedRequest.implOk 15490797020344157899
 axiom txnRequestStringer.String.implOk 9699837675424183392
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 17847557380271661794
+axiom v3rpc.logUnaryRequestStats.implOk 14651530724300647659
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
