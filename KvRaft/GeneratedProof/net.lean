@@ -5,6 +5,7 @@ public import Perennial.Proof.ProofPrelude
 public import KvRaft.ManualProof.net
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.errors
+public import Perennial.GeneratedProof.internal.bytealg
 public import GeneratedProof.internal.poll
 public import Perennial.GeneratedProof.io
 public import GeneratedProof.os
@@ -1433,12 +1434,50 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.Assumptions]
 
 noncomputable instance AddrError_typed_pointsto :
-    TypedPointsto (GF := GF) net.AddrError :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.AddrError where
+  typedPointstoDef l v dq := iprop(
+    "Err" ∷ typedPointsto (structFieldRef net.AddrError go!"Err" l) v.Err' dq ∗
+    "Addr" ∷ typedPointsto (structFieldRef net.AddrError go!"Addr" l) v.Addr' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance AddrError_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.AddrError net.AddrError.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.AddrError net.AddrError.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance AddrError_access_load_Err (l : Loc) (v : net.AddrError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.AddrError go!"Err" l) v.Err' dq)
+      (typedPointsto (structFieldRef net.AddrError go!"Err" l) v.Err' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AddrError_access_store_Err (l : Loc) (v : net.AddrError) (Err' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.AddrError go!"Err" l) v.Err' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.AddrError go!"Err" l) Err' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Err' := Err' } : net.AddrError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AddrError_access_load_Addr (l : Loc) (v : net.AddrError) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.AddrError go!"Addr" l) v.Addr' dq)
+      (typedPointsto (structFieldRef net.AddrError go!"Addr" l) v.Addr' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AddrError_access_store_Addr (l : Loc) (v : net.AddrError) (Addr' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.AddrError go!"Addr" l) v.Addr' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.AddrError go!"Addr" l) Addr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Addr' := Addr' } : net.AddrError) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end AddrError
