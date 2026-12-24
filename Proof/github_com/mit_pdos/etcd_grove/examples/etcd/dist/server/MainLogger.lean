@@ -117,7 +117,7 @@ theorem MainLogger.wp_proof
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
-  wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, %Hvoff, Hwa, Hshare⟩
+  wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, %Hvoff, #Hcodec, Hwa, Hshare⟩
   -- the configuration: member `i`'s
   iunfold configRepr at Hcfg
   icases Hcfg with ⟨%m', %Hm', #Hcl⟩
