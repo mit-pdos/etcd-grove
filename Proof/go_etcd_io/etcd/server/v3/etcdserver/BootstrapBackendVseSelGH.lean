@@ -17,6 +17,7 @@ and all existing callers completely untouched):
 Proof tier. -/
 module
 
+public import Spec.errors.ErrOf
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.GuardedRecoverSpecs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTorn
@@ -102,6 +103,41 @@ abbrev wal.ValidSnapshotEntries.specVseSelGH (cfg : go_etcd_io.etcd.server.v3.co
           ((⌜snaps = []⌝ ∗ PostEmpty) ∨
            ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗ PostPair s ∗
              (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+
+/-- `wal.ValidSnapshotEntries.specVseErr` under `specVseSelGH`'s name (p2-su-err). -/
+abbrev wal.ValidSnapshotEntries.specVseSelGHErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
+  ∀ (beExist : Bool) (γA : ApplyNames) (γB : BNames) (P : BParams) (bl : Loc) (be : GoInterface),
+  (beExist = false → γA.m0.1 = W64 0) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+      WPre beExist ∗ (if beExist then bootMetaAt γA γB P bl be else iprop(True)) }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+      (Val #cfg.DedicatedWALDir'))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      WPost ∗
+      (Er err ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+          ((⌜snaps = []⌝ ∗ PostEmpty) ∨
+           ∃ s : w64 × w64, ⌜snaps ≠ [] ∧ walNewestPair snaps = some s⌝ ∗ PostPair s ∗
+             (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+
+/-- At `errNe`: from `specVseSelGH` (p2-su-err). -/
+theorem wal.ValidSnapshotEntries.specVseSelGHErr_errNe {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig}
+    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
+    (h : wal.ValidSnapshotEntries.specVseSelGH (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk) :
+    wal.ValidSnapshotEntries.specVseSelGHErr errNe (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk := by
+  intro b γA γB P bl be hb
+  iintro %Φ Hpre HΦ
+  wp_apply (h b γA γB P bl be hb) $$ Hpre as %sl %err ⟨H1, Hr⟩
+  iapply HΦ
+  iframe H1
+  cases err with
+  | ok ei => ileft; ipureintro; intro h; cases h
+  | nil =>
+    icases Hr with (%h | H)
+    · exact absurd rfl h
+    · iright; iframe H; ipureintro; rfl
 
 /-- Guarded + distinct-`Pkh` creator continuation bundling `snapOpenKR_TM`, the guarded `isBackendG`
 meta-snap wand, and caller extra output `Ex γB` (e.g. `restartOpenGateInv`). -/
@@ -281,6 +317,170 @@ abbrev recoverSnapshot.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.Se
                 bFile γB (config.backendPathOf cfg.DataDir') ∗
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
                   (config.backendPathOf cfg.DataDir'))))) }}
+
+/-- `recoverSnapshot.specVseSelTMGH` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`) (p2-su-err). -/
+abbrev recoverSnapshot.specVseSelTMGHErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E_swap : CoPset)
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
+    (bo hk cil : Loc) (beExist : Bool)
+    (CP : w64 → w64 → w64 → IProp GF) (γA : ApplyNames) (s : ApplyState) (rt : w64)
+    (γo : BNames) (Po : BParams)
+    (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (TM1 : w64 → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TM1h : w64 → ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (Pn : BParams) (Rh : IProp GF) (Lk : TLink GF)
+    (c2 : Qp) (s2 : Option Qp)
+    (Tie : w64 → Data → Prop)
+    (Pr0 : GMap GoString BktData → IProp GF)
+    (RecOk : w64 × w64 → Data → ApplyPhys → (BNames → Data → IProp GF) → (BNames → IProp GF) →
+      (BNames → IProp GF) → IProp GF → IProp GF →
+      (Fs.Ino → BModeF HasLC.hasLC GF) →
+      (Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) →
+      (Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) →
+      (Fs.Ino → IProp GF) →
+      (BNames → IProp GF) → (BNames → w64 → IProp GF) →
+      (BNames → GMap GoString BktData → IProp GF) → (BNames → Data → IProp GF) → Prop),
+  cfg.DataDir'.length < 2 ^ 60 →
+  cfg.DedicatedWALDir' ≠ [] →
+  bootWinSt γA s →
+  (beExist = false → γA.m0.1 = W64 0) →
+  fracRest c2 s2 →
+  (∀ j γ π γB P Ir' Q' m, TM1h j γ π γB P Ir' Q' m ⊢ TM1 j π γB P Ir' Q' m) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      WPre beExist ∗
+      isCI cil γA.ci CP ∗ inv applyN (consInv γA TRow.triv Lk) ∗
+      applyThreadQ γA (1 : Qp).half.half s ∗ ciOwner cil (rsbBe bo) ∗
+      ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
+      (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
+      (if beExist then iprop(metaSlot γo Po bo ∗ bootMetaAt γA γo Po bo (rsbBe bo)) else iprop(True)) ∗ Rh ∗
+      (∀ (p : w64 × w64) (md : SnapshotMetadataM),
+        ⌜md.Index' = p.1 ∧ uint.Z γA.m0.1 < uint.Z p.1⌝ -∗
+        Tk p.1 -∗ PostPair p -∗ Rh -∗
+        ghostVar γA.cur (1 : Qp).half.half.half γA.ph -∗
+        dghostVar γA.bt (DFrac.own (1 : Qp).half) false -∗ £ 1 -∗
+        |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (G1 : BNames → Data → IProp GF)
+          (W1 : BNames → IProp GF) (Ex1 : BNames → IProp GF) (γd1 : VDB)
+          (R1 K1 : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF)
+          (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
+          (Qc1 Qo1 Qo1' : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+          (Qr1 : Fs.Ino → IProp GF)
+          (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
+          (Pr1 : BNames → GMap GoString BktData → IProp GF) (Hk1 : BNames → Data → IProp GF),
+          ⌜π1.m0.1 = p.1 ∧ fracRest c1R s1R ∧ storage.snapOpensOk ∧
+            RecOk p D1 π1 G1 W1 Ex1 R1 K1 bm1 Qc1 Qo1' Qr1 Ir1 Qm1 Pr1 Hk1⌝ ∗
+          PostPair p ∗
+          ((if beExist then metaSlot γo Po bo else iprop(True)) -∗
+            recSnapPreMPrSelTMGH G1 cfg bo hk md γo P0 W0 Pk0 X Y t (TM1 p.1) (TM1h p.1) γA π1 Pn D1 W1
+              γd1 R1 CP rt K1 c1R s1R FR c2 s2 bm1 Qc1 Qo1 Qr1 Ir1 Qm1 (Tie md.Index') Pr0 Pr1 Hk1 Ex1) ∗
+          (∀ (is i0 : Fs.Ino) (γB : BNames),
+            openOutMH (config.backendPathOf cfg.DataDir') γB Pn W1
+              (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                (TM1 p.1 (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+              (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                (TM1h p.1 (γA.withPh (futPhys π1 γB)) (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+              cfg.UnsafeNoFsync' Qo1 i0 (bm1 is) Pr1 Hk1 -∗
+            applyThreadQ γA (1 : Qp).half.half.half s -∗
+            |NC={⊤ \ ↑ciN, E_swap}=>
+              applyThread γA s ∗ dghostVar π1.wr (DFrac.own 1) false ∗
+              dghostVar γA.bt (DFrac.own (1 : Qp).half) false ∗
+              ghostVar π1.mt (1 : Qp).half.half π1.m0.1 ∗
+              (ghostVar γA.cur (1 : Qp).half.half (futPhys π1 γB) ={E_swap, ⊤ \ ↑ciN}=∗
+                openOutMH (config.backendPathOf cfg.DataDir') γB Pn W1
+                  (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                    (TM1 p.1 (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+                  (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                    (TM1h p.1 (γA.withPh (futPhys π1 γB)) (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+                  cfg.UnsafeNoFsync' Qo1' i0 (bm1 is) Pr1 Hk1))) ∗
+      □ (∀ (j : w64) (D0 : Data), ⌜uint.Z γA.m0.1 < uint.Z j⌝ -∗
+          bStopView γo P0 W0 Pk0 D0 ∗ applyThreadQ γA (1 : Qp).half.half.half s ={⊤}=∗
+          bStopView γo P0 W0 Pk0 D0 ∗ applyThreadQ γA (1 : Qp).half.half.half s ∗ ⌜Tie j D0⌝) }}
+    (App (App (App (App (App (Val (@! recoverSnapshot)) (Val #cfg)) (Val #(rsbBe bo))) (Val #beExist))
+      (Val #hk)) (Val #(ciIface cil)))
+  {{ (sn : Loc) (be err : GoInterface), RET (PairV (PairV #sn #be) #err);
+      bootTok γA ∗ WPost ∗
+      (((Er err ∗ ⌜sn = null ∧ be = rsbBe bo⌝) ∗
+          applyThreadQ γA (1 : Qp).half.half s ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
+          (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
+       (⌜err = GoInterface.nil ∧ sn = null ∧ be = rsbBe bo⌝ ∗ PostEmpty ∗
+          applyThreadQ γA (1 : Qp).half.half s ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
+          (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
+       (⌜err = GoInterface.nil⌝ ∗
+          ∃ p : w64 × w64, PostPair p ∗
+          (∃ co : Option CSC, ownSnapCC sn (DFrac.own 1) ⟨none, some ⟨co, some p.1, some p.2, []⟩, []⟩) ∗
+          ((⌜uint.Z p.1 ≤ uint.Z γA.m0.1 ∧ be = rsbBe bo⌝ ∗
+              applyThreadQ γA (1 : Qp).half.half { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
+              (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
+           (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
+              ∃ (π1 : ApplyPhys) (D1 : Data) (G1 : BNames → Data → IProp GF)
+                (W1 : BNames → IProp GF) (Ex1 : BNames → IProp GF) (γd1 : VDB)
+                (R1 K1 : IProp GF)
+                (bm1 : Fs.Ino → BModeF HasLC.hasLC GF)
+                (Qc1 Qo1' : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+                (Qr1 : Fs.Ino → IProp GF)
+                (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
+                (Pr1 : BNames → GMap GoString BktData → IProp GF) (Hk1 : BNames → Data → IProp GF),
+                ⌜π1.m0.1 = p.1 ∧ RecOk p D1 π1 G1 W1 Ex1 R1 K1 bm1 Qc1 Qo1' Qr1 Ir1 Qm1 Pr1 Hk1⌝ ∗ Y ∗ K1 ∗
+              (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo t D0) ∗
+              ∃ (is : Fs.Ino) (b : Loc) (γB : BNames) (i0 : Fs.Ino), ⌜be = rsbBe b⌝ ∗
+                applyThreadQ (γA.withPh (futPhys π1 γB)) (1 : Qp).half.half
+                  ⟨if beExist then π1.m0.1 else W64 0, π1.m0.1, W64 0, false⟩ ∗
+                applyRegd (γA.withPh (futPhys π1 γB)) ∗ ciOwner cil (rsbBe b) ∗ ciRaftTerm γA.ci rt ∗
+                recSnapNewMPrInSelGH G1 (γA.withPh (futPhys π1 γB)) γB Pn W1
+                  (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                    (TM1 p.1 (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+                  (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                    (TM1h p.1 (γA.withPh (futPhys π1 γB)) (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+                  b D1 ((bm1 is).at i0).tagOf Pr1 Hk1 ∗
+                Ex1 γB ∗
+                hooksAt b (interface.mkOk (go.GoType.PointerType
+                  go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
+                openOutMH (config.backendPathOf cfg.DataDir') γB Pn W1
+                  (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                    (TM1 p.1 (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+                  (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
+                    (TM1h p.1 (γA.withPh (futPhys π1 γB)) (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+                  cfg.UnsafeNoFsync' Qo1' i0 (bm1 is) Pr1 Hk1 ∗ R1 ∗
+                bFile γB (config.backendPathOf cfg.DataDir') ∗
+                renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
+                  (config.backendPathOf cfg.DataDir'))))) }}
+
+/-- At `errNe`: from `specVseSelTMGH` (p2-su-err). -/
+theorem recoverSnapshot.specVseSelTMGHErr_errNe {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {E_swap : CoPset}
+    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
+    (h : recoverSnapshot.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk) :
+    recoverSnapshot.specVseSelTMGHErr errNe (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk := by
+  intro _ _ _ bo hk cil beExist CP γA s rt γo Po P0 W0 Pk0 X Y t TM1 TM1h Pn Rh Lk c2 s2 Tie Pr0 RecOk h1 h2 h3 h4 h5 h6
+  iintro %Φ Hpre HΦ
+  wp_apply (h bo hk cil beExist CP γA s rt γo Po P0 W0 Pk0 X Y t TM1 TM1h Pn Rh Lk c2 s2 Tie Pr0 RecOk h1 h2 h3 h4 h5 h6) $$ Hpre as %sn %be %err ⟨Htok, HW, Hr⟩
+  iapply HΦ
+  iframe Htok HW
+  icases Hr with (⟨%h, Hr⟩ | Hr)
+  · ileft
+    iframe Hr
+    isplitr
+    · ipureintro; exact h.1
+    · ipureintro; exact h.2
+  · iright
+    iexact Hr
+
+/-- From `errNe`, `specVseSelTMGH` (p2-su-err). -/
+theorem recoverSnapshot.specVseSelTMGH_of_err {cfg : go_etcd_io.etcd.server.v3.config.ServerConfig} {E_swap : CoPset}
+    {WPre : Bool → IProp GF} {WPost PostEmpty : IProp GF} {PostPair : w64 × w64 → IProp GF} {Tk : w64 → IProp GF}
+    (h : recoverSnapshot.specVseSelTMGHErr errNe (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk) :
+    recoverSnapshot.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk := by
+  intro _ _ _ bo hk cil beExist CP γA s rt γo Po P0 W0 Pk0 X Y t TM1 TM1h Pn Rh Lk c2 s2 Tie Pr0 RecOk h1 h2 h3 h4 h5 h6
+  iintro %Φ Hpre HΦ
+  wp_apply (h bo hk cil beExist CP γA s rt γo Po P0 W0 Pk0 X Y t TM1 TM1h Pn Rh Lk c2 s2 Tie Pr0 RecOk h1 h2 h3 h4 h5 h6) $$ Hpre as %sn %be %err ⟨Htok, HW, Hr⟩
+  iapply HΦ
+  iframe Htok HW
+  icases Hr with (⟨⟨%h1, %h2⟩, Hr⟩ | Hr)
+  · ileft
+    iframe Hr
+    ipureintro; exact ⟨h1, h2⟩
+  · iright
+    iexact Hr
 
 /-- At the first open, let the creator use the seeded reader and its
 initial lower bound. The output is available to the caller even if
@@ -560,6 +760,231 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
                     ((bmJ p.1 Dn γA0 πJ is).at i1).tagOf (Ir := Ir) (Q := Q)
                     (Pr := Pr1 γA) (Hk := Hk d.γB)))))) }}
 
+/-- `bootstrapBackend.specVseSelTMGH` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+abbrev bootstrapBackend.specVseSelTMGHErr (Er : GoInterface → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E_swap : CoPset)
+    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
+    (XE : Bool → IProp GF)
+    (rd : Bool := false) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (N : Nat) (cl : Cluster) (lw : GName) (R : IProp GF) (D : backend.Data) (m0 : MetaCI) (Rk : IProp GF)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
+    (G0 : ApplyNames → ApplyPhys → BNames → Data → IProp GF)
+    (GJ : w64 → Data → ApplyNames → ApplyPhys → BNames → Data → IProp GF)
+    (TM0 : ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TM0h : ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TMJ : w64 → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TMJh : w64 → ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (ExOut0 : ApplyNames → ApplyPhys → GName → BNames → IProp GF)
+    (ExOutJ : w64 → Data → ApplyNames → ApplyPhys → GName → BNames → IProp GF)
+    (Pr0 : ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (HkOk0 : (backend.BNames → backend.Data → IProp GF) → Prop)
+    (Fx : IProp GF)
+    (md0 : ApplyNames → ApplyPhys → BModeF HasLC.hasLC GF)
+    (Qu0 Qc0 QcS Qc0Out QcSOut Qs : ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Kp : IProp GF) (xb : Prop)
+    (c2 : Qp) (s2 : Option Qp)
+    (bmJ : w64 → Data → ApplyNames → ApplyPhys → Fs.Ino → BModeF HasLC.hasLC GF)
+    (QuJ QcJ QcJOut : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (QrJ : w64 → Data → Fs.Ino → IProp GF)
+    (Pr1 : ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (HkOk1 : w64 → (backend.BNames → backend.Data → IProp GF) → Prop)
+    (RecPost : w64 → Data → IProp GF)
+    (ExIn0 : ApplyNames → ApplyPhys → GName → BNames → IProp GF)
+    (ExInJ : w64 → Data → ApplyNames → ApplyPhys → GName → BNames → IProp GF),
+  bootstrapBackend.firstOpen (bootP (storage.openLimit cfg)) D m0 G0 TM0 TM0h Ir Q Pr0 md0 ExIn0 ExOut0 →
+  (∀ j Dj is, bootstrapBackend.firstOpen (bootP (storage.openLimit cfg)) Dj (j, metaTermOf Dj)
+    (GJ j Dj) (TMJ j) (TMJh j) Ir Q Pr1 (fun γ π => bmJ j Dj γ π is) (ExInJ j Dj) (ExOutJ j Dj)) →
+  cfg.DataDir'.length < 2 ^ 60 →
+  cfg.DedicatedWALDir' ≠ [] →
+  bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
+  fracRest c2 s2 →
+  (∀ γ π γB P Ir' Q' m, TM0h γ π γB P Ir' Q' m ⊢ TM0 π γB P Ir' Q' m) →
+  (∀ j γ π γB P Ir' Q' m, TMJh j γ π γB P Ir' Q' m ⊢ TMJ j π γB P Ir' Q' m) →
+  (∀ γ0 π0 γB, (⊢ □ (∀ st : BSess, G0 γ0 π0 γB st.S -∗ G0 γ0 π0 γB (st.create mvcc.metaBI).S))) →
+  (∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (Ir' : IProp GF) (Q' : w64 → IProp GF) (mm : MetaCI) (D0 : Data),
+    ciKeys P →
+    (TM0 π γB P Ir' Q' mm ∗ hkOwn γB (hkData P D0) ⊢
+      TM0 π γB P Ir' Q' mm ∗ hkOwn γB (hkData P D0) ∗ ⌜metaIs D0 mm⌝)) →
+  ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+    {{ (b : Bool), RET #b; Fx ∗ ⌜(b = false → D = ∅) ∧ (b = true → xb)⌝ ∗ XE b }}) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
+      ⌜metaIs D m0⌝ ∗
+      WPre ∗ Fx ∗
+      (Fx -∗ £ 1 -∗ ∀ (γ0 : ApplyNames) (π0 : ApplyPhys),
+        inv applyN (consInv γ0 TRow.triv Lk) -∗
+        ghostVar γ0.cur (1 : Qp).half γ0.ph -∗
+        dghostVar π0.wr (DFrac.own 1) false -∗
+        dghostVar γ0.bt (DFrac.own (1 : Qp).half) false -∗
+        ghostVar π0.mt (1 : Qp).half.half π0.m0.1 -∗
+        ∀ (P : BParams) (W Pk : BNames → IProp GF),
+          newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D (Qu0 γ0 π0) (Qc0 γ0 π0)
+            P W Pk (md0 γ0 π0)) ∗
+      bootOpenLawRPTMGH R cl (fun gBoot γA => ciSaved gBoot cl γA) G0 TM0 TM0h
+        (bootP (storage.openLimit cfg)) md0 D Lk Ir Q Pr0 HkOk0 ExIn0 ∗
+      □ (∀ (γ0 : ApplyNames) (π0 : ApplyPhys) (W : IProp GF),
+          ⌜metaIs D π0.m0 ∧ metaRaftTermOf D = π0.rk0 ∧ π0.rs = γ0.ci.rs⌝ -∗
+          batchWrites lw π0.q π0.m0.1 -∗
+          snapCreateLawTM cl TM0 γ0 π0 (bootP (storage.openLimit cfg)) D W Lk Ir Q
+            (fun γB => Pr0 (γ0.withPh (futPhys π0 γB)))) ∗
+      (∀ γ0 π0, bootSyncLaw (md0 γ0 π0) (Qc0 γ0 π0) (QcS γ0 π0)) ∗
+      □ (∀ γ0 π0 y, Qc0Out γ0 π0 y -∗ |NC={⊤}=> Qs γ0 π0 y) ∗
+      □ (∀ γ0 π0 y, QcSOut γ0 π0 y -∗ |NC={⊤}=> Qs γ0 π0 y) ∗
+      □ (∀ (γ0 : ApplyNames) (π0 : ApplyPhys) (γB : BNames) (io : Fs.Ino) (gx : GName)
+          (Hk0 : BNames → Data → IProp GF) (b : Bool),
+        inv applyN (consInv γ0 TRow.triv Lk) -∗
+        openOutMH (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
+          (fun _ => mvcc.api.mvccW gx)
+          (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+            (TM0 (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+          (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+            (TM0h (γ0.withPh (futPhys π0 γB)) (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+          cfg.UnsafeNoFsync' (if b then Qc0 γ0 π0 else QcS γ0 π0) io (md0 γ0 π0)
+          (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0 -∗
+        ghostVar γ0.st (1 : Qp).half (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState) -∗
+        |NC={⊤ \ ↑ciN, E_swap}=>
+          applyThread γ0 ⟨W64 0, W64 0, W64 0, false⟩ ∗ dghostVar π0.wr (DFrac.own 1) false ∗
+          dghostVar γ0.bt (DFrac.own (1 : Qp).half) false ∗
+          ghostVar π0.mt (1 : Qp).half.half π0.m0.1 ∗
+          (ghostVar γ0.cur (1 : Qp).half.half (futPhys π0 γB) ={E_swap, ⊤ \ ↑ciN}=∗
+            openOutMH (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
+              (fun _ => mvcc.api.mvccW gx)
+              (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+                (TM0 (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+              (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+                (TM0h (γ0.withPh (futPhys π0 γB)) (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+              cfg.UnsafeNoFsync' (if b then Qc0Out γ0 π0 else QcSOut γ0 π0) io (md0 γ0 π0)
+              (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0)) ∗
+      Kp ∗
+      (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗ Rk ∗
+      (∀ (p : w64 × w64) (i0 : Fs.Ino) (γo : BNames) (gx0 : GName)
+          (γ0 : ApplyNames) (π0 : ApplyPhys) (Hk0 : BNames → Data → IProp GF),
+        (let γA := γ0.withPh (futPhys π0 γo);
+         let P0 := bootP (storage.openLimit cfg);
+         let W0 : BNames → IProp GF := fun _ => mvcc.api.mvccW gx0;
+         let Pk0 : BNames → IProp GF := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+           (TM0 (futPhys π0 γB) γB P0 (Ir γB) (Q γB));
+         let Pkh0 : BNames → IProp GF := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+           (TM0h (γ0.withPh (futPhys π0 γB)) (futPhys π0 γB) γB P0 (Ir γB) (Q γB));
+        iprop(⌜uint.Z m0.1 < uint.Z p.1 ∧ HkOk0 Hk0 ∧ π0.m0 = m0⌝ -∗
+        inv applyN (consInv γA TRow.triv Lk) -∗
+        Tk p.1 -∗ PostPair p -∗ Rk -∗ Kp -∗
+        ExOut0 γ0 π0 gx0 γo -∗
+        bViewC γo 1 (vData P0 (D, ⟨∅, W64 0⟩)) true -∗
+        fkCl γo P0 D -∗
+        dghostVar (futPhys π0 γo).ck (DFrac.own (1 : Qp).half) (claimOfP P0 D) -∗
+        openOutMH (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 Pkh0 cfg.UnsafeNoFsync' (Qs γ0 π0) i0 (md0 γ0 π0)
+          (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0 -∗ £ 1 -∗
+        |NC={⊤}=> ∃ (Dj : backend.Data) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
+          ⌜fracRest c1R s1R ∧ storage.snapOpensOk⌝ ∗
+          □ (∀ S, G0 γ0 π0 γo S) ∗
+          PostPair p ∗
+          snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1) c1R js FR (RecPost p.1 Dj) ∗
+          ⌜metaIs Dj (p.1, metaTermOf Dj)⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
+          (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB p.1) ∗
+          (∀ (πJ : ApplyPhys),
+            ⌜πJ.m0 = (p.1, metaTermOf Dj) ∧ πJ.rk0 = metaRaftTermOf Dj ∧
+              πJ.bP = P0 ∧ πJ.rs = γA.ci.rs⌝ -∗
+            dghostVar πJ.wr (DFrac.own 1) false -∗
+            dghostVar γA.bt (DFrac.own (1 : Qp).half) false -∗
+            ghostVar πJ.mt (1 : Qp).half.half πJ.m0.1 -∗
+            ghostVar γA.cur (1 : Qp).half.half.half γA.ph -∗
+            |NC={⊤}=>
+              bootOpenLawRFPTMGH R cl (fun gBoot γA => ciSaved gBoot cl γA) (GJ p.1 Dj) (TMJ p.1) (TMJh p.1)
+                P0 (bmJ p.1 Dj) Dj Lk Ir Q Pr1 (HkOk1 p.1) (ExInJ p.1 Dj) ∗
+              (∀ (W : IProp GF),
+                batchWrites lw πJ.q πJ.m0.1 -∗
+                snapCreateLawTM cl (TMJ p.1) γA πJ P0 Dj W Lk Ir Q
+                  (fun γB' => Pr1 (γA.withPh (futPhys πJ γB')))) ∗
+              (∀ (P : BParams) (W Pk : BNames → IProp GF),
+                bkRecPartsQ cfg p.1 Dj γo ((md0 γ0 π0).at i0).tagOf s1R js FR c2 s2
+                  (bmJ p.1 Dj γA πJ) (QuJ p.1 γA πJ) (QcJ p.1 γA πJ) (QrJ p.1 Dj) P W Pk) ∗
+              (∀ (is i1 : Fs.Ino) (γB2 : BNames) (gxJ : GName) (HkJ : BNames → Data → IProp GF),
+                openOutMH (config.backendPathOf cfg.DataDir') γB2 P0
+                  (fun _ => mvcc.api.mvccW gxJ)
+                  (fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
+                    (TMJ p.1 (futPhys πJ γB') γB' P0 (Ir γB') (Q γB')))
+                  (fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
+                    (TMJh p.1 (γA.withPh (futPhys πJ γB')) (futPhys πJ γB') γB' P0 (Ir γB') (Q γB')))
+                  cfg.UnsafeNoFsync' (QcJ p.1 γA πJ) i1 (bmJ p.1 Dj γA πJ is)
+                  (fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))) HkJ -∗
+                applyThreadQ γA (1 : Qp).half.half.half ⟨m0.1, m0.1, W64 0, false⟩ -∗
+                |NC={⊤ \ ↑ciN, E_swap}=>
+                  applyThread γA ⟨m0.1, m0.1, W64 0, false⟩ ∗ dghostVar πJ.wr (DFrac.own 1) false ∗
+                  dghostVar γA.bt (DFrac.own (1 : Qp).half) false ∗
+                  ghostVar πJ.mt (1 : Qp).half.half πJ.m0.1 ∗
+                  (ghostVar γA.cur (1 : Qp).half.half (futPhys πJ γB2) ={E_swap, ⊤ \ ↑ciN}=∗
+                    openOutMH (config.backendPathOf cfg.DataDir') γB2 P0
+                      (fun _ => mvcc.api.mvccW gxJ)
+                      (fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
+                        (TMJ p.1 (futPhys πJ γB') γB' P0 (Ir γB') (Q γB')))
+                      (fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
+                        (TMJh p.1 (γA.withPh (futPhys πJ γB')) (futPhys πJ γB') γB' P0 (Ir γB') (Q γB')))
+                      cfg.UnsafeNoFsync' (QcJOut p.1 γA πJ) i1 (bmJ p.1 Dj γA πJ is)
+                      (fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))) HkJ)))))) ∗
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB m0.1) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      Er err ∨
+      (⌜err = GoInterface.nil⌝ ∗ WPost ∗
+        ((PostEmpty ∗ Rk ∗ Kp ∗
+          ∃ (gBoot : GName) (bk : bootstrappedBackend) (γ0 : ApplyNames) (π0 : ApplyPhys) (cil : Loc)
+            (d : mvcc.KBReal) (i0 : Fs.Ino) (Hk : backend.BNames → backend.Data → IProp GF),
+            (let γA := γ0.withPh (futPhys π0 d.γB);
+            iprop(bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ (bk.beExist' = false → D = ∅) ∧ (bk.beExist' = true → xb) ∧
+              bootBackendDataR γA D ∧ γA.m0 = m0 ∧ π0.m0 = m0⌝ ∗ ⌜HkOk0 Hk⌝ ∗
+            backend.wbTok d.γB ∗
+            lastWriteHalf γA.ph.q γA.ph.m0.1 ∗
+            ExOut0 γ0 π0 d.gx d.γB ∗
+            bootBackendRowsRXQSG R cfg bk gBoot TM0 γA (1 : Qp).half.half cil d cl
+              (openOutMH (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+                (fun γB => batchLockInv γA (TM0 γA.ph γB d.P (Ir γB) (Q γB)))
+                (fun γB => batchLockInv γA (TM0h γA γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
+                (cond bk.beExist' (Qc0Out γ0 π0) (QcSOut γ0 π0)) i0 (md0 γ0 π0) (fun _ => Pr0 γA) (fun _ => Hk d.γB))
+              (Lk := Lk) (rd := rd) ∗
+            bootBackendNewInMSelTMGH (G0 γ0 π0) TM0 (TM0h γA) N γA d D ((md0 γ0 π0).at i0).tagOf
+              (Ir := Ir) (Q := Q) (Pr := Pr0 γA) (Hk := Hk d.γB)))) ∨
+         (∃ p : w64 × w64, PostPair p ∗
+          ∃ (gBoot : GName) (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data),
+            bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ (bk.beExist' = true → xb) ∧ bootBackendDataR γA Dn ∧
+              d.P = bootP (storage.openLimit cfg)⌝ ∗
+            (∃ co : Option CSC, ownSnapCC bk.snapshot' (DFrac.own 1)
+              ⟨none, some ⟨co, some p.1, some p.2, []⟩, []⟩) ∗
+            backend.wbTok d.γB ∗
+            ((⌜uint.Z p.1 ≤ uint.Z m0.1 ∧ Dn = D ∧ γA.m0 = m0⌝ ∗ Rk ∗ Kp ∗
+                ∃ (γ0 : ApplyNames) (π0 : ApplyPhys) (i0 : Fs.Ino) (Hk : backend.BNames → backend.Data → IProp GF),
+                  ⌜γA = γ0.withPh (futPhys π0 d.γB) ∧ π0.m0 = m0 ∧ HkOk0 Hk⌝ ∗
+                lastWriteHalf γA.ph.q γA.ph.m0.1 ∗
+                ExOut0 γ0 π0 d.gx d.γB ∗
+                bootBackendRowsRXQSG R cfg bk gBoot TM0 γA (1 : Qp).half.half cil d cl
+                  (openOutMH (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+                    (fun γB => batchLockInv γA (TM0 γA.ph γB d.P (Ir γB) (Q γB)))
+                    (fun γB => batchLockInv γA (TM0h γA γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
+                    (cond bk.beExist' (Qc0Out γ0 π0) (QcSOut γ0 π0)) i0 (md0 γ0 π0) (fun _ => Pr0 γA) (fun _ => Hk d.γB))
+                  (Lk := Lk) (rd := rd) ∗
+                bootBackendNewInMSelTMGH (G0 γ0 π0) TM0 (TM0h γA) N γA d Dn ((md0 γ0 π0).at i0).tagOf
+                  (Ir := Ir) (Q := Q) (Pr := Pr0 γA) (Hk := Hk d.γB)) ∨
+             (⌜uint.Z m0.1 < uint.Z p.1 ∧ γA.m0 = (p.1, metaTermOf Dn)⌝ ∗ RecPost p.1 Dn ∗
+                renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
+                  (config.backendPathOf cfg.DataDir') ∗
+                ∃ (γA0 : ApplyNames) (πJ : ApplyPhys) (Hk : backend.BNames → backend.Data → IProp GF) (is i1 : Fs.Ino),
+                  ⌜γA = γA0.withPh (futPhys πJ d.γB) ∧ HkOk1 p.1 Hk⌝ ∗
+                  lastWriteHalf γA.ph.q γA.ph.m0.1 ∗
+                  ExOutJ p.1 Dn γA0 πJ d.gx d.γB ∗
+                  bootBackendRowsRXQSG R cfg bk gBoot (TMJ p.1) γA (1 : Qp).half.half cil d cl
+                    (openOutMH (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+                      (fun γB => batchLockInv γA (TMJ p.1 γA.ph γB d.P (Ir γB) (Q γB)))
+                      (fun γB => batchLockInv γA (TMJh p.1 γA γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
+                      (QcJOut p.1 γA0 πJ) i1 (bmJ p.1 Dn γA0 πJ is) (fun _ => Pr1 γA) (fun _ => Hk d.γB))
+                    (Lk := Lk) (rd := rd) ∗
+                  bootBackendNewInMSelTMGH (GJ p.1 Dn γA0 πJ) (TMJ p.1) (TMJh p.1 γA) N γA d Dn
+                    ((bmJ p.1 Dn γA0 πJ is).at i1).tagOf (Ir := Ir) (Q := Q)
+                    (Pr := Pr1 γA) (Hk := Hk d.γB)))))) }}
+
 end vseSelGHSpec
 
 section proofsGH
@@ -774,13 +1199,13 @@ theorem wp_ci_swapBoot_au_rt (hSBNC : consistentIndex.SetBackend.specNC (GF := G
 
 set_option maxHeartbeats 1800000 in
 set_option maxRecDepth 100000 in
-/-- Proof of `recoverSnapshot.specVseSelTMGH`. -/
-theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+/-- `recoverSnapshot.wp_proofVseSelTMGH` for any predicate of the error (p2-su-err). -/
+theorem recoverSnapshot.wp_proofVseSelTMGHErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E_swap : CoPset) (hE_swap : (↑applyN : CoPset) ⊆ E_swap)
     (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
     (Tk : w64 → IProp GF)
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hVSE : wal.ValidSnapshotEntries.specVseSelGH (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk)
+    (hVSE : wal.ValidSnapshotEntries.specVseSelGHErr Er (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
     (hGT : ∀ [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
@@ -797,7 +1222,7 @@ theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.conf
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
-    recoverSnapshot.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk := by
+    recoverSnapshot.specVseSelTMGHErr Er (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk := by
   intro _ _ _inj bo hk cil beExist CP γA s rt γo Po P0 W0 Pk0 X Y t TM1 TM1h Pn Rh Lk c2 s2 Tie Pr0 RecOk
     hdd hdne hws hbe hc2 hrel1
   wp_start as ⟨#Hzlg, HWpre, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, Hrec, #Htie⟩
@@ -840,11 +1265,13 @@ theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.conf
     iframe Htok HWpost
     ileft
     iframe Hst Hown Hrt Hslot HRh
-    ipureintro
-    exact ⟨nofun, rfl, rfl⟩
+    icases Hr with (He | ⟨%h, -⟩)
+    · iframe He; ipureintro; exact ⟨rfl, rfl⟩
+    · cases h
   | nil =>
-  icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, #Hsn, (⟨%hemp, Hpe⟩ | ⟨%p, %hp, Hpp, HT⟩)⟩)
-  · exact absurd rfl hne
+  icases Hr with (He | ⟨-, %ps, %snaps, #Hsl, #Hsn, (⟨%hemp, Hpe⟩ | ⟨%p, %hp, Hpp, HT⟩)⟩)
+  · ihave %hne := hA.ne _ $$ He
+    exact absurd rfl hne
   · subst hemp
     ihave %hl : ⌜ps.length = 0⌝ $$ []
     · unfold walSnapsAt; iapply BigSepL2.bigSepL2_length $$ Hsn
@@ -1437,10 +1864,36 @@ theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.conf
           iexact Hmeta
         iexact HnCk
 
+/-- Proof of `recoverSnapshot.specVseSelTMGH`. -/
+theorem recoverSnapshot.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E_swap : CoPset) (hE_swap : (↑applyN : CoPset) ⊆ E_swap)
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF)
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hVSE : wal.ValidSnapshotEntries.specVseSelGH (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk)
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.specPrInGHWith (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
+    recoverSnapshot.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk :=
+  recoverSnapshot.specVseSelTMGH_of_err (recoverSnapshot.wp_proofVseSelTMGHErr errNe cfg E_swap hE_swap WPre WPost PostEmpty PostPair Tk hWALDir (wal.ValidSnapshotEntries.specVseSelGHErr_errNe hVSE) hNSE hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hSBNC hCIg)
+
 set_option maxHeartbeats 3200000 in
 set_option maxRecDepth 100000 in
-/-- Proof of `bootstrapBackend.specVseSelTMGH`. -/
-theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+/-- `bootstrapBackend.wp_proofVseSelTMGH` for any predicate of the error (p2-su-err). -/
+theorem bootstrapBackend.wp_proofVseSelTMGHErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E_swap : CoPset) (hE_swap : (↑applyN : CoPset) ⊆ E_swap)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
     (XE : Bool → IProp GF) (rd : Bool)
@@ -1457,19 +1910,19 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
     (hMS : bootstrapBackend.metaSnap.lawAtG_TM (GF := GF) rd)
     (hRT0Q : bootstrapBackend.metaRT0Q.lawG (GF := GF))
-    (hRS : recoverSnapshot.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap (fun b => iprop(WPre ∗ XE b)) WPost PostEmpty
+    (hRS : recoverSnapshot.specVseSelTMGHErr Er (GF := GF) (hG := hG) cfg E_swap (fun b => iprop(WPre ∗ XE b)) WPost PostEmpty
       PostPair Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.specG (GF := GF) (hG := hG))
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
     (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.specErr Er (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk XE rd := by
+    bootstrapBackend.specVseSelTMGHErr Er (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk XE rd := by
   intro _ _ N cl lw R D m0 Rk Lk Ir Q G0 GJ TM0 TM0h TMJ TMJh ExOut0 ExOutJ Pr0 HkOk0 Fx md0
     Qu0 Qc0 QcS Qc0Out QcSOut Qs Kp xb c2 s2 bmJ QuJ QcJ QcJOut QrJ Pr1 HkOk1 RecPost ExIn0 ExInJ hOpen hOpenJ
     hdd hdne hcfg hN hdbo hfr hrel0 hrelJ hG0Cr hMetaTM0 hExH
@@ -2011,11 +2464,12 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
       iapply HrenS $$ %D0 Hra %ht
   try dsimp only at *
   (try wp_auto)
-  icases Hr with (⟨⟨%Herr, %Hsn, %Hbe'⟩, Hst, Hown, Hrt, HslE, HRh⟩ |
+  icases Hr with (⟨⟨He, %Hsn, %Hbe'⟩, Hst, Hown, Hrt, HslE, HRh⟩ |
     ⟨⟨%Herr, %Hsn, %Hbe'⟩, Hpe, Hst, Hown, Hrt, HslE, HRh⟩ |
     ⟨%Herr, %p, Hpp, Hsn, Hr⟩)
   · -- recoverSnapshot returned an error: close guarded backend and return error
     subst Hbe'
+    ihave %Herr := hA.ne _ $$ He
     cases err' with
     | nil => exact absurd rfl Herr
     | ok ei =>
@@ -2046,8 +2500,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
     (try wp_auto)
     iapply HΦ
     ileft
-    ipureintro
-    intro h; cases h
+    iexact He
   · -- Empty snaps arm (`sn = null`, `be' = rsbBe b`)
     subst Herr Hsn Hbe'
     (try wp_auto)
@@ -2169,7 +2622,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
       wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta γA.m0)
           iprop(metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b ∗
             applyThreadQ γA (1 : Qp).half.half ⟨γA.m0.1, m0.1, W64 0, false⟩))
-        $$ [$Hschpkg $Hzlg $Hrtx $Hslot $Hst] as %ev ⟨Hslot, Hst⟩
+        $$ [$Hschpkg $Hzlg $Hrtx $Hslot $Hst] as %ev ⟨⟨Hslot, Hst⟩, Hev⟩
       · iapply pureMeta_viewOpen
       (try wp_auto)
       cases ev with
@@ -2201,7 +2654,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
         (try wp_auto)
         iapply HΦ
         ileft
-        ipureintro; intro h; cases h
+        iapply errOrNil_ne Er _ (by simp) $$ Hev
       | nil =>
         (try wp_auto)
         iunfold metaSlot at Hslot
@@ -2409,7 +2862,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
         wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta γA.m0)
             iprop(metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b ∗
               applyThreadQ γA (1 : Qp).half.half ⟨γA.m0.1, m0.1, W64 0, false⟩))
-          $$ [$Hschpkg $Hzlg $Hrtx $Hslot $Hst] as %ev ⟨Hslot, Hst⟩
+          $$ [$Hschpkg $Hzlg $Hrtx $Hslot $Hst] as %ev ⟨⟨Hslot, Hst⟩, Hev⟩
         · iapply pureMeta_viewOpen
         (try wp_auto)
         cases ev with
@@ -2441,7 +2894,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
           (try wp_auto)
           iapply HΦ
           ileft
-          ipureintro; intro h; cases h
+          iapply errOrNil_ne Er _ (by simp) $$ Hev
         | nil =>
           (try wp_auto)
           iunfold metaSlot at Hslot
@@ -2701,7 +3154,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
         wp_apply (hVal cfg.Logger' rtv (⊤ \ ↑applyN) (pureMeta γA2.m0)
             iprop(metaSlot (GF := GF) γB2 (bootP (storage.openLimit cfg)) b2 ∗
               applyThreadQ γA2 (1 : Qp).half.half ⟨πJ.m0.1, γA2.m0.1, W64 0, false⟩))
-          $$ [$Hschpkg $Hzlg $Hrtx $Hslot2 $Hst] as %ev ⟨Hslot2, Hst⟩
+          $$ [$Hschpkg $Hzlg $Hrtx $Hslot2 $Hst] as %ev ⟨⟨Hslot2, Hst⟩, Hev⟩
         · iapply pureMeta_viewOpen
         (try wp_auto)
         cases ev with
@@ -2733,7 +3186,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
           (try wp_auto)
           iapply HΦ
           ileft
-          ipureintro; intro h; cases h
+          iapply errOrNil_ne Er _ (by simp) $$ Hev
         | nil =>
           (try wp_auto)
           iunfold metaSlot at Hslot2
@@ -2814,6 +3267,39 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
             rw [bootKB_P_eq]
             iframe HnBS2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
             iunfold bootLeft; iframe HwbL2 HoAB
+
+/-- Proof of `bootstrapBackend.specVseSelTMGH`. -/
+theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E_swap : CoPset) (hE_swap : (↑applyN : CoPset) ⊆ E_swap)
+    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
+    (XE : Bool → IProp GF) (rd : Bool)
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
+    (hNBH : storage.NewBackendHooks.specG (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.specInGHWith (GF := GF) (hG := hG))
+    (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.specG (GF := GF) (hG := hG))
+    (hCMB : schema.CreateMetaBucket.specG (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAtG_TM (GF := GF) rd)
+    (hRT0Q : bootstrapBackend.metaRT0Q.lawG (GF := GF))
+    (hRS : recoverSnapshot.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap (fun b => iprop(WPre ∗ XE b)) WPost PostEmpty
+      PostPair Tk)
+    (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSIU : backend.backend.SizeInUse.specG (GF := GF) (hG := hG))
+    (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hI64 : zap.Int64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hVal : schema.Validate.spec (GF := GF) (hG := hG))
+    (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.specVseSelTMGH (GF := GF) (hG := hG) cfg E_swap WPre WPost PostEmpty PostPair Tk XE rd :=
+  bootstrapBackend.wp_proofVseSelTMGHErr errNe cfg E_swap hE_swap WPre WPost PostEmpty PostPair Tk XE rd hBP hNCI hNBH hOB hSBNC hBT hCMB hCIg hInfo hU64 hWA hMS hRT0Q (recoverSnapshot.specVseSelTMGHErr_errNe hRS) hSize hSIU hHB hI64 hStr (schema.Validate.specErr_errNe hVal) hErr hZE hClose hSBD
 
 end proofsGH
 

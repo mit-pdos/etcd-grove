@@ -27,6 +27,7 @@ the returns), as `openWALFromSnapshot.spec`. Errors that `bootstrap` returns are
 Defs tier: hypotheses (`abbrev … : Prop`, structures of them), no proof. -/
 module
 
+public import Spec.errors.ErrOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeImage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.openWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
@@ -209,6 +210,25 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
       (Val #cfg.DedicatedWALDir'))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw γf ∗
       (⌜err ≠ GoInterface.nil⌝ ∨
+        ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
+          ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
+          ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
+          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+            (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
+             □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1))) }}
+
+/-- `walR.ValidSnapshotEntries.spec` with `Er` of the error in the place of `err ≠ nil` (`Spec/errors/ErrOf.lean`): at `errNe` it is that text (p2-su-err). -/
+abbrev walR.ValidSnapshotEntries.specErr (Er : GoInterface → IProp GF) (R : ImgR GF) (W : RestartWI GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Sv : w64 → IProp GF) : Prop :=
+  ∀ (γw γd γf : GName) (m : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+      W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗
+      □ (∃ (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc) (be : GoInterface),
+          ⌜γA.m0.1 = m⌝ ∗ bootMetaAt γA γB P bl be) }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+      (Val #cfg.DedicatedWALDir'))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); R.CodeW hG.goose_localGS γw γf ∗
+      (Er err ∨
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
           ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
