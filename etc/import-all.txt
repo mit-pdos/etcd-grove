@@ -113,3 +113,14 @@ sealed Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.StartRes
 sealed Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__start
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HardStop
+
+# (#102 item 6, 2026-12-24; coordinator-E 8024460968) the right to serve a listener and the right to close it, sealed:
+# `http.Serve_implOk` is true of Go only if no other thread accepts from the served listener, and whoever sees the bodies
+# can build `netListenerServe` over an invariant of its own and accept through it. The two allowed files: `Close` and the
+# exclusivity of the right to serve; the axiom's witness, which reads the listener's Go value.
+sealed Proof.net.ListenerServe
+allow Proof.net.ListenerServe Proof.net.ListenerServeClose
+allow Proof.net.ListenerServe Proof.net.http.WitSrv
+
+# (2026-12-24) files that are not modules see every sealed body of what they import, directly or not: none, but
+nonmodule Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.G1Replay
