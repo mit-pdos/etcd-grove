@@ -1,4 +1,4 @@
-/- The package-initialization instance of `golang.org/x/net/context` (fact `True`: no package variable; no `init`;
+/- The package-initialization instance of `golang.org/x/net/context` (fact `True`: nothing translated reads its variables; no `init`;
 real start-up, 2026-12-24, notes/real-startup-plan.md). Its initializer's proof is `Init.lean` (`etc/gen-init.py`). -/
 module
 public import GeneratedProof.golang_org.x.net.context

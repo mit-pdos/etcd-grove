@@ -3,6 +3,16 @@ module
 
 public import GeneratedProof.runtime.trace
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.context.Base
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.sync.atomic.Base
+public import Perennial.Proof.unsafe.Base
+public import Perennial.Proof.errors.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Proof.sync.Base
+public import Perennial.Proof.time.Base
+public import Perennial.Proof.slices.Base
+public import Perennial.Proof.runtime.Base
 
 @[expose] public section
 noncomputable section

@@ -83,7 +83,10 @@ GO_TOOLCHAIN = "go1.27.3"
 # same `net` files but `netgo_off.go` for `netgo_on.go`: the constant `netGoBuildTag`, read only by
 # the resolver's configuration (`conf.go`), which the model replaces. `netgo` changes no other
 # package's files.
-BUILD_TAGS = ["netgo"]
+# `osusergo` (real start-up, 2026-12-24): the pure-Go `os/user`, the files CGO_ENABLED=0 selects; its cgo variant
+# has no translation. No other package of the standard library has a file it selects, and no translation of
+# any project changed when it was added (`etc/goose.py --check`).
+BUILD_TAGS = ["netgo", "osusergo"]
 
 # Project raft's pin (projects raft and raft-tla translate two builds of it).
 RAFT_REV = "f3888e784685edc6dbafbe4c1b963f1fcb6c0cdf"
@@ -801,7 +804,7 @@ PROJECTS = [
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
                     # (real start-up, initializers) p2-su-initmisc's packages
                     "github.com/google=", "github.com/gorilla=", "github.com/sirupsen=", "go.yaml.in=", "sigs.k8s.io=",
-                    "golang.org/x/net=", "runtime/trace=", "internal/profile=", "io/ioutil=",
+                    "golang.org/x/net=", "runtime/trace=", "internal/profile=", "os/user=", "io/ioutil=",
                     "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
@@ -1235,13 +1238,14 @@ PROJECTS = [
             "sigs.k8s.io/yaml",
             "golang.org/x/net/context",
             "internal/profile",
+            "os/user",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
                # (real start-up, 2026-12-24) the initializers' packages
                os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "gorilla"),
                os.path.join("github_com", "sirupsen"), "go_yaml_in", "sigs_k8s_io",
                os.path.join("golang_org", "x", "net"),
-               os.path.join("internal", "profile"),
+               os.path.join("internal", "profile"), os.path.join("os", "user"),
                # (real start-up, 2026-12-24)
                os.path.join("github_com", "soheilhy"), os.path.join("github_com", "coreos"),
                os.path.join("github_com", "tmc"), os.path.join("github_com", "spf13", "cobra"),

@@ -206,7 +206,7 @@ ROOTS += ['go_etcd_io.etcd.client.v3.leasing', 'go_etcd_io.etcd.client.v3.«name
           'go_etcd_io.etcd.client.pkg.v3.systemd', 'go_etcd_io.etcd.server.v3.proxy.tcpproxy',
           'github_com.coreos.go_systemd.v22.journal', 'github_com.google.uuid', 'golang_org.x.net.context',
           'github_com.gorilla.websocket', 'github_com.sirupsen.logrus', 'sigs_k8s_io.yaml',
-          'runtime.trace', 'internal.profile']
+          'runtime.trace', 'internal.profile', 'os.user']
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
 # "Item 8: package initialization"); see also `ASSUMED`.
 NOT_YET = set()
@@ -6569,6 +6569,10 @@ SPECIAL['github_com.coreos.go_systemd.v22.journal'] = dict(
 SPECIAL['sigs_k8s_io.yaml'] = dict(
     doc="""Its fact is `True`. Its initializer initializes its imports and allocates its variable `fieldCache`, zero.""",
     alloc_types=_ALLOC_ANY)
+SPECIAL['os.user'] = dict(
+    doc=_START_DOC + """ (`colon`, a one-byte slice, and constants; `cache` is zero). The pure-Go variant of the
+package (tag `osusergo`).""",
+    before={'colon': slice_lit_steps('cl')}, alloc_types=_ALLOC_ANY)
 SPECIAL['golang_org.x.net.context'] = dict(
     doc=_START_DOC + """ (`context.go`: `Canceled =
 context.Canceled` and `DeadlineExceeded = context.DeadlineExceeded`, read off `context`'s fact).""",
