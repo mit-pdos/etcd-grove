@@ -44885,6 +44885,7 @@ premise added. Schemas in `TYPES_ETCD` (`PbSchemaEtcd.lean` regenerated); each t
 
 ## The process environment is the Linux extension's state, not core GooseLang's (2026-12-04 · Upamanyu's ruling via coordinator-E on #80 · branch `issue80-env-fsext`)
 
+**Superseded in part (2026-12-24):** `OsState.env` is now defined from a list, `OsState.environ` ("One launch environment").
 **Supersedes** the core-state choice of env80 (2026-12-02, Perennial `3d7ac3016`: `state.env`, the step `GetEnv`,
 `Crash.env`, `goose_env`/`goEnv` and the adequacy theorems' `goose_env = σ.env`). Upamanyu: "I don't want GetEnvS to
 be added to core GooseLang. It's part of an OS-specific extension"; then: no new extension, the environment goes in
@@ -46152,3 +46153,28 @@ cluster meets `isEtcdSTMClient` on a prefix of the shared KV that its caller own
   reply only), so `etcdHist` comes from the history's lower bound and its length (`etcdHist_of_changes`).
 - **A serializable read** is of a state the KV has been in (`kvPast`), hence of the shared history (`kvPfx_past`, with `kvInv`), at a positive
   revision since the cluster's first log has one (`1 < log0.length`).
+
+## One launch environment: `OsState.environ`, a list; `os.Getenv` and `os.Environ` both read it (2026-12-24 · coordinator-E 8028614146 · branch `p2-su-env/2026-12-24`)
+
+**Supersedes** one choice of "The process environment is the Linux extension's state": `OsState.env : GoString → GoString`,
+a function, which `os.Environ` could not read. `Environ` was unmodelled, and a translation of Go's body reads the package
+variable `envs`, whose model (`runtime_envs`) is an arbitrary list: a program that checks one against the other
+(etcd's `flags.SetFlagsFromEnv` and `verifyEnv`; the minimal one is `examples/osfs/envagree`) had an execution that panics.
+
+- **Semantics (trusted, `GooseLang/Ext/Fs/Impl.lean`).** `OsState.environ : List GoString`, the entries as `execve` was given
+  them; `OsState.env` is a definition, `envOf st.environ`: the text after the first `=` of the first entry with that
+  non-empty key (Go's `copyenv`). `EnvAtStep` (`EnvAt(i)`: the entry and whether there is one; no change) is a disjunct of
+  `FsStep` beside `GetenvStep`. `MachineCrash` keeps `environ`, so `env`. `TrustedCode/syscall.lean`: `envAt.impl`.
+- **What `Environ` returns is proved, not trusted.** The Go model (`models/syscall/model.go`) is Go's `copyenv` and `Environ`
+  over a copy read through `envAt`; `envList` (`Proof/syscall/EnvList.lean`) is its result: no empty entry, no entry whose key
+  an earlier entry has. Two corners of Go's rule: the empty key is a key there (of `=a`, `=b` only the first is listed)
+  though `Getenv("")` finds neither; an entry without `=` has no key, so it is listed as often as it occurs.
+- **Why `Environ` reads entry by entry, with no length operation:** the copy grows by `append`, whose semantics already
+  excludes a length of 2^63, so no premise bounds the list.
+- **What statements mean now.** No statement's text changes. `σ.env` was any function; it is now one that a finite list
+  induces: "" on all but finitely many keys, on "" and on keys containing `=`. The excluded environments cannot exist in Linux.
+  A premise `σ.env K = v` is satisfiable for the same `v` for every `K` the statements name. The adequacy theorems still
+  give a node `env = env` only; `Net.localStart_fsEnviron` gives `environ` at the start resource, for a proof that needs
+  a premise on the whole list.
+- **Rejected:** a second, unrelated list for `Environ` with a law tying it to `env` (two states for one fact); `Environ` as one
+  operation returning the list (it would put Go's `copyenv` in the trusted step, and allocate).

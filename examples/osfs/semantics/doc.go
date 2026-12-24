@@ -31,7 +31,7 @@
 //	                              measured on the stock-ext4 configuration 2026-12-13; pending review)
 //	env_fresh_process.go          a first start has nothing open      FsInit (proc = ProcState.empty), fs_semantics.initLocal, fsSemWithS.initLocal
 //	env_restarts.go               restarts are machine crashes       OsCrash := MachineCrash
-//	env_restart_env.go            a restart keeps the environment    MachineCrash (st'.env = st.env), osLocalCrashStart
+//	env_restart_env.go            a restart keeps the environment    MachineCrash (st'.environ = st.environ), osLocalCrashStart
 //	                              (#80, 2026-12-04)
 //	env_journal_order.go          metadata in journal order          Follows, Closed, MachineCrash, DirSync
 //	env_roots_only.go             only the roots' trees              TreeName, TreePath, AtOrAboveRoot, CanonBelow, RootsOk
@@ -41,10 +41,15 @@
 //
 // The process environment (#80, 2026-12-04; until then core GooseLang's state.env):
 //
-//	env_getenv.go                 what Getenv returns: the first of   OsState.env, GetenvStep, envGet.impl
+//	env_getenv.go                 what Getenv returns: the first of   OsState.env (envOf), GetenvStep, envGet.impl
 //	                              duplicate keys, "" for unset, the   (TrustedCode/syscall.lean)
 //	                              empty key and keys with '=' (measured,
 //	                              env_getenv_test.go)
+//	env_environ.go                what Environ returns: envp's        OsState.environ, EnvAtStep, envAt.impl
+//	                              entries but the empty ones and      (TrustedCode/syscall.lean); envList
+//	                              later duplicates of a key; it and   (Proof/syscall/EnvList.lean, proved)
+//	                              Getenv agree (measured,
+//	                              env_environ_test.go)
 //
 // File contents and sizes:
 //

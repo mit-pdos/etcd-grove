@@ -9,7 +9,7 @@ usage: etc/goose.py [--check] [--project NAME]... [--src NAME=DIR]... [--perenni
                produces from the pinned Go source.  Also exit 1 if the examples'
                go.mod files replace etcd or raft by another revision than the
                projects' pins (GO_MOD_PINS; without --check, only a warning).
-  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
+  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, envagree, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
                linkvtxn, porcupine, bridge, lintest, raft-witness, kvwitness, raft-noax, kvraft, raft-tla, tracecheck, antithesis, k8s-apiserver,
                k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest, bbolt-netscw, bbolt-etcdapi or remote; repeatable; default: all).
   --src        translate project NAME from the local checkout DIR instead of
@@ -1408,6 +1408,20 @@ PROJECTS = [
                     "io/fs=", "internal/poll=", "internal/syscall="],
         packages=["."],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "osfs", "crashlog")],
+    ),
+    Project(
+        name="envagree",
+        # the minimal program that needs `os.Environ` and `os.Getenv` to read one environment
+        # (`examples/osfs/envagree`; proved in Proof/github_com/mit_pdos/etcd_grove/examples/osfs/envagree/).
+        # Its `os` and `syscall` are project bboltfs's translations, as for crashlog. A package of the
+        # examples' Go module (examples/go.mod).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "osfs", "envagree"),
+        lean_roots=["github.com/mit-pdos/etcd-grove=", "os=", "syscall=", "golang.org/x/sys=",
+                    "io/fs=", "internal/poll=", "internal/syscall="],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "osfs", "envagree")],
     ),
     Project(
         name="walfs",

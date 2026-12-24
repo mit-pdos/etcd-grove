@@ -229,12 +229,14 @@ theorem wp_osGetenv (k : GoString) (Φ : val → IProp GF) :
   · ipureintro
     exact FsSemOk.step_ex _ _ _ _ g _ _ _ ()
       (fun _ _ _ _ _ h1 h2 => mapsTo_unique Hwc.1 h1 h2)
-      (.inr (.inr ⟨rfl, k, rfl, rfl, rfl, rfl⟩))
+      (.inr (.inr (.inl ⟨rfl, k, rfl, rfl, rfl, rfl⟩)))
   inext
   iintro %e' %h' %σ' %g' %Hst -
   have Hst := FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst
-  rcases Hst with ⟨Hst, -, -⟩ | ⟨hM, -⟩ | ⟨-, k', hv, rfl, rfl, rfl⟩
+  rcases Hst with ⟨Hst, -, -⟩ | ⟨hM, -⟩ | ⟨-, k', hv, rfl, rfl, rfl⟩ | ⟨hM, -⟩
   · simp [IsFsStep] at Hst
+  · exact absurd hM (by decide)
+  rotate_left
   · exact absurd hM (by decide)
   cases go.intoVal_inj hv
   imod Hclose
@@ -253,7 +255,53 @@ theorem wp_osGetenv (k : GoString) (Φ : val → IProp GF) :
   · have : (ExtInterp.globalCtx (E := fsExt) (extGlobalGS fsExt) g' : IProp GF) = iprop(True) := rfl
     rw [this]; itrivial
   iapply wp_value'
-  have hk : fsEnv (L := L) k = σ'.env k := congrFun HenvL k
+  have hk : fsEnv (L := L) k = σ'.env k := congrFun (congrArg envOf HenvL) k
+  rw [← hk]
+  iexact HΦ
+
+/-- `EnvAt(i)`: the `i`th entry of the environment the program was launched with (`fsEnviron`, the
+generation's, which is the state's: `OsState.environ`, which no step changes), and whether there is one. -/
+theorem wp_osEnvAt (i : w64) (Φ : val → IProp GF) :
+    ⊢ Φ (PairV (#((fsEnviron (L := L)).getD i.toNat [])) (#(decide (i.toNat < (fsEnviron (L := L)).length)))) -∗
+      WP (ExternalOp fsExt.name "EnvAt" (Val (#i))) @ s; E {{ Φ }} := by
+  iintro HΦ
+  iapply wp_extStep "EnvAt" (#i) Φ (by simp [val.isPanic])
+  iintro %h %σ %g Hheap Hl -
+  icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
+  unfold osCtx osCtxF
+  icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ E from Std.LawfulSet.empty_subset)
+  iintro Hclose
+  isplitr
+  · ipureintro
+    exact FsSemOk.step_ex _ _ _ _ g _ _ _ ()
+      (fun _ _ _ _ _ h1 h2 => mapsTo_unique Hwc.1 h1 h2)
+      (.inr (.inr (.inr ⟨rfl, i, rfl, rfl, rfl, rfl⟩)))
+  inext
+  iintro %e' %h' %σ' %g' %Hst -
+  have Hst := FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst
+  rcases Hst with ⟨Hst, -, -⟩ | ⟨hM, -⟩ | ⟨hM, -⟩ | ⟨-, i', hv, rfl, rfl, rfl⟩
+  · simp [IsFsStep] at Hst
+  · exact absurd hM (by decide)
+  · exact absurd hM (by decide)
+  cases go.intoVal_inj hv
+  imod Hclose
+  imodintro
+  iframe Hheap
+  isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
+  · iapply (os_local_ctx_eq σ').mpr
+    isplitl []
+    · ipureintro; exact HenvL
+    unfold osCtx osCtxF
+    iframe Hns Hof Hlk
+    iexists Γb, Γm, Γf, Γt
+    iframe
+    ipureintro; exact Hwc
+  isplitl []
+  · have : (ExtInterp.globalCtx (E := fsExt) (extGlobalGS fsExt) g' : IProp GF) = iprop(True) := rfl
+    rw [this]; itrivial
+  iapply wp_value'
+  have hk : fsEnviron (L := L) = σ'.environ := HenvL
   rw [← hk]
   iexact HΦ
 
@@ -1088,7 +1136,7 @@ theorem wp_osMmapG (fd off len prot fl : w64) (dq : DFrac) (d : OsFd) (m : OsMet
   iintro %e' %h' %st' %Hst
   obtain ⟨Hst, Hsem⟩ := Hst
   imod Hclose2
-  rcases Hst with ⟨Hst, Hfr, Hr⟩ | ⟨-, -, -, rfl, rfl, rfl⟩ | ⟨hG, -⟩
+  rcases Hst with ⟨Hst, Hfr, Hr⟩ | ⟨-, -, -, rfl, rfl, rfl⟩ | ⟨hG, -⟩ | ⟨hG, -⟩
   rotate_left
   · -- no room for the mapping: the step to itself, then the call again
     imod Hcl $$ %none [Hm] with HR
@@ -1100,6 +1148,7 @@ theorem wp_osMmapG (fd off len prot fl : w64) (dq : DFrac) (d : OsFd) (m : OsMet
       ipureintro; exact ⟨hwf, hcoh⟩
     unfold mmapPost
     iapply IH $$ HΦ Hfd HR
+  · exact absurd hG (by decide)
   · exact absurd hG (by decide)
   simp only [IsFsStep] at Hst
   obtain ⟨fd', off', len', prot', fl', d', hv, hfd', -, -, hlen', -, -, hres⟩ := Hst

@@ -30,6 +30,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
+### `syscall.Environ` over a primitive `envAt` (2026-12-24; prepared, not proposed yet)
+
+- **Gap.** Perennial's `syscall` models `Getenv` over `envGet` (the operation `Getenv` of the extension named `os`) but not `Environ`;
+  its body reads `envs`, an arbitrary list, so `os.Environ` and `os.Getenv` could disagree. `os.Environ` is names-only.
+- **Needed by.** etcd's `pkg/flags.SetFlagsFromEnv` and `verifyEnv`: the flags come from `os.Getenv`, the warnings from
+  `os.Environ`. The minimal program: `examples/osfs/envagree`.
+- **Workaround here.** This repository's own `syscall` and `os` (project `bboltfs`) have the model and the translation, proved
+  (`Spec/syscall/Environ.lean`, `Spec/os/Environ.lean`), over `fsExt`'s new operation `EnvAt`.
+- **Proposed change.** The same Go model in `goose/model/overlay/syscall/env.go` over a stub `envAt` whose trusted model is
+  `ExternalOp "os" "EnvAt"` (stuck without such an extension, as `envGet`), `os.Environ` translated, `env_test.go` extended,
+  witness `goose/testdata/examples/envagree`. As for `envGet`, its specs stay here, where the extension is.
+- **Status.** One commit off Perennial `cef3bd01c`, kept as a patch, unpushed (coordinator-E: its own PR).
 
 ### `fmt`'s model does not format maps (2026-12-23, the audit of axioms about translated bodies, F12)
 
@@ -3238,7 +3250,8 @@ Approved by coordinator-E for Upamanyu; review-trusted OK (3 NOTEs). Pin moved t
   opaques above deleted. The statements state the environment per machine (`σ.env go!"ETCD_VERIFY" = go!""`,
   `σ.env go!"GRPC_BINARY_LOG_FILTER" = go!""`).
 - **Left.** `GODEBUG` (`godebugFips140`, `internal/godebug`) still a global opaque (#81 Q3: to propose separately);
-  `runtime_envs` (`Environ`) unrelated to `state.env` (sound, less precise).
+  `runtime_envs` (`Environ`) unrelated to `state.env` (sound, less precise): closed here on
+  2026-12-24, prepared for Perennial, see "`syscall.Environ` over a primitive `envAt`".
 
 ### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
 

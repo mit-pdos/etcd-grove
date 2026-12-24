@@ -33,7 +33,10 @@ translate = ["!*", "Errno", "LOCK_SH", "LOCK_EX", "LOCK_NB", "LOCK_UN", "PROT_RE
   "errnoErr", "init.0", "Fdatasync", "Flock", "Fallocate", "FcntlFlock", "Mkdir", "Unlink", "Rmdir",
   # (env80, 2026-12-02, as Perennial's syscall.toml since `3d7ac3016`) `Getenv`, the Go model over
   # the primitive stub `envGet` (trusted, below)
-  "Getenv"]
+  "Getenv",
+  # (2026-12-24) `Environ`, the Go model over the primitive stub `envAt` (trusted, below): the entries
+  # of the environment `Getenv` reads
+  "Environ"]
 imports = ["!*", "sync", "errors", "internal/oserror", "internal/strconv", "internal/gomodel"]
 # (2026-11-24, Go-model overlays S5, perennial#692) The functions minibolt, the WAL, fileutil and
 # os's Go code call are the Go model of the [model] table below (models/syscall/model.go, each
@@ -54,10 +57,14 @@ trusted = ["fsFsync", "fsFlock", "fsFalloc", "fsFallocKeep", "fsOfdLock", "fsMkd
   # (env80, 2026-12-02, as Perennial's syscall.toml since `3d7ac3016`) `envGet`, the primitive stub
   # `Getenv`'s model reads the environment through (models/syscall/stubs.go): the Linux extension's
   # operation `Getenv`, the machine's `OsState.env` (TrustedCode/syscall.lean; #80, 2026-12-04). Unrelated to `runtime_envs`'s
-  # list (`Environ` and `Getenv` may disagree in the model: more behaviours than Go, which no
-  # verified code relies on). `Setenv`, `Unsetenv`, `Clearenv` stay untranslated (a call is stuck):
-  # `OsState.env` is the launch environment for the whole run.
+  # list (which only the variable `envs` holds and only `copyenv`'s closure reads; no translated function calls it). `Setenv`,
+  # `Unsetenv`, `Clearenv` stay untranslated (a call is stuck): `OsState.environ` is the launch
+  # environment for the whole run.
   "envGet",
+  # (2026-12-24) `envAt`, the primitive stub `Environ`'s model reads the environment through
+  # (models/syscall/stubs.go): the Linux extension's operation `EnvAt`, an entry of the machine's
+  # `OsState.environ`, the list `envGet`'s values come from (TrustedCode/syscall.lean)
+  "envAt",
   # (etcd-grove#94 pinP, 2026-12-16) `Accept`, `Accept4`, `Close`, `Faccessat`, `Getpagesize`, `mmap`,
   # `munmap`: `opaque` bodies (TrustedCode/syscall.lean), the same in every semantics instance, to which
   # the `Assumptions` pin the table entries; nothing is claimed about them. Initializers only store them
@@ -80,4 +87,4 @@ translate_types = true
 [model]
 dir = "models/syscall"
 replaces = ["errnoErr", "init.0", "Fdatasync", "Flock", "Fallocate",
-  "FcntlFlock", "Mkdir", "Unlink", "Rmdir", "Getenv"]
+  "FcntlFlock", "Mkdir", "Unlink", "Rmdir", "Getenv", "Environ"]
