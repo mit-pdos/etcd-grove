@@ -2,7 +2,10 @@
 selected by the separate Status lookup. Removal may win between the two calls. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.monitorProbingStatus
+public import Spec.go_uber_org.zap.Logger__Warn
+public import Spec.go_uber_org.zap.Error
+public import Spec.go_uber_org.zap.String
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.monitorProbingStatus
 public import Spec.github_com.xiang90.probing.AddHTTP
 
 @[expose] public section

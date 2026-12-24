@@ -2,8 +2,7 @@
 and later added again. It owns no right to close its stop channel. -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber
-public import Spec.github_com.xiang90.probing.Status
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.monitorProbingStatus
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Duration
@@ -28,18 +27,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : rafthttp.Assumptions]
-
-abbrev rafthttp.monitorProbingStatus.spec : Prop :=
-  ∀ (lg s : Loc) (id name : GoString) (h : Loc) (short long : w64),
-    utf8Valid id → prometheus.histVecOk (GF := GF) h [go!"To"] →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
-      zapLoggerOrNil lg ∗ probing.observed s ∗
-      globalAddr rafthttp.statusErrorInterval ↦□ short ∗
-      globalAddr rafthttp.statusMonitoringInterval ↦□ long }}
-    (App (App (App (App (App (Val (@! rafthttp.monitorProbingStatus)) (Val #lg))
-      (Val #(interface.mkOk (go.PointerType github_com.xiang90.probing.status.ty) #s)))
-      (Val #id)) (Val #name)) (Val #h))
-  {{ RET #(); True }}
 
 theorem rafthttp.monitorProbingStatus.wp_proof
     (hAfter : time.After.spec (GF := GF) (hG := hG))
