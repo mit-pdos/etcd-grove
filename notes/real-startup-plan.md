@@ -179,7 +179,7 @@ touch the most existing files. F as soon as d4's `Serve_implOk` change lands. G,
 
 `--log-level=error` can stay: with T1 the level no longer matters to the proof.
 
-## 8. Finding 5 sized: `NewServer`'s error (nothing changed; needs a ledger entry and a go-ahead)
+## 8. Finding 5 sized: `NewServer`'s error (approved; branch `p2-su-err`)
 
 **What main does with the error**: `errors.AsType[*DiscoveryError](err)`, `err.Error()`, and `zap.Error(err)` in `lg.Fatal`.
 
@@ -232,16 +232,23 @@ Checked on `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`:
 
 It covers only stores of the value the variable already has. That is what main does under `Args`.
 
-**Cost of landing it**: `startOver` becomes a premise of the readers' callers: `Transport.Start`, `startStreamWriter`, `startPeer`, `AddPeer`, `EtcdServer.adjustTicks`,
-`EtcdServer.start`/`Start` and every `NewServer` variant used. 142 files name a `NewServer` spec or proof; most only pass it on. Every program that calls `NewServer`
-ends its own start first, one step in its adequacy proof, where the package state is dropped today. `startOver` can sit inside
-the predicates `Transport.Start` and `NewServer` return, so that only those two take it as a premise. Best done together with section 8, which touches
-the same statements.
+**Which predicate carries `startOver`** (decided 2026-12-24; branch `p2-su-own`, in progress):
 
-**`grpc.EnableTracing`**: no translated code reads it. The text of an axiom on grpc (`InvGrpc.lean:921`) relies on grpc's package fact that it is
-false. That fact would become a start cell, so the axioms it supports need rereading: a statement review for coordinator-E, not a new axiom.
+| Way | Files | Statements |
+|---|---|---|
+| a premise of every `NewServer` variant and its callers | 142 name one | every one gains a premise |
+| a premise of new variants only | not possible | once rafthttp's fact holds start cells, the old specs of its readers cannot be proved without `startOver` |
+| **inside `netHttpOk`** (persistent; `Transport.Start` and every `NewServer` variant already take it) | an estimate of 45 to 60, from who builds and who unfolds it; the branch will give the count | `NewServer`'s keep their text; `newStreamRoundTripper`, `streamWriter.run`, `startStreamWriter` and the lemmas that build `netHttpOk` gain it |
 
-`grpclog`'s logger already has this form (`hookCell`), and `SetLoggerV2` is proved with it.
+From `netHttpOk` it goes into `trFixed` (a started transport's fixed fields) and `isTransporter`, which the other readers have. The programs that run in
+one process have it in `etcdstart.memberStartRes`, which their `Main` specs take. The adequacy proofs supply it, where they drop the package state
+today, so no adequacy theorem gains a hypothesis. **To agree to**: a program that exports its `Main.spec` with no adequacy theorem (`examples/etcd/putget3`
+is one) keeps its text, but the `memberStartRes` in its precondition then says more.
+
+**`grpc.EnableTracing`**: `etcdmain` stores `false` (`etcdmain/etcd.go:44`); `embed` stores `true` only at log level debug, which `Args` does not set. No translated code
+reads it. Its clause in grpc's package fact `grpcInit` becomes `startCell (globalAddr …EnableTracing) false`: a proved fact, made by grpc's proved initializer, with which main's
+store is proved. No axiom gains a premise. The definition changes under the axioms whose statements reach grpc's package fact, among them `ClientConn.Invoke`, `NewStream` and
+`Server.Serve`; each claims slightly more than before, since the fact it assumes is weaker: the variable still always holds `false`, but until the start is over main may store `false` again.
 
 ## 10. Packages left out entirely
 
@@ -264,9 +271,21 @@ half is that nothing outside the package sees its effect. The last two rows are 
 | **`net/http/pprof`** | reads `GODEBUG` (`httpmuxgo121`) and adds five handlers to `http.DefaultServeMux` | depends on the environment, but only in the pattern's text (`GET ` prefix or not). A second registration of a pattern would panic; no other package registers these. `embed` serves its own mux, and adds pprof's handlers to it only with `--enable-pprof` |
 | **`grpc/encoding/gzip`** | registers the `gzip` compressor in grpc's **global** table | cannot panic, but it is visible: the real server then accepts a gzip-compressed request, where the model has no such compressor and would refuse it. The deployment's clients never compress. Safer to include this package (its initializer is five lines) than to argue it away |
 
-Recommendation: include `grpc/encoding/gzip`, leave out the other 53.
+**Decision** (coordinator-E, #102 8028614146, 2026-12-24): leaving out the 53 as a list is refused. Every initializer goose can translate is translated, with its generated init proof;
+`grpc/encoding/gzip` is included. Only those goose cannot translate, or that pull in a large untranslated dependency, stay out, in one trusted list with a reason and source line each. Three
+branches do this: `p2-su-initpb`, `p2-su-initotel`, `p2-su-initmisc`. The table above is what the initializers were read to do, not an argument for leaving them out.
 
-## 11. Finding 8: the environment. The change proposed (not made)
+**Nothing serves `http.DefaultServeMux`** (the mux pprof adds its handlers to). Checked by `etc/muxcheck`, on typed syntax trees of the whole import closure, not by reading:
+no code outside `net/http` and `golang.org/x/net/http2` uses the mux to serve, no server or `http.Serve` call can have a nil handler, and nothing calls http2's `Server.ServeConn`, whose
+fallback is that mux. Results with the Go change of `p2-realmain`: 602 packages for etcd-dist's server and commands, 1,072 for `k8s/dist`, no unexpected place. A test program that passes nil
+handlers is reported at each. It does not see reflection, `go:linkname` or assembly. (`golang.org/x/net/trace`'s initializer, already in today's closure, reads the mux: it panics if its own pattern is registered.
+pprof does not register that pattern.)
+
+```
+cd etc/muxcheck && go run . -v ../../examples ./etcd/dist/server ./etcd/dist/cmd/...
+```
+
+## 11. Finding 8: the environment. The change proposed (approved in principle, #102 8028614146; branch `p2-su-env`)
 
 **Problem.** `syscall.Environ` returns the package variable `envs`, set at initialization by `runtime_envs`, whose model returns arbitrary strings.
 `Getenv`'s model reads the machine's `OsState.env`. In Go both read the same list.
