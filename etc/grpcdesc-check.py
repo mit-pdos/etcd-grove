@@ -164,6 +164,12 @@ def selftest():
           ('Proof/b.lean', 'def srvOk (s : Loc) : iProp :=\n  EtcdGrove.streamOk s\n'),
           ('Proof/c.lean', '@[simp] axiom serve.implOk : ∀ s, srvOk s ⊢ wp serve\n')], '',
          ['axiom serve.implOk mentions `SetTrailer`']),
+        ('ReportError given to a resolver by its ClientConn\'s predicate',
+         [('Proof/a.lean', 'def grpcResolverCCOk (cc : GoInterface) : iProp :=\n  ∀ err, {{ True }} (cc @!! '
+                           'go!"ReportError") #err {{ RET #(); True }}\n'),
+          ('Proof/b.lean', 'def grpcResolverAt (b : Loc) : iProp :=\n  ∀ cc, {{ grpcResolverCCOk cc }} build b cc\n'),
+          ('Proof/c.lean', 'axiom grpc.NewClient.implOk : ∀ b, grpcResolverAt b ⊢ wp dial\n')], '',
+         ['axiom grpc.NewClient.implOk mentions `ReportError`']),
         ('a `.spec` with another prefix is another definition',
          [(S, spec), ('Proof/d.lean', 'axiom grpc.Peer.implOk : grpc.Peer.spec\n')], '', []),
         ('a comment, a theorem and the translated code',
