@@ -18,12 +18,17 @@ reply, `reps`).
 -/
 module
 
+public import Proof.AbstractBullets
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.Safe
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.VisRA
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.ValidSound
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Proof.WaitK
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6.5% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

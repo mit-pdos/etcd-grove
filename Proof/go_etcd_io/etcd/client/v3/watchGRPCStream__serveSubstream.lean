@@ -4,6 +4,7 @@ unit W-C). Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__serveSubstream
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__startBufWait
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__recordBufWait
@@ -12,6 +13,10 @@ public import Spec.go_etcd_io.etcd.client.v3.WatchResponse__Err
 public import Proof.go_etcd_io.etcd.client.v3.WatchResume
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -14.0% of this module's CPU (2026-12-24; notes/STATUS.md, "Build performance (2026-12-24)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096
