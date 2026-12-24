@@ -16,6 +16,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.leasing.InvLeasingShapes
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.FenceHistory
+public import Proof.go_etcd_io.etcd.client.v3.ServerKVGetDefs
 
 @[expose] public section
 

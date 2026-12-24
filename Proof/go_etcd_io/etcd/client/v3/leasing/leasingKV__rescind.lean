@@ -151,7 +151,7 @@ theorem leasingKV.rescind.wp_proof
       ipureintro
       refine ⟨TxnModel.under_nil _, ?_, by
         have h := leasingTxn.rescind (pfx := pfx) (U := fun _ => False) key rev
-        rw [leaseGuard_key] at h; exact h⟩
+        rw [rescindTxn, leaseGuard_key] at h; exact h⟩
       simp [txnSizeOk, txnWireLen, cmpWireLen, TxnOp.wireLen, opWireLen, wireSlack, TxnBuild.empty,
         TxnModel.empty, compareM, cmpKeyM, op_simps]
       word
