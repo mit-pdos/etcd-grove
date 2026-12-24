@@ -9,7 +9,8 @@ translated initializers (eight `errors.New`
 errors; the pointers `DefaultDialer`, `errWriteTimeout`, `errUnexpectedEOF` (which calls `io.ErrUnexpectedEOF.Error()`)
 and the proxy's two; `validReceivedCloseCodes`' map literal; `keyGUID`; `isTokenOctet`'s array literal;
 `proxy_socks5Errors`), then its translated `init()` (`proxy.go`: `proxy_RegisterDialerType("http", f)`, which makes the
-map of proxy dialers and stores `f`, not called). `flateReaderPool` (`compression.go:23`) is a goose `[[skip]]`.
+map of proxy dialers and stores `f`, not called). `flateReaderPool`, a `sync.Pool` whose `New` is a function literal,
+stores the function without calling it.
 -/
 module
 
@@ -30,6 +31,7 @@ public import Perennial.Proof.time.Link
 public import Perennial.Proof.unicode.utf8.Link
 public import Perennial.Proof.unsafe.Link
 public import Proof.bufio.Init
+public import Proof.compress.flate.Init
 public import Proof.crypto.tls.Init
 public import Proof.encoding.base64.Init
 public import Proof.encoding.json.Init

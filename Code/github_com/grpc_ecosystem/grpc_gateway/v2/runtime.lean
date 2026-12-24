@@ -15,6 +15,7 @@ public import Code.google_golang_org.grpc.codes
 public import Code.google_golang_org.grpc.grpclog
 public import Code.google_golang_org.grpc.metadata
 public import Code.google_golang_org.grpc.status
+public import Code.google_golang_org.protobuf.encoding.protojson
 public import Code.google_golang_org.protobuf.types.known.timestamppb
 public import Code.google_golang_org.protobuf.types.known.wrapperspb
 public import Perennial.Code.errors
@@ -253,10 +254,6 @@ noncomputable def DefaultQueryParser.ty [GooseExts] [GoGlobalContext] : go.GoTyp
 
 attribute [irreducible] DefaultQueryParser.ty
 
-opaque JSONPb.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque DecoderWrapper.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque MetadataHeaderPrefix [GooseExts] [GoGlobalContext] : val
 
 opaque MetadataPrefix [GooseExts] [GoGlobalContext] : val
@@ -291,6 +288,9 @@ noncomputable def malformedHTTPHeaders [GooseExts] [GoGlobalContext] : GoString 
 
 noncomputable def convFromType [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.convFromType"
+
+noncomputable def defaultMarshaler [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.defaultMarshaler"
 
 noncomputable def ErrNotMatch [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.ErrNotMatch"
@@ -1018,14 +1018,14 @@ of its type argument, cannot panic and has no effect beyond its variable.
 of its type argument, cannot panic and has no effect beyond its variable.
 - `typeProtoMessage` (`var typeProtoMessage = reflect.TypeFor[proto.Message]()`): `reflect.TypeFor[T]()` (marshal_jsonpb.go:70, 335, 337), which Perennial's reflect model does not model. It returns the type
 of its type argument, cannot panic and has no effect beyond its variable.
-- `acceptHeader` (`var acceptHeader = http.CanonicalHeaderKey("Accept")`): `http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in this tree's net/http (`Code/net/http.toml`;
-its body would change net/http's `Assumptions`, which trust-boundary axioms are stated over). It returns a string, cannot
-panic and has no effect beyond its variable (and the once-filled table of common headers in net/textproto).
-- `contentTypeHeader` (`var contentTypeHeader = http.CanonicalHeaderKey("Content-Type")`): `http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in this tree's net/http (`Code/net/http.toml`;
-its body would change net/http's `Assumptions`, which trust-boundary axioms are stated over). It returns a string, cannot
-panic and has no effect beyond its variable (and the once-filled table of common headers in net/textproto).
-- `defaultMarshaler` (`var defaultMarshaler = &HTTPBodyMarshaler{ Marshaler: &JSONPb{ MarshalOptions: protojson.MarshalOptions{ EmitUnpopulated … [sha256:213d1ec1a5193204]`): A composite literal of constants (marshaler_registry.go:20), whose fields have types of protojson, which is not
-translated. It cannot panic and has no effect beyond its variable.
+- `acceptHeader` (`var acceptHeader = http.CanonicalHeaderKey("Accept")`): Left out of the model, temporarily: `http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in
+this tree's net/http (`Code/net/http.toml`; its body would change net/http's `Assumptions`, which trust-boundary axioms are
+stated over). It returns a string, cannot panic and has no effect beyond its variable (and the once-filled table of common
+headers in net/textproto).
+- `contentTypeHeader` (`var contentTypeHeader = http.CanonicalHeaderKey("Content-Type")`): Left out of the model, temporarily: `http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in
+this tree's net/http (`Code/net/http.toml`; its body would change net/http's `Assumptions`, which trust-boundary axioms are
+stated over). It returns a string, cannot panic and has no effect beyond its variable (and the once-filled table of common
+headers in net/textproto).
 - `encodedPathSplitter` (`var encodedPathSplitter = regexp.MustCompile("(/|%2F)")`): `regexp.MustCompile` of a constant (mux.go:47, query.go:26): regexp's compiler is not translated. It panics only on a pattern
 that does not compile, the same at every start, and these two compile. It has no effect beyond its variable.
 - `valuesKeyRegexp` (`var valuesKeyRegexp = regexp.MustCompile('^(.*)\[(.*)\]$')`): `regexp.MustCompile` of a constant (mux.go:47, query.go:26): regexp's compiler is not translated. It panics only on a pattern
@@ -1035,19 +1035,20 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.protoMessageType", "`reflect.TypeFor[T]()` (marshal_jsonpb.go:70, 335, 337), which Perennial's reflect model does not model. It returns the type\nof its type argument, cannot panic and has no effect beyond its variable.", "var // protoMessageType is stored to prevent constant lookup of the same type at runtime. protoMessageType = reflect.Typ … [sha256:e5147cd8803c1f61]"⟩,
   ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.typeProtoEnum", "`reflect.TypeFor[T]()` (marshal_jsonpb.go:70, 335, 337), which Perennial's reflect model does not model. It returns the type\nof its type argument, cannot panic and has no effect beyond its variable.", "var typeProtoEnum = reflect.TypeFor[protoEnum]()"⟩,
   ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.typeProtoMessage", "`reflect.TypeFor[T]()` (marshal_jsonpb.go:70, 335, 337), which Perennial's reflect model does not model. It returns the type\nof its type argument, cannot panic and has no effect beyond its variable.", "var typeProtoMessage = reflect.TypeFor[proto.Message]()"⟩,
-  ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.acceptHeader", "`http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in this tree's net/http (`Code/net/http.toml`;\nits body would change net/http's `Assumptions`, which trust-boundary axioms are stated over). It returns a string, cannot\npanic and has no effect beyond its variable (and the once-filled table of common headers in net/textproto).", "var acceptHeader = http.CanonicalHeaderKey(\"Accept\")"⟩,
-  ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.contentTypeHeader", "`http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in this tree's net/http (`Code/net/http.toml`;\nits body would change net/http's `Assumptions`, which trust-boundary axioms are stated over). It returns a string, cannot\npanic and has no effect beyond its variable (and the once-filled table of common headers in net/textproto).", "var contentTypeHeader = http.CanonicalHeaderKey(\"Content-Type\")"⟩,
-  ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.defaultMarshaler", "A composite literal of constants (marshaler_registry.go:20), whose fields have types of protojson, which is not\ntranslated. It cannot panic and has no effect beyond its variable.", "var defaultMarshaler = &HTTPBodyMarshaler{ Marshaler: &JSONPb{ MarshalOptions: protojson.MarshalOptions{ EmitUnpopulated … [sha256:213d1ec1a5193204]"⟩,
+  ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.acceptHeader", "Left out of the model, temporarily: `http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in\nthis tree's net/http (`Code/net/http.toml`; its body would change net/http's `Assumptions`, which trust-boundary axioms are\nstated over). It returns a string, cannot panic and has no effect beyond its variable (and the once-filled table of common\nheaders in net/textproto).", "var acceptHeader = http.CanonicalHeaderKey(\"Accept\")"⟩,
+  ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.contentTypeHeader", "Left out of the model, temporarily: `http.CanonicalHeaderKey` of a constant (marshaler_registry.go:17-18), names only in\nthis tree's net/http (`Code/net/http.toml`; its body would change net/http's `Assumptions`, which trust-boundary axioms are\nstated over). It returns a string, cannot panic and has no effect beyond its variable (and the once-filled table of common\nheaders in net/textproto).", "var contentTypeHeader = http.CanonicalHeaderKey(\"Content-Type\")"⟩,
   ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.encodedPathSplitter", "`regexp.MustCompile` of a constant (mux.go:47, query.go:26): regexp's compiler is not translated. It panics only on a pattern\nthat does not compile, the same at every start, and these two compile. It has no effect beyond its variable.", "var encodedPathSplitter = regexp.MustCompile(\"(/|%2F)\")"⟩,
   ⟨"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.valuesKeyRegexp", "`regexp.MustCompile` of a constant (mux.go:47, query.go:26): regexp's compiler is not translated. It panics only on a pattern\nthat does not compile, the same at every start, and these two compile. It has no effect beyond its variable.", "var valuesKeyRegexp = regexp.MustCompile(`^(.*)\\[(.*)\\]$`)"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.runtime where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.encoding.base64, pkg_id.fmt, pkg_id.math, pkg_id.net.http, pkg_id.net.textproto, pkg_id.strconv, pkg_id.strings, pkg_id.sync, pkg_id.time, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.grpclog, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.grpc.status, pkg_id.google_golang_org.protobuf.types.known.timestamppb, pkg_id.google_golang_org.protobuf.types.known.wrapperspb, pkg_id.errors, pkg_id.io, pkg_id.encoding.json, pkg_id.sort, pkg_id.google_golang_org.protobuf.proto, pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.types.known.fieldmaskpb, pkg_id.google_golang_org.genproto.googleapis.api.httpbody, pkg_id.bytes, pkg_id.reflect, pkg_id.regexp, pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule, pkg_id.google_golang_org.grpc, pkg_id.google_golang_org.grpc.health.grpc_health_v1, pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.utilities, pkg_id.net.url, pkg_id.google_golang_org.protobuf.types.known.emptypb]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.encoding.base64, pkg_id.fmt, pkg_id.math, pkg_id.net.http, pkg_id.net.textproto, pkg_id.strconv, pkg_id.strings, pkg_id.sync, pkg_id.time, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.grpclog, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.grpc.status, pkg_id.google_golang_org.protobuf.encoding.protojson, pkg_id.google_golang_org.protobuf.types.known.timestamppb, pkg_id.google_golang_org.protobuf.types.known.wrapperspb, pkg_id.errors, pkg_id.io, pkg_id.encoding.json, pkg_id.sort, pkg_id.google_golang_org.protobuf.proto, pkg_id.google_golang_org.protobuf.reflect.protoreflect, pkg_id.google_golang_org.protobuf.types.known.fieldmaskpb, pkg_id.google_golang_org.genproto.googleapis.api.httpbody, pkg_id.bytes, pkg_id.reflect, pkg_id.regexp, pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.internal.httprule, pkg_id.google_golang_org.grpc, pkg_id.google_golang_org.grpc.health.grpc_health_v1, pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.utilities, pkg_id.net.url, pkg_id.google_golang_org.protobuf.types.known.emptypb]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.grpc_ecosystem.grpc_gateway.v2.runtime)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1121,6 +1122,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.reflect.ValueOf []))) (Val #())) (Var "$a0")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType _root_.Perennial.reflect.Kind.ty _root_.Perennial.reflect.Value.ty)))) (LiteralValue [(KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k0"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v1"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k2"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v3"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k4"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v5"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k6"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v7"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k8"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v9"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k10"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v11"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k12"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v13"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k14"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v15"))), (KeyedElement (some (KeyExpression _root_.Perennial.reflect.Kind.ty (Var "$k16"))) (ElementExpression _root_.Perennial.reflect.Value.ty (Var "$v17")))]))))))))))))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc HTTPBodyMarshaler.ty))) (Let "$v0" (App (Val (GoInstruction (GoAlloc JSONPb.ty))) (Let "$v0" (Let "$v0" (Val #true)
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.protobuf.encoding.protojson.MarshalOptions.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"EmitUnpopulated")) (ElementExpression go.bool (Var "$v0")))])))
+  (Let "$v1" (Let "$v0" (Val #true)
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"DiscardUnknown")) (ElementExpression go.bool (Var "$v0")))])))
+  (App (Val (GoInstruction (CompositeLiteral JSONPb.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"MarshalOptions")) (ElementExpression _root_.Perennial.google_golang_org.protobuf.encoding.protojson.MarshalOptions.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"UnmarshalOptions")) (ElementExpression _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions.ty (Var "$v1")))])))))
+  (App (Val (GoInstruction (CompositeLiteral HTTPBodyMarshaler.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Marshaler")) (ElementExpression (go.GoType.PointerType JSONPb.ty) (Var "$v0")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"not match to the path pattern"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1134,6 +1142,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrInvalidPattern))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrNotMatch))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType HTTPBodyMarshaler.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultMarshaler))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType _root_.Perennial.reflect.Kind.ty _root_.Perennial.reflect.Value.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr convFromType))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -1168,6 +1178,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.google_golang_org.grpc.metadata.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.status.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.protobuf.encoding.protojson.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -1212,6 +1224,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc malformedHTTPHeaders (go.GoType.MapType go.string (go.GoType.StructType [])))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc convFromType (go.GoType.MapType _root_.Perennial.reflect.Kind.ty _root_.Perennial.reflect.Value.ty))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc defaultMarshaler (go.GoType.PointerType HTTPBodyMarshaler.ty))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc ErrNotMatch go.error)) (Val #()))))))
   (App (Val doExecute)
@@ -1664,41 +1678,85 @@ attribute [instance] JSONBuiltin.TypeAssumptions.type_repr
   JSONBuiltin.TypeAssumptions.method_set
   JSONBuiltin.TypeAssumptions.ptr_method_set
 
-opaque JSONPb.nonempty_type : NonemptyType.{0}
-def JSONPb : Type := JSONPb.nonempty_type.type
-instance JSONPb.nonempty : Nonempty JSONPb := JSONPb.nonempty_type.property
-opaque JSONPb.zero_val : ZeroVal JSONPb := ⟨Classical.ofNonempty⟩
-attribute [instance] JSONPb.zero_val
+structure JSONPb [GooseExts] where
+  mk ::
+  MarshalOptions' : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.MarshalOptions
+  UnmarshalOptions' : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions
+
+noncomputable instance JSONPb.zero_val [GooseExts] : ZeroVal JSONPb :=
+  ⟨JSONPb.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def JSONPb.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"MarshalOptions" _root_.Perennial.google_golang_org.protobuf.encoding.protojson.MarshalOptions.ty),
+(go.field_decl.EmbeddedField go!"UnmarshalOptions" _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions.ty)]
+
+@[irreducible] noncomputable def JSONPb.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  JSONPb.fieldsUnsealed
+
+noncomputable instance equals_unfold_JSONPb [GooseExts] [GoGlobalContext] :
+    EqualsUnfold JSONPb.fields JSONPb.fieldsUnsealed :=
+  ⟨by unfold JSONPb.fields; rfl⟩
+
+@[reducible] noncomputable def JSONPb.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType JSONPb.fields)
 
 class JSONPb.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying JSONPb.underlying JSONPb
   underlying : go.UnderlyingDirectedEq JSONPb.ty JSONPb.underlying
-  isUnderlying : go.IsUnderlying JSONPb.underlying JSONPb.underlying
+  get_MarshalOptions : ∀ (x : JSONPb), go.IsGoStepPureDetTagged under (StructFieldGet JSONPb.underlying go!"MarshalOptions") #x (Val #(x.MarshalOptions'))
+  set_MarshalOptions : ∀ (x : JSONPb) (y : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.MarshalOptions), go.IsGoStepPureDetTagged under (StructFieldSet JSONPb.underlying go!"MarshalOptions") (PairV #x #y) (Val #(({ x with MarshalOptions' := y } : JSONPb)))
+  get_UnmarshalOptions : ∀ (x : JSONPb), go.IsGoStepPureDetTagged under (StructFieldGet JSONPb.underlying go!"UnmarshalOptions") #x (Val #(x.UnmarshalOptions'))
+  set_UnmarshalOptions : ∀ (x : JSONPb) (y : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions), go.IsGoStepPureDetTagged under (StructFieldSet JSONPb.underlying go!"UnmarshalOptions") (PairV #x #y) (Val #(({ x with UnmarshalOptions' := y } : JSONPb)))
   method_set : go.MethodSetIs JSONPb.ty [(go!"Format", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.string]))), (go!"MarshalAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/encoding/protojson.marshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/encoding/protojson.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType JSONPb.ty) [(go!"ContentType", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.string]))), (go!"Delimiter", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"Format", (some (go.signature.Signature [_root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.string]))), (go!"Marshal", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"NewDecoder", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [Decoder.ty]))), (go!"NewEncoder", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [Encoder.ty]))), (go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.InterfaceType [])] false [go.error]))), (go!"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.marshalNonProtoField", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.SliceType go.byte), go.error]))), (go!"github.com/grpc-ecosystem/grpc-gateway/v2/runtime.marshalTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.InterfaceType [])] false [go.error]))), (go!"google.golang.org/protobuf/encoding/protojson.marshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/encoding/protojson.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.error])))]
 
 attribute [instance] JSONPb.TypeAssumptions.type_repr
   JSONPb.TypeAssumptions.underlying
-  JSONPb.TypeAssumptions.isUnderlying
+  JSONPb.TypeAssumptions.get_MarshalOptions
+  JSONPb.TypeAssumptions.set_MarshalOptions
+  JSONPb.TypeAssumptions.get_UnmarshalOptions
+  JSONPb.TypeAssumptions.set_UnmarshalOptions
   JSONPb.TypeAssumptions.method_set
   JSONPb.TypeAssumptions.ptr_method_set
 
-opaque DecoderWrapper.nonempty_type : NonemptyType.{0}
-def DecoderWrapper : Type := DecoderWrapper.nonempty_type.type
-instance DecoderWrapper.nonempty : Nonempty DecoderWrapper := DecoderWrapper.nonempty_type.property
-opaque DecoderWrapper.zero_val : ZeroVal DecoderWrapper := ⟨Classical.ofNonempty⟩
-attribute [instance] DecoderWrapper.zero_val
+structure DecoderWrapper [GooseExts] where
+  mk ::
+  Decoder' : Loc
+  UnmarshalOptions' : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions
+
+noncomputable instance DecoderWrapper.zero_val [GooseExts] : ZeroVal DecoderWrapper :=
+  ⟨DecoderWrapper.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def DecoderWrapper.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"Decoder" (go.GoType.PointerType _root_.Perennial.encoding.json.Decoder.ty)),
+(go.field_decl.EmbeddedField go!"UnmarshalOptions" _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions.ty)]
+
+@[irreducible] noncomputable def DecoderWrapper.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  DecoderWrapper.fieldsUnsealed
+
+noncomputable instance equals_unfold_DecoderWrapper [GooseExts] [GoGlobalContext] :
+    EqualsUnfold DecoderWrapper.fields DecoderWrapper.fieldsUnsealed :=
+  ⟨by unfold DecoderWrapper.fields; rfl⟩
+
+@[reducible] noncomputable def DecoderWrapper.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType DecoderWrapper.fields)
 
 class DecoderWrapper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying DecoderWrapper.underlying DecoderWrapper
   underlying : go.UnderlyingDirectedEq DecoderWrapper.ty DecoderWrapper.underlying
-  isUnderlying : go.IsUnderlying DecoderWrapper.underlying DecoderWrapper.underlying
+  get_Decoder : ∀ (x : DecoderWrapper), go.IsGoStepPureDetTagged under (StructFieldGet DecoderWrapper.underlying go!"Decoder") #x (Val #(x.Decoder'))
+  set_Decoder : ∀ (x : DecoderWrapper) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet DecoderWrapper.underlying go!"Decoder") (PairV #x #y) (Val #(({ x with Decoder' := y } : DecoderWrapper)))
+  get_UnmarshalOptions : ∀ (x : DecoderWrapper), go.IsGoStepPureDetTagged under (StructFieldGet DecoderWrapper.underlying go!"UnmarshalOptions") #x (Val #(x.UnmarshalOptions'))
+  set_UnmarshalOptions : ∀ (x : DecoderWrapper) (y : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.UnmarshalOptions), go.IsGoStepPureDetTagged under (StructFieldSet DecoderWrapper.underlying go!"UnmarshalOptions") (PairV #x #y) (Val #(({ x with UnmarshalOptions' := y } : DecoderWrapper)))
   method_set : go.MethodSetIs DecoderWrapper.ty [(go!"Buffered", (some (go.signature.Signature [] false [_root_.Perennial.io.Reader.ty]))), (go!"Decode", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"DisallowUnknownFields", (some (go.signature.Signature [] false []))), (go!"InputOffset", (some (go.signature.Signature [] false [go.int64]))), (go!"More", (some (go.signature.Signature [] false [go.bool]))), (go!"Token", (some (go.signature.Signature [] false [_root_.Perennial.encoding.json.Token.ty, go.error]))), (go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.error]))), (go!"UseNumber", (some (go.signature.Signature [] false []))), (go!"encoding/json.badStart", (some (go.signature.Signature [go.int] false [go.error]))), (go!"encoding/json.fetch", (some (go.signature.Signature [] false [go.error]))), (go!"encoding/json.readValue", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.encoding.json.Codec.ty)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/encoding/protojson.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType DecoderWrapper.ty) [(go!"Buffered", (some (go.signature.Signature [] false [_root_.Perennial.io.Reader.ty]))), (go!"Decode", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"DisallowUnknownFields", (some (go.signature.Signature [] false []))), (go!"InputOffset", (some (go.signature.Signature [] false [go.int64]))), (go!"More", (some (go.signature.Signature [] false [go.bool]))), (go!"Token", (some (go.signature.Signature [] false [_root_.Perennial.encoding.json.Token.ty, go.error]))), (go!"Unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.error]))), (go!"UseNumber", (some (go.signature.Signature [] false []))), (go!"encoding/json.badStart", (some (go.signature.Signature [go.int] false [go.error]))), (go!"encoding/json.fetch", (some (go.signature.Signature [] false [go.error]))), (go!"encoding/json.readValue", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.encoding.json.Codec.ty)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"google.golang.org/protobuf/encoding/protojson.unmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), _root_.Perennial.google_golang_org.protobuf.proto.Message.ty] false [go.error])))]
 
 attribute [instance] DecoderWrapper.TypeAssumptions.type_repr
   DecoderWrapper.TypeAssumptions.underlying
-  DecoderWrapper.TypeAssumptions.isUnderlying
+  DecoderWrapper.TypeAssumptions.get_Decoder
+  DecoderWrapper.TypeAssumptions.set_Decoder
+  DecoderWrapper.TypeAssumptions.get_UnmarshalOptions
+  DecoderWrapper.TypeAssumptions.set_UnmarshalOptions
   DecoderWrapper.TypeAssumptions.method_set
   DecoderWrapper.TypeAssumptions.ptr_method_set
 
@@ -2342,6 +2400,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_grpclog_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
+  import_protojson_Assumption : _root_.Perennial.google_golang_org.protobuf.encoding.protojson.Assumptions
   import_timestamppb_Assumption : _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Assumptions
   import_wrapperspb_Assumption : _root_.Perennial.google_golang_org.protobuf.types.known.wrapperspb.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
@@ -2418,6 +2477,7 @@ attribute [instance] Assumptions.rpcMethodKey_instance
   Assumptions.import_grpclog_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_status_Assumption
+  Assumptions.import_protojson_Assumption
   Assumptions.import_timestamppb_Assumption
   Assumptions.import_wrapperspb_Assumption
   Assumptions.import_errors_Assumption

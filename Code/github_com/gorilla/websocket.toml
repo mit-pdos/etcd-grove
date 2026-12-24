@@ -1,18 +1,10 @@
 # (real start-up, 2026-12-24) in etcdmain's import closure for its package initializer only (notes/real-startup-plan.md):
 # its variables and its `init` (an `http` dialer in the package's own table of proxy dialers); the client and the
-# server names only (the gRPC gateway is off in the deployment). `compress/flate` is not translated (nor is its
-# initializer run: it is in the closure of `compress/gzip` too, which the model imports without it).
+# server names only (the gRPC gateway is off in the deployment).
 translate = ["!*", "ErrBadHandshake", "errInvalidCompression", "errMalformedURL", "DefaultDialer", "nilDialer",
-  "flateWriterPools", "ErrCloseSent", "ErrReadLimit", "errWriteTimeout", "errUnexpectedEOF",
+  "flateWriterPools", "flateReaderPool", "ErrCloseSent", "ErrReadLimit", "errWriteTimeout", "errUnexpectedEOF",
   "errBadWriteOpCode", "errWriteClosed", "errInvalidControlFrame", "validReceivedCloseCodes", "keyGUID",
   "isTokenOctet", "proxy_Direct", "proxy_proxySchemes", "proxy_allProxyEnv", "proxy_noProxyEnv", "proxy_socks5Errors",
   "Close*", "init.0", "proxy_RegisterDialerType"]
-imports = ["*", "!compress/flate"]
+imports = ["*"]
 translate_types = true
-
-[[skip]]
-names = ["flateReaderPool"]
-reason = """
-`sync.Pool{New: func() interface{} { return flate.NewReader(nil) }}` (compression.go:23): a literal holding a function,
-which is built and not called. It cannot panic and has no effect beyond the variable. Not translated since the
-function names `compress/flate`, which is not translated."""

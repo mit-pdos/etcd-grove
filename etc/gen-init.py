@@ -6879,8 +6879,9 @@ SPECIAL['github_com.gorilla.websocket'] = newvars_cfg(dict(
 errors; the pointers `DefaultDialer`, `errWriteTimeout`, `errUnexpectedEOF` (which calls `io.ErrUnexpectedEOF.Error()`)
 and the proxy's two; `validReceivedCloseCodes`' map literal; `keyGUID`; `isTokenOctet`'s array literal;
 `proxy_socks5Errors`), then its translated `init()` (`proxy.go`: `proxy_RegisterDialerType("http", f)`, which makes the
-map of proxy dialers and stores `f`, not called). `flateReaderPool` (`compression.go:23`) is a goose `[[skip]]`.""",
-    before={'DefaultDialer': ['try wp_auto'], 'errWriteTimeout': ['try wp_auto'],
+map of proxy dialers and stores `f`, not called). `flateReaderPool`, a `sync.Pool` whose `New` is a function literal,
+stores the function without calling it.""",
+    before={'flateReaderPool': FLIT_STEPS, 'DefaultDialer': ['try wp_auto'], 'errWriteTimeout': ['try wp_auto'],
             'errUnexpectedEOF': ['ihave #Hio := _root_.Perennial.io.isInit_access $$ {Hd:io}',
                                  'iunfold _root_.Perennial.io.isInit at Hio', 'iNamed Hio',
                                  'iunfold _root_.Perennial.errors.newVar at HErrUnexpectedEOF',
@@ -10259,18 +10260,52 @@ _GWK = [('go.string', 24), ('go.bool', 1), ('go.float64', 14), ('go.float32', 13
 SPECIAL[_GWR] = newvars_cfg(dict(
     doc="""Its fact is `True`. Its initializer allocates its variables and runs their translated initializers:
 `DefaultContextTimeout`, `malformedHTTPHeaders` (a map literal), `convFromType` (a map from kinds to the
-conversion functions' `reflect.ValueOf`), the two errors and `currentQueryParser`. Goose `[[skip]]`s the
-others (`runtime.toml` says why).""",
+conversion functions' `reflect.ValueOf`), the two errors, `currentQueryParser` and `defaultMarshaler` (a literal of
+literals of constants). Goose `[[skip]]`s the others (`runtime.toml` says why).""",
     alloc_types={'DefaultContextTimeout': 'w64', 'malformedHTTPHeaders': 'Loc', 'convFromType': 'Loc',
-                 'currentQueryParser': 'GoInterface'},
+                 'currentQueryParser': 'GoInterface', 'defaultMarshaler': 'Loc'},
     before={'malformedHTTPHeaders': map_lit_steps('Hmh', 'GoString', 'Unit', 'go.string', '(go.GoType.StructType [])', 1),
             'convFromType': ['try wp_auto']
                 + [f'wp_apply (_root_.Perennial.reflect.wp_ValueOf.1 (t := go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) '
                    f'(u := go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) 19 1 _ rfl ((_root_.Perennial.reflect.directIfaceN_of_kind 0 (rfl : go.kindOf (go.GoType.FunctionType (go.signature.Signature [go.string] false [{t}, go.error])) = some 19) (by decide) (by decide)).trans (by decide)))' for t, _ in _GWK]
                 + map_lit_steps('Hcv', 'w64', '_root_.Perennial.reflect.Value', '_root_.Perennial.reflect.Kind.ty',
                                 '_root_.Perennial.reflect.Value.ty', 9),
-            'currentQueryParser': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)']},
+            'currentQueryParser': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)'],
+            'defaultMarshaler': ['try wp_auto']},
     imports=['Perennial.Proof.reflect.Link']), ['ErrNotMatch', 'ErrInvalidPattern'])
+
+# (real start-up, 2026-12-24) compress/flate, whose `NewReader` websocket's `flateReaderPool` names
+SPECIAL['compress.flate'] = newvars_cfg(dict(
+    doc=_START_DOC + """: `levels` and
+`codegenOrder` (slice literals), the array literals of its code tables, `errWriterClosed`, and three `sync.OnceValue`s
+of functions that are not called.""",
+    before={'levels': slice_lit_steps('lv'), 'codegenOrder': slice_lit_steps('cg'),
+            'huffOffset': FLIT_STEPS + ['wp_apply _root_.Perennial.sync.wp_OnceValue as %ho -', 'try wp_auto'],
+            'fixedLiteralEncoding': ['try wp_auto', 'wp_apply _root_.Perennial.sync.wp_OnceValue as %fl -', 'try wp_auto'],
+            'fixedOffsetEncoding': ['try wp_auto', 'wp_apply _root_.Perennial.sync.wp_OnceValue as %fo -', 'try wp_auto']},
+    rec_depth=100000, heavy=True), ['errWriterClosed'])
+SPECIAL['compress.flate']['alloc_types'] = _ALLOC_ANY
+# (real start-up, 2026-12-24) the packages `runtime`'s `defaultMarshaler` needs: protojson's options' types
+_PB = 'google_golang_org.protobuf'
+SPECIAL[f'{_PB}.internal.errors'] = newvars_cfg(dict(
+    doc=_START_DOC + """: `Error = errors.New("protobuf error")`.
+`prefix` (`errors.go:26`) is a goose `[[skip]]`."""), ['Error'])
+SPECIAL[f'{_PB}.reflect.protoregistry'] = dict(
+    doc=_START_DOC + """: the string `conflictPolicy`, the
+function value `ignoreConflict` (built, not called), the two empty registries `GlobalFiles` and `GlobalTypes`, and
+`NotFound = errors.New("not found")` of protobuf's `internal/errors`, whose real code is proved.""",
+    alloc_types=_ALLOC_ANY,
+    before={'ignoreConflict': ['try wp_auto'],
+            'NotFound': ['try wp_auto',
+                         f'wp_apply (EtcdGrove.pberrors.New.wp_proof EtcdGrove.pberrors.format.wp_proof '
+                         'go!"not found" [.lit go!"not found"] (by fmt_encode) (by fmt_fits) (by fmt_noquote)) as %xnf -',
+                         'try wp_auto']},
+    imports=[f'Proof.{_PB}.internal.errors.New', f'Proof.{_PB}.internal.errors.format'])
+SPECIAL[f'{_PB}.encoding.protojson'] = newvars_cfg(dict(
+    doc=_START_DOC + """: two `fmt.Errorf`s of
+constant texts. `typeFieldDesc` (`encode.go:179`) is a goose `[[skip]]`."""),
+    ['errEmptyObject', 'errMissingType'], errorf={'errEmptyObject': 'empty object',
+                                                  'errMissingType': 'missing "@type" field'})
 
 
 def part_raw(k, base, ext=None):

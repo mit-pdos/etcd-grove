@@ -6,8 +6,8 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact is `True`. Its initializer allocates its variables and runs their translated initializers:
 `DefaultContextTimeout`, `malformedHTTPHeaders` (a map literal), `convFromType` (a map from kinds to the
-conversion functions' `reflect.ValueOf`), the two errors and `currentQueryParser`. Goose `[[skip]]`s the
-others (`runtime.toml` says why).
+conversion functions' `reflect.ValueOf`), the two errors, `currentQueryParser` and `defaultMarshaler` (a literal of
+literals of constants). Goose `[[skip]]`s the others (`runtime.toml` says why).
 -/
 module
 
@@ -36,6 +36,7 @@ public import Proof.google_golang_org.grpc.grpclog.Init
 public import Proof.google_golang_org.grpc.health.grpc_health_v1.Init
 public import Proof.google_golang_org.grpc.metadata.Init
 public import Proof.google_golang_org.grpc.status.Init
+public import Proof.google_golang_org.protobuf.encoding.protojson.Init
 public import Proof.google_golang_org.protobuf.reflect.protoreflect.Init
 public import Proof.google_golang_org.protobuf.types.known.emptypb.Init
 public import Proof.google_golang_org.protobuf.types.known.fieldmaskpb.Init
