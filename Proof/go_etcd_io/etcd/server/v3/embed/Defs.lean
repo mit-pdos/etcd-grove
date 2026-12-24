@@ -82,6 +82,88 @@ def embed.defaultedCluster [GooseExts] (c : go_etcd_io.etcd.server.v3.embed.Conf
       types.clusterStr (us.map fun u => (if c.Name' = go!"" then go!"default" else c.Name', embed.urlStr u))
     else c.InitialCluster' }
 
+/-- The references `NewConfig` allocates: the URL slices, the outputs, the maps, the mutex, the discovery
+configuration's two records and the feature gate. -/
+structure embed.CfgRefs where
+  listenPeer : GoSlice
+  listenClient : GoSlice
+  advertisePeer : GoSlice
+  advertiseClient : GoSlice
+  logOutputs : GoSlice
+  cors : GoMap
+  hosts : GoMap
+  flagsSet : GoMap
+  loggerMu : Loc
+  secure : Loc
+  auth : Loc
+  gate : Loc
+
+/-- **The configuration `NewConfig` returns** (etcd's defaults), at the references `r` and the default log level
+`lvl`; every other field zero. -/
+def embed.defaultCfg [GooseExts] [GoGlobalContext] (r : embed.CfgRefs) (lvl : GoString) :
+    go_etcd_io.etcd.server.v3.embed.Config :=
+  { (zeroValDef : go_etcd_io.etcd.server.v3.embed.Config) with
+      MaxWalFiles' := W64 5
+      Name' := go!"default"
+      SnapshotCount' := W64 10000
+      SnapshotCatchUpEntries' := W64 5000
+      MaxTxnOps' := W64 128
+      MaxRequestBytes' := W64 1572864
+      MaxConcurrentStreams' := W32 4294967295
+      WarningApplyDuration' := W64 100000000
+      WarningUnaryRequestDuration' := W64 300000000
+      GRPCKeepAliveMinTime' := W64 5000000000
+      GRPCKeepAliveInterval' := W64 7200000000000
+      GRPCKeepAliveTimeout' := W64 20000000000
+      TickMs' := W64 100
+      ElectionMs' := W64 1000
+      InitialElectionTickAdvance' := true
+      ListenPeerUrls' := r.listenPeer
+      ListenClientUrls' := r.listenClient
+      AdvertisePeerUrls' := r.advertisePeer
+      AdvertiseClientUrls' := r.advertiseClient
+      ClusterState' := go!"new"
+      InitialCluster' := go!"default=http://localhost:2380"
+      InitialClusterToken' := go!"etcd-cluster"
+      StrictReconfigCheck' := true
+      Metrics' := go!"basic"
+      CORS' := r.cors
+      HostWhitelist' := r.hosts
+      AuthToken' := go!"simple"
+      BcryptCost' := W64 10
+      AuthTokenTTL' := W64 300
+      SelfSignedCertValidity' := W64 1
+      TlsMinVersion' := go!"TLS1.2"
+      PreVote' := true
+      loggerMu' := r.loggerMu
+      Logger' := go!"zap"
+      LogFormat' := go!"json"
+      LogOutputs' := r.logOutputs
+      LogLevel' := lvl
+      LogRotationConfigJSON' :=
+        go!"{\"maxsize\": 100, \"maxage\": 0, \"maxbackups\": 0, \"localtime\": false, \"compress\": false}"
+      EnableGRPCGateway' := true
+      DowngradeCheckTime' := W64 5000000000
+      MaxLearners' := W64 1
+      DistributedTracingAddress' := go!"localhost:4317"
+      DistributedTracingServiceName' := go!"etcd"
+      CompactHashCheckTime' := W64 60000000000
+      DiscoveryCfg' :=
+        { (zeroValDef : go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.DiscoveryConfig) with
+            ConfigSpec' :=
+              { (zeroValDef : go_etcd_io.etcd.client.v3.ConfigSpec) with
+                  DialTimeout' := W64 2000000000
+                  RequestTimeout' := W64 5000000000
+                  KeepAliveTime' := W64 2000000000
+                  KeepAliveTimeout' := W64 6000000000
+                  Secure' := r.secure
+                  Auth' := r.auth } }
+      AutoCompactionMode' := go!"periodic"
+      AutoCompactionRetention' := go!"0"
+      ServerFeatureGate' := interface.mkOk
+        (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #r.gate
+      FlagsExplicitlySet' := r.flagsSet }
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -104,6 +186,13 @@ theorem embed.varsInit_modes : embed.varsInit (GF := GF) (hG := hG) ⊢ iprop(
     globalAddr go_etcd_io.etcd.server.v3.embed.CompactorModeRevision ↦□ go!"revision") := by
   unfold embed.varsInit
   iintro ⟨#H1, #H2, -⟩
+  iframe #
+
+theorem embed.varsInit_urls : embed.varsInit (GF := GF) (hG := hG) ⊢ iprop(
+    globalAddr go_etcd_io.etcd.server.v3.embed.DefaultInitialAdvertisePeerURLs ↦□ go!"http://localhost:2380" ∗
+    globalAddr go_etcd_io.etcd.server.v3.embed.DefaultAdvertiseClientURLs ↦□ go!"http://localhost:2379") := by
+  unfold embed.varsInit
+  iintro ⟨-, -, #H1, #H2, -⟩
   iframe #
 
 theorem embed.varsInit_host : embed.varsInit (GF := GF) (hG := hG) ⊢ iprop(
