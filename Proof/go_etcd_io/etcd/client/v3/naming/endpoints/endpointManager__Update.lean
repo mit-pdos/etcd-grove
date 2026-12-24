@@ -180,7 +180,7 @@ theorem endpointManager.Update.wp_proof (wp_Marshal : encoding.json.MarshalUpdat
     · iframe #
       iframe Hobj
       ipureintro
-      exact ⟨hops, rfl, rfl⟩
+      exact ⟨OpT.sends_of_txnOps hops, rfl, rfl⟩
     ihave Hobj : txnObjAt (GF := GF) tp addrs ci cd ⟨opsTxn ops, false, true, false⟩ $$ [Hobj]
     · iExactEq Hobj
       simp [TxnModel.empty, opsTxn, TxnBuild.empty]
