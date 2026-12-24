@@ -24,6 +24,8 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 17 `health` | `healthShare eps heps`, `heps` the members' health addresses (`client/HealthDefs.lean`; #102 item 9; |
   | | in `wlShareH`, not in `wlShare`: only it reads `heps`) |
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
+  | 13 `locks` | the right to update the shared KV half for both contenders and their leases |
+  | 14 `moveLeader` | `maintShare eps` for Status and MoveLeader |
   | 15 `naming` | `namingShare eps` (`client/NamingRunDefs.lean`; #102 item 7) |
   | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
   | other | `True` |
@@ -234,6 +236,14 @@ def maintShare (eps : List GoString) : IProp GF :=
     ⌜Γ.auth = false ∧ eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
     (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl)
 
+/-- Health can observe revisions through the shared half. Locks alone
+receives the right to update that half for both sessions. -/
+def locksShare (eps : List GoString) : IProp GF :=
+  iprop(∃ (Γ : DistView) (σ : KVState) (γs : GName),
+    ⌜Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧
+      σ.changes = [[]] ∧ KMStateOk σ⌝ ∗ membersAt (Gg := Gg) eps Γ ∗
+      kvHalfAt (Gg := Gg) Γ.kv γs ∗ ghostVar γs (1 : Qp).half σ)
+
 /-- **Workload `w`'s orchestrator share** (see the file header). -/
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   if w.kind = W64 0 then kvOrchPreNs (Gg := Gg) eps ns w.ops
@@ -253,6 +263,8 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   -- table, which serves `Status` and `MoveLeader` too
   else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
+  else if w.kind = W64 19 then locksShare (Gg := Gg) eps
+  else if w.kind = W64 13 then locksShare (Gg := Gg) eps
   else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
   else if w.kind = W64 15 then namingShare (Gg := Gg) eps
   else iprop(True)
@@ -335,6 +347,14 @@ theorem wlShare_authAdmin (h : w.kind = W64 12) :
     wlShare (Gg := Gg) w eps ns = authAdminShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_locks (h : w.kind = W64 13) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_recipes (h : w.kind = W64 19) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_mirror (h : w.kind = W64 16) : wlShare (Gg := Gg) w eps ns = mirrorShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
@@ -343,7 +363,9 @@ theorem wlShare_naming (h : w.kind = W64 15) : wlShare (Gg := Gg) w eps ns = nam
 
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  iterate 11 rw [if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide)))]
+  repeat' rw [if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 

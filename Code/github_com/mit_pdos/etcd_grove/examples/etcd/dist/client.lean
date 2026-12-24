@@ -101,6 +101,27 @@ attribute [instance] healthCount.TypeAssumptions.type_repr
   healthCount.TypeAssumptions.method_set
   healthCount.TypeAssumptions.ptr_method_set
 
+class fencePair.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying fencePair.underlying fencePair
+  underlying : go.UnderlyingDirectedEq fencePair.ty fencePair.underlying
+  get_mu : ∀ (x : fencePair), go.IsGoStepPureDetTagged under (StructFieldGet fencePair.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : fencePair) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet fencePair.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : fencePair)))
+  get_first : ∀ (x : fencePair), go.IsGoStepPureDetTagged under (StructFieldGet fencePair.underlying go!"first") #x (Val #(x.first'))
+  set_first : ∀ (x : fencePair) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet fencePair.underlying go!"first") (PairV #x #y) (Val #(({ x with first' := y } : fencePair)))
+  method_set : go.MethodSetIs fencePair.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType fencePair.ty) [(go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.check", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty), go.string, _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty] false [go.bool])))]
+  ptr_check_unfold : MethodUnfold (go.GoType.PointerType fencePair.ty) go!"check" fencePair.check.impl
+
+attribute [instance] fencePair.TypeAssumptions.type_repr
+  fencePair.TypeAssumptions.underlying
+  fencePair.TypeAssumptions.get_mu
+  fencePair.TypeAssumptions.set_mu
+  fencePair.TypeAssumptions.get_first
+  fencePair.TypeAssumptions.set_first
+  fencePair.TypeAssumptions.method_set
+  fencePair.TypeAssumptions.ptr_method_set
+  fencePair.TypeAssumptions.ptr_check_unfold
+
 class maintCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying maintCount.underlying maintCount
   underlying : go.UnderlyingDirectedEq maintCount.ty maintCount.underlying
@@ -298,6 +319,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   aaState_instance : aaState.TypeAssumptions
   Result_instance : Result.TypeAssumptions
   healthCount_instance : healthCount.TypeAssumptions
+  fencePair_instance : fencePair.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
   hashAnswer_instance : hashAnswer.TypeAssumptions
   mirrorKV_instance : mirrorKV.TypeAssumptions
@@ -375,6 +397,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   gone_unfold : FuncUnfold gone [] gone.impl
   RunLeaseExpiry_unfold : FuncUnfold RunLeaseExpiry [] RunLeaseExpiry.impl
   keepAliveResult_unfold : FuncUnfold keepAliveResult [] keepAliveResult.impl
+  contend_unfold : FuncUnfold contend [] contend.impl
+  RunLocks_unfold : FuncUnfold RunLocks [] RunLocks.impl
   pickInt_unfold : FuncUnfold pickInt [] pickInt.impl
   RunMaint_unfold : FuncUnfold RunMaint [] RunMaint.impl
   maintRound_unfold : FuncUnfold maintRound [] maintRound.impl
@@ -410,6 +434,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ConnectRetry_unfold : FuncUnfold ConnectRetry [] ConnectRetry.impl
   NodeMain_unfold : FuncUnfold NodeMain [] NodeMain.impl
   reportAll_unfold : FuncUnfold reportAll [] reportAll.impl
+  RunRecipes_unfold : FuncUnfold RunRecipes [] RunRecipes.impl
   RunWatch_unfold : FuncUnfold RunWatch [] RunWatch.impl
   collectPrev_unfold : FuncUnfold collectPrev [] collectPrev.impl
   checkPrev_unfold : FuncUnfold checkPrev [] checkPrev.impl
@@ -449,6 +474,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_transport_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
+  import_concurrency_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.concurrency.Assumptions
+  import_releasecheck_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_mirror_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.mirror.Assumptions
@@ -457,6 +484,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_grpc_resolver_Assumption : _root_.Perennial.google_golang_org.grpc.resolver.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
+  import_recipecheck_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.recipecheck.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
@@ -468,6 +496,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.aaState_instance
   Assumptions.Result_instance
   Assumptions.healthCount_instance
+  Assumptions.fencePair_instance
   Assumptions.maintCount_instance
   Assumptions.hashAnswer_instance
   Assumptions.mirrorKV_instance
@@ -545,6 +574,8 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.gone_unfold
   Assumptions.RunLeaseExpiry_unfold
   Assumptions.keepAliveResult_unfold
+  Assumptions.contend_unfold
+  Assumptions.RunLocks_unfold
   Assumptions.pickInt_unfold
   Assumptions.RunMaint_unfold
   Assumptions.maintRound_unfold
@@ -580,6 +611,7 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.ConnectRetry_unfold
   Assumptions.NodeMain_unfold
   Assumptions.reportAll_unfold
+  Assumptions.RunRecipes_unfold
   Assumptions.RunWatch_unfold
   Assumptions.collectPrev_unfold
   Assumptions.checkPrev_unfold
@@ -619,6 +651,8 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_transport_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
+  Assumptions.import_concurrency_Assumption
+  Assumptions.import_releasecheck_Assumption
   Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_mvccpb_Assumption
   Assumptions.import_mirror_Assumption
@@ -627,6 +661,7 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_grpc_resolver_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
+  Assumptions.import_recipecheck_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_cache_Assumption
   Assumptions.import_lintest_Assumption
