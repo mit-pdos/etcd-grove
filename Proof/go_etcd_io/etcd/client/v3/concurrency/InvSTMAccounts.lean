@@ -1,11 +1,11 @@
 /-
 **Transfers between accounts, over a committed STM attempt** (pure; #102 item 13). Lean-first (no Rocq counterpart).
 
-Accounts are the keys `ks`: each holds a balance (a natural number, encoded by `dec`; an absent key holds `init`).
-`AcctOk`: only accounts are present, and the balances add up to what they were at the start. A transfer
-(`AcctTransfer`: read two accounts, take `x ≤` the first's balance, write both) committed at any level but
-`ReadCommitted` keeps it (`acctOk_transfer`), and adds the number of its puts to the sum of the keys' versions
-(`acctPuts`), which counts the puts since no account is ever deleted. `AcctOk.audit` is what a read of all accounts sees.
+Accounts are the keys `ks`: each holds a balance, which `rd` reads from its value (an absent key's value is `[]`, which
+says `init`) and `enc` writes. `AcctOk`: only accounts are present, each with a balance, and the balances add up to
+`init` for each account. A transfer (`AcctTransfer`: read two accounts, take a part of the first's balance, write both)
+committed at any level but `ReadCommitted` keeps it (`acctOk_transfer`), and adds the number of its puts to the sum of
+the keys' versions (`acctPuts`), which counts the puts since no account is ever deleted.
 -/
 module
 
@@ -49,9 +49,17 @@ theorem le_sum_of_mem : ∀ {l : List Nat} {n : Nat}, n ∈ l → n ≤ l.sum
     · omega
     · have := le_sum_of_mem h; omega
 
+theorem sum_map_nonneg {ks : List GoString} {f : GoString → Int} (h : ∀ k ∈ ks, 0 ≤ f k) : 0 ≤ (ks.map f).sum := by
+  induction ks with
+  | nil => simp
+  | cons k ks ih =>
+    have := h k List.mem_cons_self
+    have := ih fun x hx => h x (List.mem_cons_of_mem _ hx)
+    simp only [List.map_cons, List.sum_cons]; omega
+
 /-- Two functions that differ at one key of a list without repetition. -/
-theorem sum_map_update {ks : List GoString} (hnd : ks.Nodup) (f g : GoString → Nat) {k0 : GoString}
-    (hk : k0 ∈ ks) (h : ∀ k, k ≠ k0 → f k = g k) :
+theorem sum_map_update {ks : List GoString} (hnd : ks.Nodup) (f g : GoString → Int) {k0 : GoString}
+    (hk : k0 ∈ ks) (h : ∀ k ∈ ks, k ≠ k0 → f k = g k) :
     (ks.map f).sum + g k0 = (ks.map g).sum + f k0 := by
   induction ks with
   | nil => simp at hk
@@ -60,19 +68,24 @@ theorem sum_map_update {ks : List GoString} (hnd : ks.Nodup) (f g : GoString →
     simp only [List.map_cons, List.sum_cons]
     by_cases hkk : k = k0
     · subst hkk
-      have : ks.map f = ks.map g := List.map_congr_left fun x hx => h x fun hx' => hnd.1 (hx' ▸ hx)
+      have : ks.map f = ks.map g :=
+        List.map_congr_left fun x hx => h x (List.mem_cons_of_mem _ hx) fun hx' => hnd.1 (hx' ▸ hx)
       rw [this]; omega
     · have := ih hnd.2 ((List.mem_cons.1 hk).resolve_left (Ne.symm hkk))
-      have := h k hkk
+        fun x hx => h x (List.mem_cons_of_mem _ hx)
+      have := h k List.mem_cons_self hkk
       omega
 
 /-- **A sum over the key-values of a sorted state whose keys are among `ks` is a sum over `ks`.** -/
-theorem sum_kvs_eq {ks : List GoString} (hnd : ks.Nodup) (g : EtcdKv → Nat) :
+theorem sum_kvs_eq {ks : List GoString} (hnd : ks.Nodup) (g : EtcdKv → Int) :
     ∀ {s : List EtcdKv}, (s.map EtcdKv.key).Pairwise go.GoStringLt → (∀ v ∈ s, v.key ∈ ks) →
       (s.map g).sum = (ks.map fun k => ((kvAt s k).map g).getD 0).sum
   | [], _, _ => by
-    have : ks.map (fun k => ((kvAt [] k).map g).getD 0) = ks.map fun _ => 0 := rfl
-    rw [this, List.map_const', List.sum_replicate_nat]; simp
+    have h : ∀ l : List GoString, (l.map fun k => ((kvAt [] k).map g).getD 0).sum = 0 := fun l => by
+      induction l with
+      | nil => rfl
+      | cons k l ih => rw [List.map_cons, List.sum_cons, ih]; rfl
+    rw [h]; rfl
   | w :: ws, hs, hk => by
     rw [List.map_cons, List.pairwise_cons] at hs
     have ih := sum_kvs_eq hnd g hs.2 fun v hv => hk v (List.mem_cons_of_mem _ hv)
@@ -86,102 +99,78 @@ theorem sum_kvs_eq {ks : List GoString} (hnd : ks.Nodup) (g : EtcdKv → Nat) :
         exact absurd this (go.goStringLt_irrefl _)
     have hu := sum_map_update hnd (fun k => ((kvAt (w :: ws) k).map g).getD 0)
       (fun k => ((kvAt ws k).map g).getD 0) (hk w List.mem_cons_self) (by
-        intro k hkw
+        intro k _ hkw
         simp only [kvAt_cons, ite_eq_right (Ne.symm hkw)])
     simp only [kvAt_cons, hw, ↓reduceIte, Option.map_some, Option.getD_some, Option.map_none,
-      Option.getD_none, Nat.add_zero] at hu
+      Option.getD_none, Int.add_zero] at hu
     simp only [List.map_cons, List.sum_cons, kvAt_cons]
     omega
 
 /-! ## The accounts -/
 
-/-- The key-value `v` of an account (`none`: absent) says that it holds `n`. -/
-def AcctHolds (init : Nat) (dec : Nat → GoString) (v : Option EtcdKv) (n : Nat) : Prop :=
-  match v with
-  | none => n = init
-  | some v => v.value = dec n
-
-/-- **The accounts `ks` of the state `s`**: only they are present, each put at least once, and they hold balances that
-add up to `init` each. -/
-def AcctOk (ks : List GoString) (init : Nat) (dec : Nat → GoString) (s : List EtcdKv) : Prop :=
-  (s.map EtcdKv.key).Pairwise go.GoStringLt ∧ (∀ v ∈ s, v.key ∈ ks ∧ 0 < sint.Z v.version) ∧
-    ∃ b : GoString → Nat, (∀ k ∈ ks, AcctHolds init dec (kvAt s k) (b k)) ∧ (ks.map b).sum = init * ks.length
+/-- **The accounts `ks` of the state `s`**: only they are present, each with a balance, and the balances, with `init` for
+each absent account, add up to `init` for each account. -/
+def AcctOk (ks : List GoString) (init : Int) (rd : GoString → Option Int) (s : List EtcdKv) : Prop :=
+  (s.map EtcdKv.key).Pairwise go.GoStringLt ∧ (∀ v ∈ s, v.key ∈ ks) ∧ (∀ v ∈ s, (rd v.value).isSome) ∧
+    (s.map fun v => (rd v.value).getD 0).sum + init * ((ks.length : Int) - s.length) = init * ks.length
 
 /-- **The puts of the accounts**: the sum of their keys' versions. -/
-def acctPuts (s : List EtcdKv) : Nat := (s.map fun v => sint.nat v.version).sum
+def acctPuts (s : List EtcdKv) : Nat := (s.map fun v => uint.nat v.version).sum
 
-theorem AcctOk.nil (ks : List GoString) (init : Nat) (dec : Nat → GoString) : AcctOk ks init dec [] := by
-  refine ⟨by simp, by simp, fun _ => init, fun k _ => rfl, ?_⟩
-  rw [List.map_const', List.sum_replicate_nat, Nat.mul_comm]
+/-- The value of the key `k` (`[]` if absent), as a get answers it. -/
+def valAt (s : List EtcdKv) (k : GoString) : GoString := ((kvAt s k).map EtcdKv.value).getD []
 
-theorem acctPuts_nil : acctPuts [] = 0 := rfl
+/-- The version of the key `k`, `0` if absent. -/
+def verAt (s : List EtcdKv) (k : GoString) : Int := ((kvAt s k).map fun v => (uint.nat v.version : Int)).getD 0
 
-/-- **What a read of all accounts sees**: the present ones' balances `ns`, in order, none above the total; with `init`
-for each absent one they add up to the total. -/
-theorem AcctOk.audit {ks : List GoString} (hnd : ks.Nodup) {init : Nat} {dec : Nat → GoString} {s : List EtcdKv}
-    (h : AcctOk ks init dec s) :
-    s.length ≤ ks.length ∧ ∃ ns : List Nat, ns.length = s.length ∧
-      (∀ (i : Nat) (v : EtcdKv) (n : Nat), s[i]? = some v → ns[i]? = some n →
-        v.value = dec n ∧ n ≤ init * ks.length) ∧
-      ns.sum + init * (ks.length - s.length) = init * ks.length := by
-  obtain ⟨hs, hk, b, hb, hsum⟩ := h
-  have hk' : ∀ v ∈ s, v.key ∈ ks := fun v hv => (hk v hv).1
-  have e1 := sum_kvs_eq hnd (fun v => b v.key) hs hk'
-  have e2 := sum_kvs_eq hnd (fun _ => 1) hs hk'
-  -- over `ks`: a balance is the present key's, or `init`
-  have key : ∀ l : List GoString, (∀ k ∈ l, k ∈ ks) →
-      (l.map b).sum + init * (l.map fun k => ((kvAt s k).map fun _ => 1).getD 0).sum =
-        (l.map fun k => ((kvAt s k).map fun v => b v.key).getD 0).sum + init * l.length ∧
-      (l.map fun k => ((kvAt s k).map fun _ => 1).getD 0).sum ≤ l.length := by
-    intro l
+theorem acctPuts_eq {ks : List GoString} (hnd : ks.Nodup) {s : List EtcdKv}
+    (hs : (s.map EtcdKv.key).Pairwise go.GoStringLt) (hk : ∀ v ∈ s, v.key ∈ ks) :
+    (acctPuts s : Int) = (ks.map (verAt s)).sum := by
+  have h : ∀ l : List EtcdKv, (acctPuts l : Int) = (l.map fun v => (uint.nat v.version : Int)).sum := fun l => by
     induction l with
-    | nil => intro _; simp
+    | nil => rfl
+    | cons v l ih =>
+      simp only [acctPuts, List.map_cons, List.sum_cons] at ih ⊢
+      omega
+  rw [h, sum_kvs_eq hnd _ hs hk]; rfl
+
+/-- The balances of all accounts, absent ones' too. -/
+theorem acct_total {ks : List GoString} (hnd : ks.Nodup) {init : Int} {rd : GoString → Option Int}
+    (h0 : rd [] = some init) {s : List EtcdKv} (hs : (s.map EtcdKv.key).Pairwise go.GoStringLt)
+    (hk : ∀ v ∈ s, v.key ∈ ks) :
+    (ks.map fun k => (rd (valAt s k)).getD 0).sum =
+      (s.map fun v => (rd v.value).getD 0).sum + init * ((ks.length : Int) - s.length) := by
+  have e := sum_kvs_eq hnd (fun v => (rd v.value).getD 0 - init) hs hk
+  have h1 : ∀ l : List EtcdKv, (l.map fun v => (rd v.value).getD 0 - init).sum =
+      (l.map fun v => (rd v.value).getD 0).sum - init * l.length := fun l => by
+    induction l with
+    | nil => simp
+    | cons v l ih =>
+      simp only [List.map_cons, List.sum_cons, List.length_cons, ih, Int.natCast_add, Int.mul_add]
+      omega
+  have h2 : ∀ l : List GoString, (l.map fun k => (rd (valAt s k)).getD 0).sum =
+      (l.map fun k => ((kvAt s k).map fun v => (rd v.value).getD 0 - init).getD 0).sum + init * l.length := fun l => by
+    induction l with
+    | nil => simp
     | cons k l ih =>
-      intro hl
-      obtain ⟨ih1, ih2⟩ := ih fun x hx => hl x (List.mem_cons_of_mem _ hx)
-      have hbk := hb k (hl k List.mem_cons_self)
-      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.mul_add, Nat.mul_one]
-      cases hkv : kvAt s k with
-      | none =>
-        rw [hkv] at hbk
-        simp only [AcctHolds] at hbk
-        simp only [Option.map_none, Option.getD_none, Nat.mul_zero]
-        omega
-      | some v =>
-        have := (kvAt_some hkv).2
-        simp only [Option.map_some, Option.getD_some, this, Nat.mul_one]
-        omega
-  obtain ⟨k1, k2⟩ := key ks fun _ h => h
-  rw [← e1, ← e2, hsum] at k1
-  rw [← e2] at k2
-  have hl : (s.map fun _ => 1).sum = s.length := by
-    rw [List.map_const', List.sum_replicate_nat]; simp
-  rw [hl] at k1 k2
-  have hm : init * (ks.length - s.length) + init * s.length = init * ks.length := by
-    rw [← Nat.mul_add, Nat.sub_add_cancel k2]
-  refine ⟨k2, s.map fun v => b v.key, by simp, ?_, by omega⟩
-  intro i v n hv hn
-  rw [List.getElem?_map, hv] at hn
-  simp only [Option.map_some, Option.some.injEq] at hn
-  subst hn
-  have hv := List.mem_of_getElem? hv
-  have h1 := hb v.key (hk' v hv)
-  rw [kvAt_of_mem hs hv] at h1
-  refine ⟨h1, ?_⟩
-  rw [← hsum]
-  exact le_sum_of_mem (List.mem_map_of_mem (hk' v hv))
+      rw [List.map_cons, List.sum_cons, ih]
+      simp only [List.map_cons, List.sum_cons, List.length_cons, Int.natCast_add, Int.mul_add, valAt]
+      cases kvAt s k with
+      | none => simp only [Option.map_none, Option.getD_none, h0, Option.getD_some]; omega
+      | some v => simp only [Option.map_some, Option.getD_some]; omega
+  rw [h2, ← e, h1, Int.mul_sub]
+  omega
 
 /-! ## A transfer -/
 
-/-- **The attempt `st` is a transfer from the account `f` to the account `t`** (perhaps the same): it read `f` as holding
-`a` (`rd`: what the program takes a value to say, `[]` an absent key's), takes `x ≤ a` from it and gives it to `t`. When
-`t = f`, the second read is of the attempt's own write, and `f` is written once, with `a`. -/
-def AcctTransfer (dec : Nat → GoString) (rd : GoString → Nat → Prop) (f t : GoString) (st : STMSt) : Prop :=
-  ∃ (ef : ReadM) (a x : Nat), st.reads !! f = some ef ∧ rd ef.value a ∧ x ≤ a ∧
-    ((f = t ∧ ∀ k, st.writes !! k = if k = f then some (.put (dec a) (W64 0)) else none) ∨
-     (f ≠ t ∧ ∃ (et : ReadM) (b : Nat), st.reads !! t = some et ∧ rd et.value b ∧
-        ∀ k, st.writes !! k = if k = f then some (.put (dec (a - x)) (W64 0))
-          else if k = t then some (.put (dec (b + x)) (W64 0)) else none))
+/-- **The attempt `st` moves a part `x` of the balance of the account `f` to the account `t`** (perhaps the same: then it
+writes back the balance it read). -/
+def AcctTransfer (rd : GoString → Option Int) (enc : Int → GoString) (f t : GoString) (st : STMSt) : Prop :=
+  ∃ (ef : ReadM) (a x : Int), st.reads !! f = some ef ∧ rd ef.value = some a ∧ 0 ≤ x ∧ x ≤ a ∧
+    ((f = t ∧ ∀ k, st.writes !! k = if k = f then some (.put (enc a) (W64 0)) else none) ∨
+     (f ≠ t ∧ ∃ (et : ReadM) (b : Int), st.reads !! t = some et ∧ rd et.value = some b ∧
+        ∀ k, st.writes !! k = if k = f then some (.put (enc (a - x)) (W64 0))
+          else if k = t then some (.put (enc (b + x)) (W64 0)) else none))
 
 /-- A write set's operations keep a state sorted. -/
 theorem runOps_writeOps_sorted (R : w64) (s : List EtcdKv) (writes : GMap GoString WriteM) (ops : List TxnOp)
@@ -192,150 +181,160 @@ theorem runOps_writeOps_sorted (R : w64) (s : List EtcdKv) (writes : GMap GoStri
   rw [List.pairwise_map] at hs ⊢
   exact (runOps_writes R _ s (writes_list_nodup writes ks hks) hs).1
 
-/-- The version of an account's key, `0` if absent. -/
-def acctVer (v : Option EtcdKv) : Nat := (v.map fun v => sint.nat v.version).getD 0
-
-/-- A put adds one to the version (a positive one, or an absent key's `0`). -/
-theorem acctVer_put (R : w64) (k : GoString) (old : Option EtcdKv) (v : GoString) (l : w64)
-    (h0 : ∀ o, old = some o → 0 < sint.Z o.version) (h : acctVer old + 1 < 2 ^ 63) :
-    ∃ nv, applyWriteKv R k old (some (.put v l)) = some nv ∧ nv.value = v ∧ 0 < sint.Z nv.version ∧
-      acctVer (some nv) = acctVer old + 1 := by
-  cases old with
-  | none => exact ⟨_, rfl, rfl, (by decide : 0 < sint.Z (W64 1)), by simp only [acctVer, Option.map_some, Option.getD_some, Option.map_none, Option.getD_none]; word⟩
-  | some o =>
-    have := h0 o rfl
-    simp only [acctVer, Option.map_some, Option.getD_some] at h ⊢
-    exact ⟨_, rfl, rfl, by word, by word⟩
-
-/-- **A committed transfer keeps the accounts and counts its puts** (every level but `ReadCommitted`). `rd` reads the
-encoding of a balance back, and an absent account's value (`[]`) as `init`. The versions must not wrap (`hroom`). -/
-theorem acctOk_transfer {ks : List GoString} (hnd : ks.Nodup) {init : Nat} {dec : Nat → GoString}
-    {rd : GoString → Nat → Prop} (hrd0 : ∀ n, rd [] n → n = init)
-    (hrd : ∀ m n, m ≤ init * ks.length → rd (dec m) n → n = m)
-    {f t : GoString} (hf : f ∈ ks) (ht : t ∈ ks) {st : STMSt} (hst : AcctTransfer dec rd f t st)
+/-- **A committed transfer keeps the accounts and counts its puts** (every level but `ReadCommitted`): `rd` reads back
+what `enc` writes of a balance up to the total, and no value says a negative balance. The versions must not wrap
+(`hroom`). -/
+theorem acctOk_transfer {ks : List GoString} (hnd : ks.Nodup) {init : Int} {rd : GoString → Option Int}
+    {enc : Int → GoString} (h0 : rd [] = some init) (hpos : ∀ v n, rd v = some n → 0 ≤ n)
+    (henc : ∀ n, 0 ≤ n → n ≤ init * ks.length → rd (enc n) = some n)
+    {f t : GoString} (hf : f ∈ ks) (ht : t ∈ ks) {st : STMSt} (hst : AcctTransfer rd enc f t st)
     {pfx : GoString} {lvl lo R : w64} {s s' : List EtcdKv} {ops : List TxnOp}
     (hc : STMCommitted pfx lvl lo st R s s' ops) (hl : lvl ≠ isoRC)
-    (hs : AcctOk ks init dec s) (hroom : acctPuts s + 2 < 2 ^ 63) :
-    AcctOk ks init dec s' ∧ acctPuts s' = acctPuts s + (if f = t then 1 else 2) := by
+    (hs : AcctOk ks init rd s) (hroom : acctPuts s + 2 < 2 ^ 63) :
+    AcctOk ks init rd s' ∧ acctPuts s' = acctPuts s + (if f = t then 1 else 2) := by
   have hw := stmCommitted_writes pfx lvl lo st R s s' ops hc
   obtain ⟨-, rfl, hops, -, -, -, hagree, -⟩ := hc
   have hagree := hagree hl
-  obtain ⟨hsort, hkeys, b, hb, hsum⟩ := hs
+  obtain ⟨hsort, hkeys, hsome, hsum⟩ := hs
   have hsort' := runOps_writeOps_sorted R s st.writes ops hsort hops
   generalize (runOps R s ops).1 = s' at hw hsort' ⊢
-  have hP : acctPuts s = (ks.map fun k => acctVer (kvAt s k)).sum :=
-    sum_kvs_eq hnd _ hsort fun v hv => (hkeys v hv).1
-  have hle : ∀ k ∈ ks, acctVer (kvAt s k) ≤ acctPuts s := fun k hk => by
-    rw [hP]
-    exact le_sum_of_mem (List.mem_map_of_mem hk)
-  have hble : ∀ k ∈ ks, b k ≤ init * ks.length := fun k hk => by
-    rw [← hsum]
-    exact le_sum_of_mem (List.mem_map_of_mem hk)
-  have hpos : ∀ k o, kvAt s k = some o → 0 < sint.Z o.version := fun k o h => (hkeys o (kvAt_some h).1).2
+  rw [← acct_total hnd h0 hsort hkeys] at hsum
+  have hP := acctPuts_eq hnd hsort hkeys
   -- what the program read is what the state holds
-  have hread : ∀ k ∈ ks, ∀ e n, st.reads !! k = some e → rd e.value n → n = b k := by
-    intro k hk e n he hn
-    have h1 := hagree k e he
-    have h2 := hb k hk
-    rw [h1] at h2
-    unfold ReadM.value at hn
-    cases hv : e.kv with
-    | none => rw [hv] at h2 hn; exact (hrd0 n hn).trans h2.symm
-    | some v =>
-      rw [hv] at h2 hn
-      simp only [AcctHolds] at h2
-      simp only [h2] at hn
-      exact hrd _ _ (hble k hk) hn
-  have hput : ∀ k ∈ ks, ∀ v, st.writes !! k = some (.put v (W64 0)) →
-      ∃ nv, kvAt s' k = some nv ∧ nv.value = v ∧ 0 < sint.Z nv.version ∧
-        acctVer (kvAt s' k) = acctVer (kvAt s k) + 1 := by
-    intro k hk v hv
-    have := hle k hk
-    obtain ⟨nv, h1, h2, h3, h4⟩ := acctVer_put R k (kvAt s k) v (W64 0) (hpos k) (by omega)
-    have h5 : kvAt s' k = some nv := by rw [hw k, hv, h1]
-    exact ⟨nv, h5, h2, h3, by rw [h5, h4]⟩
+  have hread : ∀ k e, st.reads !! k = some e → e.value = valAt s k := by
+    intro k e he
+    unfold valAt ReadM.value
+    rw [hagree k e he]
+    cases e.kv <;> rfl
+  have hnn : ∀ k, 0 ≤ (rd (valAt s k)).getD 0 := fun k => by
+    cases h : rd (valAt s k) with
+    | none => simp
+    | some n => exact hpos _ _ h
+  have hver : ∀ k v, kvAt s k = some v → uint.nat v.version ≤ acctPuts s := fun k v h =>
+    le_sum_of_mem (List.mem_map_of_mem (f := fun v : EtcdKv => uint.nat v.version) (kvAt_some h).1)
+  -- a key the transfer put, or left
+  have hput : ∀ k v, st.writes !! k = some (.put v (W64 0)) → valAt s' k = v ∧ verAt s' k = verAt s k + 1 := by
+    intro k v hv
+    have h := hw k
+    rw [hv] at h
+    unfold valAt verAt
+    rw [h]
+    cases ho : kvAt s k with
+    | none => refine ⟨rfl, ?_⟩; simp only [applyWriteKv, Option.map_some, Option.getD_some, Option.map_none,
+        Option.getD_none]; word
+    | some o =>
+      have := hver k o ho
+      refine ⟨rfl, ?_⟩
+      simp only [applyWriteKv, Option.map_some, Option.getD_some]; word
   have hkeep : ∀ k, st.writes !! k = none → kvAt s' k = kvAt s k := by
     intro k hk; rw [hw k, hk]; rfl
-  obtain ⟨ef, a, x, hef, hrf, hx, hcase⟩ := hst
-  have ha := hread f hf ef a hef hrf
-  subst ha
-  -- the keys, their versions and `acctPuts` after it, from the written keys
-  have hfin : (∀ k v, st.writes !! k = some v → k ∈ ks ∧ ∃ u, v = .put u (W64 0)) →
-      (∀ v ∈ s', v.key ∈ ks ∧ 0 < sint.Z v.version) ∧
-        acctPuts s' = (ks.map fun k => acctVer (kvAt s' k)).sum := by
-    intro hwr
-    have h1 : ∀ v ∈ s', v.key ∈ ks ∧ 0 < sint.Z v.version := by
+  -- the state after, from the written keys
+  have hfin : (∀ k w, st.writes !! k = some w → k ∈ ks ∧ ∃ u, w = .put u (W64 0) ∧ (rd u).isSome) →
+      (ks.map fun k => (rd (valAt s' k)).getD 0).sum = init * ks.length →
+      AcctOk ks init rd s' ∧ (acctPuts s' : Int) = (ks.map (verAt s')).sum := by
+    intro hwr hsum'
+    have h1 : ∀ v ∈ s', v.key ∈ ks ∧ (rd v.value).isSome := by
       intro v hv
       have hv' := kvAt_of_mem hsort' hv
       cases hwk : st.writes !! v.key with
       | none =>
         rw [hkeep _ hwk] at hv'
-        exact hkeys v (kvAt_some hv').1
+        have := (kvAt_some hv').1
+        exact ⟨hkeys v this, hsome v this⟩
       | some w =>
-        obtain ⟨hk, u, rfl⟩ := hwr _ _ hwk
-        obtain ⟨nv, h1, -, h3, -⟩ := hput _ hk u hwk
-        rw [hv'] at h1
-        cases h1
-        exact ⟨hk, h3⟩
-    exact ⟨h1, sum_kvs_eq hnd _ hsort' fun v hv => (h1 v hv).1⟩
+        obtain ⟨hk, u, rfl, hu⟩ := hwr _ _ hwk
+        have h2 := (hput _ u hwk).1
+        unfold valAt at h2
+        rw [hv'] at h2
+        simp only [Option.map_some, Option.getD_some] at h2
+        exact ⟨hk, h2 ▸ hu⟩
+    have hk' := fun v hv => (h1 v hv).1
+    rw [acct_total hnd h0 hsort' hk'] at hsum'
+    exact ⟨⟨hsort', hk', fun v hv => (h1 v hv).2, hsum'⟩, acctPuts_eq hnd hsort' hk'⟩
+  obtain ⟨ef, a, x, hef, hrf, hx0, hx, hcase⟩ := hst
+  rw [hread f ef hef] at hrf
+  let bal : GoString → Int := fun k => (rd (valAt s k)).getD 0
+  have hsumb : (ks.map bal).sum = init * ks.length := hsum
+  have ef0 : bal f = a := by simp only [bal, hrf, Option.getD_some]
   rcases hcase with ⟨rfl, hwr⟩ | ⟨hne, et, bt, het, hrt, hwr⟩
   · -- the same account: its balance rewritten
-    have hwf : st.writes !! f = some (.put (dec (b f)) (W64 0)) := by rw [hwr f, ite_eq_left rfl]
+    have hwf : st.writes !! f = some (.put (enc a) (W64 0)) := by rw [hwr f, ite_eq_left rfl]
     have hwo : ∀ k, k ≠ f → st.writes !! k = none := fun k hk => by rw [hwr k, ite_eq_right hk]
-    obtain ⟨hk', hP'⟩ := hfin fun k v hv => by
+    let z : GoString → Int := fun k => if k = f then 0 else bal k
+    have hz := sum_map_update hnd z bal hf fun k _ hk => ite_eq_right hk
+    have hz0 : z f = 0 := ite_eq_left rfl
+    have hzn : 0 ≤ (ks.map z).sum := sum_map_nonneg fun k _ => by
+      simp only [z]; split
+      · omega
+      · exact hnn k
+    have hea := henc a (hpos _ _ hrf) (by omega)
+    obtain ⟨h1, h2⟩ := hput f _ hwf
+    obtain ⟨hA, hP'⟩ := hfin (fun k v hv => by
       by_cases hkf : k = f
-      · subst hkf; rw [hwf] at hv; cases hv; exact ⟨hf, _, rfl⟩
-      · rw [hwo k hkf] at hv; cases hv
-    obtain ⟨nv, h1, h2, -, h4⟩ := hput f hf _ hwf
-    refine ⟨⟨hsort', hk', b, fun k hk => ?_, hsum⟩, ?_⟩
-    · by_cases hkf : k = f
-      · subst hkf; rw [h1]; exact h2
-      · rw [hkeep k (hwo k hkf)]; exact hb k hk
-    · have := sum_map_update hnd (fun k => acctVer (kvAt s' k)) (fun k => acctVer (kvAt s k)) hf
-        fun k hk => by simp only [hkeep k (hwo k hk)]
-      simp only [↓reduceIte]
-      omega
-  · have hbt := hread t ht et bt het hrt
-    subst hbt
-    have hwf : st.writes !! f = some (.put (dec (b f - x)) (W64 0)) := by rw [hwr f, ite_eq_left rfl]
-    have hwt : st.writes !! t = some (.put (dec (b t + x)) (W64 0)) := by
+      · subst hkf; rw [hwf] at hv; cases hv; exact ⟨hf, _, rfl, by rw [hea]; rfl⟩
+      · rw [hwo k hkf] at hv; cases hv) (by
+      rw [← hsum]
+      refine congrArg List.sum (List.map_congr_left fun k _ => ?_)
+      by_cases hkf : k = f
+      · subst hkf; rw [h1, hea, hrf]
+      · simp only [valAt, hkeep k (hwo k hkf)])
+    refine ⟨hA, ?_⟩
+    have := sum_map_update hnd (verAt s') (verAt s) hf fun k _ hk => by simp only [verAt, hkeep k (hwo k hk)]
+    simp only [↓reduceIte]
+    omega
+  · rw [hread t et het] at hrt
+    have et0 : bal t = bt := by simp only [bal, hrt, Option.getD_some]
+    have hwf : st.writes !! f = some (.put (enc (a - x)) (W64 0)) := by rw [hwr f, ite_eq_left rfl]
+    have hwt : st.writes !! t = some (.put (enc (bt + x)) (W64 0)) := by
       rw [hwr t, ite_eq_right (Ne.symm hne), ite_eq_left rfl]
     have hwo : ∀ k, k ≠ f → k ≠ t → st.writes !! k = none := fun k hk hk' => by
       rw [hwr k, ite_eq_right hk, ite_eq_right hk']
-    obtain ⟨hk', hP'⟩ := hfin fun k v hv => by
+    -- the other accounts' balances, and so both balances within the total
+    let z1 : GoString → Int := fun k => if k = f then 0 else bal k
+    let z2 : GoString → Int := fun k => if k = t then 0 else z1 k
+    have hz1 := sum_map_update hnd z1 bal hf fun k _ hk => ite_eq_right hk
+    have hz2 := sum_map_update hnd z2 z1 ht fun k _ hk => ite_eq_right hk
+    have z1f : z1 f = 0 := ite_eq_left rfl
+    have z1t : z1 t = bal t := ite_eq_right (Ne.symm hne)
+    have z2t : z2 t = 0 := ite_eq_left rfl
+    have hzn : 0 ≤ (ks.map z2).sum := sum_map_nonneg fun k _ => by
+      simp only [z2, z1]; split
+      · omega
+      split
+      · omega
+      · exact hnn k
+    have hbt := hpos _ _ hrt
+    have hef' := henc (a - x) (by omega) (by omega)
+    have het' := henc (bt + x) (by omega) (by omega)
+    obtain ⟨f1, f2⟩ := hput f _ hwf
+    obtain ⟨t1, t2⟩ := hput t _ hwt
+    let bal' : GoString → Int := fun k => (rd (valAt s' k)).getD 0
+    let m : GoString → Int := fun k => if k = f then a - x else bal k
+    have hm1 := sum_map_update hnd m bal hf fun k _ hk => ite_eq_right hk
+    have hm2 := sum_map_update hnd bal' m ht fun k _ hk => by
       by_cases hkf : k = f
-      · subst hkf; rw [hwf] at hv; cases hv; exact ⟨hf, _, rfl⟩
+      · subst hkf; simp only [bal', m, ↓reduceIte, f1, hef', Option.getD_some]
+      · simp only [bal', m, bal, ite_eq_right hkf, valAt, hkeep k (hwo k hkf hk)]
+    have mf : m f = a - x := ite_eq_left rfl
+    have mt : m t = bal t := ite_eq_right (Ne.symm hne)
+    have bt' : bal' t = bt + x := by simp only [bal', t1, het', Option.getD_some]
+    obtain ⟨hA, hP'⟩ := hfin (fun k v hv => by
+      by_cases hkf : k = f
+      · subst hkf; rw [hwf] at hv; cases hv; exact ⟨hf, _, rfl, by rw [hef']; rfl⟩
       by_cases hkt : k = t
-      · subst hkt; rw [hwt] at hv; cases hv; exact ⟨ht, _, rfl⟩
-      · rw [hwo k hkf hkt] at hv; cases hv
-    obtain ⟨nf, f1, f2, -, f4⟩ := hput f hf _ hwf
-    obtain ⟨nt, t1, t2, -, t4⟩ := hput t ht _ hwt
-    -- one key at a time
-    let b1 : GoString → Nat := fun k => if k = f then b f - x else b k
-    let b2 : GoString → Nat := fun k => if k = t then b t + x else b1 k
-    have hb1 := sum_map_update hnd b1 b hf fun k hk => ite_eq_right hk
-    have hb2 := sum_map_update hnd b2 b1 ht fun k hk => ite_eq_right hk
-    have e1 : b1 f = b f - x := ite_eq_left rfl
-    have e2 : b1 t = b t := ite_eq_right (Ne.symm hne)
-    have e3 : b2 t = b t + x := ite_eq_left rfl
-    refine ⟨⟨hsort', hk', b2, fun k hk => ?_, by omega⟩, ?_⟩
-    · by_cases hkt : k = t
-      · subst hkt; rw [t1, e3]; exact t2
+      · subst hkt; rw [hwt] at hv; cases hv; exact ⟨ht, _, rfl, by rw [het']; rfl⟩
+      · rw [hwo k hkf hkt] at hv; cases hv) (show (ks.map bal').sum = _ by omega)
+    refine ⟨hA, ?_⟩
+    let v1 : GoString → Int := fun k => if k = f then verAt s f + 1 else verAt s k
+    have hv1 := sum_map_update hnd v1 (verAt s) hf fun k _ hk => ite_eq_right hk
+    have hv2 := sum_map_update hnd (verAt s') v1 ht fun k _ hk => by
       by_cases hkf : k = f
-      · subst hkf
-        rw [f1, show b2 k = b1 k from ite_eq_right hne, e1]; exact f2
-      · rw [hkeep k (hwo k hkf hkt), show b2 k = b1 k from ite_eq_right hkt, show b1 k = b k from ite_eq_right hkf]
-        exact hb k hk
-    · let v1 : GoString → Nat := fun k => if k = f then acctVer (kvAt s f) + 1 else acctVer (kvAt s k)
-      have hv1 := sum_map_update hnd v1 (fun k => acctVer (kvAt s k)) hf fun k hk => ite_eq_right hk
-      have hv2 := sum_map_update hnd (fun k => acctVer (kvAt s' k)) v1 ht fun k hk => by
-        by_cases hkf : k = f
-        · subst hkf; simp only [f4, v1, ↓reduceIte]
-        · simp only [hkeep k (hwo k hkf hk), v1, ite_eq_right hkf]
-      have g1 : v1 f = acctVer (kvAt s f) + 1 := ite_eq_left rfl
-      have g2 : v1 t = acctVer (kvAt s t) := ite_eq_right (Ne.symm hne)
-      simp only [ite_eq_right hne]
-      omega
+      · subst hkf; simp only [f2, v1, ↓reduceIte]
+      · simp only [v1, ite_eq_right hkf, verAt, hkeep k (hwo k hkf hk)]
+    have g1 : v1 f = verAt s f + 1 := ite_eq_left rfl
+    have g2 : v1 t = verAt s t := ite_eq_right (Ne.symm hne)
+    simp only [ite_eq_right hne]
+    omega
 
 end concurrency
 end EtcdGrove
