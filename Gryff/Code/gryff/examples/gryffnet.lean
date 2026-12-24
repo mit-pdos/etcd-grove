@@ -1131,6 +1131,7 @@ noncomputable def Sys.connect.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 go.int32))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")) (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Sys.ty go!"nc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "sys")))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef client.ty go!"gen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl")))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef client.ty go!"gen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "conn"))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1165,7 +1166,7 @@ noncomputable def Sys.connect.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Conn.ty))) (Pair (App (Val (GoInstruction (StructFieldRef client.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef client.ty go!"gen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef client.ty go!"gen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef client.ty go!"id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -1285,12 +1286,14 @@ noncomputable def op.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "x" (App (Val (GoInstruction (GoAlloc In.ty))) (Var "x"))
   (Let "sys" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Sys.ty)))) (Var "sys"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Sys.ty go!"ops"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "sys")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (App (Val (GoInstruction (StructFieldRef Sys.ty go!"cl"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "sys"))))
   (Let "cl" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType client.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl"))))
   (Let "req" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
@@ -1562,7 +1565,7 @@ noncomputable def op.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "req") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int32))) (Pair (App (Val (GoInstruction (StructFieldRef client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl"))) (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef client.ty go!"seq"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl")))) (Val #(W32 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "$l0")) (Val #(W32 1)))))))))))
   (If (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.net.Conn.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef client.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType client.ty)))) (Var "cl")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.Conn.ty))) (Val UntypedNil)))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sys.ty) go!"connect"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "sys"))) (Val #()))) (Val #false))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve unknown []))) (Val #())) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1586,7 +1589,7 @@ noncomputable def op.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Sys.ty go!"ops"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "sys"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Sys.ty go!"ops"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "sys")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Sys.ty go!"ops"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sys.ty)))) (Var "sys")))) (Val K))))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve unknown []))) (Val #())) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
