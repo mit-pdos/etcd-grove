@@ -26,6 +26,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
   | 13 `locks` | the right to update the shared KV half for both contenders and their leases |
   | 14 `moveLeader` | `maintShare eps` for Status and MoveLeader |
+  | 21 `leasing` | `locksShare eps`: the right to update the KV half, for both leasing KVs (#102 item 14) |
   | 15 `naming` | `namingShare eps` (`client/NamingRunDefs.lean`; #102 item 7) |
   | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
   | other | `True` |
@@ -138,6 +139,12 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
   | health c o =>
+    obtain ⟨hk, -, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
+  | leasing c o =>
     obtain ⟨hk, -, -⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
@@ -264,6 +271,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
   else if w.kind = W64 19 then locksShare (Gg := Gg) eps
+  else if w.kind = W64 21 then locksShare (Gg := Gg) eps
   else if w.kind = W64 13 then locksShare (Gg := Gg) eps
   else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
   else if w.kind = W64 15 then namingShare (Gg := Gg) eps
@@ -352,6 +360,10 @@ theorem wlShare_locks (h : w.kind = W64 13) :
   simp [wlShare, h]
 
 theorem wlShare_recipes (h : w.kind = W64 19) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_leasing (h : w.kind = W64 21) :
     wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
   simp [wlShare, h]
 

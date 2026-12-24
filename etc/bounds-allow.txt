@@ -251,6 +251,9 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLo
 # AdequacyClient discharges it from etcdThreads at boot, as for RunHealth.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunRecipes\.lean$ decl=^RunRecipes\.spec$
 
+# (#102 item 14, 2026-12-24) RunLeasing passes the client machine's bound to newClient, as RunLocks and RunRecipes.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLeasing\.lean$ decl=^RunLeasing\.spec$
+
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
 # `reportAll` and `CallAll` (one goroutine per writer: `sync.tokJoinL`'s wait group counter). Discharged

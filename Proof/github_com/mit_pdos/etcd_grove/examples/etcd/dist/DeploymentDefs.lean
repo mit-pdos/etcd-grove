@@ -119,6 +119,10 @@ inductive Workload where
   | health (loops rounds : Nat)
   /-- Queue FIFO, reader/writer lock and barrier checks. -/
   | recipes
+  /-- (#102 item 14) Two clients with etcd leasing KVs (client/v3/leasing) over one prefix (`RunLeasing`): concurrent
+  loops, each running this many rounds, every round on a key of its own; a Get answered from the cache while the
+  key's lease record is there is what etcd holds. -/
+  | leasing (loops rounds : Nat)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
@@ -126,7 +130,7 @@ def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11 | .authAdmin => 12 | .locks => 13 | .moveLeader .. => 14 | .naming => 15 | .mirror => 16
-  | .health .. => 17 | .recipes => 19
+  | .health .. => 17 | .recipes => 19 | .leasing .. => 21
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -154,7 +158,7 @@ def Workload.needsAuth : Workload → Bool
 
 /-- A workload that grants leases (whose ids must be apart in 15 bits across the members). -/
 def Workload.grantsLeases : Workload → Bool
-  | .authLease | .leaseCatchup | .leaseExpiry | .locks | .recipes => true
+  | .authLease | .leaseCatchup | .leaseExpiry | .locks | .recipes | .leasing .. => true
   | _ => false
 
 /-- A workload that asks every member's health endpoints (so every member must serve them). -/
@@ -171,6 +175,7 @@ def Workload.BoundsOk : Workload → Prop
   | .maint c _ => c < 2 ^ 31
   | .moveLeader c _ => c < 2 ^ 31
   | .health c _ => c < 2 ^ 31
+  | .leasing c _ => c < 2 ^ 31
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
@@ -358,6 +363,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .naming, w => w.kind = W64 15
   | .mirror, w => w.kind = W64 16
   | .health c o, w => w.kind = W64 17 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .leasing c o, w => w.kind = W64 21 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/

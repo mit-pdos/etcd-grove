@@ -31,6 +31,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunL
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLocks
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunRecipes
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeasing
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormedLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NsOrch
@@ -113,6 +114,7 @@ theorem MainReady.wp_proof
     (hLC : RunLeaseCatchup.spec (GF := GF) (hG := hG))
     (hLocks : RunLocks.spec (GF := GF) (hG := hG))
     (hRecipes : RunRecipes.spec (GF := GF) (hG := hG))
+    (hLeasing : RunLeasing.spec (GF := GF) (hG := hG))
     (hLE : RunLeaseExpiry.spec (GF := GF) (hG := hG))
     (hA : MainReadyAuth.spec (GF := GF) (hG := hG))
     (hAL : RunAuthLease.spec (GF := GF) (hG := hG))
@@ -209,6 +211,8 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd19 : decide (w.kind = W64 19) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd21 : decide (w.kind = W64 21) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd17 : decide (w.kind = W64 17) = false := decide_eq_false hk17
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     wp_auto
@@ -221,12 +225,12 @@ theorem MainReady.wp_proof
       iterate 8 ((try simp only [hd1, hd2, hd5, hd6, hd8, hd12, hd15]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 20 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd13, hd14, hd15, hd16, hd17, hd19]); (try wp_auto))
+      iterate 21 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd13, hd14, hd15, hd16, hd17, hd19, hd21]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
@@ -647,6 +651,30 @@ theorem MainReady.wp_proof
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
       wp_apply (hRecipes eps epsL hV htb hpl hAs) $$ [$Hlt $Heps $Hsh] as %r -
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+
+  · -- leasing (#102 item 14)
+    rw [wlShare_leasing hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · have hlen : (ns.length : Int) = sint.Z w.goNodeCount := by word
+      wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hLeasing eps epsL w.clients w.ops hV htb hpl hAs) $$ [$Hlt $Heps $Hsh] as %r -
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
