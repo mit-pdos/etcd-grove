@@ -46062,10 +46062,32 @@ one connection. No premise names a type: an optional method is absent, or behave
 **Proved.** The `*net.TCPListener` meets it (`netListenerOpenOn_lisServe`), and so do the keep-alive, limited and timeout
 listeners of `client/pkg/v3/transport` over a listener that does (`etc/gen-link.py --transport`).
 **Open.** `newListener.spec` covers no timeout and no socket option; the peer port's timeout goes through
-`(*net.ListenConfig).Listen`, which the net model does not have. cmux is translated and its initializer proved; its
-functions are not. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needs `bufio`'s `Reader.ReadLine` and
+`(*net.ListenConfig).Listen`, which the net model does not have. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needs `bufio`'s `Reader.ReadLine` and
 `http.ParseHTTPVersion` with bodies (`Code/bufio.toml`, `Code/net/http.toml`, with `strings` and `strconv` imported):
 left names only, since translating them changes the meaning of 40 axiom rows (generated `Assumptions` classes).
+
+## cmux: a mux's phases, its matchers and the bytes they read (2026-12-24, real start-up, `p2-su-lis`)
+
+**Context.** `embed` serves its peer port on `Match(Any())` and its client port on `Match(HTTP1())` and `Match(HTTP2())` of
+a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in others, and any of them closes `l`.
+
+**Decision** (`Proof/github_com/soheilhy/cmux/Defs.lean`).
+* Two phases: `muxOpen m l la P Q`, exclusive, which `Match` takes and returns; `muxOpen_start` turns it into the right to call
+  `Serve` once (`muxServe`) and `muxClosable`, persistent. `Match` writes `m.sls` without the mutex, so it cannot overlap `Serve`.
+* A matcher is specified over any reader (`connReadOk r S`), with `V`, what is known of the bytes a client sends, and `M`, what
+  a match shows of those it read. The listener `Match` returns meets the listener contract (`lisServe`, `lisClosable`) for
+  `muxAccepted la P Q M`, which implies `netAccepted`.
+* What clients send is `sentOk la P V`, a premise of `Match` on the protocol `P`; `Any` and `HTTP2` need none. For `HTTP1`,
+  `V` is `prefaceOk` (a prefix of the HTTP/2 preface, or starting with it) and `M` is `False`: its listener gives no connection.
+* The replaying reader `bufferedReader` is one more `Rd` of the connection contract (`sniffRd`): what it returned is a prefix of
+  what the source did, so the law of `connReadLaw` carries over.
+* The channel of a mux listener is closed only by who holds `entryClose`, after the wait group has given back every token of
+  `ownTokAuth γs`: no goroutine sends on a closed channel.
+
+**Proved.** Every function `embed` reaches but `HTTP1` (`cmux/Link.lean`, `etc/gen-link.py --cmux`). `cMux.Serve`, `cMux.serve`,
+`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it.
+**Open.** `HTTP1` is specified only: it needs `bufio.(*Reader).ReadLine` and `http.ParseHTTPVersion` with bodies. `HandleError` and
+`SetReadTimeout` have no spec; `embed` calls neither.
 
 ## Leasing: the KV state is built from its log, and a watch that tells its position (2026-12-24 · #102 item 14 E, F, branch `zp3-leaseEF/2026-12-24`)
 
