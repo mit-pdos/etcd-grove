@@ -134,6 +134,7 @@ instance startCell_persistent {V : Type} [TypedPointsto (GF := GF) V] (a : Loc) 
     Persistent (startCell (hG := hG) a v) := by
   unfold startCell; infer_instance
 
+omit sem in
 /-- The holder of the package state ends the start. -/
 theorem startOver_intro (E : CoPset) (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
     ⊢ ownInitLb g σ0 ={E}=∗ startOver (GF := GF) := by

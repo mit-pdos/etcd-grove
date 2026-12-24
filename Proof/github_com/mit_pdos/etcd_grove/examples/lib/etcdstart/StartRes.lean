@@ -323,7 +323,6 @@ private theorem memberStartRes_of_lists (n : GoString) (a : MemberAddrs) :
     simp only [Option.toList, List.nil_append, List.cons_append]
   · iintro ⟨-, -, -, Ha, #Hv, #Hover⟩
     iframe; try iframe #
-    iframe #; isplitl <;> iempintro
   · iintro ⟨⟨Hc, -⟩, -, -, Ha, #Hv, #Hover⟩
     iframe; try iframe #
   · iintro ⟨⟨Hp, -⟩, ⟨Hf, -⟩, -, Ha, #Hv, #Hover⟩
