@@ -4,7 +4,13 @@ translate = ["!*", "op", "Pattern", "NewPattern", "MustPattern", "ErrNotMatch", 
   "DefaultContextTimeout", "malformedHTTPHeaders", "currentQueryParser", "QueryParameterParser", "DefaultQueryParser",
   "convFromType", "_"]
 imports = ["!*", "errors", "fmt", "io", "net/http", "net/textproto", "reflect", "sort", "strconv", "strings", "sync", "time",
-  "github.com/grpc-ecosystem/grpc-gateway/v2/utilities", "google.golang.org/grpc/grpclog"]
+  "bytes", "context", "encoding/base64", "encoding/json", "math", "net/url", "regexp",
+  "github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule", "github.com/grpc-ecosystem/grpc-gateway/v2/utilities",
+  "google.golang.org/genproto/googleapis/api/httpbody", "google.golang.org/grpc", "google.golang.org/grpc/codes",
+  "google.golang.org/grpc/grpclog", "google.golang.org/grpc/health/grpc_health_v1", "google.golang.org/grpc/metadata",
+  "google.golang.org/grpc/status", "google.golang.org/protobuf/proto", "google.golang.org/protobuf/reflect/protoreflect",
+  "google.golang.org/protobuf/types/known/emptypb", "google.golang.org/protobuf/types/known/fieldmaskpb",
+  "google.golang.org/protobuf/types/known/timestamppb", "google.golang.org/protobuf/types/known/wrapperspb"]
 translate_types = true
 
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`, mit-pdos/etcd-grove#23). goose refuses a

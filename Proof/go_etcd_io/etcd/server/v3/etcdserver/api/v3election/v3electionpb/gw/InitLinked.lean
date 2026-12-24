@@ -10,7 +10,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electi
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.io.Link
-public import Proof.github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Init
+public import Proof.github_com.grpc_ecosystem.grpc_gateway.v2.runtime.InitLinked
 public import Proof.github_com.grpc_ecosystem.grpc_gateway.v2.utilities.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.InitLinked
 public import Proof.go_etcd_io.raft.v3.Init
@@ -82,7 +82,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (_root_.Perennial.google_golang_org.grpc.codes.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
   wp_apply (_root_.Perennial.google_golang_org.grpc.wp_initialize'_lb hbinlog _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
   wp_apply (_root_.Perennial.github_com.grpc_ecosystem.grpc_gateway.v2.utilities.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
-  wp_apply (_root_.Perennial.github_com.grpc_ecosystem.grpc_gateway.v2.runtime.wp_initialize'_lb _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+  wp_apply (_root_.Perennial.github_com.grpc_ecosystem.grpc_gateway.v2.runtime.wp_initialize'_lb hbinlog _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'
       EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.wp_initialize'_lb hbinlog _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
