@@ -462,7 +462,7 @@ instance closedChInit_persistent : Persistent (closedChInit (GF := GF)) := by
 theorem closedChInit_of_init :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ⊢ closedChInit := by
   iintro #Hp
-  ihave #Hi := isInit_access $$ Hp
+  ihave #Hi := go_etcd_io.etcd.client.v3.leasing.isInit_access $$ Hp
   icases Hi with ⟨%ch, %γ, #Hc, #Hb⟩
   unfold closedChInit waitcOk
   iexists ch
