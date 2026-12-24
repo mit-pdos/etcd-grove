@@ -738,7 +738,10 @@ PROJECTS = [
         # 7231ab359): `visitEnumNumber` (server/storage/wal/version.go) looks an enum value up by its number and skips
         # an unknown one, which made `MinimalEtcdVersion` panic at a later downgrade
         # (issues/etcd-wal-minversion-unknown-enum-panic.md). No translated function changes.
-        rev="3a704941088113dcbdc130ea3df8e3058c868319",
+        # Then (2026-12-24, #102 item 2, approved by zeldovich at 8023858674) 4fdcfabf5, branch
+        # `codex1-restore-trailer/2026-12-24` (on 3a7049410). In etcdutl's `copyAndVerifyDB`,
+        # `io.ReadFull` reads all 32 checksum bytes even when the first file read is short.
+        rev="4fdcfabf5d6ed92cdd49f5a96a8d52cfa1aea588",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
