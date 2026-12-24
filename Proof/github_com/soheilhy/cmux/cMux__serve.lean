@@ -33,16 +33,16 @@ variable [π : NetProtoGS]
 /-- A `*MuxConn` has the contract of the connection it wraps, its reader's state with what was sniffed. -/
 theorem cmux.muxConn_connOk (hRead : cmux.MuxConn.Read.spec (GF := GF) (hG := hG)) (mc : Loc) (ii : GoInterfaceOk) (cn : Nat)
     (P Q : Proto GF) (Rd : List w8 → IProp GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isMuxConn mc ii ∗ connOk ii cn P Q Rd ⊢
-      connOk ⟨go.GoType.PointerType cmux.MuxConn.ty, #mc⟩ cn P Q (cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd false) := by
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isMuxConn mc ii ∗ connMethodsOk ii cn P Q Rd ⊢
+      connMethodsOk ⟨go.GoType.PointerType cmux.MuxConn.ty, #mc⟩ cn P Q (cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd false) := by
   iintro ⟨#Hpkg, #Hmc, #Hc⟩
   ihave #Hmc' := Hmc
   iunfold cmux.isMuxConn at Hmc'
   icases Hmc' with ⟨#Conn, -⟩
   ihave #Hc' := Hc
-  iunfold connOk at Hc'
+  iunfold connMethodsOk at Hc'
   icases Hc' with ⟨#HR, #HL, #HW, #HC, -⟩
-  iapply connOk_fwd _ ii cn P Q Rd
+  iapply connMethodsOk_fwd _ ii cn P Q Rd
   iframe Hc
   isplit
   · isplit
@@ -124,7 +124,7 @@ theorem cmux.cMux.serve.wp_proof
   icases Hc with ⟨%ii, %Rd, %hc, #Hconn, HRd, Hsend, Hfresh⟩
   subst hc
   ihave #Hconn' := Hconn
-  iunfold connOk at Hconn'
+  iunfold connMethodsOk at Hconn'
   icases Hconn' with ⟨#HR, #HL, -, #HC, -⟩
   wp_apply wp_with_defer as %defer defer
   wp_apply hNew ii Rd $$ [$HRd] as %mc ⟨#Hmc, Hrd⟩

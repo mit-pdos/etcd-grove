@@ -4,7 +4,7 @@
 (`lisServe`, its connections `tcpAccepted`) and the fact any thread closes it with (`lisClosable`):
 `netListenerOpenOn_lisServe`. So does a listener served while others may close it (#102's `netListenerServe`):
 `netListenerServe_lisServe`. Below them: an operation's error is `netErrOk` (`resErr_netErrOk`), a `*net.TCPAddr` is
-`netAddrOk` (`netAddr_netAddrOk`), a `*net.TCPConn` has the methods of a connection (`connAt_connOk`).
+`netAddrOk` (`netAddr_netAddrOk`), a `*net.TCPConn` has the methods of a connection (`connAt_connMethodsOk`).
 
 The read deadline's ghost state is shared (`rdlShared`): a server sets the read deadline from one goroutine while
 another reads, so the end's exclusive `rdlTok` is in an invariant (and with it what `rdlTok` alone gives, that a read
@@ -294,9 +294,9 @@ theorem eof_connErrOk (eof : GoInterface) :
 
 /-- **A `*net.TCPConn` that is the acceptor's end of `cn` has the methods of a connection**, its reader's state
 `recvTokL`. -/
-theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) (P Q : Proto GF) :
+theorem connAt_connMethodsOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) (P Q : Proto GF) :
     net.connAt (GF := GF) t cn true a la ra ∗ connIs (Gg := hG.goose_globalGS) cn ∗ rdlShared (hG := hG) cn ⊢
-      connOk ⟨go.GoType.PointerType net.TCPConn.ty, #t⟩ cn P Q
+      connMethodsOk ⟨go.GoType.PointerType net.TCPConn.ty, #t⟩ cn P Q
         (recvTokL (Gg := hG.goose_globalGS) cn true P) := by
   iintro ⟨#Hc, #His, #Hrdl⟩
   ihave #Hpoll := net.connAt_poll _ _ _ _ _ _ $$ Hc
@@ -314,7 +314,7 @@ theorem connAt_connOk (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) 
     icases Hc with ⟨%nw, -, -, #Hla, #Hra, -⟩
     iframe Hla Hra
   icases Haddrs with ⟨#Hla, #Hra⟩
-  unfold connOk
+  unfold connMethodsOk
   isplitr
   · -- Read
     unfold connReadOk
@@ -620,7 +620,7 @@ private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoStri
         isplitr
         · ipureintro; rfl
         isplitr
-        · iapply connAt_connOk $$ [$Hca $His $Hrdl]
+        · iapply connAt_connMethodsOk $$ [$Hca $His $Hrdl]
         · iapply recvTok_L $$ Hrecv
       · imodintro
         iapply HΦ

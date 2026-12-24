@@ -29,13 +29,13 @@ variable [π : NetProtoGS]
 theorem transport.limitConn_connOk
     (hClose : transport.limitListenerConn.Close.spec (GF := GF) (hG := hG))
     (lc : Loc) (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ transport.isLimitConn lc ii ∗ connOk ii cn P Q Rd ⊢
-      connOk (GF := GF) ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩ cn P Q Rd := by
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ transport.isLimitConn lc ii ∗ connMethodsOk ii cn P Q Rd ⊢
+      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩ cn P Q Rd := by
   iintro ⟨#Hi, #Hlc, #H⟩
   ihave #Hl2 := Hlc
   iunfold transport.isLimitConn at Hl2
   icases Hl2 with ⟨%rel, #HConn, -⟩
-  iapply connOk_fwd _ ii cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ii cn P Q Rd Rd
   iframe H
   isplit
   · isplit
@@ -47,7 +47,7 @@ theorem transport.limitConn_connOk
     isplit
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
-  iunfold connOk at H
+  iunfold connMethodsOk at H
   icases H with ⟨#HR, #HL, #HW, #HC, -⟩
   iframe HL
   isplit

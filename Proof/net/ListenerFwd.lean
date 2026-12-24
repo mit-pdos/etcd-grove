@@ -138,14 +138,14 @@ theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
 
 /-- What the methods a `net.Conn` wrapper always promotes give: all of the contract but `Read`, `Write`, `Close` and the
 optional methods. -/
-theorem connOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' : List w8 → IProp GF) :
-    connOk ii cn P Q Rd ∗
+theorem connMethodsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' : List w8 → IProp GF) :
+    connMethodsOk ii cn P Q Rd ∗
       (methodFwd ii' ii go!"SetDeadline" ∗ methodFwd ii' ii go!"SetReadDeadline" ∗ methodFwd ii' ii go!"SetWriteDeadline" ∗
         methodFwd ii' ii go!"LocalAddr" ∗ methodFwd ii' ii go!"RemoteAddr") ∗
       connReadOk ii' Rd' ∗ connReadLaw cn P Rd' ∗ connWriteOk ii' cn Q ∗
       errMethodOk ii' go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗ connOptOk ii' cn ⊢
-      connOk ii' cn P Q Rd' := by
-  unfold connOk
+      connMethodsOk ii' cn P Q Rd' := by
+  unfold connMethodsOk
   iintro ⟨⟨-, -, -, -, #D1, #D2, #D3, #A, -⟩, ⟨#F1, #F2, #F3, #F4, #F5⟩, #HR, #HL, #HW, #HC, #HO⟩
   iframe HR HL HW HC HO
   isplit

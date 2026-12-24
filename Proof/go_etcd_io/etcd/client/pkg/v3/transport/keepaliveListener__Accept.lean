@@ -29,10 +29,10 @@ variable [π : NetProtoGS]
 /-- A `*keepAliveConn` has the contract of the `*net.TCPConn` it embeds. -/
 theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
     k.[transport.keepAliveConn, go!"TCPConn"] ↦□ t ∗
-      connOk ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd ⊢
-      connOk (GF := GF) ⟨go.GoType.PointerType transport.keepAliveConn.ty, #k⟩ cn P Q Rd := by
+      connMethodsOk ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd ⊢
+      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.keepAliveConn.ty, #k⟩ cn P Q Rd := by
   iintro ⟨#Hk, #H⟩
-  iapply connOk_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd Rd
   iframe H
   isplit
   · isplit
@@ -44,7 +44,7 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     isplit
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
-  iunfold connOk at H
+  iunfold connMethodsOk at H
   icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, #HO⟩
   iframe HL
   isplit

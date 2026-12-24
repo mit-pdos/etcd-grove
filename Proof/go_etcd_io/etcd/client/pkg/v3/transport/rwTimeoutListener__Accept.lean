@@ -30,16 +30,16 @@ theorem transport.timeoutConn_connOk
     (hWrite : transport.timeoutConn.Write.spec (GF := GF) (hG := hG))
     (tc : transport.timeoutConn) (ii : GoInterfaceOk) (htc : tc.Conn' = GoInterface.ok ii)
     (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ connOk ii cn P Q Rd ⊢ connOk (GF := GF) ⟨transport.timeoutConn.ty, #tc⟩ cn P Q Rd := by
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ connMethodsOk ii cn P Q Rd ⊢ connMethodsOk (GF := GF) ⟨transport.timeoutConn.ty, #tc⟩ cn P Q Rd := by
   obtain ⟨c0, wt, rt⟩ := tc
   simp only at htc
   subst htc
   iintro ⟨#Hi, #H⟩
   ihave ⟨#HD1, #HD2⟩ : (deadlineMethodOk ii go!"SetReadDeadline" ∗ deadlineMethodOk ii go!"SetWriteDeadline") $$ []
-  · iunfold connOk at H
+  · iunfold connMethodsOk at H
     icases H with ⟨-, -, -, -, -, #H1, #H2, -⟩
     iframe H1 H2
-  iapply connOk_fwd _ ii cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ii cn P Q Rd Rd
   iframe H
   isplit
   · isplit
@@ -51,7 +51,7 @@ theorem transport.timeoutConn_connOk
     isplit
     · method_fwd transport.timeoutConn.ty
     · method_fwd transport.timeoutConn.ty
-  iunfold connOk at H
+  iunfold connMethodsOk at H
   icases H with ⟨#HR, #HL, #HW, #HC, -⟩
   iframe HL
   isplit

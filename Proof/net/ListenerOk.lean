@@ -13,7 +13,7 @@ type; this file is that statement. No type is named in a premise: a type is aske
   an address `a` that `la` takes, on which the dialer sends by the protocol `P a` and the acceptor by `Q a`;
   nothing read, nothing written, its fresh token.
 * `tcpAccepted la P Q`: the same, `c` a `*net.TCPConn` (the `*net.TCPListener`'s, `Proof/net/ListenerTcpLinked.lean`).
-* `netConnOk c cn P Q`: that end as a `net.Conn` value: `connOk`, the methods (persistent), with the reader's state
+* `netConnOk c cn P Q`: that end as a `net.Conn` value: `connMethodsOk`, the methods (persistent), with the reader's state
   `Rd []` and the writer's `sendTok`.
 * `netErrOk e` (persistent): `e` is an error the methods above return.
 
@@ -249,21 +249,21 @@ instance connReadLaw_persistent (cn : Nat) (P : Proto GF) (Rd : List w8 → IPro
 
 /-- **The methods of `ii`, the acceptor's end of the connection `cn`** (persistent; the file header), its reader's state
 `Rd`. The dialer sends by `P`, the acceptor by `Q`. -/
-def connOk (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) : IProp GF :=
+def connMethodsOk (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) : IProp GF :=
   iprop(connReadOk ii Rd ∗ connReadLaw cn P Rd ∗ connWriteOk ii cn Q ∗
     errMethodOk ii go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗
     deadlineMethodOk ii go!"SetDeadline" ∗ deadlineMethodOk ii go!"SetReadDeadline" ∗
     deadlineMethodOk ii go!"SetWriteDeadline" ∗
     connAddrsOk ii cn ∗ connOptOk ii cn)
 
-instance connOk_persistent (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
-    Persistent (connOk ii cn P Q Rd) := by
-  unfold connOk; infer_instance
+instance connMethodsOk_persistent (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : List w8 → IProp GF) :
+    Persistent (connMethodsOk ii cn P Q Rd) := by
+  unfold connMethodsOk; infer_instance
 
 /-- **`c` is the acceptor's end of the connection `cn`, new**: nothing read (`Rd []`; a wrapper may have read ahead, its
 buffer is then in `Rd`), nothing written, its fresh token. -/
 def netConnOk (c : GoInterface) (cn : Nat) (P Q : Proto GF) : IProp GF :=
-  iprop(∃ (ii : GoInterfaceOk) (Rd : List w8 → IProp GF), ⌜c = GoInterface.ok ii⌝ ∗ connOk ii cn P Q Rd ∗
+  iprop(∃ (ii : GoInterfaceOk) (Rd : List w8 → IProp GF), ⌜c = GoInterface.ok ii⌝ ∗ connMethodsOk ii cn P Q Rd ∗
     Rd [] ∗ sendTok (Gg := hG.goose_globalGS) cn true Q [] ∗ connFresh (Gg := hG.goose_globalGS) cn true)
 
 /-- **What a listener at `la` accepts** (`la` an address or a wildcard): a connection dialed to an address `a` that `la`

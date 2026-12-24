@@ -161,7 +161,7 @@ theorem cmux.cMux.Serve.wp_proof
           iunfold netConnOk at HC
           icases HC with ⟨%iv, %Rd, %hv, #Hok, -, -, -⟩
           subst hv
-          iunfold connOk at Hok
+          iunfold connMethodsOk at Hok
           icases Hok with ⟨-, -, -, #HCl, -⟩
           wp_auto
           wp_bind (App (Val #(methods iv.ty go!"Close" iv.v)) (Val #()))
