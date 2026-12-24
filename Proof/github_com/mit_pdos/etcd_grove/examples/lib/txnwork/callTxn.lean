@@ -123,14 +123,14 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   · iframe #
     iframe Hobj
     ipureintro
-    exact ⟨txnOpsL_eq m hchk.ops (-1) m.thn (hops true), rfl, rfl⟩
+    exact ⟨OpT.sends_of_txnOps (txnOpsL_eq m hchk.ops (-1) m.thn (hops true)), rfl, rfl⟩
   (try wp_auto)
   wp_apply (wp_Else tp addrs cctx ccd _ eos _ (txnOpsL m (-1) m.els)) $$ [Hobj] as Hobj
   · iframe #
     iframe Hobj
     ipureintro
     refine ⟨?_, rfl⟩
-    exact txnOpsL_eq m hchk.ops (-1) m.els (hops false)
+    exact OpT.sends_of_txnOps (txnOpsL_eq m hchk.ops (-1) m.els (hops false))
   ihave Hobj : txnObjAt (GF := GF) tp addrs cctx ccd ⟨txnOfIn m, true, true, true⟩ $$ [Hobj]
   · iExactEq Hobj
     simp [TxnModel.empty, txnOfIn]
@@ -142,7 +142,7 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   · iframe Hlt Hobj
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hdepth, hnest⟩
+    · ipureintro; exact hdepth
     isplitl []
     · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hupd]
@@ -164,6 +164,7 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   icases Hout with (⟨%Herr, %mr, %σ, #Hm, HQ, %Hσ, -⟩ | ⟨%Herr, #Hke, Hd⟩)
   · subst Herr
     obtain ⟨hok, hrel, hrev, hfits, hlog, hlog', hnr, hnone⟩ := Hσ
+    have hrel := hrel.run (hnest hnone.2)
     iunfold txnRespMsg at Hm
     icases Hm with ⟨%Hnn, %h, %sl, %ps, #Hh, #Hhf, #Hsucc, #Hrs, #Hsl, #Hms⟩
     iunfold hdrFull at Hhf

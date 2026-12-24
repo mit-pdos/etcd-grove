@@ -52,35 +52,6 @@ theorem txn.putsLe_branch {N : Nat} (t : TxnModel) (h : t.putsLe N) (b : Bool) :
   · exact (TxnOp.opsPutsLe_iff _).1 h.1 op hop
   · exact (TxnOp.opsPutsLe_iff _).1 h.2 op hop
 
-/-- A branch of gets meets the run's premises when each get does at the state. -/
-theorem txn.opsOk_gets (w : Bool) (s0 : List EtcdKv) (r : w64) (s : List EtcdKv) :
-    ∀ ops : List TxnOp, (∀ op ∈ ops, opIsGet op = true) →
-      (∀ o, TxnOp.get o ∈ ops → GetOk s o) → OpsOk w s0 r s ops
-  | [], _, _ => by simp [OpsOk]
-  | op :: ops, h, hok => by
-    cases op with
-    | get o =>
-      simp only [OpsOk, OpOk]
-      refine ⟨hok o (by simp), ?_⟩
-      rw [srvOp_get, applyChanges_nil']
-      exact txn.opsOk_gets w s0 r s ops (fun op hop => h op (by simp [hop]))
-        (fun o' ho' => hok o' (by simp [ho']))
-    | _ => have := h _ (List.mem_cons.2 (Or.inl rfl)); simp [opIsGet] at this
-
-/-- **The read-only run's premises** at a read log: the gets within the model (`txnGetsOk`).
-(Until D19c's move, 2026-10-18, also the log small, the sort's premise: `executeTxn` now takes
-it apart, `TxnPre`'s `LogSmall`.) -/
-theorem txn.readTxn_opsOk (t : TxnModel) (log : mvcc.Log)
-    (hro : txnReadonly t = true) (hg : txnGetsOk t) (w : Bool) (r : w64) :
-    OpsOk w (mvcc.stateAfter log) r (mvcc.stateAfter log)
-      (t.branch (txnOk (mvcc.stateAfter log) t)) := by
-  apply txn.opsOk_gets w _ r _ _ (readonly_branch t hro _)
-  intro o ho
-  have hmem : TxnOp.get o ∈ t.thenOps ++ t.elseOps := by
-    unfold TxnModel.branch at ho
-    split at ho <;> simp [ho]
-  exact hg o hmem
-
 /-- `Txn` at the sole writer (`specSole`). -/
 theorem txn.Txn_sole
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
@@ -192,12 +163,16 @@ theorem txn.Txn_sole
       iexists trace, false
       iframe Htrc
       ipureintro; exact Hteq
-  obtain ⟨rfl, -, Hign⟩ := Hok
+  obtain ⟨rfl, -, Hign, Hrgs⟩ := Hok
   ihave %Hlok := txn.leasesOk_paths L _ _ $$ Hleases
   wp_auto
   wp_apply (hStep trace false _ _) $$ [$Htrc] as Htrc
   · iapply traceutil.ownFields_nil
   have hoks := opsOk_strong _ _ _ _ Hpre.1 Hign
+  -- its gets name no revision (`TxnPreA`): the results are the run's
+  have hsorts := fun o ho => (txn.opsOk_gets_latest false _ _ _ _ hoks o ho).2
+  have hlr := txn.logRes_latest σr.log t fun _ o ho => by
+    rw [(txn.opsOk_gets_latest false _ _ _ _ hoks o ho).1]; decide
   ihave #Hnd' : mvcc.neverDone { cd with Values := vs } $$ []
   · iunfold mvcc.neverDone at Hnd; iunfold mvcc.neverDone; iexact Hnd
   cases isW
@@ -210,12 +185,13 @@ theorem txn.Txn_sole
     have htxn' := htxn ctx' { cd with Values := vs } true lg γ trace false (interface.mkOk wty wv) true σr
       rt t sl skip L wn
     simp only [Bool.not_true, ↓reduceIte, txn.MTxn.append] at htxn'
+    rw [hlr] at htxn'
     wp_apply htxn'
       $$ [$Hro $Htrc $Hctx' $Hct' $Hnd' $Hrt $Hsl $Hleases] as %resp %err ⟨Htrc, Hres⟩
     · isplitl []; · itrivial
       isplitl []; · ileft; itrivial
       ipureintro
-      exact ⟨⟨Hreachr, (by simp), hoks, Or.inl trivial, fun _ => hro, fun h => absurd h (by simp),
+      exact ⟨⟨Hreachr, (by simp), ⟨fun _ => ⟨Hrgs, hsorts⟩, fun _ => hoks⟩, Or.inl trivial, fun _ => hro, fun h => absurd h (by simp),
         txn.putsLe_branch t Hpre.2 _⟩, trivial⟩
     icases Hres with (⟨⟨%Herr, %Hch⟩, Hro, #Hresp, Hhdr, #Hrrt, -, -⟩ | ⟨%Hc, -⟩)
     rotate_left
@@ -280,7 +256,7 @@ theorem txn.Txn_sole
     have htxn' := htxn ctx' { cd with Values := vs } true lg γ trace false (interface.mkOk wty wv) false σw
       rt t sl skip L wn
     simp only [Bool.not_false, ↓reduceIte, Bool.false_eq_true, txn.MTxn.append, List.nil_append] at htxn'
-    rw [Hlogw] at htxn'
+    rw [Hlogw, hlr] at htxn'
     iunfold EtcdGrove.lease.lessorUserW at Hu
     icases Hu with ⟨Hown, Hrdo, Hrvk⟩
     (try wp_auto)
@@ -289,7 +265,7 @@ theorem txn.Txn_sole
     · isplitl [Hown]
       · iright; iexact Hown
       ipureintro
-      exact ⟨⟨Hreachw.1, fun _ => Hreachw.2, hoks, Or.inr Hwinp, fun h => h.elim, fun h => absurd h (by simp),
+      exact ⟨⟨Hreachw.1, fun _ => Hreachw.2, ⟨fun h => h.elim, fun _ => hoks⟩, Or.inr Hwinp, fun h => h.elim, fun h => absurd h (by simp),
         txn.putsLe_branch t Hpre.2 _⟩, trivial⟩
     icases Hres with (⟨⟨%Herr, -⟩, Htw, #Hresp, Hhdr, #Hrrt, #Hk2, Hown⟩ | ⟨%Hc, -⟩)
     rotate_left
@@ -446,11 +422,12 @@ theorem txn.Txn_read
       iexists trace, false
       iframe Htrc
       ipureintro; exact Hteq
-  obtain ⟨rfl, -, -⟩ := Hok
+  obtain ⟨rfl, -, -, Hrgs⟩ := Hok
   wp_auto
   wp_apply (hStep trace false _ _) $$ [$Htrc] as Htrc
   · iapply traceutil.ownFields_nil
-  have hoks := txn.readTxn_opsOk t σr.log hro hgets false (W64 (σr.log.length : Int))
+  have hsorts : ∀ o : OpFull, TxnOp.get o ∈ t.branch (txnOk (mvcc.stateAfter σr.log) t) → validSortTarget o :=
+    fun o ho => hgets o (by unfold TxnModel.branch at ho; split at ho <;> simp [ho])
   have hnil := txn.srvOps_gets_nil (mvcc.stateAfter σr.log) (W64 (σr.log.length : Int))
     (mvcc.stateAfter σr.log) _ (readonly_branch t hro (txnOk (mvcc.stateAfter σr.log) t))
   wp_apply (hNewRo _ γ trace σr) $$ [$Htx] as %trw Hro
@@ -465,7 +442,7 @@ theorem txn.Txn_read
     isplitl []; · ileft; itrivial
     isplitr
     · ipureintro
-      exact ⟨Hreachr, (by simp), hoks, Or.inl trivial, fun _ => hro, fun _ => trivial,
+      exact ⟨Hreachr, (by simp), ⟨fun _ => ⟨Hrgs, hsorts⟩, fun h => absurd h (by simp)⟩, Or.inl trivial, fun _ => hro, fun _ => trivial,
         fun op hop => txn.putsLe_of_get op (readonly_branch t hro _ op hop)⟩
     iexact Hlg0
   -- the read transaction ends; the response's fields for the trace
@@ -474,7 +451,7 @@ theorem txn.Txn_read
       ((⌜err = GoInterface.nil⌝ ∗
         txnResponseIs skip (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) resp (W64 (σr.rev : Int)) t
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).1
-          (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).2.2 ∗
+          (logRes σr.log t) ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txnRespRt resp) ∨
        (txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ roTxnRespRd resp ∗
         txn.txnRespPartRt resp ∗ respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)))) $$ [Hres]
@@ -533,6 +510,8 @@ theorem txn.Txn_read
     · iexists false; iexact Htrc
     isplitr
     · ipureintro; exact Hteq
+    isplitr
+    · ipureintro; exact Hrgs
     iframe Hresp Hhdr Hrtc
   · iright; iright
     isplitr

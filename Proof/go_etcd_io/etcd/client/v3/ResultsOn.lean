@@ -362,7 +362,7 @@ theorem client_delete_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 
 /-- **`Commit()` on a builder over a `*kv` over `conn` to a member with auth on** (as
 `client_txn_any` at one member, nested transactions included: `notes/txn-nested.md`): a
-transaction, read-only within the model (`txnModelIn`), nested within protobuf-go's recursion limit
+transaction, nested within protobuf-go's recursion limit
 (2026-12-05), the member's committed index at least `c`, the floor `F`, a lower bound `n` of the published auth index and the caller's update
 (`txnUpdAtOn`: a writing one's told its grant), persistent or on a builder that sends a write at
 most once; `nil` with the reply's `txnReplied` and the transaction's auth facts at the token of
@@ -370,7 +370,6 @@ some attempt's metadata (`txnAuthOn`), or an error. -/
 theorem client_txn_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (tp api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cid mid c : w64) (n : Nat) (ci : GoInterfaceOk) (om : GrpcMd)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hin : txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model))
     (hsz : txnSizeOk (txnWireOf b.model))
     (hdp : txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
@@ -400,8 +399,6 @@ theorem client_txn_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     unfold etcdTxnSpecOn etcdTxnSpecOnW
     isplitr
     · imodintro; iintro %_; itrivial
-    isplitl []
-    · ipureintro; exact hin
     iexists Q
     isplitl [Hu]
     · iunfold txnUpdAtOn at Hu

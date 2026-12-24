@@ -332,9 +332,7 @@ def srvKVAnsOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (
     (F : mvcc.Log) (d : KVDep GF) (n : Nat) (tok : Option GoString) : KVAns GF where
   call ctx := iprop(srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnOn s E ρ γr tok d ∗
     srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗ □ auth.ctxToken ctx tok)
-  pre q := (match q with
-    | .txn cs ts es => txnInModel cs ts es
-    | _ => True) ∧ kvDepPreOn ρ.kv.lm d q
+  pre q := kvDepPreOn ρ.kv.lm d q
   ok q resp _h r := iprop(srvRdCall s E γr c ∗ match q with
     | .put o => iprop(putAppliedOk s E ρ.rd F o (opDepQ d) resp r ∗
         writeGrantOn (srvTLSId s) E ρ tok (irrPut o))
@@ -510,9 +508,7 @@ def srvKVAnsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     kvWlIsM on ρ.kv wl ∗
     -- (error reasons) the caller's lower bound of the requested log
     (match L₁ with | [] => iprop(True) | _ :: _ => srvReqLogLb ρ.raft L₁))
-  pre q := (match q with
-    | .txn cs ts es => txnInModel cs ts es
-    | _ => True) ∧ kvDepPreML on ρ.kv.lm wl d q
+  pre q := kvDepPreML on ρ.kv.lm wl d q
   ok q resp _h r := iprop(srvRdCall s E γr c ∗ match q with
     | .put o => iprop(putAppliedOk s E ρ.rd F o (opDepQ d) resp r ∗
         (⌜on = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o)))
@@ -683,7 +679,7 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
@@ -3311,7 +3307,7 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvPutOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, HL₁⟩
   iunfold srvCall at Hcall
@@ -3544,9 +3540,9 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
   iunfold kvTxnOk
   iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
+  obtain ⟨Hck, Hdp, HivT, HivE, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
-  simp only [srvKVAnsM] at Hin ⊢
+  simp only [srvKVAnsM] at Hro ⊢
   simp only [kvDepPreML, kvDepPreL, kvLeaseOkML] at Hro
   obtain ⟨Hro, Hrw⟩ := Hro
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin, -⟩
@@ -3557,7 +3553,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   ihave #HrtF := txnReqHidden_frozen r cs ts es ts' es' hts hes (txnCheck_wireOk _ _ _ _ Hck) $$ [$Hr $HrH]
   ihave #Hrt := txn.txnRequestIsU_base r _ $$ HrtU
   generalize ht : ({ cmps := cs, thenOps := ts', elseOps := es' } : TxnModel) = t at hm ⊢
-  have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm Hin
+  have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm
   have hT := hTxn s E ρ γr wl c ci cd tok r t (opDepQ d) (rangeDepQM ρ.kv.au γr.kv d) none false F n
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
@@ -3685,8 +3681,8 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       · simp only [traceutil.ownTraceOpt]; itrivial
       ipureintro
       first
-        | exact fun _ => ⟨hg hro, Hany⟩
-        | exact ⟨fun _ => ⟨hg hro, Hany⟩, fun h => by cases h⟩
+        | exact fun _ => ⟨hg, Hany⟩
+        | exact ⟨fun _ => ⟨hg, Hany⟩, fun h => by cases h⟩
     ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
     icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hne, #HaE, -, #HeR⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
@@ -3988,7 +3984,7 @@ theorem raftKV_srvKVAnsM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
       iunfold kvWlIsM
       iframe Hc Hrc Hdep HF Hn Hpin
       iintro !> %h; cases h)
-    (fun q h => ⟨h.1, kvDepPreL_of_pre _ _ rfl d q h.2.1, h.2.2⟩)
+    (fun q h => ⟨kvDepPreL_of_pre _ _ rfl d q h.1, h.2⟩)
     (fun q resp h r => by
       cases q with
       | put o => simp only [srvKVAns, srvKVAnsM]; iintro ⟨Hrc, Ha, -⟩; iframe
@@ -4039,7 +4035,7 @@ theorem raftKV_srvKVAnsM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       isplitr
       · iintro !> -; iexact Ht
       iunfold kvWlIsM; ipureintro; exact ⟨rfl, trivial⟩)
-    (fun q h => ⟨h.1, kvDepPreML_of_on _ none d q h.2 (kvReqInWO_none q)⟩)
+    (fun q h => kvDepPreML_of_on _ none d q h (kvReqInWO_none q))
     (fun q resp h r => by
       cases q with
       | put o =>

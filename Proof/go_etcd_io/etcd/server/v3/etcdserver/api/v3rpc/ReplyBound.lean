@@ -303,21 +303,23 @@ theorem rangeKvsOk_in {ks : List GoString} {vm : Nat} (o : OpFull) (s kvs : List
       · exact ⟨this.1, by simp⟩
       · exact this
 
-/-- **A run of gets answers each at the start state** (a get changes nothing). -/
-theorem srvOps_gets_res (s0 : List EtcdKv) (r : w64) (s : List EtcdKv) : ∀ ops : List TxnOp,
-    (∀ op ∈ ops, txn.opIsGet op = true) →
-    List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel s o) n) ops
-      (txn.srvOps s0 r s ops).2
-  | [], _ => by rw [txn.srvOps_nil]; exact .nil
-  | op :: ops, h => by
-    rw [txn.srvOps_cons]
+/-- **A read-only transaction's results are its gets' selections**, each of the log's key-values at the revision the
+get names. -/
+theorem logRes_gets (log : mvcc.Log) (t : TxnModel) (hro : txn.txnReadonly t = true) :
+    List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel (txn.logRead log o.base.rev) o) n)
+      (t.branch (txn.txnOk (mvcc.stateAfter log) t)) (txn.logRes log t) := by
+  unfold txn.logRes txn.runRes
+  rw [if_pos hro]
+  have hg := txn.readonly_branch t hro (txn.txnOk (mvcc.stateAfter log) t)
+  generalize t.branch (txn.txnOk (mvcc.stateAfter log) t) = ops at hg
+  induction ops with
+  | nil => exact .nil
+  | cons op ops ih =>
+    refine .cons ?_ (ih fun x hx => hg x (List.mem_cons_of_mem _ hx))
+    have h := hg op List.mem_cons_self
     cases op with
-    | get o =>
-      simp only [txn.srvOp]
-      refine .cons ⟨o, rfl, _, rfl⟩ ?_
-      rw [txn.applyChanges_nil']
-      exact srvOps_gets_res s0 r s ops (fun op hop => h op (List.mem_cons_of_mem _ hop))
-    | _ => have := h _ (List.mem_cons_self ..); simp [txn.opIsGet] at this
+    | get o => exact ⟨o, rfl, _, rfl⟩
+    | _ => simp [txn.opIsGet] at h
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -717,13 +719,15 @@ theorem respOpRoC_get_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : Li
     obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
     respOp_ty_absurd hT
 
-/-- **Frozen elements answering a run of gets at `s` are flat within the bounds**, one per get. -/
+/-- **Frozen elements answering a run of gets, each of the key-values `H` gives its revision, are flat within the
+bounds**, one per get. -/
 theorem respOpsRoC_gets_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv)
+    (H : w64 → List EtcdKv)
     (hs : ∀ (o : OpFull) (kvs : List EtcdKv),
-      (∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
+      (∃ kvs', rangeKvsOk o (rangeSel (H o.base.rev) o) kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
       kvs.length ≤ N ∧ ∀ v ∈ kvs, v.key.length ≤ km ∧ v.value.length ≤ vm)
     {ops : List TxnOp} {rs : List TxnOpResult}
-    (h : List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel s o) n) ops rs) :
+    (h : List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel (H o.base.rev) o) n) ops rs) :
     ∀ (ps : List Loc) (cs : List EtcdPb.RespOpC),
     txn.responseOpsIs (GF := GF) false s0 rv s ps ops rs ⊢ EtcdPb.respOpsRoC ps cs -∗
       ⌜cs.length = ops.length ∧ (EtcdPb.respOpsUfNil cs → ∀ c ∈ cs, EtcdPb.respOpFlatIn km vm N c)⌝ := by
@@ -749,7 +753,7 @@ theorem respOpsRoC_gets_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : 
         iunfold txn.responseOpsIs at H
         simp only [txn.srvOp, txn.applyChanges_nil']
         icases H with ⟨#H1, #H2⟩
-        ihave %a := respOpRoC_get_flat km vm N s0 rv s o (rangeSel s o) n p c (hs o) $$ H1 Hc1
+        ihave %a := respOpRoC_get_flat km vm N s0 rv s o (rangeSel (H o.base.rev) o) n p c (hs o) $$ H1 Hc1
         ihave %b := ih ps cs $$ H2 Hc2
         ipureintro
         refine ⟨by simp [b.1], fun hu c' hc' => ?_⟩
@@ -816,31 +820,27 @@ theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
   ihave #Fz2 := EtcdPb.respOpsRoC_fz ps3 cs $$ Hcs
   ihave %hsz := EtcdPb.respOpsFz_agree ps3 cc.responses cs $$ Fz1 Fz2
   -- the run: every operation a get, answered at the certified log's state
-  have Hs := mvcc.stateAfter_in Hin
-  have Hsl := mvcc.stateAfter_length_le Hin
-  have hall : ∀ op ∈ t.branch (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1,
-      txn.opIsGet op = true := by
-    intro op hop
-    unfold txn.txnReadonly at hro
-    rw [List.all_eq_true] at hro
-    apply hro
-    unfold TxnModel.branch at hop
-    split at hop
-    · exact List.mem_append_left _ hop
-    · exact List.mem_append_right _ hop
-  have hF : List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel (mvcc.stateAfter log) o) n)
-      (t.branch (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1)
-      (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 :=
-    srvOps_gets_res (mvcc.stateAfter log) (W64 (log.length : Int)) (mvcc.stateAfter log) _ hall
+  have Hs : ∀ rev : w64, ∀ v ∈ txn.logRead log rev, mvcc.KvIn w.keys w.valMax v := by
+    intro rev; unfold txn.logRead; split
+    · exact mvcc.stateAfter_in Hin
+    · exact mvcc.stateAt_in Hin _
+  have Hsl : ∀ rev : w64, (txn.logRead log rev).length ≤ w.keys.length := by
+    intro rev; unfold txn.logRead; split
+    · exact mvcc.stateAfter_length_le Hin
+    · exact mvcc.stateAt_length_le Hin _
+  have hF : List.Forall₂ (fun op res => ∃ o, op = .get o ∧
+        ∃ n, res = .range (rangeSel (txn.logRead log o.base.rev) o) n)
+      (t.branch (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1) (txn.logRes log t) :=
+    logRes_gets log t hro
   have hsel : ∀ (o : OpFull) (kvs : List EtcdKv),
-      (∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAfter log) o) kvs' ∧
+      (∃ kvs', rangeKvsOk o (rangeSel (txn.logRead log o.base.rev) o) kvs' ∧
         kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
       kvs.length ≤ w.keys.length ∧ ∀ v ∈ kvs, v.key.length ≤ w.keyMax ∧ v.value.length ≤ w.valMax := by
     intro o kvs hk
-    obtain ⟨hl, hin⟩ := rangeKvsOk_in o _ kvs Hs hk
-    exact ⟨Nat.le_trans hl Hsl, fun v hv => ⟨w.length_le_keyMax (hin v hv).1, (hin v hv).2⟩⟩
+    obtain ⟨hl, hin⟩ := rangeKvsOk_in o _ kvs (Hs _) hk
+    exact ⟨Nat.le_trans hl (Hsl _), fun v hv => ⟨w.length_le_keyMax (hin v hv).1, (hin v hv).2⟩⟩
   ihave %hfl := respOpsRoC_gets_flat w.keyMax w.valMax w.keys.length (mvcc.stateAfter log)
-    (W64 (log.length : Int)) (mvcc.stateAfter log) hsel hF ps3 cs
+    (W64 (log.length : Int)) (mvcc.stateAfter log) (txn.logRead log) hsel hF ps3 cs
     $$ Hops Hcs
   ipureintro
   have h1 := EtcdPb.optHdrSize_le cc.header hh

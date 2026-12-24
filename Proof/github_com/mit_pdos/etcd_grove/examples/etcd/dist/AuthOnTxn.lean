@@ -90,10 +90,11 @@ theorem infoBindV_of_R1Upd (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cl
   rw [infoBoundT_eq]
   exact hdrBindV_of_R1Upd T γa cl tok ⟨W64 0, info.Username', W64 0⟩ E hE
 
-/-- `txnReplied` gives `txnStOkVOn` (`txnAns_st`'s argument, the revision's lower bound left out). -/
+/-- `txnReplied` gives `txnStOkVOn` (`txnAns_st`'s argument, the revision's lower bound left out), whose results are
+the run's: for a read-only transaction whose gets name no revision (`txnModelIn`). -/
 theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64)
     (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (cid mid : w64) (m : TxnRespM)
-    (γk : KVNames) (hk : kvSame γr.kv γk) :
+    (γk : KVNames) (hk : kvSame γr.kv γk) (hin : txn.txnReadonly t = true → txnModelIn t) :
     txnReplied E γw γr c F t Q cid mid m ⊢ txnStOkVOn γk t Q m := by
   unfold txnStOkVOn
   iintro H
@@ -127,7 +128,10 @@ theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
     icases H with ⟨%log, #Hc, %Hk, %Hp, HQ⟩
     ihave ⟨%lt, HQ⟩ := rangeReplyOk_state γr γk hk c (txn.txnServedLocally t) log Q $$ HQ
     ihave %Hl := srvLogCert_logOk _ _ hrb $$ Hc
-    obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel⟩ := Hp
+    obtain ⟨hlen, hb3, -, hrev, -, -, hok, hrel, -⟩ := Hp
+    rw [txn.logRes_latest log t fun _ o ho => by
+      rw [hin hro o (by unfold TxnModel.branch at ho; split at ho <;> simp [ho])]
+      decide] at hrel
     have hr : ((kvStateOf log lt).rev + 1 : Nat) = log.length := kvStateOf_rev_succ _ hlen
     have hs := kvStateOf_kvs log (lt := lt)
     iexists kvStateOf log lt
@@ -217,8 +221,6 @@ theorem etcdTxnSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M.l
   imodintro
   isplitr
   · iexact HΨe
-  isplitr
-  · ipureintro; exact Hin
   iexists Q
   isplitl [Hau]
   · icases Hau with (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
@@ -242,7 +244,7 @@ theorem etcdTxnSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M.l
   iexists c, [], 0
   iframe Hc HF0 Hn
   iintro %m Hm Ha
-  ihave Hs := txnReplied_stOn hrb _ _ _ _ _ _ _ _ _ _ Γ.kv (kvSame_of_kvCongr hkr) $$ Hm
+  ihave Hs := txnReplied_stOn hrb _ _ _ _ _ _ _ _ _ _ Γ.kv (kvSame_of_kvCongr hkr) Hin $$ Hm
   imod (txnAuthVOn_M T E ρ γr Γ mid hM hk c 0 L₀ _ t) $$ [HM HFl Ha] with Ha'
   · iframe HM HFl Ha
   imodintro

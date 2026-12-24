@@ -102,7 +102,8 @@ abbrev txn.Txn.specSole : Prop :=
 
 /-- **`Txn(...)` at a reader** (the server's read-only transactions): a read-only request, the
 read transaction at the state `σ` of the caller's update (`Q σ`), any context. One of `checkTxn`'s
-errors for a read-only transaction (`checkRoErrIs`: a range's); or the server's run at `σ.log`,
+errors for a read-only transaction (`checkRoErrIs`: a range's); or the server's run at `σ.log`, each get at the
+revision it names (`logRes`; 2026-12-24, until then `0`), one the store has (`getsRevIn`),
 header revision `σ.rev`; or the context done during a range: `fmt.Errorf`'s error with
 `executeTxn`'s prefix (`txnRangeErr`), the response partly filled. (kvscw, #84, 2026-12-06: were
 `checkErrIs` and `mvcc.ctxErrorf`, which admitted the put check's errors and any prefix.) A zap logger (`txn` logs a read-only
@@ -129,9 +130,10 @@ abbrev txn.Txn.specRead : Prop :=
             ⌜∀ t0, ot = some t0 → te = false → t' = t0⌝)) ∨
          (⌜err = GoInterface.nil ∧ trace ≠ null⌝ ∗
            (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
+           ⌜txn.getsRevIn σ.crev (σ.rev : Int) (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))⌝ ∗
            txn.txnResponseIs skip (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) resp (W64 (σ.rev : Int)) t
              (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1
-             (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 ∗
+             (txn.logRes σ.log t) ∗
            txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp) ∨
          (⌜trace ≠ null⌝ ∗ (∃ te' : Bool, traceutil.ownTrace trace te') ∗
            ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗

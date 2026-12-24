@@ -551,9 +551,9 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb, #Hcca⟩
   iunfold kvTxnOk
   iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
+  obtain ⟨Hck, Hdp, HivT, HivE, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
-  simp only [srvKVAnsNR, srvKVAnsM] at Hin ⊢
+  simp only [srvKVAnsNR, srvKVAnsM] at Hro ⊢
   simp only [kvDepPreML, kvDepPreL, kvLeaseOkML] at Hro
   obtain ⟨Hro, Hrw⟩ := Hro
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin, -⟩
@@ -564,7 +564,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
   ihave #HrtF := txnReqHidden_frozen r cs ts es ts' es' hts hes (txnCheck_wireOk _ _ _ _ Hck) $$ [$Hr $HrH]
   ihave #Hrt := txn.txnRequestIsU_base r _ $$ HrtU
   generalize ht : ({ cmps := cs, thenOps := ts', elseOps := es' } : TxnModel) = t at hm ⊢
-  have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm Hin
+  have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm
   have hT := hTxn s E ρ γr wl c ci cd tok r t (opDepQ d) (rangeDepQM ρ.kv.au γr.kv d) none false F n
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
@@ -703,8 +703,8 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       · simp only [traceutil.ownTraceOpt]; itrivial
       ipureintro
       first
-        | exact fun _ => ⟨hg hro, Hany⟩
-        | exact ⟨fun _ => ⟨hg hro, Hany⟩, fun h => by cases h⟩
+        | exact fun _ => ⟨hg, Hany⟩
+        | exact ⟨fun _ => ⟨hg, Hany⟩, fun h => by cases h⟩
     ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
     icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hne, #HaE, #HwO, #HeR⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
@@ -801,7 +801,7 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvPutOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2
   simp only [srvKVAnsNR, srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
@@ -957,7 +957,7 @@ theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrH, %Hok⟩ HΦ
-  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2
   simp only [srvKVAnsNR, srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
