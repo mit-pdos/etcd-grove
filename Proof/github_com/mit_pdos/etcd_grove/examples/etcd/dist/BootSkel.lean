@@ -2,7 +2,7 @@
 
 # `etcd/dist`: the proof skeleton of `etcd_safe_nocrash` (`notes/etcd-dist-plan.md`, D9; the theorem is in `TopLevelRobustness.lean`)
 
-Not closed: `etcd_safe_nocrash_of_boot` proves `etcd_robust_nocrash.spec` from two named hypotheses,
+Not closed: `etcd_safe_nocrash_of_boot` proves `etcd_robust_nocrash.direct` from two named hypotheses,
 `EtcdBootNC` (a well-formed deployment: the start update from its addresses unset to a share per machine,
 each machine's boot program safe from its share) and `EtcdBootNCBad` (a malformed one: every program
 checks the deployment and returns), by the all-stable bridge over `etcdNetExts` with `Robust`'s thread
@@ -12,7 +12,7 @@ gives the served member's `srvLevels`) and every receipt bound up to `etcdSteps`
 
 The crash form, at the end (moved here from `TopLevelRobustness.lean` on `etcd-safe-crash-r6`): `EtcdBootC`
 and `EtcdBootCBad` (the members' generations' `Net.CrashBootWpGT`), and `etcd_safe_of_boot`, which proves
-`etcd_robust.spec` from them by the crash bridge `robust_of_dist_crash_adequacy_etcdNet`.
+`etcd_robust.direct` from them by the crash bridge `robust_of_dist_crash_adequacy_etcdNet`.
 
 What discharges `EtcdBootNC`, in later steps: the start from S2's names (`S2Holds etcdDistGF`, the members'
 client addresses at the cluster's view: `members_svc_start`, O1 option B, `notes/etcd-dist-plan.md` §18.3), S5's (`S5Holds etcdDistGF`, the members' peer addresses:
@@ -21,6 +21,7 @@ boot; the workloads' starts and boots (D8). The reduction from S2's and S5's nam
 interim S2 interface (the member's and client's shares, `notes/putget-dist-plan.md`) is fixed.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DirectStatements
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentDefs
@@ -71,7 +72,7 @@ abbrev BootPremises [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalCont
     (∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
 
 /-- **The machines' boot WPs, for a well-formed deployment** (see the file header): at
-`etcd_robust_nocrash.spec`'s premises, the start update from the deployment's addresses unset to a share
+`etcd_robust_nocrash.direct`'s premises, the start update from the deployment's addresses unset to a share
 per machine from which its boot program is safe. -/
 def EtcdBootNC : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -111,7 +112,7 @@ over `etcdNetExts` (`Net.robust_of_distBootILT`, at no receipt floor): on a well
 distinct by `WellFormed`), on a malformed one at none; each machine's `FsInit` from the statement's
 `ServerStart`/`ClientStart`, the network's start from `Robust`'s own initial states. -/
 theorem etcd_safe_nocrash_of_boot (HS : EtcdBootNC) (HB : EtcdBootNCBad) :
-    etcd_robust_nocrash.spec := by
+    etcd_robust_nocrash.direct := by
   intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
@@ -154,7 +155,7 @@ attribute [local instance] etcdFsSemOk
 /-! ## The crash form: `etcd_safe` from the machines' boot WPs -/
 
 /-- **The machines' boot WPs with crashing members, for a well-formed deployment** (the crashing analogue
-of `EtcdBootNC`): at `etcd_robust.spec`'s premises, over `etcdNetExts` with D4b's crash interpretation of
+of `EtcdBootNC`): at `etcd_robust.direct`'s premises, over `etcdNetExts` with D4b's crash interpretation of
 the issue record (`etcdNetExtsCrashInterpD4b`), at the thread bound `etcdThreads` and every receipt bound
 up to `etcdSteps`, the start update from the deployment's addresses unset to
 - for each member `i`, a precondition `Pc i` of its generations (D6's `memberPc C cfg id`, at the names
@@ -229,7 +230,7 @@ Perennial's distributed crash adequacy with the thread bound on the execution
 receipt bound up to `etcdSteps`, no receipt floor): the members crash, the orchestrators and client
 machines do not; on a well-formed deployment at its addresses, on a malformed one at none; each
 machine's `FsInit` from `ServerStart`/`ClientStart`. -/
-theorem etcd_safe_of_boot (HS : EtcdBootC) (HB : EtcdBootCBad) : etcd_robust.spec := by
+theorem etcd_safe_of_boot (HS : EtcdBootC) (HB : EtcdBootCBad) : etcd_robust.direct := by
   intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
   have Hfs : ∀ m, m ∈ servers d σs ++ (clients d σc ++ nodeMachines d σn) →

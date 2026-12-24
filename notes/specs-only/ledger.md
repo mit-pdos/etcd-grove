@@ -1065,6 +1065,20 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-24: `kubernetes.Client.Count`, where the proved spec differs from the plan's (#102 item 15, branch `d4-kube-count/2026-12-24`)
+
+- **Spec.** `kubernetes.Client.Count.specV` and its in-process instance `Client.Count.spec` (`Spec/go_etcd_io/etcd/client/v3/kubernetes/`,
+  new, proved); SpecPlan's `Client.Count.spec` (`Kube.CountTriple`).
+- **Differences.** (1) The proved spec is over a `ClientView` and the KV state, where the plan's is over `isClient` and `EtcdModel`'s
+  state with a principal. (2) It has the premise `pfx.length ≤ opKeyMax`; the plan's has no size premise. (3) Its success arm counts the
+  keys of the range in the store (`k8s.fromL`), where the plan's gives the count of the range's answer (`countReply`). (4) Its error arm
+  says that the error is a client error and, from a live client, neither `ErrCompacted` nor `ErrFutureRev` (`rangeErrSound`); the
+  plan's gives the store's own error or a call that settles nothing.
+- **Evidence.** `Client.Get.specV` and `Client.List.specV` differ from the plan's in the same ways: the range law of a `ClientView`
+  (`View.lean`) has the size premise and this error arm.
+- **Change.** None proposed to either: the forms meet when the client views move to the plan's vocabulary, for all the methods at once.
+- **Decision.** Ours: a new proved spec; no axiom's text changes.
+
 ## 2026-12-17: bbolt's writer right gains a mapping-intact flag; `Begin(true)` cannot fail on an intact mapping held whole; `Rollback` of a closed transaction (defrag-proof lead, branch `bbolt-mapflag/2026-12-17`; #92, defrag plan step 2)
 
 - **Spec.** `bbolt.DB.Begin.spec`, `bbolt.Tx.Commit.spec`, `bbolt.Open.spec`, `bbolt.Tx.Rollback.spec`
