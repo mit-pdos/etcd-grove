@@ -3871,6 +3871,38 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
     iapply HWBp; ipureintro; rfl
   iexact Hwtok
 
+/-- `specRCoreGuarded` from `specRCoreGuardedErr` at `errNe`: the contract of `bootstrap` takes the URLs from the configuration's
+rows. -/
+theorem NewServer.specRCoreGuarded_of_err [HasExt reflectExt] (H : NewServer.specRCoreGuardedErr (GF := GF) (hG := hG) errNe) :
+    NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  have h := H
+    cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+  iintro %Φ Hpre HΦ
+  iNamed Hpre
+  ihave #HbE := etcd_dist.Skel.bootContractRCQPreHErr_of $$ [$Hcfgro $Hboot]
+  ihave #HroN : iprop(cfg.PeerURLs' ↦*□ U.peer ∗ cfg.ClientURLs' ↦*□ U.client) $$ []
+  · iunfold bootCfgRO at Hcfgro
+    icases Hcfgro with ⟨#HroP, #HroC, -⟩
+    iframe HroP HroC
+  iapply h $$ [-HΦ]
+  · iframe HbE HroN
+    iframe
+    iframe #
+    ipureintro
+    exact ⟨Hγn, Hbuq, Hdisk, Hmmap⟩
+  iintro !> %srv %err ⟨HR, H⟩
+  iapply HΦ
+  iframe HR
+  icases H with (⟨%h1, %h2, Htok⟩ | H)
+  · ileft; iframe Htok; ipureintro; exact ⟨h1, h2⟩
+  · iright; iexact H
+
 /-- **Guarded `NewServer(cfg)` at restart** (`NewServer.specRCoreGuarded`). -/
 theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
@@ -4027,34 +4059,9 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
     -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
-    NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind Hcbw Hhnl hNS
-  letI : MemStorReg GF := ⟨γ.reg⟩
-  have h := NewServer.wp_proofRCoreGuardedErr errNe h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAtHErr_errNe true hTP) hKit h26 Hp Hr hsh hfresh hopenM hrestM hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSCM hCmpS hClR hMem
-    cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind Hcbw Hhnl hNS
-  iintro %Φ Hpre HΦ
-  iNamed Hpre
-  ihave #HbE := etcd_dist.Skel.bootContractRCQPreHErr_of $$ [$Hcfgro $Hboot]
-  ihave #HroN : iprop(cfg.PeerURLs' ↦*□ U.peer ∗ cfg.ClientURLs' ↦*□ U.client) $$ []
-  · iunfold bootCfgRO at Hcfgro
-    icases Hcfgro with ⟨#HroP, #HroC, -⟩
-    iframe HroP HroC
-  iapply h $$ [-HΦ]
-  · iframe HbE HroN
-    iframe
-    iframe #
-    ipureintro
-    exact ⟨Hγn, Hbuq, Hdisk, Hmmap⟩
-  iintro !> %srv %err ⟨HR, H⟩
-  iapply HΦ
-  iframe HR
-  icases H with (⟨%h1, %h2, Htok⟩ | H)
-  · ileft; iframe Htok; ipureintro; exact ⟨h1, h2⟩
-  · iright; iexact H
+    NewServer.specRCoreGuarded (GF := GF) (hG := hG) :=
+  NewServer.specRCoreGuarded_of_err (
+    NewServer.wp_proofRCoreGuardedErr errNe h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAtHErr_errNe true hTP) hKit h26 Hp Hr hsh hfresh hopenM hrestM hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSCM hCmpS hClR hMem)
 
 end proof
 
