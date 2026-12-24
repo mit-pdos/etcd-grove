@@ -25,7 +25,7 @@ persistent `isLeaseCache` (the `RWMutex` guard); a reader, a reader token
 keyspace at `e.rev` is a state `s` in which `k` has the record `e.acq` (what the entry cached
 when it was added) and the lease key `pfx ++ k` has the holder's lease `e.lease` and a create
 revision at most `e.rev` (the acquiring transaction made it, or found it). Unit 4 ties them to
-the protocol (`leased_value_stable`).
+the protocol (`leaseHolder_stable`, `InvLeaseRight.lean`).
 
 **Readiness**: `Add` writes the entries map, which must not be nil; `leaseCacheReady γ` (a
 persistent witness, a monotone counter at `1`) says that it was made (the session reset of the

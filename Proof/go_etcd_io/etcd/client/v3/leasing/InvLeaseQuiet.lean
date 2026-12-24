@@ -1,8 +1,8 @@
 /-
 `leaseQuiet pfx k a b`: etcd changed the key `k` at no revision in `(a, b]` at which its lease record
 `pfx ++ k` was there. It is what a leasing client needs of the other writers and of its own earlier
-writes, per key and only up to a revision that etcd reached: `LeasingProtocol` (`InvLeasingModel`)
-speaks of every revision to come, and names one writer for all the keys a revision wrote.
+writes, per key and only up to a revision that etcd reached. The KV's ledger gives it
+(`leaseHolder_quiet`, `ledgerRight`: `InvLeaseRight.lean`).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -135,28 +135,6 @@ theorem leaseQuiet_trans (pfx k : GoString) (a b c : w64) (hab : sint.Z a ≤ si
         · simp only [h', ↓reduceIte]
       simp only [h, ↓reduceIte, h3]
       exact Hq2 z (by omega) h2
-
-/-- **From the protocol**: under `LeasingProtocol`, `k` is quiet on `(a, b]` if its lease's holder did
-not change it there (it may have written other keys). -/
-theorem leaseQuiet_of_protocol (pfx k : GoString) (h : LeasingHist) (a b : w64)
-    (hk : LeasingDataKey pfx k) (ha : 0 ≤ sint.Z a)
-    (hq : ∀ z : Int, sint.Z a < z → z ≤ sint.Z b → ∀ lv, kvOf (h.st (z - 1)) (pfx ++ k) = some lv →
-      h.writer z = lv.lease → kvOf (h.st (z - 1)) k = kvOf (h.st z) k) :
-    LeasingProtocol (GF := GF) pfx h ⊢ leaseQuiet pfx k a b := by
-  unfold LeasingProtocol leaseQuiet
-  iintro ⟨#Hst, %Hwf, %Hstep⟩
-  iexists h.st
-  isplitl []
-  · imodintro
-    iintro %r %hr
-    iapply Hst $$ %r %(by omega)
-  ipureintro
-  have hb : sint.Z b < 2 ^ 63 := by word
-  refine ⟨fun z h1 h2 => Hwf z (by omega) (by omega), fun z h1 h2 hne => ?_⟩
-  cases hl : kvOf (h.st (z - 1)) (pfx ++ k) with
-  | none => rfl
-  | some lv =>
-    exact absurd (hq z h1 h2 lv hl ((Hstep z (by omega) (by omega)).1 k hk hne lv hl).2) hne
 
 end EtcdGrove
 end Perennial
