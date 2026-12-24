@@ -101,6 +101,55 @@ attribute [instance] healthCount.TypeAssumptions.type_repr
   healthCount.TypeAssumptions.method_set
   healthCount.TypeAssumptions.ptr_method_set
 
+class kubeTally.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying kubeTally.underlying kubeTally
+  underlying : go.UnderlyingDirectedEq kubeTally.ty kubeTally.underlying
+  get_mu : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : kubeTally) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : kubeTally)))
+  get_up : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"up") #x (Val #(x.up'))
+  set_up : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"up") (PairV #x #y) (Val #(({ x with up' := y } : kubeTally)))
+  get_maybeUp : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"maybeUp") #x (Val #(x.maybeUp'))
+  set_maybeUp : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"maybeUp") (PairV #x #y) (Val #(({ x with maybeUp' := y } : kubeTally)))
+  get_down : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"down") #x (Val #(x.down'))
+  set_down : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"down") (PairV #x #y) (Val #(({ x with down' := y } : kubeTally)))
+  get_maybeDown : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"maybeDown") #x (Val #(x.maybeDown'))
+  set_maybeDown : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"maybeDown") (PairV #x #y) (Val #(({ x with maybeDown' := y } : kubeTally)))
+  get_refused : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"refused") #x (Val #(x.refused'))
+  set_refused : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"refused") (PairV #x #y) (Val #(({ x with refused' := y } : kubeTally)))
+  get_lists : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"lists") #x (Val #(x.lists'))
+  set_lists : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"lists") (PairV #x #y) (Val #(({ x with lists' := y } : kubeTally)))
+  get_pages : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"pages") #x (Val #(x.pages'))
+  set_pages : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"pages") (PairV #x #y) (Val #(({ x with pages' := y } : kubeTally)))
+  get_counts : ∀ (x : kubeTally), go.IsGoStepPureDetTagged under (StructFieldGet kubeTally.underlying go!"counts") #x (Val #(x.counts'))
+  set_counts : ∀ (x : kubeTally) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kubeTally.underlying go!"counts") (PairV #x #y) (Val #(({ x with counts' := y } : kubeTally)))
+  method_set : go.MethodSetIs kubeTally.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType kubeTally.ty) [(go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.record", (some (go.signature.Signature [go.int, go.int, go.bool, go.error] false [])))]
+  ptr_record_unfold : MethodUnfold (go.GoType.PointerType kubeTally.ty) go!"record" kubeTally.record.impl
+
+attribute [instance] kubeTally.TypeAssumptions.type_repr
+  kubeTally.TypeAssumptions.underlying
+  kubeTally.TypeAssumptions.get_mu
+  kubeTally.TypeAssumptions.set_mu
+  kubeTally.TypeAssumptions.get_up
+  kubeTally.TypeAssumptions.set_up
+  kubeTally.TypeAssumptions.get_maybeUp
+  kubeTally.TypeAssumptions.set_maybeUp
+  kubeTally.TypeAssumptions.get_down
+  kubeTally.TypeAssumptions.set_down
+  kubeTally.TypeAssumptions.get_maybeDown
+  kubeTally.TypeAssumptions.set_maybeDown
+  kubeTally.TypeAssumptions.get_refused
+  kubeTally.TypeAssumptions.set_refused
+  kubeTally.TypeAssumptions.get_lists
+  kubeTally.TypeAssumptions.set_lists
+  kubeTally.TypeAssumptions.get_pages
+  kubeTally.TypeAssumptions.set_pages
+  kubeTally.TypeAssumptions.get_counts
+  kubeTally.TypeAssumptions.set_counts
+  kubeTally.TypeAssumptions.method_set
+  kubeTally.TypeAssumptions.ptr_method_set
+  kubeTally.TypeAssumptions.ptr_record_unfold
+
 class leasingCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying leasingCount.underlying leasingCount
   underlying : go.UnderlyingDirectedEq leasingCount.ty leasingCount.underlying
@@ -369,6 +418,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   aaState_instance : aaState.TypeAssumptions
   Result_instance : Result.TypeAssumptions
   healthCount_instance : healthCount.TypeAssumptions
+  kubeTally_instance : kubeTally.TypeAssumptions
   leasingCount_instance : leasingCount.TypeAssumptions
   fencePair_instance : fencePair.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
@@ -434,6 +484,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   localCheck_unfold : FuncUnfold localCheck [] localCheck.impl
   revision_unfold : FuncUnfold revision [] revision.impl
   healthGet_unfold : FuncUnfold healthGet [] healthGet.impl
+  RunKube_unfold : FuncUnfold RunKube [] RunKube.impl
+  kubeValue_unfold : FuncUnfold kubeValue [] kubeValue.impl
+  kubeStep_unfold : FuncUnfold kubeStep [] kubeStep.impl
+  kubeRefused_unfold : FuncUnfold kubeRefused [] kubeRefused.impl
+  kubeAt_unfold : FuncUnfold kubeAt [] kubeAt.impl
+  kubeCheck_unfold : FuncUnfold kubeCheck [] kubeCheck.impl
   RunKV_unfold : FuncUnfold RunKV [] RunKV.impl
   countRange_unfold : FuncUnfold countRange [] countRange.impl
   outsideNamespace_unfold : FuncUnfold outsideNamespace [] outsideNamespace.impl
@@ -532,13 +588,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_transport_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions
+  import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
+  import_kubernetes_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.kubernetes.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
   import_concurrency_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.concurrency.Assumptions
   import_leasing_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.leasing.Assumptions
   import_releasecheck_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.releasecheck.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
-  import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_mirror_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.mirror.Assumptions
   import_endpoints_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.naming.endpoints.Assumptions
   import_naming_resolver_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.naming.resolver.Assumptions
@@ -558,6 +615,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.aaState_instance
   Assumptions.Result_instance
   Assumptions.healthCount_instance
+  Assumptions.kubeTally_instance
   Assumptions.leasingCount_instance
   Assumptions.fencePair_instance
   Assumptions.maintCount_instance
@@ -623,6 +681,12 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.localCheck_unfold
   Assumptions.revision_unfold
   Assumptions.healthGet_unfold
+  Assumptions.RunKube_unfold
+  Assumptions.kubeValue_unfold
+  Assumptions.kubeStep_unfold
+  Assumptions.kubeRefused_unfold
+  Assumptions.kubeAt_unfold
+  Assumptions.kubeCheck_unfold
   Assumptions.RunKV_unfold
   Assumptions.countRange_unfold
   Assumptions.outsideNamespace_unfold
@@ -721,13 +785,14 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_url_Assumption
   Assumptions.import_os_Assumption
   Assumptions.import_transport_Assumption
+  Assumptions.import_mvccpb_Assumption
+  Assumptions.import_kubernetes_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
   Assumptions.import_concurrency_Assumption
   Assumptions.import_leasing_Assumption
   Assumptions.import_releasecheck_Assumption
   Assumptions.import_etcdserverpb_Assumption
-  Assumptions.import_mvccpb_Assumption
   Assumptions.import_mirror_Assumption
   Assumptions.import_endpoints_Assumption
   Assumptions.import_naming_resolver_Assumption

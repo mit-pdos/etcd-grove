@@ -46038,6 +46038,29 @@ The trust base is unchanged (no axiom, no `sorry`; the baselines match).
 start laws and `readyForServe` (`MainLoggerRunB.lean`): they take `wt` and return `srvReadyBoot`, so after `MainLogger`'s receive on
 `ReadyNotify()` a started member's row is at its `wt` and the caller has `srvBootApplied`.
 
+## The kube workload: the counters' sum is a log of numbered requests (2026-12-24 · #102 item 15, branch `d4-kube-proof/2026-12-24`)
+
+`RunKube` (`examples/etcd/dist/client/kube.go`, kind 22) lets four clients increment and delete shared counters with
+client/v3/kubernetes' `OptimisticPut` and `OptimisticDelete`, and checks what `List`, its pages, `Count` and `Get` at a
+revision return against a tally of what the requests did.
+
+* **The invariant is a log of requests, not a relation between the tally and the store.** Each request is numbered when it
+  is made, with the change it would make to the sum. The store logs the numbers of those that take effect; a client records
+  how each of its requests ended (applied, refused, failed). With none in flight, the log has every applied request, no
+  refused one and some of the failed ones, so `up - down - maybeDown <= sum <= up + maybeUp - down` (`Ledger.bounds`,
+  `client/KubeModel.lean`). A failed request that lands later, even during `kubeCheck`, needs no case of its own.
+* **What a read learns is persistent** (`kubeSnap`: lower bounds of the requests and of the log), because a read's callback
+  under the shared KV (`kvPfx_readAuH`) is persistent and cannot open another invariant.
+* **The tally between rounds.** `kubeCheck` reads the tally's fields without its mutex, after `wg.Wait`. Each round has an
+  invariant of its own (`isKubeRound`) with the fields or what was given for them; a step has a quarter of its share, given
+  back through the wait group (`client/KubeJoin.lean`, on `sync.tokJoinLS`), and all four take the fields out. The mutex
+  holds only a token, so no fact of `sync.Mutex`'s implementation is needed.
+* **`kubernetes.Client.Count` has a spec** (`specV`, at an abstract view of the KV, as `Get`'s and `List`'s), proved.
+* **`kvPfx_au1HL`** generalizes `kvPfx_au1H` by a lower bound of the changes that the write's state extends (as
+  `kvPfxP_au1HE`); `kvPfx_au1H` is its case `[]`, the statement unchanged.
+* **The deployment**: `Workload.kube` is of class P (it writes keys, needs no sole writer, grants no lease, has no client
+  machine); its share is mirror's shape at `op/`, with the start's store without key-values. Kind 18 has an empty name
+  in Go (`kindNames`), so `kindKnown` excludes it.
 ## Leasing: the KV premise by transaction shape, and a right to send (2026-12-24 · #102 item 14 (C), branch `zp3-leaseC-right/2026-12-24`)
 
 **Problem.** Leasing's specs took a KV that commits any transaction (`isEtcdTxnKVO`). The deployed KV
