@@ -138,8 +138,17 @@ theorem srvRunTxn_km (σ : KVState) (t : TxnModel) (hp : TxnModel.plain t) (hok 
 
 /-! ## The reply at the adapter's model -/
 
-/-- **A transaction that changed nothing**: its revision the state's, the state the one it read. -/
-theorem km_result_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
+/-- **What a successful reply says at the adapter's model** (persistent), for a transaction that ran at the revision `r`
+on the state `s`: `txnCommitResultTok`'s facts but the revision's token. -/
+def kmTxnAt (γ : KMNames) (pfx : GoString) (lo : w64) (t : TxnModel) (resp : Loc) (r : w64) (s : List EtcdKv) :
+    IProp GF :=
+  iprop(txnRespAt resp r (runTxn r s t).1 (t.branch (runTxn r s t).1) (runTxn r s t).2.2 ∗
+    etcdReached (EM := etcdModelOfKV γ) r ∗
+    ⌜(t.linearizable = true → sint.Z lo ≤ sint.Z r) ∧ 0 < sint.Z r ∧ sint.Z r < 2 ^ 63 - 1 ∧ EtcdStateWf pfx s⌝ ∗
+    txnStates (EM := etcdModelOfKV γ) pfx r s (runTxn r s t).2.1 (txnWrote (runTxn r s t).2.2))
+
+/-- **A transaction that changed nothing** (`kmTxnAt`): its revision the state's, the state the one it read. -/
+theorem km_txnAt_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
     (m : TxnRespM) (σ : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
     (hg : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.getExact)
     (hok : kvLogOk σ) (h1 : 1 ≤ σ.rev) (h63 : kvRevFits σ.rev)
@@ -150,7 +159,8 @@ theorem km_result_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnMod
       (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 m.resps)
     (hrev : m.hdr.revision = W64 (σ.rev : Int)) :
     txnRespMsg (GF := GF) resp m ∗ monoListLbOwn γ.ch σ.changes ⊢
-      txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo t resp GoInterface.nil := by
+      ⌜txnWrote (runTxn (W64 (σ.rev : Int)) (txn.underPfx pfx (mvcc.stateAfter σ.log)) t).2.2 = false⌝ ∗
+        kmTxnAt γ pfx lo t resp (W64 (σ.rev : Int)) (txn.underPfx pfx (mvcc.stateAfter σ.log)) := by
   replace h63 := h63.lt
   iintro ⟨#Hm, #Hlb⟩
   have hlen := (kvLogOk_log hok).2.2.2
@@ -180,13 +190,11 @@ theorem km_result_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnMod
   have hr : sint.Z (W64 (σ.rev : Int)) = (σ.rev : Int) := by word
   ihave ⟨#Hst, %Hwf⟩ := km_etcdState_last γ σ pfx hok $$ Hlb
   ihave ⟨#Hreach, -⟩ := km_reached_of γ σ.changes σ.rev (by omega) (by omega) $$ Hlb
-  unfold txnCommitResultTok
-  iright
-  isplitl []
-  · ipureintro; rfl
-  iexists (W64 (σ.rev : Int)), (txn.underPfx pfx (mvcc.stateAfter σ.log))
+  unfold kmTxnAt
   rw [hU]
-  simp only [hwr, Bool.false_eq_true, ↓reduceIte]
+  simp only [hwr]
+  isplitl []
+  · ipureintro; trivial
   isplitl []
   · iapply txnRespAt_of_msg false resp m _ _ _ _ hrev hok'
       (fun op ho => ⟨plain_branch t hp _ op ho, fun o he => by
@@ -196,17 +204,41 @@ theorem km_result_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnMod
   isplitl []
   · ipureintro
     exact ⟨fun h => by rw [hr]; exact hlin h, by rw [hr]; omega, by rw [hr]; omega, Hwf⟩
+  unfold txnStates
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  rw [etcdModelOfKV_etcdState]
+  iexact Hst
+
+/-- `km_txnAt_nowrite`, as the recipes' result: its revision the state's, the state the one it read. -/
+theorem km_result_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
+    (m : TxnRespM) (σ : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
+    (hg : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.getExact)
+    (hok : kvLogOk σ) (h1 : 1 ≤ σ.rev) (h63 : kvRevFits σ.rev)
+    (hlin : t.linearizable = true → sint.Z lo ≤ (σ.rev : Int))
+    (hcs : (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1 = [])
+    (hsucc : m.succeeded = (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1)
+    (hrel : opRespsRel false ((txnWireOf t).branch m.succeeded)
+      (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 m.resps)
+    (hrev : m.hdr.revision = W64 (σ.rev : Int)) :
+    txnRespMsg (GF := GF) resp m ∗ monoListLbOwn γ.ch σ.changes ⊢
+      txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo t resp GoInterface.nil := by
+  iintro H
+  ihave ⟨%hw, H⟩ := km_txnAt_nowrite γ lo pfx t resp m σ hp hu hg hok h1 h63 hlin hcs hsucc hrel hrev $$ H
+  iunfold kmTxnAt at H
+  icases H with ⟨H1, H2, H3, H4⟩
+  unfold txnCommitResultTok
+  iright
   isplitl []
-  · unfold txnStates
-    simp only [hwr, Bool.false_eq_true, ↓reduceIte]
-    rw [etcdModelOfKV_etcdState]
-    iexact Hst
+  · ipureintro; rfl
+  iexists _, _
+  iframe H1 H2 H3 H4
+  simp only [hw, Bool.false_eq_true, ↓reduceIte]
   itrivial
 
-/-- **A transaction that wrote**: its revision the next, the state it read etcd's at the one
+/-- **A transaction that wrote** (`kmTxnAt`): its revision the next, the state it read etcd's at the one
 before, the state after it (`σ'`, the commit of its changes: `kvLogOk`, the spec's) etcd's at its
-revision, and the revision's token. -/
-theorem km_result_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
+revision. -/
+theorem km_txnAt_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
     (m : TxnRespM) (σ σ' : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
     (hg : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.getExact)
     (hok : kvLogOk σ) (h63 : kvRevFits σ.rev) (hlo : sint.Z lo ≤ (σ.rev : Int))
@@ -217,17 +249,14 @@ theorem km_result_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel
     (hrel : opRespsRel false ((txnWireOf t).branch m.succeeded)
       (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 m.resps)
     (hrev : m.hdr.revision = W64 (σ.log.length : Int)) :
-    txnRespMsg (GF := GF) resp m ∗ monoListLbOwn γ.ch σ.changes ∗ monoListLbOwn γ.ch σ'.changes ∗
-        (if σ'.rev = σ.rev + 1 then
-          ghostMapElem (K := Nat) (V := Unit) γ.tok (σ.rev + 1) (DFrac.own 1) ()
-         else iprop(True)) ⊢
-      txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo t resp GoInterface.nil := by
+    txnRespMsg (GF := GF) resp m ∗ monoListLbOwn γ.ch σ.changes ∗ monoListLbOwn γ.ch σ'.changes ⊢
+      ⌜txnWrote (runTxn (W64 (σ.log.length : Int)) (txn.underPfx pfx (mvcc.stateAfter σ.log)) t).2.2 = true⌝ ∗
+        kmTxnAt γ pfx lo t resp (W64 (σ.log.length : Int)) (txn.underPfx pfx (mvcc.stateAfter σ.log)) := by
   replace h63 := h63.lt
   subst heq
   have hlen := (kvLogOk_log hok).2.2.2
   have hrc := kvLogOk_rev σ hok
-  rw [KVState.commit_rev σ _ hcs, if_pos rfl]
-  iintro ⟨#Hm, #Hlb, #Hlb2, Htok⟩
+  iintro ⟨#Hm, #Hlb, #Hlb2⟩
   have hfl := srvRunTxn_runTxn_flat (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t
     (flat_branch t hp _)
   have hnil := srvOps_changes_nil (mvcc.stateAfter σ.log) (W64 (σ.log.length : Int))
@@ -265,13 +294,11 @@ theorem km_result_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel
       (mvcc.stateAfter σ.log) t).2.1).changes.length = σ.log.length := by
     simp only [KVState.commit, if_neg hcs, List.length_append, List.length_singleton]; omega
   ihave ⟨#Hreach, -⟩ := km_reached_of γ _ σ.log.length (by omega) (by omega) $$ Hlb2
-  unfold txnCommitResultTok
-  iright
-  isplitl []
-  · ipureintro; rfl
-  iexists (W64 (σ.log.length : Int)), (txn.underPfx pfx (mvcc.stateAfter σ.log))
+  unfold kmTxnAt
   rw [hU]
-  simp only [hwr, ↓reduceIte]
+  simp only [hwr]
+  isplitl []
+  · ipureintro; trivial
   isplitl []
   · iapply txnRespAt_of_msg false resp m _ _ _ _ hrev hok'
       (fun op ho => ⟨plain_branch t hp _ op ho, fun o he => by
@@ -281,13 +308,49 @@ theorem km_result_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel
   isplitl []
   · ipureintro
     exact ⟨fun _ => by rw [hr]; omega, by rw [hr]; omega, by rw [hr]; omega, Hwf1⟩
+  unfold txnStates
+  simp only [↓reduceIte]
+  rw [hr1, etcdModelOfKV_etcdState]
+  isplitl
+  · iexact Hs1
+  · iexact Hs2
+
+/-- `km_txnAt_wrote`, as the recipes' result: its revision the next, the state it read etcd's at the one
+before, the state after it (`σ'`, the commit of its changes: `kvLogOk`, the spec's) etcd's at its
+revision, and the revision's token. -/
+theorem km_result_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
+    (m : TxnRespM) (σ σ' : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
+    (hg : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.getExact)
+    (hok : kvLogOk σ) (h63 : kvRevFits σ.rev) (hlo : sint.Z lo ≤ (σ.rev : Int))
+    (hcs : (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1 ≠ [])
+    (heq : σ' = σ.commit (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.1)
+    (hok2 : kvLogOk σ')
+    (hsucc : m.succeeded = (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1)
+    (hrel : opRespsRel false ((txnWireOf t).branch m.succeeded)
+      (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 m.resps)
+    (hrev : m.hdr.revision = W64 (σ.log.length : Int)) :
+    txnRespMsg (GF := GF) resp m ∗ monoListLbOwn γ.ch σ.changes ∗ monoListLbOwn γ.ch σ'.changes ∗
+        (if σ'.rev = σ.rev + 1 then
+          ghostMapElem (K := Nat) (V := Unit) γ.tok (σ.rev + 1) (DFrac.own 1) ()
+         else iprop(True)) ⊢
+      txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo t resp GoInterface.nil := by
+  iintro ⟨Hm, H1, H2, Htok⟩
+  ihave ⟨%hw, H⟩ := km_txnAt_wrote γ lo pfx t resp m σ σ' hp hu hg hok h63 hlo hcs heq hok2 hsucc hrel hrev $$ [Hm H1 H2]
+  · iframe Hm H1 H2
+  iunfold kmTxnAt at H
+  icases H with ⟨H1, H2, H3, H4⟩
+  have hlen := (kvLogOk_log hok).2.2.2
+  have h63 := h63.lt
+  have hr : sint.Z (W64 (σ.log.length : Int)) = σ.log.length := by word
+  subst heq
+  rw [KVState.commit_rev σ _ hcs, if_pos rfl]
+  unfold txnCommitResultTok
+  iright
   isplitl []
-  · unfold txnStates
-    simp only [↓reduceIte]
-    rw [hr1, etcdModelOfKV_etcdState]
-    isplitl
-    · iexact Hs1
-    · iexact Hs2
+  · ipureintro; rfl
+  iexists _, _
+  iframe H1 H2 H3 H4
+  simp only [hw, ↓reduceIte]
   rw [etcdModelOfKV_etcdRevToken]
   unfold kmRevTok
   rw [show (sint.Z (W64 (σ.log.length : Int))).toNat = σ.rev + 1 by rw [hr]; omega]
