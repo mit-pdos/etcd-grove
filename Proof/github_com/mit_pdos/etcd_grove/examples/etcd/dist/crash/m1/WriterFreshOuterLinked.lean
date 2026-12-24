@@ -66,7 +66,9 @@ def freshOuterRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
     ⌜Hk = fun S => iprop(openedHk 2 g.γb γr k0 γA γA.ph d.P d.γB S ∗ applyRegd γA)⌝ ∗
-    freshPhaseTicket γr γA.ph {d with cm := true} D γs lw gr ρ .installed ∗
+    (freshPhaseTicket γr γA.ph {d with cm := true} D γs lw gr ρ .installed ∗
+      freshSnapshot γr {d with cm := true}
+        (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB))) (freshRestPr γr k0 γA.ph.ls lw gr)) ∗
     isBackendSG (openingGate 2 g.γb γA) d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
       (batchLockInv γA (TMh γA γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
@@ -128,14 +130,19 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     bootstrapBackend.metaSnap_rdTrueG_TM backend.backend.wp_ReadTxG backend.readTx.wp_RLockG
       backend.readTx.wp_RUnlockG backend.readTx.wp_UnsafeRangeG backend.readTx.wp_UnsafeRangeBLG
       schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-  have hOB : storage.OpenBackend.specInGH (GF := GF) (hG := hG) :=
-    storage.OpenBackend.wp_proofInGH config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
-      _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration
-      zap.Logger.wp_Info (storage.newBackend.wp_proofInGH backend.wp_DefaultBackendConfig
-        config.ServerConfig.wp_BackendPath zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration backend.wp_NewInGH)
+  have hOB : storage.OpenBackend.specInGHWith (GF := GF) (hG := hG) :=
+    storage.OpenBackend.wp_proofInGHWith config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
+      _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration zap.Logger.wp_Info
+      (storage.newBackend.wp_proofInGHWith backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath
+        zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration
+        (backend.New.wp_proofInGHWith (backend.newBackend.wp_proofInGHWith
+          backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize backend.zap.wp_NewNop
+          backend.zap.wp_String backend.zap.wp_Error backend.zap.Logger.wp_Panic
+          backend.wp_newBatchTxBuffered backend.backend.wp_runG bbolt.wp_Open)))
   have hspec : EtcdGrove.bootstrapBackend.specFirstFreshWriter (GF := GF) (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN) :=
     EtcdGrove.bootstrapBackend.wp_proofFirstFreshWriter mvcc.api.mvccApi_persistent_law_holds
-      mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_fresh_law_holds _ setBackend_masks.2.2
+      mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_fresh_law_holds
+      mvcc.api.mvccApi_mvccImage_commit_law_holds _ setBackend_masks.2.2
       config.ServerConfig.wp_BackendPath wp_NewConsistentIndex storage.wp_NewBackendHooksG
       hOB consistentIndex.SetBackend.wp_proofNC backend.backend.wp_BatchTxG
       schema.wp_CreateMetaBucketG consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64
@@ -436,7 +443,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
   iunfold freshOuterRows
   rw [hcl]
   iexists γf, g, γo, i0, r, γc, ρ0, γA, gBoot, bk, cil, d, D, gic, gout, Hk d.γB
-  iframe Hpin Hs Hvw Hmove Htmp Hlwh Hseal Hbk Hck Hdirs Hphase
+  iframe Hpin Hs Hvw Hmove Htmp Hlwh Hseal Hbk Hck Hdirs
   isplitr; · ipureintro; exact hg
   isplitl [Hopen]
   · iunfold bkCloseBG
@@ -454,6 +461,7 @@ theorem dataU.bootstrapBackend_freshWriter [HasExt reflectExt]
     isplitr; · iExactEq HciA; rfl
     iexists js; iexact Hbp
   isplitr; · ipureintro; exact hHkRel
+  isplitl [Hphase]; · iExactEq Hphase; rfl
   iframe Hwb
   isplitr
   · iExactEq HBS; dsimp only [G_f]; rw [hγA] <;> rfl

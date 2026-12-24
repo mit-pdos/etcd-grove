@@ -120,7 +120,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   -- (M6b-6) the member's data store `S` (`SrvLentAt`) and its certificate law
   obtain ⟨S, ⟨hEq, htake, hinst⟩, hic, hdfSlot⟩ := hLA s γr nid γn.commit0 hMem
   obtain ⟨hTk, hRm, hCb, hloc, hImgEq, hIM⟩ := hEq
-  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, SrvLent.pathAt, SrvLent.offAt, hdfSlot]
+  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, SrvLent.pathAt, SrvLent.offAt, hdfSlot,
+    srvEpochOpen, Option.isSome, Bool.false_eq_true, ↓reduceIte]
   cases hM : E.authMode with
   | any => exact absurd hM hany
   | offN γo =>

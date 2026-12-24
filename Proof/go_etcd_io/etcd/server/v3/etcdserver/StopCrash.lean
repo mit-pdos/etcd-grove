@@ -259,11 +259,6 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   imod stop_authOpen B.E C.γr γa hs sa stl' T d B.E.RD hBam hau Hl hrev B.E.adminGate $$ [Hown Hwh Hpub]
     with ⟨HoAuth, %RL, -, -⟩
   · iframe Hrl Hkvi Htie Hown Hwh Hpub Hins
-  ihave Hhalf : backend.bOpen d.γB (1 : Qp).half $$ [Hhalf HoAuth]
-  · iapply authOpenM_join B.E.authMode d
-    rw [hBam]
-    simp only [authOpenM]
-    iframe Hhalf HoAuth
   icombine Hstla Hsf gives %Hstl
   obtain rfl : stl = stl' := by
     have h := Hstl
@@ -283,6 +278,13 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     ihave Hlv := (dghostVar_fractional (GF := GF) C.E.γlv false).fractional (1 : Qp).half (1 : Qp).half |>.2 $$ [Hlv HlvR]
     · iframe Hlv HlvR
     iExactEq Hlv; rw [Qp.half_add_half]
+  icases srvEpochOpen_stop L.dfSlot.isSome C.γr.raft.raft.cl C.E.γlv d.γB (srvOpenQ B.E.authMode)
+    $$ [$Hlv $Hhalf] with ⟨Hlv, Hhalf⟩
+  ihave Hhalf : backend.bOpen d.γB (1 : Qp).half $$ [Hhalf HoAuth]
+  · iapply authOpenM_join B.E.authMode d
+    rw [hBam]
+    simp only [authOpenM]
+    iframe Hhalf HoAuth
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1) srvRevokePoolN).2 $$ [Hcr0 Hrds]
   · iframe Hcr0 Hrds
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1 + srvRevokePoolN) 1).2 $$ [Hrs Hrdk]

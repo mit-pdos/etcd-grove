@@ -59,7 +59,9 @@ def freshWalkRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
     ⌜Hk = fun S => iprop(openedHk 2 g.γb γr k0 γA γA.ph d.P d.γB S ∗ applyRegd γA)⌝ ∗
-    freshPhaseTicket γr γA.ph {d with cm := true} D γs lw gr ρ .installed ∗
+    (freshPhaseTicket γr γA.ph {d with cm := true} D γs lw gr ρ .installed ∗
+      freshSnapshot γr {d with cm := true}
+        (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB))) (freshRestPr γr k0 γA.ph.ls lw gr)) ∗
     isBackendSG (openingGate 2 g.γb γA) d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))
       (batchLockInv γA (TMh γA γA.ph d.γB d.P (Ir d.γB) (BQ d.γB)))

@@ -2,6 +2,7 @@
 the pinned WAL handover and the held batch family. Its final step publishes
 the backend for defrag and gives the snapshot installer the matching ticket. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SnapshotPoolLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.TokRightsBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseTagBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseWalFloorLinked
@@ -506,7 +507,8 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
               γrn.wal.h = h ∧ γrn.id = id⌝ ∗
             dghostVar γil DFrac.discard true ∗
             (KPin γA p).Qo γrn ∗ (KPin γA p).Qs i0 h ∗
-            srvServeStock srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+            srvServePooled srv E ∗ srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
+            backend.SnapshotPipe.snapshotReady γ E ∗
             srvBuiltRCL (some (X04.memberPinModeFor cn dep bl i π a L γw γds γf none γA p srv γrn.commit0 key
               (X04.pinSlot L cn dep bl i γds γf key))) (.on γa) srv γA ci TM E ρ ρ.rd ρ.rd.raft.raft.boot.length
               (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true)
@@ -658,6 +660,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     %D0, %gic, %gout, %Hk, #Hpin, %hgn, #Hstore, Hph, HcloseG, #HmoveCell, HtmpDf, Hlwh, #Hseal, #Hbk,
     %hpF, Hrows, Hck, HrDirs, %HHk, Hticket, #HBSg, #HSCg, Hleft, Hreserve, Hhook,
     HrboF, HrdF, HdlF, #Hhv0, HsrF, HclaimF, HnOk0, #Hrel⟩
+  icases Hticket with ⟨Hticket, Hsnapshot⟩
   obtain ⟨HnullF, HdataF⟩ := hpF
   let D := bootGo.withMemBkts D0
   obtain ⟨hm0, hrk0, HD, HDr, HmEmpty⟩ := bootBackendData_withMemBkts γA d D0 HdataF
@@ -717,6 +720,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   have hcn : cn.γ.cl = γ.cl := hclRows.symm
   try isimp only [hcn, hpc, ← hclRows] at HisCI
   try isimp only [hcn, hpc, ← hclRows] at HmetaSnap
+  try isimp only [hcn, hpc, ← hclRows] at Hsnapshot
   try isimp only [hcn, hpc, ← hclRows] at HBSg
   try isimp only [hcn, hpc, ← hclRows] at HSCg
   try isimp only [hcn, hpc, ← hclRows] at Hreserve
@@ -1627,16 +1631,21 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
       (by rw [HρRaft]) Hci0 (schema.kb_RB d)
       $$ Hstore Hph Hrel [] HlogC HAresO HcoldPub HleaseCell
   · iExactEq Hcmt; rfl
+  -- The alarm commit lends the MVCC writer to both observations. Keep
+  -- the registration for Snapshot and pass the writer on to fresh activation.
+  let regPost := iprop(mvcc.api.mvccBackend (GF := etcdDistGF) γm mvcc.api.TimerSlot.callerShare
+    (mvcc.api.etcdStorage dkF) PkMV ∗ □ mvcc.api.mvccRegd dkF)
+  let alarmPost := iprop(authApplyResPre (GF := etcdDistGF) (.on γa) astl (auth.bump auth.bootState) d RD ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i0, rF, γcD) false (some ρw)) ∗
+    bootClosed g.γb ∗ freshRestHot gr ∗ backend.rbCell true d.γB mvcc.leaseName restBootBk)
   wp_apply (h32 s cfg.Logger' d (mvcc.api.mvccW d.gx) PkMV (srvOpenQ M) _
       (DFrac.own 1) (fun n => kitSet M n ∧ n ≠ mvcc.leaseName) (((((backend.rbData d.P D).insert go!"lease" ∅).insert go!"auth" authBoot).insert
         go!"authUsers" ∅).insert go!"authRoles" ∅)
       PrF
-      iprop(authApplyResPre (.on γa) astl (auth.bump auth.bootState) d RD ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i0, rF, γcD) false (some ρw)) ∗
-        bootClosed g.γb ∗ freshRestHot gr ∗ backend.rbCell true d.γB mvcc.leaseName restBootBk)
+      iprop(regPost ∗ alarmPost)
       ⟨kitSet_of M _ (by simp [authBkts, auth.authBkts]), by decide⟩ HalB)
-    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok HaK]
-    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, ⟨HAresO, Hph, #Hclosed, #Hhot, HleaseCell⟩, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
+    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok HaK HmB]
+    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, ⟨HregPost, HalarmPost⟩, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
   · iframe #
     unfold backend.wbTok
     rw [← Hbe0]
@@ -1657,8 +1666,38 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     · iapply freshRestPr_rbUpdS_alarm ρ.rd kF γA.ph.ls ρ.lw gr _ _
         ⟨kitSet_of M _ (by simp [authBkts, auth.authBkts]), by decide⟩ hal
     rw [restBootBk_of_fresh d D HDr]
-    iExactEq HaK
-    rw [HM0.2.1 trivial] <;> rfl
+    ihave HaK : backend.alarmSyncObs d.γB d.P (mvcc.api.mvccW d.gx) PkMV PrF d.be
+        (srvOpenQ M) (fun n => kitSet M n ∧ n ≠ mvcc.leaseName) restBootBk alarmPost $$ [HaK]
+    · iExactEq HaK
+      rw [HM0.2.1 trivial] <;> rfl
+    iunfold backend.alarmSyncObs at HaK
+    iunfold backend.alarmSyncObs
+    iintro Hidle
+    ihave HaK := HaK $$ Hidle
+    iunfold backend.batchSyncObs at HaK
+    iunfold backend.batchSyncObs
+    iintro %st %tx %db %hfin Hphys Hghost HW HPk HPr Ho Hnc
+    imod mvcc.api.mvccApi_mvccRegd_open_law_holds
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws)
+      γm mvcc.api.TimerSlot.callerShare dkF PkMV $$ [$HisKV $HmB $HW] with ⟨HmB, HW, #Hreg⟩
+    imod HaK $$ %st %tx %db %hfin Hphys Hghost HW HPk HPr Ho Hnc with
+      ⟨Hphys, Hghost, HW, HPk, HPr, Ho, Hnc, Hidle, Hfresh⟩
+    imodintro
+    unfold regPost
+    iframe Hphys Hghost HW HPk HPr Ho Hnc Hidle HmB Hreg Hfresh
+  icases HregPost with ⟨HmB, #HregSnapshot⟩
+  ihave HobsSnap : iprop(⌜∃ voter, γ.vs = [voter]⌝ -∗
+      backend.SnapshotPipe.observedBackend dkF restore.bootImage) $$ [Hsnapshot]
+  · iintro %hok
+    have he : ∃ id, ρ.rd.raft.raft.vs = [id] := by rw [HρRaft]; exact hok
+    isimp only [freshSnapshot, ite_eq_left he] at Hsnapshot
+    iunfold snapshotAtOpen at Hsnapshot
+    ihave #Hsnapshot := Hsnapshot
+    iapply Hsnapshot $$ %d.be [] []
+    · iintro !>; iExactEq HregSnapshot; rfl
+    iExactEq HB; rfl
+  unfold alarmPost
+  icases HalarmPost with ⟨HAresO, Hph, #Hclosed, #Hhot, HleaseCell⟩
 
   ihave HAres : authApplyResPre M astl (auth.bump auth.bootState) d RD $$ [HAresO]
   · rw [HM0.2.1 trivial]; iexact HAresO
@@ -2931,8 +2970,15 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     ipureintro; unfold backend.rdPoolN; omega
   -- (per-type stage B2, r5 §4.2) the raw serving stocks (`srvServeStock`): the revocation's built
   -- part, the run pool's store tokens with `bemu` slots (`HstkP`)
-  ihave HsvStk : srvServeStock s (Eguard : apply.AEnv etcdDistGF) $$ [HstkV HlvS]
-  · iunfold srvServeStock
+  icases (dghostVar_fractional (GF := etcdDistGF) γlv false).fractional
+      (1 : Qp).half.half (1 : Qp).half.half |>.1 $$ [HlvS] with ⟨HlvS, HlvSnap⟩
+  · rw [Qp.half_add_half]; iexact HlvS
+  imod dghostVar_persist γlv (1 : Qp).half.half false $$ HlvSnap with #HliveSnap
+  imod backend.SnapshotPipe.reserve γ Eguard dkF (srvOpenQ M) Hbnd
+    $$ [$HγbD $Hopen $HliveSnap $HroR $HobsSnap] with ⟨%qd, %hqd, HγbD, Hopen, #HreadySnap⟩
+  ihave HsvStk : srvServePooled s (Eguard : apply.AEnv etcdDistGF) $$ [HstkV HlvS]
+  · iunfold srvServePooled
+    iunfold srvServeStock
     isplitr
     · iexact Hrvkb
     isplitl [HstkV]
@@ -2981,7 +3027,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     iexists mdDf; iframe HbeDf
     ipureintro; rw [hmdDf]; rfl
   have hDf := X04.memberPin_publishMode cn dep bl i π a Lgen γw γds γf none γA p s γrn.commit0
-    dkF i0 J (W64 0) γbe γlv
+    dkF i0 J (W64 0) γbe γlv qd (by rw [hcn]; exact hqd)
   have hddDf : (memberDataNU cn dep bl i).dd = cfg.DataDir' := Hcfg0.1.symm
   dsimp only at hDf
   rw [hddDf] at hDf
@@ -3037,9 +3083,11 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
       isplitr; · iExactEq HfzC; rfl
       isplitr; · iExactEq HSC; rfl
       iExactEq HheldR; rfl
-    iframe Hopen alarmStore DataDirS
+    iframe alarmStore DataDirS
     isplitr; · ipureintro; rfl
     isplitr; · rw [HρRaft]; iexact HSCE
+    isplitl [Hopen]
+    · rw [HρRaft]; iExactEq Hopen; rfl
     isplitl [HslotDf]; · iExactEq HslotDf; rfl
     isplitr; · simp only [SrvLent.offAt]; itrivial
     isplitr; · iexact Hbfile
@@ -3070,6 +3118,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   · iunfold etcd_dist.server.srvLiveDf
     isplitr; · iExactEq HreadyDf; rfl
     iexists γp; iapply HWBp; ipureintro; rfl
+  isplitr; · iExactEq HreadySnap; rfl
   ihave #HbeHk : srvBeHooked s γA cil γ.cl (Eguard : apply.AEnv etcdDistGF) (PrW := etcd_dist.Skel.srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (TMs := TMr) (TMh := ThR) $$ []
   · icases Hbh with ⟨%lgh0, #Hbh0⟩
     iunfold srvBeHooked

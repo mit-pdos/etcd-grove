@@ -34,7 +34,11 @@ and the two method-set exclusions. None is supplied as an axiom.
 `reflect.DeepEqual.implOk_bytes32` for the existing opaque body.
 Go's `reflect/deepequal.go:229–238,98–110` handles identical starts
 directly and otherwise compares the visible bytes. Both slices have
-length 32, which excludes nil. The restore proof accepts either Bool.
+length 32, which excludes nil. The revised contract requires a true result when
+the visible byte lists agree. Identical starts give true immediately, and
+the byte comparison gives true for the same contents at distinct starts.
+The success proof uses only this direction. It needs no implication about
+different inputs.
 
 `examples/axiomcx/deepequalbytes32` checks each difference position,
 both argument orders, shared and overlapping arrays, distinct capacities,

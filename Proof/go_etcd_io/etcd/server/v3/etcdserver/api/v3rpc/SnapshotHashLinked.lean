@@ -49,7 +49,7 @@ private theorem io.Copy.wp_proofHashGeneric
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         os.ownFile f fds ns (DFrac.own 1) ∗ osFd fds (DFrac.own 1) ds ∗
         os.ownOff f n ∗ osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗ osErrKnown err ∗
-        ∃ j : Nat, ⌜j ≤ bs.length ∧ n = W64 j ∧ (err = interface.nil → j = bs.length)⌝ ∗
+        ∃ j : Nat, ⌜j ≤ bs.length ∧ n = W64 j ∧ (err = interface.nil → j = bs.length) ∧ (FsNoErr → err = interface.nil)⌝ ∗
           hashState h ((bs.map Prod.fst).take j) }} := by
   obtain ⟨td, vd⟩ := h
   wp_start as ⟨#Hinv, #Hio, #Hwr, HW, Hf, Hfds, Hos, Hm, Hbs⟩
@@ -175,9 +175,9 @@ private theorem io.Copy.wp_proofHashGeneric
     iframe
     isplitr
     · iapply osErrKnown_nil
-    ipureintro; exact ⟨hj, rfl, fun _ => by omega⟩
+    ipureintro; exact ⟨hj, rfl, (fun _ => by omega), fun _ => rfl⟩
   · -- an errno: the copy ends with its error
-    obtain ⟨hk0, -⟩ := hk0
+    obtain ⟨hk0, hne⟩ := hk0
     subst hk0 hpe
     rw [decide_eq_false (show ¬ sint.Z (W64 0) < sint.Z (W64 ((0 : Nat) : Int)) by decide)]
     repeat (first | wp_if_destruct | wp_auto)
@@ -187,7 +187,7 @@ private theorem io.Copy.wp_proofHashGeneric
     iframe
     isplitl [Her]
     · iapply osErrKnown_pathErr _ e he0 $$ Her
-    ipureintro; exact ⟨hj, rfl, fun h => by cases h⟩
+    ipureintro; exact ⟨hj, rfl, (fun h => by cases h), fun h => (hne h.on).elim⟩
 
 private theorem os.File.WriteTo.wp_proofHash
     (h : GoInterfaceOk) (hashState : GoInterfaceOk → List w8 → IProp GF)
@@ -205,7 +205,7 @@ private theorem os.File.WriteTo.wp_proofHash
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         os.ownFile f fds ns (DFrac.own 1) ∗ osFd fds (DFrac.own 1) ds ∗
         os.ownOff f n ∗ osMeta ds.ino qm m ∗ osBytes ds.ino 0 qb bs ∗ osErrKnown err ∗
-        ∃ j : Nat, ⌜j ≤ bs.length ∧ n = W64 j ∧ (err = interface.nil → j = bs.length)⌝ ∗
+        ∃ j : Nat, ⌜j ≤ bs.length ∧ n = W64 j ∧ (err = interface.nil → j = bs.length) ∧ (FsNoErr → err = interface.nil)⌝ ∗
           hashState h ((bs.map Prod.fst).take j) }} := by
   obtain ⟨td, vd⟩ := h
   change go.typeSetContains td _root_.Perennial.syscall.Conn.ty = false at hsc
@@ -260,7 +260,7 @@ theorem io.Copy.wp_proofHashImage [go.BasicIntoValInj]
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         os.ownFile db fd name (DFrac.own 1) ∗ osFd fd (DFrac.own 1) d ∗
         os.ownOff db n ∗ copiedImage d.ino file ∗ osErrKnown err ∗
-        ∃ j : Nat, ⌜j ≤ file.length ∧ n = W64 j ∧ (err = interface.nil → j = file.length)⌝ ∗
+        ∃ j : Nat, ⌜j ≤ file.length ∧ n = W64 j ∧ (err = interface.nil → j = file.length) ∧ (FsNoErr → err = interface.nil)⌝ ∗
           hashState h (file.take j) }} := by
   obtain ⟨td, vd⟩ := h
   wp_start as ⟨#Hinv, #Hos, #Hwr, HW, Hf, Hfd, Ho, Hfile⟩

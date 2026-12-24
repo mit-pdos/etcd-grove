@@ -56,7 +56,8 @@ theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
         (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, L.Tk D.γB i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
   rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
-  simp only [SrvLent.pathAt, SrvLent.offAt, hdf]
+  simp only [SrvLent.pathAt, SrvLent.offAt, hdf,
+    srvEpochOpen, Option.isSome, Bool.false_eq_true, ↓reduceIte]
   unfold srvSnapBootF srvSnapResM srvBkPathM
   iintro ⟨⟨#Hro, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, HdfOff, Hbf⟩⟩, Htk⟩
   icases Htk with ⟨%D, %hD, Htk⟩
