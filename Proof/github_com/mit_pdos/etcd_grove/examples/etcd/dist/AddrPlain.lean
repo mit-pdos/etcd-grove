@@ -125,18 +125,6 @@ theorem addrOk_bytes {a : GoString} (h : Net.addrOk a = true) :
   · subst hq
     exact Or.inr (Or.inr ((netutil.decNat_digits _ _ hpn).2 c hcq))
 
-/-- **A valid address is a plain endpoint** (`clientv3.New`'s premise `plainEndpoint`): it has no
-`/` (so no `://`) and no `u` (so no `unix:`/`unixs:` prefix). -/
-theorem addrOk_plainEndpoint {a : GoString} (h : Net.addrOk a = true) : plainEndpoint a := by
-  have hb := addrOk_bytes h
-  refine ⟨fun hi => ?_, fun hi => ?_, fun hi => ?_⟩
-  · have hm : (47 : w8) ∈ a := hi.subset (by decide)
-    rcases hb _ hm with h1 | h1 | h1 <;> revert h1 <;> decide
-  · have hm : (117 : w8) ∈ a := hi.subset (by decide)
-    rcases hb _ hm with h1 | h1 | h1 <;> revert h1 <;> decide
-  · have hm : (117 : w8) ∈ a := hi.subset (by decide)
-    rcases hb _ hm with h1 | h1 | h1 <;> revert h1 <;> decide
-
 /-! ## A valid address is short (fmt stage 1, 2026-11-24)
 
 Its octets are at most `255` and its port at most `65535`, each a canonical numeral (no leading
@@ -234,6 +222,19 @@ theorem addrOk_length_le {a : GoString} (h : Net.addrOk a = true) : a.length ≤
       · simp at hr
     · simp at hr
   · simp at h
+
+/-- **A valid address is a plain endpoint** (`clientv3.New`'s premise `plainEndpoint`): it has no
+`/` (so no `://`) and no `u` (so no `unix:`/`unixs:` prefix), and at most 21 bytes. -/
+theorem addrOk_plainEndpoint {a : GoString} (h : Net.addrOk a = true) : plainEndpoint a := by
+  have hb := addrOk_bytes h
+  have hl := addrOk_length_le h
+  refine ⟨fun hi => ?_, fun hi => ?_, fun hi => ?_, by omega⟩
+  · have hm : (47 : w8) ∈ a := hi.subset (by decide)
+    rcases hb _ hm with h1 | h1 | h1 <;> revert h1 <;> decide
+  · have hm : (117 : w8) ∈ a := hi.subset (by decide)
+    rcases hb _ hm with h1 | h1 | h1 <;> revert h1 <;> decide
+  · have hm : (117 : w8) ∈ a := hi.subset (by decide)
+    rcases hb _ hm with h1 | h1 | h1 <;> revert h1 <;> decide
 
 /-- A valid address is within etcd's URL bounds (`etcdstart.addrFits`, `Member.spec`'s premise): `http://`
 and it is a plain peer URL (`addrOk_plainPeerURL`) of at most `7 + 21` bytes

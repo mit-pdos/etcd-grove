@@ -42,8 +42,6 @@ theorem membership.RaftCluster.Member.wp_proof
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
@@ -61,8 +59,6 @@ theorem membership.RaftCluster.Member.wp_proof
       (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member.ty)
       (m := go!"Clone")]
     wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmf Hfl Hmap Hmems Hrem]
     · inext
       iunfold membership.rcLockInvG
@@ -86,8 +82,6 @@ theorem membership.RaftCluster.Member.wp_proof
     ihave Hmems := Hmclose $$ [Hown]
     · iexact Hown
     (try wp_auto)
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmf Hfl Hmap Hmems Hrem]
     · inext
       iunfold membership.rcLockInvG

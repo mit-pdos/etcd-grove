@@ -337,9 +337,6 @@ theorem forEachPageNode_dead (hpnd : Bucket.pageNode_d.spec (GF := GF) (hG := hG
   wp_auto
   rw [decide_eq_true hpg0]
   wp_auto
-  wp_method_call
-  try wp_call
-  try wp_auto
   wp_apply hRP $$ [Hib] as Hib
   · iframe
   ihave Hw := Hwb $$ [HIB Htx Hbks Hpage Hroot Hnodes Hib Hnm Hbm Hpo]

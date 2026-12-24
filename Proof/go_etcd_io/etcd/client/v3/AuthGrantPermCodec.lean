@@ -12,9 +12,9 @@ name and the permission's type, key and range end).
 - `recv`: frozen (the instance's `roC`), with a `Perm` whose key is below `2 ^ 63 - 1`; the decoded message
   is frozen by the request's freeze law (a hypothesis, `authRoleGrantPermissionReqFreezeLaw`, #37's to come).
 
-**The new `recv` gives the old one** (`authRoleGrantPermissionReq_recvU_recv`, 2026-12-23): `auth.ownPermW` keeps the
-permission's hidden cells in protobuf's runtime invariant, as the instance's frozen `Permission` (`permRoC`) does;
-until then its size cache was in an invariant of its own, which no frozen message gives. The producer's route is
+No law gives the old `recv` (`auth.roleGrantPermissionReqIs`) from the new one: since #91's landing B2 (2026-12-23) that
+predicate bounds the permission's key and range end (`auth.reqFieldMax`), which only a committed log entry's decoded
+request has. The producer's route is
 `authRoleGrantPermissionReqSendU_of_lit`: the instance's intro law on the client's literal, its `Perm` an owned
 `Permission` frozen by `Permission`'s freeze law.
 -/
@@ -251,34 +251,6 @@ theorem pbAuthRoleGrantPermissionRequestU_codecAt (hfz : authRoleGrantPermission
       · iexact Hr
       · ipureintro; exact ⟨rfl, hok', huf, hsz⟩
     · ipureintro; trivial
-
-open Iris.ProofMode in
-/-- **The restated `recv` gives the old one** (since 2026-12-23: `auth.ownPermW`'s hidden cells are in
-protobuf's invariant). -/
-theorem authRoleGrantPermissionReq_recvU_recv (l : Loc) (m : GoString × auth.PermW) :
-    authRoleGrantPermissionReqRecvU (GF := GF) l m ⊢ (pbAuthRoleGrantPermissionRequest (GF := GF)).recv l m := by
-  simp only [pbAuthRoleGrantPermissionRequest]
-  unfold authRoleGrantPermissionReqRecvU auth.roleGrantPermissionReqIs
-  simp only [pbAuthRoleGrantPermissionReqC_roC]
-  unfold authRoleGrantPermissionReqRoC authRoleGrantPermissionReqSubs
-  iintro ⟨%c, ⟨%Hnn, ⟨%po, #HN, #HP, #Ho⟩, #Hm', -⟩, %Hm⟩
-  obtain ⟨rfl, ⟨p, hp, hk⟩, -, -⟩ := Hm
-  rw [hp]
-  simp only [optGrPerm, authRoleGrantPermissionReqToM, grPermWOf, hp, Option.getD_some]
-  iunfold pbMsg at Hm'
-  icases Hm' with ⟨-, #Hu, -⟩
-  isplitr
-  · isplitr
-    · ipureintro; exact Hnn
-    isplitr
-    · iexact HN
-    iexists po
-    isplitr
-    · iexact HP
-    · iapply auth.ownPermW_of_roC po p hk $$ Ho
-  iexists c.uf
-  unfold EtcdPb.pbUfRo
-  iexact Hu
 
 end defs
 

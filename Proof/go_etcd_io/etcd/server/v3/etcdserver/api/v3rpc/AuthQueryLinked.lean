@@ -57,7 +57,7 @@ theorem authStatusRecv_ro (r : Loc) (x : AuthStatusReqC) :
   iintro ⟨#H, %h⟩; iexists x; iframe H; ipureintro; exact v3rpc.reqSize_of_grpc h
 
 /-- **etcd's `UserGet`, as the service runs it** (#102 item 5). -/
-theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -115,7 +115,7 @@ theorem etcd_userGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserG
   iframe
 
 /-- **etcd's `UserList`, as the service runs it** (#102 item 5). -/
-theorem etcd_userListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_userListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -173,7 +173,7 @@ theorem etcd_userListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUser
   iframe
 
 /-- **etcd's `RoleGet`, as the service runs it** (#102 item 5). -/
-theorem etcd_roleGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -231,7 +231,7 @@ theorem etcd_roleGetMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleG
   iframe
 
 /-- **etcd's `RoleList`, as the service runs it** (#102 item 5). -/
-theorem etcd_roleListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -289,7 +289,7 @@ theorem etcd_roleListMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRole
   iframe
 
 /-- **etcd's `AuthStatus`, as the service runs it** (#102 item 5). -/
-theorem etcd_authStatusHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_authStatusHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢

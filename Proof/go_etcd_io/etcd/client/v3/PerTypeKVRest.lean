@@ -18,6 +18,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKV
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
 public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
+public import Proof.go_etcd_io.etcd.client.v3.ReqFrozen
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeReq
 
 @[expose] public section
@@ -103,11 +104,11 @@ theorem pbCompactionRequestT_reqSat : (pbCompactionRequestT (GF := GF)).ReqSat :
   exact ⟨rfl, rfl, Nat.lt_of_le_of_lt (compactReqSize_le _ rfl) (by decide)⟩
 
 /-- **`pbCompactionResponse` with its store.** -/
-def pbCompactionResponseT : ProtoMsgT GF :=
-  { pbCompactionResponse with }
+def pbCompactionResponseLocalT : ProtoMsgT GF :=
+  { pbCompactionResponse with recv := compactRespMsg, recv_persistent := fun l m => compactRespMsg_persistent l m }
 
-/-- **`pbCompactionResponseT`'s reply model is satisfiable.** -/
-theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat := by
+/-- **`pbCompactionResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbCompactionResponseLocalT_repSat : (pbCompactionResponseLocalT (GF := GF)).RepSat := by
   apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.CompactionResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.CompactionResponse etcdserverpb.CompactionResponse.ty),
@@ -117,11 +118,11 @@ theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : CompactRespM)
-    simp only [pbCompactionResponseT, pbCompactionResponse, compactRespSend, EtcdPb.compactRespRoC]
+    simp only [pbCompactionResponseLocalT, pbCompactionResponse, compactRespSend, EtcdPb.compactRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbCompactionResponseT, pbCompactionResponse]
+  simp only [pbCompactionResponseLocalT, pbCompactionResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.CompactionResponse)
@@ -206,11 +207,11 @@ theorem treeWp_prevKvK (prev : Option EtcdKv) (Φ : val → IProp GF) :
     ipureintro; exact Hnn
 
 /-- **`pbPutResponse` with its store.** -/
-def pbPutResponseT : ProtoMsgT GF :=
-  { pbPutResponse with }
+def pbPutResponseLocalT : ProtoMsgT GF :=
+  { pbPutResponse with recvOwn := client.putRespMsgK }
 
-/-- **`pbPutResponseT`'s reply model is satisfiable.** -/
-theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
+/-- **`pbPutResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbPutResponseLocalT_repSat : (pbPutResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.PutResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.PutResponse etcdserverpb.PutResponse.ty),
       fun l => .rfl⟩,
@@ -219,11 +220,11 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : PutRespM)
-    simp only [pbPutResponseT, pbPutResponse, putRespSend, EtcdPb.putRespRoC]
+    simp only [pbPutResponseLocalT, pbPutResponse, putRespSend, EtcdPb.putRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbPutResponseT, pbPutResponse]
+  simp only [pbPutResponseLocalT, pbPutResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.PutResponse)
@@ -263,11 +264,11 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
   iframe HH Hh HP Hpk
 
 /-- **`pbDeleteRangeResponse` with its store.** -/
-def pbDeleteRangeResponseT : ProtoMsgT GF :=
-  { pbDeleteRangeResponse with }
+def pbDeleteRangeResponseLocalT : ProtoMsgT GF :=
+  { pbDeleteRangeResponse with recvOwn := client.delRespMsgK }
 
-/-- **`pbDeleteRangeResponseT`'s reply model is satisfiable.** -/
-theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepSat := by
+/-- **`pbDeleteRangeResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbDeleteRangeResponseLocalT_repSat : (pbDeleteRangeResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.DeleteRangeResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.DeleteRangeResponse etcdserverpb.DeleteRangeResponse.ty),
       fun l => .rfl⟩,
@@ -276,11 +277,11 @@ theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepS
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : DelRespM)
-    simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse, delRespSend, EtcdPb.delRangeRespRoC]
+    simp only [pbDeleteRangeResponseLocalT, pbDeleteRangeResponse, delRespSend, EtcdPb.delRangeRespRoC]
     iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
-  simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse]
+  simp only [pbDeleteRangeResponseLocalT, pbDeleteRangeResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.DeleteRangeResponse)
@@ -350,7 +351,7 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
     iintro ⟨%req, %k, %e, Hp, -⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
-  intro ls l o
+  intro ls l (o : OpFull)
   simp only [pbRangeRequestT, pbRangeRequest]
   iintro ⟨⟨%req, %k, %e, Hp, #Hk, #He, %Hm⟩, %Hw, Hl⟩
   obtain ⟨Ho, Hu⟩ := Hm
@@ -386,7 +387,9 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, -, -, -⟩
+  icases Hl with ⟨HMS, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, HU, HSC, -⟩
+  imod pbMsg_alloc_nil etcdserverpb.RangeRequest l _ _ ⊤ $$ [HMS HSC HU] with #Hm
+  · iframe HMS HSC HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
@@ -402,8 +405,7 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ H4 with #H4
   imod bytes_freeze ksl o.key Hks.2 $$ Hks with ⟨#Hks, %Hk'⟩
   imod bytes_freeze esl o.base.rangeEnd Hes.2 $$ Hes with ⟨#Hes, %He'⟩
-  imodintro
-  isplitl
+  ihave #His : txn.rangeRequestIs (GF := GF) l o $$ []
   · unfold txn.rangeRequestIs
     isplitr
     · ipureintro; exact Hnn
@@ -414,6 +416,11 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
     isplitr
     · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
     · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
+  imodintro
+  isplitl
+  · iframe His
+    iapply (rangeReqRoC_of_is l o)
+    iframe His Hm
   · ipureintro; trivial
 
 /-- **`DeleteRangeRequest`'s model** (2026-12-23): `pbDeleteRangeRequestU`, the message held by its content through protobuf's instance
@@ -506,8 +513,8 @@ theorem pbDeleteRangeRequestT_reqSat : (pbDeleteRangeRequestT (GF := GF)).ReqSat
 /-! ## Transaction responses -/
 
 /-- **`pbTxnResponse` with its store.** -/
-def pbTxnResponseT : ProtoMsgT GF :=
-  { pbTxnResponse with }
+def pbTxnResponseLocalT : ProtoMsgT GF :=
+  { pbTxnResponse with recvOwn := client.txnRespMsgK }
 
 theorem respOpsTree_length : ∀ ms : List OpRespM, (respOpsTree ms).length = ms.length
   | [] => rfl
@@ -1097,8 +1104,8 @@ theorem treeWpL_respOps : ∀ (ms : List OpRespM) (acc : List val) (Ψ : List va
     iexact H
 end
 
-/-- **`pbTxnResponseT`'s reply model is satisfiable.** -/
-theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
+/-- **`pbTxnResponseLocalT`'s reply model is satisfiable.** -/
+theorem pbTxnResponseLocalT_repSat : (pbTxnResponseLocalT (GF := GF)).RepSat := by
   refine ⟨⟨etcdserverpb.TxnResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.TxnResponse etcdserverpb.TxnResponse.ty),
       fun l => .rfl⟩,
@@ -1107,13 +1114,13 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : TxnRespM)
-    simp only [pbTxnResponseT, pbTxnResponse, txnRespSend]
+    simp only [pbTxnResponseLocalT, pbTxnResponse, txnRespSend]
     iintro ⟨%t, Ht, -⟩
     rw [EtcdPb.txnRespRoC_eq]
     icases Ht with ⟨%H, -⟩
     exact absurd rfl H
   intro ls l (m : TxnRespM)
-  simp only [pbTxnResponseT, pbTxnResponse]
+  simp only [pbTxnResponseLocalT, pbTxnResponse]
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.TxnResponse)
@@ -1146,7 +1153,12 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
 /-! ## Registrations -/
 
 /-- **`RangeRequest`'s registration** (stage A: the one model of the Go type `RangeRequest` as a
-method's request). -/
+method's request).
+**Its unknown fields** (#102 8004514291; the evidence accepted for `PutRequest`, `DeleteRangeRequest` and `TxnRequest`): the
+received message's are well-formed (`recv`'s `EtcdPb.rangeReqRoC`). protobuf's decoder puts there exactly the bytes it parsed
+and skipped as fields, copied into the message's own slice, which nothing writes afterwards
+(`notes/axiom-review/marshalirr-uf-recv.md`); malformed ones are refused before any handler (tested:
+`notes/axiom-review/string-unknown-fields.md`). `RangeRequest` has no message-typed field, so there is no deeper level. -/
 axiom pbRangeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestT (GF := GF))
 
@@ -1165,26 +1177,6 @@ every request, so it covers messages sent by verified senders only; another clie
 under `2 ^ 33`. -/
 axiom pbCompactionRequestT_reg :
     grpcReqModelOf GF etcdserverpb.CompactionRequest.ty = some (pbCompactionRequestT (GF := GF))
-
-/-- **`PutResponse`'s registration** (stage A: the one model of the Go type `PutResponse` as a
-method's reply). -/
-axiom pbPutResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.PutResponse.ty = some (pbPutResponseT (GF := GF))
-
-/-- **`DeleteRangeResponse`'s registration** (stage A: the one model of the Go type
-`DeleteRangeResponse` as a method's reply). -/
-axiom pbDeleteRangeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.DeleteRangeResponse.ty = some (pbDeleteRangeResponseT (GF := GF))
-
-/-- **`TxnResponse`'s registration** (stage A: the one model of the Go type `TxnResponse` as a
-method's reply). -/
-axiom pbTxnResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
-
-/-- **`CompactionResponse`'s registration** (stage A: the one model of the Go type
-`CompactionResponse` as a method's reply). -/
-axiom pbCompactionResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.CompactionResponse.ty = some (pbCompactionResponseT (GF := GF))
 
 end defs
 

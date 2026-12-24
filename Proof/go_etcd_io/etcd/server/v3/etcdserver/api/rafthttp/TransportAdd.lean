@@ -10,7 +10,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.startRemote
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.NewURLs
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.LeaderStats__Follower
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
@@ -55,7 +54,7 @@ theorem rafthttp.Transport.AddPeer_core
     (hStartPeer : rafthttp.startPeer.spec (GF := GF) (hG := hG))
     (hProber : rafthttp.addPeerToProber.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZStrings : zap.Strings.spec (GF := GF) (hG := hG))
@@ -138,8 +137,8 @@ theorem rafthttp.Transport.AddPeer_core
   ihave #Hv2 : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats $$ []
   · iPkgInit
-  wp_apply hIDStringPtr _ _ _ $$ [id] as %ids ⟨id, -⟩
-  · iexact id
+  (try wp_auto)
+  wp_apply hIDStringPtr as %ids -
   iunfold trStats at Hts
   icases Hts with ⟨%ls', #Hls', #Hlsi, Hlsf⟩
   ihave %Hlseq := typedPointsto_agree_wand _ _ _ _ _ $$ Hls Hls'
@@ -168,8 +167,7 @@ theorem rafthttp.Transport.AddPeer_core
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%vrtt, #Hrtt, %Hrttl⟩, -⟩
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, %Hids⟩; iexact id; subst Hids)
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ ⟨-, %Hids⟩; iframe #; subst Hids)
+    | "String" => (wp_apply hIDStringPtr as %_ %Hids; subst Hids)
     | "rafthttp.addPeerToProber" => (wp_apply (hProber _ _ _ _ _ _ _ _ Hne Hpl (Hidu _) Hrttl) $$ [Hus] as Hus; (iframe Hus; try iframe #))
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Strings" => (wp_apply hZStrings _ us as %_ -)
@@ -228,7 +226,7 @@ stopped or `id` is a peer or a remote already. -/
 theorem rafthttp.Transport.AddRemote_core
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))
     (hStartRemote : rafthttp.startRemote.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZStrings : zap.Strings.spec (GF := GF) (hG := hG))
@@ -312,8 +310,7 @@ theorem rafthttp.Transport.AddRemote_core
   imod trStop_add_remote Rh R γs L pm rm PM RM (id :: T) id g hr $$ Hst Hg Hgstop with Hg
   (try wp_auto)
   repeat' (first_callee
-    | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
-    | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
+    | "String" => (wp_apply hIDStringPtr as %_ -)
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Strings" => (wp_apply hZStrings _ us as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);

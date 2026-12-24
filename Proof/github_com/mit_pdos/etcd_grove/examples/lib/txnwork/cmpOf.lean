@@ -41,9 +41,7 @@ set_option hygiene false in
 local macro "cmpOf_tail" : tactic => `(tactic| (
     (try wp_auto)
     wp_if_destruct <;> first
-      | (rw [go_etcd_io.etcd.client.v3.Cmp.TypeAssumptions.ptr_WithRange_unfold.method_unfold]
-         (try wp_auto)
-         wp_apply hWithRange c1 (cmpBaseM c) c.End' $$ [] as %c2 #Hc2
+      | (wp_apply hWithRange c1 (cmpBaseM c) c.End' $$ [] as %c2 #Hc2
          · iframe #
          (try wp_auto)
          iapply HΦ

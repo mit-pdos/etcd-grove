@@ -432,5 +432,29 @@ theorem opErr_opErrOk (op : GoString) (src addr e err : GoInterface) :
 
 end def_
 
+section ok
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.Assumptions]
+
+/-- `(*conn).ok()` on a `conn` holding a non-nil `fd`: `true`. -/
+theorem conn.ok.wp_proofNonnil (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
+    (c ↦□ (conn.mk fd) : IProp GF) -∗ Φ #true -∗
+    WP (App (Val #(methods (go.GoType.PointerType conn.ty) go!"ok" #c)) (Val #())) {{ Φ }} := by
+  iintro #Hc HΦ
+  ihave %hc := typedPointsto_not_null _ _ _ $$ Hc
+  iStructNamed Hc
+  wp_method_call; wp_call
+  wp_auto
+  rw [show (!decide (c = null)) = true by simp [hc]]
+  wp_auto
+  (try rw [show (!decide (fd = null)) = true by simp [hfd]])
+  (try simp only [hfd, decide_false, Bool.not_false])
+  (try wp_auto)
+  iexact HΦ
+
+end ok
+
 end net
 end Perennial

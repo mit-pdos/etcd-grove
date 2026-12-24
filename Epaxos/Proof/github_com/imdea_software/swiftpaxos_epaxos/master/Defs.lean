@@ -13,8 +13,7 @@ The master's predicates and the specs of its functions (the lab's
 * `runRes γ W m`: what `run()` gets from `Run`;
 * the specs: `master.New.specM`, `Master.run.specM`, `Master.Run.specM` (the master package's),
   `NewBeTheLeaderReply.specM`, `UpdateBeTheLeaderReply.specM` (the `defs` package's, as the
-  master calls them); the promoted `Printf`/`Fatal` (`wp_Master_Printf`, `wp_Master_Fatal`, from
-  dlog's specs, `Interface/Misc.lean`).
+  master calls them); its `Printf`/`Fatal` are the embedded `*dlog.Logger`'s (`Interface/Misc.lean`).
 
 Ports (the deployment's, `EpCfg`): the master listens on `masterLis` (`":" ++ its port`); replica node
 `k` registers `(replicaIp k, portOf k)`, its address's host and port.
@@ -228,41 +227,6 @@ theorem ownSlice_halves (s : GoSlice) (vs : List Bool) :
   exact h
 
 end master
-
-/-! ## The promoted logger methods -/
-
-section logger
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [EpCfg]
-variable [sem : go.Semantics]
-variable [master.Assumptions]
-
-/-- `master.Printf(format, v...)` (promoted from the embedded non-verbose `*dlog.Logger`). -/
-theorem wp_Master_Printf (hP : dlog.Logger.Printf.spec (GF := GF)) (m logger : Loc)
-    (format : GoString) (v : GoSlice) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.master ∗
-        mfld m go!"Logger" ↦□ logger ∗ logger ↦□ dlog.Logger.mk null false }}
-      (App (App (Val (m @!! go.GoType.PointerType master.Master.ty @!! go!"Printf")) (Val #format))
-        (Val #v))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlf, #Hlog⟩
-  wp_auto
-  wp_apply (hP logger null format v) $$ [$Hlog]
-  wp_end
-
-/-- `master.Fatal(v...)` on the non-verbose logger: returns. -/
-theorem wp_Master_Fatal (hF : dlog.Logger.Fatal.spec (GF := GF)) (m logger : Loc) (v : GoSlice) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.master ∗
-        mfld m go!"Logger" ↦□ logger ∗ logger ↦□ dlog.Logger.mk null false }}
-      (App (Val (m @!! go.GoType.PointerType master.Master.ty @!! go!"Fatal")) (Val #v))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hlf, #Hlog⟩
-  wp_auto
-  wp_apply (hF logger null v) $$ [$Hlog]
-  wp_end
-
-end logger
 
 /-! ## The specs -/
 

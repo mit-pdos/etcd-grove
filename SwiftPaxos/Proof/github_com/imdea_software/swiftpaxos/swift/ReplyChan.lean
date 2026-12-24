@@ -166,9 +166,6 @@ theorem swift.NewReplyChan.wp_proof (wp_cc : swift.clientChecksum.specR (hG := h
         wp_auto
         wp_apply wp_cc ra.hs' ra.dep' Hs D (DFrac.own 1) (DFrac.own 1) $$ [$Hhs' $Hdep] as %csl ⟨Hhs', Hdep, %d, Hcsl, #Hdh, %Hd⟩
         · ipureintro; exact ⟨Hwf.1, Hwf.2.1, Hwf.2.2.1⟩
-        wp_method_call
-        wp_call
-        wp_auto
         have hwf : sp.Msg.wf (.reply me b0 (toCmdId ra.cmdId') (Hs ++ [d]) vals) := by
           refine ⟨⟨?_, ?_⟩, Hwf.2.2.2⟩
           · simp; omega

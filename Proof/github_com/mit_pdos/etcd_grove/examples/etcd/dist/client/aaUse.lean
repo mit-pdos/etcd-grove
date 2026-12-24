@@ -74,9 +74,6 @@ theorem aaUse.wp_proof
   · iframe #
     iintro !> %ctx %cd %Φ !> ⟨Hlt, Hs, #Hctx, #Hce, #Hout⟩ HΦ
     wp_auto
-    rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-    wp_pures
-    wp_auto
     iapply wp_fupd
     wp_apply (wp_Put cl api [addr] V Γ cfg γR Lc ctx cd none _ go!"v" slice.nil []
         (fun _ => iprop(True)) hauth hlog (outTokOk_none _)) $$ [$Hlt] as %resp %e ⟨Hlt, Hr⟩
@@ -130,9 +127,6 @@ theorem aaUse.wp_proof
       ihave #Hopts := etcd_auth.optsAt_one (GF := GF) _ f1 (withRangeM go!"au0") $$ [Hosl Hf1]
       · iframe #
       (try wp_auto)
-      rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-      wp_pures
-      wp_auto
       ihave Hres := optsAt_res _ [withRangeM go!"au0"] iprop(True) $$ Hopts
       iapply wp_fupd
       wp_apply (wp_Get cl api [addr] V Γ cfg γR Lc ctx cd none go!"au/" _ [withRangeM go!"au0"] iprop(True)

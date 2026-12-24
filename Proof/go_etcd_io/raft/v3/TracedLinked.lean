@@ -47,7 +47,7 @@ theorem node.wp_Step_traced [StorageModel GF] :
 (`StartNode.gatedSpec_proof`, from the linked `setupNode` and `node.run`), at the client's
 statement (`StartNode.tracedSpec_of_gated`). What the tracecheck harness took as its hypothesis
 `HarnessOpen`. -/
-theorem wp_StartNode_traced [StorageModel GF] :
+theorem wp_StartNode_traced [HasExt reflectExt] [StorageModel GF] :
     StartNode.tracedSpec (GF := GF) :=
   StartNode.tracedSpec_of_gated
     (_root_.Perennial.EtcdGrove.StartNode.gatedSpec_proof _root_.Perennial.EtcdGrove.wp_setupNode

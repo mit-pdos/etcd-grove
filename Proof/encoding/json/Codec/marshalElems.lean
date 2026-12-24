@@ -84,8 +84,6 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
       (u := go.SliceType (go.PointerType T)) 23 1 s (kindOf_slice _) hdir
       (by simp [go.isInterfaceType]) as %q Hq
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"IsNil")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_IsNil.2.1 _ (t := go.SliceType (go.PointerType T))
       (e := go.PointerType T) q (DFrac.own 1) s
@@ -102,8 +100,6 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
     try wp_auto
     wp_apply wp_string_to_bytes as %b0 ⟨Hb0, Hb0c⟩
     try wp_auto
-    rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Len")]
-    wp_call
     try wp_auto
     wp_apply reflect.Value.wp_Len (S := go.SliceType (go.PointerType T)) (E := go.PointerType T)
       _ q (DFrac.own 1) s rfl rfl
@@ -178,8 +174,6 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
       subst Hv
       try wp_auto
       -- `ev := rv.Index(i)`
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Index")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Index (V := Loc) (S := go.SliceType (go.PointerType T))
         (E := go.PointerType T) (uE := go.PointerType T) 22 _ q (DFrac.own 1) s (W64 (k : Int))
@@ -193,8 +187,6 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
         rw [hkZ]; simp [he]
       ihave ⟨He, Hsclose⟩ := ownSlice_elem_acc (sint.Z (W64 (k : Int))) e.1 s dq _
         (by rw [hkZ]; omega) hef $$ Hs
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"IsNil")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_IsNil.2.2.2 _ (t := go.PointerType T) (e := T) _ dq e.1
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 31 = W64 22; decide)
@@ -236,8 +228,6 @@ theorem marshalElems.wp_proof [HasExt reflectExt]
       · exact absurd Hp.1 hn
       rw [decide_eq_false hn]
       try wp_auto
-      rw [MethodUnfold.method_unfold (t := go.PointerType reflect.Value.ty) (m := go!"Interface")]
-      wp_call
       try wp_auto
       wp_apply reflect.Value.wp_Interface.2 _ (P := go.PointerType T) (E := T) _ dq e.1 rfl rfl
         (by show (W64 ((22 : Nat) : Int) ||| W64 128 ||| W64 256) &&& W64 31 = W64 22; decide)

@@ -1,7 +1,7 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `callRange`: `cli.Get` is `(*kv).Get` through the client's `KV` field (`ptr_Get_unfold`), by
+The proof of `callRange`: `cli.Get` is `(*kv).Get` through the client's `KV` field, by
 `kv.Get.spec` at `rangeOpts(end, o)`'s options (with their resource `R`); then the output: on success the
 reply's header revision, key-values (`kvsFrom`), count and `More`, which pass `outEqual` against the
 model's (`range_out`); on an error an unknown outcome.
@@ -61,9 +61,6 @@ theorem callRange.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) 
   wp_apply wp_rangeOpts e o as %sl ⟨%R, HR, Hopts⟩
   · iframe #
   (try wp_auto)
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (wp_Get api γ false cctx ccd key sl (rangeOptsM e o) R Q) $$ [Hlt HR Hopts]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe Hlt

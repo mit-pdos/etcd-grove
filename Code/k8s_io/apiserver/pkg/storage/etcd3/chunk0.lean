@@ -47,6 +47,9 @@ public import Code.k8s_io.apiserver.pkg.storage.feature
 public import Code.k8s_io.component_base.tracing
 public import Code.os
 public import Code.k8s_io.apiserver.pkg.util.flowcontrol
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
+public import Perennial.Code.io
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section

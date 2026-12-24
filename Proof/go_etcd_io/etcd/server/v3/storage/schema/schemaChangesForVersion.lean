@@ -78,7 +78,6 @@ theorem schema.schemaChangesForVersion.wp_proof
   cases isUpgrade
   · -- not an upgrade: `v`'s entry
     wp_auto
-    (try wp_auto)
     wp_apply (wp_sc_lookup msc m _) $$ [Hm Hok] as %cs %found #Hcs
     · iframe Hm Hok
     (try wp_auto)
@@ -86,7 +85,8 @@ theorem schema.schemaChangesForVersion.wp_proof
     all_goals first
       | ((try wp_auto); iapply HΦ; iexact Hcs; done)
       | ((try wp_auto)
-         wp_apply hStr $$ [$v] as v
+         wp_apply hStr
+         (try wp_auto)
          wp_apply wp_slice_literal (V := GoInterface)
          isplitr
          · ipureintro; rfl
@@ -98,8 +98,10 @@ theorem schema.schemaChangesForVersion.wp_proof
          iapply HΦ; iexact Hnil)
   · -- an upgrade: the next minor's entry
     wp_auto
-    wp_apply hMaj $$ [$v] as v
-    wp_apply hMin $$ [$v] as v
+    wp_apply hMaj
+    (try wp_auto)
+    wp_apply hMin
+    (try wp_auto)
     wp_apply hNew as %nv ⟨%Hnv, %o, #Hnx⟩
     (try wp_auto)
     wp_apply (wp_sc_lookup msc m _) $$ [Hm Hok] as %cs %found #Hcs
@@ -109,7 +111,8 @@ theorem schema.schemaChangesForVersion.wp_proof
     all_goals first
       | ((try wp_auto); iapply HΦ; iexact Hcs; done)
       | ((try wp_auto)
-         wp_apply hStr $$ [$higherV] as higherV
+         wp_apply hStr
+         (try wp_auto)
          wp_apply wp_slice_literal (V := GoInterface)
          isplitr
          · ipureintro; rfl

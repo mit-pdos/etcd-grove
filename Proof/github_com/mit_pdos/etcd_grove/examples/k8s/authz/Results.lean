@@ -48,7 +48,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.authz.Assumptions]
 
 /-- **`Main` does not panic** (`Link.lean`'s `wp_Main`). -/
-theorem k8s_authz_Main : Main.spec (GF := GF) (hG := hG) := wp_Main
+theorem k8s_authz_Main [HasExt reflectExt] : Main.spec (GF := GF) (hG := hG) := wp_Main
 
 end results
 

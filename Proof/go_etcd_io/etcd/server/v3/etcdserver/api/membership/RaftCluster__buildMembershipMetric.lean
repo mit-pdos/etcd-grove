@@ -8,7 +8,7 @@ Lean-first.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__buildMembershipMetric
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.gauge__Set
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
@@ -32,7 +32,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem membership.RaftCluster.buildMembershipMetric.wp_proof
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hSet : prometheus.gauge.Set.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.buildMembershipMetric.spec (GF := GF) (hG := hG) := by
@@ -64,8 +64,9 @@ theorem membership.RaftCluster.buildMembershipMetric.wp_proof
     iintro %i %key %vv - HP
     icases HP with ⟨%x, p, Hlid, Hcp⟩
     (try wp_auto)
-    wp_apply hIDStringPtr _ dq1 lid $$ [$Hlid] as %ls ⟨Hlid, %Hls⟩
-    wp_apply hIDStringPtr $$ [$p] as %ps ⟨p, %Hps⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ps %Hps
     wp_apply wp_slice_literal (V := GoString) [ls, ps]
     isplitr
     · ipureintro; rfl
@@ -108,8 +109,9 @@ theorem membership.RaftCluster.buildMembershipMetric.wp_proof
     iintro %i %key %vv - HP
     icases HP with ⟨%x, p, Hlid, Hcp⟩
     (try wp_auto)
-    wp_apply hIDStringPtr _ dq1 lid $$ [$Hlid] as %ls ⟨Hlid, %Hls⟩
-    wp_apply hIDStringPtr $$ [$p] as %ps ⟨p, %Hps⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ps %Hps
     wp_apply wp_slice_literal (V := GoString) [ls, ps]
     isplitr
     · ipureintro; rfl

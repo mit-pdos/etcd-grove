@@ -44,7 +44,7 @@ theorem wp_mirPut (wp_Put : kv.Put.spec (GF := GF) (hG := hG)) (cl api : Loc) (�
     (hk : mirrorPfx <+: key) (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvCallsAt cl api Γ ∗ mirKV (Gg := hG.goose_globalGS) Γ.kv γh σ₀ ∗ ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ m : PutRespM, putRespMsg resp m ∗ ⌜1 ≤ sint.Z m.hdr.revision⌝) ∨ ⌜err ≠ GoInterface.nil⌝) }} := by
@@ -54,9 +54,6 @@ theorem wp_mirPut (wp_Put : kv.Put.spec (GF := GF) (hG := hG)) (cl api : Loc) (�
   ihave #Hopts := optsAt_nil (GF := GF)
   ihave Hau := mirWriteAu (Gg := hG.goose_globalGS) Γ.kv γh σ₀ (kvOpStep (.put (putKeyOp key val)))
     (pfxLocal_putKey _ _ _ hk) $$ Hmi
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (wp_Put api Γ.kv none false ci cd key val slice.nil [] (fun _ => iprop(True)))
     $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
@@ -92,7 +89,7 @@ theorem wp_mirDelete (wp_Delete : kv.Delete.spec (GF := GF) (hG := hG)) (cl api 
     (hk : mirrorPfx <+: key) (hsz : opSizeOk (opDeleteModel key [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvCallsAt cl api Γ ∗ mirKV (Gg := hG.goose_globalGS) Γ.kv γh σ₀ ∗ ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Delete")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 }} := by
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hmi, #Hctx, #Hce⟩ HΦ
@@ -101,9 +98,6 @@ theorem wp_mirDelete (wp_Delete : kv.Delete.spec (GF := GF) (hG := hG)) (cl api 
   ihave #Hopts := optsAt_nil (GF := GF)
   ihave Hau := mirWriteAu (Gg := hG.goose_globalGS) Γ.kv γh σ₀
     (kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key [])))) (pfxLocal_deleteKey _ _ hk) $$ Hmi
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
   wp_apply (wp_Delete api Γ.kv none false ci cd key slice.nil [] (fun _ => iprop(True)))
     $$ [Hlt Hau] as %resp %err ⟨Hlt, -⟩

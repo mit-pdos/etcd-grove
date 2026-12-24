@@ -1,17 +1,14 @@
 /-
-**`(*Client).Put`/`Get` by the client `New` returns** (item 9, point 7, 2026-10-18): the methods
-of `*Client` promoted from its embedded `KV` interface reduce to the `*kv`'s (`kv.Put`/`kv.Get`)
-that `New` stores in the `KV` field (`isNewClient`), so `client_put_end_to_end` and `client_get_end_to_end` at
-`PutThenGet.lean`'s updates hold of the calls the adequacy example makes (`cli.Put(ctx, k, v)`,
-`cli.Get(ctx, k)`). Lean-first (no Rocq counterpart).
+**The `KV` calls of the client `New` returns** (item 9, point 7, 2026-10-18; restated on the `KV` field's
+value 2026-12-22, perennial#759): `cli.Put(ctx, k, v)` on a `*Client` is `cli.KV.Put(ctx, k, v)`, the
+method promoted from the embedded interface: the caller loads the field and calls the value's method. So the
+specs here are on the `*kv` `api` that `New` stores there (`kvObjAt api`, or `isKv api`), and say nothing of
+the client. A caller takes `api` from its client's predicate (`isNewClient_kv`: the `KV` field, read-only,
+holds `kvIfaceOf api`, with `kvObjAt api`), `wp_auto` loads the field, and the spec applies. Lean-first
+(no Rocq counterpart).
 
-The reduction is the translation's method-set rules `Client.TypeAssumptions.ptr_Put_unfold` and
-`ptr_Get_unfold` (a promoted method of an embedded interface is a method resolution on the field's
-value), which the Goose configuration emits once the filter names the methods
-(`Code/go_etcd_io/etcd/client/v3.toml`: `Client.Put`, `Client.Get`); no translator change.
-
-**The client's calls, one family** (2026-10-22, D31): every example calls `New`'s client through
-the lemmas of this file.
+**The client's calls, one family** (2026-10-22, D31): every example calls the `KV` of `New`'s client
+through the lemmas of this file.
 
 - With a persistent update (any client): `client_Put_own`, `client_Get_own` (putget's
   `putGetInv`).
@@ -19,8 +16,8 @@ the lemmas of this file.
   stated with the state `σ` its update fired at and the reply's fields as functions of `σ`:
   - `client_Get_st`: a linearizable get of one key, with a persistent read update (`kvReadAu`) or
     none: `□ Q σ`, the reply's key-values the state's of the key, its header revision `σ`'s;
-  - `client_Put_rep`, `client_Put_st`: a put with an update fired at most once, on a client that
-    sends a write at most once (`clientWriteOnce`: refusal-free members, D29): a
+  - `client_Put_rep`, `client_Put_st`: a put with an update fired at most once, on a `*kv` that
+    sends a write at most once (`writeOnce`, `clientWriteOnce_api`: refusal-free members, D29): a
     member's `putReplied`; or `Q σ` and the reply's header revision;
   - `client_Delete_st`: a delete, as the put: `Q σ`, the reply's count and header revision;
   - `client_Txn_st`: `cli.Txn(ctx)`, the builder made from the client's `*kv`, with
@@ -63,31 +60,25 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 -- (2026-11-23) `putGetInv_alloc_log` moved to `PutGetInvAlloc.lean` (a defs module).
 
-/-- **`cli.Put(ctx, key, val)` by `New`'s client `cl`** (`client_put_end_to_end` at `putAu_of_putGetInv`, through the
-`KV` field):
+/-- **`cli.Put(ctx, key, val)` by the client's `*kv` `api`** (`client_put_end_to_end` at `putAu_of_putGetInv`):
 `nil`, the reply and the put's flag; or an error. -/
-theorem client_Put_own [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+theorem client_Put_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opPutModel key val [])) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isNewClient cl [ep] V ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ kvObjAt api [ep] ∗
         kvRegsAt (⟨ep, E, γr, cid, mid⟩ : SrvAt GF) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         putGetInv γr γf key val ∗ srvApi.kvLogLb E.γs F }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ (∃ m : PutRespM, putRespMsg resp m ∗
             putReplied E γr F (putKeyOp key val) (fun _ => monoNatLbOwn γf 1) cid mid m) ∗
             monoNatLbOwn γf 1) ∨
           ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hrpc0, #Hctx, #Hce, #Hopts, #Hinv, #HF⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hrpc0, #Hctx, #Hce, #Hopts, #Hinv, #HF⟩ HΦ
   ihave #Hrpc := kvRegs_one ep E γr cid mid $$ Hrpc0
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #Hau := putAu_of_putGetInv γr γf key val $$ Hinv
   -- (2026-10-19, D21 M6) a persistent update, its result persistent
   ihave Hau' := putAuOk_of_box api [ep] γr.kv _ _ $$ Hau
@@ -113,28 +104,23 @@ theorem client_Put_own [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv 
   · iright
     ipureintro; exact Herr
 
-/-- **`cli.Put(ctx, key', val')` of another key by `New`'s client `cl`** (2026-11-02, the restart
+/-- **`cli.Put(ctx, key', val')` of another key by the client's `*kv` `api`** (2026-11-02, the restart
 plan's R2: `client_put_end_to_end` at `putOtherAu_of_putGetInv`, `key' ≠ key`): `nil`, or an error;
 `putGetInv`'s `key` keeps its value. -/
-theorem client_Put_other [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+theorem client_Put_other [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val key' val' : GoString) (hne : key' ≠ key)
     (sl : GoSlice) (F : mvcc.Log) (hsz : opSizeOk (opPutModel key' val' [])) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isNewClient cl [ep] V ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ kvObjAt api [ep] ∗
         kvRegsAt (⟨ep, E, γr, cid, mid⟩ : SrvAt GF) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         putGetInv γr γf key val ∗ srvApi.kvLogLb E.γs F }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key')) (Val #val')) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hrpc0, #Hctx, #Hce, #Hopts, #Hinv, #HF⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hrpc0, #Hctx, #Hce, #Hopts, #Hinv, #HF⟩ HΦ
   ihave #Hrpc := kvRegs_one ep E γr cid mid $$ Hrpc0
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #Hau := putOtherAu_of_putGetInv γr γf key val key' val' hne $$ Hinv
   ihave Hau' := putAuOk_of_box api [ep] γr.kv _ _ $$ Hau
   wp_apply (client_put_end_to_end api [ep] E γr cid mid ci cd key' val' sl
@@ -147,29 +133,24 @@ theorem client_Put_other [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEn
   · ileft; ipureintro; exact Herr
   · iright; ipureintro; exact Herr
 
-/-- **`cli.Get(ctx, key)` by `New`'s client `cl`, after its put fired** (`client_get_end_to_end`
-at `getAu_of_putGetInv`, then `client_get_value`, through the `KV` field): `nil` and a reply whose first key-value's value is `val`; or an error. -/
-theorem client_Get_own [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+/-- **`cli.Get(ctx, key)` by the client's `*kv` `api`, after its put fired** (`client_get_end_to_end`
+at `getAu_of_putGetInv`, then `client_get_value`): `nil` and a reply whose first key-value's value is `val`; or an error. -/
+theorem client_Get_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (c cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opGetModel key [])) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isNewClient cl [ep] V ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ kvObjAt api [ep] ∗
         kvRegsAt (⟨ep, E, γr, cid, mid⟩ : SrvAt GF) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗ committedAtLeast γr c ∗
         putGetInv γr γf key val ∗ monoNatLbOwn γf 1 ∗ srvApi.kvLogLb E.γs F }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ m : RangeRespM, rangeRespMsg resp m ∗
             ⌜m.kvs.head?.map EtcdKv.value = some val⌝) ∨
           ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hrpc0, #Hctx, #Hce, #Hopts, #Hc, #Hinv, #Hlb, #HF⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hrpc0, #Hctx, #Hce, #Hopts, #Hc, #Hinv, #Hlb, #HF⟩ HΦ
   ihave #Hrpc := kvRegs_one ep E γr cid mid $$ Hrpc0
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #Hau := getAu_of_putGetInv γr γf key val $$ [Hinv Hlb]
   · iframe #
   wp_apply (client_get_end_to_end api [ep] E γr c cid mid ci cd key sl
@@ -244,27 +225,25 @@ theorem rangeReply_state_bnd (E : apply.AEnv GF) (γr : ReadNames) (c cid mid : 
     omega
   · exact mvcc.stateAfter_vals Hlk
 
-/-- `cli.Get(ctx, key)` by `New`'s client of the members `ms`, with a read update or none (see
+/-- `cli.Get(ctx, key)` by the `*kv` `api` of `New`'s client of the members `ms`, with a read update or none (see
 the file header). -/
-theorem client_Get_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Get_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel key [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        isNewClient cl (ms.map SrvAt.addr) V ∗
+        kvObjAt api (ms.map SrvAt.addr) ∗
         ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvStart x) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         □ ([∧list] x ∈ ms, ⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu x.γr.kv Q) }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
           □ Q σ ∗ ⌜m.kvs = σ.kvs.filter (fun v => decide (v.key = key)) ∧
             m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev⌝) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hrr, #Hst, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hrr, #Hst, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
   ihave #Hopts' := optsAt_res sl [] iprop(True) $$ Hopts
   have hm : ∀ (k : Nat) (x : SrvAt GF), ms[k]? = some x →
       iprop(⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu x.γr.kv Q) ⊢
@@ -276,9 +255,6 @@ theorem client_Get_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V :
       · iright; iframe h; ipureintro; rfl
   ihave #Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
   ihave #Hst' := srvStart_both ms $$ Hst
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   iapply wp_fupd
   wp_apply (client_range_any api ms (W64 0) ci cd key sl [] iprop(True) Q [] hsz) $$ [Hlt]
     as %resp %err ⟨Hlt, -, Hout, -⟩
@@ -314,38 +290,31 @@ theorem client_Get_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V :
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Get_st_law_holds [HasExt reflectExt] : client_Get_st.law (GF := GF) (hG := hG) :=
+theorem client_Get_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Get_st.law (GF := GF) (hG := hG) :=
   client_Get_st
 
-theorem client_range_any_law_holds [HasExt reflectExt] : client_range_any.law (GF := GF) (hG := hG) :=
+theorem client_range_any_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_range_any.law (GF := GF) (hG := hG) :=
   client_range_any
 
-/-- `cli.Put(ctx, key, val)` by `New`'s client of the members `ms` that sends a write at most
+/-- `cli.Put(ctx, key, val)` by the `*kv` `api` of `New`'s client of the members `ms` that sends a write at most
 once, with an update fired at most once, one per member (see the file header): `nil`, the reply's
 message and some member's `putReplied`; or an error. -/
-theorem client_Put_rep [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Put_rep [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
+        kvObjAt api (ms.map SrvAt.addr) ∗ writeOnce api (ms.map SrvAt.addr) ∗
         ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvApi.kvLogLb x.E.γs []) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.put (putKeyOp key val)) Q) }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ m : PutRespM, putRespMsg resp m ∗ ∃ x : SrvAt GF, ⌜x ∈ ms⌝ ∗
             putReplied x.E x.γr [] (putKeyOp key val) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hone, #Hrr, #HF, #Hctx, #Hce, #Hopts, Hau⟩ HΦ
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  ihave #Hwo := clientWriteOnce_api cl api _ $$ [Hkvf Hone]
-  · iframe #
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hwo, #Hrr, #HF, #Hctx, #Hce, #Hopts, Hau⟩ HΦ
   wp_apply (client_put_any api ms ci cd key val sl Q [] hsz) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
@@ -365,32 +334,27 @@ theorem client_Put_rep [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V 
     · ipureintro; exact Herr.1
     · iexact Hke
 
-/-- `cli.Put(ctx, key, val)` by `New`'s client of the members `ms` with a persistent update, one
+/-- `cli.Put(ctx, key, val)` by the `*kv` `api` of `New`'s client of the members `ms` with a persistent update, one
 per member (the auth plan's E2h): the put may be delivered several times, so neither the client's
 write-once premise nor refusal-free members are needed (the persistent case of
 `client_put_any`, E2d); `nil`, the reply's message and some member's `putReplied`; or an
 error. -/
-theorem client_Put_any [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Put_any [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        isNewClient cl (ms.map SrvAt.addr) V ∗
+        kvObjAt api (ms.map SrvAt.addr) ∗
         ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvApi.kvLogLb x.E.γs []) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         □ ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.put (putKeyOp key val)) Q) }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ m : PutRespM, putRespMsg resp m ∗ ∃ x : SrvAt GF, ⌜x ∈ ms⌝ ∗
             putReplied x.E x.γr [] (putKeyOp key val) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hrr, #HF, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hrr, #HF, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
   wp_apply (client_put_any api ms ci cd key val sl Q [] hsz) $$ [Hlt] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
@@ -407,26 +371,26 @@ theorem client_Put_any [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V 
     · ipureintro; exact Herr.1
     · iexact Hke
 
-/-- `cli.Put(ctx, key, val)` by `New`'s client of the members `ms` that sends a write at most
+/-- `cli.Put(ctx, key, val)` by the `*kv` `api` of `New`'s client of the members `ms` that sends a write at most
 once, with an update fired at most once, one per member (see the file header): `nil`, `Q σ` and
 the reply's header revision, the put's at `σ`; or an error. -/
-theorem client_Put_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Put_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
+        kvObjAt api (ms.map SrvAt.addr) ∗ writeOnce api (ms.map SrvAt.addr) ∗
         ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvApi.kvLogLb x.E.γs []) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.put (putKeyOp key val)) Q) }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
           ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1)⌝) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
   iintro %Φ H HΦ
-  wp_apply (client_Put_rep cl ms V ci cd key val sl Q hsz) $$ [H] as %resp %err ⟨Hlt, Hout⟩
+  wp_apply (client_Put_rep api ms ci cd key val sl Q hsz) $$ [H] as %resp %err ⟨Hlt, Hout⟩
   · iexact H
   iapply HΦ
   iframe Hlt
@@ -449,21 +413,21 @@ theorem client_Put_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V :
     · ipureintro; exact Herr
     · iexact Hke
 
-theorem client_Put_st_law_holds [HasExt reflectExt] : client_Put_st.law (GF := GF) (hG := hG) :=
+theorem client_Put_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Put_st.law (GF := GF) (hG := hG) :=
   client_Put_st
 
-/-- `cli.Delete(ctx, key)` by `New`'s client of the members `ms` that sends a write at most once,
+/-- `cli.Delete(ctx, key)` by the `*kv` `api` of `New`'s client of the members `ms` that sends a write at most once,
 with an update fired at most once, one per member (see the file header). -/
-theorem client_Delete_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Delete_st [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opDeleteModel key [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
+        kvObjAt api (ms.map SrvAt.addr) ∗ writeOnce api (ms.map SrvAt.addr) ∗
         ([∗list] x ∈ ms, kvRegsAt x) ∗ ([∗list] x ∈ ms, srvApi.kvLogLb x.E.γs []) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.deleteRange (txn.deleteOpOf key [] false)) Q) }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Delete")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ (m : DelRespM) (σ : KVState), delRespMsg resp m ∗ Q σ ∗
@@ -472,14 +436,7 @@ theorem client_Delete_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (
               W64 ((kvOpStep (.deleteRange (txn.deleteOpOf key [] false)) σ).rev : Int) ∧
             kvRevFits (σ.rev + 1)⌝) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hone, #Hrr, #HF, #Hctx, #Hce, #Hopts, Hau⟩ HΦ
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  ihave #Hwo := clientWriteOnce_api cl api _ $$ [Hkvf Hone]
-  · iframe #
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
-  wp_pures
-  wp_auto
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hwo, #Hrr, #HF, #Hctx, #Hce, #Hopts, Hau⟩ HΦ
   wp_apply (client_delete_any api ms ci cd key sl Q [] hsz) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
@@ -511,30 +468,23 @@ theorem client_Delete_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Delete_st_law_holds [HasExt reflectExt] : client_Delete_st.law (GF := GF) (hG := hG) :=
+theorem client_Delete_st_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Delete_st.law (GF := GF) (hG := hG) :=
   client_Delete_st
 
-/-- `cli.Txn(ctx)` by `New`'s client of the members `ms`: the builder, empty, made from the
+/-- `cli.Txn(ctx)` by the `*kv` `api` of `New`'s client of the members `ms`: the builder, empty, made from the
 client's `*kv` (which sends a write at most once: `txnWriteOnce`). -/
-theorem client_Txn_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Txn_st [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        isNewClient cl (ms.map SrvAt.addr) V ∗ clientWriteOnce cl (ms.map SrvAt.addr) ∗
+        kvObjAt api (ms.map SrvAt.addr) ∗ writeOnce api (ms.map SrvAt.addr) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Txn")) (Val #(GoInterface.ok ci)))
     {{ (t : GoInterface), RET #t; levelTok 0 ∗ ( ∃ tp : Loc,
         ⌜t = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp⌝ ∗
         txnObjAt tp (ms.map SrvAt.addr) ci cd TxnBuild.empty ∗
         txnWriteOnce tp (ms.map SrvAt.addr)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hone, #Hctx, #Hce⟩ HΦ
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  ihave #Hwo := clientWriteOnce_api cl api _ $$ [Hkvf Hone]
-  · iframe #
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Txn_unfold.method_unfold]
-  wp_pures
-  wp_auto
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hwo, #Hctx, #Hce⟩ HΦ
   wp_apply (v3.kv.wp_Txn api (ms.map SrvAt.addr) ci cd) as %t ⟨%tp, %Ht, Hobj, #Hkt⟩
   · iframe #
   iapply HΦ
@@ -561,22 +511,21 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`cli.Put(ctx, key, val)` by a client whose `KV` field is a `*kv` of etcd's KV `γ`**
-(`isKv`): `kv.Put.spec` (linked, `v3.kv.wp_Put`) through the field, with no options: the
+/-- **`cli.Put(ctx, key, val)` by a client's `*kv` `api` of etcd's KV `γ`**
+(`isKv`): `kv.Put.spec` (linked, `v3.kv.wp_Put`) with no options: the
 caller's update of `γ`'s state by the put (persistent if `dup`), and the reply as the state the
 update fired at says. -/
-theorem client_Put_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Put_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
         isKv api γ dup ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
         □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ (kvOpStep (.put (putWireOf (opPutModel key val []))) σ) ∗ ⌜kvRoom σ⌝,
             COMM Q σ }>) }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
@@ -584,10 +533,7 @@ theorem client_Put_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : B
             kvLogOk (kvOpStep (.put (putWireOf (opPutModel key val []))) σ)⌝ ∗
           kvRevLb γ m.hdr.revision) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hkvf, #Hkv, #Hctx, #Hce, #Hopts, Hau⟩ HΦ
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
-  wp_pures
-  wp_auto
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hopts, Hau⟩ HΦ
   ihave #HkvW := isKv_W api γ none dup $$ Hkv
   wp_apply (v3.kv.wp_Put api γ none dup ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
@@ -613,28 +559,24 @@ theorem client_Put_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : B
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Put_kv_law_holds [HasExt reflectExt] : client_Put_kv.law (GF := GF) (hG := hG) :=
+theorem client_Put_kv_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Put_kv.law (GF := GF) (hG := hG) :=
   client_Put_kv
 
-/-- **`cli.Compact(ctx, rev)` by `New`'s client `cl`** (the client's `kv.Compact`, 2026-11-01;
-`kv.Compact` through the `KV` field, as `client_Put_kv`): on a compacting cluster, at a revision
+/-- **`cli.Compact(ctx, rev)` by the client's `*kv` `api`** (the client's `kv.Compact`, 2026-11-01;
+as `client_Put_kv`): on a compacting cluster, at a revision
 past `0` at least the cluster's retention behind a revision the KV has reached (`kvRevLbZ`; at
 retention `0` a `Put`'s reply's `kvRevLb`), no options: `nil` and the reply's
 message, or a client error. -/
-theorem client_Compact_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Compact_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
         isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret) }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Compact")) (Val #(GoInterface.ok ci))) (Val #rev)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ m : CompactRespM, compactRespMsg resp m) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hkvf, #Hkv, #Hctx, #Hce, #Hrv⟩ HΦ
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Compact_unfold.method_unfold]
-  wp_pures
-  wp_auto
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hrv⟩ HΦ
   wp_apply (v3.kv.wp_Compact api γ dup ci cd rev hr) $$ [Hlt] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
@@ -642,34 +584,30 @@ theorem client_Compact_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup
   iframe Hlt
   iexact Hout
 
-theorem client_Compact_kv_law_holds [HasExt reflectExt] : client_Compact_kv.law (GF := GF) (hG := hG) :=
+theorem client_Compact_kv_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Compact_kv.law (GF := GF) (hG := hG) :=
   client_Compact_kv
 
-/-- **`cli.Get(ctx, key, WithRev(rev))` by a client whose `KV` field is a `*kv` of etcd's KV `γ`**
-(`isKv`; `kv.Get.spec` through the field, as `client_Put_kv`), with a read update: `nil` and the
+/-- **`cli.Get(ctx, key, WithRev(rev))` by a client's `*kv` `api` of etcd's KV `γ`**
+(`isKv`; `kv.Get.spec`, as `client_Put_kv`), with a read update: `nil` and the
 reply's message `m` with the state `σ` the update fired at, `rev` at most its revision, `m`'s
 key-values the key's in `σ`'s store at the revision read (`readRev`: `rev`, or the current if
 `rev ≤ 0`); or a client error (a compacted revision's `ErrCompacted` among them). -/
-theorem client_Get_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Get_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (rev : w64) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel key [withRevM rev])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
         isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [withRevM rev] ∗
         kvReadAu γ Q }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗
           □ Q σ ∗ ⌜sint.Z rev ≤ (σ.rev : Int) ∧
             m.kvs = (σ.at (σ.readRev rev)).kvs.filter (fun v => decide (v.key = key))⌝) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hkvf, #Hkv, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hopts, #Hau⟩ HΦ
   ihave #Hopts' := optsAt_res sl [withRevM rev] iprop(True) $$ Hopts
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   wp_apply (v3.kv.wp_Get api γ dup ci cd key sl [withRevM rev] iprop(True) Q) $$ [Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩
   · (try iframe Hlt)
@@ -708,7 +646,7 @@ theorem client_Get_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : B
     iframe Hke
     ipureintro; exact Herr
 
-theorem client_Get_kv_law_holds [HasExt reflectExt] : client_Get_kv.law (GF := GF) (hG := hG) :=
+theorem client_Get_kv_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Get_kv.law (GF := GF) (hG := hG) :=
   client_Get_kv
 
 end kv_api

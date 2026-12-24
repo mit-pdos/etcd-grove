@@ -12,6 +12,8 @@ public import RaftTla.Code.go_etcd_io.raft.v3
 public import Code.go_etcd_io.raft.v3.raftpb
 public import Code.google_golang_org.protobuf.proto
 public import Code.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft
+public import Code.go_etcd_io.raft.v3.quorum
+public import Code.go_etcd_io.raft.v3.tracker
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -787,7 +789,7 @@ noncomputable def confChangeFor.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "typ" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChange.ty))) (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty) go!"Enum"))) (Var "typ")) (Val #()))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChange.ty))) (Let "$v0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty go!"Enum"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty))) (Var "typ"))) (Val #()))
   (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "target"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Uint64 []))) (Val #())) (Var "$a0")))
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChange.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Type")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfChangeType.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"NodeId")) (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v1")))])))))
@@ -1982,6 +1984,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_etcdraft_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Assumptions
+  import_quorum_Assumption : _root_.Perennial.go_etcd_io.raft.v3.quorum.Assumptions
+  import_tracker_Assumption : _root_.Perennial.go_etcd_io.raft.v3.tracker.Assumptions
 
 attribute [instance] Assumptions.quietLogger_instance
   Assumptions.SyncRecorder_instance
@@ -2006,6 +2010,8 @@ attribute [instance] Assumptions.quietLogger_instance
   Assumptions.import_raftpb_Assumption
   Assumptions.import_proto_Assumption
   Assumptions.import_etcdraft_Assumption
+  Assumptions.import_quorum_Assumption
+  Assumptions.import_tracker_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.raft.tracecheck
 

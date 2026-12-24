@@ -108,6 +108,11 @@ theorem Client.wp_proof
     wp_auto
     iapply HΦ; itrivial
   subst Hcerr
+  -- the client's `KV`, at the cluster's view
+  ihave #Hms := etcd_dist.membersAt_one (Gg := hG.goose_globalGS) ep Γ mid $$ Haddr
+  ihave ⟨%api, #Hkc⟩ := etcd_dist.kvClient_of_new cl [ep] (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ $$ [Hnc Hnp Hms]
+  · iframe #
+  ihave #HcliKV := etcd_dist.kvClientAt_kv cl api [ep] (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ $$ Hkc
   wp_auto
   -- `pctx, pcancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)`
   wp_apply wp_Background
@@ -127,7 +132,7 @@ theorem Client.wp_proof
     iintro %i %f %g %Hf %Hg
     simp at Hf
   -- `cli.Put(pctx, "k", "v")`, at the cluster's view
-  wp_apply (wp_pgPut wp_KV_Put cl ep (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ mid γf pctx pcd
+  wp_apply (wp_pgPut wp_KV_Put cl api ep (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ γf pctx pcd
       go!"k" go!"v" slice.nil
       (opSizeOk_opPutModel (K := 1) (E := 0) (V := 1) (optsKeep_nil _ _ _) (by decide) (by decide)
         (by decide)) Hauth) $$ [Hlt] as %presp %perr ⟨Hlt, Hput⟩
@@ -152,7 +157,7 @@ theorem Client.wp_proof
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -⟩
   (try wp_auto)
   -- `cli.Get(gctx, "k")`, after the put fired
-  wp_apply (wp_pgGet wp_KV_Get cl ep (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ mid γf
+  wp_apply (wp_pgGet wp_KV_Get cl api ep (Classical.choice (wenv_nonempty (GF := GF) hne)) Γ γf
       gctx gcd go!"k" go!"v" slice.nil
       (opSizeOk_opGetModel (K := 1) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide) (by decide)) Hauth)
     $$ [Hlt] as %gresp %gerr ⟨Hlt, Hget⟩

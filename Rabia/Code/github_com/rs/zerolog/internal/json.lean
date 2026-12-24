@@ -82,7 +82,7 @@ noncomputable def Encoder.AppendKey.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendString"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (Let "$sl0" (Val #(W8 58))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -445,7 +445,7 @@ noncomputable def Encoder.AppendStrings.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "vals")) (Val #(W64 0)))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendString"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
@@ -476,7 +476,7 @@ noncomputable def Encoder.AppendStrings.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "val"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendString"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "dst") (Var "$r0")))))))
   (App (Val doExecute)
@@ -785,7 +785,7 @@ noncomputable def Encoder.AppendTime.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"AppendFormat"))) (Var "t")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"AppendFormat"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (Let "$sl0" (Val #(W8 34))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -797,8 +797,8 @@ noncomputable def Encoder.AppendTime.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$sw" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
   (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val timeFormatUnix))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Unix"))) (Var "t")) (Val #()))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendInt64"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Unix"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Val #()))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendInt64"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -806,8 +806,8 @@ noncomputable def Encoder.AppendTime.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
   (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val timeFormatUnixMs))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
-  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"UnixNano"))) (Var "t")) (Val #())) (Val #(W64 1000000))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendInt64"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"UnixNano"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Val #())) (Val #(W64 1000000))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendInt64"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -815,8 +815,8 @@ noncomputable def Encoder.AppendTime.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
   (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val timeFormatUnixMicro))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
-  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"UnixNano"))) (Var "t")) (Val #())) (Val #(W64 1000))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendInt64"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"UnixNano"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Val #())) (Val #(W64 1000))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendInt64"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -852,7 +852,7 @@ noncomputable def Encoder.AppendTimes.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"AppendFormat"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Var "vals")) (Val #(W64 0))))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"AppendFormat"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Var "vals")) (Val #(W64 0)))))) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (Let "$sl0" (Val #(W8 34))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -887,7 +887,7 @@ noncomputable def Encoder.AppendTimes.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0"))), (KeyedElement none (ElementExpression go.byte (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"AppendFormat"))) (Var "t")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"AppendFormat"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Var "$a0")) (Var "$a1"))))
   (Let "$a1" (Let "$sl0" (Val #(W8 34))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -955,7 +955,7 @@ noncomputable def appendUnixTimes.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Unix"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Var "vals")) (Val #(W64 0))))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Unix"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Var "vals")) (Val #(W64 0)))))) (Val #()))
   (Let "$a2" (Val #(W64 10))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.AppendInt []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -987,7 +987,7 @@ noncomputable def appendUnixTimes.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Let "$sl0" (Val #(W8 44))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"Unix"))) (Var "t")) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Unix"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Val #()))
   (Let "$a2" (Val #(W64 10))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.AppendInt []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
@@ -1033,7 +1033,7 @@ noncomputable def appendUnixMsTimes.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
-  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"UnixNano"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Var "vals")) (Val #(W64 0))))) (Val #())) (Val #(W64 1000000))))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"UnixNano"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.time.Time.ty)))) (Var "vals")) (Val #(W64 0)))))) (Val #())) (Val #(W64 1000000))))
   (Let "$a2" (Val #(W64 10))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.AppendInt []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1065,7 +1065,7 @@ noncomputable def appendUnixMsTimes.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Let "$sl0" (Val #(W8 44))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Time.ty) go!"UnixNano"))) (Var "t")) (Val #())) (Val #(W64 1000000))))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"UnixNano"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))) (Val #())) (Val #(W64 1000000))))
   (Let "$a2" (Val #(W64 10))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.AppendInt []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
@@ -1116,7 +1116,7 @@ noncomputable def Encoder.AppendDuration.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
   (Let "$a1" (App (Val (GoInstruction (GoOp GoDiv go.float64))) (Pair (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "unit")))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendFloat64"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendFloat64"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1163,7 +1163,7 @@ noncomputable def Encoder.AppendDurations.impl [GooseExts] [GoGlobalContext] : v
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.time.Duration.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.time.Duration.ty)))) (Var "vals")) (Val #(W64 0)))))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "unit"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad go.bool))) (Var "useInt"))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendDuration"))) (Var "e")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendDuration"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
@@ -1196,7 +1196,7 @@ noncomputable def Encoder.AppendDurations.impl [GooseExts] [GoGlobalContext] : v
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "unit"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad go.bool))) (Var "useInt"))
-  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendDuration"))) (Var "e")) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendDuration"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "dst") (Var "$r0")))))))
   (App (Val doExecute)
@@ -2834,7 +2834,7 @@ noncomputable def Encoder.AppendInterface.impl [GooseExts] [GoGlobalContext] : v
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendString"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2910,8 +2910,8 @@ noncomputable def Encoder.AppendIPAddr.impl [GooseExts] [GoGlobalContext] : val 
   (Let "ip" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.IP.ty))) (Var "ip"))
   (Let "dst" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "dst"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.IP.ty) go!"String"))) (Var "ip")) (Val #()))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendString"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.IP.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.IP.ty))) (Var "ip"))) (Val #()))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2933,7 +2933,7 @@ noncomputable def Encoder.AppendIPPrefix.impl [GooseExts] [GoGlobalContext] : va
   (Let "dst" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "dst"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
   (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.IPNet.ty) go!"String"))) (Var "pfx")) (Val #()))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendString"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2954,8 +2954,8 @@ noncomputable def Encoder.AppendMACAddr.impl [GooseExts] [GoGlobalContext] : val
   (Let "ha" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.HardwareAddr.ty))) (Var "ha"))
   (Let "dst" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "dst"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "dst"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.HardwareAddr.ty) go!"String"))) (Var "ha")) (Val #()))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Encoder.ty) go!"AppendString"))) (Var "e")) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.HardwareAddr.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.HardwareAddr.ty))) (Var "ha"))) (Val #()))
+  (App (App (App (Val (GoInstruction (MethodResolve Encoder.ty go!"AppendString"))) (App (Val (GoInstruction (GoLoad Encoder.ty))) (Var "e"))) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

@@ -34,15 +34,13 @@ witness carries `PbMarshalFailOk`'s clauses; the size bound `proto.MarshalCached
 abbrev proto.MarshalCachedPbFail.spec : Prop :=
 
   ∀ (I : PbTypeC GF), PbCodecOk I →
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C),
+  ∀ (l : Loc) (c : I.data.C),
   ¬ I.data.marshals (I.data.modelOf c) → I.data.size c < 2 ^ 48 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ I.data.roC l c ∗ pbFailFresh I l c }}
-    (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
-      @!! go!"Marshal"))
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ I.data.roC l c ∗ pbFailFresh I l c }}
+    (App (Val (cachedSizeOpts @!! google_golang_org.protobuf.proto.MarshalOptions.ty @!! go!"Marshal"))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);
-      o ↦{dq} cachedSizeOpts ∗ ⌜err ≠ GoInterface.nil⌝ }}
+      ⌜err ≠ GoInterface.nil⌝ }}
 
 end spec
 

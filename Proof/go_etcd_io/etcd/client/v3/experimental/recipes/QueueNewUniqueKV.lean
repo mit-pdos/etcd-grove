@@ -24,7 +24,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
 
-theorem newUniqueKV.wp_proofQueue (hPNK : putNewKV.specQueue (GF := GF) (hG := hG)) :
+theorem newUniqueKV.wp_proofQueue [HasExt reflectExt] (hPNK : putNewKV.specQueue (GF := GF) (hG := hG)) :
     newUniqueKV.specQueue (GF := GF) (hG := hG) := by
   intro kv pfx kp val lo
   wp_start as ⟨Hlt, #Hkv, #Hlo, %Hk⟩

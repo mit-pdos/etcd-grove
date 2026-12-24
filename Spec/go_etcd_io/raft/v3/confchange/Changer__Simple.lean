@@ -32,16 +32,16 @@ is `Simple_votersOnly` in `Proof/.../confchange/Restore.lean`.) (2026-10-15, raf
 stage R2: `ccs` a slice of `*pb.ConfChangeSingle` pointers `ls`, each `ccsRO` of its change in
 `l`; was a slice of the struct values `l`.) -/
 abbrev confchange.Changer.Simple.spec : Prop :=
-  ∀ (p : Loc) (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
+  ∀ (chg : confchange.Changer) (c : CfgM) (prs : GMap w64 Loc)
     (pvs : GMap w64 tracker.Progress) (ccs : GoSlice) (ls : List Loc) (l : List ConfChangeSingleM)
-    (dq dqs dqc dqm dqp : DFrac),
+    (dqs dqc dqm dqp : DFrac),
   (0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ ccs ↦*{dqs} ls ∗
       ([∗list] q;c ∈ ls;l, ccsRO q c) ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs }}
-    (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
+    (App (Val (chg @!! confchange.Changer.ty @!! go!"Simple")) (Val #ccs))
   {{ (cfg : tracker.Config) (trk : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #trk) #err);
-      p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
+      ccs ↦*{dqs} ls ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
       -- (2026-12-13, W02 `hBF` stage 3) with at most one change, a fresh `Progress` is at an id the
       -- tracker did not have (one change re-adds no id it removed)
       ownResult chg pvs (simpleM l { cfg := c, prs := flagsOf pvs }) cfg trk err

@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerHandlerDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthSteps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CompactEnv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.client.v3.ReqFrozen
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.context.LibKeysChain
 public import Proof.net.http.ReqContextInterimCore
@@ -308,9 +309,11 @@ theorem etcdhttp.healthCtx_range (ctx : GoInterfaceOk) :
 theorem etcdhttp.healthReqIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (b : Bool)
     (hv : v = { (zero_val etcdserverpb.RangeRequest) with
       KeysOnly' := true, Limit' := W64 1, Serializable' := b }) :
-    (r ↦ v : IProp GF) ⊢ |={⊤}=> txn.rangeRequestIs r (etcdhttp.healthOp b) := by
+    (r ↦ v : IProp GF) ⊢ |={⊤}=> txn.rangeRequestIs r (etcdhttp.healthOp b) ∗
+      ∃ rc : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r rc := by
   have hk : v.Key' = slice.nil := by rw [hv]; rfl
   have he : v.RangeEnd' = slice.nil := by rw [hv]; rfl
+  have hu : v.unknownFields' = slice.nil := by rw [hv]; rfl
   iintro Hr
   icases typedPointsto_not_null_dup r _ _ $$ Hr with ⟨Hr, %Hnn⟩
   iStructNamed Hr
@@ -329,7 +332,14 @@ theorem etcdhttp.healthReqIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (b 
   ipersist MaxCreateRevision
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
+  rw [hu]
+  imod pbMsg_alloc_nil etcdserverpb.RangeRequest r _ _ ⊤ $$ [$state $sizeCache $unknownFields] with #Hm
   imodintro
+  ihave #Hq : txn.rangeRequestIs r (etcdhttp.healthOp b) $$ []
+  rotate_left
+  · iframe Hq
+    iapply rangeReqRoC_of_is
+    iframe Hq Hm
   iunfold txn.rangeRequestIs
   isplitr; · ipureintro; exact Hnn
   iexists v.Key', v.RangeEnd', [], [], v.Revision', v.Limit', v.SortOrder', v.SortTarget',

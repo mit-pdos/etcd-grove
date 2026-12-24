@@ -65,8 +65,6 @@ noncomputable def RestoreConfig.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] RestoreConfig.ty
 
-opaque Manager.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque Status.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 noncomputable def NewV3 [GooseExts] [GoGlobalContext] : GoString :=
@@ -77,6 +75,23 @@ noncomputable def hasChecksum [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def bytesToRev [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/etcdutl/v3/snapshot.bytesToRev"
+
+/-- NewV3 returns a new snapshot Manager for v3.x snapshot.
+
+    go: v3_snapshot.go:74:6 -/
+noncomputable def NewV3.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Manager.ty))) (App (Val (GoInstruction (GoZeroVal Manager.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType v3Manager.ty) Manager.ty))) (App (Val (GoInstruction (GoAlloc v3Manager.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (Val (GoInstruction (CompositeLiteral v3Manager.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Manager.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad Manager.ty))) (Var "$res0")))))
 
 /-- hasChecksum returns "true" if the file size "n"
     has appended sha256 hash digest.
@@ -1338,22 +1353,17 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.raft.v3.raftpb.initialize') (Val #()))))))))
 
-opaque Manager.nonempty_type : NonemptyType.{0}
-def Manager : Type := Manager.nonempty_type.type
-instance Manager.nonempty : Nonempty Manager := Manager.nonempty_type.property
-opaque Manager.zero_val : ZeroVal Manager := ⟨Classical.ofNonempty⟩
-attribute [instance] Manager.zero_val
+abbrev Manager [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def Manager.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Restore" (go.signature.Signature [RestoreConfig.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"Save" (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.go_etcd_io.etcd.client.v3.Config.ty, go.string] false [go.string, go.error])), (go.InterfaceElem.MethodElem go!"Status" (go.signature.Signature [go.string] false [Status.ty, go.error]))])
 
 class Manager.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying Manager.underlying Manager
   underlying : go.UnderlyingDirectedEq Manager.ty Manager.underlying
-  isUnderlying : go.IsUnderlying Manager.underlying Manager.underlying
   method_set : go.MethodSetIs Manager.ty [(go!"Restore", (some (go.signature.Signature [RestoreConfig.ty] false [go.error]))), (go!"Save", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.go_etcd_io.etcd.client.v3.Config.ty, go.string] false [go.string, go.error]))), (go!"Status", (some (go.signature.Signature [go.string] false [Status.ty, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Manager.ty) []
 
-attribute [instance] Manager.TypeAssumptions.type_repr
-  Manager.TypeAssumptions.underlying
-  Manager.TypeAssumptions.isUnderlying
+attribute [instance] Manager.TypeAssumptions.underlying
   Manager.TypeAssumptions.method_set
   Manager.TypeAssumptions.ptr_method_set
 
@@ -1567,6 +1577,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   v3Manager_instance : v3Manager.TypeAssumptions
   Status_instance : Status.TypeAssumptions
   RestoreConfig_instance : RestoreConfig.TypeAssumptions
+  NewV3_unfold : FuncUnfold NewV3 [] NewV3.impl
   hasChecksum_unfold : FuncUnfold hasChecksum [] hasChecksum.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_sha256_Assumption : _root_.Perennial.crypto.sha256.Assumptions
@@ -1598,6 +1609,7 @@ attribute [instance] Assumptions.Manager_instance
   Assumptions.v3Manager_instance
   Assumptions.Status_instance
   Assumptions.RestoreConfig_instance
+  Assumptions.NewV3_unfold
   Assumptions.hasChecksum_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_sha256_Assumption

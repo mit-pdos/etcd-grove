@@ -4,7 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/isConnectedSince.lean`. Lean
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.isConnectedSince
-public import Spec.time.Time__IsZero
+public import Perennial.Spec.time.Time__IsZero
 
 @[expose] public section
 
@@ -40,10 +40,12 @@ theorem isConnectedSince.wp_proof
   iapply HAS1 $$ HRd
   iintro !> %tm HRd
   (try wp_auto)
-  wp_apply hZ $$ [$t] as %bz ⟨-, t⟩
+  wp_apply hZ
+  generalize decide (tm.wall' = W64 0 ∧ tm.ext' = W64 0) = bz
   cases bz
   · (try wp_auto)
-    wp_apply time.Time.wp_ptr_Before $$ [$t] as %bb t
+    wp_apply time.Time.wp_Before
+    generalize _root_.Perennial.time.Time.before _ _ = bb
     iapply HΦ
     iexact HRd
   · (try wp_auto)

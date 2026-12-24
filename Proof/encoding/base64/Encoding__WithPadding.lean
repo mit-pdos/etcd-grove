@@ -26,12 +26,11 @@ variable [package_sem : _root_.Perennial.encoding.base64.Assumptions]
 
 theorem base64.Encoding.WithPadding.wp_proof :
     base64.Encoding.WithPadding.spec (GF := GF) (hG := hG) := by
-  intro e enc dqe
-  wp_start as He
+  intro enc
+  wp_start
   try wp_auto
   simp only [_root_.Perennial.encoding.base64.NoPadding]
-  wp_method_call
-  try wp_auto
+  wp_auto
   iapply HΦ
   iframe
 

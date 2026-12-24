@@ -15,7 +15,6 @@ public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetFrom
 public import Proof.go_etcd_io.raft.v3.MsgRead
@@ -56,7 +55,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hGetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty)
@@ -77,7 +76,8 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
   wp_auto
   wp_if_destruct
   · -- a `POST`: `w.Header().Set("X-Etcd-Cluster-ID", h.cid.String())`
-    wp_apply hIDStringPtr _ DFrac.discard hv.cid' $$ [$cid] as %cs ⟨-, %Hcs⟩
+    (try wp_auto)
+    wp_apply hIDStringPtr as %cs %Hcs
     wp_apply hRespHeader _ wi [] rfl $$ [$Hhd] as %hm' ⟨Hhm', Hhcl⟩
     wp_apply hHeaderSet hm' [] $$ [$Hhm'] as Hhm'
     ihave Hhd := Hhcl $$ Hhm'
@@ -118,7 +118,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           | nil => exact absurd rfl Herr
           | ok ei =>
           wp_auto
-          wp_apply hIDStringPtr _ DFrac.discard hv.localID' $$ [$localID] as %ls ⟨-, %_⟩
+          wp_apply hIDStringPtr as %ls %_
           wp_apply hZString as %f1 -
           wp_apply hZError as %f2 -
           wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
@@ -272,7 +272,8 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
               (fun h => by
                 exfalso; rw [go.is_underlying (t := rafthttp.writerToResponse.ty)] at h
                 simp [rafthttp.writerToResponse.underlying, go.isInterfaceType] at h) $$ [$writerErr] as writerErr
-            wp_apply hIDStringPtr _ DFrac.discard hv.localID' $$ [$localID] as %ls ⟨-, %_⟩
+            (try wp_auto)
+            wp_apply hIDStringPtr as %ls %_
             wp_apply hZString as %f1 -
             wp_apply hZError as %f2 -
             wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]

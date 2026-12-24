@@ -38,7 +38,8 @@ bytes or the cost over `MaxCost` (its axiom), and the store's cost is at most `M
 `authInv`, `authInv_bcryptCost`); otherwise `base64.StdEncoding.DecodeString(hashedPassword)`, which
 errs iff `stdDecOk` fails (proved, `Proof/encoding/base64/`). The pre has the store's read-only
 `bcryptCost` (prove-authcrypto, 2026-11-21; ledger 2026-11-21). When the request fixes the bytes
-(`selectPwBytes`), the slice holds them (#101 item 6, ledger 2026-12-21). -/
+(`selectPwBytes`), the slice holds them (#101 item 6, ledger 2026-12-21). Without an error the hash is
+bcrypt's 60 bytes or no longer than the text it decodes (B2, 2026-12-23: the size of the user's record). -/
 abbrev auth.authStore.selectPassword.spec : Prop :=
   ∀ (st : Loc) (password hashed : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ ⌜st ≠ null⌝ ∗
@@ -47,7 +48,8 @@ abbrev auth.authStore.selectPassword.spec : Prop :=
       (Val #password)) (Val #hashed))
   {{ (b : GoSlice) (err : GoInterface), RET (PairV #b #err); ∃ bs : GoString, b ↦*□ bs ∗
       ⌜(err = GoInterface.nil ↔ selectPwOk password hashed) ∧
-        ∀ h, selectPwBytes password hashed = some h → bs = h⌝ }}
+        (∀ h, selectPwBytes password hashed = some h → bs = h) ∧
+        (err = GoInterface.nil → bs.length ≤ 60 + hashed.length)⌝ }}
 
 end spec
 

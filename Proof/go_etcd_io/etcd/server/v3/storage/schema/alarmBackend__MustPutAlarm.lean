@@ -115,7 +115,7 @@ theorem schema.alarmBackend.MustPutAlarm.wp_proof
         (mvcc.KBReal.P_hv_of_ne d (by decide))
       (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
         (_hkc := by decide))
-      $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hk $Hv $Hhkp $Hrb $Hfkp] as ⟨Hl, -, Hrb, -⟩
+      $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hk $Hv $Hhkp $Hrb $Hfkp] as ⟨-, Hl, -, Hrb, -⟩
     iapply HΦ'
     iframe Hl
     iExactEq Hrb

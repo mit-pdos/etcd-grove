@@ -8,7 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__h
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.WaitGroupAdd
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Perennial.Spec.sync.WaitGroup__Add
 
 @[expose] public section
@@ -34,7 +34,7 @@ theorem rafthttp.pipeline.start.wp_proof
     (hHandle : rafthttp.pipeline.handle.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Add : sync.WaitGroup.Add.spec (GF := GF) (hG := hG)) :
     rafthttp.pipeline.start.spec (GF := GF) (hG := hG) := by
   intro Rh p to R
@@ -115,9 +115,11 @@ theorem rafthttp.pipeline.start.wp_proof
   have Hk4 : sint.Z k = 4 := by have := Hif; word
   repeat' (first | wp_if_destruct | wp_auto)
   all_goals try (
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls -
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ls -
     wp_apply hZString as %f1 -
-    wp_apply hIDStringPtr _ DFrac.discard to $$ [$Hto] as %ts -
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ts -
     wp_apply hZString as %f2 -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
     isplitr

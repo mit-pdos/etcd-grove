@@ -69,6 +69,7 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3lock',
          'go_etcd_io.etcd.server.v3.etcdserver.api.v3election', 'go_etcd_io.etcd.server.v3.etcdserver',
          'go_etcd_io.etcd.client.v3', 'go_etcd_io.etcd.server.v3.etcdserver.read',
+         'go_etcd_io.etcd.client.v3.experimental.recipes',
          'github_com.mit_pdos.etcd_grove.examples.etcd.putget',
          # putget_safe (2026-11-23, notes/putget-dist-plan.md): the member and client machines' package
          'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget',
@@ -195,6 +196,8 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.netscw')
 ROOTS.append('github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi')
 # (WAL W4c, 2026-11-12, until 2026-11-15) the WAL robustness tester was a root here; it is the part
 # `WalTester/`'s now (`wt_inits`), and the WAL reaches the closure through the server
+# The forwarding proxy and its cache (#102 item 1).
+ROOTS.append('go_etcd_io.etcd.server.v3.proxy.grpcproxy')
 # Packages of the closure still without a `wp_initialize'` (their facts are assumed: notes/STATUS.md,
 # "Item 8: package initialization"); see also `ASSUMED`.
 NOT_YET = set()
@@ -1701,6 +1704,22 @@ translated initializers (`errors.New` calls, `mutex.go`, `election.go`; Perennia
            [f'iexists _; iexact H{_CCF[-1]}'],
 )
 
+_RECIPE_ERRORS = ['ErrKeyExists', 'ErrWaitMismatch', 'ErrTooManyClients', 'ErrNoWatcher', 'ErrWatchClosed']
+SPECIAL['go_etcd_io.etcd.client.v3.experimental.recipes'] = dict(
+    doc='''The five translated `errors.New` calls establish `recipesInit` in `Base.lean`.
+For `ErrKeyExists`, `EtcdGrove.errorString_leaf` also proves the facts used by
+`errors.Is` from the generated method set of `*errors.errorString`.''',
+    imports=['Perennial.Proof.errors.NewVar', 'Proof.errors.NewVar'],
+    alloc_types={x: 'GoInterface' for x in _RECIPE_ERRORS},
+    before={'$end': ['try wp_auto'] + [line for x in _RECIPE_ERRORS for line in [
+        f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨-, -⟩', 'try wp_auto']]},
+    finish=[f'ipersist H{x}' for x in _RECIPE_ERRORS] + FIN_PRE[:6] +
+           ['imodintro', 'unfold recipesInit', 'isplitr', '· iexists _', '  iframe HErrKeyExists',
+            '  ipureintro', '  exact EtcdGrove.errorString_leaf xErrKeyExists'] +
+           [line for x in _RECIPE_ERRORS[1:-1] for line in ['isplitr', f'· iexists _; iexact H{x}']] +
+           [f'iexists _; iexact H{_RECIPE_ERRORS[-1]}'],
+)
+
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3election'] = dict(
     doc='''Its fact (`v3electionInit`, `etcdserver/api/v3election/Base.lean`; the auth plan's A3c,
 2026-10-24): `ErrMissingLeaderKey` holds a fixed non-nil error. Its initializer allocates it,
@@ -1823,8 +1842,8 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
         '  · obtain ⟨-, Herr⟩ := Hok',
         '    subst Herr',
         '    wp_auto',
-        '    wp_apply EtcdGrove.semver.Version.Major.wp_proof $$ [$Hx] as -',
-        '    wp_apply EtcdGrove.semver.Version.Minor.wp_proof $$ [$Hx] as -',
+        '    wp_apply EtcdGrove.semver.Version.Major.wp_proof',
+        '    wp_apply EtcdGrove.semver.Version.Minor.wp_proof',
         '    wp_apply (wp_slice_literal (l := [_, _]))',
         '    try (isplitr; (ipureintro; rfl))',
         '    iintro %sla ⟨Hargs, -⟩',
@@ -2249,9 +2268,9 @@ two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBI
         '    (by exact EtcdGrove.base64.urlAlphabet_ok.2.1) (by exact EtcdGrove.base64.urlAlphabet_ok.2.2.1)',
         '    (by exact EtcdGrove.base64.urlAlphabet_ok.2.2.2)) as %eU ⟨%encU, HeU, %hU⟩',
         'try wp_auto',
-        'wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof eS encS _) $$ HeS as %eRS ⟨HeS, HeRS⟩',
+        'wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof encS) as %eRS HeRS',
         'try wp_auto',
-        'wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof eU encU _) $$ HeU as %eRU ⟨HeU, HeRU⟩',
+        'wp_apply (EtcdGrove.base64.Encoding.WithPadding.wp_proof encU) as %eRU HeRU',
         'try wp_auto']},
     finish=['ipersist HStdEncoding', 'ipersist HRawURLEncoding', 'ipersist HRawStdEncoding',
             'ipersist HeS', 'ipersist HeRU', 'ipersist HeRS'] +
@@ -2735,6 +2754,16 @@ trusted model does nothing (`TrustedCode/google_golang_org/grpc/health/grpc_heal
             'try (ipureintro; exact ⟨rfl, rfl⟩)', 'try exact ⟨rfl, rfl⟩',
             # the slice literal's second element, at index `sint.nat 1`
             'all_goals (simp [sint.nat, BitVec.toInt])'])
+
+# grpcproxy initializes the lock and election service descriptors. Both packages have
+# trivial facts. Step the two slice literals just as in grpc_health_v1 before init.0.
+for _service in ('Lock', 'Election'):
+    _api = 'v3' + _service.lower()
+    SPECIAL[f'go_etcd_io.etcd.server.v3.etcdserver.api.{_api}.{_api}pb'] = dict(
+        doc=f'''Its fact is `True`. Its initializer allocates and sets `{_service}_ServiceDesc` (a
+translated `grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.''',
+        alloc_types={_service + '_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'},
+        before=SPECIAL['google_golang_org.grpc.health.grpc_health_v1']['before'])
 
 SPECIAL['go_etcd_io.etcd.api.v3.etcdserverpb'] = dict(
     doc='''Its fact is `True`. Its initializer allocates and sets the translated gRPC service
@@ -3396,6 +3425,16 @@ for x, (c, m) in _RWERRS.items():
 _R['finish'] = [f'ipersist H{x}' for x in _RERRS + list(_RKEYS) + list(_RWERRS)] + _R['finish']
 _R['doc'] = _R['doc'].replace("the pointer error `ErrGRPCNotSupportedForLearner`.", "the pointer error `ErrGRPCNotSupportedForLearner`, the token keys, the `ErrGRPC*` errors\n`v3rpc`'s checks and interceptors return and its metadata keys, and (D19j) the `ErrGRPC*` errors its\nwatch server returns, whose `Error()` returns.")
 
+# The status variables whose codes the final map needs.
+def _rpc_map_vals():
+    s = open('Proof/go_etcd_io/etcd/cache/v3/Base.lean').read()
+    i = s.index('abbrev rpctypesMapVals : IProp GF :=')
+    body = s[i:s.index('\n\n', i)]
+    return re.findall(r'statusErrVar go_etcd_io\.etcd\.api\.v3\.v3rpc\.rpctypes\.(\w+) go!"([^"]*)"', body)
+_RPC_MAPVALS = _rpc_map_vals()
+assert len(_RPC_MAPVALS) == 51, len(_RPC_MAPVALS)
+_RPC_MAP_NAMES = {x for x, _ in _RPC_MAPVALS}
+
 # (prove-rpctypes, 2026-11-20) the `ErrGRPC* = status.Error(codes.X, "...")` variables the fact reads are
 # translated: the steps of each initializer (`before`, keyed by the variable), `status.Error`'s spec
 # (`EtcdGrove.status.Error.wp_proof`; the code is not `OK`), then the error is an interface value
@@ -3405,7 +3444,9 @@ _R['doc'] = _R['doc'].replace("the pointer error `ErrGRPCNotSupportedForLearner`
 # `ErrGRPCNotSupportedForLearner`, whose fact says its value is a pointer (`errors.IsPointerError`,
 # `ptr`: from the spec's dynamic type and pointer value).
 def status_steps(x, desc=None, ptr=False):
-    pat = f'⟨%N{x}, #O{x}, #DR{x}, %T{x}, %L{x}, -⟩' if ptr else f'⟨%N{x}, #O{x}, #DR{x}, -⟩'
+    ty = f'%T{x}, %L{x}, ' if ptr else '-, -, '
+    tail = ty + f'#C{x}, -' if x in _RPC_MAP_NAMES else (ty + '-' if ptr else '-')
+    pat = f'⟨%N{x}, #O{x}, #DR{x}, {tail}⟩'
     return (['try wp_auto',
              f'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %r{x} {pat}',
              '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)',
@@ -3527,14 +3568,8 @@ _R['finish'].remove('ipersist HerrStringToError')
 # (grpcerrmap, 2026-11-26) `rpctypesInit`'s last conjunct, `rpctypesMapVals` (`cache/v3/Base.lean`): the
 # values of `v3rpc`'s error map `toGRPCErrorMap`, each one grpc's `status` accepts with its description
 # (`status_steps`' `#O<x>`, `#DR<x>`; `ErrTooManyRequests` and `ErrMemberNotEnoughStarted`: `EtcdError`
-# values, `rpctypes_etcdError_statusErrOk` and `Error.wp_initErr`'s description), read off its definition.
-def _rpc_map_vals():
-    s = open('Proof/go_etcd_io/etcd/cache/v3/Base.lean').read()
-    i = s.index('abbrev rpctypesMapVals : IProp GF :=')
-    body = s[i:s.index('\n\n', i)]
-    return re.findall(r'statusErrVar go_etcd_io\.etcd\.api\.v3\.v3rpc\.rpctypes\.(\w+) go!"([^"]*)"', body)
-_RPC_MAPVALS = _rpc_map_vals()
-assert len(_RPC_MAPVALS) == 51, len(_RPC_MAPVALS)
+# values, `rpctypes_etcdError_statusErrOk` and `Error.wp_initErr`'s description). A gRPC error
+# retains status.Error's nonzero code. An EtcdError has no GRPCStatus method, hence code Unknown (2).
 _rmv = [f'ipersist H{x}' for x, _ in _RPC_MAPVALS if f'ipersist H{x}' not in _R['finish']]
 _rmv += ['-- (grpcerrmap) the values of `v3rpc`\'s error map, with their descriptions',
          'ihave #RMV : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []']
@@ -3546,9 +3581,18 @@ for _i, (x, m) in enumerate(_RPC_MAPVALS):
                  f'  iframe H{x}',
                  '  isplitl []',
                  f'  · iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc x{x})',
-                 f'  · iapply (go_etcd_io.etcd.cache.v3.descIs_etcdError_of _ _ X{x})']
+                 '  isplitl []',
+                 f'  · iapply (go_etcd_io.etcd.cache.v3.descIs_etcdError_of _ _ X{x})',
+                 '  iexists W32 2',
+                 '  isplitl []',
+                 '  · ipureintro; decide',
+                 '  unfold go_etcd_io.etcd.cache.v3.statusCodeIs',
+                 '  iright; ileft',
+                 f'  iexists ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x{x}⟩',
+                 '  ipureintro; exact ⟨rfl, (fun hg => by cases HtyRpc.2.1.symm.trans hg), rfl⟩']
     else:
-        _rmv += [f'· iexists e{x}; iframe H{x} O{x} DR{x}']
+        _rmv += [f'· iexists e{x}; iframe H{x} O{x} DR{x}',
+                 f'  iexists _; iframe C{x}; ipureintro; decide']
 _R['finish'][_R['finish'].index('iframe Hown'):_R['finish'].index('iframe Hown')] = _rmv
 
 _R['rec_depth'] = 200000
@@ -4328,16 +4372,20 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              '  iunfold _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.regKeys at HRK',
              '  iframe HRK', '  iexact {Hd:github_com.prometheus.client_golang.prometheus}',
              '-- the six `ServiceDesc`s, from `etcdserverpb`\'s fact',
-             'icases HDescs with ⟨#HK, ⟨%wm, %ws, #HW, %HWp⟩, #HL, #HC, #HA, #HM, -⟩',
+             'icases HDescs with ⟨#HK, ⟨%wm, %ws, #HW, %HWp⟩, #HL, #HC, #HA, ⟨%mm, %ms, #HM, %HMp⟩, -⟩',
              'obtain ⟨rfl, HWp, HWc⟩ := HWp',
              'ihave #HSD : (EtcdGrove.v3rpc.svcDescsOk : IProp GF) $$ []',
              '· unfold EtcdGrove.v3rpc.svcDescsOk EtcdGrove.v3rpc.handlerTy EtcdGrove.v3rpc.kvDescMethods EtcdGrove.v3rpc.authDescMethods EtcdGrove.v3rpc.leaseDescMethods EtcdGrove.v3rpc.clusterDescMethods EtcdGrove.v3rpc.maintDescMethods',
             
             
-             '  iframe HK HL HC HA HM',
-             '  iexists ws',
-             '  iframe HW',
-             '  ipureintro; exact ⟨HWp, HWc⟩',
+             '  iframe HK HL HC HA',
+             '  isplitr',
+             '  · iexists ws',
+             '    iframe HW',
+             '    ipureintro; exact ⟨HWp, HWc⟩',
+             '  iexists mm, ms',
+             '  iframe HM',
+             '  ipureintro; exact ⟨HMp.1, HMp.2.1, HMp.2.2.2⟩',
              '-- (D19j) what `watch.go` reads but `io.EOF` (`watchPkgVars`): `auth`\'s errors',
              'ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd3',
@@ -4513,7 +4561,7 @@ _st += ['-- the values, from `rpctypes`\' fact',
         '  · iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
         '  icases Hri with ⟨' + '-, ' * 45 + '#R, -⟩',
         '  iexact R',
-        'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
+        'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}, #VN{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',
         'try wp_auto',
         f'wp_apply (EtcdGrove.v3rpc.wp_errMap_make k{_ifr} k{_icp} k{_ian}) as %mpE HmE',
@@ -4563,10 +4611,10 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
             f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) {_hau}(by {_UNFA}) ({_hmvA}) {_hr})',
-            f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
+            f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j} $VN{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
-        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
+        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap, #NtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
         'ipersist StoGRPCErrorMap']
 _V['before']['toGRPCErrorMap'] = _st
 _V['rec_depth'] = 200000
@@ -5708,9 +5756,6 @@ called).''',
         '  wp_method_call',
         '  wp_call',
         '  wp_auto',
-        '  wp_method_call',
-        '  wp_call',
-        '  wp_auto',
         '  wp_apply_core hStore $$ [] [-]',
         '  · iPkgInit',
         '  iapply fupd_mask_intro Std.LawfulSet.empty_subset',
@@ -6018,7 +6063,8 @@ initializer initializes its imports, allocates its variables and runs their tran
                 'wp_apply (wp_slice_literal (l := [go!"INFO", go!"WARNING", go!"ERROR", go!"FATAL"])); '
                 'isplitr; (· ipureintro; rfl); iintro %sn -',
                 'try wp_auto']})
-SPECIAL['k8s_io.apimachinery.pkg.util.wait'] = dict(doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+SPECIAL['k8s_io.apimachinery.pkg.util.wait'] = dict(doc='''Its fact (`waitInit`, `storage/etcd3/Base.lean`; #102, 2026-12-23): `jitterRand` holds
+`math/rand`'s `Float64`, read-only for good (`Jitter` calls it). Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (prove-k8s, 2026-11-20; until then the trust-boundary axiom
 `opaqueInitsOk`): `ErrWaitTimeout` (`ErrorInterrupted` of an `errors.New` error, translated),
 `errWaitTimeout` and `internalClock` (empty struct literals), `RealTimer` (a method value),
@@ -6027,7 +6073,9 @@ value) and `var _ context.Context = channelContext{}`.''',
     alloc_types=_ALLOC_ANY,
     before={'ErrWaitTimeout': ['try wp_auto', 'wp_apply _root_.Perennial.errors.wp_New_errorString as %xW ⟨#_, #MW⟩',
                                'try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto'],
-            'NeverStop': ['try wp_auto', 'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩', 'try wp_auto']})
+            'NeverStop': ['try wp_auto', 'wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩', 'try wp_auto']},
+    finish=['try wp_auto', 'ipersist HjitterRand'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.waitInit', 'iexact HjitterRand'])
 _LB = 'k8s_io.apimachinery.pkg.labels'
 SPECIAL[_LB] = dict(doc='''Its fact (`labelsInit`, `storage/etcd3/Base.lean`; #25, 2026-11-21): its shared selectors,
 read-only for good, `sharedEverythingSelector` an empty `internalSelector` and `sharedNothingSelector`
@@ -6091,7 +6139,6 @@ their translated initializers (prove-k8s, 2026-11-20; until then the trust-bound
             'namespaceSubresources': _newstring_steps('3', '[go!"status", go!"finalize"]'),
             'verbsWithSelectors': _newstring_steps('4', '[go!"list", go!"watch", go!"deletecollection"]'),
             'NamespaceSubResourcesForTest': ['try wp_auto', 'wp_method_call', 'wp_call', 'try wp_auto',
-                'wp_method_call', 'wp_call', 'try wp_auto',
                 'wp_func_call', 'wp_call', 'try wp_auto',
                 'have hsz : GMap.size (EtcdGrove.sets.insertAll (∅ : GMap GoString EtcdGrove.sets.Elem) '
                 '[go!"status", go!"finalize"]) ≤ 2 ^ 62 := '
@@ -6628,6 +6675,35 @@ register(SPECIAL[_EH], _EH, [
 SPECIAL[_EH]['finish'] = ([f'ipersist H{x}' for x in ['healthSuccess', 'healthFailed', 'healthCheckGauge',
                                                       'healthCheckCounter']] +
                           FIN_PRE[:6] + ['imodintro', 'unfold etcdhttpInit', 'iframe #'])
+
+
+# The forwarding proxy (#102 item 1). The cache reads rpctypes.ErrGRPCCompacted and sets the
+# constructor's default capacity. The proxy registers all five metrics in metrics.go order.
+_PROXY = 'go_etcd_io.etcd.server.v3.proxy.grpcproxy'
+SPECIAL[_PROXY + '.cache'] = dict(
+    doc="""Its fact (`proxyCacheInit`, `grpcproxy/Base.lean`) is the default cache capacity passed by
+`NewKvProxy`. Both variable initializers are translated. The imported `rpctypesInit` supplies
+the error copied into `ErrCompacted`.""",
+    alloc_types={'DefaultMaxEntries': 'w64', 'ErrCompacted': 'GoInterface'},
+    before={'ErrCompacted': [
+        'ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
+        '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
+        'icases Hri with ⟨' + '-, ' * 33 + '⟨%e, #HgrpcCompacted, -⟩, -⟩', 'wp_auto']},
+    finish=['ipersist HDefaultMaxEntries'] + FIN_PRE[:6])
+_PROXY_METRICS = [('watchersCoalescing', 'gauge', 'watchers_coalescing_total'),
+                  ('eventsCoalescing', 'counter', 'events_coalescing_total'),
+                  ('cacheKeys', 'gauge', 'cache_keys_total'),
+                  ('cacheHits', 'gauge', 'cache_hits_total'),
+                  ('cachedMisses', 'gauge', 'cache_misses_total')]
+SPECIAL[_PROXY] = _more_metrics(dict(
+    doc="""Its fact (`proxyInit`, `Base.lean`) is the read-only `cacheKeys` gauge and its `Set` contract.
+The translated initializers in `metrics.go` construct four gauges and one counter. The translated
+`init()` registers each with the default Prometheus registry using its registration right.""",
+    finish=['ipersist HcacheKeys'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold proxyInit', 'iexists ccacheKeys', 'iframe HcacheKeys DcacheKeys']),
+    [(x, kind) for x, kind, _ in _PROXY_METRICS])
+register(SPECIAL[_PROXY], _PROXY,
+         [reg_scalar(x, _E, 'grpc_proxy', name) for x, _, name in _PROXY_METRICS])
 
 
 # (prom-registry, route (b), 2026-11-22: notes/prom-registry.md) prometheus's default registry is the real

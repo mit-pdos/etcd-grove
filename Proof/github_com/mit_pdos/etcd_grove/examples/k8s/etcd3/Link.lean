@@ -975,7 +975,7 @@ theorem k8s_correctness.Model.wp_update [ExtSemantics clockExt] [ClockSemOk] [Ha
     EtcdGrove.k8s_correctness.Model.update.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.update.wp_proof k8s_correctness.wp_checkKey wp_newObj versioner.wp_ObjectResourceVersion Obj.wp_DeepCopyObject Obj.wp_SetResourceVersion Obj.wp_GetUID Obj.wp_GetResourceVersion k8s.storage.wp_NewKeyNotFoundError k8s.storage.Preconditions.wp_Check apimeta.wp_Accessor strconv.wp_FormatUint reflect.DeepEqual.wp_proof_k8s
 
-theorem k8s_correctness.Model.wp_get :
+theorem k8s_correctness.Model.wp_get [HasExt reflectExt] :
     EtcdGrove.k8s_correctness.Model.get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.get.wp_proof k8s_correctness.wp_checkKey versioner.wp_ParseResourceVersion wp_newObj Obj.wp_DeepCopyObject k8s.storage.wp_NewTooLargeResourceVersionError k8s.storage.wp_NewKeyNotFoundError
 
@@ -1311,11 +1311,11 @@ theorem wp_Check [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt 
     EtcdGrove.k8s_etcd3.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Check.wp_proof lintest.wp_RunLin2Chk lintest.wp_CounterClock wp_Model wp_newWCache wp_Gen wp_Apply wp_failureFree wp_realCheck
 
-theorem wp_seedOne [HasExt reflectExt] :
+theorem wp_seedOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.seedOne.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.seedOne.wp_proof wp_splitKey wp_storeKey wp_encodeV0 wp_setItem client.client_Put_st_law_holds
 
-theorem wp_seed [HasExt reflectExt] :
+theorem wp_seed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.seed.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.seed.wp_proof wp_seedOne
 

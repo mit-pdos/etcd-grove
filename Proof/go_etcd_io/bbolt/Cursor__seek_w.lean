@@ -121,7 +121,6 @@ theorem Cursor.seek_w.wp_proofQ
     simp [subslice]
   rw [hsub]
   wp_auto
-  wp_method_call; wp_call
   icases wtxWQ_bkt_acc K tx r m q X bl B hB $$ Hw with ⟨Ho, Hback⟩
   isimp only [objOwn] at Ho
   icases Ho with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, Hib, Hnm, Hbm, Hpo⟩

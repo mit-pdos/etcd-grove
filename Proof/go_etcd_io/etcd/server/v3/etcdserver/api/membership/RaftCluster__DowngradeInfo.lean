@@ -38,8 +38,6 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
   · iPkgInit
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_method_call
-  wp_call
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
@@ -49,8 +47,6 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
   wp_auto
   wp_if_destruct
   · -- `c.downgradeInfo == nil`: a fresh `{Enabled: false}`
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm Hslot Hdp]
     · inext
       iunfold membership.rcLockInv
@@ -74,8 +70,6 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
     ihave #Hd' := Hd
     iStructNamedSuffix Hd' "D"
     wp_auto
-    wp_method_call
-    wp_call
     wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrf Hrm Hslot Hdp]
     · inext
       iunfold membership.rcLockInv

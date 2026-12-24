@@ -47,9 +47,6 @@ theorem cacheContains.wp_proof (wp_equal : bitset.equal.spec (GF := GF) (hG := h
     ihave #Hce := BigSepL.bigSepL_lookup (Φ := fun _ ce => cacheEntryOk S p P ce) Hce_lookup $$ Hces
     unfold cacheEntryOk
     icases Hce with ⟨%ws', %t', %k', #Hws', #Ht', %HP⟩
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply wp_equal $$ [$Hlin $Hws'] as ⟨Hlin, -⟩
     by_cases hw : ws = ws'
     · simp only [hw, _root_.decide_true]

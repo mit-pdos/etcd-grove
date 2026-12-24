@@ -62,10 +62,6 @@ theorem raftNode.onStop.wp_proof :
   cases hkp : E.keep with
   | true =>
     -- (#102 item 6, 2026-12-22) the crash side keeps the records
-    rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Stop")]
-    wp_auto
-    rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Stop")]
-    wp_auto
     wp_apply HStop $$ [$Hrun] as ⟨-, Hvac⟩
     wp_apply HtkStop
     wp_apply HTrStop $$ [$HST]
@@ -113,10 +109,6 @@ theorem raftNode.onStop.wp_proof :
     · iframe HisCl HrS
     imodintro
     iframe Hnc
-    rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Stop")]
-    wp_auto
-    rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Stop")]
-    wp_auto
     wp_apply HStop $$ [$Hrun] as ⟨-, Hvac⟩
     wp_apply HtkStop
     wp_apply HTrStop $$ [$HST]

@@ -462,6 +462,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
   import_perclient_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Assumptions
   import_txnwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions
+  import_authpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.aaState_instance
   Assumptions.Result_instance
@@ -630,6 +632,8 @@ attribute [instance] Assumptions.aaState_instance
   Assumptions.import_lintest_Assumption
   Assumptions.import_perclient_Assumption
   Assumptions.import_txnwork_Assumption
+  Assumptions.import_authpb_Assumption
+  Assumptions.import_io_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 

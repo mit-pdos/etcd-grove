@@ -15,7 +15,7 @@ generation (`swap_back_own`), the two `unsafeBegin`s and the resume at the same 
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__defragBlocking
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__LockOutsideApply
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__LockOutsideApply
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__Lock
@@ -130,7 +130,7 @@ private theorem dfgTmpN_osN : (↑(nroot .@ "defragTmp") : CoPset) ## ↑osN := 
 theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hAssert : verify.Assert.spec (GF := GF) (hG := hG))
     (hNow : _root_.Perennial.time.Now.spec (GF := GF) (hG := hG))
-    (hLockOA : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
+    (hLockOA : backend.batchTx.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
     (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
     (hCreate : backend.backend.createDefragTmpDB.spec (GF := GF) (hG := hG))

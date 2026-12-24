@@ -86,8 +86,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanc
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__MoveLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__Snapshot
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__Status
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__isPermitted
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authMaintenanceServer__requireAuthInfo
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthAdmin__requireAuthInfo
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Compact
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Range
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__isWatchPermitted
@@ -272,43 +271,43 @@ def v3rpc.clientPortTable : List v3rpc.PortRow :=
       why := "configure and mayPromoteMember are names-only contracts (MemberContracts.lean); off the leader, the forwarding promoteMemberHTTP is the contract promoteHTTPOk (the leader's re-check)" },
     { key := go!"/etcdserverpb.Maintenance/Defragment", isPrefix := false, cls := .admin, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.Defragment.spec (GF := GF) (hG := hG),
       why := "" },
     { key := go!"/etcdserverpb.Maintenance/Snapshot", isPrefix := false, cls := .admin, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.Snapshot.spec (GF := GF) (hG := hG),
       why := "" },
     { key := go!"/etcdserverpb.Maintenance/Hash", isPrefix := false, cls := .admin, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.Hash.spec (GF := GF) (hG := hG),
       why := "" },
     { key := go!"/etcdserverpb.Maintenance/HashKV", isPrefix := false, cls := .admin, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.HashKV.spec (GF := GF) (hG := hG),
       why := "" },
     { key := go!"/etcdserverpb.Maintenance/MoveLeader", isPrefix := false, cls := .admin, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.MoveLeader.spec (GF := GF) (hG := hG),
       why := "" },
     { key := go!"/etcdserverpb.Maintenance/Downgrade", isPrefix := false, cls := .admin, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.Downgrade.spec (GF := GF) (hG := hG),
       why := "" },
     { key := go!"/etcdserverpb.Maintenance/Alarm", isPrefix := false, cls := .mixed, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.isPermitted.spec (GF := GF) (hG := hG) ∧
-          v3rpc.authMaintenanceServer.requireAuthInfo.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.requireAuthInfo.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.Alarm.spec (GF := GF) (hG := hG),
       why := "GET authenticated; ACTIVATE and DEACTIVATE admin" },
     { key := go!"/etcdserverpb.Maintenance/Status", isPrefix := false, cls := .authenticated, status := .contract,
       specs :=
-          v3rpc.authMaintenanceServer.requireAuthInfo.spec (GF := GF) (hG := hG) ∧
+          v3rpc.AuthAdmin.requireAuthInfo.spec (GF := GF) (hG := hG) ∧
           v3rpc.authMaintenanceServer.Status.spec (GF := GF) (hG := hG),
       why := "" },
     { key := go!"/etcdserverpb.Auth/Authenticate", isPrefix := false, cls := .pub, status := .pub,

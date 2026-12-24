@@ -109,6 +109,8 @@ theorem membership.RaftCluster.genID.wp_proof
   wp_start as ⟨Hmu, Hmem, Hcid⟩
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
+  ihave #HbeI := encoding.binary.isInit_access $$ Hbin
+  icases HbeI with ⟨-, #Hbeg, -⟩
   ihave #Hsha : isPkgInit (PROP := IProp GF) pkg_id.crypto.sha1 $$ []
   · iPkgInit
   (try wp_auto)
@@ -159,7 +161,7 @@ theorem membership.RaftCluster.genID.wp_proof
     icases (ownSlice_split_all (W64 8 * W64 (k : Int)) bsl _ _ ⟨Hrb.1, Hrb.2.1⟩).1 $$ Hb
       with ⟨Hb1, Hb2⟩
     rw [hlo', membership.genBytes_take ids k (by omega), membership.genBytes_drop ids k hk]
-    wp_apply (hPut (slice.slice bsl w8 (W64 8 * W64 (k : Int)) bsl.len)
+    wp_apply (hPut _ (slice.slice bsl w8 (W64 8 * W64 (k : Int)) bsl.len)
       (List.replicate 8 (zero_val w8)) (List.replicate (8 * (ids.length - (k + 1))) (zero_val w8)) x
       (by simp)) $$ [$Hb2] as Hb2
     ihave Hb := (ownSlice_split_all (W64 8 * W64 (k : Int)) bsl (DFrac.own 1)
@@ -190,7 +192,7 @@ theorem membership.RaftCluster.genID.wp_proof
   ihave Hh := membership.array20_prefix8 hash_ptr (crypto.sha1.sha1 (ids.flatMap u64Be)) $$ hash
   have hl8 : ((crypto.sha1.sha1 (ids.flatMap u64Be)).take 8).length = 8 := by
     rw [List.length_take]; omega
-  wp_apply (hUint _ ((crypto.sha1.sha1 (ids.flatMap u64Be)).take 8) [] (DFrac.own 1) hl8)
+  wp_apply (hUint _ _ ((crypto.sha1.sha1 (ids.flatMap u64Be)).take 8) [] (DFrac.own 1) hl8)
     $$ [Hh] as Hh
   · rw [List.append_nil]; iexact Hh
   (try wp_auto)

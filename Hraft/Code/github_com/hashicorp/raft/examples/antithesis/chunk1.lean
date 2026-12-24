@@ -174,7 +174,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty) go!"Addrs"))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d"))) (Val #()))
+  (Let "$range" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty go!"Addrs"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.ty))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Cluster"))) (Var "d")))) (Val #()))
   (Let "a" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val (slice.forRange go.string)) (Var "$range"))
   (Lam "$key"

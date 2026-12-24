@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run from the new worktree. First run plan.py beside this file.
+set -euo pipefail
+d=$(cd "$(dirname "$0")" && pwd)
+export OLDNEW_DIR="$d"
+old=$(cd "${1:?path to old worktree}" && pwd)
+export OLDNEW_ROOT="$old/.lake/build/lib/lean"
+printf 'Perennial.EtcdGrove.etcdTys_%s\n' compact deleteRange put range txn > "$d/lookups.txt"
+for side in old new; do
+    root="$PWD"
+    if [[ "$side" == old ]]; then root="$old"; fi
+    python3 -B - "$root" "$d/$side.blobs" <<'PY'
+import hashlib
+from pathlib import Path
+import sys
+for line in Path(sys.argv[2]).read_text().splitlines():
+    expected, module = line.split()
+    p = Path(sys.argv[1]) / (module.replace(".", "/") + ".lean")
+    data = p.read_bytes()
+    if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != expected:
+        raise SystemExit("Source mismatch in " + str(p))
+PY
+    lib="$root/.lake/build/lib/lean"
+    lake env lean --run "$d/Scan.lean" "$lib" "$d/$side.txt" > "$d/$side.tsv"
+    lake env lean --run "$d/Uses.lean" "$lib" "$d/lookups.txt" "$d/$side.txt" | LC_ALL=C sort > "$d/$side-uses.txt"
+done
+diff -u "$d/old-uses.txt" "$d/new-uses.txt"
+python3 -B "$d/compare.py"
+lake env bash -c 'export LEAN_PATH="$OLDNEW_ROOT:$LEAN_PATH"; lean -o "$OLDNEW_DIR/Normalize.olean" "$OLDNEW_DIR/Normalize.lean"'
+for b in links helpers control; do
+    OLDNEW_BATCH="$b" lake env lean "$d/$b.lean" | tee "$d/$b.log" | cut -d' ' -f1 | LC_ALL=C sort | uniq -c
+done
+awk '/^LEAF / {print $2}' "$d"/{links,helpers,control}.log | LC_ALL=C sort > "$d/leaves.txt"
+diff -u "$d/lookups.txt" "$d/leaves.txt"
+for b in links helpers control; do
+    awk -v b="$b" '/^(DIRECT|INDEPENDENT|LEAF|CONVERTIBLE) / {print b, $1, $2}' "$d/$b.log"
+done | LC_ALL=C sort > "$d/results.txt"

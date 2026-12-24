@@ -69,11 +69,6 @@ public import Proof.bufio.Writer__WriteByte
 public import Proof.bufio.Writer__Flush
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
 public import Proof.bufio.NewWriterSizeRep
-public import Net.Proof.net.rpc.Results
-public import Net.Proof.net.rpc.HandleHTTP
-public import Net.Proof.net.rpc.Server__HandleHTTP
-public import Net.Proof.net.http.Handle
-public import Net.Proof.net.http.Serve
 public import Net.Proof.net.http.Results
 
 @[expose] public section
@@ -185,11 +180,11 @@ variable [sA : gryff.src.serverlib.Assumptions] [bufio.Assumptions] [sync.Assump
 variable [errors.Assumptions]
 
 /-- `Server.HandleHTTP`, over net/http's `Handle` (Net's `Handle.wp`, proved over the real `ServeMux`). -/
-theorem wp_SHandleHTTP : net.rpc.Server.HandleHTTP.spec (GF := GF) (hG := hG) :=
+theorem wp_SHandleHTTP [HasExt reflectExt] : net.rpc.Server.HandleHTTP.spec (GF := GF) (hG := hG) :=
   net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp
 
 /-- `HandleHTTP` (on `DefaultServer`). -/
-theorem wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
+theorem wp_HandleHTTP [HasExt reflectExt] : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG) :=
   net.rpc.HandleHTTP.wp_proof wp_SHandleHTTP
 
 /-- The master's machine (`DialHTTP`: Net's, see `section rpc`). -/

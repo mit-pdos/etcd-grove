@@ -16,6 +16,26 @@ noncomputable section
 
 namespace net.http
 
+/-- badRequestError is a literal string (used by in the server in HTML,
+    unescaped) to tell the user why their request was bad. It should
+    be plain text without user info or other embedded errors.
+
+    go: server.go:1914:6 -/
+noncomputable def badRequestError.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc go.string))) (Var "e"))
+  (Let "$r0" (App (Val (GoInstruction (Convert statusError.ty go.error))) (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StatusBadRequest))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "e"))
+  (App (Val (GoInstruction (CompositeLiteral statusError.ty))) (LiteralValue [(KeyedElement none (ElementExpression go.int (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
 /-- go: server.go:1923:22 -/
 noncomputable def statusError.Error.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
@@ -315,7 +335,7 @@ noncomputable def conn.serve.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (Val #(go!"Expect"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"get"))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "req")))) (Var "$a0"))) (Val #(go!""))))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (App (Val (GoInstruction (StructFieldRef Request.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "req"))))) (Var "$a0"))) (Val #(go!""))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -428,12 +448,12 @@ noncomputable def conn.serve.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType response.ty)))) (Pair (Var "w") (Var "$r0"))))))))))))))
   (Lam BAnon
   (Val #())))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Protocols.ty) go!"HTTP1"))) (Var "protos")) (Val #())))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve Protocols.ty go!"HTTP1"))) (App (Val (GoInstruction (GoLoad Protocols.ty))) (Var "protos"))) (Val #())))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #()))))))
-  (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.crypto.tls.ConnectionState.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.crypto.tls.ConnectionState.ty)))) (App (Val (GoInstruction (StructFieldRef conn.ty go!"tlsState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conn.ty)))) (Var "c")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.crypto.tls.ConnectionState.ty)))) (Val UntypedNil)))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Protocols.ty) go!"UnencryptedHTTP2"))) (Var "protos")) (Val #())) (Val #false))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.crypto.tls.ConnectionState.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.crypto.tls.ConnectionState.ty)))) (App (Val (GoInstruction (StructFieldRef conn.ty go!"tlsState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType conn.ty)))) (Var "c")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.crypto.tls.ConnectionState.ty)))) (Val UntypedNil)))) (App (App (Val (GoInstruction (MethodResolve Protocols.ty go!"UnencryptedHTTP2"))) (App (Val (GoInstruction (GoLoad Protocols.ty))) (Var "protos"))) (Val #())) (Val #false))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve stuck []))) (Val #())) (Val #())))
   (App (Val doExecute)
@@ -797,14 +817,14 @@ noncomputable def Error.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"X-Content-Type-Options"))
   (Let "$a1" (Val #(go!"nosniff"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Set"))) (Var "h")) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Set"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "h"))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Content-Type"))
   (Let "$a1" (Val #(go!"text/plain; charset=utf-8"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Set"))) (Var "h")) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Set"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "h"))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Content-Length"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Del"))) (Var "h")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "h"))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Header.ty))) (Pair (Var "h") (Var "$r0")))))))))))
   (Val #())))))
@@ -2491,7 +2511,7 @@ noncomputable def Server.protocols.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Protocols.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Protocols.ty) go!"empty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"Protocols"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Server.ty)))) (Var "s"))))) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve Protocols.ty go!"empty"))) (App (Val (GoInstruction (GoLoad Protocols.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Protocols.ty)))) (App (Val (GoInstruction (StructFieldRef Server.ty go!"Protocols"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Server.ty)))) (Var "s")))))) (Val #()))
   (Let "p" (App (Val (GoInstruction (GoAlloc Protocols.ty))) (App (Val (GoInstruction (GoZeroVal Protocols.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad Protocols.ty))) (Var "p"))
@@ -4818,7 +4838,7 @@ noncomputable def fixLength.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Content-Length"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Del"))) (Var "header")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "header"))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "contentLens"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "n"))
@@ -4847,7 +4867,7 @@ noncomputable def fixLength.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Content-Length"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Del"))) (Var "header")) (Var "$a0")))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "header"))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #()))))))
   (Let "$sw" (App (Val (GoInstruction (GoLoad go.int))) (Var "status"))
@@ -4935,10 +4955,10 @@ noncomputable def fixLength.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Content-Length"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "first"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Add"))) (Var "header")) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Add"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "header"))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Content-Length"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Del"))) (Var "header")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "header"))) (Var "$a0")))))))
   (Let "$range" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "contentLens"))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType go.string)))) (Pair (Pair (Var "$s") (Val #(W64 1))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$s")))))
   (Let "ct" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -5014,7 +5034,7 @@ noncomputable def shouldClose.impl [GooseExts] [GoGlobalContext] : val :=
   (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "hasClose")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "removeCloseHeader")) (Val #false))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Connection"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Del"))) (Var "header")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "header"))) (Var "$a0"))))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "major")) (Val #(W64 1)))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "minor")) (Val #(W64 0)))) (Val #false)))
@@ -5188,7 +5208,7 @@ noncomputable def fixTrailer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "v") (Var "$value")))))))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"Trailer"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Header.ty) go!"Del"))) (Var "header")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Header.ty go!"Del"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "header"))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "chunked")))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Header.ty))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))

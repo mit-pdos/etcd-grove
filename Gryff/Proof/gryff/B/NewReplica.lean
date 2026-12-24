@@ -443,21 +443,15 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   have hlen14 : (hRegs es).length = 14 := by simp [hRegs, hKinds, Hesl.1]
   wp_alloc oc1 as Hoc1o
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterClientRPC_tbl gR _ _ _ _ cc6) $$ [Htbl] as Htbl
   · iframe #; iframe; ipureintro; simp
   try wp_auto
   wp_alloc oc2 as Hoc2o
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterClientRPC_tbl gR _ _ _ _ cc7) $$ [Htbl] as Htbl
   · iframe #; iframe; ipureintro; simp [src.clientproto.Gryff_READ, src.clientproto.Gryff_WRITE]
   try wp_auto
   wp_alloc or1 as Hor1
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs1) $$ [Htbl] as %cd1 ⟨Htbl, %Hcd1⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
@@ -465,15 +459,11 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ipersist fread1RPC
   wp_alloc or2 as Hor2
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs2) $$ [Htbl] as %cd2 ⟨Htbl, %Hcd2⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
   try wp_auto
   ipersist fread2RPC
   wp_alloc or3 as Hor3
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs3) $$ [Htbl] as %cd3 ⟨Htbl, %Hcd3⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
@@ -481,15 +471,11 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ipersist fwrite1RPC
   wp_alloc or4 as Hor4
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs4) $$ [Htbl] as %cd4 ⟨Htbl, %Hcd4⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
   try wp_auto
   ipersist fwrite2RPC
   wp_alloc or5 as Hor5
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs11) $$ [Htbl] as %cd5 ⟨Htbl, %Hcd5⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
@@ -497,15 +483,11 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ipersist fread1ReplyRPC
   wp_alloc or6 as Hor6
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs12) $$ [Htbl] as %cd6 ⟨Htbl, %Hcd6⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
   try wp_auto
   ipersist fread2ReplyRPC
   wp_alloc or7 as Hor7
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs5) $$ [Htbl] as %cd7 ⟨Htbl, %Hcd7⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
@@ -513,15 +495,11 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   ipersist fwrite1ReplyRPC
   wp_alloc or8 as Hor8
   wp_auto
-  wp_method_call; wp_call
-  wp_auto
   wp_apply (RegisterRPC_tbl gR _ _ _ cs8) $$ [Htbl] as %cd8 ⟨Htbl, %Hcd8⟩
   · iframe #; iframe; ipureintro; simp [hlen14]
   try wp_auto
   ipersist fwrite2ReplyRPC
   wp_alloc oc3 as Hoc3o
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   wp_apply (RegisterClientRPC_tbl gR _ _ _ _ cc5) $$ [Htbl] as Htbl
   · iframe #; iframe; ipureintro

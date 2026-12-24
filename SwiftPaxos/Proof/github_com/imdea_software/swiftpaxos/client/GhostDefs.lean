@@ -78,21 +78,6 @@ set_option goose.wp.extras true
 instance notInterface_prophId : go.NotInterface go.prophId := by
   unfold go.prophId; exact ⟨trivial⟩
 
-/-- `g.p.ResolveU64(w)`. -/
-theorem client.Ghost.resolveField.wp (g : Loc) (p : proph_id) (pvs : List val) (w : w64) :
-  {{ structFieldRef client.Ghost go!"p" g ↦□ p ∗ proph p pvs }}
-    (App (Val (structFieldRef client.Ghost go!"p" g @!!
-      go.GoType.PointerType github_com.goose_lang.primitive.ProphId.ty @!! go!"ResolveU64"))
-      (Val #w))
-  {{ (pvs' : List val), RET #(); ⌜pvs = #w :: pvs'⌝ ∗ proph p pvs' }} := by
-  wp_start as ⟨#Hp, Hpr⟩
-  wp_auto
-  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pvs' ⟨%Hpvs, Hpr⟩
-  · iexact Hpr
-  iapply HΦ
-  iframe Hpr
-  ipureintro; exact Hpvs
-
 theorem client.Ghost.resolveBytes.wp_proof (g : Loc) (p : proph_id) (pvs : List val) (vsl : GoSlice)
     (bs : List w8) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
@@ -102,8 +87,8 @@ theorem client.Ghost.resolveBytes.wp_proof (g : Loc) (p : proph_id) (pvs : List 
       proph p pvs' }} := by
   wp_start as ⟨#Hp, Hpr, #Hv⟩
   wp_auto
-  wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pvs1 ⟨%Hpvs1, Hpr⟩
-  · iframe Hp Hpr
+  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pvs1 ⟨%Hpvs1, Hpr⟩
+  · iexact Hpr
   wp_auto
   ihave %Hlen := ownSlice_len $$ Hv
   ihave IH : iprop(∃ (n : w64) (pv : List val) (bv : w8),
@@ -123,8 +108,8 @@ theorem client.Ghost.resolveBytes.wp_proof (g : Loc) (p : proph_id) (pvs : List 
     simp only [show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z vsl.len from ⟨Hn.1, Hif⟩]
     wp_apply wp_load_slice_index vsl (sint.Z n) bs DFrac.discard x Hn.1 $$ [] as -
     · iframe Hv; ipureintro; exact Hx
-    wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
-    · iframe Hp Hpr
+    wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveU64 $$ [Hpr] as %pv2 ⟨%Hpv2, Hpr⟩
+    · iexact Hpr
     wp_for_post
     iframe
     iexists _, _, _

@@ -176,7 +176,7 @@ theorem modelReadLine.wp : modelReadLine.spec (GF := GF) (hG := hG) :=
   modelReadLine.wp_proof
     (EtcdGrove.bufio.Reader.ReadByte.wp_proofNE EtcdGrove.bufio.Reader.fill.wp_proof)
 
-theorem modelReadMIMEHeader.wp : modelReadMIMEHeader.spec (GF := GF) (hG := hG) :=
+theorem modelReadMIMEHeader.wp [HasExt reflectExt] : modelReadMIMEHeader.spec (GF := GF) (hG := hG) :=
   modelReadMIMEHeader.wp_proof (EtcdGrove.bufio.Reader.Peek.wp_proof EtcdGrove.bufio.Reader.fill.wp_proof)
     modelReadLine.wp net.textproto.CanonicalMIMEHeaderKey.wp_proof
     vendor.golang_org.x.net.http.httpguts.ValidHeaderFieldName.wp_proof
@@ -249,12 +249,12 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
-theorem ReadResponse.wp : ReadResponse.spec (GF := GF) (hG := hG) :=
+theorem ReadResponse.wp [HasExt reflectExt] : ReadResponse.spec (GF := GF) (hG := hG) :=
   ReadResponse.wp_proof modelReadLine.wp modelReadMIMEHeader.wp strings.wp_Cut
     strings.wp_TrimLeft ParseHTTPVersion.wp (badStringError.wp_proof fmt.wp_Errorf)
     fixPragmaCacheControl.wp_proof readTransfer.wp strconv.wp_Atoi
 
-theorem ReadResponse.wp_errs : ReadResponse.spec_errs (GF := GF) (hG := hG) :=
+theorem ReadResponse.wp_errs [HasExt reflectExt] : ReadResponse.spec_errs (GF := GF) (hG := hG) :=
   ReadResponse.wp_proof_errs modelReadLine.wp modelReadMIMEHeader.wp strings.wp_Cut
     strings.wp_TrimLeft ParseHTTPVersion.wp (badStringError.wp_proof fmt.wp_Errorf)
     fixPragmaCacheControl.wp_proof readTransfer.wp strconv.wp_Atoi
@@ -262,7 +262,7 @@ theorem ReadResponse.wp_errs : ReadResponse.spec_errs (GF := GF) (hG := hG) :=
 theorem parseRequestLine.wp : parseRequestLine.spec (GF := GF) (hG := hG) :=
   parseRequestLine.wp_proof strings.wp_Cut
 
-theorem readRequestLimit.wp : readRequestLimit.spec (GF := GF) (hG := hG) :=
+theorem readRequestLimit.wp [HasExt reflectExt] : readRequestLimit.spec (GF := GF) (hG := hG) :=
   readRequestLimit.wp_proof modelReadLine.wp modelReadMIMEHeader.wp parseRequestLine.wp
     validMethod.wp ParseHTTPVersion.wp (badStringError.wp_proof fmt.wp_Errorf)
     modelParseRequestURI.wp fixPragmaCacheControl.wp_proof shouldClose.wp readTransfer.wp
@@ -305,7 +305,7 @@ theorem conn.hijacked.wp : conn.hijacked.spec (GF := GF) (hG := hG) := conn.hija
 theorem response.Hijack.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : response.Hijack.spec (GF := GF) (hG := hG) :=
   response.Hijack.wp_proof conn.hijackLocked.wp EtcdGrove.bufio.Writer.Reset.wp_proof
 
-theorem conn.readRequest.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : conn.readRequest.spec (GF := GF) (hG := hG) :=
+theorem conn.readRequest.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : conn.readRequest.spec (GF := GF) (hG := hG) :=
   conn.readRequest.wp_proof conn.hijacked.wp time.wp_Now connReader.setReadLimit.wp
     connReader.setInfiniteReadLimit.wp connReader.hitReadLimit.wp connReader.Read.wp
     readRequestLimit.wp http1ServerSupportsRequest.wp Request.ProtoAtLeast.wp
@@ -316,7 +316,7 @@ theorem conn.readRequest.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 /-- `conn.serve`, over the two interim context hypotheses (`context.WithValue.specPtr`,
 `context.WithCancel.specValBg`: pending Perennial's `internal/reflectlite` model and a wider
 `isParentCtx`, `notes/perennial-changes.md`), taken as premises. -/
-theorem conn.serve.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem conn.serve.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WithValue : context.WithValue.specPtr (GF := GF) (hG := hG))
     (h_WithCancelBg : context.WithCancel.specValBg (GF := GF) (hG := hG)) :
     conn.serve.spec (GF := GF) (hG := hG) :=
@@ -332,7 +332,7 @@ theorem conn.serve.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 /-- `Server.Serve`'s accept loop, over `conn.serve` (and so the two interim context hypotheses),
 the net extension's `Listener.Accept`/`Close` and `OpError.Temporary`. -/
-theorem Server.Serve.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [log.Assumptions]
+theorem Server.Serve.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [log.Assumptions] [HasExt reflectExt]
     (h_WithValue : context.WithValue.specPtr (GF := GF) (hG := hG))
     (h_WithCancelBg : context.WithCancel.specValBg (GF := GF) (hG := hG)) :
     Server.Serve.spec (GF := GF) (hG := hG) :=
@@ -340,7 +340,7 @@ theorem Server.Serve.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     net.OpError.Temporary.wp_proof h_WithValue (conn.serve.wp h_WithValue h_WithCancelBg)
 
 /-- `http.Serve(l, h)` with the handler's contract, over `Server.Serve`. -/
-theorem Serve.wpHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [log.Assumptions]
+theorem Serve.wpHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [log.Assumptions] [HasExt reflectExt]
     (h_WithValue : context.WithValue.specPtr (GF := GF) (hG := hG))
     (h_WithCancelBg : context.WithCancel.specValBg (GF := GF) (hG := hG)) :
     Serve.specHandler (GF := GF) (hG := hG) :=
@@ -389,12 +389,12 @@ variable [package_sem' : net.http.Assumptions]
 variable [HasExt Net.netExt]
 
 /-- `http.Handle`, over the real `ServeMux` (until 2026-11-25 an interim axiom). -/
-theorem Handle.wp : Handle.spec (GF := GF) (hG := hG) :=
+theorem Handle.wp [HasExt reflectExt] : Handle.spec (GF := GF) (hG := hG) :=
   Handle.wp_proof sort.wp_Search strings.wp_IndexAny strings.wp_IndexByte net.url.PathUnescape.wp
     runtime.wp_Caller fmt.wp_Sprintf
 
 /-- `mux.HandleFunc`, over the real `ServeMux` (until 2026-11-25 an interim axiom). -/
-theorem ServeMux.HandleFunc.wp : ServeMux.HandleFunc.spec (GF := GF) (hG := hG) :=
+theorem ServeMux.HandleFunc.wp [HasExt reflectExt] : ServeMux.HandleFunc.spec (GF := GF) (hG := hG) :=
   ServeMux.HandleFunc.wp_proof sort.wp_Search strings.wp_IndexAny strings.wp_IndexByte
     net.url.PathUnescape.wp runtime.wp_Caller fmt.wp_Sprintf
 
@@ -426,7 +426,7 @@ theorem Serve.wp_rpc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [log
 
 /-- `Server.ListenAndServe`, over the net extension's `net.Listen` and `Server.Serve` (and so the two
 interim context hypotheses). -/
-theorem Server.ListenAndServe.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [log.Assumptions]
+theorem Server.ListenAndServe.wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [log.Assumptions] [HasExt reflectExt]
     (h_WithValue : context.WithValue.specPtr (GF := GF) (hG := hG))
     (h_WithCancelBg : context.WithCancel.specValBg (GF := GF) (hG := hG)) :
     Server.ListenAndServe.spec (GF := GF) (hG := hG) :=

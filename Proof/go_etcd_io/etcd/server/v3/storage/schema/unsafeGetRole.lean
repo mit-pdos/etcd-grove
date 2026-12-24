@@ -1,5 +1,5 @@
 /-
-Proof of `Spec/.../schema/unsafeGetRole.lean`: the point read of the name through the reader's contract, `proto.Unmarshal` of its value (the trust boundary: `Spec/google_golang_org/protobuf/proto/UnmarshalRole.lean`). Lean-first.
+Proof of `Spec/.../schema/unsafeGetRole.lean`: the point read of the name through the reader's contract, `proto.Unmarshal` of its value (`Spec/google_golang_org/protobuf/proto/UnmarshalRole.lean`). Lean-first.
 -/
 module
 

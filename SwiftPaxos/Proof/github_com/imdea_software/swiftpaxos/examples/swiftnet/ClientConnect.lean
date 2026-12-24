@@ -132,9 +132,11 @@ theorem Sys.connect.wp_proof [SwCfg] (γ : SwiftNames netDistGF) (c : Nat) (hc :
     ipureintro; constructor <;> decide
   iunfold nodeEnv at Henv
   icases Henv with ⟨#Hmaster, #Hrpcs, %HSS, #HcodecSet, #HcodecOk, #Hprotos, #Hinv, #Hpool⟩
-  wp_apply wp_Connect b (cidOf c) _ _ γ.W γ.sp γ.conf γ.mem γ.lin $$ [Hbuf]
+  ihave ⟨Hbuf, %cl0, #Hcl0⟩ := client.bufFresh_client _ _ _ _ $$ Hbuf
+  wp_auto
+  wp_apply wp_Connect b cl0 (cidOf c) _ _ γ.W γ.sp γ.conf γ.mem γ.lin $$ [Hbuf]
     as %err Herr
-  · iframe Hbuf Hmaster HcodecSet HcodecOk Hprotos Hinv
+  · iframe Hbuf Hcl0 Hmaster HcodecSet HcodecOk Hprotos Hinv
     ipureintro
     refine ⟨masterAddrPort, ?_⟩
     rw [HSS]; unfold services
@@ -167,8 +169,8 @@ theorem Sys.connect.wp_proof [SwCfg] (γ : SwiftNames netDistGF) (c : Nat) (hc :
       | nil => exact absurd rfl Herr
       | ok ei => exact ⟨ei, rfl⟩
     wp_auto
-    wp_apply wp_Disconnect b $$ [Hfailed]
-    · iframe
+    wp_apply wp_Disconnect b cl0 $$ [Hfailed]
+    · iframe Hfailed Hcl0
     iapply HΦ
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe

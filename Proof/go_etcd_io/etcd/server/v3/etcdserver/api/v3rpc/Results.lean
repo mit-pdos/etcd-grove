@@ -343,6 +343,7 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.rangeRequestIs r o ∗
+        (∃ rc : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r rc) ∗
         kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.range o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
         kvWlIsM ρ.kv.au ρ.kv wl }}
@@ -363,7 +364,7 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
             rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d)
               (rangeRefusedD (srvTLSId s) E.authMode γr c na tok o) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrC, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
@@ -591,7 +592,7 @@ the request applied at the committed prefix before its entry, its admin step suc
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
 refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
-theorem authEnable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem authEnable_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok irrAuthEnable Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -638,7 +639,7 @@ the request applied at the committed prefix before its entry, its admin step suc
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
 refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
-theorem roleAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem roleAdd_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleAdd name) Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -684,7 +685,7 @@ the request applied at the committed prefix before its entry, its admin step suc
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
 refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
-theorem userGrantRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem userGrantRole_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (user role : GoString) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserGrantRole user role) Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -728,7 +729,7 @@ the request applied at the committed prefix before its entry, its admin step suc
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
 refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
-theorem roleGrantPermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem roleGrantPermission_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleGrantPermission name w) Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -769,7 +770,7 @@ theorem roleGrantPermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [
 /-- **`AuthServer.AuthDisable` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
 handler's contract discharged by the server's `AuthDisable` with auth on (`server_auth_disable_on`). An
 error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
-theorem authDisable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem authDisable_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok irrAuthDisable Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -811,7 +812,7 @@ theorem authDisable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 /-- **`AuthServer.UserDelete` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
 handler's contract discharged by the server's `UserDelete` with auth on (`server_user_delete_on`). An
 error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
-theorem userDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem userDelete_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserDelete name) Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -853,7 +854,7 @@ theorem userDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 /-- **`AuthServer.UserRevokeRole` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
 handler's contract discharged by the server's `UserRevokeRole` with auth on (`server_user_revoke_role_on`). An
 error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
-theorem userRevokeRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem userRevokeRole_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name role : GoString) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserRevokeRole name role) Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -895,7 +896,7 @@ theorem userRevokeRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasEx
 /-- **`AuthServer.RoleRevokePermission` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
 handler's contract discharged by the server's `RoleRevokePermission` with auth on (`server_role_revoke_permission_on`). An
 error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
-theorem roleRevokePermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem roleRevokePermission_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (role key rangeEnd : GoString) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -937,7 +938,7 @@ theorem roleRevokePermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] 
 /-- **`AuthServer.RoleDelete` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
 handler's contract discharged by the server's `RoleDelete` with auth on (`server_role_delete_on`). An
 error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
-theorem roleDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem roleDelete_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (role : GoString) (F : mvcc.Log)
     (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleDelete role) Qa L₀ Hh) (hU : Hh ⊢ U) :
@@ -1014,7 +1015,7 @@ theorem authErrGives_userChangePassword [_root_.Perennial.context.Assumptions] (
 `userAdd_end_to_end_on`): the handler's contract discharged by the server's `UserChangePassword` with auth on
 (`server_user_change_password_on`). An error gives the client's update back,
 held as `U`, unless it is no refusal (`authErrUQ`). -/
-theorem userChangePassword_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem userChangePassword_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
     (F : mvcc.Log) (Hh U : IProp GF)
@@ -1139,7 +1140,7 @@ prefix before its entry, its admin step succeeding there (`userAddOutOn`'s `appl
 `adminDoneM`); an error is `togRPCError`'s of the hashing's (nothing proposed), the apply thread's
 or the proposal's (`authWrapOutW`, `userAddAnsOn`), and with it the client's update back, held as `U`, unless the error is no refusal
 (`authErrUQ`; #101 item 6, 2026-12-22). -/
-theorem userAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem userAdd_end_to_end_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
     (b : Bool) (F : mvcc.Log) (Hh U : IProp GF)
@@ -1302,7 +1303,7 @@ theorem authServer_isAuthServer :
 `□ |==> idCred ρ.ids 1`), whose auth store hashes at a valid cost (`bcryptCostOk`): given the run's
 slot (`authSlot`), the decoded request (its `Password` and `HashedPassword` the run's own) and
 `etcdUserAddSpec`, its slot back and on success the reply (`userAddReplied`). -/
-theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ast : GoInterfaceOk) :
+theorem etcd_userAddHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -1366,7 +1367,7 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 
 /-- **etcd's `RoleAdd`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleAddHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1427,7 +1428,7 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 
 /-- **etcd's `UserGrantRole`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_userGrantRoleHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1488,7 +1489,7 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
 
 /-- **etcd's `RoleGrantPermission`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleGrantPermissionHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1549,7 +1550,7 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
 
 /-- **etcd's `AuthEnable`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_authEnableHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1768,7 +1769,7 @@ theorem etcd_authEnableMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthEn
 
 /-- **etcd's `AuthDisable`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
-theorem etcd_authDisableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_authDisableHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1828,7 +1829,7 @@ theorem etcd_authDisableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 /-- **etcd's `UserDelete`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
-theorem etcd_userDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_userDeleteHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1887,7 +1888,7 @@ theorem etcd_userDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 
 /-- **etcd's `UserRevokeRole`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
-theorem etcd_userRevokeRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_userRevokeRoleHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1946,7 +1947,7 @@ theorem etcd_userRevokeRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasEx
 
 /-- **etcd's `RoleRevokePermission`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
-theorem etcd_roleRevokePermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleRevokePermissionHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -2005,7 +2006,7 @@ theorem etcd_roleRevokePermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] 
 
 /-- **etcd's `RoleDelete`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
-theorem etcd_roleDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleDeleteHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -2065,7 +2066,7 @@ theorem etcd_roleDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 /-- **etcd's `UserChangePassword`, as the service runs it** (#101 item 6; as `etcd_userAddHandlerOk`): the decoded
 request owned (`authUserChangePasswordReqOwnC`: the handler replaces the password by its hash), its reply the
 response message, frozen. -/
-theorem etcd_userChangePasswordHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ast : GoInterfaceOk) :
+theorem etcd_userChangePasswordHandlerOk [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -2382,7 +2383,7 @@ etcd's specs of `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission` and
 `addr` (`isGrpcRpcMd`, metadata-indexed: 5b). Premises: the server's with auth on (`isServerReqM`, the id budget `□ |==> idCred ρ.ids 1`), the `*AuthServer` over it (`authServerIs`: what
 `NewAuthServer(s)` returns), its auth store's bcrypt cost (`bcryptCostOk`), the interceptors'
 contracts, the packages'. -/
-theorem etcd_auth_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem etcd_auth_served [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (ast : GoInterfaceOk) (ics : List GoFunc) (Rs : List (IProp GF))
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (F : IProp GF)
     (h1 : srvRunBundle s E γr ⊢ iprop(authSlot s E ∗ [∗list] R ∈ Rs, R) ∗ F)
@@ -3080,11 +3081,11 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
-theorem leaseTimeToLive_handler :
+theorem leaseTimeToLive_handler [HasExt reflectExt] :
     EtcdGrove.v3rpc.LeaseServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) :=
   LeaseServer.wp_LeaseTimeToLive
 
-theorem leaseLeases_handler :
+theorem leaseLeases_handler [HasExt reflectExt] :
     EtcdGrove.v3rpc.LeaseServer.LeaseLeases.spec (GF := GF) (hG := hG) :=
   LeaseServer.wp_LeaseLeases
 
@@ -3124,7 +3125,7 @@ monotone lease mode (the lease-expiry plan's X2, 2026-11-04: `lease.srvInv … .
 the C5′ merge, 2026-11-16: at the environment's auth mode; until then `lessorGrantOkL_server`, with
 auth off. No-mode N3 m5a, 2026-12-06: at the deployment's auth setting `ρ.kv.au`, with the read
 view.) -/
-theorem lessorGrantOkLM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
+theorem lessorGrantOkLM_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (h : srvGrantsLeases E ρ) (hlm : ρ.rd.kv.lm ≠ .revocable) (on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lease.srvInv s E .mono ∗
@@ -3138,7 +3139,7 @@ theorem lessorGrantOkLM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
 the server's view at `ρ.kv.au`, the contract `lessorGrantOkGM ρ.kv.au` (the client's update passed
 through, the result at the request context's token). No-mode N3 m5a, 2026-12-06: at the
 deployment's auth setting `ρ.kv.au`, with the read view. -/
-theorem lessorGrantOkLiveM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
+theorem lessorGrantOkLiveM_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0)
     (h : srvGrantsLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -3149,7 +3150,7 @@ theorem lessorGrantOkLiveM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 
 /-- **The revoke contract, in the environment's auth mode, discharged** (auth-lease S3c, Draft §7.3;
 `lessorRevokeOk_of_server` at the linked `EtcdServer.LeaseRevoke`), in a cluster that revokes leases. -/
-theorem lessorRevokeOkM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
+theorem lessorRevokeOkM_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (h : srvRevokesLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -3858,14 +3859,14 @@ theorem clientPortTable_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.EtcdServer.wp_checkMembershipOperationPermission, _root_.Perennial.EtcdGrove.EtcdServer.wp_UpdateMember, _root_.Perennial.EtcdGrove.v3rpc.ClusterServer.wp_MemberUpdate⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.EtcdServer.wp_requireAuthInfo, _root_.Perennial.EtcdGrove.EtcdServer.wp_MemberList, _root_.Perennial.EtcdGrove.v3rpc.ClusterServer.wp_MemberList⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.EtcdServer.wp_checkMembershipOperationPermission, _root_.Perennial.EtcdGrove.EtcdServer.wp_promoteMember, _root_.Perennial.EtcdGrove.EtcdServer.wp_PromoteMember, _root_.Perennial.EtcdGrove.v3rpc.ClusterServer.wp_MemberPromote⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Defragment⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Snapshot⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Hash⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_HashKV⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_MoveLeader⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Downgrade⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_requireAuthInfo, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Alarm⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_requireAuthInfo, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Status⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Defragment⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Snapshot⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Hash⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_HashKV⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_MoveLeader⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Downgrade⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_isPermitted, _root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_requireAuthInfo, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Alarm⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.v3rpc.AuthAdmin.wp_requireAuthInfo, _root_.Perennial.EtcdGrove.v3rpc.authMaintenanceServer.wp_Status⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.server_authenticate_on, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_Authenticate⟩,
     List.forall_mem_cons.2 ⟨fun _ => _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_AuthStatus,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_AuthEnable, _root_.Perennial.EtcdGrove.EtcdServer.wp_AuthEnable⟩,

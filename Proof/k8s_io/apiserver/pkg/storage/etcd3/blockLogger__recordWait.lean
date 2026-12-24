@@ -7,7 +7,7 @@ module
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.blockLogger__recordWait
 public import Spec.k8s_io.klog.v2.V
 public import Spec.k8s_io.klog.v2.Verbose__InfoS
-public import Perennial.Proof.time.PtrMethods
+public import Perennial.Proof.time.Link
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
 @[expose] public section
@@ -51,7 +51,7 @@ theorem blockLogger.recordWait.wp_proof
   iunfold clockNowOk at Hnow
   wp_apply Hnow as %now
   (try wp_auto)
-  wp_apply (time.Time.wp_ptr_Sub_of wp_Sub) $$ [$now] as %w now
+  wp_apply wp_Sub as %w -
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)

@@ -8,7 +8,7 @@ when `cutStr q = none`.
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcRead
-public import Perennial.Proof.encoding.binary.PtrMethods
+public import Perennial.Proof.encoding.binary.Results
 
 @[expose] public section
 

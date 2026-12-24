@@ -65,8 +65,7 @@ theorem isSafeRetry.wp_proofStream (c : Loc) (err : GoInterface) (o : Loc) :
     wp_if_destruct
     · wp_apply client.v3.wp_isSafeRetryMutableRPC err m $$ [$Hse $Hm] as %b %Hb
       iapply HΦ; iexact Htok
-    wp_method_call
-    wp_auto
+    try wp_auto
     wp_apply client.v3.retryPolicy.wp_String ov.retryPolicy' as %str -
     wp_apply client.zap.wp_String as %f -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f]
@@ -86,8 +85,7 @@ theorem isSafeRetry.wp_proofStream (c : Loc) (err : GoInterface) (o : Loc) :
     wp_if_destruct
     · wp_apply client.v3.wp_isSafeRetryMutableRPC err m $$ [$Hse $Hm] as %b %Hb
       iapply HΦ; iexact Htok
-    wp_method_call
-    wp_auto
+    try wp_auto
     wp_apply client.v3.retryPolicy.wp_String ov.retryPolicy' as %str -
     wp_apply client.zap.wp_String as %f -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f]
@@ -132,7 +130,7 @@ private theorem retryCtxErr (ci : GoInterfaceOk) (cd : context.ContextDesc (IPro
 
 set_option maxHeartbeats 6000000 in
 set_option maxRecDepth 16384 in
-theorem serverStreamingRetryingStream.receiveMsgAndIndicateRetry.wp_proof
+theorem serverStreamingRetryingStream.receiveMsgAndIndicateRetry.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (s : Loc) (si : GoInterfaceOk) (good : Bool) (m : GoInterface)
     (P : IProp GF) (Q : GoInterface → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗

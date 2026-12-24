@@ -111,8 +111,8 @@ theorem store.processListItem.wp_proof
     inext
     iintro %w %s' %hw Hp Hit' Hesl Hobj
     (try wp_auto)
-    wp_apply (wp_Set v_ptr _ v w (go.GoType.SliceType c.S.objTy) p GoSlice s s') $$ [$v $Hp]
-      as ⟨v, Hp⟩
+    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) p GoSlice s s') $$ [$Hp]
+      as Hp
     · ipureintro; exact ⟨hv, Or.inr ⟨c.S.objTy, s', rfl, hw, HEq.rfl⟩⟩
     (try wp_auto)
     iapply HΦ

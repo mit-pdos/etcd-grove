@@ -42,7 +42,7 @@ set_option maxHeartbeats 8000000 in
 theorem hashKVHandler.ServeHTTP.wp_proof
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
-    (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
+    (hHeaderGet : http.HeaderGet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)
     (hWrite : ∀ H : http.HttpNet GF, http.respWrite_spec H)
     (hBodyRead : http.bodyRead_spec (GF := GF))
@@ -119,7 +119,7 @@ theorem hashKVHandler.ServeHTTP.wp_proof
     rw [Hpe]
     wp_auto
     -- `gcid := r.Header.Get("X-Etcd-Cluster-ID")`
-    wp_apply hHeaderGetPtr _ hm hs _ $$ []
+    wp_apply hHeaderGet hm hs _ $$ []
     · iframe #
     (try wp_auto)
     wp_if_destruct

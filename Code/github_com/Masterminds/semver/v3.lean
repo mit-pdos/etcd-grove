@@ -193,7 +193,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral Version.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"major")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"minor")) (ElementExpression go.uint64 (Var "$v1"))), (KeyedElement (some (KeyField go!"patch")) (ElementExpression go.uint64 (Var "$v2"))), (KeyedElement (some (KeyField go!"pre")) (ElementExpression go.string (Var "$v3"))), (KeyedElement (some (KeyField go!"metadata")) (ElementExpression go.string (Var "$v4"))), (KeyedElement (some (KeyField go!"original")) (ElementExpression go.string (Var "$v5")))]))))))))
   (Let "v" (App (Val (GoInstruction (GoAlloc Version.ty))) (App (Val (GoInstruction (GoZeroVal Version.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"String"))) (Var "v")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"String"))) (App (Val (GoInstruction (GoLoad Version.ty))) (Var "v"))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Var "v")
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -445,7 +445,7 @@ noncomputable def Version.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Version.ty go!"pre"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v"))))
   (Let "ps" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Prerelease"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"Prerelease"))) (App (Val (GoInstruction (GoLoad Version.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o")))) (Val #()))
   (Let "po" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -490,8 +490,8 @@ noncomputable def Version.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "po") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "ps") (Var "$r0")))))))))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Patch"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v"))) (Val #()))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Patch"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"Patch"))) (App (Val (GoInstruction (GoLoad Version.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v")))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"Patch"))) (App (Val (GoInstruction (GoLoad Version.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o")))) (Val #()))
   (App (App (App (Val (GoInstruction (FuncResolve compareSegment []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "d" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -506,8 +506,8 @@ noncomputable def Version.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "d") (Var "$r0"))))))))))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Minor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v"))) (Val #()))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Minor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"Minor"))) (App (Val (GoInstruction (GoLoad Version.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v")))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"Minor"))) (App (Val (GoInstruction (GoLoad Version.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o")))) (Val #()))
   (App (App (App (Val (GoInstruction (FuncResolve compareSegment []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "d" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -522,8 +522,8 @@ noncomputable def Version.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "d") (Var "$r0"))))))))))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Major"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v"))) (Val #()))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Version.ty) go!"Major"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"Major"))) (App (Val (GoInstruction (GoLoad Version.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "v")))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve Version.ty go!"Major"))) (App (Val (GoInstruction (GoLoad Version.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Version.ty)))) (Var "o")))) (Val #()))
   (App (App (App (Val (GoInstruction (FuncResolve compareSegment []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "d" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon

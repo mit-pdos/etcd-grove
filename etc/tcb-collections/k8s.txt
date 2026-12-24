@@ -11,12 +11,12 @@ roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
-axiom grpc.ClientConn.Invoke.wp_proof 13261722315279678024
-axiom grpc.WithKeepaliveParams.wp_proof 15947067855452793428
-axiom klog.Errorf.implOk 5390930982315585295
-axiom klog.Verbose.InfoS.implOk 17668636608393057345
-axiom klog.Verbose.Infof.implOk 11012820727328690850
-axiom klog.Warningf.implOk 6071543211261055994
+axiom grpc.ClientConn.Invoke.wp_proof 15581144367044957870
+axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
+axiom klog.Errorf.implOk 10174484596664770838
+axiom klog.Verbose.InfoS.implOk 2907199186806428032
+axiom klog.Verbose.Infof.implOk 11980770231948295427
+axiom klog.Warningf.implOk 9858358432592503483
 axiom metrics.NewEtcdMetricsTracker.implOk 13829064310854150926
 axiom metrics.OperationLatencyTracker.Record.implOk 2846014092780483992
 axiom metrics.RecordEtcdBookmark.implOk 15647897632401230250
@@ -27,29 +27,24 @@ axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
 axiom pbAuthenticateRequestT_reg 3638564177779427954
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 17645828155526647308
-axiom pbCompactionResponseT_reg 13889822365845910111
+axiom pbCompactionResponseT_reg 10539889424649278677
 axiom pbDeleteRangeRequestT_reg 3385837090526552138
-axiom pbDeleteRangeResponseT_reg 8619083954558821747
+axiom pbDeleteRangeResponseT_reg 16559877429602189109
 axiom pbPutRequestT_reg 3712289332428228597
-axiom pbPutResponseT_reg 4252572750464588996
-axiom pbRangeRequestT_reg 12617113888110351836
-axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 8943763111725621160
-axiom pbTxnResponseT_reg 1762389727721305260
-axiom proto.EqualStatus.implOk 8659041911876047228
+axiom pbPutResponseT_reg 5264055414405486900
+axiom pbRangeRequestT_reg 510104307286044570
+axiom pbRangeResponseT_reg 10098669835461710559
+axiom pbTxnRequestT_reg 9204391492580519837
+axiom pbTxnResponseT_reg 7323078456117874747
+axiom proto.EqualStatus.implOk 10522554373769022884
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.New.wp_proof 16798034495821441373
-axiom reflect.Value.Addr.implOk 11548875048153773270
-axiom reflect.Value.Cap.wp_proof 5564839737729556770
-axiom reflect.Value.Len.wp_proof 9483847155209797376
-axiom reflect.Value.Set.wp_proof 17104731038723303021
+axiom reflect.Value.Set.wp_proof 13595249610942138724
 axiom reflect.rtype.String.implOk 8719541242982391520
-axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
-axiom tracing.Span.AddEvent.implOk 11530122510432381834
-axiom tracing.Span.End.implOk 2165501765544262579
-axiom tracing.Start.implOk 4985454044508198116
-axiom wait.Jitter.implOk 12862567208245482866
+axiom tracing.Span.AddEvent.implOk 5335967823829226015
+axiom tracing.Span.End.implOk 8298176701941336550
+axiom tracing.Start.implOk 793141865428508789
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
@@ -134,7 +129,6 @@ opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
-opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl
 opaque Perennial.k8s_io.apiserver.pkg.features.init.«0».impl
 opaque Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.NewEtcdMetricsTracker.impl

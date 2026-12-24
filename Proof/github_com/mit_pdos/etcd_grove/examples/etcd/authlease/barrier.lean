@@ -57,7 +57,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Assumptions]
 
 set_option maxHeartbeats 800000 in
-theorem barrier.wp_proof [HasExt reflectExt]
+theorem barrier.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_newUserClient : newUserClient.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_WithTimeout : context.WithTimeoutBackground.spec (GF := GF) (hG := hG)) :
@@ -118,7 +118,7 @@ theorem barrier.wp_proof [HasExt reflectExt]
   iunfold akKVOn at HKV
   icases HKV with ⟨-, #Hrange, -, -⟩
   iapply wp_fupd
-  wp_apply (client_Get_on rcl rapi rconn addr s E ρ.rd cid mid
+  wp_apply (client_Get_on rapi rconn addr s E ρ.rd cid mid
       (W64 (uint.Z ρ.raft.ai0 + Lc.length)) 0 ectx eom ecd go!"z/barrier" slice.nil []
       iprop(True) Q []
       (opSizeOk_opGetModel (K := 16) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide)

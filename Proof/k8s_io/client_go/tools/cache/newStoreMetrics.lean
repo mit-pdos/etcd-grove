@@ -37,9 +37,6 @@ theorem newStoreMetrics.wp_proof
   | nil => exact absurd rfl hp
   | ok pi =>
   wp_auto
-  wp_method_call
-  wp_call
-  (try wp_auto)
   iStructNamed «$r0»
   ipersist storeResourceVersion
   wp_apply wp_Reserved

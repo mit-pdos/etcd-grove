@@ -6,7 +6,7 @@ statement's docstring in `Boundary.lean`); the specs not listed (`HeaderGet_spec
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
 here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`, and (#94 pinB r1, 2026-12-16) `ReadFull_resp_ok` over it
 and `respRead_ok`; `Header.Set` and `Get`'s
-(`Header.Set.wp_proof`, `Header.Set.wp_proofPtr`, `Header.Get.wp_proofPtr`, `Header.Get.wp_proofOwnPtr`) are theorems of
+(`Header.Set.wp_proof`, `Header.Get.wp_proof`, `Header.Get.wp_proofOwn`) are theorems of
 `Proof/net/http/Proved.lean`, over net/http's and net/textproto's code.
 
 Soundness of the specs stated for any `HttpNet` (`Error_ok`, ...): their resources
@@ -482,7 +482,7 @@ def respReadAny_of_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
 
 def ReadAll_any_specP (Q : HttpPreds GF) : Prop :=
   ∀ (rd : GoInterface),
-    ⊢ {{ respReadAnyP Q rd }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReadAnyP Q rd }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErrP Q err }}

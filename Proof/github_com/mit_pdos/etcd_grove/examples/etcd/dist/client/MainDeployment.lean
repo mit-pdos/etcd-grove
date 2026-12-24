@@ -79,9 +79,6 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 
     simp only [h0, hjl, and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Workloads' (sint.Z j) (d.workloads.map Workload.val) DFrac.discard w.val h0) $$ [] as -
     · iframe #; ipureintro; rw [List.getElem?_map, hw]; rfl
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply (hEp v d) as %eps Heps
     · iframe #
     iapply fupd_wp
@@ -91,9 +88,7 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 
     simp only [h0, hjn', and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Nodes' (sint.Z j) ss DFrac.discard s h0) $$ [] as -
     · iframe #; ipureintro; exact hs
-    wp_method_call
-    wp_call
-    wp_auto
+    try wp_auto
     wp_apply (hHep v d) as %heps Hheps
     · iframe #
     iapply fupd_wp
@@ -169,9 +164,6 @@ theorem MainDeployment.wp_proof
     simp only [h0, hjl, and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Workloads' (sint.Z j) (d.workloads.map Workload.val) DFrac.discard w.val h0) $$ [] as -
     · iframe #; ipureintro; rw [List.getElem?_map, hw]; rfl
-    wp_method_call
-    wp_call
-    wp_auto
     wp_apply (hEp v d) as %eps Heps
     · iframe #
     iapply fupd_wp
@@ -182,9 +174,7 @@ theorem MainDeployment.wp_proof
     simp only [h0, hjn', and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Nodes' (sint.Z j) ss DFrac.discard s h0) $$ [] as -
     · iframe #; ipureintro; exact hs
-    wp_method_call
-    wp_call
-    wp_auto
+    try wp_auto
     wp_apply (hHep v d) as %heps Hheps
     · iframe #
     iapply fupd_wp

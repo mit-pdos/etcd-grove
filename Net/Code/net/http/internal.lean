@@ -169,7 +169,7 @@ noncomputable def chunkedWriter.Write.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType FlushAfterChunkWriter.ty) go!"Flush"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FlushAfterChunkWriter.ty)))) (Var "bw"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty) go!"Flush"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.bufio.Writer.ty)))) (App (Val (GoInstruction (StructFieldRef FlushAfterChunkWriter.ty go!"Writer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType FlushAfterChunkWriter.ty)))) (Var "bw"))))) (Val #()))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))
   (App (Val doExecute)

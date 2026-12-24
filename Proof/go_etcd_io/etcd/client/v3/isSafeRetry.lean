@@ -97,8 +97,6 @@ theorem isSafeRetry.wp_proof
     wp_if_destruct
     · wp_apply wp_Mut err m $$ [$Hse $Hm] as %b %Hb
       iapply HΦ; iframe Htok; ipureintro; intro h; left; exact Hb h
-    wp_method_call
-    wp_auto
     wp_apply wp_String ov.retryPolicy' as %str -
     wp_apply wp_zapString as %f -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f]
@@ -118,8 +116,6 @@ theorem isSafeRetry.wp_proof
     wp_if_destruct
     · wp_apply wp_Mut err m $$ [$Hse $Hm] as %b %Hb
       iapply HΦ; iframe Htok; ipureintro; intro h; left; exact Hb h
-    wp_method_call
-    wp_auto
     wp_apply wp_String ov.retryPolicy' as %str -
     wp_apply wp_zapString as %f -
     wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f]

@@ -11,7 +11,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.bucket__IsSafeRange
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Proof.strconv.FormatUint
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jenc_S_string
@@ -45,7 +44,7 @@ theorem wp_saveMemberStore (γ : BNames) (b mb m : Loc) (D : Data) (mm : apply.M
        rbOwn γ (apply.bkPut D go!"members" (apply.memberKey mm.id) (apply.memberEnc mm)) ∗
        membership.memberAt m 1 mm }} := by
   have hKey := schema.BackendMemberKey.wp_proof (GF := GF)
-    (types.ID.String_ptr.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof))
+    (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
   have hMarshal := encoding.json.MarshalMemberPtr.wp_proof (GF := GF)
     _root_.Perennial.encoding.json.Marshal.wp
     (membership.Member.JSONModelMarshalPtr.wp_proof
@@ -123,7 +122,7 @@ theorem wp_saveMemberStore (γ : BNames) (b mb m : Loc) (D : Data) (mm : apply.M
     (fun h => absurd h (by decide)) (fun h => absurd h hfk)
     (fun h => False.elim (Bool.false_ne_true h)) (fun h => False.elim (Bool.false_ne_true h))
     false false (_hkc := by decide)) $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hvs' $Hhkp $Hm $Hfkp]
-    as ⟨Hl, -, Hm, -⟩
+    as ⟨-, Hl, -, Hm, -⟩
   let s1 := st.put mvcc.membersBI (types.idStr mm.id) (apply.memberEnc mm) false
   have hsame : ∀ n, n ≠ mvcc.membersBI.name → s1.S.lookup n = st.S.lookup n := by
     intro n hn

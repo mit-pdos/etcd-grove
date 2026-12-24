@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndexRaftTerm
 public import Spec.encoding.binary.bigEndian__Uint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -31,6 +32,10 @@ theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
     schema.UnsafeReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) := by
   intro r ViewR Tok
   wp_start as ⟨#Hrd, HT⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
@@ -109,7 +114,8 @@ theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
     icases (ownSlice_slice (W64 0) (W64 8) s dq _
       ⟨by decide, by decide, by rw [h8z, hlenZ]; omega⟩).1 $$ Hs with ⟨-, H1, H2⟩
     rw [show sint.nat (W64 0) = 0 by decide, show sint.nat (W64 8) = 8 by decide, hsub8]
-    wp_apply (wp_beUint64 hU (slice.slice s w8 (W64 0) (W64 8)) i dq) $$ [$H1] as H1
+    (try wp_auto)
+    wp_apply (wp_beUint64 hU _ (slice.slice s w8 (W64 0) (W64 8)) i dq) $$ [$H1] as H1
     (try wp_auto)
     ihave Hs := ownSlice_combine (W64 8) s dq (u64Be i) ((u64Be i ++ u64Be t).drop 8)
       (W64 0) s.len ⟨by rw [hl8]; decide, by decide, by decide, by rw [h8z, hlenZ]; omega⟩
@@ -127,7 +133,8 @@ theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
     icases (ownSlice_slice (W64 8) s.len s dq _
       ⟨by decide, by rw [h8z, hlenZ]; omega, Int.le_refl _⟩).1 $$ Hs with ⟨H0, H1, -⟩
     rw [show sint.nat (W64 8) = 8 by decide, ← Hsl.1, hsub816, htake8]
-    wp_apply (wp_beUint64 hU (slice.slice s w8 (W64 8) s.len) t dq) $$ [$H1] as H1
+    (try wp_auto)
+    wp_apply (wp_beUint64 hU _ (slice.slice s w8 (W64 8) s.len) t dq) $$ [$H1] as H1
     (try wp_auto)
     ihave Hs := ownSlice_combine (W64 8) s dq (u64Be i) (u64Be t) (W64 0) s.len
       ⟨by rw [hl8]; decide, by decide, by decide, by rw [h8z, hlenZ]; omega⟩ $$ H0 H1

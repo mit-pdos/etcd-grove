@@ -83,7 +83,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 /-- The restore writer never asks for a cut. The only returning path
 through the select is the done signal. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.run.wp_proofOffline
+theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.run.wp_proofOffline [HasExt reflectExt]
     (fp : Loc) (γ : PipeNames) (R : Roots) (dir : GoString) (dq : DFrac) (j : Ino)
     (h : NamesH) (qc : Qp) (hcur : h.cur !! pipeTmp 0 = none) (hfs : FsNoErr)
     (hpf : PathFits (child dir (pipeTmp 0))) (hlen : dir.length < 2 ^ 60) :
@@ -140,8 +140,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.run.wp_proofOffline
     icases Hfile with ⟨%f, %fd, %i, %m, %h', %lo, %lk, #Hlf, Hf, Hoff, Hfd, Hlks, -, -, Hn, %hpf'⟩
     iunfold fileutil.lockedFile at Hlf
     iStructNamed Hlf
-    wp_method_call
-    wp_call
     try wp_auto
     wp_apply walfs.os.File.wp_Name f fd _ _ $$ [$Hf] as Hf
     try wp_auto
@@ -150,8 +148,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.run.wp_proofOffline
     wp_apply remove_first R dir dq j i h' qc hpf'.2.2.1 hfs hpf
       $$ [$Hpko $Hos $Hsi $Hp $Hperm $Hn] as Hleft
     try wp_auto
-    wp_method_call
-    wp_call
     try wp_auto
     ihave Hlt := fdLocks_toks fd _ $$ Hlks
     wp_apply walfs.os.File.wp_Close f fd _ _ $$ [$Hos $Hf $Hfd $Hlt] as %ce -
@@ -167,7 +163,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.filePipeline.run.wp_proofOffline
 
 /-- Start the worker with the one unused name. All other names remain
 with the caller. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.newFilePipeline.wp_proofOffline
+theorem go_etcd_io.etcd.server.v3.storage.wal.newFilePipeline.wp_proofOffline [HasExt reflectExt]
     (lg : Loc) (dir : GoString) (R : Roots) (dq : DFrac) (j : Ino) (h : NamesH) (qc : Qp)
     (hcur : h.cur !! pipeTmp 0 = none) (hfs : FsNoErr)
     (hpf : PathFits (child dir (pipeTmp 0))) (hlen : dir.length < 2 ^ 60) :

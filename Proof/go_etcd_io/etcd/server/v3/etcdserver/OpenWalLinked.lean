@@ -48,7 +48,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `wal.Open` at the server's marshaller. -/
-theorem srvWalOpen_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem srvWalOpen_linked [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr := by
   intros

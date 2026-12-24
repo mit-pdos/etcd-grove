@@ -108,7 +108,7 @@ theorem lease.Lease.persistTo.wp_proofClose (secured : Bool)
         (mvcc.KBReal.P_hw_of_ne d (by decide)) false false (_hkc := by decide))
       $$ %Φ' [$Hbpkg $HB $Ht $Hl $Hbk $Hk $Hv $Hhkp $Hrb $Hfkp] [-]
     inext
-    iintro ⟨Hl, -, Hrb, -⟩
+    iintro ⟨-, Hl, -, Hrb, -⟩
     iapply HΦ'
     iframe Hl Hrb
   inext

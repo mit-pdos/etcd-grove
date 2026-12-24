@@ -119,8 +119,6 @@ theorem echo.wp_proof (wp_ReadAll : io.ReadAll.spec (GF := GF) (hG := hG))
     wp_apply (wp_Set h2 _ go!"X-Path" go!"/echo" (by decide)) $$ [$Hh2] as Hh2
     ihave HI := Hb2 $$ Hh2
     try wp_auto
-    wp_method_call
-    try wp_auto
     wp_apply (wp_GetRO hm0 (DReq.echo m v b).hreq.hdr go!"X-Driver" (by decide)) $$ [$Hro]
     rw [echoReq_xdriver]
     wp_apply (wp_resp_Header wi (DReq.echo m v b).hreq τ drvP I _ [] true) $$ [HI] as %h3 ⟨Hh3, Hb3⟩

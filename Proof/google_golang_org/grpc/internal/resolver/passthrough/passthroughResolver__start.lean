@@ -37,9 +37,6 @@ theorem grpc.internal.resolver.passthrough.passthroughResolver.start.wp_proof
   icases typedPointsto_not_null_dup _ _ _ $$ Hr with ⟨Hr, %Hnn⟩
   iStructNamedPrefix Hr "f"
   wp_auto
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType google_golang_org.grpc.resolver.Target.ty)
-    (m := go!"Endpoint")]
-  wp_auto
   wp_apply wp_Endpoint
   wp_apply wp_slice_literal (V := google_golang_org.grpc.resolver.Address)
     [({ (zeroValDef : google_golang_org.grpc.resolver.Address) with Addr' := targetEndpoint pr.target' })]

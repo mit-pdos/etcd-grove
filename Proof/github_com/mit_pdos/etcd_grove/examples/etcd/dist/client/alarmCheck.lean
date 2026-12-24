@@ -58,8 +58,6 @@ theorem alarmCheck.wp_proof
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
   (try wp_auto)
-  wp_method_call
-  (try wp_auto)
   wp_apply (wp_AlarmList mp ep ctx cd) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)

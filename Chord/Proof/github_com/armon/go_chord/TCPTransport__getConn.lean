@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 The proof of `TCPTransport.getConn.spec`: under `poolLock`, an error once shut down, else the
-host's last pooled connection popped; a popped one probed (`Read(nil)`, `Conn.Read.specLc`: no
+host's last pooled connection popped; a popped one probed (`Read(nil)`, `conn.Read.specLc`: no
 byte read, its later credits strip the receive token's later) and returned if the probe succeeds,
 closed if not; otherwise a new connection dialed (`DialTimeout`, `dial_chord`: its tokens at the
 start, no request and no reply).
@@ -16,8 +16,8 @@ public import Perennial.Spec.fmt.Errorf
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Perennial.Spec.sync.atomic.LoadInt32
-public import Net.Spec.net.Conn__Close
-public import Net.Spec.net.Conn__Read
+public import Net.Spec.net.EmbeddedConn__Close
+public import Net.Spec.net.EmbeddedConn__Read
 public import Net.Spec.net.DialTimeout
 import all Chord.Proof.github_com.armon.go_chord.Api
 
@@ -46,8 +46,8 @@ theorem TCPTransport.getConn.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
-    (wp_ReadLc : net.Conn.Read.specLc (GF := GF) (hG := hG))
-    (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
+    (wp_ReadLc : net.conn.Read.specLc (GF := GF) (hG := hG))
+    (wp_Close : net.conn.Close.spec (GF := GF) (hG := hG))
     (wp_DialTimeout : net.DialTimeout.spec (GF := GF) (hG := hG))
     (wp_setupConn : TCPTransport.setupConn.spec (GF := GF) (hG := hG)) :
     TCPTransport.getConn.spec (GF := GF) (hG := hG) := by

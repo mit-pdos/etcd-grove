@@ -81,6 +81,7 @@ theorem checkCompactRev.wp_proof
   icases Hwc' with ⟨-, -, #Hwf, -⟩
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl eps (tableWEnv Γ eps tg V0) Γ $$ [Hnc Hnp Hms]
   · iframe #
+  ihave #HcliKV := kvClientAt_kv cl api eps (tableWEnv Γ eps tg V0) Γ $$ Hkc
   (try wp_auto)
   -- `cctx, ccancel := context.WithTimeout(context.Background(), readTimeout)`
   wp_apply wp_Background

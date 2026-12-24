@@ -21,7 +21,7 @@ public import Spec.go_opentelemetry_io.otel.trace.SpanFromContext
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__parseProposeCtxErr
 public import Spec.context.ErrDone
 public import Spec.strconv.FormatBool
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLemmas
@@ -220,8 +220,10 @@ local macro "piro_tail" : tactic => `(tactic| (
     obtain ⟨Hdec, Hbsne, Hkeys⟩ := Hbsdec
     generalize HwireR : apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩ = rq' at Hdec Hkeys
     have Hwire : rq' = apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩ := HwireR.symm
-    have Hk : apply.irrPutsLe etcdKeyMax rq' := by
-      refine Hkeys.mono ?_
+    have Hk : reqDataOk bs rq' := by
+      refine ⟨?_, Hkeys.mono ?_⟩
+      · unfold v3rpc.etcdMaxRequestBytesOk v3rpc.etcdMaxRecvMsgSize v3rpc.grpcOverheadBytes at Hmrbv
+        word
       unfold v3rpc.etcdMaxRequestBytesOk v3rpc.etcdMaxRecvMsgSize v3rpc.grpcOverheadBytes at Hmrbv
       unfold etcdKeyMax
       word
@@ -283,12 +285,9 @@ local macro "piro_tail" : tactic => `(tactic| (
       ⟨id, hv.Username', hv.AuthRevision'⟩ Qh
       (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq HauOn
       $$ Hclog Hkci HrLog Hclaim Hireg Hgb Hok with ⟨Hau, #Hqi⟩
-    rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Propose")]
     -- (2026-10-27) a later credit for the node API's `Propose` (its registry's invariant)
     wp_auto_lc 1
     irename Hlc1 => HlcP
-    rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"Propose")]
-    wp_pures
     (try wp_auto)
     rw [Hni]
     (try wp_auto)

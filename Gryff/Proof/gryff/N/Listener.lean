@@ -57,7 +57,7 @@ theorem dec_ft : decide ((#false : val) = #true) = false :=
 
 theorem dec_tt : decide ((#true : val) = #true) = true := decide_eq_true rfl
 
-theorem genericsmr.Replica.replicaListener.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
+theorem genericsmr.Replica.replicaListener.wp_proof [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR)
     (r gR rd : Loc) (ms : List Msg) (hq : q ≠ k) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ netN.peerReaderB γ q k rd ms ∗

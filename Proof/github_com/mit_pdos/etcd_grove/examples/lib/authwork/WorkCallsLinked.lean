@@ -35,14 +35,14 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **`cli.Put(ctx, k, v)` of `who`'s**: a reply with no error was granted to `who` (`hop`: a
 granted put keeps the history). -/
-theorem work_put [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64)
+theorem work_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64)
     (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (k v : GoString) (hγa : E.authMode = .on γa)
     (hop : akOpGranted who (.put (putKeyOp k v)) → opHistOk (.put (putKeyOp k v)))
     (hsz : opSizeOk (opPutModel k v [])) :
     {{ levelTok 0 ∗ akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Put")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #v)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err = GoInterface.nil → akOpGranted who (.put (putKeyOp k v))⌝) }} := by
@@ -54,7 +54,7 @@ theorem work_put [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
   · iframe #
   iunfold akKVOn at Hkv
   icases Hkv with ⟨#Hput, -, -, -⟩
-  wp_apply (client_Put_onG cl api conn _ s E ρ cid mid ci (akOut who) cd k v slice.nil _ [] hsz) $$ [$Hlt]
+  wp_apply (client_Put_onG api conn _ s E ρ cid mid ci (akOut who) cd k v slice.nil _ [] hsz) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe #
   iapply HΦ
@@ -64,11 +64,11 @@ theorem work_put [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
     ipureintro; intro _; exact Hq
   · ipureintro; intro h; exact absurd h Herr
 
-theorem work_put_law_holds [HasExt reflectExt] : work_put.law (GF := GF) (hG := hG) :=
+theorem work_put_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : work_put.law (GF := GF) (hG := hG) :=
   work_put
 
 /-- **`cli.Delete(ctx, k)` of `who`'s**: a reply with no error was granted to `who`. -/
-theorem work_delete [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem work_delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (k : GoString)
     (hγa : E.authMode = .on γa)
@@ -77,7 +77,7 @@ theorem work_delete [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s
     (hsz : opSizeOk (opDeleteModel k [])) :
     {{ levelTok 0 ∗ akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Delete")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #slice.nil))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err = GoInterface.nil → akOpGranted who (.deleteRange (txn.deleteOpOf k [] false))⌝) }} := by
@@ -89,7 +89,7 @@ theorem work_delete [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s
   · iframe #
   iunfold akKVOn at Hkv
   icases Hkv with ⟨-, -, #Hdel, -⟩
-  wp_apply (client_Delete_on cl api conn _ s E ρ cid mid ci (akOut who) cd k slice.nil _ [] hsz) $$ [$Hlt]
+  wp_apply (client_Delete_on api conn _ s E ρ cid mid ci (akOut who) cd k slice.nil _ [] hsz) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe #
   iapply HΦ
@@ -99,13 +99,13 @@ theorem work_delete [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s
     ipureintro; intro _; exact Hq
   · ipureintro; intro h; exact absurd h Herr.1
 
-theorem work_delete_law_holds [HasExt reflectExt] : work_delete.law (GF := GF) (hG := hG) :=
+theorem work_delete_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : work_delete.law (GF := GF) (hG := hG) :=
   work_delete
 
 /-- **`cli.Get(ctx, key, opts...)` of `who`'s** (no sort, no panic): a reply with no error was
 granted at `setupSt` to a user of `who`'s, for the request's range (`akRead_granted`), and its
 keys are in that range (`srvRangeOk_keys`). -/
-theorem work_get [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem work_get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (hγa : E.authMode = .on γa)
@@ -114,7 +114,7 @@ theorem work_get [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
     {{ levelTok 0 ∗ akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ metadata.outMD ci (akOut who) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗
         optsAt sl gs }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         ⌜err ≠ GoInterface.nil⌝ ∨
@@ -144,7 +144,7 @@ theorem work_get [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
     iexact H0
   ihave Hres := optsAt_res sl gs iprop(True) $$ Hopts
   iapply wp_fupd
-  wp_apply (client_Get_on cl api conn _ s E ρ.rd cid mid (W64 0) n ci (akOut who) cd key sl gs iprop(True)
+  wp_apply (client_Get_on api conn _ s E ρ.rd cid mid (W64 0) n ci (akOut who) cd key sl gs iprop(True)
       (fun _ => iprop(True)) [] hsz) $$ [$Hlt Hres] as %resp %err ⟨Hlt, Hout⟩
   · iframe #
     isplitl []
@@ -179,12 +179,12 @@ theorem work_get [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : 
     ileft
     ipureintro; exact Herr.1
 
-theorem work_get_law_holds [HasExt reflectExt] : work_get.law (GF := GF) (hG := hG) :=
+theorem work_get_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : work_get.law (GF := GF) (hG := hG) :=
   work_get
 
 /-- **`t.Commit()` of `who`'s writing transaction** (plain, no range end `[0]`): a reply with no error was granted to `who` (`hop`: a granted
 transaction keeps the history). -/
-theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem work_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (hγa : E.authMode = .on γa)
@@ -252,7 +252,7 @@ theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString)
     · ipureintro; intro h; exact absurd h Herr.1
     ileft; ipureintro; exact Herr.1
 
-theorem work_commit_law_holds [HasExt reflectExt] : work_commit.law (GF := GF) (hG := hG) :=
+theorem work_commit_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : work_commit.law (GF := GF) (hG := hG) :=
   work_commit
 
 /-- **T4, a nested transaction putting outside `[a, b)`, is refused**: `t.Then(OpTxn(nil,
@@ -260,7 +260,7 @@ theorem work_commit_law_holds [HasExt reflectExt] : work_commit.law (GF := GF) (
 principal may write `c/...`: `t4M_not_granted`; etcd checks a nested transaction's operations,
 `checkTxnReqsPermission`). `hwho`: `who` is a principal of the program, so the request fits a gRPC
 message (`t4M_size`; `Commit`'s size premise, 2026-10-30, postdates this statement). -/
-theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+theorem then_commit_nested_refused [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat)
     (who : GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (sl tsl : GoSlice)
     (op : go_etcd_io.etcd.client.v3.Op) (hwho : who ∈ principals) (hγa : E.authMode = .on γa) :
@@ -349,7 +349,7 @@ theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (a
   · iapply HΦ' $$ Hlt
     ipureintro; exact Herr.1
 
-theorem then_commit_nested_refused_law_holds [HasExt reflectExt] : then_commit_nested_refused.law (GF := GF) (hG := hG) :=
+theorem then_commit_nested_refused_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : then_commit_nested_refused.law (GF := GF) (hG := hG) :=
   then_commit_nested_refused
 
 end calls

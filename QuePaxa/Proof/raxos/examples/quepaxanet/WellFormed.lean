@@ -157,9 +157,6 @@ theorem WellFormed.wp_proof (wp_Addrs : Deployment.Addrs.spec (GF := GF) (hG := 
     exact (slots_iff D.ns D.nc hn1).1 h2
   have hns : minServers ≤ D.ns ∧ D.ns ≤ maxServers ∧ 1 ≤ D.nc := by
     simp only [Deployment.ns, Deployment.nc, minServers, maxServers]; word
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_Addrs v D) as %asl ⟨Has, Hcap⟩
   · iframe #
   imod ownSlice_persist _ _ _ $$ Has with #Hsl

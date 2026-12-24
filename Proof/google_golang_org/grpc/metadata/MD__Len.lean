@@ -23,12 +23,10 @@ variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.metadata.Assumptions]
 
 theorem metadata.MD.Len.wp_proof : metadata.MD.Len.spec (GF := GF) (hG := hG) := by
-  intro l dl md m dq
-  wp_start as ⟨Hl, Hm⟩
+  intro md m dq
+  wp_start as Hm
   haveI : go.NotInterface (go.GoType.MapType go.string (go.GoType.SliceType go.string)) :=
     ⟨trivial⟩
-  wp_auto
-  wp_method_call; wp_call
   wp_auto
   icases Hm with (⟨%Hnil, %Hm0⟩ | Hm)
   · subst Hnil Hm0

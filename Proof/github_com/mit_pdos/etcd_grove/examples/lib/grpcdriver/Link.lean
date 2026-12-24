@@ -131,73 +131,73 @@ theorem wp_errOk [HasExt reflectExt] : errOk.spec (GF := GF) (hG := hG) := errOk
 
 theorem wp_checkErr [HasExt reflectExt] : checkErr.spec (GF := GF) (hG := hG) := checkErr.wp_proof wp_errOk
 
-theorem wp_unary : svc.driverClient.unary.spec (GF := GF) (hG := hG) :=
+theorem wp_unary [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.unary.spec (GF := GF) (hG := hG) :=
   svc.driverClient.unary.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.Invoke.wp_proof
 
-theorem wp_unary_done : svc.driverClient.unary.spec_done (GF := GF) (hG := hG) :=
+theorem wp_unary_done [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.unary.spec_done (GF := GF) (hG := hG) :=
   svc.driverClient.unary.wp_proof_done grpc.StaticMethod.wp_proof grpc.ClientConn.Invoke.wp_proof
 
-theorem wp_EchoStub : svc.driverClient.Echo.spec (GF := GF) (hG := hG) :=
+theorem wp_EchoStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.Echo.spec (GF := GF) (hG := hG) :=
   svc.driverClient.Echo.wp_proof wp_unary
 
-theorem wp_EchoStub_done : svc.driverClient.Echo.spec_done (GF := GF) (hG := hG) :=
+theorem wp_EchoStub_done [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.Echo.spec_done (GF := GF) (hG := hG) :=
   svc.driverClient.Echo.wp_proof_done wp_unary_done
 
-theorem wp_FailStub : svc.driverClient.Fail.spec (GF := GF) (hG := hG) :=
+theorem wp_FailStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.Fail.spec (GF := GF) (hG := hG) :=
   svc.driverClient.Fail.wp_proof wp_unary
 
-theorem wp_MetaStub : svc.driverClient.Meta.spec (GF := GF) (hG := hG) :=
+theorem wp_MetaStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.Meta.spec (GF := GF) (hG := hG) :=
   svc.driverClient.Meta.wp_proof wp_unary
 
-theorem wp_ServerStreamStub : svc.driverClient.ServerStream.spec (GF := GF) (hG := hG) :=
+theorem wp_ServerStreamStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.ServerStream.spec (GF := GF) (hG := hG) :=
   svc.driverClient.ServerStream.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.NewStream.wp_proof
     grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
     grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof
 
-theorem wp_ClientStreamStub : svc.driverClient.ClientStream.spec (GF := GF) (hG := hG) :=
+theorem wp_ClientStreamStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.ClientStream.spec (GF := GF) (hG := hG) :=
   svc.driverClient.ClientStream.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.NewStream.wp_proof
     grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
     grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof
 
-theorem wp_BidiStub : svc.driverClient.Bidi.spec (GF := GF) (hG := hG) :=
+theorem wp_BidiStub [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : svc.driverClient.Bidi.spec (GF := GF) (hG := hG) :=
   svc.driverClient.Bidi.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.NewStream.wp_proof
     grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
     grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof
 
-theorem wp_echo [HasExt reflectExt] : echo.spec (GF := GF) (hG := hG) :=
+theorem wp_echo [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : echo.spec (GF := GF) (hG := hG) :=
   echo.wp_proof wp_freshValue wp_checkErr wp_EchoStub wp_String _root_.Perennial.context.wp_Background
 
-theorem wp_fail [HasExt reflectExt] : fail.spec (GF := GF) (hG := hG) :=
+theorem wp_fail [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : fail.spec (GF := GF) (hG := hG) :=
   fail.wp_proof wp_freshValue wp_below wp_checkErr wp_FailStub wp_String
     _root_.Perennial.context.wp_Background
 
-theorem wp_meta [HasExt reflectExt] : «meta».spec (GF := GF) (hG := hG) :=
+theorem wp_meta [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : «meta».spec (GF := GF) (hG := hG) :=
   «meta».wp_proof wp_below wp_randomWord wp_checkErr wp_MetaStub wp_String
     _root_.Perennial.context.wp_Background context.WithCancelBackground.wp_proof_canceled
     (metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof
       _root_.Perennial.context.wp_WithValue _root_.Perennial.sync.atomic.Value.wp_Load)
     _root_.Perennial.strings.wp_Join
 
-theorem wp_canceled [HasExt reflectExt] : canceled.spec (GF := GF) (hG := hG) :=
+theorem wp_canceled [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : canceled.spec (GF := GF) (hG := hG) :=
   canceled.wp_proof wp_freshValue wp_EchoStub_done wp_String _root_.Perennial.context.wp_Background
     context.WithCancelBackground.wp_proof_canceled (status.Code.wp_proofNE status.FromError.wp_proofNE)
 
-theorem wp_serverStream [HasExt reflectExt] : serverStream.spec (GF := GF) (hG := hG) :=
+theorem wp_serverStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : serverStream.spec (GF := GF) (hG := hG) :=
   serverStream.wp_proof wp_randomWord wp_checkErr wp_ServerStreamStub wp_String
     _root_.Perennial.context.wp_Background _root_.Perennial.strings.wp_HasPrefix
 
-theorem wp_clientStream [HasExt reflectExt] : clientStream.spec (GF := GF) (hG := hG) :=
+theorem wp_clientStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : clientStream.spec (GF := GF) (hG := hG) :=
   clientStream.wp_proof wp_randomWord wp_checkErr wp_ClientStreamStub wp_String
     _root_.Perennial.context.wp_Background
 
-theorem wp_bidi [HasExt reflectExt] : bidi.spec (GF := GF) (hG := hG) :=
+theorem wp_bidi [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : bidi.spec (GF := GF) (hG := hG) :=
   bidi.wp_proof wp_randomWord wp_checkErr wp_BidiStub wp_String
     _root_.Perennial.context.wp_Background _root_.Perennial.strings.wp_HasPrefix
 
-theorem wp_work [HasExt reflectExt] : work.spec (GF := GF) (hG := hG) :=
+theorem wp_work [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : work.spec (GF := GF) (hG := hG) :=
   work.wp_proof wp_below wp_echo wp_fail wp_meta wp_canceled wp_serverStream wp_clientStream wp_bidi
 
-theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof github_com.goose_lang.primitive.wp_RandomUint64 wp_below wp_work wp_freshValue
     wp_EchoStub_done svc.NewDriverClient.wp_proof wp_String _root_.Perennial.context.wp_Background
     insecure.NewCredentials.wp_proof grpc.WithTransportCredentials.wp_proof grpc.wp_NewClient
@@ -206,7 +206,7 @@ theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
 theorem wp_sEcho : server.Echo.spec (GF := GF) (hG := hG) :=
   server.Echo.wp_proof _root_.Perennial.strconv.wp_FormatUint wp_String
 
-theorem wp_sFail : server.Fail.spec (GF := GF) (hG := hG) :=
+theorem wp_sFail [HasExt reflectExt] : server.Fail.spec (GF := GF) (hG := hG) :=
   server.Fail.wp_proof _root_.Perennial.strings.wp_HasPrefix status.Error.wp_linked
 
 theorem wp_sMeta : server.Meta.spec (GF := GF) (hG := hG) :=
@@ -223,7 +223,7 @@ theorem wp_sClientStream : server.ClientStream.spec (GF := GF) (hG := hG) :=
 
 theorem wp_sBidi : server.Bidi.spec (GF := GF) (hG := hG) := server.Bidi.wp_proof
 
-theorem wp_Server : Server.spec (GF := GF) (hG := hG) :=
+theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof
     (grpc.NewServer.wp_proof istats.NewCombinedHandler.wp_proof grpcsync.NewEvent.wp_proof
       (grpc.chainUnaryServerInterceptors.wp_proof grpc.chainUnaryInterceptors.wp_proof)

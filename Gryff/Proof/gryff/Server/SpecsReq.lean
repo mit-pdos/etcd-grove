@@ -69,7 +69,7 @@ theorem Master.Serve.wp_req (γ : GryffNames GF) (m : Loc) :
   exact masterlib.Master.Serve.wp_proof' wp_Serve γ m
 
 include L RL wp_Call wp_DialHTTP wp_NewServer wp_SRegister wp_SHandleHTTP in
-theorem NewMaster.wp_req (γ : GryffNames GF) :
+theorem NewMaster.wp_req [HasExt reflectExt] (γ : GryffNames GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.masterlib ∗ □ sharedInvs γ ∗ netShare γ ∗
         masterStartRes γ ∗ net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗
         net.http.muxOwn (GF := GF) (hG := hG) (globalAddr net.http.defaultServeMux) [] ∗
@@ -131,7 +131,7 @@ theorem RegisterWithMaster.wp_req (γ : GryffNames GF) (k : Nat) (ws : List w64)
   ipureintro; exact hk
 
 include wp_HandleHTTP wp_Serve in
-theorem Serve.wp_req (γ : GryffNames GF) (k : Nat) (port : w64) (γs : GName) (hk : k < model.nR)
+theorem Serve.wp_req [HasExt reflectExt] (γ : GryffNames GF) (k : Nat) (port : w64) (γs : GName) (hk : k < model.nR)
     (hport : sint.Z port = gryff_dist.portNat (portAddr k) + 1000) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.serverlib ∗ netShare γ ∗
         net.rpc.codecSet gryffCodec ∗ net.rpc.srvEnv ∗

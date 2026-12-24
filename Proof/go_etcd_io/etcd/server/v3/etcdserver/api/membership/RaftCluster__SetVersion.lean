@@ -9,7 +9,7 @@ gauges (`ClusterVersionMetrics`, membership's package fact), `Notify` (a notifie
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetVersion
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.github_com.Masterminds.semver.v3.MustParse
@@ -44,7 +44,7 @@ set_option hygiene false in
 /-- One version gauge's update: `ClusterVersionMetrics.With(Labels{"cluster_version": version.Cluster(v.String())}).Set(_)`. -/
 local macro "metric_set" : tactic => `(tactic| (
   repeat' (first_callee
-    | "String" => (wp_apply hStr $$ [] as -; iframe #)
+    | "String" => (wp_apply hStr)
     | wp_auto)
   wp_apply hCl as %cs %Hcs
   (try wp_auto)
@@ -66,8 +66,6 @@ local macro "sv_finish" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply HonSet
   (try wp_auto)
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock $$ [HrcM Hlocked Hmem Hrf Hrm Hdg Hvp Ha]
   · iframe HrcM Hlocked
     inext
@@ -99,7 +97,7 @@ local macro "sv_finish" : tactic => `(tactic| (
 
 set_option maxHeartbeats 2000000 in
 theorem membership.RaftCluster.SetVersion.wp_proof
-    (wp_IDStr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (wp_IDStr : types.ID.String.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (hMP : semver.MustParse.spec (GF := GF) (hG := hG))
@@ -150,8 +148,6 @@ theorem membership.RaftCluster.SetVersion.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hmi with ⟨⟨%cvm, #Hcvmf, %Hcvml⟩, -⟩
   wp_apply wp_with_defer as %defer defer
-  wp_method_call
-  wp_call
   icases HrcM with ⟨%γHrcM, #HrcM⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HrcM] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
@@ -171,8 +167,8 @@ theorem membership.RaftCluster.SetVersion.wp_proof
   all_goals (try (exfalso; simp_all; done))
   all_goals
     repeat' (first_callee
-      | "String" => (wp_apply wp_IDStr $$ [] as %_ ⟨-, -⟩; iframe #)
-      | "String" => (wp_apply hStr $$ [] as -; iframe #)
+      | "String" => (wp_apply wp_IDStr as %_ -)
+      | "String" => (wp_apply hStr)
       | "version.Cluster" => (wp_apply hCl as %_ -)
       | "zap.String" => (wp_apply wp_String as %_ -)
       | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);

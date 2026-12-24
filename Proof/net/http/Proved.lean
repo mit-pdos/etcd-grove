@@ -37,7 +37,7 @@ theorem StatusText.wp_proof : StatusText_spec (GF := GF) := by
   all_goals (iapply HΦ; itrivial)
 
 /-! ### `Header.Set` and `Get` (prove-http3, 2026-11-21; until then the axioms `Header.Set.wp_proof`,
-`Header.Set.wp_proofPtr`, `Header.Get.wp_proofPtr` and `Header.Get.wp_proofOwnPtr`), over net/textproto's code -/
+`Header.Get.wp_proof` and `Header.Get.wp_proofOwn`), over net/textproto's code -/
 
 theorem hdrVals_hdrSet (hs : List (GoString × GoString)) (k v k' : GoString) :
     hdrVals (hdrSet hs k v) k' = if k' = canonKey k then [v] else hdrVals hs k' := by
@@ -164,21 +164,7 @@ theorem Header.Set.wp_proof : HeaderSet_spec (GF := GF) := by
   try wp_auto
   iapply HΦ $$ Hh
 
-/-- (Until 2026-11-21 an axiom.) -/
-theorem Header.Set.wp_proofPtr : HeaderSetPtr_spec (GF := GF) := by
-  intro p hm hs k v
-  wp_start as ⟨#Hp, Hh⟩
-  ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
-  · iPkgInit
-  try wp_auto
-  try rw [method_unfold (t := _root_.Perennial.net.http.Header.ty) (m := go!"Set")]
-  try wp_auto
-  wp_apply textproto.MIMEHeader.Set.wp_proof hm hs k v $$ [$Hh] as Hh
-  try wp_auto
-  iapply HΦ $$ Hh
-
-/-- (Statement, used by no proof: proved with the others, 2026-11-21.) -/
-theorem HeaderGet_ok : HeaderGet_spec (GF := GF) := by
+theorem Header.Get.wp_proof : HeaderGet_spec (GF := GF) := by
   intro hm hs k
   wp_start as #Hh
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
@@ -193,24 +179,9 @@ theorem HeaderGet_ok : HeaderGet_spec (GF := GF) := by
   iapply HΦ; itrivial
 
 /-- (Until 2026-11-21 an axiom.) -/
-theorem Header.Get.wp_proofPtr : HeaderGetPtr_spec (GF := GF) := by
-  intro p hm hs k
-  wp_start as ⟨#Hp, #Hh⟩
-  ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
-  · iPkgInit
-  unfold hdrAt hdrAtRaw
-  try wp_auto
-  try rw [method_unfold (t := _root_.Perennial.net.http.Header.ty) (m := go!"Get")]
-  try wp_auto
-  wp_apply textproto.MIMEHeader.Get.wp_proof hm DFrac.discard hs k $$ [] as -
-  · iexact Hh
-  try wp_auto
-  iapply HΦ; itrivial
-
-/-- (Until 2026-11-21 an axiom.) -/
-theorem Header.Get.wp_proofOwnPtr : HeaderGetOwnPtr_spec (GF := GF) := by
-  intro p hm hs k
-  wp_start as ⟨#Hp, Hh⟩
+theorem Header.Get.wp_proofOwn : HeaderGetOwn_spec (GF := GF) := by
+  intro hm hs k
+  wp_start as Hh
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.net.textproto $$ []
   · iPkgInit
   unfold hdrOwn

@@ -144,8 +144,10 @@ theorem schema.newMigrationStep.wp_proof
   (try wp_auto)
   cases isUpgrade
   all_goals (try wp_auto)
-  all_goals wp_apply hMaj $$ [$v] as v
-  all_goals wp_apply hMin $$ [$v] as v
+  all_goals wp_apply hMaj
+  all_goals (try wp_auto)
+  all_goals wp_apply hMin
+  all_goals (try wp_auto)
   all_goals wp_apply hNew as %nv ⟨%Hnv, %o, #Hnx⟩
   all_goals (try wp_auto)
   all_goals (iapply HΦ; itrivial)

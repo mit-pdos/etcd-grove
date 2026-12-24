@@ -26,14 +26,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `kv.Compact` for any spec registered for `Compact` (`kv.Compact.specG`): `OpCompact`, its
-request, the retry client's `Compact` at the spec, the error through `ContextError`. -/
-theorem kv.Compact.wp_proofGeneric
+/-- `kv.Compact` preserves the reply view chosen for the retry client's call. -/
+theorem kv.Compact.wp_proofGenericFor (fwd : Bool)
     (wp_OpCompact : OpCompact.spec (GF := GF) (hG := hG))
     (wp_toRequest : CompactOp.toRequest.spec (GF := GF) (hG := hG))
-    (wp_retry_Compact : retryKVClient.Compact.spec (GF := GF) (hG := hG))
+    (wp_retry_Compact : retryKVClient.Compact.specFor (GF := GF) (hG := hG) fwd)
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    kv.Compact.specG (GF := GF) (hG := hG) := by
+    kv.Compact.specGFor (GF := GF) (hG := hG) fwd := by
   intro api conn addr ci om cd rev Sc Qc
   wp_start as ⟨Hlt, #Hobj, #Hom, #Hctx, #Hce, #Hrpc, #Hpre⟩
   iunfold kvObjAtC at Hobj
@@ -55,20 +54,17 @@ theorem kv.Compact.wp_proofGeneric
   · iframe #
     iframe
     ipureintro; exact hun
-  iunfold compactCallOut at Hres
-  icases Hres with (⟨%Herr, %m, #Hm, HQ⟩ | ⟨%Herr, #Hse, #Hcl⟩)
+  iunfold compactCallOutFor at Hres
+  icases Hres with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
     wp_auto
     iapply HΦ
     iframe Hlt
-    unfold compactCallOut
+    unfold compactCallOutFor
     ileft
     isplitr
     · ipureintro; rfl
-    iexists m
-    isplitl []
-    · iexact Hm
-    iexact HQ
+    iexact Hm
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
     cases err with
     | nil => exact absurd rfl Hne
@@ -80,11 +76,21 @@ theorem kv.Compact.wp_proofGeneric
       ihave #Hcl' := Hclw $$ Hcl
       iapply HΦ
       iframe Hlt
-      unfold compactCallOut
+      unfold compactCallOutFor
       iright
       iframe #
       ipureintro
       exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
+
+/-- `kv.Compact` for any spec registered for `Compact` (`kv.Compact.specG`): `OpCompact`, its
+request, the retry client's `Compact` at the spec, the error through `ContextError`. -/
+theorem kv.Compact.wp_proofGeneric
+    (wp_OpCompact : OpCompact.spec (GF := GF) (hG := hG))
+    (wp_toRequest : CompactOp.toRequest.spec (GF := GF) (hG := hG))
+    (wp_retry_Compact : retryKVClient.Compact.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    kv.Compact.specG (GF := GF) (hG := hG) :=
+  kv.Compact.wp_proofGenericFor false wp_OpCompact wp_toRequest wp_retry_Compact wp_ContextError
 
 /-- `kv.Compact` on a `*kv` of etcd's KV `γ` (stage A, 2026-11-27): `kv.Compact.wp_proofGeneric` at the
 view spec its endpoints register on a compacting cluster (`isKv`, `kvRegsV_rpcCompact`), met by the

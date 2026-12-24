@@ -55,7 +55,8 @@ theorem lease.LeaseQueue.Less.wp_proof : lease.LeaseQueue.Less.spec (GF := GF) (
   icases Hxi with ⟨#Hid', ⟨%t', Ht'⟩, Hix'⟩
   wp_apply wp_load_slice_index s (sint.Z i) (xs.map Prod.fst) _ xi.1 hi0 $$ [Hs] as Hs
   · iframe; ipureintro; simp [hxi]
-  wp_apply Time.wp_ptr_Before_dq $$ [$Ht'] as %b Ht'
+  (try wp_auto)
+  wp_apply _root_.Perennial.time.Time.wp_Before
   iapply HΦ
   ihave Hits := Hits $$ [Hid' Ht' Hix']
   · iunfold lwtAt; iframe Hid' Hix'; iexists t'; iexact Ht'

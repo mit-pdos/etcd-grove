@@ -9,14 +9,14 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom RangeRequest.String.implOk 8207773531709814608
+axiom RangeRequest.String.implOk 2468578970409628083
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_core 14803333247105278254
-axiom context.WithValue.wp_core 8582682164233571869
+axiom context.WithCancelValCtx.wp_core 8547304752827444716
+axiom context.WithValue.wp_core 17828242031325267059
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 13261722315279678024
-axiom grpc.ClientConn.NewStream.wp_proof 13273634927977133103
-axiom grpc.WithKeepaliveParams.wp_proof 15947067855452793428
+axiom grpc.ClientConn.Invoke.wp_proof 15581144367044957870
+axiom grpc.ClientConn.NewStream.wp_proof 1885823215947029721
+axiom grpc.WithKeepaliveParams.wp_proof 11562920695385510441
 axiom pbAuthDisableRequestT_reg 11668424442619174046
 axiom pbAuthDisableResponseT_reg 12821773742141274376
 axiom pbAuthEnableRequestT_reg 1858371192864631156
@@ -27,7 +27,7 @@ axiom pbAuthRoleDeleteRequestT_reg 8764950357999496684
 axiom pbAuthRoleDeleteResponseT_reg 13066120531687215219
 axiom pbAuthRoleGetRequestT_reg 8590778317855707433
 axiom pbAuthRoleGetResponseT_reg 15181300809451528691
-axiom pbAuthRoleGrantPermissionRequestT_reg 1072468119408650469
+axiom pbAuthRoleGrantPermissionRequestT_reg 9560870250031906457
 axiom pbAuthRoleGrantPermissionResponseT_reg 10705283729944551849
 axiom pbAuthRoleListRequestT_reg 15541618462767585738
 axiom pbAuthRoleListResponseT_reg 11596583302889925552
@@ -52,9 +52,9 @@ axiom pbAuthUserRevokeRoleResponseT_reg 11661744427694648954
 axiom pbAuthenticateRequestT_reg 3638564177779427954
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 17645828155526647308
-axiom pbCompactionResponseT_reg 13889822365845910111
+axiom pbCompactionResponseT_reg 10539889424649278677
 axiom pbDeleteRangeRequestT_reg 3385837090526552138
-axiom pbDeleteRangeResponseT_reg 8619083954558821747
+axiom pbDeleteRangeResponseT_reg 16559877429602189109
 axiom pbLeaseGrantRequestT_reg 6960945775117798724
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
@@ -66,29 +66,28 @@ axiom pbLeaseRevokeResponseT_reg 14512106565954194341
 axiom pbLeaseTimeToLiveRequestT_reg 9616205707082063
 axiom pbLeaseTimeToLiveResponseT_reg 1075227519395196318
 axiom pbPutRequestT_reg 3712289332428228597
-axiom pbPutResponseT_reg 4252572750464588996
-axiom pbRangeRequestT_reg 12617113888110351836
-axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 8943763111725621160
-axiom pbTxnResponseT_reg 1762389727721305260
+axiom pbPutResponseT_reg 5264055414405486900
+axiom pbRangeRequestT_reg 510104307286044570
+axiom pbRangeResponseT_reg 10098669835461710559
+axiom pbTxnRequestT_reg 9204391492580519837
+axiom pbTxnResponseT_reg 7323078456117874747
 axiom prometheus.HistogramVec.WithLabelValues.implOk 3837808699195105966
 axiom prometheus.histogram.Observe.implOk 11053790657033001837
-axiom proto.EqualStatus.implOk 8659041911876047228
-axiom proto.Marshal.wp_proof 12795628452534587706
-axiom proto.Unmarshal.wp_proof 2647376851841538971
+axiom proto.EqualStatus.implOk 10522554373769022884
+axiom proto.Marshal.wp_proof 5008557925929144314
+axiom proto.Unmarshal.wp_proof 14929360492242293027
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 344246909408383986
-axiom streamKeyFromCtx.implOk 5744301240911441476
-axiom strings.SplitN.implOk 14213480280060764891
+axiom storage.NewBackendQuota.wp_proof 10295244169908529236
+axiom streamKeyFromCtx.implOk 9211601564931530153
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 8736017491912396199
-axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
+axiom txnRequestStringer.String.implOk 6414359701647490842
+axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
 axiom v3rpc.pbWatchResponseT_reg 10925499436656355134
-axiom zap.Stack.implOk 12942013485480513307
+axiom zap.Stack.implOk 12447925532418123638
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
 opaque Perennial.github_com.Masterminds.semver.v3.NewVersion.impl
@@ -211,8 +210,6 @@ opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
 opaque apply.backendUnderQuota
-opaque auth.roleEncode
-opaque auth.userEncode
 opaque grpcCliPI
 opaque grpcProtoCodec
 opaque grpcRepModelOf

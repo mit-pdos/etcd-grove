@@ -35,16 +35,14 @@ pooled `*[]byte` back (`pool.Put(buf)`) on error. The size bound is `proto.Marsh
 abbrev proto.MarshalAppendCachedPbFail.spec : Prop :=
 
   ∀ (I : PbTypeC GF), PbCodecOk I →
-  ∀ (o : Loc) (dq : DFrac) (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
+  ∀ (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8),
   ¬ I.data.marshals (I.data.modelOf c) → xs.length + I.data.size c < 2 ^ 47 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      o ↦{dq} cachedSizeOpts ∗ I.data.roC l c ∗ pbFailFresh I l c ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ I.data.roC l c ∗ pbFailFresh I l c ∗
       b ↦* xs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-    (App (App (Val (o @!! go.GoType.PointerType google_golang_org.protobuf.proto.MarshalOptions.ty
-      @!! go!"MarshalAppend")) (Val #b))
+    (App (App (Val (cachedSizeOpts @!! google_golang_org.protobuf.proto.MarshalOptions.ty @!! go!"MarshalAppend")) (Val #b))
       (Val #(interface.mkOk (go.GoType.PointerType I.data.ty) #l)))
   {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-      o ↦{dq} cachedSizeOpts ∗ (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗
       (⌜b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ ∨ ∃ (ys : List w8), b ↦* ys ∗ ownSliceCap w8 b (DFrac.own 1)) ∗
       ⌜err ≠ GoInterface.nil⌝ }}
 

@@ -5,7 +5,6 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__unsafeBegin
 public import GeneratedProof.go_etcd_io.bbolt
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt

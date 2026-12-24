@@ -93,7 +93,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 theorem mutex_NewMutex : NewMutex.spec (GF := GF) (hG := hG) := wp_NewMutex
 
 /-- `m.TryLock(ctx)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/Mutex__TryLock.lean`). -/
-theorem mutex_TryLock : Mutex.TryLock.spec (GF := GF) (hG := hG) := Mutex.wp_TryLock
+theorem mutex_TryLock [HasExt reflectExt] : Mutex.TryLock.spec (GF := GF) (hG := hG) := Mutex.wp_TryLock
 
 /-- `m.Lock(ctx)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/Mutex__Lock.lean`). -/
 theorem mutex_Lock [HasExt reflectExt] : Mutex.Lock.spec (GF := GF) (hG := hG) := Mutex.wp_Lock

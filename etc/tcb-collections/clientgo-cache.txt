@@ -8,7 +8,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/k8s_io/client_go/tools/cache/Link\.lean$
 axiom cache.wp_Errorf_setArgs 1289193606912384819
-axiom trace.Trace.LogIfLong.implOk 10954538350914976877
+axiom trace.Trace.LogIfLong.implOk 17640128130954467092
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
@@ -22,7 +22,6 @@ opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
-opaque Perennial.k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 opaque Perennial.k8s_io.client_go.features.init.«0».impl
 opaque Perennial.k8s_io.client_go.util.consistencydetector.init.«0».impl
 opaque Perennial.k8s_io.klog.v2.Background.impl

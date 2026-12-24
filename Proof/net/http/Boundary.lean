@@ -1756,29 +1756,11 @@ def HeaderSet_spec : Prop :=
           (Val #v))
       {{ RET #(); hdrOwn hm (hdrSet hs k v) }}
 
-/-- `(&hm).Set(k, v)`, through a pointer to a header map being built (Go's pointer-method wrapper of
-`Set`, as `req.Header.Set(k, v)` compiles): the map's `Set`. (2026-10-23, rafthttp stage 5e-3.) -/
-def HeaderSetPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k v : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrOwn hm hs }}
-        (App (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Set"))
-          (Val #k)) (Val #v))
-      {{ RET #(); hdrOwn hm (hdrSet hs k v) }}
-
 /-- `hm.Get(k)` on a received request's header map. -/
 def HeaderGet_spec : Prop :=
   ∀ (hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
     ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ hdrAt hm hs }}
         (App (Val (hm @!! _root_.Perennial.net.http.Header.ty @!! go!"Get")) (Val #k))
-      {{ RET #(hdrGet hs k); True }}
-
-/-- `(&hm).Get(k)`, through a pointer to a header map (Go's pointer-method wrapper of `Get`, as
-`r.Header.Get(k)` compiles): the map's `Get`. (2026-10-23, rafthttp stage 5e-2.) -/
-def HeaderGetPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrAt hm hs }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Get"))
-          (Val #k))
       {{ RET #(hdrGet hs k); True }}
 
 /-- `w.Header()` of a response writer before its commit: its header map, lent to be `Set` (2026-10-23,
@@ -1824,10 +1806,11 @@ reader's failed state at what its last `Read` left (#85 hashkv3, 2026-12-04, coo
 7426055636: until then the state was consumed, so a handler could not close the body it read,
 `hashKVHandler`'s `defer r.Body.Close()`; `notes/axiom-review/http-readall-src.md`; 2026-12-05,
 coordinator-E #85 7426660907: on an error the failed state `Fail`, not `Src`,
-`notes/axiom-review/http-bodyread-failed.md`). -/
+`notes/axiom-review/http-bodyread-failed.md`). (2026-12-23, #91) `io` is initialized: the body compares the error with
+`io.EOF`. Not asked: a bound on `B`, which no caller has (`notes/axiom-review/translated-bodies.md`, F8). -/
 def ReadAll_spec : Prop :=
   ∀ (rd : GoInterface) (Src Fail : List w8 → IProp GF) (B : List w8) (e : GoInterface),
-    ⊢ {{ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ prefixReaderOk rd Src Fail B e ∗ Src [] ∗ ioEOF e }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           (⌜err ≠ GoInterface.nil⌝ ∗ ∃ ys, Fail ys) ∨ (⌜err = GoInterface.nil⌝ ∗ sl ↦* B ∗ Src B) }}
@@ -1933,10 +1916,10 @@ def respReadAny_of_spec (H : HttpNet GF) : Prop :=
     respReader H rd R γk st r ⊢ respReadAny rd
 
 /-- `io.ReadAll(rd)` of a response body read without a guarantee (stage 7d): some bytes and an
-error whose `Error()` returns. -/
+error whose `Error()` returns. (2026-12-23, #91) `io` is initialized, as in `ReadAll_spec`. -/
 def ReadAll_any_spec : Prop :=
   ∀ (rd : GoInterface),
-    ⊢ {{ respReadAny (GF := GF) rd }}
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ respReadAny (GF := GF) rd }}
         (App (Val (@! _root_.Perennial.io.ReadAll)) (Val #rd))
       {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
           ∃ bs : List w8, sl ↦* bs ∗ errStrOk err ∗ netErr err }}
@@ -2192,14 +2175,12 @@ def URLString_spec : Prop :=
           (Val #()))
       {{ RET #(urlOf u.Host' u.Path'); p ↦{dq} u }}
 
-/-- `(&hm).Get(k)` on a request's header map being built (2026-10-24, rafthttp stage 6e:
-`checkPostResponse` logs the request's `X-Etcd-Cluster-ID`): the map's `Get`, through the
-request's `Header` field. -/
-def HeaderGetOwnPtr_spec : Prop :=
-  ∀ (p hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ p ↦□ hm ∗ hdrOwn hm hs }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.http.Header.ty @!! go!"Get"))
-          (Val #k))
+/-- `hm.Get(k)` on a request's header map being built (2026-10-24, rafthttp stage 6e:
+`checkPostResponse` logs the request's `X-Etcd-Cluster-ID`). -/
+def HeaderGetOwn_spec : Prop :=
+  ∀ (hm : Loc) (hs : List (GoString × GoString)) (k : GoString),
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ hdrOwn hm hs }}
+        (App (Val (hm @!! _root_.Perennial.net.http.Header.ty @!! go!"Get")) (Val #k))
       {{ RET #(hdrGet hs k); hdrOwn hm hs }}
 
 /-- **A request's `URL` field** (2026-10-24, rafthttp stage 6e): `NewRequest` sets it to the

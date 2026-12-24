@@ -53,8 +53,6 @@ theorem wp_memberOne (c : Loc) (ms : GMap w64 Loc) (mm : apply.MemberM)
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Lock_owned $$ [$Hmu] as Hmu
   try wp_auto
   wp_apply wp_map_lookup1 _ _ mp ms mm.id (DFrac.own 1) $$ [$Hmap] as Hmap
@@ -69,8 +67,6 @@ theorem wp_memberOne (c : Loc) (ms : GMap w64 Loc) (mm : apply.MemberM)
     %m ⟨Hown, %hn, ⟨%pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩, %haddr⟩
   ihave Hmems := Hclose $$ Hown
   try wp_auto
-  wp_method_call
-  wp_call
   wp_apply sync.Mutex.wp_Unlock_owned $$ [$Hmu] as Hmu
   try wp_auto
   ihave %hlen := ownSlice_len _ _ _ $$ Hpus

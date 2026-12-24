@@ -1427,6 +1427,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_tracing_Assumption : _root_.Perennial.k8s_io.component_base.tracing.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_flowcontrol_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.util.flowcontrol.Assumptions
+  import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.blockLogger_instance
   Assumptions.Compactor_instance
@@ -1553,6 +1556,9 @@ attribute [instance] Assumptions.blockLogger_instance
   Assumptions.import_tracing_Assumption
   Assumptions.import_os_Assumption
   Assumptions.import_flowcontrol_Assumption
+  Assumptions.import_etcdserverpb_Assumption
+  Assumptions.import_io_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end k8s_io.apiserver.pkg.storage.etcd3
 

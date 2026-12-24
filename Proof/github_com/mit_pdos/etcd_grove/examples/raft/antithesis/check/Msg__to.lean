@@ -42,9 +42,6 @@ theorem Msg.to.wp_proof (wp_need : Msg.need.spec (GF := GF) (hG := hG)) :
   obtain ⟨hb, hr⟩ := Msg.to.rel Hf.2.2.1 ho
   subst hr
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply wp_need g (W32 4) $$ []
   · ipureintro; exact hb
   iapply HΦ

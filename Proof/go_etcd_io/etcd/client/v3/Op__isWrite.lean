@@ -77,8 +77,6 @@ theorem Op.isWrite.wp_proof : Op.isWrite.spec (GF := GF) (hG := hG) := by
       ihave ⟨#Hvt, -⟩ := opListAtC_get false tvs ts _ v t Hvi Hti $$ Htl
       simp only [Hbnd, _root_.and_self, ↓reduceIte]
       wp_auto
-      wp_method_call
-      wp_auto
       have hsz : sizeOf t < n := by
         rw [← hn]
         have := List.sizeOf_lt_of_mem (List.mem_of_getElem? Hti)
@@ -134,8 +132,6 @@ theorem Op.isWrite.wp_proof : Op.isWrite.spec (GF := GF) (hG := hG) := by
           with ⟨#Hve0, -⟩
         ihave ⟨#Hvt, -⟩ := opListAtC_get false evs  es _ v t Hvi Hei $$ Hel
         simp only [Hbnd, _root_.and_self, ↓reduceIte]
-        wp_auto
-        wp_method_call
         wp_auto
         have hsz : sizeOf t < n := by
           rw [← hn]

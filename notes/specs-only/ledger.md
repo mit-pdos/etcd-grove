@@ -8,6 +8,140 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-23: `io`'s axioms take its package initialization (`p2-axinst/2026-12-23`)
+
+- **Specs.** `io.Pipe.spec`, `io.PipeWriter.CloseWithError.spec`, `io.MultiReader.spec`, `http.ReadAll_spec`, `http.ReadAll_any_spec`
+  and `http.ReadAll_any_specP`.
+- **Defect.** The translated bodies, or the methods of what they return (the pipe's two ends, the `*multiReader`), load `io.EOF` and, for the
+  pipe, `io.ErrClosedPipe`, which only `io`'s initializer sets; the five axioms did not ask for it.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F7 and F8. No closed program meets it: every machine initializes `io` first.
+- **Change.** Each precondition gains `isPkgInit io`. Each claims less than before. The callers (`newSnapshotReaderCloser`, `createSnapBody`,
+  `pipelineHandler.ServeHTTP`, `hashKVHandler.ServeHTTP`, `snapshotSender.post`) have it from their own package's.
+- **Left open.** `MultiReader` still allows a component that is itself a `*io.multiReader`, and `ReadAll_ok` a body of 2^60 bytes or more: no
+  caller can supply either premise today. Both stay in the audit's table.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: `context.WithValue`'s axiom takes the reflect extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `context.WithValue.wp_core`; `context.WithValue.spec` unchanged.
+- **Defect.** The translated body asks `reflectlite` whether the key's type is comparable, which has no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F5.
+- **Change.** `[HasExt reflectExt]` on the axiom and on `context.WithValue.wp_proof`; the linked `context.wp_WithValue` and what is linked from it
+  take the instance where they did not have it.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: the weak-context `context.WithTimeout` takes the clock extension (`p2-axinst/2026-12-23`)
+
+- **Axiom.** `v3rpc.wp_WithTimeout_weak`.
+- **Defect.** The translated body reads the clock (`time.Now`, `time.Until`) and arms a timer, which have no meaning without the extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F11.
+- **Change.** `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the axiom, on `v3rpc.wp_WithTimeout_parent` and on the proofs of its two
+  callers, `EtcdServer.LeaseRenew` and `EtcdServer.getPeerHashKVs`, whose linked theorems have them already.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: `Net/`'s three `net/http` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `net.http.Serve.wp_proof`, `net.http.ServeMux.ServeHTTP.wp_proof`, `net.http.ReadResponse.wp_proof_resp`; their specs unchanged.
+- **Defect.** The translated bodies use `reflect` and the clock; the axioms named neither extension.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, F4.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on each; `httpdriver`'s linked `wp_session`, `wp_Client`
+  and `wp_Server` take them.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+
+## 2026-12-23: the four `bootstrap` axioms name their extensions (`p2-axinst/2026-12-23`)
+
+- **Axioms.** `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`; their specs unchanged.
+- **Defect.** `bootstrap` reaches `reflect` (JSON) and the clock; the first three axioms named neither, `wp_proof_dist` only `reflect`.
+- **Evidence.** Read: `notes/axiom-review/translated-bodies.md`, B1.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the first three, the three clock ones on
+  `wp_proof_dist`; the `*Lit` theorems and `etcdstart.premises_holds` take them. This names the extensions and proves nothing of the body.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006427516.
+## 2026-12-23: `rand.Int63n` runs after `math/rand` is initialized (#91, audit F10)
+
+- **Spec.** `rand.Int63n.spec`.
+- **Defect.** No package-initialization premise. The body reads `math/rand`'s package state, so without it the model is stuck; the statement was an
+  axiom that promised a return there.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F10. With the premise the statement is Perennial's proved `math.rand.wp_Int63n`.
+- **Change.** `isPkgInit math/rand` in the precondition. The spec claims less. The axiom `rand.Int63n.wp_proof` becomes a theorem.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `apimodel.Server.chance` runs after its package is initialized (#91, audit F10)
+
+- **Spec.** `apimodel.Server.chance.spec`.
+- **Defect.** It calls `rand.Int63n`, whose spec now asks for `math/rand`'s initialization, and its precondition (`isServer`) gives no package's.
+- **Evidence.** The entry above; `examples/k8s/daemonset/apimodel`'s `server.go:98` calls `rand.Int63n(100)`.
+- **Change.** `isPkgInit apimodel` in the precondition, as its callers' specs have it (`watch`, `list`, `get`, `create`, `update`, `remove`). The spec claims less.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `binary.Write` of a byte is of a plain `uint8` (#91, audit F6)
+
+- **Spec.** `binary.WriteUint8.spec`.
+- **Defect.** It takes any type whose underlying type is `uint8`. `Write`'s type switch matches `uint8` alone; a named type goes to the reflection path, which
+  is not modelled. The statement was an axiom wider than its evidence.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F6. The only call passes a plain `uint8` (`msgappv2_codec.go:135`).
+- **Change.** The type is `go.uint8`. The spec claims less. The axiom `binary.WriteUint8.wp_proof` becomes a theorem over the translated fast path.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: `fmt.Errorf` of strings and modes, for the formats the model follows (#91, audit F9)
+
+- **Spec.** `fmt.ErrorfStrs.spec`; its argument predicate `fmt.strArgOk` is replaced by `fmt.strArgsAt`.
+- **Defect.** It takes every format. The model of `fmt` is stuck on a `*`, an argument index or a width or precision of more than 7 digits, so the statement,
+  an axiom, promised a return there. It also took an `io/fs.FileMode` under any verb.
+- **Evidence.** `notes/axiom-review/translated-bodies.md`, F9. Every caller passes a literal format of `%q`, `%s`, `%v` or `%d`.
+- **Change.** The format must parse (`fmtDirectives format = some ds`) and each argument suit its directive (`fmt.strArgsAt`): `nil`, a basic value, a lent
+  slice, or a `FileMode` under `%v %s %x %X %q` without `#`. A slice is lent as Perennial's `Errorf` specs do (`bytesOwn`), all at one
+  fraction. On formats, on `FileMode`s and on the fractions the spec claims less. In two ways it claims more, which the proof covers: a
+  `[]byte` may be lent too, and a lent slice comes back with the same contents (before: some contents). The axiom `fmt.ErrorfStrs.wp_proof` becomes a theorem over Perennial's `fmt.wp_Errorf_bytes`.
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006103716.
+
+## 2026-12-23: a range request's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** `RangeRequest.String.spec` and its axiom `RangeRequest.String.implOk`; `EtcdServer.Range.spec`; `v3rpc.kvServer.Range.spec`; `v3rpc.kvRangeOk`; the
+  received form (`recv`) of the wire model `pbRangeRequest`.
+- **Defect.** As the entry below: false of Go on malformed unknown fields, which a slow `Range` formats for its warning.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests (`TestServer`: `EtcdServer.Range` panics).
+- **Change.** One premise more in each: `∃ rc, EtcdPb.rangeReqRoC r rc`. `pbRangeRequest`'s `recv` gives it too, as the other KV requests' models do
+  since landing B1. Eight exported theorems ask it of a caller of `Range`, by their text or through these definitions (all that reach one: `notes/axiom-review/string-unknown-fields-range.md`): `v3rpc.{range_end_to_endM, range_end_to_endNR,
+  range_handler, clientPortTable_ok, client_port_mediated, raftKV_serverM}`, `CorruptionCheck.{wp_Server_maintenance, wp_ServeAt_maintenance}`.
+- **Decision.** The eight theorems: covered by the B1 ruling (coordinator-E, #102 8003457023; #91 7988607820), if each changes by this premise only and
+  no top-level statement moves; the full list, the helper lemma and the three rows approved in #102 8004514291 (the first row at its number on lean `d02ec01eb7a`: 8005335195).
+
+## 2026-12-23: the transaction's `String()` needs well-formed unknown fields (#102 item 12, zeldovich-proving-2)
+
+- **Specs.** The axiom `txnRequestStringer.String.implOk`; `NewLoggableTxnRequest.spec`; `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`.
+- **Defect.** False of Go: none asked that the request's unknown fields be well formed, and prototext's `marshalUnknown` panics on malformed
+  ones, in a compare, an operation, or a range or delete inside one, at any nesting.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests. gRPC's decoder refuses such a request, so no client reaches this.
+- **Change.** One premise more in each: `∃ rc, EtcdPb.txnReqRoC r rc` (`ufWire` at every level). `EtcdServer.Txn` gives it from
+  `txnReqFrozen`, which its spec takes since landing B1 (#91); its spec and everything above it are unchanged.
+- **Not in the change.** `RangeRequest.String.implOk`: the entry above.
+- **Decision.** Approved by coordinator-E (#102, 8003388412): `txnRequestStringer.String.implOk` 12866005414093814514 -> 11947497170324450542, the only row that
+  moves.
+
+## 2026-12-23: stored users and roles are bounded; `authpb.Role`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalRole.spec`; `schema.authBatchTx.{UnsafePutUser,UnsafePutRole}.spec`; `batchTxBuffered.UnsafePut.spec`;
+  `auth.authStore.selectPassword.spec`; `pbutil.MustUnmarshalMessage.specIRR`; `apply.Apply`'s and the entry specs that took `irrDecode m.data = some rq`.
+- **Defect.** `proto.MarshalRole.wp_proof` was false at an encoding of 2^48 bytes or more, as `User`'s. With the premise, the store had nothing
+  that bounds the record it marshals again.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/user-role-codec/`.
+- **Change.** `MarshalRole.spec` and the two puts take the encoding `< 2 ^ 48`; a put that returned was at most `bboltEntryMax`, which
+  `authBucketsAre` keeps for every stored record; `selectPassword`'s hash is at most `60 + hashed.length`; `entryPutsOk` says an entry's data is at
+  most `2 ^ 27`, `irrDecodeLe` carries it, and the three request predicates bound their fields by `auth.reqFieldMax` = `2 ^ 32`.
+- **Decision.** Approved by coordinator-E: in kind (#91, 7992659175), the statements and the trust rows (7997187312, 7998329733: 4 axioms and 2 opaques gone,
+  none new, 9 changed; `notes/axiom-review/user-role-codec/rows.txt`).
+
+## 2026-12-23: the size of the user `proto.Marshal` takes; `authpb.User`'s codec proved (#91, landing B2)
+
+- **Specs.** `proto.MarshalUser.spec`; `proto.UnmarshalUser.spec` unchanged.
+- **Defect.** The axiom `proto.MarshalUser.wp_proof` was false for a user whose encoding takes 2^48 bytes or more: `Marshal` allocates that
+  size and Go's `make` panics. The encoding `auth.userEncode` was opaque, so nothing could be proved of its length.
+- **Evidence.** Go test `examples/axiomcx/marshaluserbig`; `notes/axiom-review/marshalirr-size/`.
+- **Change.** `proto.MarshalUser.spec` takes `(auth.userEncode x).length < 2 ^ 48`; the loss is real (see its docstring). `auth.userEncode` is
+  the generated encoder's bytes (`EtcdPb.authUserEnc`). Both axioms (`proto.MarshalUser.wp_proof`, `proto.UnmarshalUser.wp_proof`) are now
+  theorems over the translated codec (`authpb/PbUser.lean`, `PbUserCodecOk.lean`, `auth/UserCodec.lean`), on no axiom of this repository.
+- **Decision.** Landing B2 of #91, approved by coordinator-E (7997187312); the auth store supplies the premise from the requests' bounds.
+
 ## 2026-12-23: the size of the request `proto.Marshal` takes, on the server's methods (#91, landing B1)
 
 - **Specs.** `proto.MarshalIRR.spec`; the request premise of every `EtcdServer.<M>.spec` that calls `raftRequest`;
@@ -66464,6 +66598,51 @@ absent object).
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
 
+### 2026-12-23, perennial#759, `EtcdManualResolver.Close` in the spec plan
+
+- **Spec and defect.** `SpecPlan/.../internal/resolver/EtcdManualResolver__Close.lean` was stated on the outer type. A promoted
+  method now resolves on the embedded object, so `newClient` calls `(*manual.Resolver).Close` and could not use it.
+- **Change.** Replaced by `SpecPlan/Spec/google_golang_org/grpc/resolver/manual/Resolver__Close.lean`, the main tree's proved
+  statement. `New.spec`'s post also gives `resolverCloser r` (the main tree's `etcdResolverCloser`), which holds what it takes.
+- **Decision.** Asked for by the lead of the Perennial move.
+
+## 2026-12-22: a plain endpoint is shorter than 2^63-1 bytes (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`, ported from `p2-semverstrict-proof/2026-12-22`)
+
+- **Spec.** `plainEndpoint` (`Proof/go_etcd_io/etcd/client/v3/InvClientNew.lean`), the premise on an endpoint of `authority.spec` and of
+  the specs above it up to `clientv3.New` and the client programs.
+- **Defect.** Too weak a premise once `strings.SplitN` is translated and proved (perennial#760): `authority` calls
+  `strings.SplitN(ep, "://", 2)`, whose `genSplit` computes `len(s) + 1`, which overflows at `len(s) = 2^63 - 1`. The axiom
+  `strings.SplitN.implOk` had no such premise, and after the move it was about that translated body.
+- **Change.** `plainEndpoint ep` also says `ep.length < 2 ^ 63 - 1`; every endpoint proves it. `strings.SplitN.implOk` is deleted
+  (`authority` uses Perennial's proved spec).
+- **Decision.** Accepted. coordinator-E: OK (#91, 7980407548) on two conditions, both checked: every caller proves the bound (the
+  green full build at `018f2a9beb4`), and a polarity walk of that build (every axiom, and every theorem of the `Results`, top-level and
+  adequacy modules, that can reach it) finds no axiom and no closed theorem. It finds four client theorems of `Results` modules
+  (`wp_newClientDist`, `wp_newMaintenanceClientDist`, `v3.maintenance.wp_Status`, `wp_RunMaint_of`) and five internal lemmas; for the
+  four, coordinator-E: the approval holds and they need no further sign-off (#91, 7982283725, 7982292290, 7982297176).
+
+## 2026-12-23: the client port table names the embedded `AuthAdmin`'s specs (the move to Perennial `88778abb3`; branch `p2-perennial/2026-12-22`)
+
+- **Spec.** `v3rpc.clientPortTable` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ClientPortTable.lean`), over which the exported
+  `clientPortTable_ok` and `client_port_mediated` (`Results.lean`, same directory) are stated.
+- **Defect.** Eight Maintenance rows (Defragment, Snapshot, Hash, HashKV, MoveLeader, Downgrade, Alarm, Status) named the specs of
+  `authMaintenanceServer`'s promoted `isPermitted`/`requireAuthInfo`. Since perennial#759 a promoted call goes to the embedded object's
+  own method, so the handlers no longer call those wrappers, and their specs are deleted.
+- **Change.** The rows name `v3rpc.AuthAdmin.isPermitted.spec` and `v3rpc.AuthAdmin.requireAuthInfo.spec`: the same posts, and the
+  preconditions without `amsIs p ms aa`, the wrapper's own fact. The two theorems' texts otherwise gain only `[HasExt reflectExt]`.
+- **Evidence.** Checked in Lean at `e2aac42b2d9`, in a file not kept in the tree (so as not to bring the wrappers back), with the old specs,
+  their proofs and the old table copied from `e669ee49a98`:
+  - each new spec gives the old one, through the generated wrapper's body: the old proofs
+    (`git show e669ee49a98:Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__{isPermitted,requireAuthInfo}.lean`)
+    work unchanged;
+  - all 50 rows of the new table, in order, have the old rows' `key`, `isPrefix`, `cls`, `status` and `why`, and their `specs` imply the
+    old rows' (`List.Forall₂`; by the two lemmas above, and `id` for the other rows);
+  - hence what `clientPortTable_ok` says of the new table gives what it said of the old one. `client_port_mediated`'s coverage part
+    depends only on `key` and `isPrefix`, which are equal.
+  `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`. Not attempted: old gives new, so the claim is "at least as strong", not
+  "equivalent". The rows' other specs are the current ones on both sides of the comparison.
+- **Decision.** coordinator-E: OK for `clientPortTable_ok` given this check (#91, 7980460059), and for `client_port_mediated`
+  (7980611642); "new gives old" is enough for both (7980714677).
 ### 2026-12-22, #102 items 1 and 2, range forwarding and snapshot delivery
 
 `RangeRequestToOp` always supplies a sort option. In particular, asking
@@ -67032,7 +67211,6 @@ The generated v3rpc package dependencies change the fingerprint of
 v3rpc.logUnaryRequestStats.implOk in the baseline and eight collections.
 The declaration and the three closed dependency sets are unchanged.
 Coordinator E confirmed coverage in #102 comment 7992734041.
-
 ### 2026-12-23, #102 item 2, Snapshot stream registrations
 
 PerTypeSnapshotLinked registers the existing request and response models.
@@ -67151,3 +67329,157 @@ same projected database. This proof needs coverage after bootstrap.
 A fixed voter set alone does not imply that the member is on disk.
 The Snapshot RPC still needs evidence about those projected buckets
 at its own commit point to use these lemmas unconditionally.
+
+### 2026-12-23, #102 item 2, Snapshot package initialization
+
+The generated descriptor proof retains the non-client-streaming flag
+for Maintenance. The generated status error proofs keep a nonzero
+gRPC code for each value in the error map. ErrMapInit proves the same
+property for every lookup in the initialized map. The server can now
+exclude an OK code when the handler uses a mapped error. The three
+stronger premises were approved in #102 comment 7997257997. There is
+no new transport rule in this change.
+
+### 2026-12-23, #102 item 2, completion of an opted-in gRPC stream
+
+The completion rule applies after a successful receive on the same
+attempt. It covers the whole intercepted run. A replay ending in EOF
+before the first response still carries no completion. After a send,
+an error branch must supply a nonzero status. Before a send it can
+return the empty sender share instead. Ordinary registrations keep
+their existing contracts.
+
+The review and tests are in notes/axiom-review/grpc-snapshot-end.md.
+E approved the rule and amendment in #102 comments 7995416821 and
+7995957369. Frans deferred this review to E in 7998074953. No
+workload or Go model changed.
+
+### 2026-12-23, grpc's three axioms take the extensions their bodies run on
+
+- **Spec and defect.** The axioms `grpc.ClientConn.Invoke.wp_proof`, `grpc.ClientConn.NewStream.wp_proof` and
+  `grpc.Server.Serve.wp_proof` claim that translated bodies run. Those bodies use the reflection and clock extensions,
+  whose operations have no step under a list of extensions without them. The axioms did not ask for the extensions.
+- **Evidence.** Read in the source, not a proof of `False`: no closed theorem's extension list lacks either one.
+- **Change.** `[HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` on the three axioms. Their specs
+  stay as they are. Linked and exported theorems over them that did not have the instances gain them (the client's
+  results mostly), so those say less; no closed theorem's statement changes.
+- **Open.** `Serve`'s spec does not ask for `isPkgInit grpc` either, which its body needs too. Not changed: coordinator-E
+  has not ruled on it. (Ruled later the same day: the next entry.)
+- **Decision.** approved: the kind, #91 8004250852; the text and the row, #91 8006993819.
+
+### 2026-12-23, `grpc.Server.Serve.spec` asks for grpc's package initialization
+
+- **Spec and defect.** `grpc.Server.Serve.spec` claimed `Serve` runs without grpc's package having been initialized. The
+  translated body reads the package's variables (`ErrServerStopped`), which exist only after it. `Invoke`'s and
+  `NewStream`'s specs, and the plan's `SpecPlan/Spec/google_golang_org/grpc/Server__Serve.lean`, already ask for it.
+- **Evidence.** Read in the source, not a proof of `False`: every caller has it.
+- **Change.** `isPkgInit pkg_id.google_golang_org.grpc` in the precondition. The callers (`etcdstart.Serve`, `ServeAt`,
+  `cluster3.StartMember`, `grpcdriver.Server`, QuePaxa's `Recorder.serve`) prove it from their own package's
+  initialization; their specs stay as they are. `Serve`'s spec is a field of QuePaxa's class `hyp.GrpcSpecs`, so the
+  results that take the class assume less.
+- **Decision.** approved: the kind, #91 8005270462; the text and the row, #91 8006993819.
+### 2026-12-23, #102 item 1, proxy KV methods
+
+NewKvProxy retains the actual client KV field and the result of NewCache,
+and returns the completion channel already closed. Its caller supplies
+the cache constructor contract and the cache capacity global.
+
+The handler proofs expose the calls to the client, cache and metric
+interfaces. Put and DeleteRange invalidate before forwarding. Range is
+restricted to a linearizable request. The outgoing request keeps that
+mode and only the cache clone becomes serializable. Compact sets the
+physical option only when requested and compacts the cache on success.
+
+Txn invalidates each comparison range and uses the branch selected by
+Succeeded. The cache loop requires matched requests and responses.
+A nested transaction has no cache action in the switch.
+
+The proxy shallow-copies each top-level RangeRequest in the chosen
+branch. Its state and size cache would normally be protected by the
+protobuf invariant. Instead, txnHandlerRequest_codecOkE takes the
+owned result of decoding and freezes the complete struct for these
+ranges. It produces both txnAt for forwarding and copiesAt for the
+copy. This requires a private incoming request, before any other
+user can mutate the runtime fields.
+
+The gRPC proof uses the client's wire format and send predicate.
+On receipt, kvProxy.wp_Txn_recv uses the request resources from the
+codec. txnMethod connects the generated _KV_Txn_Handler with no
+interceptors to that method, given txnServiceCalls for the outgoing
+client, cache, metrics and response. The service still needs those
+contracts instantiated and a listener. There is no cache-hit guarantee
+or proof of the LRU and interval tree.
+
+The other four generated handlers also have no-interceptor proofs.
+Put, DeleteRange and Compact use their registered request models.
+Range requires the richer pbRangeRequestU and a linearizable call.
+The current pbRangeRequest registration only supplies the visible
+fields. For Txn, txnMethod_registered works with pbTxnRequestU when
+the service contract rules out a top-level Range in either branch.
+Nested transactions may still contain ranges. The more general
+txnMethod uses the dedicated receiver above. Neither proof changes
+a registration.
+
+### 2026-12-23 KV proxy replies and client forwarding (#102 item 1)
+
+The five KV response registrations remain unique per Go type. A proxy
+needs a sendable reply over the same decoded pointer. Persisting just
+the fields of the old client view loses the evidence needed to allocate
+protobuf's hidden-field invariant. At the decoder store we still have
+full ownership. The four ownership-sensitive replies now offer a choice
+between the former client view and an update to a frozen send. Compact
+supplies the frozen view directly. The ordinary stub specs project the
+client view. Forwarding selects the frozen arm once, before retry and
+client wrappers return. The Txn proof transfers the sender's recursion
+bound to every decoded level.
+
+Coordinator-E approved the five meanings in [8007819422](https://github.com/mit-pdos/etcd-grove/issues/102#issuecomment-8007819422)
+subject to recount and the real-codec test. See the [statement comparison](../axiom-review/kv-proxy-walk/README.md)
+and `examples/axiomcx/respkvown.TestProxyForwardsDecodedReply`. The test
+uses a stub unary transport with the real registered codec, generated
+client, clientv3 and proxy. It checks nonempty unknown fields throughout
+the reply graph, disjoint storage across two decodes and the wire buffer,
+and concurrent forwarding under the race detector.
+
+`grpcproxy.started_at_members` uses ordinary member registrations to
+supply the five outbound client calls. The proxy accepts linearizable
+Range, nonphysical Compact and transactions satisfying `forwardTxnOk`.
+In particular neither branch may contain a direct Range. Inner ranges
+must have revision zero and canonical sort. The member result determines
+the tags on the selected branch. The server's context chain for outgoing
+metadata, cache operations, listener, metric and reply bounds remain
+premises. This does not add a workload or change a top-level theorem.
+
+### 2026-12-23 Outgoing metadata in the server context (#102 item 1)
+
+The proxy forwards a unary run context through the regular client. A retry
+wrapper can use Go's direct traversal of the context chain. The server
+now supplies `metadata.outgoingCtxOkC ci` in `grpcRunCtx` for the context
+it hands to the chain. An interceptor remains responsible for its own
+changes. The caller can use any outgoing metadata model. No equality
+with incoming metadata is assumed.
+
+This affects `grpc.Server.Serve.wp_proof`, the three ServerMetrics rows
+(InitializeMetrics, UnaryServerInterceptor and StreamServerInterceptor)
+and `otelgrpc.NewServerHandler.implOk`. See [approval](https://github.com/mit-pdos/etcd-grove/issues/102#issuecomment-8008083320),
+[transport argument and test](../axiom-review/pinS-srvctx.md#forwarded-unary-calls-102-2026-12-23)
+and `examples/premisefix/streamctx.TestRunCtxChainUnary`.
+
+`wp_RegisterKVServer_at_members` now derives the outgoing context, error
+and sort facts from the proxy package initialization and error target.
+The five unary registrations exclude RangeStream. The test and proofs
+leave the distributed workload unchanged.
+
+### 2026-12-23, #91, `bootstrapContract` asks for the package's initialization, for the Perennial pin `1d74e75ce` (APPROVED, #91 8013795732; branch `p2-perennial-767/2026-12-23`)
+
+- **Defect.** `bootstrapContract` and `bootstrapContractF` (`InvBoot.lean`) have no `isPkgInit` in their precondition, while their
+  post `bootOk` holds `internal/strconv`'s (`bbolt.fileOwn`'s `syscall.errnoOk`). At the pin `1d74e75ce` that fact is no longer
+  `True`: it has `optimize`, `float64info` and `pow10Tab`. So `k8s_robust_single_process.spec`'s `Hprem₁` and `Hprem₂` assume
+  three facts more than at `bb63cbb4a`. No fingerprint shows it: they do not hash Perennial's definitions.
+- **Evidence.** The walk of the 59 top-level statements to the changed definitions; only this one reaches the fact.
+- **Change.** `isPkgInit` of `etcdserver` joins both preconditions, as in `bootstrap.spec*`. The text is that of commit
+  `99251f3a51e` of `p2-dgver-port-semver/2026-12-23`, which makes the same change for semver's error variables.
+- **Callers.** `NewServer` has the server's `isPkgInit` where it uses the contract; the derivations from the `bootstrap.spec*` drop it.
+- **Checked.** Full build; `notes/axiom-review/strconv-init-fact/BootEntail.lean`: the old text entails the new one, and the new one
+  entails itself with the three facts in its post.
+- **Decision.** Coordinator-E, #91 8013795732: yes. The axioms that reach the fact are sorted in `notes/axiom-review/strconv-init-fact.md`.

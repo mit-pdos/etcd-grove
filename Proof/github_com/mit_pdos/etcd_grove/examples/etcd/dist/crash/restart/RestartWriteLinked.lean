@@ -16,7 +16,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 /-- I-W. The catch-up writes a hard state without any entries. Its
 batch fits and supplies the length bound for the subsequent sync. -/
-theorem write_save (h : WalH GF) (p : Loc) (st : HardStateM) (Q : WalHist → IProp GF) :
+theorem write_save [HasExt reflectExt] (h : WalH GF) (p : Loc) (st : HardStateM) (Q : WalHist → IProp GF) :
     letI := h.W
     {{ storage.walOpen h 1 ∗ walHsIn p st ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -68,7 +68,7 @@ theorem write_save (h : WalH GF) (p : Loc) (st : HardStateM) (Q : WalHist → IP
 
 /-- I-W. The owned snapshot call returns the exact pinned ConfState
 pointer. Its synchronized lower bound covers the added snapshot record. -/
-theorem write_snap (h : WalH GF) (sp pc : Loc) (sm : SnapshotMetadataM)
+theorem write_snap [HasExt reflectExt] (h : WalH GF) (sp pc : Loc) (sm : SnapshotMetadataM)
     (hsize : (walSrvMr.encSnap sm false).length < 2 ^ 40)
     (hidx : uint.nat sm.Index' < 2 ^ 61) (Q : WalHist → IProp GF) :
     letI := h.W

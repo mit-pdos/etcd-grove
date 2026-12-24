@@ -32,12 +32,13 @@ returned (`c`: the reader had it, see `Proof/io/Defs.lean`); it returns nil (`cl
 does). (F2b-2's chain, 2026-12-05; #94 pinE, 2026-12-16) A non-nil `err` satisfies the pipe's error
 predicate `E` (persistently): the reader's `Read`s return it (`io/pipe.go:98-105, 108-114`), and
 `backend.readerStreams … Φ E` says its errors are `E`; a nil `err` makes the reader return `io.EOF`'s
-value, of which `io.Pipe`'s caller gave `E`. (Until then `http.errStrOk err` for every `err`.) -/
+value, of which `io.Pipe`'s caller gave `E`. (Until then `http.errStrOk err` for every `err`.)
+(2026-12-23, #91) `io` is initialized: for a nil `err` the body stores `io.EOF`'s value. -/
 abbrev io.PipeWriter.CloseWithError.spec : Prop :=
   ∀ (pw : Loc) (Φ : List w8 → Prop) (E : GoInterface → IProp GF) (T : IProp GF) (c : Bool)
     (bs : List w8) (err : GoInterface),
-  {{ io.pipeW (GF := GF) pw Φ E T c bs ∗ ⌜err = GoInterface.nil → Φ bs⌝ ∗
-      (⌜err = GoInterface.nil⌝ ∨ □ E err) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.pipeW (GF := GF) pw Φ E T c bs ∗
+      ⌜err = GoInterface.nil → Φ bs⌝ ∗ (⌜err = GoInterface.nil⌝ ∨ □ E err) }}
     (App (Val (pw @!! go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty @!!
       go!"CloseWithError")) (Val #err))
   {{ RET #GoInterface.nil; if c then T else True }}

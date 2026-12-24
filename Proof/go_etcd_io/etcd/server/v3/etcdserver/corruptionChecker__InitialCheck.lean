@@ -18,7 +18,6 @@ public import Spec.go_uber_org.zap.Uint32
 public import Spec.go_uber_org.zap.Duration
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Perennial.Spec.errors.Is
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 
@@ -118,7 +117,7 @@ theorem corruptionChecker.InitialCheck.wp_proof
     (hZDur : zap.Duration.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
-    (hIDStringP : types.ID.String_ptr.spec (GF := GF) (hG := hG)) :
+    (hIDStringP : types.ID.String.spec (GF := GF) (hG := hG)) :
     corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) := by
   intro V cm hz
   wp_start
@@ -211,8 +210,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
           wp_apply hZInt64 as %k2 -
           wp_apply hZInt64 as %k3 -
           wp_apply hZUint32 as %k4 -
-          wp_apply hIDStringP $$ [] as %s5 -
-          · iframe #
+          (try wp_auto)
+          wp_apply hIDStringP as %s5 -
           wp_apply hZString as %k5 -
           wp_apply hZStrings as %k6 -
           wp_apply hZError as %k7 -
@@ -243,8 +242,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
             wp_apply hZInt64 as %k2 -
             wp_apply hZInt64 as %k3 -
             wp_apply hZUint32 as %k4 -
-            wp_apply hIDStringP $$ [] as %s5 -
-            · iframe #
+            (try wp_auto)
+            wp_apply hIDStringP as %s5 -
             wp_apply hZString as %k5 -
             wp_apply hZStrings as %k6 -
             wp_apply hZError as %k7 -
@@ -274,8 +273,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
               wp_apply hZInt64 as %k2 -
               wp_apply hZInt64 as %k3 -
               wp_apply hZUint32 as %k4 -
-              wp_apply hIDStringP $$ [] as %s5 -
-              · iframe #
+              (try wp_auto)
+              wp_apply hIDStringP as %s5 -
               wp_apply hZString as %k5 -
               wp_apply hZStrings as %k6 -
               wp_apply hZError as %k7 -
@@ -316,8 +315,8 @@ theorem corruptionChecker.InitialCheck.wp_proof
       wp_apply hZInt64 as %g2 -
       wp_apply hZInt64 as %g3 -
       wp_apply hZUint32 as %g4 -
-      wp_apply hIDStringP $$ [peerID] as %s3 ⟨peerID, -⟩
-      · iframe #; iframe peerID
+      (try wp_auto)
+      wp_apply hIDStringP as %s3 -
       wp_apply hZString as %g5 -
       wp_apply hZStrings as %g6 -
       wp_apply hZInt64 as %g7 -

@@ -240,9 +240,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proofOffline
   ihave #Hlt0 := Hlt
   iunfold fileutil.lockedFile at Hlt0
   iStructNamed Hlt0
-  rw [MethodUnfold.method_unfold
-    (t := go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty) (m := go!"Seek")]
-  wp_call
   try wp_auto
   wp_apply (hseek out2 (by omega)) $$ [Hout] as Hout
   · iexact Hout

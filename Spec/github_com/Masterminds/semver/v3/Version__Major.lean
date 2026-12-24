@@ -25,10 +25,10 @@ variable [package_sem : github_com.Masterminds.semver.v3.Assumptions]
 /-- `v.Major()` of a version `v` points to, at any fraction, kept (2026-11-20, prove-smalllibs: until then of
 any `v` not nil, which a concurrent writer races; and some number) returns its major number. -/
 abbrev semver.Version.Major.spec : Prop :=
-  ∀ (v : Loc) (dq : DFrac) (x : github_com.Masterminds.semver.v3.Version),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 ∗ v ↦{dq} x }}
-    (App (Val (v @!! go.GoType.PointerType github_com.Masterminds.semver.v3.Version.ty @!! go!"Major")) (Val #()))
-  {{ RET #x.major'; v ↦{dq} x }}
+  ∀ (x : github_com.Masterminds.semver.v3.Version),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 }}
+    (App (Val (x @!! github_com.Masterminds.semver.v3.Version.ty @!! go!"Major")) (Val #()))
+  {{ RET #x.major'; True }}
 
 end spec
 

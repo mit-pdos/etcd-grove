@@ -34,32 +34,27 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`cli.Get(ctx, k)` by `New`'s client `cl`, after round `i`'s put fired** (see the file
+/-- **`cli.Get(ctx, k)` on the `*kv` `api` of `New`'s client, after round `i`'s put fired** (see the file
 header): `nil` and a reply whose first key-value's value is `val`, at a revision at least a lower
 bound `r` of the rounds' state's (the read-side law, 2026-11-02, `roundsInv_revLb`); or an error. -/
-theorem client_Get_round [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+theorem client_Get_round [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf γl γv : GName) (keys : List GoString) (val : GoString) (i : Nat)
     (k : GoString) (hk : keys[i]? = some k) (r : Nat) (c cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opGetModel k [])) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isNewClient cl [ep] V ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ kvObjAt api [ep] ∗
         kvRegsAt (⟨ep, E, γr, cid, mid⟩ : SrvAt GF) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗ committedAtLeast γr c ∗
         roundsInv γr γf γl γv keys val ∗ monoNatLbOwn γf (i + 1) ∗ monoNatLbOwn γv r ∗
         srvApi.kvLogLb E.γs F }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ m : RangeRespM, rangeRespMsg resp m ∗
             ⌜m.kvs.head?.map EtcdKv.value = some val ∧ (r : Int) ≤ sint.Z m.hdr.revision⌝) ∨
           ⌜err ≠ GoInterface.nil ∧ resp = null⌝ ) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hrpc0, #Hctx, #Hce, #Hopts, #Hc, #Hinv, #Hlb, #Hrlb, #HF⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hrpc0, #Hctx, #Hce, #Hopts, #Hc, #Hinv, #Hlb, #Hrlb, #HF⟩ HΦ
   ihave #Hrpc := kvRegs_one ep E γr cid mid $$ Hrpc0
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #Hau := getAu_round γr γf γl γv keys val i k hk r $$ [Hinv Hlb Hrlb]
   · iframe #
   wp_apply (client_get_end_to_end api [ep] E γr c cid mid ci cd k sl
@@ -82,30 +77,25 @@ theorem client_Get_round [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEn
   · iright
     ipureintro; exact Herr
 
-/-- **`cli.Get(ctx, k)` by `New`'s client `cl`, after a lower bound `r` of the rounds' state**
+/-- **`cli.Get(ctx, k)` on the `*kv` `api` of `New`'s client, after a lower bound `r` of the rounds' state**
 (C3's watch side, 2026-11-02): `nil` and a reply at a revision at least `r`; or an error. -/
-theorem client_Get_rev [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+theorem client_Get_rev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (api : Loc) (ep : GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (γf γl γv : GName) (keys : List GoString) (val : GoString) (k : GoString)
     (r : Nat) (c cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opGetModel k [])) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isNewClient cl [ep] V ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ kvObjAt api [ep] ∗
         kvRegsAt (⟨ep, E, γr, cid, mid⟩ : SrvAt GF) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗ committedAtLeast γr c ∗
         roundsInv γr γf γl γv keys val ∗ monoNatLbOwn γv r ∗ srvApi.kvLogLb E.γs F }}
-      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+      (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #k)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         (⌜err = GoInterface.nil⌝ ∗ ∃ m : RangeRespM, rangeRespMsg resp m ∗
             ⌜(r : Int) ≤ sint.Z m.hdr.revision⌝) ∨
           ⌜err ≠ GoInterface.nil ∧ resp = null⌝ ) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hcl, #Hrpc0, #Hctx, #Hce, #Hopts, #Hc, #Hinv, #Hrlb, #HF⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hrpc0, #Hctx, #Hce, #Hopts, #Hc, #Hinv, #Hrlb, #HF⟩ HΦ
   ihave #Hrpc := kvRegs_one ep E γr cid mid $$ Hrpc0
-  iunfold isNewClient at Hcl
-  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
-  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
-  wp_pures
-  wp_auto
   ihave #Hau := getRevAu_round γr γf γl γv keys val r $$ [Hinv Hrlb]
   · iframe #
   wp_apply (client_get_end_to_end api [ep] E γr c cid mid ci cd k sl
@@ -126,7 +116,7 @@ theorem client_Get_rev [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv 
   · iright
     ipureintro; exact Herr
 
-theorem client_Get_rev_law_holds [HasExt reflectExt] : client_Get_rev.law (GF := GF) (hG := hG) :=
+theorem client_Get_rev_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : client_Get_rev.law (GF := GF) (hG := hG) :=
   client_Get_rev
 
 end e2e

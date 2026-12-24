@@ -9,7 +9,6 @@ public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Delete
 public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Len
 public import Spec.k8s_io.client_go.util.workqueue.queue__Push
 public import Spec.k8s_io.client_go.util.workqueue.noMetrics__done
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Proof.k8s_io.client_go.util.workqueue.Lemmas
 
 @[expose] public section
@@ -61,23 +60,25 @@ theorem Typed.Done.wp_proof
   iintro %l1 ⟨Hl1, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply (sets.Set.wp_ptr_Delete_of wp_Delete) $$ [$Hproc $Hproc_i $Hl1] as ⟨-, Hproc_i, -⟩
+  wp_apply wp_Delete $$ [$Hproc_i $Hl1] as ⟨Hproc_i, -⟩
   simp only [sets.deleteAll_cons, sets.deleteAll_nil]
-  wp_apply (sets.Set.wp_ptr_Has_of wp_Has) $$ [$Hdirty $Hdirty_i] as ⟨-, Hdirty_i⟩
+  wp_apply wp_Has $$ [$Hdirty_i] as Hdirty_i
   cases hd : (σ.dirty !! k).isSome
   · -- not added meanwhile
     wp_auto
-    wp_apply (sets.Set.wp_ptr_Len_of (T := T) wp_Len) $$ [$Hproc $Hproc_i] as ⟨-, Hproc_i⟩
+    wp_apply (wp_Len (T := T)) $$ [$Hproc_i] as Hproc_i
     have Hwf' := σ.done_wf k Hwf_i Hp
     rw [QState.done_eq, if_neg (by simp [hd])] at Hwf'
     wp_if_destruct
     · wp_apply sync.Cond.wp_Signal $$ [$Hcv]
-      wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
+      wp_apply sync.Mutex.wp_Unlock
+        $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
       · inext; iunfold qLockInv
         iexists ({ σ with processing := GMap.delete k σ.processing } : QState K), drain
         iframe; ipureintro; exact Hwf'
       iapply HΦ; itrivial
-    · wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
+    · wp_apply sync.Mutex.wp_Unlock
+        $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
       · inext; iunfold qLockInv
         iexists ({ σ with processing := GMap.delete k σ.processing } : QState K), drain
         iframe; ipureintro; exact Hwf'
@@ -86,7 +87,8 @@ theorem Typed.Done.wp_proof
     wp_auto
     wp_apply wp_Push $$ [$Hfifo_i] as Hfifo_i
     wp_apply sync.Cond.wp_Signal $$ [$Hcv]
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
+    wp_apply sync.Mutex.wp_Unlock
+      $$ [$Hmu $Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i]
     · have Hwf' := σ.done_wf k Hwf_i Hp
       rw [QState.done_eq, if_pos hd] at Hwf'
       inext; iunfold qLockInv

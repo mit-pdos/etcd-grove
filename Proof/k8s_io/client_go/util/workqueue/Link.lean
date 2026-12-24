@@ -101,8 +101,6 @@ public import Proof.golang_org.x.time.rate.Limiter__reserveN
 public import Proof.golang_org.x.time.rate.NewLimiter
 public import Proof.golang_org.x.time.rate.Reservation__Delay
 public import Proof.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger
-public import Proof.time.Duration__Nanoseconds_ptr
-public import Proof.time.Duration__Seconds_ptr
 public import Proof.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Len
 public import Proof.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Less
 public import Proof.k8s_io.client_go.util.workqueue.waitForPriorityQueue__Peek
@@ -127,17 +125,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.client_go.util.workqueue.Assumptions]
 
-theorem time.Duration.wp_Nanoseconds_ptr :
-    EtcdGrove.time.Duration.Nanoseconds_ptr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Nanoseconds_ptr.wp_proof
-
 theorem math.wp_Pow :
     EtcdGrove.math.Pow.spec (GF := GF) (hG := hG) :=
   EtcdGrove.math.Pow.wp_proof
-
-theorem time.Duration.wp_Seconds_ptr :
-    EtcdGrove.time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds_ptr.wp_proof
 
 theorem heap.wp_down :
     EtcdGrove.heap.down.spec (GF := GF) (hG := hG) :=
@@ -176,7 +166,7 @@ theorem wp_DefaultQueue :
 
 theorem TypedItemExponentialFailureRateLimiter.wp_When :
     EtcdGrove.workqueue.TypedItemExponentialFailureRateLimiter.When.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.workqueue.TypedItemExponentialFailureRateLimiter.When.wp_proof time.Duration.wp_Nanoseconds_ptr math.wp_Pow
+  EtcdGrove.workqueue.TypedItemExponentialFailureRateLimiter.When.wp_proof _root_.Perennial.time.Duration.wp_Nanoseconds math.wp_Pow
 
 theorem TypedItemExponentialFailureRateLimiter.wp_Forget :
     EtcdGrove.workqueue.TypedItemExponentialFailureRateLimiter.Forget.spec (GF := GF) (hG := hG) :=
@@ -212,7 +202,7 @@ theorem wp_NewTypedMaxOfRateLimiter :
 
 theorem rate.Limit.wp_tokensFromDuration :
     EtcdGrove.rate.Limit.tokensFromDuration.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.rate.Limit.tokensFromDuration.wp_proof time.Duration.wp_Seconds_ptr
+  EtcdGrove.rate.Limit.tokensFromDuration.wp_proof _root_.Perennial.time.Duration.wp_Seconds
 
 theorem rate.Limiter.wp_advance :
     EtcdGrove.rate.Limiter.advance.spec (GF := GF) (hG := hG) :=
@@ -314,10 +304,6 @@ theorem Typed.wp_Add :
     EtcdGrove.workqueue.Typed.Add.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.Typed.Add.wp_proof sets.Set.wp_Has sets.Set.wp_Insert queue.wp_Push queue.wp_Touch noMetrics.wp_add
 
-theorem delayingType.wp_Add :
-    EtcdGrove.workqueue.delayingType.Add.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.workqueue.delayingType.Add.wp_proof Typed.wp_Add
-
 theorem Typed.wp_ShuttingDown :
     EtcdGrove.workqueue.Typed.ShuttingDown.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.Typed.ShuttingDown.wp_proof
@@ -364,7 +350,7 @@ theorem waitForPriorityQueue.wp_Peek :
 
 theorem delayingType.wp_waitingLoop :
     EtcdGrove.workqueue.delayingType.waitingLoop.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.workqueue.delayingType.waitingLoop.wp_proof delayingType.wp_Add Typed.wp_ShuttingDown wp_insert heap.wp_Init_ heap.wp_Pop utilruntime.wp_HandleCrashWithLogger waitForPriorityQueue.wp_Len waitForPriorityQueue.wp_Less waitForPriorityQueue.wp_Swap waitForPriorityQueue.wp_Push waitForPriorityQueue.wp_Pop waitForPriorityQueue.wp_Peek
+  EtcdGrove.workqueue.delayingType.waitingLoop.wp_proof Typed.wp_Add Typed.wp_ShuttingDown wp_insert heap.wp_Init_ heap.wp_Pop utilruntime.wp_HandleCrashWithLogger waitForPriorityQueue.wp_Len waitForPriorityQueue.wp_Less waitForPriorityQueue.wp_Swap waitForPriorityQueue.wp_Push waitForPriorityQueue.wp_Pop waitForPriorityQueue.wp_Peek
 
 theorem wp_newDelayingQueue :
     EtcdGrove.workqueue.newDelayingQueue.spec (GF := GF) (hG := hG) :=
@@ -466,13 +452,13 @@ theorem Typed.wp_ShutDownWithDrain :
     EtcdGrove.workqueue.Typed.ShutDownWithDrain.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.Typed.ShutDownWithDrain.wp_proof sets.Set.wp_Len
 
-theorem delayingType.wp_ShuttingDown :
-    EtcdGrove.workqueue.delayingType.ShuttingDown.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.workqueue.delayingType.ShuttingDown.wp_proof Typed.wp_ShuttingDown
+theorem delayingType.wp_Add :
+    EtcdGrove.workqueue.delayingType.Add.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.workqueue.delayingType.Add.wp_proof Typed.wp_Add
 
 theorem delayingType.wp_AddAfter :
     EtcdGrove.workqueue.delayingType.AddAfter.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.workqueue.delayingType.AddAfter.wp_proof delayingType.wp_ShuttingDown delayingType.wp_Add
+  EtcdGrove.workqueue.delayingType.AddAfter.wp_proof Typed.wp_ShuttingDown Typed.wp_Add
 
 theorem delayingType.wp_Done :
     EtcdGrove.workqueue.delayingType.Done.spec (GF := GF) (hG := hG) :=
@@ -493,6 +479,10 @@ theorem delayingType.wp_ShutDown :
 theorem delayingType.wp_ShutDownWithDrain :
     EtcdGrove.workqueue.delayingType.ShutDownWithDrain.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.delayingType.ShutDownWithDrain.wp_proof Typed.wp_ShutDownWithDrain
+
+theorem delayingType.wp_ShuttingDown :
+    EtcdGrove.workqueue.delayingType.ShuttingDown.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.workqueue.delayingType.ShuttingDown.wp_proof Typed.wp_ShuttingDown
 
 theorem noMetrics.wp_updateUnfinishedWork :
     EtcdGrove.workqueue.noMetrics.updateUnfinishedWork.spec (GF := GF) (hG := hG) :=

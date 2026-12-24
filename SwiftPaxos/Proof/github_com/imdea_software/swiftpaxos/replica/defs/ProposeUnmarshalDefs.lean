@@ -139,7 +139,12 @@ theorem state.Key.Unmarshal.wp_proof (t : Loc) (o : state.Key) (rd : GoInterface
     have hd : List.drop data.length (List.replicate 8 (zero_val w8)) = [] := by
       rw [h8]; rfl
     isimp only [hd] at Hsl
-    wp_apply encoding.binary.wp_LittleEndian_Uint64 sl data _ [] h8 $$ [$Hsl] as Hsl
+    ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+    · iPkgInit
+    ihave #Hinit := encoding.binary.isInit_access $$ Hbin
+    icases Hinit with ⟨#Hle, -⟩
+    wp_auto
+    wp_apply encoding.binary.wp_littleEndian_Uint64 _ sl data [] _ h8 $$ [$Hsl] as Hsl
     try wp_auto
     iapply HΦ
     iexists data

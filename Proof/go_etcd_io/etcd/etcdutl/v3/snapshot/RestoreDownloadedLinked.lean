@@ -98,7 +98,7 @@ theorem v3Manager.Restore.wp_fromSaved
   obtain ⟨⟨id, v, hmem⟩, hrem⟩ := hsingle D T hdata.1 hdata.2
   wp_apply (v3Manager.Restore.wp_proof s lg d b root R j i jr qd qr dst hr m (payload xs)
     hb hs.2.1 hs.2.2.1 hne hdb hsnap hparent htouch D T digest hdata.2 hashState hcmp hNew
-    size id v hsize hmem hrem name url token peers hcomma heq hurl hip hurllen hnz hempty hroot
+    size (some id) hsize ⟨v, hmem⟩ hrem name url token peers hcomma heq hurl hip hurllen hnz hempty hroot
     henv hfips hk hwd hwt hshort htmp htt hts hpf hctxlen)
     $$ [Hs Hpeers Htok HT Hd Hc Hdst Hm Hb Hr Hrn] as %err Hres
   · iframe; iframe #

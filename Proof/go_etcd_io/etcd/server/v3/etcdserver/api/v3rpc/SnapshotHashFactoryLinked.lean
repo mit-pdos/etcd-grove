@@ -3,7 +3,7 @@ inspects the concrete writer's method set. Both clients can use a single
 constructor contract and the same abstract digest. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotHashLinked
-public import Perennial.Code.crypto.sha256
+public import Perennial.Proof.crypto.sha256.Base
 
 @[expose] public section
 noncomputable section

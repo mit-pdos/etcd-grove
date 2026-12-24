@@ -31,7 +31,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 section closed
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasClock
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasReflect trivialExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
 

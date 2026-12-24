@@ -70,7 +70,8 @@ theorem Permission.PbModelMergeFrom.wp_proof :
     wp_join iprop(∃ v1 : authpb.Permission, "Hl" ∷ l ↦ v1 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
         "HB2" ∷ v1.Key' ↦* c.key ∗ "HB3" ∷ v1.RangeEnd' ↦* c.rangeEnd ∗
         "Hu" ∷ v1.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v1.unknownFields' (DFrac.own 1) ∗
-        "%Hv" ∷ ⌜v1.PermType' = (if f1 = 0 then c.permType else f1)⌝)
+        "%Hv" ∷ ⌜v1.PermType' = (if f1 = 0 then c.permType else f1) ∧
+          (c.uf = [] → v1.unknownFields' = slice.nil)⌝)
       with [Hl m src HB2 HB3 Hu Hucap] as ⟨%v1, Hl, m, src, HB2, HB3, Hu, Hucap, %Hv⟩
     · first
         | (try wp_auto
@@ -79,14 +80,14 @@ theorem Permission.PbModelMergeFrom.wp_proof :
              | (iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (if_neg (show ¬ f1 = 0 by assumption)).symm)
+                try (ipureintro; exact ⟨(if_neg (show ¬ f1 = 0 by assumption)).symm, Hs.2⟩)
                 done)
              | (isplitr
                 · ipureintro; rfl
                 iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (if_neg (show ¬ f1 = 0 by assumption)).symm)
+                try (ipureintro; exact ⟨(if_neg (show ¬ f1 = 0 by assumption)).symm, Hs.2⟩)
                 done)))
         | (try wp_auto
            first | wp_join_done | skip
@@ -94,14 +95,14 @@ theorem Permission.PbModelMergeFrom.wp_proof :
              | (iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (Hs).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm)
+                try (ipureintro; exact ⟨(Hs.1).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm, Hs.2⟩)
                 done)
              | (isplitr
                 · ipureintro; rfl
                 iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (Hs).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm)
+                try (ipureintro; exact ⟨(Hs.1).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm, Hs.2⟩)
                 done)))
     · first
         | (try wp_auto
@@ -110,14 +111,14 @@ theorem Permission.PbModelMergeFrom.wp_proof :
              | (iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (if_neg (show ¬ f1 = 0 by assumption)).symm)
+                try (ipureintro; exact ⟨(if_neg (show ¬ f1 = 0 by assumption)).symm, Hs.2⟩)
                 done)
              | (isplitr
                 · ipureintro; rfl
                 iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (if_neg (show ¬ f1 = 0 by assumption)).symm)
+                try (ipureintro; exact ⟨(if_neg (show ¬ f1 = 0 by assumption)).symm, Hs.2⟩)
                 done)))
         | (try wp_auto
            first | wp_join_done | skip
@@ -125,21 +126,22 @@ theorem Permission.PbModelMergeFrom.wp_proof :
              | (iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (Hs).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm)
+                try (ipureintro; exact ⟨(Hs.1).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm, Hs.2⟩)
                 done)
              | (isplitr
                 · ipureintro; rfl
                 iexists _
                 iframe
                 try iframe
-                try (ipureintro; exact (Hs).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm)
+                try (ipureintro; exact ⟨(Hs.1).trans (if_pos (show (W32 0 : w32) = 0 from rfl)).symm, Hs.2⟩)
                 done)))
   -- `Key`
   all_goals
     wp_join iprop(∃ v2 : authpb.Permission, "Hl" ∷ l ↦ v2 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
         "HB2" ∷ v2.Key' ↦* (if f2 = [] then c.key else f2) ∗ "HB3" ∷ v2.RangeEnd' ↦* c.rangeEnd ∗
         "Hu" ∷ v2.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v2.unknownFields' (DFrac.own 1) ∗
-        "%Hv" ∷ ⌜v2.PermType' = (if f1 = 0 then c.permType else f1)⌝)
+        "%Hv" ∷ ⌜v2.PermType' = (if f1 = 0 then c.permType else f1) ∧
+          (c.uf = [] → v2.unknownFields' = slice.nil)⌝)
       with [Hl m src HB2 HB3 Hu Hucap] as ⟨%v2, Hl, m, src, HB2, HB3, Hu, Hucap, %Hv⟩
     · first
         | (wp_apply (wp_slice_literal_nonnull (V := w8) [])
@@ -230,7 +232,8 @@ theorem Permission.PbModelMergeFrom.wp_proof :
     wp_join iprop(∃ v3 : authpb.Permission, "Hl" ∷ l ↦ v3 ∗ "m" ∷ m_ptr ↦ l ∗ "src" ∷ src_ptr ↦ src ∗
         "HB2" ∷ v3.Key' ↦* (if f2 = [] then c.key else f2) ∗ "HB3" ∷ v3.RangeEnd' ↦* (if f3 = [] then c.rangeEnd else f3) ∗
         "Hu" ∷ v3.unknownFields' ↦* c.uf ∗ "Hucap" ∷ ownSliceCap w8 v3.unknownFields' (DFrac.own 1) ∗
-        "%Hv" ∷ ⌜v3.PermType' = (if f1 = 0 then c.permType else f1)⌝)
+        "%Hv" ∷ ⌜v3.PermType' = (if f1 = 0 then c.permType else f1) ∧
+          (c.uf = [] → v3.unknownFields' = slice.nil)⌝)
       with [Hl m src HB2 HB3 Hu Hucap] as ⟨%v3, Hl, m, src, HB2, HB3, Hu, Hucap, %Hv⟩
     · first
         | (wp_apply (wp_slice_literal_nonnull (V := w8) [])
@@ -332,7 +335,15 @@ theorem Permission.PbModelMergeFrom.wp_proof :
     iframe Hl
     simp only [permMergeC, List.append_nil]
     iframe
-    try (ipureintro; exact Hv)
+    first
+      | (ipureintro; exact Hv)
+      | (ipureintro
+         refine ⟨Hv.1, fun h => ?_⟩
+         exfalso
+         have hu0 := (List.append_eq_nil_iff.1 h).2
+         rw [hu0] at Hul
+         simp only [List.length_nil] at Hul
+         word)
 
 end proof
 

@@ -3,8 +3,8 @@ Proof of `Spec/k8s_io/apimachinery/pkg/util/sets/KeySet.lean`. Lean-first.
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
 public import Spec.k8s_io.apimachinery.pkg.util.sets.KeySet
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 
 @[expose] public section
 
@@ -83,7 +83,7 @@ theorem KeySet.wp_proof (wp_Insert : Set.Insert.spec (GF := GF) (hG := hG)) :
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (Set.wp_ptr_Insert_of wp_Insert) $$ [$ret $Hr $Hl1] as ⟨ret, Hr, -⟩
+    wp_apply wp_Insert $$ [$Hr $Hl1] as ⟨Hr, -⟩
     (try wp_auto)
     unfold forMapPostcondition
     iright; ileft

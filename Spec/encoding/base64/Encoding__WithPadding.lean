@@ -25,11 +25,11 @@ variable [package_sem : _root_.Perennial.encoding.base64.Assumptions]
 
 /-- `e.WithPadding(NoPadding)`: a copy of `*e` whose `padChar` is `NoPadding` (`-1`). -/
 abbrev base64.Encoding.WithPadding.spec : Prop :=
-  ∀ (e : Loc) (enc : _root_.Perennial.encoding.base64.Encoding) (dqe : DFrac),
-  {{ (e ↦{dqe} enc : IProp GF) }}
-    (App (Val (e @!! go.GoType.PointerType _root_.Perennial.encoding.base64.Encoding.ty @!!
+  ∀ (enc : _root_.Perennial.encoding.base64.Encoding),
+  {{ (True : IProp GF) }}
+    (App (Val (enc @!! _root_.Perennial.encoding.base64.Encoding.ty @!!
       go!"WithPadding")) (Val _root_.Perennial.encoding.base64.NoPadding))
-  {{ (e' : Loc), RET #e'; e ↦{dqe} enc ∗ e' ↦ { enc with padChar' := W32 (-1) } }}
+  {{ (e' : Loc), RET #e'; e' ↦ { enc with padChar' := W32 (-1) } }}
 
 end spec
 

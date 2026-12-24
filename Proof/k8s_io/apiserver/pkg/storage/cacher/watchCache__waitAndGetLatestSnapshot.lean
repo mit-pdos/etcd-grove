@@ -59,9 +59,6 @@ theorem watchCache.waitAndGetLatestSnapshot.wp_proof
   · iframe #
   rw [← Hci]
   (try wp_auto)
-  rw [watchCache.TypeAssumptions.ptr_RLock_unfold.method_unfold]
-  wp_pures
-  (try wp_auto)
   wp_apply (sync.RWMutex.wp_RLock (structFieldRef watchCache go!"RWMutex" wc) (wcLockP wc γ)) $$ [Htok] as ⟨Hrl, HP⟩
   · iframe #; iframe
   (try wp_auto)
@@ -74,9 +71,6 @@ theorem watchCache.waitAndGetLatestSnapshot.wp_proof
   cases err with
   | ok ei =>
     -- the wait's error
-    (try wp_auto)
-    rw [watchCache.TypeAssumptions.ptr_RUnlock_unfold.method_unfold]
-    wp_pures
     (try wp_auto)
     wp_apply (sync.RWMutex.wp_RUnlock (structFieldRef watchCache go!"RWMutex" wc) (wcLockP wc γ)) $$ [Hrl Hl] as Htok
     · iframe #; iframe Hrl; inext; iunfold wcLockP; iexists st; iframe
@@ -94,9 +88,6 @@ theorem watchCache.waitAndGetLatestSnapshot.wp_proof
   · iframe #; iframe
   iunfold wcLockPSt at Hl
   icases Hl with ⟨Hrv, Hown⟩
-  (try wp_auto)
-  rw [watchCache.TypeAssumptions.ptr_RUnlock_unfold.method_unfold]
-  wp_pures
   (try wp_auto)
   wp_apply (sync.RWMutex.wp_RUnlock (structFieldRef watchCache go!"RWMutex" wc) (wcLockP wc γ)) $$ [Hrl Hrv Hown] as Htok
   · iframe #; iframe Hrl; inext; iunfold wcLockP; iexists st; unfold wcLockPSt; iframe

@@ -32,7 +32,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
 public import Spec.strconv.FormatBool
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
@@ -556,7 +556,7 @@ theorem EtcdServer.Range.wp_proof
     EtcdServer.Range.spec (GF := GF) (hG := hG) := by
   have hRange := txn.Range.spec_ctx hRange
   intro s E ρ γr c ctx cd tok r o ot te Q F n hany
-  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #HtokC, #Hct, Hto, #Hr, %Hvst, #Hdep, #HF⟩
+  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #HtokC, #Hct, Hto, #Hr, #HrC, %Hvst, #Hdep, #HF⟩
   imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer

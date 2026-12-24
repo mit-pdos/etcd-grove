@@ -37,9 +37,8 @@ theorem TCPConn.CloseWrite.wp_proof : TCPConn.CloseWrite.spec (GF := GF) (hG := 
   ihave #Ht2 := Ht
   iStructNamed Ht2
   iStructNamed Hv
-  (try wp_method_call)
   wp_auto
-  wp_apply wp_TCPConn_ok _ fd Hfdn $$ Ht
+  wp_apply conn.ok.wp_proofNonnil _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply wp_fd_closeWrite fd cn s a _ _ _ Q $$ Hfd Hat HAU as %res %e HQ #He

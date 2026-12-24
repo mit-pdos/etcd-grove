@@ -49,7 +49,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Bitvec.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Bitvec.ty) go!"Clear"))) (Var "bv")) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve Bitvec.ty go!"Clear"))) (App (Val (GoInstruction (GoLoad Bitvec.ty))) (Var "bv"))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Bitvec.ty))) (Pair (Var "bv") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint32))) (Pair (App (Val (GoInstruction (GoOp GoMul go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "asize")) (Val #(W32 64)))) (App (Val (GoInstruction (GoLoad go.uint32))) (Var "size")))))

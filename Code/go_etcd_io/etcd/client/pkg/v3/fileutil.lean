@@ -229,7 +229,7 @@ noncomputable def fileReader.FileInfo.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "fr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType fileReader.ty)))) (Var "fr"))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType fileReader.ty) go!"Stat"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fileReader.ty)))) (Var "fr"))) (Val #()))
+  (Let "__p" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Stat"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (StructFieldRef fileReader.ty go!"File"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fileReader.ty)))) (Var "fr"))))) (Val #()))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -832,7 +832,7 @@ noncomputable def CheckDirPermission.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileMode.ty go!"Perm"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileInfo.ty go!"Mode"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.os.FileInfo.ty))) (Var "dirInfo"))) (Val #()))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileMode.ty go!"Perm"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.os.FileInfo.ty go!"Mode"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.os.FileInfo.ty))) (Var "dirInfo"))) (Val #()))) (Val #()))
   (Let "dirMode" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.fs.FileMode.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.fs.FileMode.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -845,7 +845,7 @@ noncomputable def CheckDirPermission.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.os.FileMode.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.fs.FileMode.ty))) (Var "dirMode")) (App (Val (GoInstruction (GoLoad _root_.Perennial.os.FileMode.ty))) (Var "perm"))))))
   (Let "$r0" (Let "$a0" (Val #(go!"directory %q exist, but the permission is %q. The recommended permission is %q to prevent possible unprivileged access to the data"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (Var "dir")))
-  (Let "$sl1" (App (Val (GoInstruction (Convert _root_.Perennial.io.fs.FileMode.ty go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.fs.FileInfo.ty go!"Mode"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.os.FileInfo.ty))) (Var "dirInfo"))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert _root_.Perennial.io.fs.FileMode.ty go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.os.FileInfo.ty go!"Mode"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.os.FileInfo.ty))) (Var "dirInfo"))) (Val #())))
   (Let "$sl2" (App (Val (GoInstruction (Convert _root_.Perennial.os.FileMode.ty go.any))) (App (Val (GoInstruction (Convert go.untypedInt _root_.Perennial.os.FileMode.ty))) (Val PrivateDirMode)))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1"))), (KeyedElement none (ElementExpression go.any (Var "$sl2")))])))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -1996,7 +1996,7 @@ noncomputable def purgeFile.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "flock"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LockedFile.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (StructFieldRef LockedFile.ty go!"File"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2010,7 +2010,7 @@ noncomputable def purgeFile.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"failed to unlock/close"))
   (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"path"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LockedFile.ty) go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (StructFieldRef LockedFile.ty go!"File"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))))) (Val #()))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$sl1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
@@ -2045,14 +2045,14 @@ noncomputable def purgeFile.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Error"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "flock"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LockedFile.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (StructFieldRef LockedFile.ty go!"File"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))))) (Val #()))
   (Let "closeErr" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "closeErr")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"failed to unlock/close"))
   (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"path"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LockedFile.ty) go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))) (Val #()))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (StructFieldRef LockedFile.ty go!"File"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LockedFile.ty)))) (Var "l"))))) (Val #()))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$sl1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "closeErr"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))

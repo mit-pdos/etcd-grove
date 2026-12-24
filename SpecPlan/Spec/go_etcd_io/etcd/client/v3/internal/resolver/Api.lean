@@ -4,6 +4,8 @@
 * `resolverAt r eps` (exclusive: `SetEndpoints` writes its field; the client holds it under
   `epMu`): an `*EtcdManualResolver` with the endpoints `eps` (read-only strings), its grpc manual
   resolver's state (2a: `UpdateState` once grpc has built it).
+* `resolverCloser r` (exclusive): the right to close it, what grpc's `manual.Resolver.Close` takes of
+  the embedded resolver.
 -/
 module
 
@@ -28,6 +30,16 @@ variable [sem : go.Semantics]
 
 /-- **A resolver with the endpoints `eps`** (exclusive). -/
 opaque resolverAt [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] (r : Loc) (eps : List GoString) : IProp GF := iprop(True)
+
+open go_etcd_io.etcd.client.v3.internal.resolver google_golang_org.grpc.resolver.manual in
+/-- **The right to close the resolver `r`** (the main tree's `etcdResolverCloser`): half of its
+embedded `*manual.Resolver` and that one's `CloseCallback`, never written after `New`, a function
+that returns. -/
+def resolverCloser (r : Loc) : IProp GF :=
+  iprop(∃ (mr : Loc) (f : GoFunc),
+    r.[EtcdManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
+    mr.[Resolver, go!"CloseCallback"] ↦□ f ∗
+    □ (∀ Φ : val → IProp GF, ▷ Φ #() -∗ WP (App (Val #f) (Val #())) {{ Φ }}))
 
 end res
 

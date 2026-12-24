@@ -136,7 +136,7 @@ theorem NewServer.wp_proofRG
     (h4 : v2stats.NewServerStats.spec (GF := GF) (hG := hG))
     (h5 : membership.RaftCluster.String.spec (GF := GF) (hG := hG))
     (h6 : v2stats.NewLeaderStats.spec (GF := GF) (hG := hG))
-    (h7 : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (h7 : types.ID.String.spec (GF := GF) (hG := hG))
     (h8 : bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG))
     -- (2026-10-27) the node API's node specs, at the cluster's storage model
     (h9 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Ready.spec (GF := GF) (hG := hG))
@@ -157,7 +157,7 @@ theorem NewServer.wp_proofRG
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPBuiltH (GF := GF) (hG := hG))
@@ -721,7 +721,7 @@ theorem NewServer.wp_proofRG
   · iexact Hrc
   wp_apply h4 as %sstats ⟨%Hssnn, #HssI⟩
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids ⟨nodeID, -⟩
+  wp_apply h7 as %ids -
   wp_apply h6 as %lstats ⟨%Hlsnn, #Hlsi, Hlsf⟩
   (try wp_auto)
   -- the server's literal: `readych`, `lgMu`, `errorc`, the raft wrapper
@@ -829,8 +829,9 @@ theorem NewServer.wp_proofRG
   · iunfold bootCfgRO at Hcfgro
     icases Hcfgro with ⟨-, #H, -⟩
     iexact H
-  wp_apply h13 $$ [ClientURLs] as %cus ⟨ClientURLs, ⟨%cuss, Hcus, %Hcuss⟩⟩
-  · iframe ClientURLs; iframe #
+  (try wp_auto)
+  wp_apply h13 $$ [] as %cus ⟨%cuss, Hcus, %Hcuss⟩
+  · iframe #
   -- (prove-ps2-srvgoroutines, 2026-11-24) the attributes' URLs, read-only for good (`srvAttrsRO`)
   ipersist Hcus
   (try wp_auto)
@@ -872,7 +873,7 @@ theorem NewServer.wp_proofRG
       pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply h7 $$ [$nodeID] as %ids2 ⟨nodeID, %Hids2⟩
+  wp_apply h7 as %ids2 %Hids2
   (try wp_auto)
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lbl Hlbl
   wp_apply wp_mapInsert go.string lbl _ _ _ $$ [$Hlbl] as Hlbl
@@ -934,7 +935,8 @@ theorem NewServer.wp_proofRG
   · iPkgInit
   ihave #Hmapkg : isPkgInit (PROP := IProp GF) pkg_id.math $$ []
   · iPkgInit
-  wp_apply h22 $$ [$minTTL] as %secs ⟨minTTL, %Hsecs⟩
+  (try wp_auto)
+  wp_apply h22 as %secs %Hsecs
   wp_apply h23 as %ceil %Hceil
   (try wp_auto)
   -- `int64(math.Ceil(...))`: the truncation, which fits (`wp_float64_to_int64`)
@@ -3604,7 +3606,7 @@ theorem NewServer.wp_proofRAt
     (h4 : v2stats.NewServerStats.spec (GF := GF) (hG := hG))
     (h5 : membership.RaftCluster.String.spec (GF := GF) (hG := hG))
     (h6 : v2stats.NewLeaderStats.spec (GF := GF) (hG := hG))
-    (h7 : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (h7 : types.ID.String.spec (GF := GF) (hG := hG))
     (h8 : bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG))
     -- (2026-10-27) the node API's node specs, at the cluster's storage model
     (h9 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Ready.spec (GF := GF) (hG := hG))
@@ -3625,7 +3627,7 @@ theorem NewServer.wp_proofRAt
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)
@@ -3761,7 +3763,7 @@ theorem NewServer.wp_proofR
     (h4 : v2stats.NewServerStats.spec (GF := GF) (hG := hG))
     (h5 : membership.RaftCluster.String.spec (GF := GF) (hG := hG))
     (h6 : v2stats.NewLeaderStats.spec (GF := GF) (hG := hG))
-    (h7 : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (h7 : types.ID.String.spec (GF := GF) (hG := hG))
     (h8 : bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG))
     -- (2026-10-27) the node API's node specs, at the cluster's storage model
     (h9 : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Ready.spec (GF := GF) (hG := hG))
@@ -3782,7 +3784,7 @@ theorem NewServer.wp_proofR
     (h19 : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (h20 : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (h21 : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
-    (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
+    (h22 : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)

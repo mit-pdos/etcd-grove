@@ -36,6 +36,10 @@ theorem encode.wp_proof_sum : ∀ (replica seq : w64) (kind : w8) (key val : Lis
         ownSliceCap w8 b (DFrac.own 1) }} := by
   intro replica seq kind key val Hkv
   wp_start
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨#Hle, -⟩
   wp_auto
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hl
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hl'
@@ -54,7 +58,8 @@ theorem encode.wp_proof_sum : ∀ (replica seq : w64) (kind : w8) (key val : Lis
     Hcap as %b ⟨Hb, Hbcap, %Hbc⟩
   rw [show List.replicate 25 (zero_val w8) =
     List.replicate 8 (W8 0) ++ List.replicate 17 (W8 0) from rfl]
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 b (List.replicate 8 (W8 0))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ b (List.replicate 8 (W8 0))
     (List.replicate 17 (W8 0)) replica rfl $$ [$Hb] as Hb
   ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   have hr := u64Le_length replica
@@ -68,7 +73,8 @@ theorem encode.wp_proof_sum : ∀ (replica seq : w64) (kind : w8) (key val : Lis
       List.replicate 8 (W8 0) ++ List.replicate 9 (W8 0) by
     rw [show sint.nat (W64 8) = (u64Le replica).length by rw [hr]; rfl, List.drop_left]; rfl]
   wp_auto
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 _ (List.replicate 8 (W8 0))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ _ (List.replicate 8 (W8 0))
     (List.replicate 9 (W8 0)) seq rfl $$ [$Hb2] as Hb2
   rw [show (u64Le replica ++ List.replicate 17 (W8 0)).take (sint.nat (W64 8)) = u64Le replica by
     rw [show sint.nat (W64 8) = (u64Le replica).length by rw [hr]; rfl, List.take_left]]
@@ -102,7 +108,8 @@ theorem encode.wp_proof_sum : ∀ (replica seq : w64) (kind : w8) (key val : Lis
     rw [show sint.nat (W64 17) = 17 from rfl, List.take_left' hA]]
   wp_auto
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
-  wp_apply encoding.binary.wp_LittleEndian_PutUint64 _ (List.replicate 8 (W8 0))
+  try wp_auto
+  wp_apply encoding.binary.wp_littleEndian_PutUint64 _ _ (List.replicate 8 (W8 0))
     [] _ rfl $$ [$Hb2] as Hb2
   ihave Hb := ownSlice_combine (W64 17) b (DFrac.own 1) (u64Le replica ++ u64Le seq ++ [kind])
     _ (W64 0) b.len ⟨by rw [hA]; rfl, by decide, by decide, by rw [Hbl]; decide⟩ $$ Hb1 Hb2

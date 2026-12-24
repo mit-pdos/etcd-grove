@@ -33,7 +33,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
-theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
+theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof [HasExt reflectExt]
     (hLog : NewLoggableTxnRequest.spec (GF := GF) (hG := hG))
     (hNil : txn.isNil.spec (GF := GF) (hG := hG))
     (hGRR : ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG))
@@ -41,7 +41,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
     (hGen : txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG)) :
     txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) := by
   intro lg d now r t resp err P
-  wp_start as ⟨#Hlg, #Hr, HP, Hresp⟩
+  wp_start as ⟨#Hlg, #Hr, #HrC, HP, Hresp⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit

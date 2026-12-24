@@ -161,9 +161,6 @@ theorem remove_grow (wp_find : items.find.spec (GF := GF) (hG := hG))
           (fun e he => by simpa using he) $$ Hall
         rw [show targetItem o (Target.key k) item = o.item item k from rfl]
         wp_auto
-        wp_method_call
-        wp_call
-        wp_auto
         wp_apply wp_find o isl is (DFrac.own 1) item k less Hsorted $$ [Hisl] as %idx %fnd ⟨Hisl, %Hres⟩
         · iframe # ∗
         obtain ⟨Hidx, Hidx0, Hfound⟩ := Hres
@@ -248,9 +245,6 @@ theorem remove_grow (wp_find : items.find.spec (GF := GF) (hG := hG))
           simp only [Target.code] at Htyp
           subst Htyp
           rw [show targetItem o (Target.key k) item = o.item item k from rfl]
-          wp_auto
-          wp_method_call
-          wp_call
           wp_auto
           wp_apply wp_find o isl is (DFrac.own 1) item k less hsi $$ [Hisl] as %idx %fnd ⟨Hisl, %Hres⟩
           · iframe # ∗

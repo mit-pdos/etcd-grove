@@ -146,38 +146,32 @@ set_option hygiene false in
 /-- `Serve`'s three `ResolveU64`s, the first with the output's error kind (`Hxs`). -/
 local macro "resolve3" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-    p_ptr _ p xs _) $$ [p Hp] as %xs1 ⟨%Hxs, p, Hp⟩
-  · iframe
+  wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p xs _) $$ Hp as %xs1 ⟨%Hxs, Hp⟩
   (try wp_auto)
-  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-    p_ptr _ p xs1 _) $$ [p Hp] as %xs2 ⟨-, p, Hp⟩
-  · iframe
+  wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p xs1 _) $$ Hp as %xs2 ⟨-, Hp⟩
   (try wp_auto)
-  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-    p_ptr _ p xs2 _) $$ [p Hp] as %xs3 ⟨-, p, Hp⟩
-  · iframe
+  wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p xs2 _) $$ Hp as %xs3 ⟨-, Hp⟩
   (try wp_auto)))
 
 set_option hygiene false in
 /-- `resolve3`'s first (for a ghost update after it). -/
 local macro "resolve1" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-    p_ptr _ p xs _) $$ [p Hp] as %xs1 ⟨%Hxs, p, Hp⟩
-  · iframe))
+  wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p xs _) $$ Hp as %xs1 ⟨%Hxs, Hp⟩))
 
 set_option hygiene false in
 /-- `resolve3`'s last two. -/
 local macro "resolve2" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-    p_ptr _ p xs1 _) $$ [p Hp] as %xs2 ⟨-, p, Hp⟩
-  · iframe
+  wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p xs1 _) $$ Hp as %xs2 ⟨-, Hp⟩
   (try wp_auto)
-  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
-    p_ptr _ p xs2 _) $$ [p Hp] as %xs3 ⟨-, p, Hp⟩
-  · iframe
+  wp_apply (linkv.wp_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p xs2 _) $$ Hp as %xs3 ⟨-, Hp⟩
   (try wp_auto)))
 
 theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))

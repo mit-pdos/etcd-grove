@@ -12,7 +12,7 @@ public import Spec.google_golang_org.grpc.clientTransportStream__handleRSTStream
 public import Spec.google_golang_org.grpc.clientTransportStream__closeStream
 public import Spec.google_golang_org.grpc.errCodeString
 public import Spec.google_golang_org.grpc.status.Newf
-public import Spec.time.Time__After
+public import Perennial.Spec.time.Time__After
 public import Perennial.Spec.time.Now
 public import Proof.fmt.SprintfPure
 
@@ -141,7 +141,8 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
          | ((try wp_auto)
             wp_apply (wp_Now _) $$ [$Hmclk] as %tn -
             (try wp_auto)
-            wp_apply wp_After $$ [$d] as %b Hd
+            wp_apply wp_After
+            generalize time.Time.after _ _ = b
             cases hb : b
             all_goals first
               | (guard_hyp hb : b = true
@@ -167,7 +168,7 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
     · iapply BigSepL2.bigSepL2_cons.2
       isplitl []
       · unfold _root_.Perennial.fmt.isArg
-        ipureintro; rfl
+        ipureintro; exact _root_.Perennial.fmt.StrArg.str nm
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
     (try wp_auto)
     wp_apply status.Status.Err.wp_proofRo st c0 m hc0 $$ Hst as %e ⟨%ei, %he, #Hgs⟩

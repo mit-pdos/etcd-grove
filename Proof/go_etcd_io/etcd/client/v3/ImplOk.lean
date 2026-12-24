@@ -7,7 +7,8 @@ does not translate, whose axiom named the table entry (`X.wp_proof`), is goose `
 package's `Assumptions` pin the entry (`FuncUnfold`). `X.implSpec impl` is
 `X.spec` with the body `impl` in place of the entry, the axiom `X.implOk` is `X.implSpec X.impl`, and
 `X.wp_proof : X.spec` (the files `<X>.lean`) is a theorem from it. `streamKeyFromCtx` has
-no witness yet: it needs a shared model (`notes/axiom-review/pinN6-clientv3.md`). (#102 item 12, 2026-12-22)
+no witness yet: it needs a shared model of grpc's outgoing metadata and of `%+v` of a map
+(`notes/axiom-review/pinN6-clientv3.md`; a body that loops forever satisfies the statement, but shows only that it is consistent, #102). (#102 item 12, 2026-12-22)
 `Client.Close`, the other one, is translated and proved over its body (`Client__Close.lean`).
 (pinEb, 2026-12-16, etcd-grove#94 7785211878) `WithRequireLeader` and `withVersion` are no longer `trusted`: goose
 translates their bodies (`Code/go_etcd_io/etcd/client/v3/chunk4.lean`, `WithRequireLeader.impl` and

@@ -74,15 +74,15 @@ variable [C : net.rpc.RpcCodec netDistGF]
 
 /-- The frozen `client.BufferClient.Connect.spec` over the codec `C`. -/
 abbrev client.BufferClient.Connect.specG : Prop :=
-  ∀ (b : Loc) (cid : w32) (maddr : GoString) (mport : w64) (W : net.rpc.RpcWorld netDistGF)
+  ∀ (b c : Loc) (cid : w32) (maddr : GoString) (mport : w64) (W : net.rpc.RpcWorld netDistGF)
     (γ : sp.Names) (γc γm γl : GName),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
-      client.bufFresh b cid maddr mport ∗ ⌜sp.addrPort maddr mport = masterAddr⌝ ∗
+      b.[client.BufferClient, go!"Client"] ↦□ c ∗ client.bufFresh b cid maddr mport ∗ ⌜sp.addrPort maddr mport = masterAddr⌝ ∗
       rpcHttp W masterAddr ∗ ⌜W.SS masterAddr go!"Master" = some (withErr (sp.masterSpec γc γm))⌝ ∗
       net.rpc.codecSet net.rpc.RpcCodec.spec ∗ net.rpc.kitCodecOk ∗
       ([∗list] a ∈ replicaAddrs, addrProto a (sp.inP γ γc γm) (sp.outQ γ γc γm)) ∗
       sp.inv γ γc γm γl }}
-    (App (Val (b @!! go.GoType.PointerType client.BufferClient.ty @!! go!"Connect")) (Val #()))
+    (App (Val (c @!! go.GoType.PointerType client.Client.ty @!! go!"Connect")) (Val #()))
   {{ (err : GoInterface), RET #err;
       (⌜err = interface.nil⌝ ∗ ∃ N : Nat, client.connected b γ γc γm cid N) ∨
       (⌜err ≠ interface.nil⌝ ∗ client.failedG b) }}
@@ -100,9 +100,9 @@ variable [log.Assumptions] [net.http.Assumptions] [RpcHttpAddr netDistGF] [RpcHt
 theorem client.BufferClient.Connect.spec_of_G
     (h : client.BufferClient.Connect.specG) :
     client.BufferClient.Connect.spec (hG := hG) := by
-  intro b cid maddr mport W γ γc γm γl
+  intro b c cid maddr mport W γ γc γm γl
   iintro %Φ Hpre HΦ
-  iapply h b cid maddr mport W γ γc γm γl $$ Hpre
+  iapply h b c cid maddr mport W γ γc γm γl $$ Hpre
   iintro !> %err Hpost
   iapply HΦ
   icases Hpost with (Hok | ⟨%Herr, Hf⟩)
@@ -123,10 +123,10 @@ variable [C : net.rpc.RpcCodec netDistGF]
 
 /-- The frozen `client.BufferClient.Disconnect.spec` over the codec `C`. -/
 abbrev client.BufferClient.Disconnect.specG : Prop :=
-  ∀ (b : Loc),
+  ∀ (b c : Loc),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
-      client.failedG b }}
-    (App (Val (b @!! go.GoType.PointerType client.BufferClient.ty @!! go!"Disconnect"))
+      b.[client.BufferClient, go!"Client"] ↦□ c ∗ client.failedG b }}
+    (App (Val (c @!! go.GoType.PointerType client.Client.ty @!! go!"Disconnect"))
       (Val #()))
   {{ RET #(); True }}
 
@@ -142,10 +142,10 @@ variable [client.Assumptions]
 theorem client.BufferClient.Disconnect.spec_of_G
     (h : client.BufferClient.Disconnect.specG) :
     client.BufferClient.Disconnect.spec (hG := hG) := by
-  intro b
-  iintro %Φ ⟨Hpkg, Hf⟩ HΦ
-  iapply h b $$ [Hpkg Hf] HΦ
-  iframe Hpkg
+  intro b c
+  iintro %Φ ⟨Hpkg, Hc, Hf⟩ HΦ
+  iapply h b c $$ [Hpkg Hc Hf] HΦ
+  iframe Hpkg Hc
   iapply (client.failed_of_G b).2 $$ Hf
 
 end disconnectFrozen

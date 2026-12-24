@@ -180,7 +180,8 @@ theorem v3rpc.maintenanceServer.Status.wp_proof
   all_goals icases Hsvr with (%Hsn | ⟨%Hsnn, %x, #Hx⟩)
   all_goals (try (exfalso; exact Hsnn rfl))
   all_goals (try (exfalso; exact Hif Hsn))
-  all_goals (try (wp_apply (hVerStr sv DFrac.discard x) $$ [$Psv $Hx] as -))
+  all_goals (try wp_auto)
+  all_goals (try (wp_apply hVerStr))
   all_goals (try wp_auto)
   -- `ms.vs.GetDowngradeInfo()`, copied into a fresh `pb.DowngradeInfo` if not nil
   all_goals wp_apply Hdg $$ [$HP] as %d ⟨HP, Hdr⟩

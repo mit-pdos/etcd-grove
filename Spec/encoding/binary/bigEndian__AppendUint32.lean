@@ -6,7 +6,7 @@ from the translated body (a candidate for Perennial: `notes/perennial-changes.md
 -/
 module
 
-public import Perennial.Proof.encoding.binary.PtrMethods
+public import Perennial.Proof.encoding.binary.Results
 
 @[expose] public section
 
@@ -26,11 +26,9 @@ variable [package_sem : encoding.binary.Assumptions]
 
 /-- See the file header. -/
 abbrev binary.bigEndian.AppendUint32.spec : Prop :=
-  ∀ (b : GoSlice) (vs : List w8) (v : w32),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* vs ∗
-      ownSliceCap w8 b (DFrac.own 1) }}
-    (App (App (Val (globalAddr encoding.binary.BigEndian @!!
-      go.GoType.PointerType encoding.binary.bigEndian.ty @!! go!"AppendUint32")) (Val #b)) (Val #v))
+  ∀ (be : encoding.binary.bigEndian) (b : GoSlice) (vs : List w8) (v : w32),
+  {{ (b ↦* vs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
+    (App (App (Val (be @!! encoding.binary.bigEndian.ty @!! go!"AppendUint32")) (Val #b)) (Val #v))
   {{ (r : GoSlice), RET #r; r ↦* (vs ++ (u32Le v).reverse) ∗ ownSliceCap w8 r (DFrac.own 1) }}
 
 end spec

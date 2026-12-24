@@ -34,7 +34,6 @@ theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proof :
   constructor
   · intro r γ rc i s
     wp_start as ⟨#HInv, #Hcell, #Hdur, Hs⟩
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
@@ -71,7 +70,6 @@ theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proof :
     iapply HΦ $$ Hs
   · intro r γ rc i t0
     wp_start as ⟨#Hcell, #Hdur, #Hlb⟩
-    wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit

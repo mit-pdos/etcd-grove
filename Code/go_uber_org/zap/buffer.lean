@@ -133,7 +133,7 @@ noncomputable def Buffer.Free.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Buffer.ty)))) (Var "b"))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Buffer.ty)))) (Var "b"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Pool.ty) go!"put"))) (App (Val (GoInstruction (StructFieldRef Buffer.ty go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Buffer.ty)))) (Var "b")))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve Pool.ty go!"put"))) (App (Val (GoInstruction (GoLoad Pool.ty))) (App (Val (GoInstruction (StructFieldRef Buffer.ty go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Buffer.ty)))) (Var "b"))))) (Var "$a0"))))))
   (Val #()))))
 
 /-- NewPool constructs a new Pool.

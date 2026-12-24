@@ -5,6 +5,7 @@ public import Perennial.Code.bytes
 public import Code.encoding.gob
 public import QuePaxa.Code.raxos.proto
 public import Perennial.Code.time
+public import Perennial.Code.io
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -342,6 +343,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_gob_Assumption : _root_.Perennial.encoding.gob.Assumptions
   import_proto_Assumption : _root_.Perennial.raxos.proto.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
 
 attribute [instance] Assumptions.RPCPair_instance
   Assumptions.OutgoingRPC_instance
@@ -352,6 +354,7 @@ attribute [instance] Assumptions.RPCPair_instance
   Assumptions.import_gob_Assumption
   Assumptions.import_proto_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_io_Assumption
 
 end raxos.common
 

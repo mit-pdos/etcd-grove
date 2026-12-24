@@ -8,11 +8,10 @@ public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
+public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Spec.fmt.SprintfArgs
-public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
@@ -40,7 +39,7 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hZError : zap.Error.spec (GF := GF) (hG := hG))
-    (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hIDStringPtr : types.ID.String.spec (GF := GF) (hG := hG))
     (hGWLV : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hCWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hSprintf : fmt.SprintfArgs.spec (GF := GF) (hG := hG))
@@ -98,17 +97,17 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
   · iframe #
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
-    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
     · iapply (fmt.isArg_stringer ⟨go_etcd_io.etcd.client.pkg.v3.types.ID.ty, #id⟩ hF hE hS hC)
       iexact HidS
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
-    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
     iapply BigSepL2.bigSepL2_cons.2
     isplitr
-    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; rfl
+    · simp only [_root_.Perennial.fmt.isArg]; ipureintro; exact _root_.Perennial.fmt.StrArg.str _
     iapply BigSepL2.bigSepL2_nil.2
     itrivial
   (try wp_auto)
@@ -123,7 +122,8 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
         iframe
       iapply HΦ
       itrivial
-    · wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids ⟨-, -⟩
+    · (try wp_auto)
+      wp_apply hIDStringPtr as %ids -
       wp_apply hZString as %f1 -
       wp_apply errors.wp_New as %e -
       wp_apply hZError as %f2 -
@@ -144,7 +144,7 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
       itrivial
   · -- active: log, mark inactive, count
     wp_auto
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids ⟨-, -⟩
+    wp_apply hIDStringPtr as %ids -
     wp_apply hZString as %f1 -
     wp_apply errors.wp_New as %e -
     wp_apply hZError as %f2 -
@@ -156,8 +156,9 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     wp_apply hWarn lg _ _ $$ []
     · iframe #
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls ⟨-, %Hls⟩
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids' ⟨-, %Hids'⟩
+    wp_apply hIDStringPtr as %ls %Hls
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ids' %Hids'
     wp_apply wp_slice_literal (V := GoString) [ls, ids']
     isplitr
     · ipureintro; rfl
@@ -176,8 +177,9 @@ theorem rafthttp.peerStatus.deactivate.wp_proof
     icases Hg with ⟨-, #HDec, -⟩
     wp_apply HDec
     (try wp_auto)
-    wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls2 ⟨-, %Hls2⟩
-    wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids2 ⟨-, %Hids2⟩
+    wp_apply hIDStringPtr as %ls2 %Hls2
+    (try wp_auto)
+    wp_apply hIDStringPtr as %ids2 %Hids2
     wp_apply wp_slice_literal (V := GoString) [ls2, ids2]
     isplitr
     · ipureintro; rfl

@@ -53,8 +53,7 @@ theorem replica.Replica.onNewState.wp_proof (H : replica.Hyps (GF := GF) (hG := 
   unfold replica.repInv
   iNamed Hinv
   wp_auto
-  wp_apply (H.wp_String_ptr src_ptr (DFrac.own 1) src) $$ [src] as src
-  · iexact src
+  wp_apply (H.wp_String src)
   wp_log
   wp_if_destruct
   rotate_left
@@ -67,9 +66,7 @@ theorem replica.Replica.onNewState.wp_proof (H : replica.Hyps (GF := GF) (hG := 
       at (If (If _ (Val #true) _) (Val #true) _)
       with [Hr r ev] as ⟨%hb, Hr, r, ev⟩
   · wp_if_destruct
-    · wp_method_call
-      wp_auto
-      wp_apply (H.wp_Len ev.Logs' DFrac.discard logs) $$ [Hlogs]
+    · wp_apply (H.wp_Len ev.Logs' DFrac.discard logs) $$ [Hlogs]
       · iexact Hlogs
       iintro -
       wp_auto
@@ -77,9 +74,7 @@ theorem replica.Replica.onNewState.wp_proof (H : replica.Hyps (GF := GF) (hG := 
       · iframe
         ipureintro
         simp_all
-      · wp_method_call
-        wp_auto
-        wp_apply (H.wp_Len ev.Logs' DFrac.discard logs) $$ [Hlogs]
+      · wp_apply (H.wp_Len ev.Logs' DFrac.discard logs) $$ [Hlogs]
         · iexact Hlogs
         iintro -
         wp_auto

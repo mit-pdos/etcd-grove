@@ -3,10 +3,11 @@ Proof of `Spec/k8s_io/client_go/tools/cache/reconcileReplacement.lean`. Lean-fir
 -/
 module
 
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Has
+public import Spec.k8s_io.apimachinery.pkg.util.sets.Set__Insert
 public import Spec.k8s_io.client_go.tools.cache.reconcileReplacement
 public import Spec.k8s_io.client_go.tools.cache.cache__ListKeys
 public import Spec.k8s_io.client_go.tools.cache.cache__GetByKey
-public import Proof.k8s_io.apimachinery.pkg.util.sets.PtrMethods
 public import Proof.k8s_io.apimachinery.pkg.util.sets.KeySet
 
 @[expose] public section
@@ -74,7 +75,7 @@ theorem reconcileReplacement.wp_proof
     iintro %l1 ⟨Hl1, -⟩
     simp only [go.arrayLiteralSize, List.foldl]
     (try wp_auto)
-    wp_apply (sets.Set.wp_ptr_Insert_of wp_Insert) $$ [$newKeys $Hnk $Hl1] as ⟨newKeys, Hnk, -⟩
+    wp_apply wp_Insert $$ [$Hnk $Hl1] as ⟨Hnk, -⟩
     (try wp_auto)
     wp_for_post
     iframe
@@ -144,7 +145,7 @@ theorem reconcileReplacement.wp_proof
       have Htake : ks.take (sint.nat (n + W64 1)) = ks.take (sint.nat n) ++ [k] := by
         rw [hn1, List.take_add_one, Hk]; rfl
       (try wp_auto)
-      wp_apply (sets.Set.wp_ptr_Has_of wp_Has) $$ [$newKeys $Hnk] as ⟨newKeys, Hnk⟩
+      wp_apply wp_Has $$ [$Hnk] as Hnk
       rw [hnk k]
       by_cases hkn : k ∈ objs.map KF
       · rw [decide_eq_true hkn]

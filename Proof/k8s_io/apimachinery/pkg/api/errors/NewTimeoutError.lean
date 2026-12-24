@@ -28,7 +28,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.api.errors.Assumptions]
 
-theorem apierrors.NewTimeoutError.wp_proof :
+theorem apierrors.NewTimeoutError.wp_proof [HasExt reflectExt] :
     apierrors.NewTimeoutError.spec (GF := GF) (hG := hG) := by
   intro message retry
   wp_start

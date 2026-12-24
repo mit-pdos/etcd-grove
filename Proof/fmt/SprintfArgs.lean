@@ -24,7 +24,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.fmt.Assumptions]
 
-theorem fmt.SprintfArgs.wp_proof : fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
+theorem fmt.SprintfArgs.wp_proof [HasExt reflectExt] : fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.fmt.wp_Sprintf
 
 end proof

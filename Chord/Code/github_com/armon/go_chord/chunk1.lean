@@ -1925,9 +1925,9 @@ noncomputable def TCPTransport.getConn.impl [GooseExts] [GoGlobalContext] : val 
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType tcpOutConn.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType tcpOutConn.ty)))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out"))))) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out")))))) (Val #())))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Read"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out"))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Read"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out")))))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -2040,7 +2040,7 @@ noncomputable def TCPTransport.returnConn.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "o"))))) (Val #()))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "o")))))) (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2136,7 +2136,7 @@ noncomputable def TCPTransport.call.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val (chan.send go.error)) (Var "$chan")) (Var "$v"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out"))))) (Val #()))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out")))))) (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2158,7 +2158,7 @@ noncomputable def TCPTransport.call.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val (chan.send go.error)) (Var "$chan")) (Var "$v"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out"))))) (Val #()))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out")))))) (Val #()))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -2868,7 +2868,7 @@ noncomputable def TCPTransport.Shutdown.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out"))))) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (Var "out")))))) (Val #())))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
@@ -2888,7 +2888,7 @@ noncomputable def TCPTransport.Shutdown.impl [GooseExts] [GoGlobalContext] : val
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Var "conn"))) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Var "conn")))) (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Pair (Var "conn") (Var "$key")))))))))))))
   (App (Val doExecute)
@@ -2978,7 +2978,7 @@ noncomputable def TCPTransport.reapOnce.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType tcpOutConn.ty)))) (Pair (Var "$l0") (Var "$r0")))))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType tcpOutConn.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType tcpOutConn.ty))))) (Var "conns")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))) (Val #()))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (App (Val (GoInstruction (StructFieldRef tcpOutConn.ty go!"sock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tcpOutConn.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType tcpOutConn.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType tcpOutConn.ty))))) (Var "conns")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))))) (Val #()))))
   (App (Val doExecute)
   (Val #())))))
   (Lam BAnon
@@ -3631,7 +3631,7 @@ noncomputable def TCPTransport.handleConn.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Var "conn"))) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.conn.ty) go!"Close"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.TCPConn.ty go!"conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.TCPConn.ty)))) (Var "conn")))) (Val #())))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef TCPTransport.ty go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TCPTransport.ty)))) (Var "t")))) (Val #()))))))
   (App (Val doExecute)

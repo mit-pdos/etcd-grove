@@ -6,6 +6,8 @@ public import Rabia.Code.github_com.rs.zerolog
 public import Code.os
 public import Code.path
 public import Rabia.Code.rabia.internal.config
+public import Perennial.Code.io
+public import Perennial.Code.time
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -55,7 +57,7 @@ noncomputable def GetLogFilePathAndName.impl [GooseExts] [GoGlobalContext] : val
   (Let "$sl1" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"NFaulty"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #())))))
   (Let "$sl2" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"NClients"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #())))))
   (Let "$sl3" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"NConcurrency"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #())))))
-  (Let "$sl4" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (Convert go.float64 go.int64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.time.Duration.ty) go!"Seconds"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"ClientTimeout"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #())))) (Val #()))))
+  (Let "$sl4" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (Convert go.float64 go.int64))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Duration.ty go!"Seconds"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"ClientTimeout"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #()))))) (Val #()))))
   (Let "$sl5" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"ClientThinkTime"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #())))))
   (Let "$sl6" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"ClientBatchSize"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #())))))
   (Let "$sl7" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.rabia.internal.config.Config.ty go!"ProxyBatchSize"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.rabia.internal.config.Conf))) (Val #())))))
@@ -195,6 +197,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_path_Assumption : _root_.Perennial.path.Assumptions
   import_config_Assumption : _root_.Perennial.rabia.internal.config.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
+  import_time_Assumption : _root_.Perennial.time.Assumptions
 
 attribute [instance] Assumptions.GetLogFilePathAndName_unfold
   Assumptions.GetLogLevel_unfold
@@ -204,6 +208,8 @@ attribute [instance] Assumptions.GetLogFilePathAndName_unfold
   Assumptions.import_os_Assumption
   Assumptions.import_path_Assumption
   Assumptions.import_config_Assumption
+  Assumptions.import_io_Assumption
+  Assumptions.import_time_Assumption
 
 end rabia.internal.logger
 

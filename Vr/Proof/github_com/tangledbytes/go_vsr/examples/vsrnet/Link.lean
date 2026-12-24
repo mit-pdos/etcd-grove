@@ -179,7 +179,7 @@ theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (j : Js
         (pkg.events.Event.ToWriter.wp encoding.json.NewEncoder.wp_proof encEncodeConn (vsrCodecOk j)))
       pkg.replica.Replica.Submit.wp
       (replicaID.wp_proof pkg.ipv4port.IPv4Port.FromHostPort.wp pkg.ipv4port.ByLess.sorter.wp
-        pkg.ipv4port.IPv4Port.String_ptr.wp))
+        pkg.ipv4port.IPv4Port.String.wp))
 
 theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (j : JsonHyps (GF := GF) (hG := hG)) :
     Client.spec (GF := GF) (hG := hG) :=

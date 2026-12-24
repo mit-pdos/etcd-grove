@@ -1133,12 +1133,10 @@ theorem Exec.strongconnect.wp_proof (hEx : state.Command.Execute.spec (GF := GF)
               icases Hout with ⟨%o, #Hf, %Ho⟩
               obtain ⟨hag1, hag2⟩ := execCmd_agree S σj.store wc HSeq
               rw [hag2]
-              wp_apply (wp_ep_ReplyProposeTS hRP γ r rr i L p Rext «$a0_ptr» wr mu
+              wp_apply (hRP γ rr i L p Rext «$a0_ptr» wr mu
                 (ps.getD (sint.nat j) default).cid o (model.execCmd σj.store wc).2 ret (W64 0)
                 (DFrac.own 1) DFrac.discard) $$ [«$a0» Htok]
               · isplitr
-                · iexact Hrr
-                isplitr
                 · ipureintro; exact ⟨Ho, execCmd_res_len _ _ hpopj.wf.store hcok⟩
                 isplitr
                 · iexact Hfw

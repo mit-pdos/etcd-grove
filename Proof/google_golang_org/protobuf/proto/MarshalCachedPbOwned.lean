@@ -29,21 +29,15 @@ set_option goose.wp.extras true
 
 theorem proto.MarshalCachedPbOwned.wp_proof :
     proto.MarshalCachedPbOwned.spec (GF := GF) (hG := hG) := by
-  intro I hok O hown o dq l c hm hs
+  intro I hok O hown l c hm hs
   have hty := hok.1
   have wp_IsNil := hown.2.2.2.2.2.2.2.2.2.1
-  wp_start as ⟨Ho, Hown⟩
+  wp_start as Hown
   ihave %Hnn := google_golang_org.protobuf.proto_emptyBuf_of_pkgInit $$ Hpkg
   ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   ihave Hnilc := ownSliceCap_nil (V := w8) (GF := GF)
   wp_auto
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (modelOf.wp_proofPb I hty l)
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply (wp_modelMarshalCached_owned I O hown _ rfl rfl l c slice.nil [] hm (by simpa using hs))
     $$ [$Hown $Hnil $Hnilc] as %out ⟨Hown, Hout, Hcap, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hout
@@ -64,7 +58,7 @@ theorem proto.MarshalCachedPbOwned.wp_proof :
           (globalAddr google_golang_org.protobuf.proto.emptyBuf) ≠ null :=
         fun h => Hnn (go.arrayIndexRef_null_inv _ _ _ h)
       iapply HΦ
-      iframe Ho Hown
+      iframe Hown
       isplitl []
       · iapply ownSlice_empty (DFrac.own 1) _ (by rfl) (by simp only; word)
         iapply array_empty _ _ hp
@@ -77,7 +71,7 @@ theorem proto.MarshalCachedPbOwned.wp_proof :
       simpa [slice.nil] using this
     · wp_auto
       iapply HΦ
-      iframe Ho Hown
+      iframe Hown
       isplitl []
       · iexact Hnil
       isplitl []

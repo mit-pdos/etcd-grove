@@ -113,9 +113,6 @@ theorem shared.Read.wp_proof (I : FLImpl (GF := GF)) (hInit : I.InitSpec)
     · ipureintro; rfl
     iintro %sl0 ⟨Hsl0, Hsl0c⟩
     try wp_auto
-    wp_method_call
-    wp_call
-    try wp_auto
     ihave Hsh : ownShW s I.iface fl $$ [Hif Hal Hallocs Hca Hcache Hpe Hpending Hpds]
     · iunfold ownShW; iexists c0
       isplitl
@@ -177,9 +174,6 @@ theorem shared.Read.wp_proof (I : FLImpl (GF := GF)) (hInit : I.InitSpec)
       ipureintro; omega
     have hxs' : xs' = sortPgids (flIds pg) := sort_post_eq Hperm Hsorted
     subst hxs'
-    try wp_auto
-    wp_method_call
-    wp_call
     try wp_auto
     ihave Hsh : ownShW s I.iface fl $$ [Hif Hal Hallocs Hca Hcache Hpe Hpending Hpds]
     · iunfold ownShW; iexists c0

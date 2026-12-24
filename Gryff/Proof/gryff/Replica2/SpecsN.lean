@@ -39,7 +39,7 @@ with it, on its kind's channel (`reqChanP`). The element's `Ev.Producible` comes
 bytes: `clientReqsOk_elim`'s `reqBytesD hs req i m` fixes `K' = 0`, `D'.Key' = -1` (so
 `sint.Z (depOf D').key < 0`) and `ClientId' = hs`, and `hs < peerMark = 2^31` gives
 `0 ≤ sint.Z hs`. -/
-theorem Replica.serveClient.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem Replica.serveClient.wp [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) (rd : Loc) (hs : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ clientConnIn γ ρ k conn rd hs ∗
@@ -50,7 +50,7 @@ theorem Replica.serveClient.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
 
 /-- `WaitForClientConnections()` (`run`'s goroutine): each accepted connection to
 `clientListener`, whose handshake check hands it to `serveClient`. -/
-theorem Replica.WaitForClientConnections.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
+theorem Replica.WaitForClientConnections.wp [HasExt reflectExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ listenerOwn γ ρ k gR }}

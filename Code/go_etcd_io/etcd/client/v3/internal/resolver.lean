@@ -98,7 +98,7 @@ noncomputable def EtcdManualResolver.Build.impl [GooseExts] [GoGlobalContext] : 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (App (Val doExecute)
-  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdManualResolver.ty) go!"state"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))) (Val #()))
+  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve EtcdManualResolver.ty go!"state"))) (App (Val (GoInstruction (GoLoad EtcdManualResolver.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r")))) (Val #()))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"InitialState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty go!"Err"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.serviceconfig.ParseResult.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"serviceConfig"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r")))))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.resolver.Resolver.ty))) (Val UntypedNil))
@@ -127,7 +127,7 @@ noncomputable def EtcdManualResolver.SetEndpoints.impl [GooseExts] [GoGlobalCont
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "endpoints"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdManualResolver.ty) go!"updateState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))) (Val #())))))
+  (App (App (Val (GoInstruction (MethodResolve EtcdManualResolver.ty go!"updateState"))) (App (Val (GoInstruction (GoLoad EtcdManualResolver.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r")))) (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"endpoints"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdManualResolver.ty)))) (Var "r"))) (Var "$r0")))))))))
   (Val #()))))
@@ -141,8 +141,8 @@ noncomputable def EtcdManualResolver.updateState.impl [GooseExts] [GoGlobalConte
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.google_golang_org.grpc.resolver.ClientConn.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad EtcdManualResolver.ty))) (Var "r"))
   (App (App (Val (GoInstruction (FuncResolve getCC []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.google_golang_org.grpc.resolver.ClientConn.ty))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdManualResolver.ty) go!"state"))) (Var "r")) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdManualResolver.ty) go!"UpdateState"))) (Var "r")) (Var "$a0"))))
+  (Let "$a0" (App (App (Val (GoInstruction (MethodResolve EtcdManualResolver.ty go!"state"))) (App (Val (GoInstruction (GoLoad EtcdManualResolver.ty))) (Var "r"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"UpdateState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (Var "r")))) (Var "$a0"))))
   (App (Val doExecute)
   (Val #())))))
   (Val #()))))
@@ -216,7 +216,7 @@ noncomputable def getCC.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$panic"
   (Let "r" (App (Val (GoInstruction (GoAlloc EtcdManualResolver.ty))) (Var "r"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdManualResolver.ty) go!"CC"))) (Var "r")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty) go!"CC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.resolver.manual.Resolver.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdManualResolver.ty go!"Resolver"))) (Var "r")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

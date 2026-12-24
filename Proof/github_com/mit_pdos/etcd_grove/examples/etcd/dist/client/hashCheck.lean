@@ -94,9 +94,6 @@ theorem hashCheck.wp_proof
   (try simp only [hn0, hnc, _root_.and_self, ↓reduceIte])
   wp_apply wp_load_slice_index clis (sint.Z n) cs DFrac.discard cl hn0 $$ [$Hsl] as -
   · ipureintro; exact hc
-  wp_method_call
-  (try wp_call)
-  (try wp_auto)
   wp_apply wp_HashKV mp ep ctx cd (W64 0) (by decide) $$ [$Hlt $Pcli $Hr $Hctx $Hce] as %fst %err ⟨Hlt, Hres⟩
   wp_apply Hcancel
   icases Hres with (⟨%He, %r, %c, %x, #Hrev, -, -, -⟩ | %Hfail)
@@ -183,8 +180,7 @@ theorem hashCheck.wp_proof
     ihave #Hcli := BigSepL2.bigSepL2_lookup (Φ := fun _ c ep => maintClient R c ep) hcli ha $$ Hready
     iunfold maintClient at Hcli
     icases Hcli with ⟨%m, #Hm, #Hrm⟩
-    wp_method_call
-    (try wp_auto)
+    wp_auto
     wp_apply wp_HashKV m a ctx' cd' rv hrv $$ [$Hlt $Pcli $Hrm $Hctx' $Hce'] as %resp %e ⟨Hlt, Hres⟩
     wp_apply Hcancel'
     icases Hres with (⟨%He, %rr, %cc, %xx, #Hrr, #Hcc, #Hxx, Hok⟩ | %Hfail)

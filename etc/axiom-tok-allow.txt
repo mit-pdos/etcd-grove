@@ -112,6 +112,7 @@ entry Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak 2:L:v3rpc.ctxErrLvl:handedto
 # only the etcd interceptors read), so no token is
 # handed out; the callers that do call it (`waitRetryBackoff`, proved) lend their own.
 entry Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof 2:L:0:handedtoacallbacklen(vs)+len(vs)/supplieddirectly0  see the section header: the `levelTok 0` of the call options' `backoffOkT` contract (`streamCallOptsOk vs`), lent by the backoff's caller, not by this axiom
+entry Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof 2:L:0:handedtoacallbacklen(vs)+len(vs)+len(vs)+len(vs)/supplieddirectly0,3:Up:produced1/consumed0,3:finish:produced1/consumed0  NewStream gives its continuation two contracts for the same streamer. Both contain the existing backoff premise above. Neither calls backoff. The sender supplies Up on SendMsg and grpcStreamEndSvcAt converts it to the registered request predicate. Only a successful whole server run supplies persistent finish on the sent list. cliRecvEndIs requires the matching nonempty prefix at EOF. See notes/axiom-review/grpc-snapshot-end.md.
 
 # --- net/http's interim axioms over a user handler and a raw client (httpdriver, 2026-11-25;
 # notes/library-drivers.md, "net/http"; review notes/axiom-review/net-http-interim.md) ---

@@ -142,6 +142,7 @@ theorem Permission.PbModelDecodeField.wp_proof
          iframe
          try (ipureintro
               first
+                | exact ⟨hxv32, Hs.2⟩
                 | exact hxv
                 | (simp only [hxv, hxv32] at Hs ⊢
                    simp_all)))
@@ -197,7 +198,7 @@ theorem Permission.PbModelDecodeField.wp_proof
          rw [hks]
          simp only
          iframe
-         ipureintro; exact Hs)
+         ipureintro; exact ⟨Hs.1, fun h => absurd h (ufApp_ne_nil _ _ _ _)⟩)
 
 end proof
 

@@ -139,7 +139,7 @@ theorem resolver.EtcdManualResolver.state.wp_proof
     wp_auto
     wp_apply wp_Interpret $$ []
     · iframe #
-      ipureintro; exact hplain
+      ipureintro; exact ⟨hplain.1, hplain.2.1, hplain.2.2.1⟩
     try wp_auto
     wp_apply (wp_slice_literal (V := Address))
     isplitr

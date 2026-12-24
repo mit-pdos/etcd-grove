@@ -14,6 +14,7 @@ public import Epaxos.Code.github_com.imdea_software.swiftpaxos_epaxos.replica
 public import Epaxos.Code.github_com.imdea_software.swiftpaxos_epaxos.replica.defs
 public import Perennial.Code.sort
 public import Perennial.Code.errors
+public import Code.os
 public import Perennial.Golang.Defn
 
 @[expose] public section

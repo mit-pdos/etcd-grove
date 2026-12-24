@@ -853,7 +853,7 @@ chains posix with F-Z/F-N, 30 chains kill) pass.
   `walInv_walFiles`, new in `PurgeRoundLaws.lean`; a leftover's by `walInv_lendOther`/`unlendOther`), `TryLockFile`
   over `purge_openTriple` (`walOpen_triple` restated), `walTailLk_excl` (not the tail's name), `walDirLks_purgeStep`
   (not a locked segment's; `LkRel` gives its `walFileName`), `pr_remove` (the `os.Remove` triple: `walPurge_osAUnc` with
-  the smallest-name and larger-name premises, or `walPurgeOther_osAUnc`), the lock's `Close` (`wp_lockedClose`).
+  the smallest-name and larger-name premises, or `walPurgeOther_osAUnc`), the lock's `Close` (`wp_closeLocks`).
 - **`opOwnSnap` re-proved** (`member__opOwnSnap.lean`) with the round: `OwnSnapPurge.lean` (new) has the raise
   (`tPurCand`, `tPurNames`, the loop prefix `tPurPre`, what it keeps), `tCandOk_purge`/`tMemOk_purge` (a removal stays
   accounted for: no pending open, so the invariant's candidate's unlock bound is `c.unl ≤ c.pur`), and

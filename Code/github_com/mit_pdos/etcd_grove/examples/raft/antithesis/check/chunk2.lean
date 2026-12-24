@@ -239,16 +239,16 @@ noncomputable def State.GC.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve votesMinus []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int)))) (Var "stale"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TermLogs.ty) go!"Without"))) (App (Val (GoInstruction (StructFieldRef State.ty go!"LedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve TermLogs.ty go!"Without"))) (App (Val (GoInstruction (GoLoad TermLogs.ty))) (App (Val (GoInstruction (StructFieldRef State.ty go!"LedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int)))) (Var "stale"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TermConfs.ty) go!"Without"))) (App (Val (GoInstruction (StructFieldRef State.ty go!"LedConf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve TermConfs.ty go!"Without"))) (App (Val (GoInstruction (GoLoad TermConfs.ty))) (App (Val (GoInstruction (StructFieldRef State.ty go!"LedConf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int)))) (Var "stale"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TermInts.ty) go!"Without"))) (App (Val (GoInstruction (StructFieldRef State.ty go!"LedAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve TermInts.ty go!"Without"))) (App (Val (GoInstruction (GoLoad TermInts.ty))) (App (Val (GoInstruction (StructFieldRef State.ty go!"LedAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.int)))) (Var "stale"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType TermInts.ty) go!"Without"))) (App (Val (GoInstruction (StructFieldRef State.ty go!"ElAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve TermInts.ty go!"Without"))) (App (Val (GoInstruction (GoLoad TermInts.ty))) (App (Val (GoInstruction (StructFieldRef State.ty go!"ElAt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType State.ty)))) (Var "s"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "ld" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType LeaderRec.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType LeaderRec.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -658,7 +658,7 @@ noncomputable def Msg.typ.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFType)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 /-- go: event.go:43:14 -/
@@ -677,7 +677,7 @@ noncomputable def Msg.«from».impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFFrom)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 /-- go: event.go:44:14 -/
@@ -696,7 +696,7 @@ noncomputable def Msg.to.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFTo)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
 /-- go: event.go:45:14 -/
@@ -715,7 +715,7 @@ noncomputable def Msg.term.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFTerm)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- go: event.go:46:14 -/
@@ -734,7 +734,7 @@ noncomputable def Msg.index.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFIndex)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- go: event.go:47:14 -/
@@ -753,7 +753,7 @@ noncomputable def Msg.logTerm.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFLogTerm)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- go: event.go:48:14 -/
@@ -772,7 +772,7 @@ noncomputable def Msg.entries.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType Entry.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFEntries)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "$res0"))))))
 
 /-- go: event.go:49:14 -/
@@ -791,7 +791,7 @@ noncomputable def Msg.commit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFCommit)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- go: event.go:50:14 -/
@@ -810,7 +810,7 @@ noncomputable def Msg.reject.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val MFReject)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Msg.ty) go!"need"))) (Var "m")) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (MethodResolve Msg.ty go!"need"))) (App (Val (GoInstruction (GoLoad Msg.ty))) (Var "m"))) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- go: event.go:114:18 -/
@@ -1299,14 +1299,14 @@ noncomputable def Target.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "d" (App (Val (GoInstruction (GoAlloc Value.ty))) (Var "d"))
   (Let "c" (App (Val (GoInstruction (GoAlloc Conf.ty))) (Var "c"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Value.ty) go!"rec"))) (Var "d")) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Value.ty go!"rec"))) (App (Val (GoInstruction (GoLoad Value.ty))) (Var "d"))) (Val #()))
   (Let "r" (App (Val (GoInstruction (GoAlloc Value.ty))) (App (Val (GoInstruction (GoZeroVal Value.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Value.ty go!"Remove"))) (Var "r")))
   (App (App (Val (GoInstruction (FuncResolve SetOf []))) (Val #())) (Var "$a0")))
   (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Minus"))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef Value.ty go!"Add"))) (Var "r")))
   (App (App (Val (GoInstruction (FuncResolve SetOf []))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Set'.ty) go!"Union"))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c"))) (Var "$a0")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Union"))) (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c")))) (Var "$a0")))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1354,7 +1354,7 @@ noncomputable def NextConf.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Set'.ty))) (Pair (Var "t") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (StructFieldGet Value.ty go!"Leave"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Value.ty) go!"rec"))) (Var "d")) (Val #())))
+  (If (App (Val (GoInstruction (StructFieldGet Value.ty go!"Leave"))) (App (App (Val (GoInstruction (MethodResolve Value.ty go!"rec"))) (App (Val (GoInstruction (GoLoad Value.ty))) (Var "d"))) (Val #())))
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c")))
   (Let "$v1" (Val UntypedNil)
   (App (Val (GoInstruction (CompositeLiteral Conf.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"In")) (ElementExpression Set'.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"Out")) (ElementExpression go.untypedNil (Var "$v1")))]))))
@@ -1386,9 +1386,9 @@ noncomputable def Legal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Value.ty go!"Joint"))) (Var "d"))) (Val #true) (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (Let "$a0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Set'.ty) go!"Minus"))) (Var "t")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Minus"))) (App (Val (GoInstruction (GoLoad Set'.ty))) (Var "t"))) (Var "$a0")))
   (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Union"))) (Let "$a0" (App (Val (GoInstruction (GoLoad Set'.ty))) (Var "t"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Set'.ty) go!"Minus"))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c"))) (Var "$a0")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Minus"))) (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c")))) (Var "$a0")))) (Var "$a0")))
   (App (App (Val (GoInstruction (FuncResolve go.len [Set'.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1417,7 +1417,7 @@ noncomputable def Legal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (StructFieldGet Value.ty go!"Leave"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Value.ty) go!"rec"))) (Var "d")) (Val #())))
+  (If (App (Val (GoInstruction (StructFieldGet Value.ty go!"Leave"))) (App (App (Val (GoInstruction (MethodResolve Value.ty go!"rec"))) (App (Val (GoInstruction (GoLoad Value.ty))) (Var "d"))) (Val #())))
   (Let "$r0" (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"Out"))) (Var "c")))
   (App (App (Val (GoInstruction (FuncResolve go.len [Set'.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2833,7 +2833,7 @@ noncomputable def Set.Minus.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "x"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Set'.ty) go!"Has"))) (Var "t")) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Has"))) (App (Val (GoInstruction (GoLoad Set'.ty))) (Var "t"))) (Var "$a0"))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Set'.ty))) (Var "out"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "x"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
@@ -2924,7 +2924,7 @@ noncomputable def interCount.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "x"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Set'.ty) go!"Has"))) (Var "t")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Has"))) (App (Val (GoInstruction (GoLoad Set'.ty))) (Var "t"))) (Var "$a0")))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))))))
   (App (Val doExecute)
@@ -3060,7 +3060,7 @@ noncomputable def Entry.Equal.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "f" (App (Val (GoInstruction (GoAlloc Entry.ty))) (Var "f"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Value.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Value"))) (Var "f")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Value.ty) go!"Equal"))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Value"))) (Var "e"))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve Value.ty go!"Equal"))) (App (Val (GoInstruction (GoLoad Value.ty))) (App (Val (GoInstruction (StructFieldRef Entry.ty go!"Value"))) (Var "e")))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3102,7 +3102,7 @@ noncomputable def EntriesEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad Entry.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "b")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Entry.ty) go!"Equal"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve Entry.ty go!"Equal"))) (App (Val (GoInstruction (GoLoad Entry.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Entry.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Entry.ty)))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))) (Var "$a0"))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3351,8 +3351,8 @@ noncomputable def Conf.Equal.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "c" (App (Val (GoInstruction (GoAlloc Conf.ty))) (Var "c"))
   (Let "d" (App (Val (GoInstruction (GoAlloc Conf.ty))) (Var "d"))
   (Let "$r0" (If (Let "$a0" (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "d")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Set'.ty) go!"Equal"))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c"))) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"Out"))) (Var "d")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Set'.ty) go!"Equal"))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"Out"))) (Var "c"))) (Var "$a0"))) (Val #false))
+  (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Equal"))) (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"In"))) (Var "c")))) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"Out"))) (Var "d")))
+  (App (App (Val (GoInstruction (MethodResolve Set'.ty go!"Equal"))) (App (Val (GoInstruction (GoLoad Set'.ty))) (App (Val (GoInstruction (StructFieldRef Conf.ty go!"Out"))) (Var "c")))) (Var "$a0"))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

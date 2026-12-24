@@ -16,7 +16,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.Compact
 public import Proof.k8s_io.apimachinery.pkg.util.wait.ContextForChannel
 public import Proof.k8s_io.apiserver.pkg.storage.EncodeContinue
 public import Proof.k8s_io.apimachinery.pkg.conversion.EnforcePtr
-public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__StringPtr
+public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event_EventType__String
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__GetKv
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__GetType
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__IsCreate
@@ -191,7 +191,6 @@ public import Proof.strconv.FormatInt
 public import Proof.strconv.Itoa
 public import Proof.strconv.ParseInt
 public import Proof.strings.Contains
-public import Proof.time.Duration__Seconds
 public import Proof.k8s_io.component_base.tracing.Start
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.transformErrorToEvent
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.txnError
@@ -377,10 +376,6 @@ theorem rpctypes.EtcdError.wp_Code :
     EtcdGrove.rpctypes.EtcdError.Code.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Code.wp_proof
 
-theorem time.Duration.wp_Seconds :
-    EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Duration.Seconds.wp_proof
-
 theorem reflect.Value.wp_Type :
     EtcdGrove.reflect.Value.Type.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Type.wp_proof
@@ -397,11 +392,11 @@ theorem reflect.Value.wp_Interface [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Interface.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Interface.wp_proof
 
-theorem reflect.Value.wp_Cap :
+theorem reflect.Value.wp_Cap [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Cap.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Cap.wp_proof
 
-theorem reflect.Value.wp_Len :
+theorem reflect.Value.wp_Len [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Len.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Len.wp_proof
 
@@ -469,7 +464,7 @@ theorem klog.Verbose.wp_Infof :
     EtcdGrove.klog.Verbose.Infof.spec (GF := GF) (hG := hG) :=
   EtcdGrove.klog.Verbose.Infof.wp_proof
 
-theorem wp_Compact [HasExt reflectExt] :
+theorem wp_Compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.Compact.wp_proof v3.wp_Version v3.wp_Compare v3.wp_OpPut v3.wp_OpGet strconv.wp_FormatInt strconv.wp_ParseInt ResponseOp.wp_GetResponseRange klog.wp_V klog.Verbose.wp_Infof client.client_Compact_kv_law_holds
 
@@ -485,9 +480,9 @@ theorem storage.wp_EncodeContinue [HasExt reflectExt] :
     EtcdGrove.storage.EncodeContinue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.EncodeContinue.wp_proof encoding.json.wp_Marshal
 
-theorem mvccpb.Event_EventType.wp_StringPtr :
-    EtcdGrove.mvccpb.Event_EventType.StringPtr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.mvccpb.Event_EventType.StringPtr.wp_proof strconv.wp_Itoa
+theorem mvccpb.Event_EventType.wp_String :
+    EtcdGrove.mvccpb.Event_EventType.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.mvccpb.Event_EventType.String.wp_proof strconv.wp_Itoa
 
 theorem mvccpb.Event.wp_GetKv :
     EtcdGrove.mvccpb.Event.GetKv.spec (GF := GF) (hG := hG) :=
@@ -543,7 +538,7 @@ theorem storage.wp_IsTooLargeResourceVersion [HasExt reflectExt] :
 
 theorem wait.wp_Jitter :
     EtcdGrove.wait.Jitter.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.wait.Jitter.wp_proof
+  EtcdGrove.wait.Jitter.wp_proof EtcdGrove.rand.Float64.wp_proof
 
 theorem wait.channelContext.wp_Done :
     EtcdGrove.wait.channelContext.Done.spec (GF := GF) (hG := hG) :=
@@ -577,7 +572,7 @@ theorem compactor.wp_runCompactLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt
     EtcdGrove.k8s.compactor.runCompactLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.runCompactLoop.wp_proof wait.wp_ContextForChannel wait.channelContext.wp_Done wait.channelContext.wp_Err wait.channelContext.wp_Deadline wait.channelContext.wp_Value clock.RealClock.wp_After wp_Compact compactor.wp_UpdateCompactRevision klog.wp_Errorf
 
-theorem compactor.wp_getCompactRev [HasExt reflectExt] :
+theorem compactor.wp_getCompactRev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.compactor.getCompactRev.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.getCompactRev.wp_proof strconv.wp_ParseInt fmt.wp_Errorf client.v3.kv.wp_Get
 
@@ -601,7 +596,7 @@ theorem metrics.wp_NewEtcdMetricsTracker :
     EtcdGrove.metrics.NewEtcdMetricsTracker.spec (GF := GF) (hG := hG) :=
   EtcdGrove.metrics.NewEtcdMetricsTracker.wp_proof
 
-theorem storage.wp_NewInternalError :
+theorem storage.wp_NewInternalError [HasExt reflectExt] :
     EtcdGrove.storage.NewInternalError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.NewInternalError.wp_proof
 
@@ -621,11 +616,11 @@ theorem apierrors.wp_NewResourceExpired :
     EtcdGrove.apierrors.NewResourceExpired.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewResourceExpired.wp_proof
 
-theorem apierrors.wp_NewTimeoutError :
+theorem apierrors.wp_NewTimeoutError [HasExt reflectExt] :
     EtcdGrove.apierrors.NewTimeoutError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewTimeoutError.wp_proof
 
-theorem storage.wp_NewTooLargeResourceVersionError :
+theorem storage.wp_NewTooLargeResourceVersionError [HasExt reflectExt] :
     EtcdGrove.storage.NewTooLargeResourceVersionError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.NewTooLargeResourceVersionError.wp_proof apierrors.wp_NewTimeoutError
 
@@ -637,7 +632,7 @@ theorem apimeta.wp_Accessor :
     EtcdGrove.apimeta.Accessor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimeta.Accessor.wp_proof
 
-theorem storage.Preconditions.wp_Check :
+theorem storage.Preconditions.wp_Check [HasExt reflectExt] :
     EtcdGrove.storage.Preconditions.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.Preconditions.Check.wp_proof apimeta.wp_Accessor storage.wp_NewInvalidObjError
 
@@ -801,7 +796,7 @@ theorem errors.wp_IsStatusErr :
     EtcdGrove.errors.IsStatusErr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.IsStatusErr.wp_proof _root_.Perennial.errors.wp_Is
 
-theorem apierrors.wp_NewInternalError :
+theorem apierrors.wp_NewInternalError [HasExt reflectExt] :
     EtcdGrove.apierrors.NewInternalError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.NewInternalError.wp_proof
 
@@ -873,11 +868,11 @@ theorem wp_interpretWatchError :
     EtcdGrove.k8s.interpretWatchError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.interpretWatchError.wp_proof apierrors.wp_NewResourceExpired
 
-theorem wp_transformErrorToEvent :
+theorem wp_transformErrorToEvent [HasExt reflectExt] :
     EtcdGrove.k8s.transformErrorToEvent.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.transformErrorToEvent.wp_proof wp_interpretWatchError apierrors.wp_NewInternalError
 
-theorem watchChan.wp_sendError :
+theorem watchChan.wp_sendError [HasExt reflectExt] :
     EtcdGrove.k8s.watchChan.sendError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.sendError.wp_proof wp_isCancelError wp_transformErrorToEvent
 
@@ -915,7 +910,7 @@ theorem store.wp_getResourceSizeEstimator :
 
 theorem wp_parseEvent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.k8s.parseEvent.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.parseEvent.wp_proof mvccpb.Event.wp_IsCreate mvccpb.Event_EventType.wp_StringPtr fmt.wp_ErrorfPlain
+  EtcdGrove.k8s.parseEvent.wp_proof mvccpb.Event.wp_IsCreate mvccpb.Event_EventType.wp_String fmt.wp_ErrorfPlain
 
 theorem klog.wp_Warningf :
     EtcdGrove.klog.Warningf.spec (GF := GF) (hG := hG) :=
@@ -927,7 +922,7 @@ theorem wp_logWatchChannelErr :
 
 theorem watchChan.wp_startWatching [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.watchChan.startWatching.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.watchChan.startWatching.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code store.wp_GetCurrentResourceVersion storage.wp_NewTooLargeResourceVersionError wait.wp_Jitter time.Duration.wp_Seconds watchChan.wp_sendError watchChan.wp_sync klog.wp_Errorf wp_progressNotifyEvent watchChan.wp_queueEvent v3.wp_WithRev v3.wp_WithPrevKV v3.wp_WithPrefix store.wp_getResourceSizeEstimator client.v3.WatchResponse.wp_Err v3.WatchResponse.wp_IsProgressNotify ResponseHeader.wp_GetRevision metrics.wp_RecordEtcdBookmark metrics.wp_RecordEtcdEvent wp_parseEvent wp_logWatchChannelErr
+  EtcdGrove.k8s.watchChan.startWatching.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code store.wp_GetCurrentResourceVersion storage.wp_NewTooLargeResourceVersionError wait.wp_Jitter _root_.Perennial.time.Duration.wp_Seconds watchChan.wp_sendError watchChan.wp_sync klog.wp_Errorf wp_progressNotifyEvent watchChan.wp_queueEvent v3.wp_WithRev v3.wp_WithPrevKV v3.wp_WithPrefix store.wp_getResourceSizeEstimator client.v3.WatchResponse.wp_Err v3.WatchResponse.wp_IsProgressNotify ResponseHeader.wp_GetRevision metrics.wp_RecordEtcdBookmark metrics.wp_RecordEtcdEvent wp_parseEvent wp_logWatchChannelErr
 
 theorem watchChan.wp_concurrentProcessEvents [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.k8s.watchChan.concurrentProcessEvents.spec (GF := GF) (hG := hG) :=
@@ -969,7 +964,7 @@ theorem wp_getTypeName [HasExt reflectExt] :
     EtcdGrove.k8s.getTypeName.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.getTypeName.wp_proof reflect.wp_TypeOf
 
-theorem wp_growSlice :
+theorem wp_growSlice [HasExt reflectExt] :
     EtcdGrove.k8s.growSlice.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.growSlice.wp_proof reflect.Value.wp_Cap reflect.Value.wp_Len reflect.Value.wp_Type reflect.Value.wp_Set
 
@@ -1033,11 +1028,11 @@ theorem store.wp_Delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     EtcdGrove.k8s.store.Delete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.Delete.wp_proof store.wp_DeleteG
 
-theorem store.wp_validateMinimumResourceVersion :
+theorem store.wp_validateMinimumResourceVersion [HasExt reflectExt] :
     EtcdGrove.k8s.store.validateMinimumResourceVersion.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.validateMinimumResourceVersion.wp_proof storage.wp_NewTooLargeResourceVersionError
 
-theorem store.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem store.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.store.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.Get.wp_proof store.wp_prepareKey store.wp_validateMinimumResourceVersion storage.wp_NewKeyNotFoundError tracing.wp_Start tracing.Span.wp_AddEvent tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated metrics.OperationLatencyTracker.wp_Record
 

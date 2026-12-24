@@ -883,6 +883,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_prometheus_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions
   import_hex_Assumption : _root_.Perennial.encoding.hex.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
+  import_hash_Assumption : _root_.Perennial.hash.Assumptions
 
 attribute [instance] Assumptions.Backend_instance
   Assumptions.Snapshot_instance
@@ -959,6 +960,7 @@ attribute [instance] Assumptions.Backend_instance
   Assumptions.import_prometheus_Assumption
   Assumptions.import_hex_Assumption
   Assumptions.import_sort_Assumption
+  Assumptions.import_hash_Assumption
 
 end go_etcd_io.etcd.server.v3.storage.backend
 

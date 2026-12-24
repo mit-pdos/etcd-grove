@@ -40,7 +40,8 @@ theorem auth.roleOutX_null (st : AuthState) (name : GoString) :
 
 theorem auth.roleOutX_some (r : Loc) (st : AuthState) (name : GoString) (hnn : r ≠ null) :
     roleOutX (GF := GF) r st name ⊢ ∃ (ps : Role) (rr : RoleRec),
-      ⌜st.roles !! name = some ps ∧ rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt⌝ ∗
+      ⌜st.roles !! name = some ps ∧ rr.name = name ∧ rr.toRole = ps ∧ ps.Pairwise permLt ∧
+        (roleEncode rr).length ≤ bbolt.bboltEntryMax⌝ ∗
         ownRoleX r rr := by
   unfold roleOutX
   cases h : st.roles !! name with

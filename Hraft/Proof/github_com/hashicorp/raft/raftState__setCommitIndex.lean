@@ -33,7 +33,6 @@ theorem github_com.hashicorp.raft.raftState.setCommitIndex.wp_proof :
     github_com.hashicorp.raft.raftState.setCommitIndex.spec (GF := GF) (hG := hG) := by
   intro r γ rc i x Q
   wp_start as ⟨#Hcell, Hupd⟩
-  (try (wp_method_call; wp_call))
   wp_auto
   wp_apply_core sync.atomic.wp_StoreUint64_nc _ _ $$ [] [-]
   · iPkgInit

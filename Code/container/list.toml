@@ -1,0 +1,5 @@
+# The list operations used by k8s.io/utils' LRU cache and their helpers.
+translate = ["!*", "New", "List.Init", "List.Len", "List.Back", "List.MoveToFront",
+  "List.PushFront", "List.Remove", "List.lazyInit", "List.insert",
+  "List.insertValue", "List.remove", "List.move"]
+translate_types = true

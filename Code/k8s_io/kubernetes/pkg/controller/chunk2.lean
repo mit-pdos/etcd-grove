@@ -16,6 +16,42 @@ noncomputable section
 
 namespace k8s_io.kubernetes.pkg.controller
 
+/-- go: controller_utils.go:1250:33 -/
+noncomputable def ReplicaSetsBySizeOlder.Len.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc ReplicaSetsBySizeOlder.ty))) (Var "o"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad ReplicaSetsBySizeOlder.ty))) (Var "o"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [ReplicaSetsBySizeOlder.ty]))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- go: controller_utils.go:1251:33 -/
+noncomputable def ReplicaSetsBySizeOlder.Swap.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "o"
+  (Lam "i"
+  (Lam "j"
+  (Seq (App (Val exceptionDo)
+  (Let "o" (App (Val (GoInstruction (GoAlloc ReplicaSetsBySizeOlder.ty))) (Var "o"))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (Var "j"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (Var "i"))
+  (Let "$l0" (App (Val (GoInstruction (IndexRef ReplicaSetsBySizeOlder.ty))) (Pair (App (Val (GoInstruction (GoLoad ReplicaSetsBySizeOlder.ty))) (Var "o")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
+  (Let "$l1" (App (Val (GoInstruction (IndexRef ReplicaSetsBySizeOlder.ty))) (Pair (App (Val (GoInstruction (GoLoad ReplicaSetsBySizeOlder.ty))) (Var "o")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ReplicaSet.ty)))) (App (Val (GoInstruction (IndexRef ReplicaSetsBySizeOlder.ty))) (Pair (App (Val (GoInstruction (GoLoad ReplicaSetsBySizeOlder.ty))) (Var "o")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ReplicaSet.ty)))) (App (Val (GoInstruction (IndexRef ReplicaSetsBySizeOlder.ty))) (Pair (App (Val (GoInstruction (GoLoad ReplicaSetsBySizeOlder.ty))) (Var "o")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ReplicaSet.ty)))) (Pair (Var "$l1") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.ReplicaSet.ty)))) (Pair (Var "$l0") (Var "$r0")))))))))))))
+  (Val #())))))
+
 /-- go: controller_utils.go:1252:33 -/
 noncomputable def ReplicaSetsBySizeOlder.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"

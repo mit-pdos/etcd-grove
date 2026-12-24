@@ -56,14 +56,11 @@ theorem union_done (mv acc src : GMap w64 Unit) (keys : List w64)
 
 theorem quorum.JointConfig.IDs.wp_proof :
     quorum.JointConfig.IDs.spec (GF := GF) (hG := hG) := by
-  intro p jc v0 v1 s0 s1 dq dq0 dq1 Harr
+  intro jc v0 v1 s0 s1 dq0 dq1 Harr
   obtain ⟨arr⟩ := jc
   simp only at Harr
   subst Harr
-  wp_start as ⟨Hp, Hv0, Hv1⟩
-  wp_auto
-  wp_method_call
-  wp_call
+  wp_start as ⟨Hv0, Hv1⟩
   wp_auto
   -- `m := map[uint64]struct{}{}`
   wp_apply wp_map_make1 (K := w64) (V := Unit) as %mref Hmref
@@ -87,7 +84,7 @@ theorem quorum.JointConfig.IDs.wp_proof :
       wp_auto
       wp_for_post
       simp only [named]
-      iframe HΦ Hp «$res0»
+      iframe HΦ «$res0»
       iexists W64 0 + W64 1, _, _
       iframe i cc m Hmref Hv1
       isplitl []
@@ -130,7 +127,7 @@ theorem quorum.JointConfig.IDs.wp_proof :
     rw [Int.toNat_natCast, ← Hklen, List.take_length] at Hmv
     wp_for_post
     simp only [named]
-    iframe HΦ Hp «$res0»
+    iframe HΦ «$res0»
     iexists W64 0 + W64 1, _, _
     iframe i cc m Hmref Hv1
     isplitl [Hv0]
@@ -144,7 +141,7 @@ theorem quorum.JointConfig.IDs.wp_proof :
       wp_auto
       wp_for_post
       simp only [named]
-      iframe HΦ Hp «$res0»
+      iframe HΦ «$res0»
       iexists W64 1 + W64 1, _, _
       iframe i cc m Hmref Hv0
       isplitl []
@@ -187,7 +184,7 @@ theorem quorum.JointConfig.IDs.wp_proof :
     rw [Int.toNat_natCast, ← Hklen, List.take_length] at Hmv
     wp_for_post
     simp only [named]
-    iframe HΦ Hp «$res0»
+    iframe HΦ «$res0»
     iexists W64 1 + W64 1, _, _
     iframe i cc m Hmref Hv0
     isplitl [Hv1]
@@ -196,7 +193,7 @@ theorem quorum.JointConfig.IDs.wp_proof :
     rw [union_done mv idm s1 keys Hkset Hmv, Hidm]
   · -- `return m`
     iapply HΦ
-    iframe Hp Hv0 Hv1
+    iframe Hv0 Hv1
     rw [Hidm, GMap.mapEmpty_union]
     iexact Hmref
 

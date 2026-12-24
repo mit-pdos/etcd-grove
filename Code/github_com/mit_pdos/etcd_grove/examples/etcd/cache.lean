@@ -9,6 +9,8 @@ public import Code.go_etcd_io.etcd.api.v3.mvccpb
 public import Code.go_etcd_io.etcd.cache.v3
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb
+public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -884,6 +886,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
+  import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
+  import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
 
 attribute [instance] Assumptions.collect_unfold
   Assumptions.Main_unfold
@@ -900,6 +904,8 @@ attribute [instance] Assumptions.collect_unfold
   Assumptions.import_cache_Assumption
   Assumptions.import_clientv3_Assumption
   Assumptions.import_etcdstart_Assumption
+  Assumptions.import_etcdserverpb_Assumption
+  Assumptions.import_etcdserver_Assumption
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.cache
 

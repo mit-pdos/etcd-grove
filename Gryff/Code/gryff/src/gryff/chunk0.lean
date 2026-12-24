@@ -24,6 +24,7 @@ public import Perennial.Code.fmt
 public import Perennial.Code.math.rand
 public import Gryff.Code.gryff.src.stats
 public import Perennial.Code.sync
+public import Code.os
 public import Perennial.Golang.Defn
 
 @[expose] public section

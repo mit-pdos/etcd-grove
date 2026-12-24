@@ -42,10 +42,7 @@ theorem mvcc.keyIndex.put.wp_proof
   icases Hki with ⟨Hmod, Hgs, Hgens⟩
   ihave %Hlen := mvcc.ownGens_len _ _ _ $$ Hgens
   wp_auto
-  -- `rev.GreaterThan(ki.modified)`: the pointer wrapper, then the value method
-  rw [method_unfold (t := go.GoType.PointerType Revision.ty) (m := go!"GreaterThan")]
-  wp_call
-  wp_auto
+  -- `rev.GreaterThan(ki.modified)`
   wp_apply (hGT { Main' := main, Sub' := sub } (mvcc.revVal ki.modified))
   by_cases Hlt : mvcc.Rev.lt ki.modified ⟨main, sub⟩
   rotate_left

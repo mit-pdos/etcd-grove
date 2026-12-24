@@ -12,6 +12,9 @@ public import Code.k8s_io.apimachinery.pkg.util.validation
 public import Code.k8s_io.apiserver.pkg.util.feature
 public import Code.k8s_io.kubernetes.pkg.apis.core.helper
 public import Code.k8s_io.kubernetes.pkg.features
+public import Code.k8s_io.apimachinery.pkg.conversion
+public import Code.k8s_io.apimachinery.third_party.forked.golang.reflect
+public import Code.k8s_io.component_base.featuregate
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -1045,7 +1048,7 @@ noncomputable def AddOrUpdateTolerationInPodSpec.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.k8s_io.api.core.v1.Toleration.ty)))) (Pair (Var "newTolerations") (Var "$r0"))))))))
   (If (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.Toleration.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.Toleration.ty)))) (Var "toleration")))
   (Let "$a1" (App (Val (GoInstruction (Convert _root_.Perennial.k8s_io.api.core.v1.Toleration.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.api.core.v1.Toleration.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.k8s_io.api.core.v1.Toleration.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.k8s_io.api.core.v1.Toleration.ty)))) (Var "podTolerations")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.apimachinery.pkg.conversion.Equalities.ty) go!"DeepEqual"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.k8s_io.kubernetes.pkg.apis.core.helper.Semantic))) (Val #()))) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.k8s_io.apimachinery.third_party.forked.golang.reflect.Equalities.ty go!"DeepEqual"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.third_party.forked.golang.reflect.Equalities.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.apimachinery.pkg.conversion.Equalities.ty go!"Equalities"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.k8s_io.kubernetes.pkg.apis.core.helper.Semantic))) (Val #()))))) (Var "$a0")) (Var "$a1"))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1355,6 +1358,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_feature_Assumption : _root_.Perennial.k8s_io.apiserver.pkg.util.feature.Assumptions
   import_helper_Assumption : _root_.Perennial.k8s_io.kubernetes.pkg.apis.core.helper.Assumptions
   import_features_Assumption : _root_.Perennial.k8s_io.kubernetes.pkg.features.Assumptions
+  import_conversion_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.conversion.Assumptions
+  import_reflect_Assumption : _root_.Perennial.k8s_io.apimachinery.third_party.forked.golang.reflect.Assumptions
+  import_featuregate_Assumption : _root_.Perennial.k8s_io.component_base.featuregate.Assumptions
 
 attribute [instance] Assumptions.IsExtendedResourceName_unfold
   Assumptions.IsPrefixedNativeResource_unfold
@@ -1389,6 +1395,9 @@ attribute [instance] Assumptions.IsExtendedResourceName_unfold
   Assumptions.import_feature_Assumption
   Assumptions.import_helper_Assumption
   Assumptions.import_features_Assumption
+  Assumptions.import_conversion_Assumption
+  Assumptions.import_reflect_Assumption
+  Assumptions.import_featuregate_Assumption
 
 end k8s_io.kubernetes.pkg.apis.core.v1.helper
 

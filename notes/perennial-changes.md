@@ -17,17 +17,19 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### Translate strings.SplitN and genSplit (#98, 2026-12-19)
+### `fmt`'s model does not format maps (2026-12-23, the audit of axioms about translated bodies, F12)
 
-The Maintenance client's per-member dial needs the endpoint unchanged when
-`strings.SplitN(ep, "://", 2)` finds no separator. Perennial pins an opaque
-`SplitN.impl`. The local `strings.SplitN.implOk` gives an owned result and now
-rules out a second part for an absent nonempty separator and a limit of two.
-
-Translate `SplitN` and `genSplit` over the existing Index model, following the
-Fields work in perennial#748. Account for `len(s)+1` at MaxInt in the unbounded
-string model, as well as the empty separator's UTF-8 path and negative limits.
-Prove the owned-slice post and bound, then retire the local axiom.
+- **Gap.** `Errorf` runs the model printer (`printmodel.go`), whose `visitKind` calls `notModelled()` for an argument whose kind is neither a
+  string nor an integer. A map is one, so `Errorf` of a map under `%v` is stuck in the model, where Go prints it. The translated `printValue`
+  does not help: on a map it goes through `internal/fmtsort.Sort`, which is stuck too.
+- **Needed by.** `cache.wp_Errorf_setArgs` (`Proof/k8s_io/client_go/tools/cache/ErrorfSet.lean`, for `storeIndex.addIndexers`) and
+  `appslisters.wp_Errorf_labelArgs` (`Proof/k8s_io/client_go/listers/apps/v1/ErrorfLabels.lean`, for `GetPodDaemonSets` and
+  `GetHistoryDaemonSets`). Both axioms promise a return where the model has none, and wait for this. No closed theorem rests on them.
+- **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
+- **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
+  without a spec.
+- **Proposed change.** Model map formatting in Perennial's `fmt` (the printer's map case, with the keys in `fmtsort`'s order) and give `Errorf`
+  a spec that takes the map's ownership; the two axioms are then proved from it. Status: not proposed yet.
 
 ### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
 
@@ -3011,6 +3013,27 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### Method values save their receiver; one receiver rule for calls, method values, `defer` and `go` (2026-12-22; perennial#759, issue #758)
+
+A call of a value or promoted method now goes to the method's own receiver, not through a generated pointer wrapper. Here: value-method
+specs are stated on the value, promoted calls take the embedded object's spec, and the wrappers' lemmas are deleted.
+
+### Pin the callees of `fmt.pp.printValue` and `fmt.getField` (2026-12-21, #94, #101; perennial#761, `5aeb94c0a`)
+
+Perennial `3da114f01` translated `printValue`, whose calls to `reflect.Value.{Bytes,Complex,Field,Float,NumField}` and
+`internal/fmtsort.Sort` reached entries with no body fixed: 6 entries for each of 14 axioms (84 pin findings). They are pinned now,
+and the pin check has no new finding.
+
+### Translate `strings.SplitN` and `genSplit` (2026-12-22, #98; perennial#760)
+
+Translated and proved, so the axiom `strings.SplitN.implOk` is deleted. `genSplit` computes `len(s)+1`, so a plain endpoint is
+shorter than `2^63-1` bytes (`notes/specs-only/ledger.md`).
+
+### `==` of two interfaces checks that the dynamic type is comparable (2026-12-23; perennial#764, issue #762)
+
+Two interfaces of the same uncomparable type now get stuck where Go panics. No axiom about a translated body allows such a comparison
+(`notes/axiom-review/translated-bodies.md`, read, not proved).
+
 ### Standard-library pins for the translate-closure rows (2026-12-16, #94 batch C; landed `9e6ea567a`, perennial#754)
 
 Names-only std-lib entries that a pinned translated body calls (the pin gate's `closure` rows), pinned: translated
@@ -5791,7 +5814,9 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `append_ = true`, and `small`) and `AppendBool` (two `append`s): small. `AppendFloat` is `genericFtoa`
   (Ryu, `%e`/`%f`/`%g` formatting, the decimal fallback): large; a spec "appends some bytes" over a model of
   it, or its translation, reviewed on its own.
-- **Status.** Open.
+- **Status.** Resolved. `Event.Bool` uses Perennial's `AppendBool` spec; since the pin `1d74e75ce` (2026-12-23,
+  Perennial #767), `Event.Int` and `Event.Uint32` use its `AppendInt`/`AppendUint` specs (base 10; the local copies
+  are gone). Perennial has an `AppendFloat` spec too (`Perennial/Spec/strconv/AppendFloat.lean`).
 
 ## `io.isInit` hides `io.Discard`'s value (2026-11-26, dsv-retire-3, #49 step 3)
 

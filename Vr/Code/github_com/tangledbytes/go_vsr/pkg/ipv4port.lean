@@ -82,7 +82,7 @@ noncomputable def IPv4Port.SetIP.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.IP.ty))) (Var "ip"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"%s:%d"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.IP.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef IPv4Port.ty go!"First"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType IPv4Port.ty)))) (Var "ipPort")))) (Val #())))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.IP.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.IP.ty))) (App (Val (GoInstruction (StructFieldRef IPv4Port.ty go!"First"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType IPv4Port.ty)))) (Var "ipPort"))))) (Val #())))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef IPv4Port.ty go!"Second"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType IPv4Port.ty)))) (Var "ipPort")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -102,7 +102,7 @@ noncomputable def IPv4Port.SetPort.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "port"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"%s:%d"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.IP.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef IPv4Port.ty go!"First"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType IPv4Port.ty)))) (Var "ipPort")))) (Val #())))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.IP.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.IP.ty))) (App (Val (GoInstruction (StructFieldRef IPv4Port.ty go!"First"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType IPv4Port.ty)))) (Var "ipPort"))))) (Val #())))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.int go.any))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef IPv4Port.ty go!"Second"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType IPv4Port.ty)))) (Var "ipPort")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -420,11 +420,11 @@ noncomputable def IPv4Port.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "ipPort" (App (Val (GoInstruction (GoAlloc IPv4Port.ty))) (Var "ipPort"))
   (Let "other" (App (Val (GoInstruction (GoAlloc IPv4Port.ty))) (Var "other"))
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType IPv4Port.ty) go!"GetIP"))) (Var "ipPort")) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve IPv4Port.ty go!"GetIP"))) (App (Val (GoInstruction (GoLoad IPv4Port.ty))) (Var "ipPort"))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve ip4 []))) (Val #())) (Var "$a0")))
   (Let "curr" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType IPv4Port.ty) go!"GetIP"))) (Var "other")) (Val #()))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve IPv4Port.ty go!"GetIP"))) (App (Val (GoInstruction (GoLoad IPv4Port.ty))) (Var "other"))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve ip4 []))) (Val #())) (Var "$a0")))
   (Let "otherIP" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -432,7 +432,7 @@ noncomputable def IPv4Port.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType IPv4Port.ty) go!"GetPort"))) (Var "ipPort")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType IPv4Port.ty) go!"GetPort"))) (Var "other")) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve IPv4Port.ty go!"GetPort"))) (App (Val (GoInstruction (GoLoad IPv4Port.ty))) (Var "ipPort"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve IPv4Port.ty go!"GetPort"))) (App (Val (GoInstruction (GoLoad IPv4Port.ty))) (Var "other"))) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -507,7 +507,7 @@ noncomputable def ByLess.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (Var "j"))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (Var "i"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad IPv4Port.ty))) (App (Val (GoInstruction (IndexRef ByLess.ty))) (Pair (App (Val (GoInstruction (GoLoad ByLess.ty))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType IPv4Port.ty) go!"Less"))) (App (Val (GoInstruction (IndexRef ByLess.ty))) (Pair (App (Val (GoInstruction (GoLoad ByLess.ty))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve IPv4Port.ty go!"Less"))) (App (Val (GoInstruction (GoLoad IPv4Port.ty))) (App (Val (GoInstruction (IndexRef ByLess.ty))) (Pair (App (Val (GoInstruction (GoLoad ByLess.ty))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))

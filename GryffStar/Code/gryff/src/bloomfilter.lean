@@ -257,7 +257,7 @@ noncomputable def Bloomfilter.AddUint64.impl [GooseExts] [GoGlobalContext] : val
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "h32"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "i"))
   (App (App (App (App (Val (GoInstruction (FuncResolve hashX []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))) (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef Bloomfilter.ty go!"mask"))) (Var "bf")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.bitvec.Bitvec.ty) go!"SetBit"))) (App (Val (GoInstruction (StructFieldRef Bloomfilter.ty go!"bv"))) (Var "bf"))) (Var "$a0"))))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.gryff.src.bitvec.Bitvec.ty go!"SetBit"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.bitvec.Bitvec.ty))) (App (Val (GoInstruction (StructFieldRef Bloomfilter.ty go!"bv"))) (Var "bf")))) (Var "$a0"))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint32))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "i")) (Val #(W32 1)))))))))))
@@ -305,7 +305,7 @@ noncomputable def Bloomfilter.CheckUint64.impl [GooseExts] [GoGlobalContext] : v
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "h32"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "i"))
   (App (App (App (App (Val (GoInstruction (FuncResolve hashX []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2"))))) (App (Val (GoInstruction (GoLoad go.uint32))) (App (Val (GoInstruction (StructFieldRef Bloomfilter.ty go!"mask"))) (Var "bf")))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.gryff.src.bitvec.Bitvec.ty) go!"GetBit"))) (App (Val (GoInstruction (StructFieldRef Bloomfilter.ty go!"bv"))) (Var "bf"))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.gryff.src.bitvec.Bitvec.ty go!"GetBit"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.gryff.src.bitvec.Bitvec.ty))) (App (Val (GoInstruction (StructFieldRef Bloomfilter.ty go!"bv"))) (Var "bf")))) (Var "$a0"))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)

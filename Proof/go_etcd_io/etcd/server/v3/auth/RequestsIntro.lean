@@ -35,6 +35,13 @@ theorem userOptsAt_intro (o : Loc) (b : Bool) :
   unfold userOptsAt; iintro H; iexact H
 
 open Iris.ProofMode in
+/-- **`userOptsLe`'s introduction.** -/
+theorem userOptsLe_intro (o : Loc) (b : Bool) :
+    iprop(∃ ou : Option GoString, ⌜userOptsUfOk ou ∧ ∀ u, ou = some u → u.length ≤ reqFieldMax⌝ ∗
+      userOptsIs o b ou) ⊢ userOptsLe (GF := GF) o b := by
+  unfold userOptsLe; iintro H; iexact H
+
+open Iris.ProofMode in
 /-- **`userOptsIs`'s introduction** (generated: its definition's body gives it). -/
 theorem userOptsIs_intro (o : Loc) (b : Bool) (ou : Option GoString) :
     iprop(⌜o = null ∧ b = false ∧ ou = none⌝ ∨
@@ -98,7 +105,8 @@ open Iris.ProofMode in
 /-- **`roleGrantPermissionReqIs` with a permission** (`ownPermW`). -/
 theorem roleGrantPermissionReqIs_some_intro (r : Loc) (name : GoString) (w : PermW) :
     iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthRoleGrantPermissionRequest go!"Name" r ↦□ name ∗
-      ∃ p : Loc, structFieldRef etcdserverpb.AuthRoleGrantPermissionRequest go!"Perm" r ↦□ p ∗ ownPermW p w) ⊢
+      ∃ p : Loc, structFieldRef etcdserverpb.AuthRoleGrantPermissionRequest go!"Perm" r ↦□ p ∗ ownPermW p w ∗
+        ⌜w.key.length ≤ reqFieldMax ∧ w.rangeEnd.length ≤ reqFieldMax⌝) ⊢
       roleGrantPermissionReqIs (GF := GF) r name (some w) := by
   unfold roleGrantPermissionReqIs; exact .rfl
 

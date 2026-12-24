@@ -83,16 +83,36 @@ theorem pwSureP_ok {pw hpw : GoString} {nob : Bool} (h : pwSureP pw hpw nob) :
   · right; unfold selectPwOk; rw [if_neg (by simp [hp])]
     exact _root_.Perennial.encoding.base64.stdDecOk_stdEnc bs
 
+/-- **The longest field a request puts into a stored user or role**: a request comes from a log entry of
+at most `2 ^ 27` bytes (`entryPutsOk`), so its content takes at most `2 ^ 28`. It bounds the records the store
+puts back (`userEncode_lt`, `roleEncode_lt_grant`), which `proto.Marshal` needs (#91, landing B2, 2026-12-23). -/
+def reqFieldMax : Nat := 2 ^ 32
+
+/-- **A request's `UserAddOptions` `o`** (`userOptsAt`), its unknown fields at most `reqFieldMax` bytes. -/
+def userOptsLe (o : Loc) (b : Bool) : IProp GF :=
+  iprop(∃ ou : Option GoString, ⌜userOptsUfOk ou ∧ ∀ u, ou = some u → u.length ≤ reqFieldMax⌝ ∗ userOptsIs o b ou)
+
+instance userOptsLe_persistent (o : Loc) (b : Bool) : Persistent (userOptsLe (GF := GF) o b) := by
+  unfold userOptsLe; infer_instance
+
+theorem userOptsLe_at (o : Loc) (b : Bool) : userOptsLe (GF := GF) o b ⊢ userOptsAt o b := by
+  unfold userOptsLe userOptsAt
+  iintro ⟨%ou, %h, H⟩
+  iexists ou
+  iframe H
+  ipureintro; exact h.1
+
 /-- The `*pb.AuthUserAddRequest` `r` (not nil): its `Name`, its passwords (`Password`,
-`HashedPassword`: read-only, any strings; the model keeps no passwords), and its `Options` (nil, or a
-read-only `UserAddOptions` whose unknown fields are valid wire format, `userOptsAt`: the store keeps
+`HashedPassword`: read-only, any strings, the hash's text at most `reqFieldMax` bytes; the model keeps no
+passwords), and its `Options` (nil, or a read-only `UserAddOptions` whose unknown fields are valid wire
+format of at most `reqFieldMax` bytes, `userOptsLe`: the store keeps
 them in the user's record), whose `NoPassword` is `nob` (`false` for nil `Options`; the model keeps
 it, `AuthState.noPw`). -/
 def userAddReqIs (r : Loc) (name : GoString) (nob : Bool) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" r ↦□ name ∗
     (∃ pw hpw : GoString, structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦□ pw ∗
-      structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦□ hpw) ∗
-    ∃ o : Loc, structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ userOptsAt o nob)
+      structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦□ hpw ∗ ⌜hpw.length ≤ reqFieldMax⌝) ∗
+    ∃ o : Loc, structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ userOptsLe o nob)
 
 /-- **The `*pb.AuthUserAddRequest` `r`'s password choice cannot fail** (`pwSureP` of its
 `Password`, `HashedPassword` and its options' `NoPassword`): with it, `UserAdd` does not return
@@ -113,11 +133,11 @@ def userDeleteReqIs (r : Loc) (name : GoString) : IProp GF :=
 
 /-- The `*pb.AuthUserChangePasswordRequest` `r` (not nil): its `Name` and its passwords `pw` and
 `hpw` (read-only; the step reads whether `selectPassword` accepts them, `selectPwOk`; nomode D3
-follow-up (a), 2026-11-28: until then the passwords were any). -/
+follow-up (a), 2026-11-28: until then the passwords were any), the hash's text at most `reqFieldMax` bytes. -/
 def userChangePasswordReqIs (r : Loc) (name pw hpw : GoString) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Name" r ↦□ name ∗
     structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" r ↦□ pw ∗
-    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦□ hpw)
+    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦□ hpw ∗ ⌜hpw.length ≤ reqFieldMax⌝)
 
 /-- The `*pb.AuthUserGrantRoleRequest` `r` (not nil): its `User` and `Role`. -/
 def userGrantRoleReqIs (r : Loc) (user role : GoString) : IProp GF :=
@@ -154,13 +174,14 @@ def roleRevokePermissionReqIs (r : Loc) (role key rangeEnd : GoString) : IProp G
       res ↦*□ rangeEnd))
 
 /-- The `*pb.AuthRoleGrantPermissionRequest` `r` (not nil): its `Name`, and its `Perm`: nil
-(`w = none`), or a permission message holding the wire permission `w` (`ownPermW`). -/
+(`w = none`), or a permission message holding the wire permission `w` (`ownPermW`), its key and range end at
+most `reqFieldMax` bytes each. -/
 def roleGrantPermissionReqIs (r : Loc) (name : GoString) (w : Option PermW) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthRoleGrantPermissionRequest go!"Name" r ↦□ name ∗
     ∃ p : Loc, structFieldRef etcdserverpb.AuthRoleGrantPermissionRequest go!"Perm" r ↦□ p ∗
       match w with
       | none => iprop(⌜p = null⌝)
-      | some w => ownPermW p w)
+      | some w => iprop(ownPermW p w ∗ ⌜w.key.length ≤ reqFieldMax ∧ w.rangeEnd.length ≤ reqFieldMax⌝))
 
 instance userAddReqIs_persistent (r : Loc) (name : GoString) (nob : Bool) :
     Persistent (userAddReqIs (GF := GF) r name nob) := by

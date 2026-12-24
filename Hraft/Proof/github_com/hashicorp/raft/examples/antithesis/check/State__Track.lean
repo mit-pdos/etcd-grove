@@ -288,8 +288,6 @@ theorem State.Track.wp_proof
       have ho' := WOps.pure_ok_eq hout
       subst ho'
       wpx
-      rw [github_com.hashicorp.raft.examples.antithesis.check.TermInts.TypeAssumptions.ptr_Has_unfold.method_unfold]
-      wpx
       wp_apply wp_tHas g.TermLen' s.termLen grc.T' $$ [HTermLen]
       · iexact HTermLen
       rw [Hgrc.2.1]
@@ -299,8 +297,6 @@ theorem State.Track.wp_proof
         subst hold'
         wpx
         wp_apply wp_max (W64 0) nsl.len as %wm %Hwm
-        wpx
-        rw [github_com.hashicorp.raft.examples.antithesis.check.TermInts.TypeAssumptions.ptr_With_unfold.method_unfold]
         wpx
         wp_apply wp_tWith g.TermLen' s.termLen grc.T' wm $$ [HTermLen] as %tu #Htu
         · iframe HTermLen; ipureintro; have := hW.termLen.1; omega
@@ -330,14 +326,10 @@ theorem State.Track.wp_proof
         wp_join_done
       · simp only [hh, ite_true] at hold
         wpx
-        rw [github_com.hashicorp.raft.examples.antithesis.check.TermInts.TypeAssumptions.ptr_Get_unfold.method_unfold]
-        wpx
         wp_apply wp_tGet g.TermLen' s.termLen grc.T' old $$ [HTermLen] as %wo %Hwo
         · iframe HTermLen; ipureintro; rw [Hgrc.2.1]; exact hold
         wpx
         wp_apply wp_max wo nsl.len as %wm %Hwm
-        wpx
-        rw [github_com.hashicorp.raft.examples.antithesis.check.TermInts.TypeAssumptions.ptr_With_unfold.method_unfold]
         wpx
         wp_apply wp_tWith g.TermLen' s.termLen grc.T' wm $$ [HTermLen] as %tu #Htu
         · iframe HTermLen; ipureintro; have := hW.termLen.1; omega

@@ -174,6 +174,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [_root_.Perennial.encoding.binary.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.internal.stringslite.Assumptions]
+variable [io.fs.Assumptions]
 variable [go_uber_org.zap.Assumptions]
 variable [go_uber_org.zap.internal.pool.Assumptions]
 variable [go_uber_org.zap.zapcore.Assumptions]
@@ -182,7 +183,6 @@ variable [hash.crc32.Assumptions]
 variable [google_golang_org.protobuf.proto.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 variable [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions]
-variable [_root_.Perennial.time.Assumptions]
 variable [FsStepSat (NoIoErr Sio)]
 variable [_root_.Perennial.io.Assumptions]
 variable [FsStepSat (NoMapLockErr Sio)]
@@ -755,6 +755,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [_root_.Perennial.encoding.binary.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.internal.stringslite.Assumptions]
+variable [io.fs.Assumptions]
 variable [go_uber_org.zap.Assumptions]
 variable [go_uber_org.zap.internal.pool.Assumptions]
 variable [go_uber_org.zap.zapcore.Assumptions]
@@ -763,14 +764,13 @@ variable [hash.crc32.Assumptions]
 variable [google_golang_org.protobuf.proto.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 variable [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions]
-variable [_root_.Perennial.time.Assumptions]
 variable [FsStepSat (NoIoErr Sio)]
 variable [_root_.Perennial.io.Assumptions]
 variable [FsStepSat (NoMapLockErr Sio)]
 variable [time.Assumptions]
 variable [go_etcd_io.raft.v3.raftpb.Assumptions]
 
-theorem etcd_wal.wp_restartRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.wp_restartRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -799,7 +799,7 @@ theorem etcd_wal.wp_restartRead [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_storeOracle
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_fromRaft
 
-theorem etcd_wal.member.wp_restart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_restart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -817,7 +817,7 @@ theorem etcd_wal.member.wp_restart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_resume
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_fits
 
-theorem etcd_wal.member.wp_save [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_save [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -838,7 +838,7 @@ theorem etcd_wal.member.wp_save [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw
     h_WalPbIn_ZeroStLaw))
 
-theorem etcd_wal.member.wp_opEntries [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_opEntries [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -856,7 +856,7 @@ theorem etcd_wal.member.wp_opEntries [ExtSemantics clockExt] [ClockSemOk] [HasEx
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_opResend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_opResend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -873,7 +873,7 @@ theorem etcd_wal.member.wp_opResend [ExtSemantics clockExt] [ClockSemOk] [HasExt
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_opCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_opCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -889,7 +889,7 @@ theorem etcd_wal.member.wp_opCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_opTerm [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_opTerm [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -905,7 +905,7 @@ theorem etcd_wal.member.wp_opTerm [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_saveSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_saveSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_IsEmptyLaw : WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalHsLaw :
     WalPbIn.MarshalHsLaw (walRaftP (GF := GF)) walRaftMr) :
     _root_.Perennial.EtcdGrove.etcd_wal.member.saveSnap.spec (GF := GF) (hG := hG) :=
@@ -915,7 +915,7 @@ theorem etcd_wal.member.wp_saveSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_SaveSnapshot
     (walRaftP (GF := GF)) walRaftMr h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalHsLaw))
 
-theorem etcd_wal.member.wp_opOwnSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_opOwnSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_IsEmptyLaw : WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalHsLaw :
     WalPbIn.MarshalHsLaw (walRaftP (GF := GF)) walRaftMr) :
     _root_.Perennial.EtcdGrove.etcd_wal.member.opOwnSnap.spec (GF := GF) (hG := hG) :=
@@ -928,7 +928,7 @@ theorem etcd_wal.member.wp_opOwnSnap [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockToR
     (walRaftP (GF := GF)) walRaftMr)) _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_purgeRound
 
-theorem etcd_wal.member.wp_opRecvSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_opRecvSnap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -948,7 +948,7 @@ theorem etcd_wal.member.wp_opRecvSnap [ExtSemantics clockExt] [ClockSemOk] [HasE
     (_root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_saveSnap h_WalPbIn_IsEmptyLaw
     h_WalPbIn_MarshalHsLaw) _root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_sync
 
-theorem etcd_wal.member.wp_step [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.member.wp_step [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -988,7 +988,7 @@ theorem etcd_wal.member.wp_step [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     h_U_SnapCoh h_WalDecEnvSupply h_WalHsOwn h_WalHsOwn_2 h_WalPbIn_CloneStLaw
     h_WalPbIn_GetIndexLaw h_WalPbIn_GetTermLaw h_WalPbIn_UnmarshalEntLaw)
 
-theorem etcd_wal.wp_Boot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.wp_Boot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -1025,7 +1025,7 @@ theorem etcd_wal.wp_Boot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.rnd.wp_choose
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_close
 
-theorem etcd_wal.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem etcd_wal.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn

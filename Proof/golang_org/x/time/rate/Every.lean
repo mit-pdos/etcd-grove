@@ -6,7 +6,7 @@ Proof of `Spec/golang_org/x/time/rate/Every.lean` over the real code (x/time/rat
 module
 
 public import Spec.golang_org.x.time.rate.Every
-public import Spec.time.Duration__Seconds_ptr
+public import Perennial.Spec.time.Duration__Seconds
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : golang_org.x.time.rate.Assumptions]
 
 theorem rate.Every.wp_proof
-    (wp_Seconds : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG)) :
+    (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
     rate.Every.spec (GF := GF) (hG := hG) := by
   intro d
   wp_start as -
@@ -36,7 +36,8 @@ theorem rate.Every.wp_proof
   wp_auto
   wp_if_destruct
   · iapply HΦ; itrivial
-  · wp_apply wp_Seconds $$ [$interval] as %f interval
+  · (try wp_auto)
+    wp_apply wp_Seconds as %f -
     (try wp_auto)
     wp_apply wp_float64_div as %_ -
     (try wp_auto)

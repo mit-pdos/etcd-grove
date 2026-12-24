@@ -73,8 +73,7 @@ theorem etcdhttp.checkAlarms.wp_proof
     icases Hc with ⟨-, #Hal⟩
     simp only [alarmMemOf]
     wp_auto
-    wp_apply hAT $$ [] as %nm -
-    · iframe #
+    wp_apply hAT as %nm -
     wp_apply (wp_map_lookup2 (K := GoString) (V := Unit) go.string) $$ Hem as Hem
     cases hk : m !! nm with
     | some u =>

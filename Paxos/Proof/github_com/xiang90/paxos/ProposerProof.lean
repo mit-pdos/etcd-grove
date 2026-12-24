@@ -510,9 +510,6 @@ theorem proposer.receivePromise.wp_proof (Γ : Names) (c : w64) (v : GoString) (
   rw [hx]
   wp_auto
   wp_apply message.number.wp_proof
-  wp_method_call
-  wp_call
-  wp_auto
   wp_apply message.number.wp_proof
   iapply fupd_wp
   imod (inv_pf_prop Γ ⊤ m.from' m.n' m.prevn' m.value' CoPset.subseteq_top) $$ Hpx Hpf
@@ -534,7 +531,6 @@ theorem proposer.receivePromise.wp_proof (Γ : Names) (c : w64) (v : GoString) (
     iintro -
     wp_auto
     wp_apply wp_mapInsert $$ Ham as Ham
-    wp_method_call; wp_call; wp_auto
     wp_apply message.proposalNumber.wp_proof m htyp
     ihave #Hnew : entryOK Γ m.from' (interface.mkOk message.ty #m) $$ [Hpf]
     · unfold entryOK; iexists m
@@ -546,7 +542,6 @@ theorem proposer.receivePromise.wp_proof (Γ : Names) (c : w64) (v : GoString) (
     · have hk0' : m.prevn' ≠ W64 0 := by intro h; rw [h] at Hif; simp at Hif; omega
       simp only [hk0', ↓reduceIte]
       icases Hkp with #Hkp
-      wp_method_call; wp_call; wp_auto
       wp_apply message.proposalValue.wp_proof m htyp
       wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
         (Val (LiteralValueV _)))
@@ -564,9 +559,7 @@ theorem proposer.receivePromise.wp_proof (Γ : Names) (c : w64) (v : GoString) (
       · iframe
       iintro -
       wp_auto
-      wp_method_call; wp_call; wp_auto
       wp_apply message.proposalNumber.wp_proof m htyp
-      wp_method_call; wp_call; wp_auto
       wp_apply message.proposalValue.wp_proof m htyp
       ispecialize HΦ $$
         %(PState.mk σ.ls m.value' m.prevn' (<[m.from' := interface.mkOk message.ty #m]> σ.M))

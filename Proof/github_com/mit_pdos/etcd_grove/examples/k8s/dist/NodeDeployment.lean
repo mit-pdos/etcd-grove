@@ -54,7 +54,6 @@ theorem NodeDeployment.wp_proof (sN : Workload → w64 → List GoString → Lis
     iunfold deploymentRepr at Hd
     icases Hd with ⟨#Hc, %Hsw, %Hcw, #Hsa, #Hca⟩
     wp_auto
-    wp_method_call; wp_call; wp_auto
     wp_apply (hNode v d n Hsw Hcw) as %j %c %ok %Hn
     cases ok
     · wp_auto
@@ -72,14 +71,12 @@ theorem NodeDeployment.wp_proof (sN : Workload → w64 → List GoString → Lis
     iintro Hsh
     wp_auto
     wp_method_call; wp_call; wp_auto
-    wp_method_call; wp_call; wp_auto
     rcases hj with rfl | rfl
     · irevert Hsh
       simp only [↓reduceIte]
       iintro Hsh
       wp_if_destruct
-      · wp_method_call; wp_call; wp_auto
-        wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
+      · wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
         · iframe #
         imod ownSlice_persist _ _ _ $$ Heps with #Heps
         rw [Hsw]
@@ -95,8 +92,7 @@ theorem NodeDeployment.wp_proof (sN : Workload → w64 → List GoString → Lis
       iintro Hsh
       wp_if_destruct
       · exact Hif.elim
-      · wp_method_call; wp_call; wp_auto
-        wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
+      · wp_apply (hEp v.Cluster' d.cluster) as %eps Heps
         · iframe #
         imod ownSlice_persist _ _ _ $$ Heps with #Heps
         rw [Hcw]

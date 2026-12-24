@@ -7,10 +7,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/daemonset/apimodel/Link\.lean$
-axiom appsv1.DaemonSet.DeepCopyObject.implOk 16202875141330789141
-axiom corev1.Node.DeepCopyObject.implOk 4020664835887433383
-axiom corev1.Pod.DeepCopyObject.implOk 2421203024398907068
-axiom rand.Int63n.wp_proof 553358378012113509
+axiom appsv1.DaemonSet.DeepCopyObject.implOk 6961053184838572011
+axiom corev1.Node.DeepCopyObject.implOk 4257561288572082481
+axiom corev1.Pod.DeepCopyObject.implOk 10110486049106340034
 opaque Perennial.k8s_io.api.apps.v1.DaemonSet.DeepCopyObject.impl
 opaque Perennial.k8s_io.api.apps.v1.Resource.impl
 opaque Perennial.k8s_io.api.core.v1.Node.DeepCopyObject.impl

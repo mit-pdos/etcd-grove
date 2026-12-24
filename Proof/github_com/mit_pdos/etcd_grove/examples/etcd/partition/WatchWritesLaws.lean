@@ -32,16 +32,16 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- `client_Put_km`'s statement (`WatchWritesLinked.lean`, a linking module), as a hypothesis of the
 proofs that use it (the import tiers); `client_Put_km_law_holds` proves it. -/
 abbrev client_Put_km.law : Prop :=
-  ∀ (cl : Loc) (ms : List (client.SrvAt GF))
-      (V : client.WEnv GF) (γk : KVNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+  ∀ (api : Loc) (ms : List (client.SrvAt GF))
+      (γk : KVNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (key val : GoString) (sl : GoSlice) (Q : KVState → IProp GF)
       (hsz : opSizeOk (opPutModel key val [])),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map client.SrvAt.addr) V ∗
-          client.clientWriteOnce cl (ms.map client.SrvAt.addr) ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAt api (ms.map client.SrvAt.addr) ∗
+          client.writeOnce api (ms.map client.SrvAt.addr) ∗
           ([∗list] x ∈ ms, memberPut γk x) ∗
           ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl [] ∗
           kvOpAu1 γk (.put (client.putKeyOp key val)) Q) }}
-        (App (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+        (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
             go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : PutRespM) (σ : KVState), putRespMsg resp m ∗ Q σ ∗
             ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ σ.compacted = 0 ∧ 1 ≤ σ.rev ∧

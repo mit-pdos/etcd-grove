@@ -74,9 +74,12 @@ section pure
 variable [GooseExts]
 
 /-- **A plain endpoint** (`host:port`): no `://` in it, and not a unix socket's (`unix:`,
-`unixs:`); `endpoint.translateEndpoint` returns it unchanged, with `CredsOptional`. -/
+`unixs:`); `endpoint.translateEndpoint` returns it unchanged, with `CredsOptional`. Its length is below
+`2 ^ 63 - 1` (2026-12-22): `authority` calls `strings.SplitN(ep, "://", 2)`, whose `genSplit` computes
+`len(s) + 1`, an `int` that overflows at `2 ^ 63 - 1`. -/
 def plainEndpoint (ep : GoString) : Prop :=
-  ¬ (go!"://" <:+: ep) ∧ ¬ (go!"unix:" <+: ep) ∧ ¬ (go!"unixs:" <+: ep)
+  ¬ (go!"://" <:+: ep) ∧ ¬ (go!"unix:" <+: ep) ∧ ¬ (go!"unixs:" <+: ep) ∧
+    ep.length < 2 ^ 63 - 1
 
 /-- **Plain endpoints** (D27, 2026-10-21: a client of several endpoints): at least one, each
 plain. -/
@@ -175,8 +178,8 @@ theorem etcdResolverSt_of_own (r : Loc) (eps : List GoString) :
 /-- **The right to close etcd's resolver `r`** (exclusive; prove-grpc3, 2026-11-21): the other half
 of its `Resolver` field and that manual resolver's `CloseCallback`, never written after
 `NewBuilderWithScheme` (grpc v1.84.0 `manual.go:53-55`: "Must not be changed after the resolver may
-be built"), a function that returns (`func() {}`, `manual.go:37`). What `r.Close()` (promoted from
-`*manual.Resolver`, `manual.go:103-105`) needs; `New` gives it. (#81 group D, 2026-12-03) The
+be built"), a function that returns (`func() {}`, `manual.go:37`). What `r.Close()` (its
+`*manual.Resolver`'s, `manual.go:103-105`) needs; `New` gives it. (#81 group D, 2026-12-03) The
 callback read-only: grpc's `Close` of the built resolver reads it too. -/
 def etcdResolverCloser (r : Loc) : IProp GF :=
   iprop(∃ (mr : Loc) (f : GoFunc),

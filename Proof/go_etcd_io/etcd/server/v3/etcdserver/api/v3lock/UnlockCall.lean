@@ -49,8 +49,6 @@ theorem lockServer.Unlock.wp_proofCall (ls c req : Loc) (ksl : GoSlice) (key : G
   wp_auto
   wp_apply wp_bytes_to_string ksl key DFrac.discard $$ [$Hks] as -
   (try wp_auto)
-  rw [MethodUnfold.method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty)]
-  (try wp_auto)
   wp_apply HDel $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
   icases Hres with (%Herr | ⟨%Herr, %hdr, %m, #Hhdr, #Hfull, HQ⟩)
   · cases err with

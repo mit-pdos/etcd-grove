@@ -191,8 +191,8 @@ theorem check.wp_proof
       SortOrder' := W32 0, SortTarget' := W32 0, Serializable' := false, KeysOnly' := false,
       CountOnly' := false, MinModRevision' := W64 0, MaxModRevision' := W64 0,
       MinCreateRevision' := W64 0, MaxCreateRevision' := W64 0, unknownFields' := slice.nil,
-      sizeCache' := W32 0 } go!"k" go!"l" hkl (Or.inr (by simp))
-  imod Ha $$ [«$a1»] with #Hr
+      sizeCache' := W32 0 } go!"k" go!"l" hkl (Or.inr (by simp)) rfl
+  imod Ha $$ [«$a1»] with ⟨#Hr, #HrC⟩
   · isplitl [«$a1»]
     · iExactEq «$a1»
       congr 1

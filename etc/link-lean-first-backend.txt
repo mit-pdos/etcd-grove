@@ -47,7 +47,6 @@ sort_insertionSort:
 sort_symMerge: sort_rotate
 sort_stable: sort_insertionSort sort_symMerge
 sort_Stable: sort_stable
-time_Duration__Seconds:
 verify_Assert:
 os_Getenv: syscall_Getenv
 syscall_Getenv: syscall_envGet =_root_.Perennial.internal.gomodel.wp_Choose
@@ -111,7 +110,7 @@ batchTx__UnsafeForEach: unsafeForEach
 batchTx__UnsafePut: batchTx__unsafePut
 batchTx__UnsafeRange: bbolt_Tx__Bucket zap_Stringer zap_Stack zap_Logger__Fatal bbolt_Bucket__Cursor unsafeRange
 batchTx__UnsafeSeqPut: batchTx__unsafePut
-batchTx__commit: bbolt_Tx__Commit bbolt_Tx__Stats time_Duration__Seconds zap_Error zap_Logger__Fatal backend__begin
+batchTx__commit: bbolt_Tx__Commit bbolt_Tx__Stats =_root_.Perennial.time.Duration.wp_Seconds zap_Error zap_Logger__Fatal backend__begin
 batchTx__lock: 
 batchTx__safePending: 
 batchTx__unsafePut: bbolt_Tx__Bucket zap_Stringer zap_Stack zap_Logger__Fatal bbolt_Bucket__Put zap_Error
@@ -140,11 +139,10 @@ readTx__RUnlock+Bare:
 readTx__Unlock: 
 readTx__UnsafeForEach: baseReadTx__UnsafeForEach
 readTx__UnsafeRange: baseReadTx__UnsafeRange
-readTx__reset: txReadBuffer__reset
+readTx__reset: txBuffer__reset
 txBuffer__reset: 
 txReadBuffer__ForEach: bucketBuffer__ForEach
 txReadBuffer__Range: bucketBuffer__Range
-txReadBuffer__reset: txBuffer__reset
 txReadBuffer__unsafeCopy: bucketBuffer__CopyUsed
 txWriteBuffer__put: txWriteBuffer__putInternal
 txWriteBuffer__putInternal: newBucketBuffer bucketBuffer__add
@@ -170,7 +168,7 @@ newBoltLoggerZap: zap_Logger__Named zap_AddCallerSkip zap_Logger__WithOptions za
 # (D22 S-f, 2026-10-19) the snapshot path's backend boundary (InvSnapshot.lean): `backend.Snapshot`
 # (a read transaction begun outside the batch lock), an axiom (translated since S4b, 2026-11-18, not
 # proved: `notes/bbolt-integration-plan.md`, "S4b"). Linked for the sender (D22 S-h).
-backend__Snapshot: batchTxBuffered__Commit+Cnt bbolt_DB__Begin zap_Error zap_Logger__Fatal bbolt_Tx__Size =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.time.wp_Since zap_Duration zap_Int64 go_humanize_Bytes zap_String zap_Logger__Warn time_Duration__Seconds
+backend__Snapshot: batchTxBuffered__Commit+Cnt bbolt_DB__Begin zap_Error zap_Logger__Fatal bbolt_Tx__Size =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.time.wp_Since zap_Duration zap_Int64 go_humanize_Bytes zap_String zap_Logger__Warn =_root_.Perennial.time.Duration.wp_Seconds
 # (S4b, 2026-11-18; axioms until then, D22 S-f/S-h) the snapshot's `WriteTo` and `Size` (bbolt's
 # `Tx.WriteTo`/`Tx.Size`, promoted) and `Close` (its channels, bbolt's `Tx.Rollback`), proved
 snapshot__WriteTo: bbolt_Tx__WriteTo
@@ -222,18 +220,17 @@ syncParentDir: filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_p
 defragdb: =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach =_root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Put_storage =_root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_storage bbolt_Tx__Rollback
 backend__cleanupTmpDB: bbolt_DB__Close =_root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileWith zap_String zap_Error zap_Logger__Error
 zap_Logger__Info: zap_Logger__check zapcore_CheckedEntry__Write
-time_Duration__Seconds_ptr:
 os_Rename:
 # (#92 landing 2a-bis, 2026-12-18) the defragmentation's temporary database (`createDefragTmpDB`): `filepath.Dir`,
 # `os.CreateTemp` (its linked proof, a term: its spec binds the file extension's instances), `os.File.Name`, bbolt's
 # `Open` (the holder `file`)
 os_File__Name:
 backend__createDefragTmpDB: filepath_Dir =_root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked =_root_.Perennial.EtcdGrove.os.CreateTemp.wp_linkedWith =_root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateExclSnc os_File__Name bbolt_Open
-backend__finishDefrag: bbolt_DB__Close bbolt_DB__Sync os_Rename syncParentDir bbolt_Open backend__unsafeBegin readTx__reset bbolt_Tx__Size bbolt_Tx__DB bbolt_DB__Stats bbolt_DB__Info backend__Size backend__SizeInUse =_root_.Perennial.time.wp_Since time_Duration__Seconds_ptr zap_Error zap_Logger__Fatal zap_Logger__Info zap_String zap_Int64 zap_Duration go_humanize_Bytes
+backend__finishDefrag: bbolt_DB__Close bbolt_DB__Sync os_Rename syncParentDir bbolt_Open backend__unsafeBegin readTx__reset bbolt_Tx__Size bbolt_Tx__DB bbolt_DB__Stats bbolt_DB__Info backend__Size backend__SizeInUse =_root_.Perennial.time.wp_Since =_root_.Perennial.time.Duration.wp_Seconds zap_Error zap_Logger__Fatal zap_Logger__Info zap_String zap_Int64 zap_Duration go_humanize_Bytes
 # (#92 landing 2a-bis, 2026-12-18) the blocking defragmentation
-backend__defragBlocking: verify_Assert =_root_.Perennial.time.wp_Now batchTxBuffered__LockOutsideApply readTx__Lock readTx__Unlock backend__createDefragTmpDB bbolt_DB__Path backend__Size backend__SizeInUse zap_String zap_Int64 go_humanize_Bytes zap_Logger__Info batchTxBuffered__unsafeCommit defragdb =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage backend__cleanupTmpDB backend__unsafeBegin backend__finishDefrag batchTxBuffered__Unlock
+backend__defragBlocking: verify_Assert =_root_.Perennial.time.wp_Now batchTx__LockOutsideApply readTx__Lock readTx__Unlock backend__createDefragTmpDB bbolt_DB__Path backend__Size backend__SizeInUse zap_String zap_Int64 go_humanize_Bytes zap_Logger__Info batchTxBuffered__unsafeCommit defragdb =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage backend__cleanupTmpDB backend__unsafeBegin backend__finishDefrag batchTxBuffered__Unlock
 # (#92 landing 2a-bis, 2026-12-18) the non-blocking defragmentation (ForceCommit at its observing spec, which arms the
 # mark: its proof, over Commit's observing proof, passed as a term), then `defrag` and `Defrag`
-backend__defragNonBlocking: verify_Assert =_root_.Perennial.time.wp_Now backend__createDefragTmpDB bbolt_DB__Path backend__Size backend__SizeInUse zap_String zap_Int64 go_humanize_Bytes zap_Logger__Info =(EtcdGrove.backend.backend.ForceCommit.wp_proofObs (EtcdGrove.backend.batchTxBuffered.Commit.wp_proofObs batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock)) =_root_.Perennial.time.wp_Since =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage defragdbAndTrackLastKeys backend__cleanupTmpDB batchTxBuffered__LockOutsideApply readTx__Lock readTx__Unlock batchTxBuffered__unsafeCommit catchUpDefrag backend__unsafeBegin backend__finishDefrag time_Duration__Seconds_ptr zap_Duration batchTxBuffered__Unlock
+backend__defragNonBlocking: verify_Assert =_root_.Perennial.time.wp_Now backend__createDefragTmpDB bbolt_DB__Path backend__Size backend__SizeInUse zap_String zap_Int64 go_humanize_Bytes zap_Logger__Info =(EtcdGrove.backend.backend.ForceCommit.wp_proofObs (EtcdGrove.backend.batchTxBuffered.Commit.wp_proofObs batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock)) =_root_.Perennial.time.wp_Since =_root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin_storage defragdbAndTrackLastKeys backend__cleanupTmpDB batchTx__LockOutsideApply readTx__Lock readTx__Unlock batchTxBuffered__unsafeCommit catchUpDefrag backend__unsafeBegin backend__finishDefrag =_root_.Perennial.time.Duration.wp_Seconds zap_Duration batchTxBuffered__Unlock
 backend__defrag: backend__defragBlocking backend__defragNonBlocking
 backend__Defrag: backend__defrag

@@ -95,6 +95,11 @@ table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slo
 (`:408-409`), which does not take `prt`; the two callees that do take it (`bootstrapExistingClusterNoWAL`,
 `bootstrapNewClusterNoWAL`, `:404-407`) are the no-WAL cases. Otherwise `prt` is only stored in the result
 (`bootstrap.go:152`). Hence no premise on the HTTP client's calls.
+
+**The auth records' size** (#91, landing B2, 2026-12-23; coordinator-E, #91 7997187312). The snapshot directory's certificate (`srvImageM`), taken
+and given back, now also says that every stored user and role is at most `bbolt.bboltEntryMax` bytes (`schema.authBucketsAre`). It holds of any
+file bbolt wrote: bbolt refuses a larger entry on `Put`. `bootstrap` adds no snapshot file (it removes `db.tmp.*`, and renames a
+`.snap.db` out to `db`), so what it gives back is about files the precondition covered.
 -/
 -- (AR-10 graceful rows, step 3, 2026-12-03: `walHistH` says nothing is purged, `d.cut = 0`; step 4, the same day) The
 -- contract's pre takes the files nothing purged, maybe torn (`srvFilesRTA`, `walFilesRT`'s `d.cut = 0`; until then
@@ -117,7 +122,8 @@ table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slo
 -- (`srvMonitorsOff`: `MaxWALFiles ↦□ 0` on every start path), so the server never purges: only a purge raises `pur`
 -- (`PurgeDefs.lean`), and a crash keeps it at `0`. If a deployment enables purging, these rows must be revisited.
 -- **The claim key's row (obligation for whoever proves `bootstrap`, #84; lease timing S5 stage B step 4, #90, ledger 2026-12-08 "Step 4, A2b", A2b/A2c as coded).** The post carries the claim-key row `Hck` (and the batch lock's `metaTMR` its half): a fresh `γA.ph.ck` allocated at the open of the backend the post returns (a restart's `recoverSnapshot` can replace the backend), its halves at the claim the hook keys see in `D`'s `Meta` (`claimOfP d.P D`, `claimNum (dget D Meta leasePrimaryClaimKeyBytes)` for `KBReal.P`); at a restart (`bootOkR`, `bootOkRK`'s instance) `D` is the contract's image, and a missing or malformed value gives `0` (`claimNum`, as Go's `ok=false`). **The open-value keys' flag** (claim tie step 4, G1(a) part 2): the post's backend row (`newPostK`/`newPostKM`, `bootBackend`'s) carries `okCl` from the open of the returned backend, at `0`, with that open's `D` recorded (`okCl γ P D`), an obligation of the same proof. These axioms' text does not change with it: their meaning does, through `newPostKM` and `KBReal.P`.
-axiom bootstrap.wp_proofRestart [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
+axiom bootstrap.wp_proofRestart [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
     [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions] [_root_.Perennial.net.http.Assumptions] :
     bootstrap.specRestartQ (GF := GF) (hG := hG)
 

@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.BucketKeyToBytes
 public import Spec.encoding.binary.bigEndian__PutUint64
+public import Perennial.Proof.encoding.binary.Base
 
 @[expose] public section
 
@@ -29,6 +30,10 @@ theorem mvcc.BucketKeyToBytes.wp_proof
     mvcc.BucketKeyToBytes.spec (GF := GF) (hG := hG) := by
   intro bk s bs hlen
   wp_start as ⟨Hs, Hcap⟩
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hbinit := encoding.binary.isInit_access $$ Hbin
+  icases Hbinit with ⟨-, #Hbe, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hs
   ihave %Hcapwf := ownSliceCap_wf _ _ $$ Hcap
   (try wp_auto)
@@ -41,7 +46,7 @@ theorem mvcc.BucketKeyToBytes.wp_proof
   have h9z' : sint.Z (9#64 : w64) = 9 := by decide
   -- `binary.BigEndian.PutUint64(bytes, uint64(rev.Main))`
   rw [← List.take_append_drop 8 bs]
-  wp_apply (hPut s (bs.take 8) (bs.drop 8) bk.Revision'.Main'
+  wp_apply (hPut _ s (bs.take 8) (bs.drop 8) bk.Revision'.Main'
     (by simp [List.length_take]; omega)) $$ [Hs] as Hs
   · iexact Hs
   rw [List.take_append_drop]
@@ -67,7 +72,7 @@ theorem mvcc.BucketKeyToBytes.wp_proof
   -- `binary.BigEndian.PutUint64(bytes[9:], uint64(rev.Sub))`
   (try wp_auto)
   rw [← List.take_append_drop 8 (bs.drop 9)]
-  wp_apply (hPut (slice.slice s w8 (W64 9) s.len) ((bs.drop 9).take 8) ((bs.drop 9).drop 8)
+  wp_apply (hPut _ (slice.slice s w8 (W64 9) s.len) ((bs.drop 9).take 8) ((bs.drop 9).drop 8)
     bk.Revision'.Sub' (by simp [List.length_take, List.length_drop]; omega)) $$ [Hmid] as Hmid
   · iexact Hmid
   rw [List.drop_drop]

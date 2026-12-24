@@ -18,7 +18,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__hashByRev
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Keep
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev
-public import Spec.time.Duration__Seconds
+public import Perennial.Spec.time.Duration__Seconds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ReadCbC
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashInputBridge
