@@ -295,6 +295,7 @@ noncomputable def Proxy.updateStateMachine.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.string)]))) (Val #())) (Val #(W64 0)))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"committedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "sendResponse"))
   (App (Val doExecute)
@@ -303,7 +304,7 @@ noncomputable def Proxy.updateStateMachine.impl [GooseExts] [GoGlobalContext] : 
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"committedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr"))) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"committedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (StructFieldRef Slot.ty go!"proposedBatch"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Slot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Slot.ty)))) (App (Val (GoInstruction (StructFieldRef Proxy.ty go!"replicatedLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Proxy.ty)))) (Var "pr")))) (App (Val (GoInstruction (Convert go.int64 go.int))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "i")))))) (Var "$r0"))))))))
   (App (Val doExecute)

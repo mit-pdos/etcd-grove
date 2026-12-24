@@ -1186,8 +1186,9 @@ noncomputable def raftLog.appliedTo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsPaused"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (Var "$r0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))) (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (Var "size")))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (App (Val (GoInstruction (GoOp GoSub entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))) (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (Var "size")))))))
+  (App (Val (GoInstruction (GoStore entryEncodingSize.ty))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoSub entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (Var "$l0")) (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (Var "size"))))))))
   (Let "$r0" (Val #(W64 0))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (Var "$r0")))))))))
@@ -1221,13 +1222,14 @@ noncomputable def raftLog.acceptApplying.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (If (App (Val (GoInstruction (GoOp GoGe entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))) (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"maxApplyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "allowUnstable"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftLog.ty) go!"maxAppliableIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (Var "$a0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsPaused"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (App (Val (GoInstruction (GoOp GoPlus entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applyingEntsSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))) (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (Var "size"))))))))))
+  (App (Val (GoInstruction (GoStore entryEncodingSize.ty))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus entryEncodingSize.ty))) (Pair (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (Var "$l0")) (App (Val (GoInstruction (GoLoad entryEncodingSize.ty))) (Var "size")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"applying"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"committed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "l")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))))
