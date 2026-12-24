@@ -1,6 +1,6 @@
 /-
 The snapshot restore path calls `reflect.DeepEqual` on two 32-byte slices.
-It handles either boolean result. Perennial pins the function table entry
+Restore needs equal visible bytes to compare true. Perennial pins the function table entry
 to the opaque `reflect.DeepEqual.impl` (`reflect.Assumptions.DeepEqual_unfold`).
 The map and checker contracts on that body do not cover byte slices.
 -/
@@ -27,7 +27,7 @@ abbrev reflect.DeepEqual.implSpec_bytes32 (impl : val) : Prop :=
     {{ (a ↦*□ xs : IProp GF) ∗ b ↦*□ ys }}
       (App (App (Val impl) (Val #(interface.mkOk (go.SliceType go.byte) #a)))
         (Val #(interface.mkOk (go.SliceType go.byte) #b)))
-    {{ (v : Bool), RET #v; True }}
+    {{ (v : Bool), RET #v; ⌜xs = ys → v = true⌝ }}
 
 include sem in
 /-- Trust-boundary assumption for `v3Manager.copyAndVerifyDB`. Go 1.27.3
@@ -35,7 +35,7 @@ include sem in
 slice case. Both have length 32, hence neither slice is nil. It returns
 true for identical starts and otherwise calls `bytealg.Equal` on the two
 byte views. Neither path writes either view or needs the spare capacity.
-The postcondition leaves the boolean unconstrained. See the Go checks
+The postcondition only constrains the result for equal byte lists. See the Go checks
 in `examples/axiomcx/deepequalbytes32`. -/
 axiom reflect.DeepEqual.implOk_bytes32 [_root_.Perennial.reflect.Assumptions] :
   reflect.DeepEqual.implSpec_bytes32 (GF := GF) (hG := hG) _root_.Perennial.reflect.DeepEqual.impl
