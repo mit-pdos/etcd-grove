@@ -12,7 +12,8 @@ operations so far as the requests `Commit` sends: `cmps` the `*pb.Compare`s of `
 else-operations' wire models (`opWire`; `Op.toRequestOp`'s), each slice with its spare capacity
 (the methods append to them). The operations are gets, puts, deletes (`txnOpOf`'s) and, since
 2026-10-30, nested transactions of them (`OpT.txnOps`, as `txnBuilderSpecO` takes them;
-`notes/txn-nested.md`); `Commit` sends `txnWireOf b.model`.
+`notes/txn-nested.md`); `Commit` sends `txnWireOf b.model`. `Then` and `Else` ask of their arguments only which
+requests they send (`OpT.Sends`, 2026-12-24: `OpT.txnOps`' operations, or gets at any revision).
 -/
 module
 
