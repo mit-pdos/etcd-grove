@@ -67550,3 +67550,17 @@ The scope remains a single auth-off voter with a fresh private workspace,
 a stable client, explicit SHA-256 bindings and the no-error filesystem
 assumption. The checked histories are those of this downloaded image.
 The two production deployment statements are unchanged.
+
+### 2026-12-24, #102 item 14, a transaction reply's fields that leasing writes
+
+- **Spec and evidence.** The receive side of `pbTxnResponseT_reg` (`client.txnRespMsgK`, `client.opRespMsgK`) gave as
+  read-only fields that leasing writes: the reply's `Succeeded` (`kv.go:295`), an inner put's `Header` (`kv.go:263`), and
+  an inner get's `Header`, `Kvs`, `Count` and its key-values' `Version`, `ModRevision` and `Value` (`kv.go:338`,
+  `cache.go:143-163`), since that reply becomes the cache entry. `isEtcdTxnKVO` could not be proved of the deployed client.
+- **Change.** These are owned, and with them the rest of the inner get's reply (`More`, the slice's cells and spare
+  capacity, `CreateRevision`, `Lease`: the cache entry is held at one fraction). Key and value bytes, the outer `Header`
+  and `Responses`, and the delete and transaction arms stay as they were. `kvIsK` is unchanged; the inner get's
+  key-values are `client.kvIsO`, and `kvIsO_kvIsK` gives `kvIsK`. `unprefixGetResponse`'s spec asks only for the `Key`
+  fields (`kvsKeyOwn`), at any fraction of the slice.
+- **Evidence.** `pbTxnResponseT_repSat` re-proved; `examples/axiomcx/respkvown/txnowned_test.go` under `-race`.
+- **Decision.** Coordinator E approved the direction (#102 8027603887); landing waits for the measured row and the diff.

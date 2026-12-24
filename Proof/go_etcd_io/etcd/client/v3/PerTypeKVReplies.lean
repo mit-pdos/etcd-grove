@@ -64,7 +64,12 @@ axiom pbDeleteRangeResponseT_reg :
 /-- One registration for `TxnResponse`. At receipt, choose client ownership or an update to a frozen reply.
 `pbTxnResponseT_repSat` establishes the receiver from the decoder store.
 `examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
+with nonempty unknown fields, including concurrent sends (#102, 8007819422).
+What the client owns (`client.txnRespMsgK`: `Succeeded`, an inner reply's `Header`, an inner get's reply whole but its
+header's contents and its keys' and values' bytes; #102, 8027603887) is checked by `TestTxnReplyOwnedFields` and
+`TestClientTxnReplyOwnedNoRace` (`examples/axiomcx/respkvown/txnowned_test.go`): grpc's codec and protobuf-go v1.36.12
+allocate every object of the reply apart from the others and from the wire buffer, and writing every owned field and
+cell, spare capacity included, races with nothing. -/
 axiom pbTxnResponseT_reg :
     grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
 
