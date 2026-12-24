@@ -795,7 +795,8 @@ PROJECTS = [
         + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
-        lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
+        lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
+                    "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
                     "models.lab=Net",
@@ -1197,8 +1198,31 @@ PROJECTS = [
             # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
             "internal/godebug",
             "net/netip",
+            # (real start-up, 2026-12-24) notes/real-startup-plan.md
+            "go.etcd.io/etcd/pkg/v3/flags",
+            "go.etcd.io/etcd/pkg/v3/osutil",
+            "github.com/soheilhy/cmux",
+            "go.etcd.io/etcd/server/v3/etcdserver/api/v3client",
+            "go.etcd.io/etcd/server/v3/embed",
+            "go.etcd.io/etcd/server/v3/etcdmain",
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy/adapter",
+            "go.etcd.io/etcd/client/pkg/v3/tlsutil",
+            "go.etcd.io/etcd/client/pkg/v3/srv",
+            "go.etcd.io/etcd/pkg/v3/debugutil",
+            "go.uber.org/zap/zapgrpc",
+            "github.com/grpc-ecosystem/grpc-gateway/v2/runtime",
+            "github.com/tmc/grpc-websocket-proxy/wsproxy",
+            "github.com/coreos/go-systemd/v22/daemon",
+            "github.com/spf13/cobra",
+            "go.opentelemetry.io/otel/sdk/trace",
+            "crypto/x509", "crypto/x509/pkix", "gopkg.in/natefinch/lumberjack.v2",
+            "github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors",
         ],
         owned=[os.path.join("go_etcd_io", "etcd"),
+               # (real start-up, 2026-12-24)
+               os.path.join("github_com", "soheilhy"), os.path.join("github_com", "coreos"),
+               os.path.join("github_com", "tmc"), os.path.join("github_com", "spf13", "cobra"),
+               os.path.join("crypto", "x509"), "gopkg_in",
                os.path.join("github_com", "prometheus"),
                os.path.join("github_com", "Masterminds"),
                os.path.join("k8s_io", "utils", "third_party"), "google_golang_org", "go_uber_org",

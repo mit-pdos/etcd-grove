@@ -1,0 +1,16 @@
+# (real start-up, 2026-12-24) etcd's `embed.Config` and `embed.StartEtcd`, with bodies, but for the functions
+# no configuration of the deployment reaches (notes/real-startup-plan.md): the configuration file, log rotation,
+# the journal, tracing, the grpc gateway, DNS discovery, self-signed certificates, the profiler's and tracer's handlers
+translate = ["*", "!setupLogRotation", "!logRotationConfig", "!logRotationConfig.*", "!getJournalWriteSyncer",
+  "!newJournalWriter", "!journalWriter", "!journalWriter.*", "!newTracingExporter", "!tracingExporter.Close",
+  "!determineSampler", "!determineResourceWithIDKey", "!ConfigFromFile", "!configYAML", "!configYAML.*",
+  "!Config.ConfigFromFile", "!Config.configFromFile", "!Config.GetDNSClusterNames", "!Config.ClientSelfCert", "!Config.PeerSelfCert",
+  "!serveCtx.registerGateway", "!serveCtx.registerPprof", "!serveCtx.registerTrace",
+  "!wsProxyZapLogger", "!wsProxyZapLogger.*"]
+imports = ["*", "!encoding/json", "!github.com/coreos/go-systemd/v22/journal",
+  "!go.etcd.io/etcd/api/v3/etcdserverpb/gw", "!go.etcd.io/etcd/server/v3/etcdserver/api/v3election/v3electionpb/gw",
+  "!go.etcd.io/etcd/server/v3/etcdserver/api/v3lock/v3lockpb/gw", "!go.etcd.io/etcd/client/pkg/v3/systemd",
+  "!go.opentelemetry.io/otel/exporters/otlp/*", "!go.opentelemetry.io/otel/sdk/resource", "!go.opentelemetry.io/otel/semconv/*",
+  "!go.opentelemetry.io/otel/attribute", "!go.opentelemetry.io/otel/propagation", "!google.golang.org/protobuf/encoding/protojson",
+  "!golang.org/x/net/trace", "!sigs.k8s.io/yaml"]
+translate_types = true
