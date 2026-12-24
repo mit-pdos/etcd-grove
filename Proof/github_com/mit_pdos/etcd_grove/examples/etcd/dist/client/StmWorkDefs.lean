@@ -205,32 +205,6 @@ theorem stmN_mask : (↑(client.kvClientN .@ "st") : CoPset) ⊆ ((⊤ \ ↑srvR
   exact ⟨client.kvClientN_mask p (nclose_subseteq client.kvClientN "st" p hp),
     fun h => ndot_ne_disjoint client.kvClientN (by decide : ("st" : String) ≠ "share") p ⟨hp, h⟩⟩
 
-/-- **A transfer's tokens are recorded**: no more than the puts, for good. -/
-theorem stmToks_record (γ γm γt : GName) (ks : List Nat) :
-    stmInv (GF := GF) γ γm γt ∗ stmToks γt ks ⊢ |={⊤}=> (stmToks γt ks ∗ monoNatLbOwn γm ks.length) := by
-  iintro ⟨#Hinv, H⟩
-  iunfold stmInv at Hinv
-  iinv Hinv with >Hw Hclose
-  icases Hw with ⟨%v, Hhalf, HW⟩
-  iunfold stmW at HW
-  icases HW with ⟨%Hok, Hn, HL⟩
-  ihave %Hle := stmLedger_le γm γt (stmPuts v) ks $$ [HL H]
-  · iframe HL H
-  iunfold stmLedger at HL
-  icases HL with ⟨Ha, Hm⟩
-  ihave #Hlb := monoNatLbOwn_get γm 1 (stmPuts v) $$ Ha
-  ihave #Hlb' := monoNatLbOwn_le ks.length Hle $$ Hlb
-  imod Hclose $$ [Hhalf Hn Ha Hm] with -
-  · inext; iexists v; iframe Hhalf
-    iunfold stmW
-    iframe Hn
-    isplitr
-    · ipureintro; exact Hok
-    iunfold stmLedger
-    iframe Ha Hm
-  imodintro
-  iframe H Hlb'
-
 /-- **What the audit reads**: the accounts, which have taken at least the `a` puts recorded before. -/
 def StmSeen (a : Nat) (σ : KVState) : Prop :=
   StmOk (pfxView stmPfx σ) ∧ a ≤ stmPuts (pfxView stmPfx σ) ∧ stmPuts (pfxView stmPfx σ) < 2 ^ 56
@@ -338,6 +312,33 @@ theorem stmXferUpdate [EM : EtcdModel GF] (hlaw : StmXferLaw) (γ γm γt : GNam
       · rw [hp]; iexact HL
     imodintro
     iexact Hks
+
+/-- **A transfer's tokens are recorded**: no more than the puts, for good. -/
+theorem stmToks_record (γ γm γt : GName) (ks : List Nat) :
+    stmInv (Gg := hG.goose_globalGS) γ γm γt ∗ stmToks (Gg := hG.goose_globalGS) γt ks ⊢ |={⊤}=>
+      (stmToks (Gg := hG.goose_globalGS) γt ks ∗ monoNatLbOwn γm ks.length) := by
+  iintro ⟨#Hinv, H⟩
+  iunfold stmInv at Hinv
+  iinv Hinv with >Hw Hclose
+  icases Hw with ⟨%v, Hhalf, HW⟩
+  iunfold stmW at HW
+  icases HW with ⟨%Hok, Hn, HL⟩
+  ihave %Hle := stmLedger_le γm γt (stmPuts v) ks $$ [HL H]
+  · iframe HL H
+  iunfold stmLedger at HL
+  icases HL with ⟨Ha, Hm⟩
+  ihave #Hlb := monoNatLbOwn_get γm 1 (stmPuts v) $$ Ha
+  ihave #Hlb' := monoNatLbOwn_le ks.length Hle $$ Hlb
+  imod Hclose $$ [Hhalf Hn Ha Hm] with -
+  · inext; iexists v; iframe Hhalf
+    iunfold stmW
+    iframe Hn
+    isplitr
+    · ipureintro; exact Hok
+    iunfold stmLedger
+    iframe Ha Hm
+  imodintro
+  iframe H Hlb'
 
 /-- **The workload's invariant, allocated** from the owner's half of the empty prefix. -/
 theorem stmInv_alloc (γ : GName) (E : CoPset) :
