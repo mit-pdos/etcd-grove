@@ -125,8 +125,12 @@ theorem leasingCheck.wp_proof
   wp_apply HCommit $$ %_ %R [$Hlt $HB $HR] as %now %err ⟨Hlt, Hres⟩
   · ipureintro
     refine ⟨TxnModel.under_nil _, ?_, rfl⟩
-    simp [txnSizeOk, txnWireLen, lwCheckTxn, TxnOp.wireLen, opWireLen, wireSlack, op_simps]
-    omega
+    refine txnSizeOk_of_bounds (N := 2 ^ 20 + 3) (M := 2) ⟨?_, ?_, ?_⟩ (by simp [lwCheckTxn, TxnModel.nodes, TxnOp.nodes]) (by decide)
+    · simp [lwCheckTxn]
+    · intro o ho
+      simp only [lwCheckTxn, List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl <;> (simp [TxnOp.bytesLe, op_simps]; try omega)
+    · simp [lwCheckTxn]
   iunfold txnCommitResultO at Hres
   icases Hres with (⟨%Hne, -, -⟩ | ⟨%Heq, Hok⟩)
   · -- an error: nothing is checked

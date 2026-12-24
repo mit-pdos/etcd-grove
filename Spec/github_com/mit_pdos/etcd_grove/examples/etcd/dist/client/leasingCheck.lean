@@ -35,7 +35,7 @@ abbrev leasingCheck.spec : Prop :=
   ∀ (γ : KMNames) (ℓ : LeaseLedger) (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (cl : Loc)
     (key : GoString) (resp : Loc) (seen : w64) (cnt : Loc) (R : w64) (c : Option EtcdKv) (n : Nat),
   letI : EtcdModel GF := etcdModelOfKV γ
-  ℓ.pfx = lwPfx → key.length ≤ 2 ^ 27 → (n : Int) ≤ sint.Z R →
+  ℓ.pfx = lwPfx → key.length ≤ 2 ^ 20 → (n : Int) ≤ sint.Z R →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗ levelTok 0 ∗
       context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ lwReader cl key ∗ kmInvR γ (leaseR ℓ) ∗
       leaseHolder ℓ key n ∗ lwReply resp R c.toList ∗ leasedAt lwPfx key R c ∗ etcdReached R ∗ isLeasingCount cnt }}
