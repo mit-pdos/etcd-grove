@@ -27,12 +27,13 @@ variable [package_sem : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 variable [π : NetProtoGS]
 
 /-- A `*keepAliveConn` has the contract of the `*net.TCPConn` it embeds. -/
-theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
+theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (D S : Nat → IProp GF)
+    (Rd : RdSt → List w8 → IProp GF) :
     k.[transport.keepAliveConn, go!"TCPConn"] ↦□ t ∗
-      connMethodsOk ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd ⊢
-      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.keepAliveConn.ty, #k⟩ cn P Q Rd := by
+      connMethodsOk ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q D S Rd ⊢
+      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.keepAliveConn.ty, #k⟩ cn P Q D S Rd := by
   iintro ⟨#Hk, #H⟩
-  iapply connMethodsOk_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ⟨go.GoType.PointerType _root_.Perennial.net.TCPConn.ty, #t⟩ cn P Q D S Rd Rd
   iframe H
   isplit
   · isplit
@@ -45,7 +46,7 @@ theorem transport.keepAliveConn_connOk (k t : Loc) (cn : Nat) (P Q : Proto GF) (
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
     · method_fwd (go.GoType.PointerType transport.keepAliveConn.ty)
   iunfold connMethodsOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -, -, -, -, #HO⟩
+  icases H with ⟨-, #HR, #HL, #HW, #HC, -, -, -, -, #HO⟩
   iframe HL
   isplit
   · iapply connReadOk_fwd
@@ -139,7 +140,7 @@ theorem transport.keepaliveListener.Accept.wp_proof
     icases Hc with ⟨%a, %cn, %t, %x, %y, %ha, %hc, #Hat, Hc⟩
     subst hc
     iunfold netConnOk at Hc
-    icases Hc with ⟨%ci, %Rd, %hci, #Hok, HRd, Hs, Hfr⟩
+    icases Hc with ⟨%ci, %D, %S, %Rd, %hci, #Hok, HD, HRd, Hs, Hfr⟩
     ihave #His := sendTok_connIs _ _ _ _ $$ Hs
     cases hci
     wp_apply hCreate t as %kc Hkc
@@ -168,8 +169,8 @@ theorem transport.keepaliveListener.Accept.wp_proof
         isplit
         · iapply net.connAt_conn $$ Hat
         unfold netConnOk
-        iexists ⟨go.GoType.PointerType transport.keepAliveConn.ty, #kc⟩, Rd
-        iframe HRd Hs Hfr
+        iexists ⟨go.GoType.PointerType transport.keepAliveConn.ty, #kc⟩, D, S, Rd
+        iframe HD HRd Hs Hfr
         isplit
         · ipureintro; rfl
         iapply transport.keepAliveConn_connOk $$ [$Hkc $Hok]

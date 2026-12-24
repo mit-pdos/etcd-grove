@@ -68,10 +68,10 @@ theorem cmux.matchersToMatchWriters.wp_proof : cmux.matchersToMatchWriters.spec 
       iapply BigSepL.bigSepL_singleton.2
       iunfold cmux.matcherOk at Hf
       unfold cmux.matchWriterOk
-      iintro !> %wi %r %S !> %Ψ H HΨ
+      iintro !> %wi %r %N %S !> %Ψ H HΨ
       wp_auto
       wp_bind (App (Val #f) _)
-      iapply Hf $$ %r %S H
+      iapply Hf $$ %r %N %S H
       iintro !> %b H
       wp_auto
       iapply HΨ $$ H

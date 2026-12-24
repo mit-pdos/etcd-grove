@@ -14,7 +14,7 @@ type; this file is that statement. No type is named in a premise: a type is aske
   nothing read, nothing written, its fresh token.
 * `tcpAccepted la P Q`: the same, `c` a `*net.TCPConn` (the `*net.TCPListener`'s, `Proof/net/ListenerTcpLinked.lean`).
 * `netConnOk c cn P Q`: that end as a `net.Conn` value: `connMethodsOk`, the methods (persistent), with the reader's state
-  `Rd false []` and the writer's `sendTok`.
+  `Rd .live []`, the writer's `sendTok` and the right to set the read deadline.
 * `netErrOk e` (persistent): `e` is an error the methods above return.
 
 **What the servers call, and where it is here.** Read from go1.27.3 `net/http/server.go`, and from
@@ -45,8 +45,9 @@ Connection:
   `ri.(io.Reader)` contracts (`bufio.NewReader`): `connReadOk_readerOk`.
 * `Write(p)`, one call at a time: `connWriteOk`. After a `Close` returned (`endClosedLb`), it needs no protocol fact.
 * `Close()`: any thread, any number of times.
-* `SetReadDeadline`, `SetWriteDeadline`, `SetDeadline`: any thread, at any time, also while another is blocked in
-  `Read` (http's `abortPendingRead`, grpc's drain).
+* `SetWriteDeadline`: any thread, at any time.
+* `SetReadDeadline`, `SetDeadline`: only the server (the right `D` of `rdlLaws`, exclusive), also while another of its goroutines is blocked in
+  `Read` (http's `abortPendingRead`): `rdlMethodOk`. They are what lets a `Read` succeed after one failed.
 * `LocalAddr()`, `RemoteAddr()`, their `String()`, `Network()`: `connAddrsOk`, the network connection's own addresses.
 * An error of `Read`, `Write` or a deadline method is an `*net.OpError` of net's own (`connErrOk`), or `io.EOF` (`connEOF`,
   `Read` only): what a `*net.TCPConn` returns. The servers go on after an error of another type, or tell it apart:
@@ -58,8 +59,19 @@ Connection:
   * http's `backgroundRead`: a `Timeout()` after `abortPendingRead` is ignored; the other errors cancel the request's context.
   * http gives a handler the error of a read of the body and of a write as it is, and the handler may ask
     `errors.Is`/`errors.As` of it.
-* After an error of `Read` other than `io.EOF` bytes may follow (a timeout of a `*net.TCPConn` too): the body's count is
-  exact (`io.LimitedReader`), the chunked reader keeps its error, and `(*body).Close` then ends the connection.
+* **A `Read` that failed keeps failing until the server calls `SetReadDeadline` or `SetDeadline`** (`RdSt.failed`), as a
+  `*net.TCPConn`'s does: an expired deadline stays expired until it is set again, and no byte follows another error.
+  http relies on it. Its header parser drops a `Read` error and reads on: `bufio.(*Reader).ReadLine` returns the part of a line it has
+  with a `nil` error, and `textproto` drops the errors of its `Peek`s and of `skipSpace` (`net/textproto/reader.go`). If the next
+  `Read` succeeded, the rest of the cut line would be the next line (`\r\n`, the end of the header), and the handler would get a request
+  nobody sent. As it fails, the parser returns the error: it cannot end a header without reading a `\n`.
+  A type that sets a new read deadline of its own before each `Read` does not meet this: etcd's `timeoutConn` with a read timeout.
+  http calls the two methods between requests, after an error only in `abortPendingRead` (the background read's one byte is kept) and before
+  it reads the next request, when what it read before is whole: a body whose read failed ends the connection
+  (`(*body).didEarlyClose`, `cw.writeHeader`).
+  **Limit:** not in full-duplex mode (`(*response).EnableFullDuplex`), where the failed read of a chunked body's trailer leaves
+  `didEarlyClose` false and the connection is read on; and a handler that calls `(*response).SetReadDeadline` is not the server.
+  Neither method has a spec, and `etc/response-readfrom-check.py` refuses one.
 * After an error of `Write` later ones may succeed: http's `bufio.Writer` and grpc's `bufWriter` keep the first error and
   write no more, and http does not reuse the connection (`checkConnErrorWriter`). **The exception is `ReadFrom`, and this
   contract does not exclude it** (`connOptOk`'s limit).
@@ -163,32 +175,51 @@ instance netAddrOk_persistent (x : GoInterface) : Persistent (netAddrOk (GF := G
 
 /-! ### Connections -/
 
-/-- What `Read` returns (`connReadOk`), into the buffer `p` that held `xs`, from the reader's state `Rd e R`. -/
-def connReadPost (Rd : Bool → List w8 → IProp GF) (e : Bool) (R : List w8) (p : GoSlice) (xs : List w8) (n : w64)
-    (err : GoInterface) : IProp GF :=
-  iprop(∃ (ys : List w8) (e' : Bool), ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
-    p ↦* (ys ++ xs.drop ys.length) ∗ Rd e' (R ++ ys) ∗
-    (⌜err = interface.nil ∧ ys ≠ [] ∧ e = false ∧ e' = false⌝ ∨ ⌜ys = [] ∧ e' = e⌝ ∗ connErrOk err ∨
-      ⌜ys = [] ∧ e' = true⌝ ∗ connEOF err))
+/-- **The state of a connection's reader**: it may return bytes (`live`); its last `Read` failed, when `SetReadDeadline` and
+`SetDeadline` had been called `k` times (`failed k`); it ended, `Read` returned `io.EOF` (`ended`). -/
+inductive RdSt where
+  | live
+  | failed (k : Nat)
+  | ended
+deriving DecidableEq, Inhabited
 
-/-- **`Read` of a connection**, with the reader's state `Rd e R` (`R`: what was read; `e`: it ended, `Read` returned `io.EOF`):
-into a non-empty buffer, one of
+/-- What `Read` returns (`connReadOk`), into the buffer `p` that held `xs`, from the reader's state `Rd st R`, called when the read
+deadline had been set at least `k` times; `S j`: it has been set at least `j` times. -/
+def connReadPost (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) (k : Nat) (st : RdSt) (R : List w8) (p : GoSlice)
+    (xs : List w8) (n : w64) (err : GoInterface) : IProp GF :=
+  iprop(∃ (ys : List w8) (st' : RdSt), ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+    p ↦* (ys ++ xs.drop ys.length) ∗ Rd st' (R ++ ys) ∗
+    (⌜err = interface.nil ∧ ys ≠ [] ∧ st ≠ .ended ∧ st' = .live⌝ ∗ (∀ j, ⌜st = .failed j⌝ → S (j + 1)) ∨
+      ⌜ys = [] ∧ (st = .ended → st' = .ended) ∧ (st ≠ .ended → ∃ j, k ≤ j ∧ st' = .failed j)⌝ ∗ connErrOk err ∨
+      ⌜ys = [] ∧ st' = .ended⌝ ∗ connEOF err))
 
-* at least one byte and a `nil` error, if it had not ended;
-* no byte and an error other than `io.EOF`: nothing changes, and a later `Read` may return bytes (a timeout);
+/-- **`Read` of a connection**, with the reader's state `Rd st R` (`R`: what was read): into a non-empty buffer, one of
+
+* at least one byte and a `nil` error, if it had not ended; if the last `Read` failed, only once `SetReadDeadline` or `SetDeadline` was
+  called since (`S (j + 1)`), which contradicts what the holder of the right `D` knows if it did not (`rdlLaws`);
+* no byte and an error other than `io.EOF`: it has failed (or had ended);
 * no byte and `io.EOF`: it has ended.
 
 **`io.EOF` is final**: once ended no `Read` returns a byte. net/http takes `io.EOF` for the end of a request's body, and
 would read what came after it as the next request (the file header). -/
-def connReadOk (ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF) : IProp GF :=
-  iprop(□ ∀ (e : Bool) (R : List w8) (p : GoSlice) (xs : List w8),
-    {{ ⌜0 < xs.length⌝ ∗ Rd e R ∗ p ↦* xs }}
+def connReadOk (ii : GoInterfaceOk) (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) : IProp GF :=
+  iprop(□ ∀ (k : Nat) (st : RdSt) (R : List w8) (p : GoSlice) (xs : List w8),
+    {{ ⌜0 < xs.length⌝ ∗ S k ∗ Rd st R ∗ p ↦* xs }}
       (App (Val #(methods ii.ty go!"Read" ii.v)) (Val #p))
-    {{ (n : w64) (err : GoInterface), RET (PairV #n #err); connReadPost Rd e R p xs n err }})
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err); connReadPost S Rd k st R p xs n err }})
 
-instance connReadOk_persistent (ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF) :
-    Persistent (connReadOk ii Rd) := by
+instance connReadOk_persistent (ii : GoInterfaceOk) (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) :
+    Persistent (connReadOk ii S Rd) := by
   unfold connReadOk; infer_instance
+
+/-- **The count of a connection's calls of `SetReadDeadline` and `SetDeadline`**: `D k`, exclusive, the right to call them, called `k`
+times; `S k`, persistent, called at least `k` times. So who holds `D` and has not called them since a `Read` failed knows that
+no `Read` returns a byte. -/
+def rdlLaws (D S : Nat → IProp GF) : IProp GF :=
+  iprop(□ (∀ k, D k -∗ D k ∗ S k) ∗ □ (∀ k j, D k -∗ S j -∗ ⌜j ≤ k⌝) ∗ □ (∀ k, S k -∗ □ S k) ∗ □ S 0)
+
+instance rdlLaws_persistent (D S : Nat → IProp GF) : Persistent (rdlLaws D S) := by
+  unfold rdlLaws; infer_instance
 
 /-- **`Write` of a connection** `cn`'s acceptor's end, by the protocol `Q`: some first bytes `w` of the buffer are written
 (all of them if the error is `nil`). Needs that the whole stream meets the protocol, or that the end is closed. -/
@@ -214,7 +245,7 @@ instance errMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) (R : IProp G
     Persistent (errMethodOk ii m R) := by
   unfold errMethodOk; infer_instance
 
-/-- The method `m(t time.Time) error` of `ii` (a deadline's) returns `nil` or an error, needing nothing. -/
+/-- The method `m(t time.Time) error` of `ii` (`SetWriteDeadline`) returns `nil` or an error, needing nothing. -/
 def deadlineMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
   iprop(□ ∀ tm : time.Time, {{ (True : IProp GF) }} (App (Val #(methods ii.ty m ii.v)) (Val #tm))
     {{ (err : GoInterface), RET #err; connErrOrNil err }})
@@ -222,6 +253,16 @@ def deadlineMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
 instance deadlineMethodOk_persistent (ii : GoInterfaceOk) (m : GoString) :
     Persistent (deadlineMethodOk (GF := GF) ii m) := by
   unfold deadlineMethodOk; infer_instance
+
+/-- The method `m(t time.Time) error` of `ii` that sets the read deadline (`SetReadDeadline`, `SetDeadline`) returns `nil` or an
+error; it needs the right to call it (`rdlLaws`). -/
+def rdlMethodOk (ii : GoInterfaceOk) (D : Nat → IProp GF) (m : GoString) : IProp GF :=
+  iprop(□ ∀ (k : Nat) (tm : time.Time), {{ D k }} (App (Val #(methods ii.ty m ii.v)) (Val #tm))
+    {{ (err : GoInterface), RET #err; D (k + 1) ∗ connErrOrNil err }})
+
+instance rdlMethodOk_persistent (ii : GoInterfaceOk) (D : Nat → IProp GF) (m : GoString) :
+    Persistent (rdlMethodOk (GF := GF) ii D m) := by
+  unfold rdlMethodOk; infer_instance
 
 /-- The method `m() net.Addr` of `ii` returns an address, the same at every call. -/
 def addrMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
@@ -281,31 +322,33 @@ instance connAddrsOk_persistent (ii : GoInterfaceOk) (cn : Nat) : Persistent (co
 
 /-- What was read of the direction towards the acceptor was sent, by the protocol `P` (up to extension, a step later); the
 same once it ended. -/
-def connReadLaw (cn : Nat) (P : Proto GF) (Rd : Bool → List w8 → IProp GF) : IProp GF :=
+def connReadLaw (cn : Nat) (P : Proto GF) (Rd : RdSt → List w8 → IProp GF) : IProp GF :=
   iprop(□ ∀ e R, Rd e R -∗ Rd e R ∗ ▷ protoPrefix P cn R ∗ sentLb (Gg := hG.goose_globalGS) cn false R)
 
-instance connReadLaw_persistent (cn : Nat) (P : Proto GF) (Rd : Bool → List w8 → IProp GF) :
+instance connReadLaw_persistent (cn : Nat) (P : Proto GF) (Rd : RdSt → List w8 → IProp GF) :
     Persistent (connReadLaw cn P Rd) := by
   unfold connReadLaw; infer_instance
 
 /-- **The methods of `ii`, the acceptor's end of the connection `cn`** (persistent; the file header), its reader's state
-`Rd`. The dialer sends by `P`, the acceptor by `Q`. -/
-def connMethodsOk (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) : IProp GF :=
-  iprop(connReadOk ii Rd ∗ connReadLaw cn P Rd ∗ connWriteOk ii cn Q ∗
+`Rd` and its read deadline's count `D`, `S`. The dialer sends by `P`, the acceptor by `Q`. -/
+def connMethodsOk (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (D S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) :
+    IProp GF :=
+  iprop(rdlLaws D S ∗ connReadOk ii S Rd ∗ connReadLaw cn P Rd ∗ connWriteOk ii cn Q ∗
     errMethodOk ii go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗
-    deadlineMethodOk ii go!"SetDeadline" ∗ deadlineMethodOk ii go!"SetReadDeadline" ∗
+    rdlMethodOk ii D go!"SetDeadline" ∗ rdlMethodOk ii D go!"SetReadDeadline" ∗
     deadlineMethodOk ii go!"SetWriteDeadline" ∗
     connAddrsOk ii cn ∗ connOptOk ii cn)
 
-instance connMethodsOk_persistent (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
-    Persistent (connMethodsOk ii cn P Q Rd) := by
+instance connMethodsOk_persistent (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (D S : Nat → IProp GF)
+    (Rd : RdSt → List w8 → IProp GF) : Persistent (connMethodsOk ii cn P Q D S Rd) := by
   unfold connMethodsOk; infer_instance
 
-/-- **`c` is the acceptor's end of the connection `cn`, new**: nothing read, not ended (`Rd false []`; a wrapper may have read ahead, its
-buffer is then in `Rd`), nothing written, its fresh token. -/
+/-- **`c` is the acceptor's end of the connection `cn`, new**: nothing read, not ended (`Rd .live []`; a wrapper may have read ahead, its
+buffer is then in `Rd`), nothing written, its fresh token, and the right to set its read deadline. -/
 def netConnOk (c : GoInterface) (cn : Nat) (P Q : Proto GF) : IProp GF :=
-  iprop(∃ (ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF), ⌜c = GoInterface.ok ii⌝ ∗ connMethodsOk ii cn P Q Rd ∗
-    Rd false [] ∗ sendTok (Gg := hG.goose_globalGS) cn true Q [] ∗ connFresh (Gg := hG.goose_globalGS) cn true)
+  iprop(∃ (ii : GoInterfaceOk) (D S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF), ⌜c = GoInterface.ok ii⌝ ∗
+    connMethodsOk ii cn P Q D S Rd ∗ D 0 ∗ Rd .live [] ∗ sendTok (Gg := hG.goose_globalGS) cn true Q [] ∗
+    connFresh (Gg := hG.goose_globalGS) cn true)
 
 /-- **What a listener at `la` accepts** (`la` an address or a wildcard): a connection dialed to an address `a` that `la`
 takes, by `a`'s protocols: the dialer's `P a`, the acceptor's `Q a`. -/
@@ -508,12 +551,12 @@ theorem connEOF_netErrOk (e : GoInterface) : connEOF (GF := GF) e ⊢ netErrOk e
 
 /-- `Read` by the generic contract of an `io.Reader` (`bufio.NewReader`, `io.LimitedReader`), which does not say that it
 ended. -/
-theorem connReadOk_readerOk (ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF) :
-    connReadOk ii Rd ⊢ io.readerOk ii (fun _ m => 0 < m) (fun R => iprop(∃ e, Rd e R)) (fun _ e => netErrOk e) := by
+theorem connReadOk_readerOk (ii : GoInterfaceOk) (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) :
+    connReadOk ii S Rd ∗ □ S 0 ⊢ io.readerOk ii (fun _ m => 0 < m) (fun R => iprop(∃ e, Rd e R)) (fun _ e => netErrOk e) := by
   unfold connReadOk io.readerOk
-  iintro #H !> %R %p %xs !> %Φ ⟨%hx, ⟨%e, HR⟩, Hp⟩ HΦ
-  iapply H $$ %e %R %p %xs [HR Hp]
-  · iframe HR Hp
+  iintro ⟨#H, #H0⟩ !> %R %p %xs !> %Φ ⟨%hx, ⟨%e, HR⟩, Hp⟩ HΦ
+  iapply H $$ %0 %e %R %p %xs [HR Hp]
+  · iframe HR Hp H0
     ipureintro; exact hx
   iintro !> %n %err HQ
   iunfold connReadPost at HQ
@@ -527,7 +570,7 @@ theorem connReadOk_readerOk (ii : GoInterfaceOk) (Rd : Bool → List w8 → IPro
   · iexists e'; iexact HR
   unfold io.errAt
   ihave #HE' : (⌜err = interface.nil⌝ ∨ netErrOk err : IProp GF) $$ [HE]
-  · icases HE with (%he | ⟨-, #He⟩ | ⟨-, #He⟩)
+  · icases HE with (⟨%he, -⟩ | ⟨-, #He⟩ | ⟨-, #He⟩)
     · ileft; ipureintro; exact he.1
     · iright; iapply connErrOk_netErrOk $$ He
     · iright; iapply connEOF_netErrOk $$ He

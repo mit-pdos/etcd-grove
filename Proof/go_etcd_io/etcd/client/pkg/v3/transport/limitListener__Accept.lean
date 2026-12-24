@@ -28,14 +28,15 @@ variable [π : NetProtoGS]
 /-- A `*limitListenerConn` has the contract of the connection it wraps. -/
 theorem transport.limitConn_connOk
     (hClose : transport.limitListenerConn.Close.spec (GF := GF) (hG := hG))
-    (lc : Loc) (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd : Bool → List w8 → IProp GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ transport.isLimitConn lc ii ∗ connMethodsOk ii cn P Q Rd ⊢
-      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩ cn P Q Rd := by
+    (lc : Loc) (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (D S : Nat → IProp GF)
+    (Rd : RdSt → List w8 → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ transport.isLimitConn lc ii ∗ connMethodsOk ii cn P Q D S Rd ⊢
+      connMethodsOk (GF := GF) ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩ cn P Q D S Rd := by
   iintro ⟨#Hi, #Hlc, #H⟩
   ihave #Hl2 := Hlc
   iunfold transport.isLimitConn at Hl2
   icases Hl2 with ⟨%rel, #HConn, -⟩
-  iapply connMethodsOk_fwd _ ii cn P Q Rd Rd
+  iapply connMethodsOk_fwd _ ii cn P Q D S Rd Rd
   iframe H
   isplit
   · isplit
@@ -48,7 +49,7 @@ theorem transport.limitConn_connOk
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
     · method_fwd (go.GoType.PointerType transport.limitListenerConn.ty)
   iunfold connMethodsOk at H
-  icases H with ⟨#HR, #HL, #HW, #HC, -⟩
+  icases H with ⟨-, #HR, #HL, #HW, #HC, -⟩
   iframe HL
   isplit
   · iapply connReadOk_fwd
@@ -102,7 +103,7 @@ theorem transport.limitListener.Accept.wp_proof
     iunfold netAccepted at Hc
     icases Hc with ⟨%a, %cn, %ha, #Hat, Hc⟩
     iunfold netConnOk at Hc
-    icases Hc with ⟨%ci, %Rd, %hci, #Hok, HRd, Hs, Hfr⟩
+    icases Hc with ⟨%ci, %D, %S, %Rd, %hci, #Hok, HD, HRd, Hs, Hfr⟩
     subst hci
     wp_alloc lc as Hlc
     iapply wp_fupd
@@ -124,8 +125,8 @@ theorem transport.limitListener.Accept.wp_proof
     isplit
     · ipureintro; exact ha
     unfold netConnOk
-    iexists ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩, Rd
-    iframe HRd Hs Hfr
+    iexists ⟨go.GoType.PointerType transport.limitListenerConn.ty, #lc⟩, D, S, Rd
+    iframe HD HRd Hs Hfr
     isplit
     · ipureintro; rfl
     iapply transport.limitConn_connOk hClose lc ci

@@ -30,9 +30,9 @@ theorem cmux.HTTP2.wp_proof
   iapply HΦ
   iintro %V
   unfold cmux.matcherOk
-  iintro !> %r %S !> %Ψ ⟨#HR, -, HS⟩ HΨ
-  iapply hP r S $$ [HS]
-  · iframe Hpkg HR HS
+  iintro !> %r %N %S !> %Ψ ⟨#HR, #HN, -, HS⟩ HΨ
+  iapply hP r N S $$ [HS]
+  · iframe Hpkg HR HN HS
   iintro !> %b ⟨%e, %R, HS, %h⟩
   iapply HΨ
   iexists e, R

@@ -23,12 +23,13 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.MuxConn.Read.spec : Prop :=
-  ∀ (mc : Loc) (ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF) (sn e : Bool) (R : List w8) (p : GoSlice) (xs : List w8),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isMuxConn mc ii ∗ connReadOk ii Rd ∗ ⌜0 < xs.length⌝ ∗
+  ∀ (mc : Loc) (ii : GoInterfaceOk) (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) (sn : Bool)
+    (k : Nat) (e : RdSt) (R : List w8) (p : GoSlice) (xs : List w8),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isMuxConn mc ii ∗ connReadOk ii S Rd ∗ ⌜0 < xs.length⌝ ∗ S k ∗
       cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd sn e R ∗ p ↦* xs }}
     (App (Val (mc @!! go.GoType.PointerType cmux.MuxConn.ty @!! go!"Read")) (Val #p))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      connReadPost (cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd sn) e R p xs n err }}
+      connReadPost S (cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd sn) k e R p xs n err }}
 
 end spec
 

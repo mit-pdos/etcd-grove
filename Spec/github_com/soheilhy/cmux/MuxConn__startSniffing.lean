@@ -23,11 +23,11 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.MuxConn.startSniffing.spec : Prop :=
-  ∀ (mc : Loc) (Rd : Bool → List w8 → IProp GF),
+  ∀ (mc : Loc) (Rd : RdSt → List w8 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.sniffReady (mc.[cmux.MuxConn, go!"buf"]) Rd }}
     (App (Val (mc @!! go.GoType.PointerType cmux.MuxConn.ty @!! go!"startSniffing")) (Val #()))
   {{ RET #(interface.mkOk (go.GoType.PointerType cmux.bufferedReader.ty) #(mc.[cmux.MuxConn, go!"buf"]));
-      cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd true false [] }}
+      cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd true .live [] }}
 
 end spec
 

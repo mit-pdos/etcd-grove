@@ -46,11 +46,11 @@ variable [π : NetProtoGS]
 /-! ### Matchers -/
 
 /-- **The matcher `f`**: called on a reader `r` at the start of the connection's bytes (`S`, its state by the bytes read
-and whether they ended; every state's bytes meet `V`), it returns, having read some `R`; if it matches, `M R`. It needs nothing else of `r`
+and whether it failed or ended; every state's bytes meet `V`), it returns, having read some `R`; if it matches, `M R`. It needs nothing else of `r`
 than its `Read`. -/
 def cmux.matcherOk (f : cmux.Matcher) (V M : List w8 → Prop) : IProp GF :=
-  iprop(□ ∀ (r : GoInterfaceOk) (S : Bool → List w8 → IProp GF),
-    {{ connReadOk r S ∗ □ (∀ e R, S e R -∗ S e R ∗ ▷ ⌜V R⌝) ∗ S false [] }}
+  iprop(□ ∀ (r : GoInterfaceOk) (N : Nat → IProp GF) (S : RdSt → List w8 → IProp GF),
+    {{ connReadOk r N S ∗ □ N 0 ∗ □ (∀ e R, S e R -∗ S e R ∗ ▷ ⌜V R⌝) ∗ S .live [] }}
       (App (Val #f) (Val #(GoInterface.ok r)))
     {{ (b : Bool), RET #b; ∃ e R, S e R ∗ ⌜b = true → M R⌝ }})
 
@@ -61,8 +61,8 @@ instance cmux.matcherOk_persistent (f : cmux.Matcher) (V M : List w8 → Prop) :
 /-- The same for a `MatchWriter` that does not use the writer it is given (what `Match` makes of a matcher). One that
 writes to the connection has no spec: `embed` uses none. -/
 def cmux.matchWriterOk (f : cmux.MatchWriter) (V M : List w8 → Prop) : IProp GF :=
-  iprop(□ ∀ (wi : GoInterface) (r : GoInterfaceOk) (S : Bool → List w8 → IProp GF),
-    {{ connReadOk r S ∗ □ (∀ e R, S e R -∗ S e R ∗ ▷ ⌜V R⌝) ∗ S false [] }}
+  iprop(□ ∀ (wi : GoInterface) (r : GoInterfaceOk) (N : Nat → IProp GF) (S : RdSt → List w8 → IProp GF),
+    {{ connReadOk r N S ∗ □ N 0 ∗ □ (∀ e R, S e R -∗ S e R ∗ ▷ ⌜V R⌝) ∗ S .live [] }}
       (App (App (Val #f) (Val #wi)) (Val #(GoInterface.ok r)))
     {{ (b : Bool), RET #b; ∃ e R, S e R ∗ ⌜b = true → M R⌝ }})
 
@@ -111,25 +111,26 @@ instance cmux.isBufSrc_persistent (b : Loc) (ii : GoInterfaceOk) : Persistent (c
 
 /-- **The reader has returned `R` since the last `reset(sn)`**, the source's state `Rd` (by all the bytes `B` ever read from
 it). The first `n` bytes of `B` are replayed, `rd` of them so far; then it reads the source, and keeps those bytes too
-if it is sniffing. It ended (`e`) once the source has (`d`) and the replay is over. No error is ever kept: the source returns none with bytes. -/
-def cmux.sniffRd (b : Loc) (Rd : Bool → List w8 → IProp GF) (sn e : Bool) (R : List w8) : IProp GF :=
-  iprop(∃ (d : Bool) (B Bf : List w8) (n rd : w64), Rd d B ∗
+if it is sniffing. It failed or ended (`e`) once the source has (`d`; it may have ended since) and the replay is over: after an error met while
+sniffing, the kept bytes are replayed first. No error is ever kept: the source returns none with bytes, and fails again. -/
+def cmux.sniffRd (b : Loc) (Rd : RdSt → List w8 → IProp GF) (sn : Bool) (e : RdSt) (R : List w8) : IProp GF :=
+  iprop(∃ (d : RdSt) (B Bf : List w8) (n rd : w64), Rd d B ∗
     b.[cmux.bufferedReader, go!"bufferRead"] ↦ rd ∗ b.[cmux.bufferedReader, go!"bufferSize"] ↦ n ∗
     b.[cmux.bufferedReader, go!"sniffing"] ↦ sn ∗ b.[cmux.bufferedReader, go!"lastErr"] ↦ interface.nil ∗
     bytes.ownBuffer (b.[cmux.bufferedReader, go!"buffer"]) Bf ∗
-    ⌜0 ≤ sint.Z rd ∧ (sn = true → Bf = B) ∧ (e = true → d = true ∧ sint.Z rd = sint.Z n) ∧
+    ⌜0 ≤ sint.Z rd ∧ (sn = true → Bf = B) ∧ (e ≠ .live → (d = e ∨ d = .ended) ∧ sint.Z rd = sint.Z n) ∧
       ((sint.Z rd < sint.Z n ∧ sint.Z n = B.length ∧ Bf = B ∧ R = B.take (sint.nat rd)) ∨
         (sint.Z rd = sint.Z n ∧ R = B))⌝)
 
 /-- **All that was read from the source is kept**: what `reset` needs. -/
-def cmux.sniffReady (b : Loc) (Rd : Bool → List w8 → IProp GF) : IProp GF :=
-  iprop(∃ (d : Bool) (B : List w8) (n rd : w64) (sn : Bool), Rd d B ∗
+def cmux.sniffReady (b : Loc) (Rd : RdSt → List w8 → IProp GF) : IProp GF :=
+  iprop(∃ (d : RdSt) (B : List w8) (n rd : w64) (sn : Bool), Rd d B ∗
     b.[cmux.bufferedReader, go!"bufferRead"] ↦ rd ∗ b.[cmux.bufferedReader, go!"bufferSize"] ↦ n ∗
     b.[cmux.bufferedReader, go!"sniffing"] ↦ sn ∗ b.[cmux.bufferedReader, go!"lastErr"] ↦ interface.nil ∗
     bytes.ownBuffer (b.[cmux.bufferedReader, go!"buffer"]) B)
 
 /-- A reader that sniffed can be reset. -/
-theorem cmux.sniffRd_ready (b : Loc) (Rd : Bool → List w8 → IProp GF) (e : Bool) (R : List w8) :
+theorem cmux.sniffRd_ready (b : Loc) (Rd : RdSt → List w8 → IProp GF) (e : RdSt) (R : List w8) :
     cmux.sniffRd b Rd true e R ⊢ cmux.sniffReady b Rd := by
   unfold cmux.sniffRd cmux.sniffReady
   iintro ⟨%d, %B, %Bf, %n, %rd, HB, H1, H2, H3, H4, H5, %h⟩
@@ -138,7 +139,7 @@ theorem cmux.sniffRd_ready (b : Loc) (Rd : Bool → List w8 → IProp GF) (e : B
   iframe
 
 /-- What the reader returned was sent, as what its source returned. -/
-theorem cmux.sniffRd_law (b : Loc) (cn : Nat) (P : Proto GF) (Rd : Bool → List w8 → IProp GF) (sn : Bool) :
+theorem cmux.sniffRd_law (b : Loc) (cn : Nat) (P : Proto GF) (Rd : RdSt → List w8 → IProp GF) (sn : Bool) :
     connReadLaw cn P Rd ⊢ connReadLaw cn P (cmux.sniffRd b Rd sn) := by
   unfold connReadLaw
   iintro #HL !> %e %R H

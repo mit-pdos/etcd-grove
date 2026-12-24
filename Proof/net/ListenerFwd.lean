@@ -51,12 +51,12 @@ instance methodFwd_persistent (ii' ii : GoInterfaceOk) (m : GoString) :
     Persistent (methodFwd (GF := GF) ii' ii m) := by
   unfold methodFwd; infer_instance
 
-theorem connReadOk_fwd (ii' ii : GoInterfaceOk) (Rd : Bool → List w8 → IProp GF) :
-    methodFwd ii' ii go!"Read" ∗ connReadOk ii Rd ⊢ connReadOk ii' Rd := by
+theorem connReadOk_fwd (ii' ii : GoInterfaceOk) (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) :
+    methodFwd ii' ii go!"Read" ∗ connReadOk ii S Rd ⊢ connReadOk ii' S Rd := by
   unfold methodFwd connReadOk
-  iintro ⟨#Hf, #H⟩ !> %e %R %p %xs !> %Φ HP HΦ
+  iintro ⟨#Hf, #H⟩ !> %k %e %R %p %xs !> %Φ HP HΦ
   iapply Hf $$ %_ %_ %(isPanic_intoVal _)
-  iapply H $$ %e %R %p %xs HP HΦ
+  iapply H $$ %k %e %R %p %xs HP HΦ
 
 theorem connWriteOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) :
     methodFwd ii' ii go!"Write" ∗ connWriteOk ii cn Q ⊢ connWriteOk ii' cn Q := by
@@ -78,6 +78,13 @@ theorem deadlineMethodOk_fwd (ii' ii : GoInterfaceOk) (m : GoString) :
   iintro ⟨#Hf, #H⟩ !> %tm !> %Φ HP HΦ
   iapply Hf $$ %_ %_ %(isPanic_intoVal _)
   iapply H $$ %tm HP HΦ
+
+theorem rdlMethodOk_fwd (ii' ii : GoInterfaceOk) (D : Nat → IProp GF) (m : GoString) :
+    methodFwd ii' ii m ∗ rdlMethodOk ii D m ⊢ rdlMethodOk (GF := GF) ii' D m := by
+  unfold methodFwd rdlMethodOk
+  iintro ⟨#Hf, #H⟩ !> %k %tm !> %Φ HP HΦ
+  iapply Hf $$ %_ %_ %(isPanic_intoVal _)
+  iapply H $$ %k %tm HP HΦ
 
 theorem addrMethodOk_fwd (ii' ii : GoInterfaceOk) (m : GoString) :
     methodFwd ii' ii m ∗ addrMethodOk ii m ⊢ addrMethodOk (GF := GF) ii' m := by
@@ -140,20 +147,21 @@ theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
 
 /-- What the methods a `net.Conn` wrapper always promotes give: all of the contract but `Read`, `Write`, `Close` and the
 optional methods. -/
-theorem connMethodsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' : Bool → List w8 → IProp GF) :
-    connMethodsOk ii cn P Q Rd ∗
+theorem connMethodsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (D S : Nat → IProp GF)
+    (Rd Rd' : RdSt → List w8 → IProp GF) :
+    connMethodsOk ii cn P Q D S Rd ∗
       (methodFwd ii' ii go!"SetDeadline" ∗ methodFwd ii' ii go!"SetReadDeadline" ∗ methodFwd ii' ii go!"SetWriteDeadline" ∗
         methodFwd ii' ii go!"LocalAddr" ∗ methodFwd ii' ii go!"RemoteAddr") ∗
-      connReadOk ii' Rd' ∗ connReadLaw cn P Rd' ∗ connWriteOk ii' cn Q ∗
+      connReadOk ii' S Rd' ∗ connReadLaw cn P Rd' ∗ connWriteOk ii' cn Q ∗
       errMethodOk ii' go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗ connOptOk ii' cn ⊢
-      connMethodsOk ii' cn P Q Rd' := by
+      connMethodsOk ii' cn P Q D S Rd' := by
   unfold connMethodsOk
-  iintro ⟨⟨-, -, -, -, #D1, #D2, #D3, #A, -⟩, ⟨#F1, #F2, #F3, #F4, #F5⟩, #HR, #HL, #HW, #HC, #HO⟩
-  iframe HR HL HW HC HO
+  iintro ⟨⟨#HD, -, -, -, -, #D1, #D2, #D3, #A, -⟩, ⟨#F1, #F2, #F3, #F4, #F5⟩, #HR, #HL, #HW, #HC, #HO⟩
+  iframe HD HR HL HW HC HO
   isplit
-  · iapply deadlineMethodOk_fwd $$ [$F1 $D1]
+  · iapply rdlMethodOk_fwd $$ [$F1 $D1]
   isplit
-  · iapply deadlineMethodOk_fwd $$ [$F2 $D2]
+  · iapply rdlMethodOk_fwd $$ [$F2 $D2]
   isplit
   · iapply deadlineMethodOk_fwd $$ [$F3 $D3]
   iapply connAddrsOk_fwd $$ [$F4 $F5 $A]

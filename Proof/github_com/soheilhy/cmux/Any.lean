@@ -28,10 +28,10 @@ theorem cmux.Any.wp_proof : cmux.Any.spec (GF := GF) (hG := hG) := by
   iapply HΦ
   iintro %V
   unfold cmux.matcherOk
-  iintro !> %r %S !> %Φ' ⟨-, -, HS⟩ HΦ'
+  iintro !> %r %N %S !> %Φ' ⟨-, -, -, HS⟩ HΦ'
   wp_auto
   iapply HΦ'
-  iexists false, []
+  iexists .live, []
   iframe HS
   ipureintro; exact fun _ => trivial
 

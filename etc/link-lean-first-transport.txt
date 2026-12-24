@@ -18,7 +18,7 @@ limitListenerConn__Close:
 limitListener__Accept: limitListener__acquire limitListener__release limitListenerConn__Close
 LimitListener: limitListener__Accept
 # The timeout listener.
-timeoutConn__Read: =(time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
+timeoutConn__Read:
 timeoutConn__Write: =(time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
 rwTimeoutListener__Accept: timeoutConn__Read timeoutConn__Write
 # The options and `NewListenerWithOpts`.

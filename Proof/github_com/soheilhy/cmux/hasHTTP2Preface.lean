@@ -23,13 +23,13 @@ variable [π : NetProtoGS]
 
 theorem cmux.hasHTTP2Preface.wp_proof :
     cmux.hasHTTP2Preface.spec (GF := GF) (hG := hG) := by
-  intro r S
-  wp_start as ⟨#HR, HS⟩
+  intro r N S
+  wp_start as ⟨#HR, #HN, HS⟩
   wp_auto
   ihave Hb := slice_array b_ptr 24 _ (by show (24 : Nat) < 2 ^ 63; decide) $$ b
   ihave HI : (∃ (k : w64) (rest : List w8), "last" ∷ last_ptr ↦ k ∗
       "Hb" ∷ (slice.mk b_ptr (W64 24) (W64 24)) ↦* (cmux.preface.take (sint.nat k) ++ rest) ∗
-      "HS" ∷ S false (cmux.preface.take (sint.nat k)) ∗ "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k < 24⌝ : IProp GF) $$ [last Hb HS]
+      "HS" ∷ S .live (cmux.preface.take (sint.nat k)) ∗ "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k < 24⌝ : IProp GF) $$ [last Hb HS]
   · iexists W64 0, List.replicate 24 (0 : w8)
     rw [show sint.nat (W64 0) = 0 from rfl, List.take_zero, List.nil_append]
     iframe
@@ -56,16 +56,16 @@ theorem cmux.hasHTTP2Preface.wp_proof :
   wp_auto
   wp_bind (App (Val #(methods r.ty go!"Read" r.v)) _)
   iunfold connReadOk at HR
-  iapply HR $$ %false %(cmux.preface.take (sint.nat k)) %_ %rest [HS Hb2]
-  · iframe HS
+  iapply HR $$ %0 %RdSt.live %(cmux.preface.take (sint.nat k)) %_ %rest [HS Hb2]
+  · iframe HS HN
     isplitr
     · ipureintro; rw [hrl]; word
     · iexact Hb2
   iintro !> %n %err HQ
   iunfold connReadPost at HQ
   icases HQ with ⟨%ys, %e', %hn, Hb2, HS, HE⟩
-  ihave HE : (⌜err = interface.nil ∧ ys ≠ [] ∧ e' = false⌝ ∨ ⌜ys = []⌝ ∗ netErrOk err : IProp GF) $$ [HE]
-  · icases HE with (%he | ⟨%hy, #He⟩ | ⟨%hy, #He⟩)
+  ihave HE : (⌜err = interface.nil ∧ ys ≠ [] ∧ e' = .live⌝ ∨ ⌜ys = []⌝ ∗ netErrOk err : IProp GF) $$ [HE]
+  · icases HE with (⟨%he, -⟩ | ⟨%hy, #He⟩ | ⟨%hy, #He⟩)
     · ileft; ipureintro; exact ⟨he.1, he.2.1, he.2.2.2⟩
     · iright
       isplit

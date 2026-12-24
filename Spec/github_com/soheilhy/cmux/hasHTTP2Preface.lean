@@ -25,8 +25,8 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.hasHTTP2Preface.spec : Prop :=
-  ∀ (r : GoInterfaceOk) (S : Bool → List w8 → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ connReadOk r S ∗ S false [] }}
+  ∀ (r : GoInterfaceOk) (N : Nat → IProp GF) (S : RdSt → List w8 → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ connReadOk r N S ∗ □ N 0 ∗ S .live [] }}
     (App (Val (@! cmux.hasHTTP2Preface)) (Val #(GoInterface.ok r)))
   {{ (b : Bool), RET #b; ∃ e R, S e R ∗ ⌜b = true ↔ R = cmux.preface⌝ }}
 

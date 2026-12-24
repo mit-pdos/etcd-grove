@@ -25,13 +25,13 @@ variable [π : NetProtoGS]
 theorem cmux.MuxConn.Read.wp_proof
     (hRead : cmux.bufferedReader.Read.spec (GF := GF) (hG := hG)) :
     cmux.MuxConn.Read.spec (GF := GF) (hG := hG) := by
-  intro mc ii Rd sn e R p xs
-  wp_start as ⟨#Hmc, #HR, %hpos, H, Hp⟩
+  intro mc ii S Rd sn k e R p xs
+  wp_start as ⟨#Hmc, #HR, %hpos, HS, H, Hp⟩
   iunfold cmux.isMuxConn at Hmc
   icases Hmc with ⟨-, #Hsrc⟩
   wp_auto
-  wp_apply hRead _ ii Rd sn e R p xs $$ [H Hp] as %n %err H
-  · iframe Hsrc HR H Hp
+  wp_apply hRead _ ii S Rd sn k e R p xs $$ [HS H Hp] as %n %err H
+  · iframe Hsrc HR HS H Hp
     ipureintro; exact hpos
   iapply HΦ $$ H
 

@@ -46,7 +46,7 @@ theorem cmux.bufferedReader.reset.wp_proof
   ipureintro
   have hBl : B.length = all.length - sint.nat bb.off' := by rw [h.2.2]; simp
   have hn : sint.Z (bb.buf'.len - bb.off') = B.length := by word
-  refine ⟨by word, fun _ => rfl, fun h => absurd h Bool.false_ne_true, ?_⟩
+  refine ⟨by word, fun _ => rfl, fun h => absurd rfl h, ?_⟩
   by_cases hB : B.length = 0
   · right
     refine ⟨by word, ?_⟩
