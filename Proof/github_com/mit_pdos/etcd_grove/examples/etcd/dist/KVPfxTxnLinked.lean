@@ -138,7 +138,7 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       (kvPfxTxnQ p γh σ₀ b.model lf Pre Post)) $$ [Hlt Hobj Hau]
     · iframe Pc Hlt Hobj Hkp HkvW
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau]; rotate_left
@@ -165,6 +165,7 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iunfold kvPfxTxnQ at HQ
       icases HQ with ⟨#Hlb, #Hlb2, %Hpre, HP⟩
       obtain ⟨hsucc, hrel, hrev, h63, hok, hok2, hnr, hlease, -⟩ := Hs
+      have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
       have hok2 := hok2 trivial
       have hstep := kvOpStep_txn_success σ (txnWireOf b.model) m.succeeded hro hsucc hnr (hlease trivial)
       rw [srvRunTxn_km σ _ hp hok] at hsucc hrel hrev hstep hok2
@@ -210,7 +211,7 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     iapply (v3.txn.wp_Commit tp addr api γk none false ci cd b Q) $$ [Hlt Hobj]
     · iframe Pc Hlt Hobj Hkp HkvW
       isplitl []
-      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire_of_gets _ hx)
+      · ipureintro; exact txnWireDepthOk_of_plain _ hp
       isplitl []
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl []; rotate_left
@@ -237,6 +238,7 @@ theorem kvPfx_txn_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iframe Hlt
       ileft; ipureintro; exact Herr.1
     obtain ⟨hsucc, hrel, hrev, h63, hok, -⟩ := Hs
+    have hrel := hrel.run fun _ => txnModelIn_wire_of_gets _ hx
     rw [srvRunTxn_km σ _ hp hok] at hsucc hrel
     have hrc := kvLogOk_rev σ hok
     -- the state read is one of the shared history, at a positive revision

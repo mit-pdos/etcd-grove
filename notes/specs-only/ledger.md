@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: what a client gives the STM library (#102 item 13; zeldovich-proving-3, branch `zp3-stmlib/2026-12-24`)
+
+- **Specs.** `isEtcdReadTxnKV` (`readOpOk`, `readRevAt`), `isEtcdTxnKVU`'s `Commit` and `stm.commit.spec` (`EtcdView.lease`), `stmMethods`'
+  `Put`, `txn.Then.spec`, `txn.Else.spec`.
+- **Defect.** (1) `isEtcdReadTxnKV`, an assumption until now, was false of etcd: it took any get (a keys-only one's leases are zeroed, what
+  `OpFull.getExact` excludes), and a get at a negative revision read "that" revision (mvcc's `rangeKeys` reads the current one for
+  `rev <= 0`). (2) `isEtcdTxnKVU` took puts with any lease, which a KV whose lease mode has none does not promise to answer. (3) `Then`
+  and `Else` took gets at revision 0 only, so no `WithRev` get could be put in a transaction.
+- **Evidence.** The proof that a deployed client meets the contracts (`isEtcdSTMClient_of_new`); `kv.go`'s `Then` sends any get.
+- **Change.** (1) `readOpOk` asks `getExact`; `readRevAt r o` is `r` for `rev <= 0`. Every get of the STM meets it (`readOp_ok`). (2) The
+  client's view says which leases its callers' puts may attach (`EtcdView.lease`, by default only none; `EtcdView.blind`: any), kept
+  by `stmState` from `Put`'s premise. (3) `OpT.Sends ts ops`: the operations' requests are those of `ops`; `OpT.sends_of_txnOps` gives it
+  from the previous premise.
+- **Decision.** Ours: corrected contracts and weaker premises of proved specs; no axiom's text changes. `SpecPlan/` is unchanged.
+
 ## 2026-12-24: a read-only transaction's gets at the revisions they name (#102 item 13; zeldovich-proving-3, branch `zp3-stmrev/2026-12-24`)
 
 - **Specs.** `txn.Commit.spec`, `txn.Commit.specO`, `txn.Commit.specM`/`specMW`, `kv.Do.spec`'s transaction arm, the views' (`txnOutV`),
