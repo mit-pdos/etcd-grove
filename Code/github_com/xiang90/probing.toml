@@ -1,5 +1,6 @@
-# NewProber and the two methods used by Transport.Stop and removePeer.
-translate = ["!*", "ErrNotFound", "ErrExist", "α", "NewProber", "prober.Remove", "prober.RemoveAll"]
+# NewProber, removal and status observation by Transport and its peer monitor.
+translate = ["!*", "ErrNotFound", "ErrExist", "α", "NewProber", "prober.Remove", "prober.RemoveAll",
+    "prober.Status", "status.Health", "status.SRTT", "status.Err", "status.ClockDiff", "status.StopNotify"]
 imports = ["!*", "time", "errors", "sync", "net/http"]
 translate_types = true
 
