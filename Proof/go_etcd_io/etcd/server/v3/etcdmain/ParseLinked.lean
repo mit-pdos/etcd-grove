@@ -2,11 +2,12 @@
 **`newConfig` and `parse` over linked results** (real start-up, 2026-12-24; Lean-first, no Rocq counterpart): the proofs of
 `etcdmain`'s configuration composed with the linked results of `flag`, `pkg/v3/flags`, `featuregate` and `embed`, so that
 each theorem's hypotheses are exactly the specs that have no proof yet: functions Perennial does not translate at this
-pin (`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`, `net.ParseIP`), its `fmt` (`fmt.SprintfStrs`,
-`featuregate.sprintfEnabled.law`) and etcd's loggers (`logutil.CreateDefaultZapLogger`, `embed.Config.setupLogging`).
+pin (`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or this repository does not (`net.ParseIP`), a log line Perennial's `reflect` model is stuck on
+(`featuregate.sprintfEnabled.law`) and etcd's loggers (`logutil.CreateDefaultZapLogger`, `embed.Config.setupLogging`).
 -/
 module
 
+public import Proof.fmt.SprintfStrs
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.newConfig
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.config__parse
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.config__configFromCmdLine
@@ -44,12 +45,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 
-theorem etcdmain.newConfig.wp_linked [HasExt reflectExt]
-    (wp_Sprintf : fmt.SprintfStrs.spec (GF := GF) (hG := hG)) : etcdmain.newConfig.spec (GF := GF) (hG := hG) :=
+theorem etcdmain.newConfig.wp_linked [HasExt reflectExt] : etcdmain.newConfig.spec (GF := GF) (hG := hG) :=
   etcdmain.newConfig.wp_proof embed_config.embed.wp_NewConfig embed_config.embed.Config.wp_AddFlags flag.wp_NewFlagSet
     flag.FlagSet.wp_StringVar flag.FlagSet.wp_BoolVar flag.FlagSet.wp_Var flags.wp_NewSelectiveStringValue
     flags.SelectiveStringValue.wp_Valids flags.SelectiveStringValue.wp_String flags.IgnoredFlag.wp_String
-    flags.IgnoredFlag.wp_IsBoolFlag wp_Sprintf
+    flags.IgnoredFlag.wp_IsBoolFlag fmt.SprintfStrs.wp_proof
 
 /-- `--feature-gates`' `Set`, but for the log line Perennial's `fmt` does not cover. -/
 theorem featuregate.featureGate.Set.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]

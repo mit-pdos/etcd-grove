@@ -17,12 +17,14 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### fmt: `%q` of a `[]string` (2026-12-24, real start-up)
+### fmt: `%q` of a `[]string` (2026-12-24, real start-up; proved here, upstreamable)
 
-`fmt.Sprintf(… "%q", valids)` with a `[]string` prints it through `printValue`'s slice case, by reflection, which has no spec, and
-Perennial's `Sprintf.spec` covers no such argument. `etcdmain.newConfig` formats two usage texts so. Workaround: `newConfig` is proved
-from `fmt.SprintfStrs.spec` (`Spec/fmt/SprintfStrs.lean`), a hypothesis that says only that the call returns a string. General fix:
-`printValue` on slices of basic values.
+`fmt.Sprintf(… "%q", valids)` with a `[]string` prints it through `printValue`'s slice case, by reflection, and Perennial's
+`Sprintf.spec` covers no such argument (`fmt.isArg`). `etcdmain.newConfig` formats two usage texts so. Nothing of the translated code is
+stuck on it: the slice case, `handleMethods` of a `string`, `printValue` at a depth above 0 and `reflect.Value.Interface` of a string
+only lacked specs. Proved here: `Proof/fmt/SprintfOne.lean` (`fmt.wp_Sprintf_one`: `Sprintf` of a text and one directive, from the
+triple of its one `printArg` call, any argument), `Proof/fmt/PrintStrs.lean`, `Proof/fmt/SprintfStrs.lean`. General fix: a slice
+case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
 
 ### `flag`'s and `pkg/v3/flags`' start-up path: `slices.SortFunc`, `ParseUint`/`ParseInt`, `ParseDuration`, `ToUpper`, `ReplaceAll` (2026-12-24, real start-up)
 

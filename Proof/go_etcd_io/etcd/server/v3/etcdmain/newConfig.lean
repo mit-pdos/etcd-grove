@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean`. The registrations of `etcdmain`'s own flags follow
 embed's (`Proof/flag/Bound.lean`); the loop over the ignored names fills in the values' locations one by one.
-`fmt.SprintfStrs.spec` (the usage text of `--discovery-fallback`) is a hypothesis. Lean-first (real start-up, 2026-12-24).
+`fmt.SprintfStrs.spec` (the usage text of `--discovery-fallback`) is proved in `Proof/fmt/SprintfStrs.lean`. Lean-first (real start-up, 2026-12-24).
 -/
 module
 

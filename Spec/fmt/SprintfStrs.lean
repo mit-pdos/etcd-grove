@@ -1,8 +1,7 @@
 /-
 `fmt.Sprintf(text + "%q", ss)` of one `[]string`: some string; the slices are only read. Its one use is a flag's usage
-text (`etcdmain.newConfig`). Not proved: Perennial's proof of the real `Sprintf` has no slice argument but `[]byte`
-(`printValue`'s slice case, by reflection, has no spec: `notes/perennial-changes.md`), so `newConfig`'s proof takes this
-spec as a hypothesis. Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
+text (`etcdmain.newConfig`). Proved in `Proof/fmt/SprintfStrs.lean` over the real `Sprintf`: Perennial's own spec of it has
+no slice argument but `[]byte`. Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module
 
