@@ -197,7 +197,6 @@ theorem replica.Replica.replicaListener.wp_proof
             try wp_auto
             rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hrid.1, by omega⟩)]
             wp_auto
-            rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hrid.1, by omega⟩)]
             obtain ⟨lv, hlv⟩ : ∃ lv, lats[(sint.Z rid).toNat]? = some lv :=
               ⟨_, List.getElem?_eq_getElem (by omega)⟩
             wp_apply wp_load_slice_index _ _ _ _ lv Hrid.1 $$ [Hlat] as Hlat

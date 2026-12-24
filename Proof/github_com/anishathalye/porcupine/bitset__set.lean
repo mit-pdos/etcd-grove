@@ -34,7 +34,6 @@ theorem bitset.set.wp_proof (wp_bitsetIndex : bitsetIndex.spec (GF := GF) (hG :=
   have Hb' : 0 ≤ sint.Z (pos / W64 64) ∧ sint.Z (pos / W64 64) < sint.Z b.len := by word
   simp only [Hb', and_self, ↓reduceIte]
   wp_auto
-  simp only [Hb', and_self, ↓reduceIte]
   list_elem ws (uint.nat pos / 64) as w
   wp_apply wp_load_slice_index b (sint.Z (pos / W64 64)) ws _ w (by word) $$ [Hb] with Hb
   · iframe; ipureintro; rw [hidx]; simpa only [Int.toNat_natCast] using Hw_lookup
