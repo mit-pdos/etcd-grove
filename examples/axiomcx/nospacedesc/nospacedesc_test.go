@@ -8,6 +8,14 @@
 // check refuses), then with the alarm on and the database emptied (the capped applier refuses). Exactly Put, Txn
 // with a put in it and LeaseGrant answer it.
 //
+// Beside every attempt, the member's handler runs are counted: each attempt answered with it is one run of that
+// method's handler that returned it.
+//
+// TestProxy: the same through etcd's gRPC proxy (server/proxy/grpcproxy), on a gRPC server between the client and the
+// member. kvProxy is the read proxy of the deployment (codex1-proxygo102, examples/etcd/dist/readproxy: the KV service
+// alone); fullProxy has the unary services `etcd grpc-proxy` registers, for LeaseGrant. Also many equal writes at once,
+// and the proxy's cache.
+//
 // TestSources: the string is nowhere in the grpc module, and once in etcd's modules, at ErrGRPCNoSpace.
 //
 // Run (from examples/), TMPDIR on a disk with room for a WAL (64 MB):
@@ -20,6 +28,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net"
 	"net/url"
 	"os"
 	"os/exec"
@@ -34,8 +43,14 @@ import (
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/server/v3/embed"
+	"go.etcd.io/etcd/server/v3/proxy/grpcproxy"
+	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
+
+	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
 const (
@@ -43,9 +58,37 @@ const (
 	quota       = 2 << 20
 )
 
+// handlerLog counts, inside the member's own interceptors, the runs of each method's handler and those that
+// returned noSpaceDesc.
+type handlerLog struct {
+	mu      sync.Mutex
+	runs    map[string]int
+	noSpace map[string]int
+}
+
+func (l *handlerLog) intercept(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	resp, err := handler(ctx, req)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.runs[info.FullMethod]++
+	if err != nil && status.Convert(err).Message() == noSpaceDesc {
+		l.noSpace[info.FullMethod]++
+	}
+	return resp, err
+}
+
+func (l *handlerLog) counts(method string) (runs, noSpace int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.runs[method], l.noSpace[method]
+}
+
 // recorder notes, below the client's retry interceptor, the method of every attempt and the methods answered
-// with noSpaceDesc.
+// with noSpaceDesc. The attempts of a client with a recorder are made one at a time, so the member's handler runs
+// during an attempt are the attempt's.
 type recorder struct {
+	t       *testing.T
+	member  *handlerLog
 	mu      sync.Mutex
 	called  map[string]bool
 	noSpace map[string]bool
@@ -59,17 +102,25 @@ func (r *recorder) reset() {
 
 func (r *recorder) intercept(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn,
 	invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+	_, before := r.member.counts(method)
 	err := invoker(ctx, method, req, reply, cc, opts...)
+	_, after := r.member.counts(method)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.called[method] = true
+	want := 0
 	if err != nil && status.Convert(err).Message() == noSpaceDesc {
 		r.noSpace[method] = true
+		want = 1
+	}
+	if after-before != want {
+		r.t.Errorf("%s: %v, but %d runs of the member's handler returned noSpaceDesc", method, err, after-before)
 	}
 	return err
 }
 
-func start(t *testing.T) string {
+func start(t *testing.T) (string, *handlerLog) {
+	l := &handlerLog{runs: map[string]int{}, noSpace: map[string]int{}}
 	zero := []url.URL{{Scheme: "http", Host: "127.0.0.1:0"}} // the kernel picks the ports
 	cfg := embed.NewConfig()
 	cfg.Dir = filepath.Join(t.TempDir(), "m0")
@@ -80,6 +131,7 @@ func start(t *testing.T) string {
 	cfg.UnsafeNoFsync = true
 	cfg.BcryptCost = 4
 	cfg.LogLevel = "panic"
+	cfg.GRPCAdditionalServerOptions = []grpc.ServerOption{grpc.ChainUnaryInterceptor(l.intercept)} // the innermost
 	e, err := embed.StartEtcd(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +142,7 @@ func start(t *testing.T) string {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the member is not ready")
 	}
-	return e.Clients[0].Addr().String()
+	return e.Clients[0].Addr().String(), l
 }
 
 func newClient(t *testing.T, ep, user, password string, r *recorder) *clientv3.Client {
@@ -276,9 +328,15 @@ func checkMethods(t *testing.T, phase string, r *recorder, want ...string) {
 }
 
 func TestUnaryRPCs(t *testing.T) {
-	r := &recorder{}
+	ep, l := start(t)
+	phases(t, ep, l, func(context.Context, string, bool) {})
+}
+
+// phases sweeps every unary method of the server at ep, the member of l or a proxy of it, in the three phases, and
+// calls `also` in each, before the sweep, and once more after the last disarm.
+func phases(t *testing.T, ep string, l *handlerLog, also func(ctx context.Context, phase string, on bool)) {
+	r := &recorder{t: t, member: l}
 	r.reset()
-	ep := start(t)
 	cli := newClient(t, ep, "", "", r)
 	defer cli.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -316,12 +374,14 @@ func TestUnaryRPCs(t *testing.T) {
 
 	writes := []string{"KV/Put", "KV/Txn", "Lease/LeaseGrant"}
 
+	also(ctx, "no alarm", false)
 	r.reset()
 	(&sweeper{t, ctx, "no alarm", false, 0}).sweep(cli, ep, r, ids[0])
 	checkMethods(t, "no alarm", r)
 
 	fill()
 	t.Logf("over quota: db %d, quota %d", dbSize(), quota)
+	also(ctx, "over quota", true)
 	r.reset()
 	(&sweeper{t, ctx, "over quota", true, 1}).sweep(cli, ep, r, ids[1])
 	checkMethods(t, "over quota", r, writes...)
@@ -334,11 +394,169 @@ func TestUnaryRPCs(t *testing.T) {
 	if n := dbSize(); n >= quota/2 {
 		t.Fatalf("db %d after the defragmentation, quota %d", n, quota)
 	}
+	also(ctx, "emptied", true)
 	r.reset()
 	(&sweeper{t, ctx, "emptied", true, 2}).sweep(cli, ep, r, ids[2])
 	checkMethods(t, "emptied", r, writes...)
 
 	must(e(cli.Put(ctx, "k", "v"))) // disarmed by the sweep
+	also(ctx, "disarmed", false)
+}
+
+// serve runs a gRPC server with the services `register` adds, on a port the kernel picks.
+func serve(t *testing.T, register func(*grpc.Server)) string {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs := grpc.NewServer()
+	register(gs)
+	t.Cleanup(gs.Stop)
+	go gs.Serve(lis)
+	return lis.Addr().String()
+}
+
+// kvProxy is readproxy.Serve of codex1-proxygo102 (1d949dc875f, readproxy.go:36), but for the listener.
+func kvProxy(t *testing.T, member string) string {
+	cli, err := etcdstart.NewClients([]string{member}, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cli.Close() })
+	return serve(t, func(gs *grpc.Server) {
+		kv, _ := grpcproxy.NewKvProxy(cli)
+		pb.RegisterKVServer(gs, kv)
+	})
+}
+
+// fullProxy has the five services of `etcd grpc-proxy` with unary methods this test calls (etcdmain/grpc_proxy.go,
+// newGRPCProxyServer), its client forwarding the caller's token as there.
+func fullProxy(t *testing.T, member string) string {
+	cli, err := clientv3.New(clientv3.Config{Endpoints: []string{member}, DialTimeout: 5 * time.Second,
+		DialOptions: []grpc.DialOption{grpc.WithUnaryInterceptor(grpcproxy.AuthUnaryClientInterceptor),
+			grpc.WithStreamInterceptor(grpcproxy.AuthStreamClientInterceptor)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cli.Close() })
+	return serve(t, func(gs *grpc.Server) {
+		kv, _ := grpcproxy.NewKvProxy(cli)
+		pb.RegisterKVServer(gs, kv)
+		lease, _ := grpcproxy.NewLeaseProxy(cli.Ctx(), cli)
+		pb.RegisterLeaseServer(gs, lease)
+		cluster, _ := grpcproxy.NewClusterProxy(zap.NewNop(), cli, "", "")
+		pb.RegisterClusterServer(gs, cluster)
+		pb.RegisterMaintenanceServer(gs, grpcproxy.NewMaintenanceProxy(cli))
+		pb.RegisterAuthServer(gs, grpcproxy.NewAuthProxy(cli))
+	})
+}
+
+func dial(t *testing.T, ep string) *grpc.ClientConn {
+	cc, err := grpc.NewClient(ep, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cc.Close() })
+	return cc
+}
+
+const (
+	putMethod   = "/etcdserverpb.KV/Put"
+	txnMethod   = "/etcdserverpb.KV/Txn"
+	rangeMethod = "/etcdserverpb.KV/Range"
+	delMethod   = "/etcdserverpb.KV/DeleteRange"
+	grantMethod = "/etcdserverpb.Lease/LeaseGrant"
+)
+
+func TestProxy(t *testing.T) {
+	member, l := start(t)
+	kvEp, fullEp := kvProxy(t, member), fullProxy(t, member)
+	kvConn, fullConn := dial(t, kvEp), dial(t, fullEp)
+	kv := pb.NewKVClient(kvConn)
+
+	// calls makes n equal calls at once. Each must run the member's handler `runs` times. If it is refused, each
+	// has the status (code, noSpaceDesc) and each run returned noSpaceDesc; else none has the description.
+	calls := func(phase, name, method string, n, runs int, refused bool, code codes.Code, call func() error) {
+		t.Helper()
+		runs0, noSpace0 := l.counts(method)
+		errs := make([]error, n)
+		var wg sync.WaitGroup
+		for i := range errs {
+			wg.Add(1)
+			go func() { defer wg.Done(); errs[i] = call() }()
+		}
+		wg.Wait()
+		runs1, noSpace1 := l.counts(method)
+		t.Logf("%s: %-40s x%d: %v; handler runs %d, noSpaceDesc %d", phase, name, n, errs[0], runs1-runs0, noSpace1-noSpace0)
+		if runs1-runs0 != n*runs {
+			t.Errorf("%s: %s: %d calls, %d runs of the member's handler, want %d", phase, name, n, runs1-runs0, n*runs)
+		}
+		want := 0
+		if refused {
+			want = n
+		}
+		if noSpace1-noSpace0 != want {
+			t.Errorf("%s: %s: %d of the member's runs returned noSpaceDesc, want %d", phase, name, noSpace1-noSpace0, want)
+		}
+		for _, err := range errs {
+			if s := status.Convert(err); refused && (s.Code() != code || s.Message() != noSpaceDesc) {
+				t.Errorf("%s: %s: %v, want %v, %q", phase, name, err, code, noSpaceDesc)
+			} else if !refused && s.Code() != code {
+				t.Errorf("%s: %s: %v, want code %v", phase, name, err, code)
+			}
+		}
+	}
+
+	also := func(ctx context.Context, phase string, on bool) {
+		// the KV proxy's client returns rpctypes.EtcdError, which has no GRPCStatus method: code Unknown, the same text
+		refusedKV, refusedLease := codes.OK, codes.OK
+		if on {
+			refusedKV, refusedLease = codes.Unknown, codes.ResourceExhausted
+		}
+		key := []byte("proxied")
+		putOp := &pb.RequestOp{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{Key: key, Value: []byte("v")}}}
+		getOp := &pb.RequestOp{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{Key: key}}}
+		put := func() error { return e(kv.Put(ctx, &pb.PutRequest{Key: key, Value: []byte("v")})) }
+		txn := func(ops ...*pb.RequestOp) func() error {
+			return func() error { return e(kv.Txn(ctx, &pb.TxnRequest{Success: ops})) }
+		}
+		get := func(serializable bool, rev int64) func() error {
+			return func() error {
+				return e(kv.Range(ctx, &pb.RangeRequest{Key: key, Serializable: serializable, Revision: rev}))
+			}
+		}
+		grant := func(cc *grpc.ClientConn) func() error {
+			return func() error { return e(pb.NewLeaseClient(cc).LeaseGrant(ctx, &pb.LeaseGrantRequest{TTL: 600})) }
+		}
+		calls(phase, "kvProxy: Put", putMethod, 1, 1, on, refusedKV, put)
+		calls(phase, "kvProxy: Put", putMethod, 32, 1, on, refusedKV, put)
+		calls(phase, "kvProxy: Txn, a put", txnMethod, 32, 1, on, refusedKV, txn(putOp))
+		calls(phase, "kvProxy: Txn, a get and a put", txnMethod, 1, 1, on, refusedKV, txn(getOp, putOp))
+		calls(phase, "kvProxy: Txn, a get", txnMethod, 32, 1, false, codes.OK, txn(getOp))
+		calls(phase, "kvProxy: Txn, empty", txnMethod, 1, 1, false, codes.OK, txn())
+		calls(phase, "kvProxy: Range, linearizable", rangeMethod, 32, 1, false, codes.OK, get(false, 0))
+		calls(phase, "kvProxy: Range, serializable, cached", rangeMethod, 32, 0, false, codes.OK, get(true, 0))
+		calls(phase, "kvProxy: Put, after the cache", putMethod, 1, 1, on, refusedKV, put)
+		calls(phase, "kvProxy: Range, future revision", rangeMethod, 1, 1, false, codes.Unknown, get(false, 1<<40))
+		calls(phase, "kvProxy: DeleteRange", delMethod, 32, 1, false, codes.OK,
+			func() error { return e(kv.DeleteRange(ctx, &pb.DeleteRangeRequest{Key: key})) })
+		calls(phase, "kvProxy: LeaseGrant, no such service", grantMethod, 1, 0, false, codes.Unimplemented, grant(kvConn))
+		calls(phase, "fullProxy: LeaseGrant", grantMethod, 32, 1, on, refusedLease, grant(fullConn))
+
+		// through clientv3 the error is rpctypes.ErrNoSpace again, with its code
+		c, err := etcdstart.NewClient(kvEp, zap.NewNop())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		if err := e(c.Put(ctx, "proxied", "v")); (on && err != rpctypes.ErrNoSpace) || (!on && err != nil) {
+			t.Errorf("%s: clientv3 through kvProxy: Put: %#v", phase, err)
+		}
+		if err := e(c.Get(ctx, "proxied")); err != nil {
+			t.Errorf("%s: clientv3 through kvProxy: Get: %v", phase, err)
+		}
+	}
+	phases(t, fullEp, l, also)
 }
 
 // moduleDir is the directory of a module of this build (with its replacement, the pinned one).
