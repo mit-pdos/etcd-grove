@@ -2,16 +2,18 @@
 `net/http`'s package instance (prove-http3, 2026-11-21; until then in the server's
 `apply/Base.lean`, which imports this file). Its fact (`httpInit`; until #85 T0, 2026-12-04, `True`):
 `ErrUseLastResponse` holds its `errors.New("net/http: use last response")` error (translated since T0:
-etcd's `getClusterFromRemotePeers` returns it from its `CheckRedirect`). net/http is otherwise translated
-names-only but for its constants, `StatusText`, `Header.Set`/`Get`, `NotFound`, `HandlerFunc.ServeHTTP`
-and (T1) the type `Client`; its translated imports are `net/textproto` (`Proof/net/textproto/Base.lean`)
-and `time` (Perennial's) and `net/url` (T1), and (etcd-grove#94 pinH, 2026-12-16: imported so that the type `Request`
-is translated) `context`, `io` (Perennial's), `crypto/tls` and `mime/multipart` (names only), whose facts
-`isPkgInit pkg_id.net.http` carries.
+etcd's `getClusterFromRemotePeers` returns it from its `CheckRedirect`). The package also initializes
+`DefaultTransport` (#102 probing). The proof needs `net` for its dialer, `sync` and `sync/atomic`
+for the transport, and `container/list` for the idle connection cache. The package fact keeps
+`ErrUseLastResponse` alone. Callers passing a non-nil round tripper never read `DefaultTransport`.
 -/
 module
 
 public import GeneratedProof.net.http
+public import Proof.container.list.Base
+public import Net.Proof.net.Base
+public import Perennial.Proof.sync.Base
+public import Perennial.Proof.sync.atomic.Base
 public import Proof.net.textproto.Base
 public import Proof.errors.NewVar
 public import Perennial.Proof.time.Base

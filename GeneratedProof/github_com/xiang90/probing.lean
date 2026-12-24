@@ -4,6 +4,8 @@ module
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.github_com.xiang90.probing
 public import Perennial.GeneratedProof.errors
+public import GeneratedProof.net.http
+public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.github_com.xiang90.probing
@@ -28,12 +30,67 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.xiang90.probing.Assumptions]
 
 noncomputable instance prober_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.xiang90.probing.prober :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.xiang90.probing.prober where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"mu" l) v.mu' dq ∗
+    "targets" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"targets" l) v.targets' dq ∗
+    "tr" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"tr" l) v.tr' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance prober_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.xiang90.probing.prober github_com.xiang90.probing.prober.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.xiang90.probing.prober github_com.xiang90.probing.prober.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance prober_access_load_mu (l : Loc) (v : github_com.xiang90.probing.prober) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance prober_access_store_mu (l : Loc) (v : github_com.xiang90.probing.prober) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.xiang90.probing.prober) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance prober_access_load_targets (l : Loc) (v : github_com.xiang90.probing.prober) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"targets" l) v.targets' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"targets" l) v.targets' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance prober_access_store_targets (l : Loc) (v : github_com.xiang90.probing.prober) (targets' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"targets" l) v.targets' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"targets" l) targets' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with targets' := targets' } : github_com.xiang90.probing.prober) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance prober_access_load_tr (l : Loc) (v : github_com.xiang90.probing.prober) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"tr" l) v.tr' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"tr" l) v.tr' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance prober_access_store_tr (l : Loc) (v : github_com.xiang90.probing.prober) (tr' : _root_.Perennial.net.http.RoundTripper) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"tr" l) v.tr' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.prober go!"tr" l) tr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tr' := tr' } : github_com.xiang90.probing.prober) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end prober
@@ -127,12 +184,152 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.xiang90.probing.Assumptions]
 
 noncomputable instance status_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.xiang90.probing.status :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) github_com.xiang90.probing.status where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"mu" l) v.mu' dq ∗
+    "srtt" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"srtt" l) v.srtt' dq ∗
+    "total" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"total" l) v.total' dq ∗
+    "loss" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"loss" l) v.loss' dq ∗
+    "health" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"health" l) v.health' dq ∗
+    "err" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"err" l) v.err' dq ∗
+    "clockdiff" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"clockdiff" l) v.clockdiff' dq ∗
+    "stopC" ∷ typedPointsto (structFieldRef github_com.xiang90.probing.status go!"stopC" l) v.stopC' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance status_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.xiang90.probing.status github_com.xiang90.probing.status.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) github_com.xiang90.probing.status github_com.xiang90.probing.status.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance status_access_load_mu (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_mu (l : Loc) (v : github_com.xiang90.probing.status) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_load_srtt (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"srtt" l) v.srtt' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"srtt" l) v.srtt' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_srtt (l : Loc) (v : github_com.xiang90.probing.status) (srtt' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"srtt" l) v.srtt' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"srtt" l) srtt' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with srtt' := srtt' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_load_total (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"total" l) v.total' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"total" l) v.total' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_total (l : Loc) (v : github_com.xiang90.probing.status) (total' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"total" l) v.total' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"total" l) total' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with total' := total' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_load_loss (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"loss" l) v.loss' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"loss" l) v.loss' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_loss (l : Loc) (v : github_com.xiang90.probing.status) (loss' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"loss" l) v.loss' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"loss" l) loss' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with loss' := loss' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_load_health (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"health" l) v.health' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"health" l) v.health' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_health (l : Loc) (v : github_com.xiang90.probing.status) (health' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"health" l) v.health' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"health" l) health' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with health' := health' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_load_err (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"err" l) v.err' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"err" l) v.err' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_err (l : Loc) (v : github_com.xiang90.probing.status) (err' : GoError) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"err" l) v.err' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"err" l) err' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with err' := err' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_load_clockdiff (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"clockdiff" l) v.clockdiff' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"clockdiff" l) v.clockdiff' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_clockdiff (l : Loc) (v : github_com.xiang90.probing.status) (clockdiff' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"clockdiff" l) v.clockdiff' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"clockdiff" l) clockdiff' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clockdiff' := clockdiff' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_load_stopC (l : Loc) (v : github_com.xiang90.probing.status) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"stopC" l) v.stopC' dq)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"stopC" l) v.stopC' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance status_access_store_stopC (l : Loc) (v : github_com.xiang90.probing.status) (stopC' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"stopC" l) v.stopC' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.xiang90.probing.status go!"stopC" l) stopC' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopC' := stopC' } : github_com.xiang90.probing.status) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end status

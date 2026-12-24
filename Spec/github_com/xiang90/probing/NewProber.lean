@@ -1,12 +1,12 @@
-/-
-`probing.NewProber(rt)`: the trust boundary (`github.com/xiang90/probing` is names-only; rafthttp
-stage 6c, `Transport.Start`'s probers, D39: the prober an axiom). Lean-first (no Rocq counterpart).
--/
+/- The prober's target map and round tripper. The calling transport always
+supplies its own round tripper, so NewProber never reads DefaultTransport. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
 public import GeneratedProof.github_com.xiang90.probing
 public import Proof.net.http.Boundary
+public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
+public import Perennial.Proof.sync.Base
 
 @[expose] public section
 
@@ -23,18 +23,46 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`p` is a prober `probing.NewProber(rt)` returned** (opaque, pure, so persistent; #94 N batch,
-2026-12-15, `notes/specs-only/ledger.md`): the `*prober` `NewProber` allocates (`prober.go:31`), as an
-interface value, called with the round tripper `rt`: its field `p.tr`, which its probes' goroutines call
-`RoundTrip` on (`prober.go:36,62`), is `rt` for a non-nil `rt` (`http.DefaultTransport` for a nil one,
-`:33-37`) (`github.com/xiang90/probing` is names-only: the `prober` struct is opaque, so the field is named
-through this predicate, not a points-to). Only `NewProber`'s trust-boundary spec
-states it (through `probing.proberOk`); what it is for: `rafthttp.addPeerToProber`'s spec claims the
-prober's `AddHTTP` and `Status` (and the returned status's methods) return, and its goroutines do not
-panic, only of such a prober over a round tripper `probing.rtProbeOk` admits, not of any `Prober`.
-(etcd-grove#94 prober, 2026-12-18, coordinator-E 7844330556: until then of `p` alone, with no round
-tripper, `notes/axiom-review/prober-roundtripper.md`.) -/
-opaque probing.newProberRet (p rt : GoInterface) : Prop
+/-- If AddHTTP sees a duplicate id, the monitor can start on the old
+status. It needs the live status lock in addition to the right to stop the
+target. The status lock protects every field written by record or recordFailure. -/
+def probing.measurements (s : Loc) : IProp GF :=
+  iprop(∃ (rtt total lost : w64) (ok : Bool) (err : GoInterface) (diff : w64),
+    structFieldRef github_com.xiang90.probing.status go!"srtt" s ↦ rtt ∗
+    structFieldRef github_com.xiang90.probing.status go!"total" s ↦ total ∗
+    structFieldRef github_com.xiang90.probing.status go!"loss" s ↦ lost ∗
+    structFieldRef github_com.xiang90.probing.status go!"health" s ↦ ok ∗
+    structFieldRef github_com.xiang90.probing.status go!"err" s ↦ err ∗
+    structFieldRef github_com.xiang90.probing.status go!"clockdiff" s ↦ diff ∗
+    http.errStrOk err)
+
+/-- A target still in the map can be stopped exactly once. Its probe and
+monitor may retain the read-only field and listen for the close. -/
+def probing.target (s : Loc) : IProp GF :=
+  iprop(∃ (c : Loc) (γ : ChanNames),
+    structFieldRef github_com.xiang90.probing.status go!"stopC" s ↦□ c ∗
+    ownBroadcastChan c γ iprop(True) .Pending ∗ ⌜s ≠ null⌝ ∗
+    ∃ γs, sync.isMutex γs (structFieldRef github_com.xiang90.probing.status go!"mu" s)
+      (probing.measurements s))
+
+/-- Remove deletes one entry and RemoveAll replaces the map. Both operations
+retain the mutex until they have closed the corresponding channels. -/
+def probing.targets (p : Loc) : IProp GF :=
+  iprop(∃ (m : Loc) (M : GMap GoString Loc),
+    structFieldRef github_com.xiang90.probing.prober go!"targets" p ↦ m ∗
+    m ↦$ M ∗ [∗map] _id ↦ s ∈ M, probing.target s)
+
+/-- The concrete receiver and the immutable round tripper field tie a probe
+to the same transport that the caller supplied to NewProber. -/
+def probing.newProberRet (p rt : GoInterface) : IProp GF :=
+  iprop(∃ l γ,
+    ⌜l ≠ null ∧ p = interface.mkOk (go.GoType.PointerType github_com.xiang90.probing.prober.ty) #l⌝ ∗
+    structFieldRef github_com.xiang90.probing.prober go!"tr" l ↦□ rt ∗
+    sync.isMutex γ (structFieldRef github_com.xiang90.probing.prober go!"mu" l) (probing.targets l))
+
+instance probing.newProberRet_persistent (p rt : GoInterface) :
+    Persistent (probing.newProberRet (GF := GF) p rt) := by
+  unfold probing.newProberRet; infer_instance
 
 /-- **A round tripper the prober's probes may use** (persistent; etcd-grove#94 prober, 2026-12-18,
 coordinator-E 7844330556): an `*http.Transport` etcd built (`http.transportOk`, which only
@@ -60,14 +88,13 @@ instance probing.rtProbeOk_persistent (rt : GoInterface) : Persistent (probing.r
 `p` is an interface value whose `RemoveAll()` returns (`Transport.Stop`'s), and (D43 M5a, 2026-10-26, the
 user's decision) whose `Remove(id)` returns some error (`Transport.removePeer`'s, which ignores it); and it is
 the one `NewProber(rt)` returned (`probing.newProberRet p rt`). It says nothing of `rt`: a caller that has
-`probing.rtProbeOk rt` makes it a `probing.proberOk p` (`rafthttp.proberOk_of_newProberOk`), so that
-`NewProber`'s axiom does not reach the round tripper's contract. -/
+`probing.rtProbeOk rt` makes it a `probing.proberOk p` (`rafthttp.proberOk_of_newProberOk`), when preparing to start probes. -/
 def probing.newProberOk (p rt : GoInterface) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜p = GoInterface.ok ti⌝ ∗
     {{ True }} (App (Val #(methods ti.ty go!"RemoveAll" ti.v)) (Val #())) {{ RET #(); True }} ∗
     (∀ id : GoString, {{ True }} (App (Val #(methods ti.ty go!"Remove" ti.v)) (Val #id))
       {{ (e : GoInterface), RET #e; True }}) ∗
-    ⌜probing.newProberRet p rt⌝)
+    probing.newProberRet p rt)
 
 instance probing.newProberOk_persistent (p rt : GoInterface) :
     Persistent (probing.newProberOk (GF := GF) p rt) := by
@@ -86,7 +113,7 @@ def probing.proberOk (p : GoInterface) : IProp GF :=
     {{ True }} (App (Val #(methods ti.ty go!"RemoveAll" ti.v)) (Val #())) {{ RET #(); True }} ∗
     (∀ id : GoString, {{ True }} (App (Val #(methods ti.ty go!"Remove" ti.v)) (Val #id))
       {{ (e : GoInterface), RET #e; True }}) ∗
-    ∃ rt : GoInterface, ⌜probing.newProberRet p rt⌝ ∗ probing.rtProbeOk rt)
+    ∃ rt : GoInterface, probing.newProberRet p rt ∗ probing.rtProbeOk rt)
 
 instance probing.proberOk_persistent (p : GoInterface) : Persistent (probing.proberOk (GF := GF) p) := by
   unfold probing.proberOk; infer_instance
@@ -108,7 +135,7 @@ false of a nil `*http.Transport` (`notes/axiom-review/prober-roundtripper.md`); 
 (`probing.newProberRet p rt`) and the caller adds the round tripper's contract (`probing.rtProbeOk rt`) to
 make the `proberOk` `addPeerToProber` takes. -/
 abbrev probing.NewProber.spec : Prop :=
-  ∀ (rt : GoInterface),
+  ∀ (rt : GoInterface), rt ≠ interface.nil →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing }}
     (App (Val (@! _root_.Perennial.github_com.xiang90.probing.NewProber)) (Val #rt))
   {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l);

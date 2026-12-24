@@ -109,8 +109,12 @@ end golang_org.x.time.rate
 
 namespace github_com.xiang90.probing
 
+/-- The error read by Remove when the target is missing. -/
+def proberInit : IProp GF :=
+  iprop(∃ e : GoInterface, globalAddr ErrNotFound ↦□ e)
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.xiang90.probing :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init proberInit
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.github_com.xiang90.probing :=
   build_get_is_pkg_init_wf
 

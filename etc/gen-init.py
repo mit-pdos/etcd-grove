@@ -631,10 +631,14 @@ FIN_PRE = ['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPa
 # (#85 T0, 2026-12-04) net/http's `ErrUseLastResponse` (`client.go`: `errors.New`), translated: etcd's
 # `getClusterFromRemotePeers` returns it from its `CheckRedirect`
 SPECIAL['net.http'] = newvars_cfg(dict(
+    alloc_types={'DefaultTransport': 'GoInterface'},
+    before={'DefaultTransport': ['wp_func_call', 'wp_call', 'wp_auto', 'wp_alloc_anon', 'wp_auto']},
     doc='''Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
-(`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
-translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its two trusted `init` functions,
-whose models are `opaque` bodies, `init.«0».impl` and `init.«1».impl` (`TrustedCode/net/http.lean`), which
+(`errorsNewVar`). The package initializes its imports and runs both translated variable
+initializers. `ErrUseLastResponse` calls `errors.New`. `DefaultTransport` allocates a dialer, binds its
+`DialContext` method via `defaultTransportDialContext`, and stores the new transport. Neither the
+dialer nor the proxy callback runs here. Its two trusted `init` functions have
+models that are `opaque` bodies, `init.«0».impl` and `init.«1».impl` (`TrustedCode/net/http.lean`), which
 the trust-boundary axioms `init_0_implOk` and `init_1_implOk` say return (etcd-grove#94, 2026-12-15; until
 then names-only, the trust-boundary axiom `initFuncsOk`).''',
     finish=['ipersist HErrUseLastResponse'] + FIN_PRE + [
@@ -4881,9 +4885,11 @@ caches are zero (#101 item 7, 2026-12-21: the package is translated from its mod
                           'wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 0) (by decide)) as %_ ⟨-, -, -⟩']}),
     ['ErrNil', 'ErrTooLarge', 'ErrInternalBadWireType', 'ErrMissingExtension', 'errNotExtendable', 'errBadUTF8'])
 SPECIAL['github_com.xiang90.probing'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+    doc='''Its fact keeps `ErrNotFound` for `Remove`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers: `ErrNotFound`, `ErrExist` (`errors.New` calls) and `α` (a float
 constant) (prove-smallinits, 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`).''',
+    finish=['ipersist HErrNotFound'] + FIN_PRE + [
+        'unfold github_com.xiang90.probing.proberInit', 'iexists _', 'iexact HErrNotFound'],
     alloc_types={'«α»': 'w64'}), ['ErrNotFound', 'ErrExist'])
 _T = SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.txn']
 _T['doc'] = _T['doc'].replace("`opaqueInitsOk` states its other untranslated\ninitializers run.",
