@@ -1,12 +1,14 @@
 /-
 Check the proposed streaming JSON model with the actual first registry
 initialization, a fresh reader, and the translated decoder. The same
-codecDirect used to initialize the registry is consumed by the lookup.
-Member provides a concrete generated scanner to check the lookup. The
-worker needs the corresponding methods for Health.
+codecDirect established during initialization is used by the lookup.
+The scanner below is the generated method for probing.Health. Its
+JSONModelUnmarshal on a valid input is an explicit premise.
 -/
 import Net.Proof.models_lab.jsoncodec.Linked
-import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelScan
+import GeneratedProof.github_com.xiang90.probing
+import Perennial.Proof.time.Link
+import Proof.errors.ErrStr
 import Proof.encoding.json.Codec.Decoder__readValue_reader
 import Proof.encoding.json.Codec.Decoder__badStart_reader
 import Proof.encoding.json.Codec.Decoder__fetch_conn
@@ -338,32 +340,128 @@ end Perennial.encoding.json
 
 namespace Perennial.EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-open go_etcd_io.etcd.server.v3.etcdserver.api encoding.json
+open github_com.xiang90.probing encoding.json
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [membership.Assumptions] [HasExt reflectExt]
+variable [github_com.xiang90.probing.Assumptions]
 
-/-- Check the Scan premise with an existing generated method on *Member.
-This only tests the lookup and scanner. It assumes no Member decoding law. -/
-theorem member_direct_scanner (p : Loc) :
-    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ codecDirect }}
-      (App (Val (@! decoderCodec)) (Val #(interface.mkOk (go.PointerType membership.Member.ty) #p)))
-    {{ (out : Loc), RET #out; ∃ fs : GoFunc,
-       structFieldRef Codec go!"Scan" out ↦□ fs ∗ models_lab.jsoncodec.scanOk JsonScan.scanF fs }} := by
-  have ht : go.typeSetContains (go.PointerType membership.Member.ty) modelElem.ty = true := by
-    go_type_set
-  iintro %Φ !> ⟨#Hp, #Hd⟩ HΦ
-  ihave #Hs : models_lab.jsoncodec.scanOk JsonScan.scanF
-      (methods (go.PointerType membership.Member.ty) go!"JSONModelScan" #(null : Loc)) $$ []
-  · iunfold models_lab.jsoncodec.scanOk
-    isplitr
-    · ipureintro; exact models_lab.jsoncodec.scanF_end_le
-    iintro !> %s %dq %bs %eof %Ψ Hs HΨ
-    iapply (membership.Member.JSONModelScan.wp_proof models_lab.jsoncodec.Scan.wp null s dq bs eof) $$ Hs
-    iexact HΨ
-  wp_apply directDecoderCodec membership.Member.ty p ht JsonScan.scanF $$ [$Hd $Hs] as %c Hout
-  iapply HΦ $$ Hout
+theorem probing.scanHealth (jr : Loc) (b : GoSlice) (dq : DFrac) (bs : List w8) (eof : Bool) :
+  {{ (b ↦*{dq} bs : IProp GF) }}
+    (App (App (Val (jr @!! go.GoType.PointerType Health.ty @!! go!"JSONModelScan"))
+      (Val #b)) (Val #eof))
+  {{ RET (PairV #(JsonScan.scanF bs eof).1 #(JsonScan.scanF bs eof).2); b ↦*{dq} bs }} := by
+  unfold JsonScan.scanF
+  wp_start as Hb
+  wp_auto
+  wp_apply (models_lab.jsoncodec.Scan.wp b dq bs eof) $$ Hb as Hb
+  iapply HΦ $$ Hb
 
-#print axioms member_direct_scanner
+theorem probing.nilHealthScan :
+    ⊢ models_lab.jsoncodec.scanOk (GF := GF) JsonScan.scanF
+       (methods (go.PointerType Health.ty) go!"JSONModelScan" #(null : Loc)) := by
+  iunfold models_lab.jsoncodec.scanOk
+  isplitr
+  · ipureintro; exact models_lab.jsoncodec.scanF_end_le
+  iintro !> %s %dq %bs %eof %Ψ Hs HΨ
+  iapply (probing.scanHealth null s dq bs eof) $$ Hs
+  iexact HΨ
+
+variable [encoding.json.Assumptions]
+
+omit [github_com.xiang90.probing.Assumptions] in
+/-- Syntax errors returned by the decoder carry their own Error method
+and are leaves of the error tree. -/
+theorem probing.SyntaxError.Error.wp_proof (x : Loc) (e : encoding.json.SyntaxError) :
+    x ↦ e ⊢ |==> (http.errStrOk (GF := GF)
+      (interface.mkOk (go.GoType.PointerType encoding.json.SyntaxError.ty) #x)) := by
+  have h := fun m => go.method_set_is (t := go.GoType.PointerType encoding.json.SyntaxError.ty) m
+  have hAs := h go!"As"; have hU := h go!"Unwrap"; have hIs := h go!"Is"
+  have hF := h go!"Format"; have hE := h go!"Error"
+  simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at hAs hU hIs hF hE
+  iintro He
+  iStructNamed He
+  ipersist msg
+  imodintro
+  iunfold http.errStrOk
+  iright
+  iexists ⟨go.GoType.PointerType encoding.json.SyntaxError.ty, #x⟩
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iintro !> %Φ HΦ
+    wp_method_call
+    wp_call
+    wp_auto
+    iapply HΦ
+  isplitl
+  rotate_left
+  · ipureintro; exact ⟨hF, hE⟩
+  iunfold http.errTreeOk
+  iintro !> %target %Ht
+  iexists (· = interface.mkOk (go.GoType.PointerType encoding.json.SyntaxError.ty) #x),
+    (fun _ => False)
+  isplitr
+  · ipureintro
+    exact ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ _ ⟨_, _, rfl, rfl⟩⟩
+  iapply _root_.Perennial.errors.errorIsTree_leaf
+    ⟨go.GoType.PointerType encoding.json.SyntaxError.ty, #x⟩ _ _
+    (by simp [_root_.Perennial.errors.isLeafError, hAs, hU]) (by simp [hIs])
+
+omit [github_com.xiang90.probing.Assumptions] in
+/-- The two sentinel errors returned by readValue are printable, even
+when the reader supplies no bytes at all. -/
+theorem probing.ioErrors :
+    isPkgInit (PROP := IProp GF) pkg_id.encoding.json ⊢
+      ∃ x y : Loc,
+        globalAddr _root_.Perennial.io.EOF ↦□ encoding.json.Decoder.ioErr x ∗
+        globalAddr _root_.Perennial.io.ErrUnexpectedEOF ↦□ encoding.json.Decoder.ioErr y ∗
+        http.errStrOk (encoding.json.Decoder.ioErr x) ∗ http.errStrOk (encoding.json.Decoder.ioErr y) := by
+  iintro #Hjson
+  ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
+  ihave Hi := _root_.Perennial.io.isInit_access $$ Hio
+  icases Hi with ⟨-, -, -, -, #He, #Hu, -⟩
+  iunfold _root_.Perennial.errors.newVar at He Hu
+  icases He with ⟨%x, #Hxe, -, #Hmx⟩
+  icases Hu with ⟨%y, #Hyu, -, #Hmy⟩
+  ihave #Hx := http.errorString_errStrOk x _ $$ Hmx
+  ihave #Hy := http.errorString_errStrOk y _ $$ Hmy
+  iexists x, y
+  iframe Hxe Hyu Hx Hy
+
+variable [HasExt reflectExt]
+
+/-- The remaining destination obligation only sees an owned slice of
+valid JSON. It also gets the time initialization fact.
+A type mismatch may leave the destination partially updated. -/
+abbrev probing.healthDestination : Prop :=
+  ∀ (hh : Loc) (b : GoSlice) (bs : List w8), models_lab.jsoncodec.jsonValid JsonScan.scanF bs →
+    ⊢ {{ (isPkgInit (PROP := IProp GF) pkg_id.time ∗ hh ↦ zero_val Health) ∗ b ↦* bs }}
+      (App (App (Val (hh @!! go.GoType.PointerType Health.ty @!! go!"JSONModelUnmarshal"))
+        (Val #b)) (Val #(interface.mkOk (go.PointerType Health.ty) #hh)))
+    {{ (err : GoInterface), RET #err; http.errStrOk (GF := GF) err ∗ ∃ h : Health, hh ↦ h }}
+
+theorem probing.decodeHealth (rd : GoInterfaceOk) (S : Bool → IProp GF)
+    (hread : Decoder.fetch_reader.readSpec rd S (http.errStrOk (GF := GF)))
+    (hdest : probing.healthDestination (hG := hG)) (dec hh : Loc) :
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.json ∗ codecDirect ∗
+        dec ↦ Decoder.mk (.ok rd) slice.nil 0 0 0 .nil false ∗ S false ∗ isPkgInit (PROP := IProp GF) pkg_id.time ∗ hh ↦ zero_val Health }}
+      (App (Val (dec @!! go.GoType.PointerType Decoder.ty @!! go!"Decode"))
+        (Val #(interface.mkOk (go.PointerType Health.ty) #hh)))
+    {{ (err : GoInterface), RET #err; http.errStrOk err ∗ ∃ h : Health, hh ↦ h }} := by
+  have ht : go.typeSetContains (go.PointerType Health.ty) modelElem.ty = true := by go_type_set
+  have hu : go.typeSetContains (go.PointerType Health.ty) modelUnmarshaler.ty = true := by go_type_set
+  have hk : (isPkgInit (PROP := IProp GF) pkg_id.time ∗ hh ↦ zero_val Health) ⊢ ∃ h : Health, hh ↦ h := by
+    iintro ⟨-, H⟩; iexists (zero_val Health); iexact H
+  iintro %Φ !> ⟨#Hp, #Hdir, Hd, Hr, #Htime, Hh⟩ HΦ
+  icases probing.ioErrors $$ Hp with ⟨%xe, %xu, #He, #Hu, #Hpe, #Hpu⟩
+  ihave #Hscan := probing.nilHealthScan (hG := hG)
+  wp_apply directDecode Health.ty hh dec ht hu rd S _ hread _ _ hk
+    probing.SyntaxError.Error.wp_proof (hdest hh) xe xu $$ [Hd Hr Hh] as %err Hret
+  · iframe Hd Hr Hh Hdir Hscan He Hu Hpe Hpu Htime
+  iapply HΦ $$ Hret
+
+#print axioms probing.nilHealthScan
+#print axioms probing.decodeHealth
 end Perennial.EtcdGrove
