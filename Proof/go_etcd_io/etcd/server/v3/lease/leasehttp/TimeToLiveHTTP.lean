@@ -295,7 +295,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   wp_apply (hRR ⟨fun _ => P⟩ resp st rd _ (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) γk
       (show go!"POST" ≠ go!"HEAD" by decide) (show go!"POST" ≠ go!"CONNECT" by decide)) $$ [Hrr] as %b %rerr Hrres
-  · iframe Hra Hrr
+  · iframe Hra Hrr Hrc
   icases Hrres with (⟨%Hrerr, %bs, Hb, %Hblen, #Hw⟩ | ⟨%Hrerr, #HrS, #HrE⟩ |
     ⟨%x, %msg, %Hx, #Hxc, #HxM⟩)
   rotate_left

@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Code.errors
+public import Code.net.http
+public import Perennial.Code.sync
 public import Perennial.Code.time
 public import Perennial.Golang.Defn
 public import TrustedCode.github_com.xiang90.probing
@@ -53,10 +55,6 @@ noncomputable def status.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] status.ty
 
-opaque prober.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque status.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 noncomputable def ErrNotFound [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/xiang90/probing.ErrNotFound"
 
@@ -72,8 +70,132 @@ noncomputable def NewProber [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewHandler [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/xiang90/probing.NewHandler"
 
+/-- go: prober.go:31:6 -/
+noncomputable def NewProber.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "tr"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Prober.ty))) (App (Val (GoInstruction (GoZeroVal Prober.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "tr" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.RoundTripper.ty))) (Var "tr"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc prober.ty))) (Let "$v0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string (go.GoType.PointerType status.ty))]))) (Val #())) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral prober.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"targets")) (ElementExpression (go.GoType.MapType go.string (go.GoType.PointerType status.ty)) (Var "$v0")))]))))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType prober.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType prober.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType prober.ty) Prober.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Prober.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.net.http.RoundTripper.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.RoundTripper.ty))) (Var "tr")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.http.RoundTripper.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.RoundTripper.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.net.http.DefaultTransport))) (Val #())))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.RoundTripper.ty))) (Pair (App (Val (GoInstruction (StructFieldRef prober.ty go!"tr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))) (Var "$r0")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.RoundTripper.ty))) (Var "tr"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.RoundTripper.ty))) (Pair (App (Val (GoInstruction (StructFieldRef prober.ty go!"tr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))) (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType prober.ty)))) (Pair (Var "p") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad Prober.ty))) (Var "$res0")))))
+
+/-- go: prober.go:95:18 -/
+noncomputable def prober.Remove.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam "id"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType prober.ty)))) (Var "p"))
+  (Let "id" (App (Val (GoInstruction (GoAlloc go.string))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (map.lookup2 go.string (go.GoType.PointerType status.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.PointerType status.ty))))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"targets"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "id")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType status.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.PointerType status.ty))))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"targets"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "id"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType go.string (go.GoType.PointerType status.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef status.ty go!"stopC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))))
+  (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNotFound))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType status.ty)))) (Pair (Var "s") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p")))) (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- go: prober.go:108:18 -/
+noncomputable def prober.RemoveAll.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "p"
+  (Lam BAnon
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType prober.ty)))) (Var "p"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string (go.GoType.PointerType status.ty))]))) (Val #())) (Val #()))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string (go.GoType.PointerType status.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef prober.ty go!"targets"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))) (Var "$r0")))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.PointerType status.ty))))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"targets"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType status.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType status.ty)))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.PointerType status.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef status.ty go!"stopC"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType status.ty)))) (Var "s"))))
+  (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType status.ty)))) (Pair (Var "s") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef prober.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType prober.ty)))) (Var "p")))) (Val #())))))))
+  (Val #()))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.xiang90.probing where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.time]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.net.http, pkg_id.sync, pkg_id.time]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -81,6 +203,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.xiang90.probing)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -101,6 +225,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrNotFound))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.net.http.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -124,16 +252,39 @@ attribute [instance] Prober.TypeAssumptions.underlying
   Prober.TypeAssumptions.method_set
   Prober.TypeAssumptions.ptr_method_set
 
-opaque prober.nonempty_type : NonemptyType.{0}
-def prober : Type := prober.nonempty_type.type
-instance prober.nonempty : Nonempty prober := prober.nonempty_type.property
-opaque prober.zero_val : ZeroVal prober := ⟨Classical.ofNonempty⟩
-attribute [instance] prober.zero_val
+structure prober [GooseExts] where
+  mk ::
+  mu' : _root_.Perennial.sync.Mutex
+  targets' : GoMap
+  tr' : _root_.Perennial.net.http.RoundTripper
+
+noncomputable instance prober.zero_val [GooseExts] : ZeroVal prober :=
+  ⟨prober.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def prober.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"targets" (go.GoType.MapType go.string (go.GoType.PointerType status.ty))),
+(go.field_decl.FieldDecl go!"tr" _root_.Perennial.net.http.RoundTripper.ty)]
+
+@[irreducible] noncomputable def prober.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  prober.fieldsUnsealed
+
+noncomputable instance equals_unfold_prober [GooseExts] [GoGlobalContext] :
+    EqualsUnfold prober.fields prober.fieldsUnsealed :=
+  ⟨by unfold prober.fields; rfl⟩
+
+@[reducible] noncomputable def prober.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType prober.fields)
 
 class prober.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying prober.underlying prober
   underlying : go.UnderlyingDirectedEq prober.ty prober.underlying
-  isUnderlying : go.IsUnderlying prober.underlying prober.underlying
+  get_mu : ∀ (x : prober), go.IsGoStepPureDetTagged under (StructFieldGet prober.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : prober) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet prober.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : prober)))
+  get_targets : ∀ (x : prober), go.IsGoStepPureDetTagged under (StructFieldGet prober.underlying go!"targets") #x (Val #(x.targets'))
+  set_targets : ∀ (x : prober) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet prober.underlying go!"targets") (PairV #x #y) (Val #(({ x with targets' := y } : prober)))
+  get_tr : ∀ (x : prober), go.IsGoStepPureDetTagged under (StructFieldGet prober.underlying go!"tr") #x (Val #(x.tr'))
+  set_tr : ∀ (x : prober) (y : _root_.Perennial.net.http.RoundTripper), go.IsGoStepPureDetTagged under (StructFieldSet prober.underlying go!"tr") (PairV #x #y) (Val #(({ x with tr' := y } : prober)))
   method_set : go.MethodSetIs prober.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType prober.ty) [(go!"AddHTTP", (some (go.signature.Signature [go.string, _root_.Perennial.time.Duration.ty, (go.GoType.SliceType go.string)] false [go.error]))), (go!"Remove", (some (go.signature.Signature [go.string] false [go.error]))), (go!"RemoveAll", (some (go.signature.Signature [] false []))), (go!"Reset", (some (go.signature.Signature [go.string] false [go.error]))), (go!"Status", (some (go.signature.Signature [go.string] false [Status.ty, go.error])))]
   ptr_Remove_unfold : MethodUnfold (go.GoType.PointerType prober.ty) go!"Remove" prober.Remove.impl
@@ -141,7 +292,12 @@ class prober.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 
 attribute [instance] prober.TypeAssumptions.type_repr
   prober.TypeAssumptions.underlying
-  prober.TypeAssumptions.isUnderlying
+  prober.TypeAssumptions.get_mu
+  prober.TypeAssumptions.set_mu
+  prober.TypeAssumptions.get_targets
+  prober.TypeAssumptions.set_targets
+  prober.TypeAssumptions.get_tr
+  prober.TypeAssumptions.set_tr
   prober.TypeAssumptions.method_set
   prober.TypeAssumptions.ptr_method_set
   prober.TypeAssumptions.ptr_Remove_unfold
@@ -170,7 +326,7 @@ class httpHealth.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   type_repr : go.TypeReprUnderlying httpHealth.underlying httpHealth
   underlying : go.UnderlyingDirectedEq httpHealth.ty httpHealth.underlying
   method_set : go.MethodSetIs httpHealth.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType httpHealth.ty) [(go!"ServeHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType httpHealth.ty) [(go!"ServeHTTP", (some (go.signature.Signature [_root_.Perennial.net.http.ResponseWriter.ty, (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)] false [])))]
   ptr_ServeHTTP_unfold : MethodUnfold (go.GoType.PointerType httpHealth.ty) go!"ServeHTTP" httpHealth.ServeHTTP.impl
 
 attribute [instance] httpHealth.TypeAssumptions.type_repr
@@ -234,22 +390,80 @@ attribute [instance] Status.TypeAssumptions.underlying
   Status.TypeAssumptions.method_set
   Status.TypeAssumptions.ptr_method_set
 
-opaque status.nonempty_type : NonemptyType.{0}
-def status : Type := status.nonempty_type.type
-instance status.nonempty : Nonempty status := status.nonempty_type.property
-opaque status.zero_val : ZeroVal status := ⟨Classical.ofNonempty⟩
-attribute [instance] status.zero_val
+structure status [GooseExts] where
+  mk ::
+  mu' : _root_.Perennial.sync.Mutex
+  srtt' : _root_.Perennial.time.Duration
+  total' : w64
+  loss' : w64
+  health' : Bool
+  err' : GoError
+  clockdiff' : _root_.Perennial.time.Duration
+  stopC' : GoChan
+
+noncomputable instance status.zero_val [GooseExts] : ZeroVal status :=
+  ⟨status.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def status.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"srtt" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"total" go.int64),
+(go.field_decl.FieldDecl go!"loss" go.int64),
+(go.field_decl.FieldDecl go!"health" go.bool),
+(go.field_decl.FieldDecl go!"err" go.error),
+(go.field_decl.FieldDecl go!"clockdiff" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"stopC" (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])))]
+
+@[irreducible] noncomputable def status.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  status.fieldsUnsealed
+
+noncomputable instance equals_unfold_status [GooseExts] [GoGlobalContext] :
+    EqualsUnfold status.fields status.fieldsUnsealed :=
+  ⟨by unfold status.fields; rfl⟩
+
+@[reducible] noncomputable def status.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType status.fields)
 
 class status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying status.underlying status
   underlying : go.UnderlyingDirectedEq status.ty status.underlying
-  isUnderlying : go.IsUnderlying status.underlying status.underlying
+  get_mu : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : status) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : status)))
+  get_srtt : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"srtt") #x (Val #(x.srtt'))
+  set_srtt : ∀ (x : status) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"srtt") (PairV #x #y) (Val #(({ x with srtt' := y } : status)))
+  get_total : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"total") #x (Val #(x.total'))
+  set_total : ∀ (x : status) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"total") (PairV #x #y) (Val #(({ x with total' := y } : status)))
+  get_loss : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"loss") #x (Val #(x.loss'))
+  set_loss : ∀ (x : status) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"loss") (PairV #x #y) (Val #(({ x with loss' := y } : status)))
+  get_health : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"health") #x (Val #(x.health'))
+  set_health : ∀ (x : status) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"health") (PairV #x #y) (Val #(({ x with health' := y } : status)))
+  get_err : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"err") #x (Val #(x.err'))
+  set_err : ∀ (x : status) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"err") (PairV #x #y) (Val #(({ x with err' := y } : status)))
+  get_clockdiff : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"clockdiff") #x (Val #(x.clockdiff'))
+  set_clockdiff : ∀ (x : status) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"clockdiff") (PairV #x #y) (Val #(({ x with clockdiff' := y } : status)))
+  get_stopC : ∀ (x : status), go.IsGoStepPureDetTagged under (StructFieldGet status.underlying go!"stopC") #x (Val #(x.stopC'))
+  set_stopC : ∀ (x : status) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet status.underlying go!"stopC") (PairV #x #y) (Val #(({ x with stopC' := y } : status)))
   method_set : go.MethodSetIs status.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType status.ty) [(go!"ClockDiff", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"Err", (some (go.signature.Signature [] false [go.error]))), (go!"Health", (some (go.signature.Signature [] false [go.bool]))), (go!"Loss", (some (go.signature.Signature [] false [go.int64]))), (go!"SRTT", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"StopNotify", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"Total", (some (go.signature.Signature [] false [go.int64]))), (go!"github.com/xiang90/probing.record", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty, _root_.Perennial.time.Time.ty] false []))), (go!"github.com/xiang90/probing.recordFailure", (some (go.signature.Signature [go.error] false []))), (go!"github.com/xiang90/probing.reset", (some (go.signature.Signature [] false [])))]
 
 attribute [instance] status.TypeAssumptions.type_repr
   status.TypeAssumptions.underlying
-  status.TypeAssumptions.isUnderlying
+  status.TypeAssumptions.get_mu
+  status.TypeAssumptions.set_mu
+  status.TypeAssumptions.get_srtt
+  status.TypeAssumptions.set_srtt
+  status.TypeAssumptions.get_total
+  status.TypeAssumptions.set_total
+  status.TypeAssumptions.get_loss
+  status.TypeAssumptions.set_loss
+  status.TypeAssumptions.get_health
+  status.TypeAssumptions.set_health
+  status.TypeAssumptions.get_err
+  status.TypeAssumptions.set_err
+  status.TypeAssumptions.get_clockdiff
+  status.TypeAssumptions.set_clockdiff
+  status.TypeAssumptions.get_stopC
+  status.TypeAssumptions.set_stopC
   status.TypeAssumptions.method_set
   status.TypeAssumptions.ptr_method_set
 
@@ -263,6 +477,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewProber_unfold : FuncUnfold NewProber [] NewProber.impl
   NewHandler_unfold : FuncUnfold NewHandler [] NewHandler.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_http_Assumption : _root_.Perennial.net.http.Assumptions
+  import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
 
 attribute [instance] Assumptions.Prober_instance
@@ -274,6 +490,8 @@ attribute [instance] Assumptions.Prober_instance
   Assumptions.NewProber_unfold
   Assumptions.NewHandler_unfold
   Assumptions.import_errors_Assumption
+  Assumptions.import_http_Assumption
+  Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
 
 end github_com.xiang90.probing

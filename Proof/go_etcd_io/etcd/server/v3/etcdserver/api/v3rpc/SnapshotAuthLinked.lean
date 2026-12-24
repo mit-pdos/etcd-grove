@@ -200,19 +200,20 @@ open go_etcd_io.etcd.cache.v3 (srvErrOk)
 
 theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream [HasExt reflectExt]
     (p ms aa s : Loc) (E : apply.AEnv GF) (n : Nat)
-    (S pay : IProp GF) (accept : backend.Data → Nat → Prop) (digest : List w8 → List w8)
+    (S pay : IProp GF) (accept : backend.Data → Nat → Prop) (digest : List w8 → List w8) (Final : StreamNames → IProp GF)
     (sg : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (st : GoInterface) (r : Loc) (md : GrpcMd) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
        v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
-       service ⟨go.GoType.PointerType v3rpc.maintenanceServer.ty, #ms⟩ S pay accept digest ∗
+       service ⟨go.GoType.PointerType v3rpc.maintenanceServer.ty, #ms⟩ S pay accept digest Final ∗
        □ (S -∗ E.RD ∗ (E.RD -∗ S)) ∗ S ∗ pay ∗ metadata.ctxInMD ci md ∗
        srvStreamIs st sg pbSnapshotRequestT.toStreamMsg pbSnapshotResponseT.toStreamMsg
          (fun _ _ => pay) (delivery sg accept digest) ci cd ∗
        srvSendTok (Rep := pbSnapshotResponseT.toStreamMsg) sg [] }}
       (App (App (Val (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"Snapshot"))
         (Val #r)) (Val #st))
-    {{ (err : GoInterface), RET #err; srvErrOk err ∗ S }} := by
+    {{ (err : GoInterface), RET #err; srvErrOk err ∗ S ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ failed sg err) ∨
+      (⌜err = GoInterface.nil⌝ ∗ Final sg)) }} := by
   wp_start as ⟨#Hams, #Haa, #Hlb, Hservice, #Hborrow, HS, Hpay, #Hmd, #Hstream, Htok⟩
   ihave #Hams' := Hams
   iunfold v3rpc.amsIs at Hams'
@@ -240,33 +241,36 @@ theorem v3rpc.authMaintenanceServer.Snapshot.wp_proofStream [HasExt reflectExt]
   cases err with
   | ok ei =>
     try wp_auto
-    wp_apply v3rpc.togRPCError_plain v3rpc.wp_togRPCError _ $$ [] as %e ⟨-, #He⟩
+    wp_apply v3rpc.togRPCError_plain v3rpc.wp_togRPCError _ $$ [] as %e ⟨%hne, #He⟩
     · iframe #
       iapply v3rpc.srvErrIs_applyErrIs (GoInterface.ok ei) (by simp) $$ Herr
     try wp_auto
     iapply HΦ
     iframe He HS
+    ileft; iframe %hne
+    unfold failed
+    ileft; iexact Htok
   | nil =>
     try wp_auto
     iunfold service at Hservice
     ispecialize Hservice $$ %sg %ci %cd %(GoInterface.ok si) %r %md
-    wp_apply Hservice $$ [$HS $Hpay $Hmd $Hstream $Htok] as %e ⟨He, HS⟩
+    wp_apply Hservice $$ [$HS $Hpay $Hmd $Hstream $Htok] as %e ⟨He, HS, Hfin⟩
     try wp_auto
     iapply HΦ
-    iframe He HS
+    iframe He HS Hfin
 
 theorem backend.SnapshotPipe.auth_snapshot_service [HasExt reflectExt]
     (p ms aa s : Loc) (E : apply.AEnv GF) (n : Nat)
-    (S pay : IProp GF) (accept : backend.Data → Nat → Prop) (digest : List w8 → List w8) :
+    (S pay : IProp GF) (accept : backend.Data → Nat → Prop) (digest : List w8 → List w8) (Final : StreamNames → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗
-        service ⟨go.GoType.PointerType v3rpc.maintenanceServer.ty, #ms⟩ S pay accept digest ∗
+        service ⟨go.GoType.PointerType v3rpc.maintenanceServer.ty, #ms⟩ S pay accept digest Final ∗
         □ (S -∗ E.RD ∗ (E.RD -∗ S)) ⊢
-      service ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S pay accept digest := by
+      service ⟨go.GoType.PointerType v3rpc.authMaintenanceServer.ty, #p⟩ S pay accept digest Final := by
   unfold service
   iintro ⟨#Hpkg, #Hams, #Haa, #Hlb, #Hsvc, #Hborrow⟩
   iintro !> %sg %ci %cd %st %r %md !> %Φ ⟨HS, Hpay, Hmd, #Hstream, Htok⟩ HΦ
-  iapply (v3rpc.authMaintenanceServer.Snapshot.wp_proofStream p ms aa s E n S pay accept digest
+  iapply (v3rpc.authMaintenanceServer.Snapshot.wp_proofStream p ms aa s E n S pay accept digest Final
     sg ci cd st r md) $$ [HS Hpay Hmd Htok] HΦ
   iunfold service
   iframe Hpkg Hams Haa Hlb Hsvc Hborrow HS Hpay Hmd Hstream Htok

@@ -137,12 +137,10 @@ Not tried: a Lean proof of the counterexample (read-only brief), a driven crash 
 ## 2026-12-23 (#102): axioms about translated bodies
 
 zerolog is translated whole, so an axiom about one of its methods is about a body the model runs, and could contradict
-it. `Bool` (p2-axthm), `Int` and `Uint32` (item 12) are now proved. Two are left:
+it. `Bool` (p2-axthm), `Int` and `Uint32` (item 12) are now proved, and since the
+Perennial pin `1d74e75ce` (perennial#767) the last two as well (p2-assumed14, 2026-12-23), so `hyps_holds` rests on no axiom of
+this repository:
 
-- **`Msg`**: not provable yet. The writer is `ioutil.Discard`, whose `io.discard.Write` Perennial does not translate.
-- **`Float64`**: the axiom is true of the translated body; it cannot get stuck. A proof (2026-12-23, checked in a scratch
-  tree, standard axioms only) covers every bit pattern, NaN, the infinities, zero and the denormals included:
-  `internal/strconv`'s `AppendFloat(dst, x, 'f', -1, 64)` over its translated body (the table indices of `pow10` stay in
-  range and the shift counts in 0..9 for all 2046 exponents, `decide +kernel`), and `Event.Float64` over it. It needs
-  `internal/strconv`'s package fact to hold `optimize`, `float64info` and the length of `pow10Tab` (it is `True` at the
-  pin `bb63cbb4a`), a proof-side change in Perennial. The axiom goes with the pin bump that brings it.
+- **`Msg`**: over `io.discard`'s value. `io/ioutil`'s package fact now says that `Discard` holds `discard{}` (before: some
+  writer), and zerolog's adds that and `MessageFieldName`.
+- **`Float64`**: over Perennial's `strconv.AppendFloat.spec`, `math.IsNaN` and `math.IsInf`; every bit pattern is covered.

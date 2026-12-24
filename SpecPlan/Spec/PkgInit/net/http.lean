@@ -7,9 +7,13 @@ public import Perennial.Proof.context.Base
 public import SpecPlan.Spec.PkgInit.crypto.tls
 public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.net.url
+public import Perennial.Proof.sync.Base
+public import Perennial.Proof.sync.atomic.Base
 public import Perennial.Proof.time.Base
+public import SpecPlan.Spec.PkgInit.net
 public import SpecPlan.Spec.PkgInit.mime.multipart
 public import SpecPlan.Spec.PkgInit.net.textproto
+public import SpecPlan.Spec.PkgInit.container.list
 
 @[expose] public section
 noncomputable section

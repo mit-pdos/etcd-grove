@@ -45,11 +45,6 @@ def errNewE (s : GoString) : Expr :=
       (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.errors.errorString.ty)))
         (LiteralValue [KeyedElement none (ElementExpression go.string (Val #s))])))
 
-/-- `io.EOF`, read from its variable (allocated by `io`'s initializer). -/
-def ioEOFE : Expr :=
-  App (Val (GoInstruction (GoLoad go.error)))
-    (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.EOF))) (Val #()))
-
 /-- **`http.Serve(l, h)`'s model**: the error a `*net.TCPListener` whose descriptor is closed returns from its first
 `Accept`, returned at once. go1.27.3: `Serve` (`server.go:3036-3039`) calls `srv.Serve(l)`, whose loop calls
 `l.Accept()` and returns a non-temporary error (`server.go:3574-3592`); `TCPListener.Accept` returns
@@ -126,15 +121,6 @@ def errorModel : val :=
           (LiteralValue [KeyedElement (some (KeyInteger 0)) (ElementExpression go.any
             (App (Val (GoInstruction (Convert go.string go.any))) (Var "error")))])))
       (Val #())))))))))
-
-/-- **A server request body's `Read` after its end** (`(*body).Read`, `(*expectContinueReader).Read`): `(0, io.EOF)`.
-go1.27.3: `(*body).Read` calls `readLocked` (`transfer.go:847-856`), which returns `0, io.EOF` once the body saw its
-end (`transfer.go:860-863`, `b.sawEOF`); `(*expectContinueReader).Read` returns its body's `Read`
-(`server.go:994-1008`). -/
-def bodyReadEOFModel : val := LamV "b" (Lam "p" (Pair (Val #(W64 0)) ioEOFE))
-
-/-- **`noBody.Read`'s model**: its body, `return 0, io.EOF` (go1.27.3 `http.go:194`). -/
-def noBodyReadModel : val := LamV "b" (Lam "p" (Pair (Val #(W64 0)) ioEOFE))
 
 /-- **A server request body's `Close` once closed** (`(*body).Close`, `(*expectContinueReader).Close`): `nil`.
 go1.27.3: `(*body).Close` returns `nil` if `b.closed` (`transfer.go:1003-1011`); `(*expectContinueReader).Close`
@@ -280,10 +266,13 @@ theorem Error_implOk_witness (H : HttpNet GF) :
   iexfalso
   iapply respWriterP_interp_false $$ Hw
 
-/-- `bodyRead_implOk`'s witness (models `bodyReadEOFModel`, `noBodyReadModel`, `bodyReadEOFModel`): vacuous, no
-server request body exists. -/
+/-- `bodyRead_implOk`'s witness uses the same `readEOFModel` as the client response
+reader since both statements mention `*body.Read`. In go1.27.3, once the body has
+seen EOF, `readLocked` returns `0, io.EOF` (`transfer.go:847-863`), as does
+`noBody.Read` (`http.go:194`). `(*expectContinueReader).Read` delegates to the body
+(`server.go:994-1008`). The proof is vacuous as no server request body exists. -/
 theorem bodyRead_implOk_witness :
-    bodyRead_implSpecP bodyReadEOFModel noBodyReadModel bodyReadEOFModel (httpPredsInterp : HttpPreds GF) := by
+    bodyRead_implSpecP readEOFModel readEOFModel readEOFModel (httpPredsInterp : HttpPreds GF) := by
   refine ⟨?_, ?_, ?_⟩ <;>
   · intro rd ri R r p xs e _ _
     wp_start as ⟨Hb, -⟩
@@ -292,7 +281,7 @@ theorem bodyRead_implOk_witness :
 
 /-- `bodyStreamRead_implOk`'s witness (as `bodyRead_implOk_witness`): vacuous. -/
 theorem bodyStreamRead_implOk_witness :
-    bodyStreamRead_implSpecP bodyReadEOFModel noBodyReadModel bodyReadEOFModel
+    bodyStreamRead_implSpecP readEOFModel readEOFModel readEOFModel
       (httpPredsInterp : HttpPreds GF) := by
   refine ⟨?_, ?_, ?_⟩ <;>
   · intro rd ri Pre Φs r p xs e _ _

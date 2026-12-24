@@ -5814,7 +5814,9 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `append_ = true`, and `small`) and `AppendBool` (two `append`s): small. `AppendFloat` is `genericFtoa`
   (Ryu, `%e`/`%f`/`%g` formatting, the decimal fallback): large; a spec "appends some bytes" over a model of
   it, or its translation, reviewed on its own.
-- **Status.** Open.
+- **Status.** Resolved. `Event.Bool` uses Perennial's `AppendBool` spec; since the pin `1d74e75ce` (2026-12-23,
+  Perennial #767), `Event.Int` and `Event.Uint32` use its `AppendInt`/`AppendUint` specs (base 10; the local copies
+  are gone). Perennial has an `AppendFloat` spec too (`Perennial/Spec/strconv/AppendFloat.lean`).
 
 ## `io.isInit` hides `io.Discard`'s value (2026-11-26, dsv-retire-3, #49 step 3)
 
@@ -5824,7 +5826,8 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   it) therefore cannot prove the call: zerolog's `Event.Msg` writes the event to its logger's writer, which
   for `New(nil)` is `levelWriterAdapter{ioutil.Discard}`, so `Event.Msg.wp_proof` cannot be proved from
   zerolog's translation (its `New(nil)` and the level methods only copy the writer: provable).
-- **Workaround.** None: `Event.Msg.wp_proof` stays an axiom.
+- **Workaround.** None needed since the pin `1d74e75ce` (perennial#767): `io.isInit` gives `Discard`'s value and `discard.Write` has a
+  spec, so `Event.Msg.wp_proof` is proved (p2-assumed14, 2026-12-23).
 - **Proposed change.** `io.isInit`'s `"#HDiscard"` names the value (`Discard ↦□ interface.mk discard.ty
   #(discard.mk)`; raft's initializer, which loads it, is unaffected), and specs of `discard.Write`,
   `WriteString` and `ReadFrom` (`Write` returns `(len p, nil)` and reads nothing of `p`).

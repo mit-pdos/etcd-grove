@@ -8,7 +8,7 @@ public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreFreshBodyLinked
 public import Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.RestoreEmptyLinked
 public import Proof.go_etcd_io.etcd.server.v3.verify.VerifyIfEnabledLinked
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.ParsePeerURL
-public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLs
+public import Proof.go_etcd_io.etcd.client.pkg.v3.types.NewURLsLinked
 @[expose] public section
 noncomputable section
 namespace Perennial.EtcdGrove.restore
@@ -97,7 +97,7 @@ theorem v3Manager.Restore.wp_proof
   ihave #Htypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   wp_auto
-  wp_apply types.NewURLs.wp_proof peers (.own 1) [url] (by simp) (by simpa using hurl)
+  wp_apply types.NewURLs.wp_linked peers (.own 1) [url] (by simp) (by simpa using hurl)
     $$ [$Htypes $Hpeers] as %ps %uvs ⟨-, Hps, %hps⟩
   try wp_auto
 

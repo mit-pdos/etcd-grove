@@ -94,7 +94,7 @@ set_option hygiene false in
 /-- `httputil.GracefulClose(resp)` then `cr.picker.unreachable(u)`. -/
 local macro "close_unreach" : tactic => `(tactic| (
   (try wp_auto)
-  ihave #Hany := hAny (raftHttpNet Rh) rd _ γk _ _ $$ Hrr
+  imod hAny (raftHttpNet Rh) rd _ γk _ _ $$ Hrr with ⟨-, #Hdrain⟩
   wp_apply hGraceful resp _ rd (fun _ => True) $$ []
   · iframe #
     iunfold http.respAt

@@ -38,12 +38,12 @@ theorem github_com.rs.zerolog.New.wp_proof :
   wp_start_folded as #Hpkg
   ihave #Hi := github_com.rs.zerolog.zerologInit_access $$ Hpkg
   unfold github_com.rs.zerolog.zerologInit
-  icases Hi with ⟨-, -, -, -, -, %w, #HDis⟩
-  wp_apply (github_com.rs.zerolog.New.wp_proofNil w) $$ HDis
+  icases Hi with ⟨-, -, -, -, -, #HDis, -⟩
+  wp_apply (github_com.rs.zerolog.New.wp_proofNil _) $$ HDis
   iapply HΦ
   unfold github_com.rs.zerolog.loggerOk github_com.rs.zerolog.loggerMade
   imodintro
-  iexists w
+  iexists _
   iframe HDis
   ipureintro
   rfl

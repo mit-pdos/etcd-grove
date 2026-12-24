@@ -10,7 +10,8 @@ client writes zerolog's variables after its initializer, the dsv-fix6 review's c
 - `enc` (`internal/json`'s `Encoder{}`);
 - `eventPool`'s pointer, a `sync.Pool` of events (`eventElem`: an `*Event` with its buffer owned),
   whose `New` (`&Event{buf: make([]byte, 0, 500)}`) needs nothing;
-- `ioutil.Discard`'s value (from `io/ioutil`'s fact), the writer `New(nil)` takes.
+- `ioutil.Discard`'s value `discard{}` (from `io/ioutil`'s fact), the writer `New(nil)` takes and `Msg` writes to;
+- `MessageFieldName` (`"message"`), the key `Msg` writes.
 -/
 module
 
@@ -85,7 +86,8 @@ def zerologInit : IProp GF :=
     globalAddr enc ↦□ (zero_val _root_.Perennial.github_com.rs.zerolog.internal.json.Encoder) ∗
     (∃ (ep : Loc) (f : GoFunc), globalAddr eventPool ↦□ ep ∗ ⌜f ≠ func.nil⌝ ∗
       sync.isPool ep f iprop(True) eventElem) ∗
-    (∃ w : GoInterface, globalAddr _root_.Perennial.io.ioutil.Discard ↦□ w))
+    globalAddr _root_.Perennial.io.ioutil.Discard ↦□ interface.mkOk _root_.Perennial.io.discard.ty #_root_.Perennial.io.discard.mk ∗
+    globalAddr MessageFieldName ↦□ go!"message")
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.rs.zerolog :=
   define_is_pkg_init zerologInit

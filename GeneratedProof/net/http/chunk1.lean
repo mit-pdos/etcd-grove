@@ -3,12 +3,16 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.net.http
+public import GeneratedProof.container.list
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.io
 public import GeneratedProof.mime.multipart
+public import Net.GeneratedProof.net
 public import GeneratedProof.net.textproto
 public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.sync
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.net.http
@@ -98,44 +102,6 @@ noncomputable instance cancelTimerBody_access_store_reqDidTimeout (l : Loc) (v :
 end def_
 end cancelTimerBody
 
-namespace ClientConn
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance ClientConn_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.ClientConn :=
-  sorry -- axiomatized type
-
-noncomputable instance ClientConn_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.ClientConn net.http.ClientConn.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end ClientConn
-
-namespace newClientConner
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance newClientConner_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.newClientConner :=
-  sorry -- axiomatized type
-
-noncomputable instance newClientConner_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.newClientConner net.http.newClientConner.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end newClientConner
-
 namespace http1ClientConn
 section def_
 
@@ -176,7 +142,7 @@ noncomputable instance http1ClientConn_access_store_pconn (l : Loc) (v : net.htt
 end def_
 end http1ClientConn
 
-namespace CrossOriginProtection
+namespace mapping
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -184,16 +150,202 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
-noncomputable instance CrossOriginProtection_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.CrossOriginProtection :=
-  sorry -- axiomatized type
+noncomputable instance mapping_typed_pointsto {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] :
+    TypedPointsto (GF := GF) (net.http.mapping «K#tp'» «V#tp'») where
+  typedPointstoDef l v dq := iprop(
+    "s" ∷ typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq ∗
+    "m" ∷ typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance CrossOriginProtection_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.CrossOriginProtection net.http.CrossOriginProtection.underlying :=
-  sorry -- axiomatized type
+noncomputable instance mapping_into_val_typed («K#tp» : go.GoType) {«K#tp'» : Type} [ZeroVal «K#tp'»] [TypedPointsto (GF := GF) «K#tp'»] [IntoValTyped (GF := GF) «K#tp'» «K#tp»] («V#tp» : go.GoType) {«V#tp'» : Type} [ZeroVal «V#tp'»] [TypedPointsto (GF := GF) «V#tp'»] [IntoValTyped (GF := GF) «V#tp'» «V#tp»] :
+    IntoValTypedUnderlying (GF := GF) (net.http.mapping «K#tp'» «V#tp'») (net.http.mapping.underlying «K#tp» «V#tp») := by
+  solve_into_val_typed_struct
+
+noncomputable instance mapping_access_load_s {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapping_access_store_s {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (s' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' (DFrac.own 1))
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) s' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with s' := s' } : (net.http.mapping «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapping_access_load_m {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance mapping_access_store_m {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (m' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' (DFrac.own 1))
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) m' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : (net.http.mapping «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
-end CrossOriginProtection
+end mapping
+
+namespace routingIndex
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance routingIndex_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.routingIndex where
+  typedPointstoDef l v dq := iprop(
+    "segments" ∷ typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' dq ∗
+    "multis" ∷ typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance routingIndex_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.routingIndex net.http.routingIndex.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance routingIndex_access_load_segments (l : Loc) (v : net.http.routingIndex) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' dq)
+      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingIndex_access_store_segments (l : Loc) (v : net.http.routingIndex) (segments' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) v.segments' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.routingIndex go!"segments" l) segments' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with segments' := segments' } : net.http.routingIndex) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingIndex_access_load_multis (l : Loc) (v : net.http.routingIndex) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' dq)
+      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance routingIndex_access_store_multis (l : Loc) (v : net.http.routingIndex) (multis' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) v.multis' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.routingIndex go!"multis" l) multis' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with multis' := multis' } : net.http.routingIndex) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end routingIndex
+
+namespace serveMux121
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : net.http.Assumptions]
+
+noncomputable instance serveMux121_typed_pointsto :
+    TypedPointsto (GF := GF) net.http.serveMux121 where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef net.http.serveMux121 go!"mu" l) v.mu' dq ∗
+    "m" ∷ typedPointsto (structFieldRef net.http.serveMux121 go!"m" l) v.m' dq ∗
+    "es" ∷ typedPointsto (structFieldRef net.http.serveMux121 go!"es" l) v.es' dq ∗
+    "hosts" ∷ typedPointsto (structFieldRef net.http.serveMux121 go!"hosts" l) v.hosts' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance serveMux121_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) net.http.serveMux121 net.http.serveMux121.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance serveMux121_access_load_mu (l : Loc) (v : net.http.serveMux121) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance serveMux121_access_store_mu (l : Loc) (v : net.http.serveMux121) (mu' : _root_.Perennial.sync.RWMutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : net.http.serveMux121) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance serveMux121_access_load_m (l : Loc) (v : net.http.serveMux121) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"m" l) v.m' dq)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"m" l) v.m' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance serveMux121_access_store_m (l : Loc) (v : net.http.serveMux121) (m' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"m" l) v.m' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"m" l) m' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : net.http.serveMux121) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance serveMux121_access_load_es (l : Loc) (v : net.http.serveMux121) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"es" l) v.es' dq)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"es" l) v.es' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance serveMux121_access_store_es (l : Loc) (v : net.http.serveMux121) (es' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"es" l) v.es' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"es" l) es' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with es' := es' } : net.http.serveMux121) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance serveMux121_access_load_hosts (l : Loc) (v : net.http.serveMux121) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"hosts" l) v.hosts' dq)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"hosts" l) v.hosts' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance serveMux121_access_store_hosts (l : Loc) (v : net.http.serveMux121) (hosts' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"hosts" l) v.hosts' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.http.serveMux121 go!"hosts" l) hosts' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with hosts' := hosts' } : net.http.serveMux121) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end serveMux121
 
 namespace noopHandler
 section def_
@@ -1021,44 +1173,6 @@ noncomputable instance http2ServerConfig_access_store_s (l : Loc) (v : net.http.
 end def_
 end http2ServerConfig
 
-namespace http2ExternalServerConfig
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance http2ExternalServerConfig_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.http2ExternalServerConfig :=
-  sorry -- axiomatized type
-
-noncomputable instance http2ExternalServerConfig_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.http2ExternalServerConfig net.http.http2ExternalServerConfig.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end http2ExternalServerConfig
-
-namespace http2ExternalTransportConfig
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance http2ExternalTransportConfig_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.http2ExternalTransportConfig :=
-  sorry -- axiomatized type
-
-noncomputable instance http2ExternalTransportConfig_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.http2ExternalTransportConfig net.http.http2ExternalTransportConfig.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end http2ExternalTransportConfig
-
 namespace http2ErringRoundTripper
 section def_
 
@@ -1176,63 +1290,6 @@ noncomputable instance transportConfig_access_store_t (l : Loc) (v : net.http.tr
 
 end def_
 end transportConfig
-
-namespace mapping
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance mapping_typed_pointsto {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] :
-    TypedPointsto (GF := GF) (net.http.mapping «K#tp'» «V#tp'») where
-  typedPointstoDef l v dq := iprop(
-    "s" ∷ typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq ∗
-    "m" ∷ typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance mapping_into_val_typed («K#tp» : go.GoType) {«K#tp'» : Type} [ZeroVal «K#tp'»] [TypedPointsto (GF := GF) «K#tp'»] [IntoValTyped (GF := GF) «K#tp'» «K#tp»] («V#tp» : go.GoType) {«V#tp'» : Type} [ZeroVal «V#tp'»] [TypedPointsto (GF := GF) «V#tp'»] [IntoValTyped (GF := GF) «V#tp'» «V#tp»] :
-    IntoValTypedUnderlying (GF := GF) (net.http.mapping «K#tp'» «V#tp'») (net.http.mapping.underlying «K#tp» «V#tp») := by
-  solve_into_val_typed_struct
-
-noncomputable instance mapping_access_load_s {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq)
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance mapping_access_store_s {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (s' : GoSlice) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' (DFrac.own 1))
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) s' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with s' := s' } : (net.http.mapping «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance mapping_access_load_m {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq)
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance mapping_access_store_m {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (m' : GoMap) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' (DFrac.own 1))
-      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) m' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : (net.http.mapping «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end mapping
 
 namespace entry
 section def_
@@ -1398,80 +1455,6 @@ noncomputable instance pattern_access_store_loc (l : Loc) (v : net.http.pattern)
 
 end def_
 end pattern
-
-namespace segment
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance segment_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.segment where
-  typedPointstoDef l v dq := iprop(
-    "s" ∷ typedPointsto (structFieldRef net.http.segment go!"s" l) v.s' dq ∗
-    "wild" ∷ typedPointsto (structFieldRef net.http.segment go!"wild" l) v.wild' dq ∗
-    "multi" ∷ typedPointsto (structFieldRef net.http.segment go!"multi" l) v.multi' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance segment_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.segment net.http.segment.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance segment_access_load_s (l : Loc) (v : net.http.segment) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.segment go!"s" l) v.s' dq)
-      (typedPointsto (structFieldRef net.http.segment go!"s" l) v.s' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance segment_access_store_s (l : Loc) (v : net.http.segment) (s' : GoString) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.segment go!"s" l) v.s' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.segment go!"s" l) s' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with s' := s' } : net.http.segment) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance segment_access_load_wild (l : Loc) (v : net.http.segment) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.segment go!"wild" l) v.wild' dq)
-      (typedPointsto (structFieldRef net.http.segment go!"wild" l) v.wild' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance segment_access_store_wild (l : Loc) (v : net.http.segment) (wild' : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.segment go!"wild" l) v.wild' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.segment go!"wild" l) wild' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with wild' := wild' } : net.http.segment) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance segment_access_load_multi (l : Loc) (v : net.http.segment) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.segment go!"multi" l) v.multi' dq)
-      (typedPointsto (structFieldRef net.http.segment go!"multi" l) v.multi' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance segment_access_store_multi (l : Loc) (v : net.http.segment) (multi' : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef net.http.segment go!"multi" l) v.multi' (DFrac.own 1))
-      (typedPointsto (structFieldRef net.http.segment go!"multi" l) multi' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with multi' := multi' } : net.http.segment) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end segment
 
 end net.http
 end
