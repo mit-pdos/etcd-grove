@@ -420,11 +420,12 @@ noncomputable def Replica.handlePrepareReply.impl [GooseExts] [GoGlobalContext] 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType PrepareReply.ty)))) (Pair (Var "e") (Var "$value")))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef PrepareReply.ty go!"Ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PrepareReply.ty)))) (Var "preply")))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"lastTriedBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb"))))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"nacks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"nacks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"nacks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef Instance.ty go!"bal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Instance.ty)))) (Var "inst")))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"lastTriedBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))))))
@@ -768,6 +769,7 @@ noncomputable def Replica.handleTryPreAcceptReply.impl [GooseExts] [GoGlobalCont
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"tpaReps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"tpaAccepted"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int8))) (Pair (App (Val (GoInstruction (GoLoad go.int8))) (App (Val (GoInstruction (StructFieldRef TryPreAcceptReply.ty go!"ConflictStatus"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TryPreAcceptReply.ty)))) (Var "tpar")))) (Val ACCEPTED))))
@@ -876,6 +878,7 @@ noncomputable def Replica.handleTryPreAcceptReply.impl [GooseExts] [GoGlobalCont
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"tpaAccepted"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef TryPreAcceptReply.ty go!"VBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TryPreAcceptReply.ty)))) (Var "tpar")))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"lastTriedBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"preAcceptOKs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"preAcceptOKs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (App (Val (GoInstruction (GoOp GoDiv go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.Replica.ty go!"N"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.imdea_software.swiftpaxos_epaxos.replica.Replica.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"Replica"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))))) (Val #(W64 2)))))))
   (Let "$r0" (Val ACCEPTED)
@@ -924,7 +927,8 @@ noncomputable def Replica.handleTryPreAcceptReply.impl [GooseExts] [GoGlobalCont
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"preAcceptOKs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"preAcceptOKs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (Val #(W64 1))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"nacks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -934,9 +938,9 @@ noncomputable def Replica.handleTryPreAcceptReply.impl [GooseExts] [GoGlobalCont
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.bool)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"possibleQuorum"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef TryPreAcceptReply.ty go!"AcceptorId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TryPreAcceptReply.ty)))) (Var "tpar"))))))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"nacks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"nacks"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (Val #(W64 1))))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"tpaReps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"tpaReps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$l0")) (Val #(W64 1)))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef TryPreAcceptReply.ty go!"Ballot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType TryPreAcceptReply.ty)))) (Var "tpar")))) (App (Val (GoInstruction (GoLoad go.int32))) (App (Val (GoInstruction (StructFieldRef LeaderBookkeeping.ty go!"lastTriedBallot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaderBookkeeping.ty)))) (Var "lb"))))))))
   (App (Val doReturn)
   (Val #()))

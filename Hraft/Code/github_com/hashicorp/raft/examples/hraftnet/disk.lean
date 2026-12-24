@@ -1903,6 +1903,7 @@ noncomputable def Snaps.Create.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "index" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "index"))
   (Let "version" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.SnapshotVersion.ty))) (Var "version"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef Snaps.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snaps.ty)))) (Var "s")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "term")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.Itoa []))) (Val #())) (Var "$a0"))) (Val #(go!"-")))) (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "index")))
@@ -1934,7 +1935,7 @@ noncomputable def Snaps.Create.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "id") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Snaps.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snaps.ty)))) (Var "s"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Snaps.ty go!"nextID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snaps.ty)))) (Var "s")))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$l0")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Snaps.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snaps.ty)))) (Var "s"))))) (Val #()))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.SnapshotSink.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))))
