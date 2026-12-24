@@ -257,6 +257,20 @@ theorem stmTxn_getsOk {writes : GMap GoString WriteM} {ops : List TxnOp} (h : Wr
     subst hk
     exact ⟨(keyOp_t k).2.2.2.1, keyOp_getExact k⟩
 
+/-- The commit's puts attach the write set's leases. -/
+theorem stmTxn_leases {P : w64 → Prop} {st : STMSt} (hst : STMStOk P st) {ops : List TxnOp}
+    (h : WriteOpsOk st.writes ops) (ks : List GoString) :
+    ∀ op ∈ ops ++ (ks.map keyOp).map TxnOp.get, op.LeaseIn P := by
+  intro op ho
+  rcases List.mem_append.1 ho with ho | ho
+  · obtain ⟨k, w, hk, rfl⟩ := writeOpsOk_mem h ho
+    cases w with
+    | put v l => exact hst.2 k v l hk
+    | del => trivial
+  · rw [List.map_map, List.mem_map] at ho
+    obtain ⟨k, -, rfl⟩ := ho
+    trivial
+
 /-! ## Separation logic -/
 
 section iprop

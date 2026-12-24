@@ -92,7 +92,7 @@ theorem stmSerializable.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := 
       isplitl [Hpre]
       · iexists pre; iframe Hpre; ipureintro; exact HpreOk
       · ipureintro
-        exact STMSizeOk_reads Hsz Hc ⟨fun _ _ h => h, fun k' h => Or.inl h⟩
+        exact STMStOk_reads Hsz Hc ⟨fun _ _ h => h, fun k' h => Or.inl h⟩
     ipureintro
     refine ⟨rfl, ⟨fun _ _ h => h, fun k' h => Or.inl h⟩, rfl, fun h => by simp [h] at Hk, fun _ => ?_⟩
     exact ⟨k, Hk, Or.inl ⟨w, Hwk, Hv⟩⟩
@@ -231,7 +231,7 @@ theorem stmSerializable.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := 
           isplitl [Hpf Hpm]
           · iexists pm, preMap'; iframe Hpf Hpm Hpat
           · ipureintro; exact Hfin2
-        · ipureintro; exact STMSizeOk_reads Hsz Hc Hfin1
+        · ipureintro; exact STMStOk_reads Hsz Hc Hfin1
       ipureintro
       obtain ⟨Hk, Hre', Hkv⟩ := Hke
       exact ⟨rfl, Hfin1, rfl, fun h => absurd h (List.ne_nil_of_length_pos Hksne),
@@ -289,7 +289,7 @@ theorem stmSerializable.Get.wp_proof (hWG : writeSet.get.spec (GF := GF) (hG := 
           isplitl [Hpf Hpm]
           · iexists pm, preMap'; iframe Hpf Hpm Hpat
           · ipureintro; exact Hfin2
-        · ipureintro; exact STMSizeOk_reads Hsz Hc Hfin1
+        · ipureintro; exact STMStOk_reads Hsz Hc Hfin1
       ipureintro
       obtain ⟨Hk, Hre', Hkv⟩ := Hke
       exact ⟨rfl, Hfin1, rfl, fun h => absurd h (List.ne_nil_of_length_pos Hksne),
