@@ -22,9 +22,10 @@ The theorem proves `addPeerToProber.directSpec`. Compared with the
 ordinary spec, its caller also supplies `codecDirect`, a persistent fact
 obtained when a process leaves the codec registry empty. The registration
 proof passes it to AddHTTP, which can give the same fact to every forked
-worker. No HTTP method has to know about JSON registration. The current
-transport caller still needs this extra fact. There are also three
-explicit method contracts.
+worker. No HTTP method has to know about JSON registration.
+`rafthttp.Transport.AddPeer.direct` checks this composition at the ordinary
+AddPeer interface with the usual callee specs and three explicit method
+contracts. Its printed axiom set matches that of the registration proof.
 
 * `literalImpl` must allow the literal probe path and return the original
   Background context. Existing NewRequest admits only two other literal
@@ -107,13 +108,28 @@ lock its half back. A process that registers a codec needs the writable
 half for `SetCodec` and must keep its existing initialization proof.
 
 The ownership argument is independent of the scanner change in #102.
-The proof below carries the fact through distributed server initialization.
-The worker proof uses it from peer registration onward. The remaining
-gap is the path between these two points. One option is to carry the fact
-from member startup into Transport.Start and store it with the two
-probers in `trProbers`. Transport.AddPeer already opens that predicate
-before the two registration calls. After a crash the replacement process
+`Transport.Start` takes this process's observation and saves it with the
+two probers in `trProbers`. Each `Transport.AddPeer` opens that predicate
+before registering pipeline and stream probes. This works for later peer
+additions too. Remove and Stop can forget the observation. The extra fact
+is never part of the durable image. After a crash the replacement process
 must obtain its own fact from its new initializer.
+
+To check the individual server construction proofs with the observation
+as an explicit input, run these targets together.
+
+```
+p=Proof.go_etcd_io.etcd.server.v3.etcdserver
+d=Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash
+lake build +$p.NewServer +$p.NewServerR +$p.NewServerLent \
+  +$d.skel.NewServerFreshCore +$d.restart.NewServerRestartCore \
+  +$d.restart.NewServerRestartCoreSel +$d.m1.NewServerRestartCoreSelRt \
+  +$p.api.rafthttp.TransportRemove +$p.api.rafthttp.TransportStop
+```
+
+These are conditional proofs. The generated production server link still
+expects the original registration proof. The guarded, linked constructors
+and their callers need the same startup input when that link is replaced.
 
 ## Why close alone on a failed probe
 
@@ -148,22 +164,27 @@ Run with the package tables generated for this branch.
 
 ```
 python3 etc/gen-init.py --check
-srv=Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
-lake build +$srv.InitLinked +$srv.PkgTable
-python3 notes/axiom-review/probe-worker/server_boot.py > .lake/JsonBootServer.lean
-lake env lean .lake/JsonBootServer.lean
+for root in etcd.dist.server etcd.all k8s.all; do
+  srv=Proof.github_com.mit_pdos.etcd_grove.examples.$root
+  lake build +Proof.runtime.InitEmpty +$srv.InitLinked +$srv.PkgTable || exit 1
+  python3 notes/axiom-review/probe-worker/server_boot.py "$root" > .lake/JsonBootServer.lean || exit 1
+  lake env lean .lake/JsonBootServer.lean || exit 1
+done
 ```
 
-The script generates a scratch Lean proof from the four existing initializer
-proofs and the server's package table. It leaves the source files alone.
-The last two axiom lists compare `wp_server_direct` with `wp_initialize'`.
+The script defaults to the distributed server. For each root it generates
+a scratch Lean proof using the existing initializer proofs and that root's
+package table. It leaves the source files alone.
+The last three axiom lists compare `wp_server_direct`, `wp_server_fresh`
+and `wp_initialize'`.
 
-The key step is to strengthen the package table only for this server.
-For the five packages on the path from the server to JSON, the entry
+The key step is to strengthen the package table only for this program.
+For each package on the first import path from the root to JSON, the entry
 records `codecDirect` alongside the usual package fact. On first use the
 initializer establishes both. A repeated call gets both from the table.
-A fresh server can start with this table via `ownInitializing_of_empty`.
-The program still supplies its usual metric registration rights.
+`wp_server_fresh` uses `ownInitializing_of_empty` to start from the empty Go
+package state and the usual metric registration rights. It returns the
+ordinary initialized package fact and the persistent registry observation.
 
 For each import preceding the call on the path, Lean checks the package
 table equations for that import and its dependencies. After the call, the
@@ -172,8 +193,12 @@ the extra table facts, run the remaining imports with their ordinary
 proofs, and restore the stronger table with the same evidence. Both
 conversions preserve the list of pending registration rights.
 
-This is a proof experiment for the distributed server. For integration,
-generate the variants in `etc/gen-init.py`, reuse the existing package
-table proof for unaffected imports, and pass the new result through
-member startup to the worker. The single-process paths above have only
-been checked for import order.
+For integration, generate the variants in `etc/gen-init.py`, reuse the
+existing package table proof for unaffected imports and pass the result
+through member startup to the server constructors. In the distributed
+crash proof, `ThmA.lean` currently discards the initializer's table.
+Use `wp_server_fresh` there and include the observation in `Rg`, the
+resources passed to the current run of MainLogger. Give it to
+`hLaws.newServer` with the package fact. This keeps it out of the
+generation slot and the crash handler. Those calls still need to be
+connected in the production proof.

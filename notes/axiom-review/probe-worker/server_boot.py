@@ -1,16 +1,27 @@
-"""Print an independent Lean check of the distributed server's JSON registry.
+"""Print an independent Lean check of the empty JSON registry at server startup.
 
 Run from the root. Reuse gen-init's actual startup proofs and the server's
 package table. Only the scratch proof uses the stronger table. Never edit
 InitLinked.lean or PkgTable.lean here. Lean checks all the extracted terms.
 """
+import argparse
 import re
 from pathlib import Path
 
 examples = "github_com.mit_pdos.etcd_grove.examples."
 api = "go_etcd_io.etcd.server.v3.etcdserver.api."
-server = examples + "etcd.dist.server"
-path = ["encoding.json", api + "membership", api + "v3rpc", examples + "lib.etcdstart", server]
+roots = {
+    "etcd.dist.server": [],
+    "etcd.all": ["etcd.restartN"],
+    "k8s.all": ["lib.cluster3"],
+}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("root", nargs="?", choices=roots, default="etcd.dist.server")
+root = parser.parse_args().root
+server = examples + root
+path = ["encoding.json", api + "membership", api + "v3rpc", examples + "lib.etcdstart"]
+path.extend(examples + pkg for pkg in roots[root])
+path.append(server)
 
 
 def source(package, stem):
@@ -112,12 +123,27 @@ def instantiate(b):
     facts = " ".join(proofs[dep][0] for dep in early)
     print("  exact EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_direct hfips hbinlog _")
     print("    " + facts + " getIsPkgInit_wf)")
+    # Match the resources available at each run in ThmA. No registry
+    # assumption or package table has to survive a crash.
+    print(header.replace("wp_direct", "wp_server_fresh").rstrip() + " :")
+    print("    {{ ownGoState (∅ : GMap GoString Bool) ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}")
+    print("      (App (Val initialize') (Val #()))")
+    print("    {{ RET #(); isPkgInit (PROP := IProp GF) pkg_id." + server + " ∗ " + direct + " }} := by")
+    print("  iintro %Φ ⟨Hgs, Hregs⟩ HΦ")
+    print("  ihave Hown := EtcdGrove.ownInitializing_of_empty " + table + " $$ Hgs")
+    print("  iapply wp_server_direct hfips hbinlog $$ [Hown Hregs]")
+    print("  · iframe Hown Hregs")
+    print("  iintro !> ⟨-, Hpkg, Hcodec⟩")
+    print("  iapply HΦ")
+    print("  iframe Hpkg Hcodec")
     print("#print axioms wp_server_direct")
+    print("#print axioms wp_server_fresh")
     print("#print axioms wp_initialize'")
 
 
 base = Path(__file__).with_name("RegistryBoot.lean").read_text()
 inits = {p: source(p, "InitLinked") for p in path[1:]}
+print("import Proof.runtime.InitEmpty")
 print(f"import Proof.{server}.InitLinked")
 print(f"import Proof.{server}.PkgTable")
 for line in dict.fromkeys(re.findall(r"^public (import .*)$", "\n".join(inits.values()), re.M)):
