@@ -160,7 +160,7 @@ theorem txnLeasing.wp_Commit_uncached [ExtSemantics clockExt] [ClockSemOk] [HasE
     (ht : needsServer b.thenOs) (he : b.cmps = [] ∨ needsServer b.elseOs)
     {tops eops : List TxnOp} (htops : b.thenOps = some tops) (heops : b.elseOps = some eops) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗
-      ownTxnLeasing txn lkv γ pfx ctx cs b ∗ threadTok ∗ context.isCancelCtxCtx ctx cs ∗
+      ownTxnLeasing txn lkv γ pfx ctx cs b ∗ threadTok ∗
       etcdReached lo ∗ commitRight lkv γ pfx K F b I Q ∗
       ⌜(b.thenOs.length : Int) + b.elseOs.length < 2 ^ 63 ∧ b.sizeOk pfx ∧ b.putsOk⌝ ∗
       leasingToks γ K F ∗ ⌜ToksCover γ K (b.thenOs ++ b.elseOs)⌝ }}

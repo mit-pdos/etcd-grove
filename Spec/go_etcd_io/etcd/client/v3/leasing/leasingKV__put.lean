@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 `waitSession`, commits it by `tryModifyOp` or `revoke` (both, if the key is not cached: a finding)
 until one succeeds or the context is done; on success updates the key's cache entry under the
 lock (`Update`). Returns an error, or the put (`putCommitted`: its revision, the state before it,
-and the cache's step). The context must be cancelable. The caller has the
+and the cache's step). The caller has the
 key's token, if the key has one: after an error its entry is as it was or gone (`ToksKept`). The caller has the
 right to the transactions the put sends (`keyWrites`), at the guards its token tells (`tokGuard`: `1` if
 the token has no entry). -/
@@ -36,7 +36,7 @@ abbrev leasingKV.put.spec : Prop :=
     (cs : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
     (top : TxnOp) (lo : w64) (K : GoString → Bool)
     (F : GoString → Option LeaseVal),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ lkvReader lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ lkvReader lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       opFullAt opv o ∗ etcdReached lo ∗ ⌜o.t = W64 2 ∧ txnOpOf o = some top ∧ OpShape opKeyMax opKeyMax opValMax o⌝) ∗
       lkvSends lkv (keyWrites pfx o.key top (tokGuard γ K F)) ∗
       leasingToks γ K F ∗ ⌜o.key ∈ γ.keys → K o.key = true⌝ }}

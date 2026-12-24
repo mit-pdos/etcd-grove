@@ -454,7 +454,7 @@ get over the whole keyspace, transactions with the right `R` to each, which anyo
 leasing sends of its own (`leasingOwn`; a KV that takes shapes `P` meets this at `shapeRight P`,
 `isEtcdTxnKVOn_right`), what the monitors use (`isLeasingClient`: the
 watcher, the leases, a session client whose options give a cancelable context), and its context
-(the `ctx` field `cl.Ctx()` returns) a cancelable one (`newClient` makes it with `WithCancel`).
+(the `ctx` field `cl.Ctx()` returns), any context.
 The client's context has no outgoing metadata (`metadata.outgoingCtxOkC`). -/
 def isLeasingEtcdClient (cl : Loc) (osl : GoSlice) (pfx : GoString) (R : TxnRight GF) :
     IProp GF :=
@@ -463,7 +463,7 @@ def isLeasingEtcdClient (cl : Loc) (osl : GoSlice) (pfx : GoString) (R : TxnRigh
     □ (∀ t, ⌜leasing.leasingOwn pfx t⌝ -∗ R t (fun _ _ => iprop(True))) ∗
     isLeasingClient cl kv osl ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" cl ↦□ GoInterface.ok cctx ∗
-    context.isContext cctx ccs ∗ context.isCancelCtxCtx cctx ccs ∗ metadata.outgoingCtxOkC cctx)
+    context.isContext cctx ccs ∗ metadata.outgoingCtxOkC cctx)
 
 instance isLeasingEtcdClient_persistent (cl : Loc) (osl : GoSlice) (pfx : GoString)
     (R : TxnRight GF) : Persistent (isLeasingEtcdClient (GF := GF) cl osl pfx R) := by

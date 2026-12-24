@@ -52,7 +52,7 @@ theorem mkSTM.wp_proof
     (hSCommit : stmSerializable.commit.spec (GF := GF) (hG := hG))
     (hWS : EtcdGrove.WithSerializable.spec (GF := GF) (hG := hG)) :
     mkSTM.spec (GF := GF) (hG := hG) := by
-  intro c pfx op ov ctx cs
+  intro V c pfx op ov ctx cs
   wp_start as ⟨#Hcl, #Hop, #Hctx, #HctxC, %Hov⟩
   ihave #Hop2 := Hop
   iStructNamed Hop2
@@ -98,10 +98,10 @@ theorem mkSTM.wp_proof
     isplitr
     · ipureintro; simp only [stmIface, hser, ↓reduceIte]
     isplitr
-    · iapply stmMethods_ser hPut hDel hReset hSGet hSRev hSCommit isoSS pfx _ hser
+    · iapply stmMethods_ser hPut hDel hReset hSGet hSRev hSCommit V isoSS pfx _ hser
       iexact Hpkg
     rw [Hov.1]
-    iapply stmStale_ser_init isoSS hser pfx «$r0_ptr» c ctx cs null null pm
+    iapply stmStale_ser_init V isoSS hser pfx «$r0_ptr» c ctx cs null null pm
     iframe
     iframe #
   wp_if_destruct
@@ -140,10 +140,10 @@ theorem mkSTM.wp_proof
     isplitr
     · ipureintro; simp only [stmIface, hser, ↓reduceIte]
     isplitr
-    · iapply stmMethods_ser hPut hDel hReset hSGet hSRev hSCommit isoS pfx _ hser
+    · iapply stmMethods_ser hPut hDel hReset hSGet hSRev hSCommit V isoS pfx _ hser
       iexact Hpkg
     rw [Hov.1]
-    iapply stmStale_ser_init isoS hser pfx «$r0_ptr» c ctx cs null null pm
+    iapply stmStale_ser_init V isoS hser pfx «$r0_ptr» c ctx cs null null pm
     iframe
     iframe #
   wp_if_destruct
@@ -199,10 +199,10 @@ theorem mkSTM.wp_proof
     isplitr
     · ipureintro; simp only [stmIface, hser, Bool.false_eq_true, ↓reduceIte]
     isplitr
-    · iapply stmMethods_stm hGet hPut hRev hDel hCommit hReset isoRR pfx _ hser
+    · iapply stmMethods_stm hGet hPut hRev hDel hCommit hReset V isoRR pfx _ hser
       iexact Hpkg
     rw [Hov.1]
-    iapply stmStale_stm_init isoRR hser pfx «$r0_ptr» c ctx cs null null _
+    iapply stmStale_stm_init V isoRR hser pfx «$r0_ptr» c ctx cs null null _
     iframe
     iframe #
   wp_if_destruct
@@ -256,10 +256,10 @@ theorem mkSTM.wp_proof
     isplitr
     · ipureintro; simp only [stmIface, hser, Bool.false_eq_true, ↓reduceIte]
     isplitr
-    · iapply stmMethods_stm hGet hPut hRev hDel hCommit hReset isoRC pfx _ hser
+    · iapply stmMethods_stm hGet hPut hRev hDel hCommit hReset V isoRC pfx _ hser
       iexact Hpkg
     rw [Hov.1]
-    iapply stmStale_stm_init isoRC hser pfx «$r0_ptr» c ctx cs null null _
+    iapply stmStale_stm_init V isoRC hser pfx «$r0_ptr» c ctx cs null null _
     iframe
     iframe #
   exfalso

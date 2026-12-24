@@ -32,7 +32,7 @@ theorem leasingKV.Put.wp_proof
     (hput : leasingKV.put.spec (GF := GF) (hG := hG)) :
     leasingKV.Put.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs key val sl gs top lo K F
-  wp_start as ⟨#Hlkv, Htok, #Hctx, #HctxC, #Hcc, #Hopts, #Hlo, #Hsend, HT, %HK, %Hpre⟩
+  wp_start as ⟨#Hlkv, Htok, #Hctx, #HctxC, #Hopts, #Hlo, #Hsend, HT, %HK, %Hpre⟩
   iapply fupd_wp
   imod lkv_borrow lkv γ pfx $$ [Hlkv Htok] with ⟨Hrd, Hloan, Hlt, Hrest⟩
   · iframe #; iframe
@@ -46,7 +46,7 @@ theorem leasingKV.Put.wp_proof
   · ipureintro; exact Hpan
   (try wp_auto)
   wp_apply (hput lkv γ pfx ctx cs opv (opPutModel key val gs) top lo K F)
-    $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hsend $HT] as %pr %err ⟨Hlt, Hrd, Hres⟩
+    $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hsend $HT] as %pr %err ⟨Hlt, Hrd, Hres⟩
   · ipureintro; exact ⟨⟨Ht, Htop⟩, HK⟩
   imod lkv_giveBack lkv γ pfx $$ [Hlkv Hloan Hrd Hlt Hrest] with Htok
   · iframe #; iframe

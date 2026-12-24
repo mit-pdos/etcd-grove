@@ -311,7 +311,7 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
       (fun hw => by rw [← Hsucc]; exact Hlease hw)
     -- the update at `σ`: the caller's `Q σ` and `ordQ`'s extras
     ihave HQ' : iprop((if txn.txnReadonly (txnWireOf (t.pfx pfx)) then
-          (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
+          (if txn.txnServedLocally (txnWireOf (t.pfx pfx)) then iprop(client.kvPast γ σ) else iprop(□ Q σ))
          else Q σ) ∗ □ R (txnRevOf (txnWireOf (t.pfx pfx)) σ) ∗
         (⌜prev ≤ txnRevOf (txnWireOf (t.pfx pfx)) σ⌝ ∨ □ V)) $$ [HQ]
     · unfold commitArm at harm
@@ -326,6 +326,7 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
         simp only [hro, ↓reduceIte]
         by_cases hs : txn.txnServedLocally (txnWireOf (t.pfx pfx)) = true
         · simp only [hs, ↓reduceIte]
+          iframe HQ
           iframe #
         · simp only [hs, Bool.false_eq_true, ↓reduceIte]
           iframe #

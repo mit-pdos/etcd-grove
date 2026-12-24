@@ -30,8 +30,8 @@ theorem NewSTMReadCommitted.wp_proof (hNew : NewSTM.spec (GF := GF) (hG := hG))
     (hWAC : WithAbortContext.spec (GF := GF) (hG := hG))
     (hWI : WithIsolation.spec (GF := GF) (hG := hG)) :
     NewSTMReadCommitted.spec (GF := GF) (hG := hG) := by
-  intro ctx cs c pfx apply Q lo
-  wp_start as ⟨#Hctx, #HctxC, #Hcl, #Happ, #Hlo⟩
+  intro V ctx cs c pfx apply Q lo Pre Post
+  wp_start as ⟨#Hctx, #HctxC, #Hcl, #Happ, #Hlo, HPre, #Hupd⟩
   wp_auto
   wp_apply hWAC ctx cs $$ [$Hpkg $Hctx $HctxC] as %f0 #Hf0
   (try wp_auto)
@@ -56,8 +56,11 @@ theorem NewSTMReadCommitted.wp_proof (hNew : NewSTM.spec (GF := GF) (hG := hG))
     · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at Hf Hg
       subst Hf Hg; iexact Hf1
     · simp at Hf
-  wp_apply hNew c pfx 0 apply Q _ [id, withIsoM isoRC] lo $$ [$Hpkg $Hcl $Happ $Hopts $Hlo]
-    as %resp %err #Hres
+  ihave #Hupd' : stmUpdate V pfx (stmOptsFold [id, withIsoM isoRC] STMOpts.init).iso lo Q Pre Post $$ []
+  · rw [show (stmOptsFold [id, withIsoM isoRC] STMOpts.init).iso = isoRC from rfl]
+    iexact Hupd
+  wp_apply hNew V c pfx 0 apply Q _ [id, withIsoM isoRC] lo Pre Post $$ [$Hpkg $Hcl $Happ $Hopts $Hlo $HPre $Hupd']
+    as %resp %err Hres
   · ipureintro
     refine ⟨by simp [stmOptsFold, STMOpts.init, withIsoM, isoValid], ?_⟩
     simp [stmOptsFold, STMOpts.init, withIsoM]

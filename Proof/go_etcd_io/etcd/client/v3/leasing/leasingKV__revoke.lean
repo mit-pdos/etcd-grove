@@ -41,7 +41,7 @@ theorem leasingKV.revoke.wp_proof
     (hWR : leasingKV.waitRescind.spec (GF := GF) (hG := hG)) :
     leasingKV.revoke.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs key opv o top lo K F
-  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Htop⟩, #Hsend, Ht⟩
+  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hop, #Hlo, %Htop⟩, #Hsend, Ht⟩
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv0, %lctx, %lcs, %cancel, %osl, %Hpfx, #Hcl, -, #Hpfxf, #Hctxf,
@@ -208,7 +208,7 @@ theorem leasingKV.revoke.wp_proof
     unfold hdrFull
     icases Hhf with ⟨%Hhn, -, -, #Hrev, -, -⟩
     (try wp_auto)
-    wp_apply (hWR lkv γ pfx ctx cs key hm.revision) $$ [$Hlkv $Hctx $HctxC $Hcc] as %err2 -
+    wp_apply (hWR lkv γ pfx ctx cs key hm.revision) $$ [$Hlkv $Hctx $HctxC] as %err2 -
     · ipureintro; refine ⟨?_, ?_, Htop.2.1⟩ <;> omega
     (try wp_auto)
     iapply HΦ

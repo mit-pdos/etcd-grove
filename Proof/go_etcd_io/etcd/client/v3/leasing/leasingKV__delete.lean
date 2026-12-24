@@ -47,7 +47,7 @@ theorem leasingKV.delete.wp_proof
     (hLD : leaseCache.Delete.spec (GF := GF) (hG := hG)) :
     leasingKV.delete.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs opv o lo K F
-  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hpre⟩, #Hsend, Ht, %HK⟩
+  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hop, #Hlo, %Hpre⟩, #Hsend, Ht, %HK⟩
   obtain ⟨Hot, Hsh⟩ := Hpre
   have Htop : txnOpOf o = some (.delete o) := by simp [txnOpOf, Hot]
   ihave #Hlkv' := Hlkv
@@ -95,7 +95,7 @@ theorem leasingKV.delete.wp_proof
       (T := deleteWrites pfx o (tokGuard γ K F))
       (T' := fun t => ∃ m, t = drpcTxn pfx o.key o.base.rangeEnd m)
       (fun t h => Or.inr ⟨Hene, h⟩) $$ Hsend
-    wp_apply (hDR lkv γ pfx ctx cs opv o lo K F) $$ [$Hlt $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Hop $Hlo $Hs1 $Ht]
+    wp_apply (hDR lkv γ pfx ctx cs opv o lo K F) $$ [$Hlt $Hlkv $Hrd $Hsr $Hctx $HctxC $Hop $Hlo $Hs1 $Ht]
       as %dr0 %err0 ⟨Hlt, Hrd, %F', Ht, Hres⟩
     · ipureintro; exact ⟨⟨Hene, Hsh⟩, HK⟩
     (try wp_auto)
@@ -170,7 +170,7 @@ theorem leasingKV.delete.wp_proof
       cases err1 with
       | ok e =>
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -180,7 +180,7 @@ theorem leasingKV.delete.wp_proof
         ileft; ipureintro; rfl
       | nil =>
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -192,7 +192,7 @@ theorem leasingKV.delete.wp_proof
       icases Hw1 with (⟨%Hw1, -⟩ | ⟨-, Hw1⟩)
       · subst Hw1
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -203,7 +203,7 @@ theorem leasingKV.delete.wp_proof
       · (try wp_auto)
         wp_if_destruct
         · (try wp_auto)
-          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o (.delete o) lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
             as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
           · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
           (try wp_auto)

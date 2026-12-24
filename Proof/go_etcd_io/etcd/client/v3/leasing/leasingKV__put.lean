@@ -44,7 +44,7 @@ theorem leasingKV.put.wp_proof
     (hGRP : EtcdGrove.ResponseOp.GetResponsePut.spec (GF := GF) (hG := hG)) :
     leasingKV.put.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs opv o top lo K F
-  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hcc, #Hop, #Hlo, %Hpre⟩, #Hsend, Ht, %HK⟩
+  wp_start as ⟨Hlt, ⟨#Hlkv, Hrd, #Hctx, #HctxC, #Hop, #Hlo, %Hpre⟩, #Hsend, Ht, %HK⟩
   obtain ⟨Hot, Htop, Hsh⟩ := Hpre
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
@@ -123,7 +123,7 @@ theorem leasingKV.put.wp_proof
         wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -136,7 +136,7 @@ theorem leasingKV.put.wp_proof
         wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -151,7 +151,7 @@ theorem leasingKV.put.wp_proof
         wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
         wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
         (try wp_auto)
-        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+        wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
           as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
         · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
         (try wp_auto)
@@ -165,7 +165,7 @@ theorem leasingKV.put.wp_proof
           wp_apply hKey $$ [$Hcv $Hop] as %ksl #Hk
           wp_apply wp_bytes_to_string ksl o.key DFrac.discard $$ [$Hk] as -
           (try wp_auto)
-          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hcc $Hop $Hlo $Hs2 $Ht]
+          wp_apply (hRevoke lkv γ pfx ctx cs o.key opv o top lo K (tokSet F o.key v)) $$ [$Hlt $Hlkv $Hrd $Hctx $HctxC $Hop $Hlo $Hs2 $Ht]
             as %resp2 %err2 ⟨Hlt, Hrd, Ht, Hr2⟩
           · ipureintro; exact ⟨Htop, Hsh.1, Hsh⟩
           (try wp_auto)

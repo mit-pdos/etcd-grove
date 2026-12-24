@@ -28,14 +28,14 @@ succeeds commits "if the guards hold (no other client's lease on a written key o
 user's transaction nested, else get the written keys' lease keys", revoking the leases found;
 on success applies the user's operations to the cache (`commitToCache`) and returns the nested
 transaction's response with the outer header: what the client's `Commit` returns for the user's
-transaction, and the step of the caller's tokens (`serverOutcome`). The context must be cancelable. The caller
+transaction, and the step of the caller's tokens (`serverOutcome`). The caller
 gives the right to commit the transaction (`commitRight`): nothing if anyone may send it
 (`commitRight_sends`), a resource if the KV asks for one, which comes back as `Q r s`. -/
 abbrev txnLeasing.serverTxn.spec : Prop :=
   ∀ (txn lkv : Loc) (γ : LeasingNames) (pfx : GoString) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) (b : LTxnBuild) (lo : w64) (K : GoString → Bool)
     (F : GoString → Option LeaseVal) (I : IProp GF) (Q : w64 → List EtcdKv → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (ownTxnLeasing txn lkv γ pfx ctx cs b ∗ lkvReader lkv γ pfx ∗ context.isCancelCtxCtx ctx cs ∗ etcdReached lo ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (ownTxnLeasing txn lkv γ pfx ctx cs b ∗ lkvReader lkv γ pfx ∗ etcdReached lo ∗
       commitRight lkv γ pfx K F b I Q ∗ ⌜b.sizeOk pfx ∧ b.putsOk⌝) ∗
       leasingToks γ K F ∗ ⌜ToksCover γ K (b.thenOs ++ b.elseOs)⌝ }}
     (App (Val (txn @!! go.GoType.PointerType txnLeasing.ty @!! go!"serverTxn")) (Val #()))

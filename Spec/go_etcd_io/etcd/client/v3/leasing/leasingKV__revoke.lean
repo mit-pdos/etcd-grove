@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 created at or before this client's entry revision `rev` (or absent), else puts `"REVOKE"` into
 the lease key (keeping its lease) and waits for the holder to give it up (`waitRescind`, no
 promise). Returns an error, or (`nil` error) the committed `op` (`opCommitted`), or a response
-that did not succeed (`notCommitted`). The context must be cancelable. A caller with `key`'s
+that did not succeed (`notCommitted`). A caller with `key`'s
 token learns that the guard held for its entry (`ToksGuard`); others say nothing (`K` false). The
 caller has the right to the transaction it sends (`revokeTxn`), at the guards its token tells. -/
 abbrev leasingKV.revoke.spec : Prop :=
@@ -36,7 +36,7 @@ abbrev leasingKV.revoke.spec : Prop :=
     (cs : context.ContextDesc (IProp GF)) (key : GoString) (opv : go_etcd_io.etcd.client.v3.Op)
     (o : OpFull) (top : TxnOp) (lo : w64) (K : GoString → Bool)
     (F : GoString → Option LeaseVal),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ lkvReader lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.leasing ∗ levelTok 0 ∗ (isLeasingKV lkv γ pfx ∗ lkvReader lkv γ pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       opFullAt opv o ∗ etcdReached lo ∗
       ⌜txnOpOf o = some top ∧ key.length ≤ opKeyMax ∧ OpShape opKeyMax opKeyMax opValMax o⌝) ∗
       lkvSends lkv (fun t => ∃ g, tokGuard γ K F key g ∧ t = revokeTxn pfx key top g) ∗

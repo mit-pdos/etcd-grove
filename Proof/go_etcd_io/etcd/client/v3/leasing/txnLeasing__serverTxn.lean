@@ -58,7 +58,7 @@ theorem txnLeasing.serverTxn.wp_proof
     (hrfb : txnLeasing.revokeFallback.spec (GF := GF) (hG := hG)) :
     txnLeasing.serverTxn.spec (GF := GF) (hG := hG) := by
   intro txn lkv γ pfx ctx cs b lo K F I Q
-  wp_start as ⟨Hlt, ⟨Htxn, Hrd, #Hcc, #Hlo, HR, %Hsz0⟩, HT, %Hcov⟩
+  wp_start as ⟨Hlt, ⟨Htxn, Hrd, #Hlo, HR, %Hsz0⟩, HT, %Hcov⟩
   obtain ⟨Hsz, Hputs⟩ := Hsz0
   unfold ownTxnLeasing
   icases Htxn with ⟨%t0, %B0, %csl, %tsl, %esl, %tops, %eops, -, -, -, Hl, #Hlkv, Hc, #Hctx, #HctxC,
@@ -126,7 +126,7 @@ theorem txnLeasing.serverTxn.wp_proof
       $$ [Hl Hc Hrd Hlt HT HI]
   · simp only [named]; iframe
   wp_for IH
-  wp_apply hguard $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Huopsat $HT] as %cmps %gerr
+  wp_apply hguard $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Huopsat $HT] as %cmps %gerr
     ⟨Hlt, HT, Hl, Hc, Hrd, Hg⟩
   · ipureintro; exact LTxnBuild.sizeOk_ops Hsz
   icases Hg with (%Hgerr | ⟨%Hgerr, %ms, #Hms, %Hmsg, %Hgd⟩)
@@ -359,7 +359,7 @@ theorem txnLeasing.serverTxn.wp_proof
             · rw [← Hhm]; iexact Hrev
             iexists hdr, tsl2, tps
             iframe #
-            ipureintro; exact ⟨Hhnn, Hlen⟩
+            ipureintro; exact ⟨Hhnn, Hlen.1, Hlen.2, Htrnn⟩
           ipureintro
           refine ⟨⟨fun _ => Hlo' hlin, Hr0, Hr1, Hwf⟩, Hhm, fun k hk hKk => ⟨?_, fun o ho hn => ?_⟩⟩
           · simpa using HF' k hk hKk
@@ -386,7 +386,7 @@ theorem txnLeasing.serverTxn.wp_proof
             exact runOps_gets_keys r s fos etcdKeyMax Hks x hx) $$ Hops
           with ⟨%kvss, %Hkl, %Hkk, Hro⟩
         wp_auto
-        wp_apply hrfb $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Hcc $Hps $Hro] as %ferr ⟨Hlt, Hl, Hc, Hrd⟩
+        wp_apply hrfb $$ [$Hlt $Hl $Hc $Hlkv $Hrd $Hsr $Hctx $HctxC $Hps $Hro] as %ferr ⟨Hlt, Hl, Hc, Hrd⟩
         · ipureintro; exact ⟨Hkl, Hkk⟩
         cases ferr with
         | ok e =>

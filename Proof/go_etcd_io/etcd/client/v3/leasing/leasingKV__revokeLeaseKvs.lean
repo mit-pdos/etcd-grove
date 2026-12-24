@@ -42,7 +42,7 @@ theorem leasingKV.revokeLeaseKvs.wp_proof
     (hRev : leasingKV.revoke.spec (GF := GF) (hG := hG)) :
     leasingKV.revokeLeaseKvs.spec (GF := GF) (hG := hG) := by
   intro lkv γ pfx ctx cs sl ps kvs
-  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hsr, #Hctx, #HctxC, #Hcc, #Hsl, #Hkvs, %Hkeys⟩
+  wp_start as ⟨Hlt, #Hlkv, Hrd, #Hsr, #Hctx, #HctxC, #Hsl, #Hkvs, %Hkeys⟩
   ihave #Hlkv' := Hlkv
   iunfold isLeasingKV at Hlkv'
   icases Hlkv' with ⟨%cl, %kv, %lctx, %lcs, %cancel, %osl, %Hpfx, -, -, #Hp, -⟩
@@ -112,7 +112,7 @@ theorem leasingKV.revokeLeaseKvs.wp_proof
     wp_apply hRev lkv γ pfx ctx cs (strings.trimPrefix v.key pfx) opv
         (opGetModel (strings.trimPrefix v.key pfx) []) (.get (opGetModel (strings.trimPrefix v.key pfx) []))
         (W64 0) (fun _ => false) (fun _ => none)
-        $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hcc $Hopv $H0 $Hsend $HT0] as %resp %err ⟨Hlt, Hrd, -, -⟩
+        $$ [$Hlt $Hpkg $Hlkv $Hrd $Hctx $HctxC $Hopv $H0 $Hsend $HT0] as %resp %err ⟨Hlt, Hrd, -, -⟩
     · ipureintro
       have Hk : v.key.length ≤ 2 ^ 27 := by
         have := Hkeys v (List.mem_of_getElem? Hvi); unfold etcdKeyMax at this; omega
