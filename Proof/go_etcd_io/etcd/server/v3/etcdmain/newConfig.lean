@@ -6,6 +6,7 @@ embed's (`Proof/flag/Bound.lean`); the loop over the ignored names fills in the 
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdmain.newConfig
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Bindings
 public import Spec.go_etcd_io.etcd.server.v3.embed.NewConfig
 public import Spec.go_etcd_io.etcd.server.v3.embed.Config__AddFlags
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.ValueLaws
@@ -57,17 +58,6 @@ private theorem mainBindings_get (p : Loc)
     List.getElem?_append_right (by simp only [List.length_cons, List.length_nil]; omega)]
   simp only [List.length_cons, List.length_nil]
   rw [show 4 + i - (0 + 1 + 1 + 1 + 1) = i by omega, List.getElem?_zipWith, hn, hm]
-
-theorem mainBindings_names (p : Loc)
-    (r : embed.CfgRefs) (l : embed.FlagLocs) (m : MainLocs) (hm : m.ignored.length = ignoredNames.length) :
-    (mainBindings p r l m).map Prod.fst = mainNames := by
-  unfold mainBindings mainNames
-  rw [List.map_append, embed.flagBindings_names, List.map_append, List.map_zipWith]
-  congr 2
-  apply List.ext_getElem
-  · simp [hm]
-  · intro i h1 h2
-    simp
 
 end
 
