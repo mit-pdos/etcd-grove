@@ -2541,6 +2541,9 @@ through `W`).
 
 ## Leasing: the protocol as a premise on the history
 
+**Superseded 2026-12-24** by "Leasing: the protocol is an invariant" (at the end): no deployment meets the premise `LeasingProtocol`, and
+it is removed. What is said below of the keyspace, `WithIgnoreLease` and the lease-expiry window still holds.
+
 **2026-10-10 · proposed** (units 1 and 2 of `client/v3/leasing`; the premise's form, the holder's
 writes and the cache's lock decided here, for review)
 
@@ -46101,7 +46104,7 @@ of grpc-go (it keeps no reference to a decoded reply) but changes what the axiom
   `leasing-rescind-after-reacquire` leave an entry whose record is gone.
 * **`leaseQuiet pfx k a b`** (no change of `k` in `(a, b]` while its lease record was there) is what the laws ask of the history, in place of
   `LeasingProtocol`. That premise gives etcd's state at every later revision, and one writer per revision, so no deployment provides
-  it (step D's finding). `leaseQuiet_of_protocol` gives the new one from the old. The old theorems stay.
+  it (step D's finding). The ledger gives `leaseQuiet` (`leaseHolder_quiet`).
 * **`Tracked`** excludes the puts whose record `Update` gets wrong (`issues/leasing-update-stale`), and is a premise of the law, not of `Commit`.
 * **Not strengthened**: `eval`. A transaction answered from the cache says what it read of some state of the cache, not of the caller's tokens.
 
@@ -46122,3 +46125,50 @@ served as `"\x00"`, one from revision `0` starts at a revision the caller does n
 non-empty key and `rev ≥ 1`, and promises what `waitRescind` and `monitorLease` use: each response carries the position
 before and after it, and its events are changes of etcd's state. The old contract implies it (`isCursorWatcher_of_range`),
 the client of `clientv3.New` meets it (`cursorWatcher_of_new`), and the recipes' `isQueueWatcher` follows from it.
+
+## The KV adapter with an application's resource (2026-12-24 · #102 item 14 D, branch `zp3-kmres/2026-12-24`)
+
+**Problem.** The adapter's invariant `client.kmInv γ` keeps a pure predicate `γ.W` of etcd's changes. "Only this client
+changes the key" is not pure: two clients can send the same transaction, and only ghost state tells them apart.
+
+**Decision.** `client.kmInvR γ R` (`KMRes.lean`): the same invariant holding also `R L`, a resource over the log `L`. A
+write takes an update from `R L` to `R` of the log after it (`kmR_write_au`), with the state and its laws (`KMStateOk`, `γ.W`)
+at hand. `R` does not know the KV's state beyond the log, so a revocation is told to it as any other change
+(`kvLeaseRight_of_kmR`). `kmInvR_alloc_half` allocates it from half of the log's ghost variable.
+
+**Reading does not depend on it.** `kmReads γ`, persistent, says that etcd's log can be looked at and its lower bounds taken;
+`kmInv` and `kmInvR` both give it. `Get`, the cursor watch and a `Commit` whose caller brings the update are proved over
+`kmReads` (`kv_get_reads`, `isCursorWatcher_of_reads`, `kv_txn_commit_reads`); the theorems over `kmInv` are corollaries with
+their old statements.
+
+**Rejected.** A separate invariant beside `kmInv` that holds `R`: a write would open both, and the second does not see that the
+log moved. `R` as a parameter of `kmInv` itself: every user of the adapter would change, for `R := True`.
+
+## Leasing: the protocol is an invariant (2026-12-24 · #102 item 14 D, branch `zp3-leasemodel/2026-12-24`)
+
+**Problem.** Leasing's results took `LeasingProtocol pfx h`. It gives etcd's state at every revision to come, and names one
+writer lease per revision for all keys. No deployed etcd provides either, so the results said nothing of a running system.
+
+**The ledger** (`InvLeaseLedger.lean`). `leaseR ℓ`, a resource over the log kept by the KV (`client.kmInvR`), and per tracked
+key `k` an exclusive `leaseHolder ℓ k n`: the right to change `k` while its lease record `pfx ++ k` is there, and the
+knowledge that no revision after `n` did (`quietLog`). `leaseR_step` is one theorem for every operation: it keeps the ledger,
+given the holders of the tracked keys it isn't free for. `opFree pfx k op` is syntactic: `op` leaves `k` alone, or writes it
+under a guard that holds only if there is no lease record (`g ≤ 1`). The guard with a larger `g` is legal for anyone who
+guesses it, so no condition on the transaction can replace the holder. A holder is of a *key*, not of a session: the
+client that owns it may lose its lease and take the key again.
+
+**The right to commit** (`InvLeaseRight.lean`). `ledgerRight ℓ P` is a `TxnRight`: the holders that `t` needs go in, and come
+back at the revision of the answer with `leaseQuiet` since their own last change (`leaseHeld`). What the cache's laws ask of
+the history (`leaseQuiet`, `InvLeaseExact.lean`) is thus a result, not a premise. A transaction that is free needs nothing
+(`ledgerRight_free`). `leaseHolder_quiet` gives the same for a state read later.
+
+**The results.** `leasing_leased_value_stable` and `leasing_revoked_protects` are restated over the ledger;
+`leasing_protocol_step` is new. `LeasingProtocol` and `leasing_cached_get_stable` are deleted (the latter is
+`leasing_entryExact_stable` with the ledger's `leaseQuiet`).
+
+**Rejected.** The holder as a pure fact in the adapter's `γ.W`: who sent a transaction is not in the log. Keeping the old
+theorems beside the new: their premise is met by nobody.
+
+**What is left.** The proof that the deployed client's `Commit` takes `ledgerRight`: `ledgerRight_write_au` is the write's
+update and `leaseHeld_of` (with `commit_rev_wrote`) what comes back; it needs `Commit` for nested transactions and a reply
+the caller owns ("Leasing: the KV premise by transaction shape, and a right to send").
