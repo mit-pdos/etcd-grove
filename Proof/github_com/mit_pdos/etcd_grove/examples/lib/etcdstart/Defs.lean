@@ -864,14 +864,13 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     netListenerAt lis addr ∗ netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu] ∗ srvUnaryNR s il im iu)
 
-/-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
-step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpM`'s, with the listener open at `addr`
-(`netListenerOpen`, what `net.Listen.specProto` gives) in place of `netListenerAt lis addr ∗ netAddrLeft
-addr` (an unreserved address's claim and leftover, which a set address does not have); and etcd's own unary
-interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii) lead's S9),
-which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). -/
-def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
-    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+/-- **What `v3rpc.Server` returns, with what the caller has of the listener it will be served on** (`LP`: any resource, of the names of the
+services registered; real start-up P11,
+2026-12-25): `grpcUpM`'s, and etcd's own unary interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii)
+lead's S9), which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). Nothing here depends on the listener.
+`embed`'s `serve` serves it on a listener of cmux's, `etcdstart.Serve` on its own (`grpcUpMAt`). -/
+abbrev grpcUpMOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
+    (LP : List GoString → IProp GF) (cid mid : w64) (R : v3rpc.WSrv GF)
     (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
       (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)),
@@ -894,11 +893,20 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-    netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
+    LP svcs ∗ grpcLeaseUp s C.A regs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu] ∗
     -- Keep the actual registered Maintenance receiver with any evidence
     -- the constructor retained. The other service witnesses are shared.
     ∃ (ql pc pm : Loc), ⌜v3rpc.serverRegsOk q pw ql pc pa pm regs sregs⌝ ∗ extra s C pm)
+
+/-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
+step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpMOn` with the listener open at `addr`
+(`netListenerOpen`, what `net.Listen.specProto` gives), in place of `grpcUpM`'s `netListenerAt lis addr ∗ netAddrLeft
+addr` (an unreserved address's claim and leftover, which a set address does not have). -/
+def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
+    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+    (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
+  grpcUpMOn on s E ρ γr wl gs (fun _ => netListenerOpen lis addr) cid mid R extra
 
 open Iris.ProofMode in
 /-- **`grpcUpM` at the deployment's auth setting is `grpcUp`** (a bridge; no-mode N3 m5a: both at

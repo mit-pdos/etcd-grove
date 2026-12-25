@@ -1160,15 +1160,16 @@ def registrationAt (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (∃ ims is : GoFunc, ⌜c.sics = [ims, is]⌝ ∗ srvStreamInterceptorOk ims iprop(True) ∗
       srvStreamInterceptorWOk is (levelTok 0)) ∗ extra s C pm)
 
-theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
+/-- **The server `v3rpc.Server` built serves etcd's auth-off table**, whatever it is to be served on (`LP`, passed on). -/
+theorem Serve_dist.servesOff_registeredOn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions]
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) (Hms : v3rpc.ServerMethodSets)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
-    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (s : Loc) (ρ : ReqNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
-    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF)
+    (gs : Loc) (LP : List GoString → IProp GF) (cid mid' : w64) (R : v3rpc.WSrv GF)
     (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
     (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
     (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
@@ -1181,9 +1182,9 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗
       (∃ γd, srvProcOk γn s mid γd) ∗
-      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R extra ={⊤}=∗
+      etcdstart.grpcUpMOn ρ.kv.au s E ρ ρ.rd wl gs LP cid mid' R extra ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
-      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ LP svcs ∗ ⌜grpcSrvNodup c⌝ ∗
       registrationAt extra s E ρ wl c ∗ grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs ∗
       -- (#102 item 9) `Range`, at any floor the member keeps
       □ ∀ fl : Nat → IProp GF, client.rangeFloorOk E fl -∗
@@ -1197,7 +1198,6 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
 
   iintro ⟨#Pv3, #Psrv, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
-  iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
     Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #HimNR, #Hims, #His, -, -, -, Hlis, #Hlu, -, %ql, %pc, %pm, %Hregs, Hextra⟩
   obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
@@ -1370,6 +1370,38 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
           (hRm.trans hmid) hk Hwreg hnd Htbr HL Hms Hrb62)
         iframe #
       · cases he
+
+/-- `servesOff_registeredOn` on `etcdstart.Serve`'s own listener. -/
+theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
+    [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [go_etcd_io.etcd.client.v3.Assumptions]
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) (Hms : v3rpc.ServerMethodSets)
+    [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
+    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
+    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF)
+    (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
+    (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
+    (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
+    (kaReady : KaReadyAt s E Γ L) :
+  (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      kvWlIs ρ.kv wl ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
+      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+      etcdstart.memberReadSlots s ρ.rd ∗
+      (∃ γd, srvProcOk γn s mid γd) ∗
+      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R extra ={⊤}=∗
+    ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      registrationAt extra s E ρ wl c ∗ grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs ∗
+      -- (#102 item 9) `Range`, at any floor the member keeps
+      □ ∀ fl : Nat → IProp GF, client.rangeFloorOk E fl -∗
+        grpcServesEnt c.ics c.sics c.regs c.sregs go!"/etcdserverpb.KV/Range" (rangeEntF Γ.kv fl)) :=
+  Serve_dist.servesOff_registeredOn h_kvNR Hms extra s ρ E cfg mid Γ wl γn gs (fun _ => netListenerOpen lis a) cid mid' R hauth hau hk HL
+    L leaseEntries kaReady
 
 theorem Serve_dist.servesOff_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
