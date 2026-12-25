@@ -52,9 +52,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- The feature gate's law, `newConfig`'s: once built, it is a gate the server reads. -/
+/-- The feature gate's law, `newConfig`'s: it is not nil, and once built it is a gate the server reads. -/
 def gateLaw (gate : Loc) : IProp GF :=
-  iprop(□ (∀ (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool),
+  iprop(⌜gate ≠ null⌝ ∗ □ (∀ (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool),
     ⌜(∀ f ∈ serverFeatures, (K !! f).isSome) ∧ featureLabelsOk K⌝ -∗ featuregate.isGate gate K E -∗
     isFeatureGate (fgOf gate) ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗
       featureIs (fgOf gate) f (featuregate.gateValue K E f)))

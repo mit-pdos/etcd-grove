@@ -187,9 +187,10 @@ for the deployment's member, `newServer.lawE` (`examples/etcd/dist/crash/robust/
 directory to the member's crash invariant. -/
 abbrev etcdmain.memberStart.law (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdmain.StartPick) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
     (Er : GoInterface → IProp GF) (G : Loc → IProp GF) : Prop :=
-  ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r : embed.ParsedRefs) (c : Config), etcdmain.startCfg s r c →
+  ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r0 : embed.CfgRefs) (ws : List GoString) (r : embed.ParsedRefs) (c : Config),
+    etcdmain.stateOk r0 s ws → etcdmain.keepsRefs r0 r → etcdmain.startCfg s r c →
     zapLoggerOk c.logger' ∗ embed.isCfgRefs c (etcdmain.startURLs s) ∗ isFeatureGate c.ServerFeatureGate' ∗
-      featuregate.isGate r.gate serverGateKnown s.gates ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ Fm ⊢
+      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ Fm ⊢
       |={⊤}=> embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
 
 end laws

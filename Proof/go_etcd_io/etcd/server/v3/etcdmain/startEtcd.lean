@@ -114,9 +114,11 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
       · ipureintro; exact hs1
       ipureintro; exact hs2
     ihave #Hgate' := Hgate
-    iunfold etcdmain.gateLaw at HgateLaw
-    icases HgateLaw $$ %serverGateKnown %s.gates %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate' with ⟨#Hfg, -⟩
-    imod hmem g σ0 r c1 Hcfg $$ [Hraft Hdir Hown HFm] with Hask
+    ihave #HgateLaw1 := HgateLaw
+    iunfold etcdmain.gateLaw at HgateLaw1
+    icases HgateLaw1 with ⟨-, #HgateLaw1⟩
+    icases HgateLaw1 $$ %serverGateKnown %s.gates %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate' with ⟨#Hfg, -⟩
+    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hraft Hdir Hown HFm] with Hask
     · iframe Hraft Hdir Hown HFm; iframe #
       rw [hok.gate]; iexact Hfg
     imodintro
