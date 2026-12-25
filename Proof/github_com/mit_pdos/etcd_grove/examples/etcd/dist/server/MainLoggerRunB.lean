@@ -274,7 +274,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (pub : Bool := decide (m ≠ .none)) (wt : Bool) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = au ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
-      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
+      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false ∧ cfg.EnableGRPCGateway' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗

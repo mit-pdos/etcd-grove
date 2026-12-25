@@ -89,7 +89,7 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
   · iframe Hz Hwb Hlg Hbemu Hgo Hrr Hpc
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hany, Hmto⟩
+    · ipureintro; exact ⟨⟨Htos.1, Htos.2.1⟩, Hwpi, Hany, Hmto⟩
     iExactEq Ha; rfl
   iapply HΦ; itrivial
 

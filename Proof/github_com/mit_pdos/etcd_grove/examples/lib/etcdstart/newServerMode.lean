@@ -322,7 +322,7 @@ theorem newServerMode.wp_proofAt
     iframe
     iframe #
   ipureintro
-  exact ⟨hagree, hγa, hau, rfl, ⟨rfl, rfl⟩, rfl, hγl, rfl⟩
+  exact ⟨hagree, hγa, hau, rfl, ⟨rfl, rfl, rfl⟩, rfl, hγl, rfl⟩
 
 /-- `newServerMode.wp_proof` with `bootstrap`'s contract borrowing a frame `R` (2026-11-27): over `NewServer.specAtA`,
 the lessor's slot and auth names allocated here (as `NewServer.wp_proofG`, `wp_proofGAt`), `R` passed to `NewServer`

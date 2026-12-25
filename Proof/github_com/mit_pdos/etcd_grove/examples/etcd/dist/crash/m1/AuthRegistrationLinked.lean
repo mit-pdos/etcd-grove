@@ -28,11 +28,12 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem Serve_dist.servesOnAt [HasExt reflectExt]
+/-- **The server `v3rpc.Server` built serves the auth-on table**, whatever it is to be served on (`LP`, passed on; real start-up P11, 2026-12-25). -/
+theorem Serve_dist.servesOn_registeredOn [HasExt reflectExt]
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
-    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) (s : Loc) (ρ : ReqNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (γn : NetNames GF)
-    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF) (γa : auth.AuthNames)
+    (gs : Loc) (LP : List GoString → IProp GF) (cid mid' : w64) (R : v3rpc.WSrv GF) (γa : auth.AuthNames)
     (hau : ρ.kv.au = true) (hM : E.authMode = .on γa)
     (hk : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
@@ -45,9 +46,9 @@ theorem Serve_dist.servesOnAt [HasExt reflectExt]
       stableHist (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗
       □ (srvTLSId s -∗ False) ∗ R1Upd γa Γ.cl ∗
       etcdstart.srvPeerCtl γn s mid ∗
-      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd none gs lis a cid mid' R ⊢ |={⊤}=>
+      etcdstart.grpcUpMOn ρ.kv.au s E ρ ρ.rd none gs LP cid mid' R extra ⊢ |={⊤}=>
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
-      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ LP svcs ∗ ⌜grpcSrvNodup c⌝ ∗ registrationAt extra s E ρ none c ∗
       grpcServes (etcdSvcOn (GF := GF) Γ mid) c.ics c.sics c.regs c.sregs := by
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have Hrb62 : receiptBound GF ≤ 2 ^ 62 :=
@@ -60,9 +61,8 @@ theorem Serve_dist.servesOnAt [HasExt reflectExt]
     #Htls, #Hupd, Hpc, Hup⟩
   ihave #Hmem : memberWV (srvTLSId s) (memberView Γ γa) mid $$ []
   · iunfold memberWV; simp only [memberView]; iframe Htls Hupd
-  iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
-    Hgsn, #Hq, #Hkvs, #Has, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #HimNR, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
+    Hgsn, #Hq, #Hkvs, #Has, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #HimNR, #Hims, #His, -, -, -, Hlis, #Hlu, -, %ql0, %pc0, %pm0, %Hregs0, Hextra⟩
   obtain ⟨hA, hE, Hkv, Hauth, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
@@ -116,6 +116,16 @@ theorem Serve_dist.servesOnAt [HasExt reflectExt]
   iframe Hgsn Hlis
   isplitr
   · ipureintro; exact hnd
+  isplitl [Hextra]
+  · iunfold registrationAt
+    iexists C, q, pw, ql0, pc0, pa, pm0, il, im, iu
+    isplitr
+    · ipureintro; exact ⟨hA, hE, Hregs0, rfl⟩
+    iframe Hil Him Hiu Hextra
+    iexists ims, is
+    isplitr
+    · ipureintro; rfl
+    iframe Hims His
   iapply authTable_served Γ mid q ql pa [il, im, iu] [ims, is] regs sregs Hkv Hlease Hauth hnd
   iframe HkvRuns HleaseRuns HadminRuns
   iintro !>
@@ -123,5 +133,37 @@ theorem Serve_dist.servesOnAt [HasExt reflectExt]
     (by rw [hRE]; exact hM) (hRm.trans hmid) hau (by rw [hRE, hRw]; exact hws) hk Hwreg hnd Htbr HL Hms Hrb62
   rw [hRs, hRE]
   iframe #
+
+/-- `servesOn_registeredOn` on `etcdstart.Serve`'s own listener. -/
+theorem Serve_dist.servesOnAt [HasExt reflectExt]
+    [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (γn : NetNames GF)
+    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF) (γa : auth.AuthNames)
+    (hau : ρ.kv.au = true) (hM : E.authMode = .on γa)
+    (hk : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
+    (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets) (hlp : leasePeersOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗
+      server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ srvAuthStoreOn s E.authMode E.RD ∗
+      stableHist (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗
+      □ (srvTLSId s -∗ False) ∗ R1Upd γa Γ.cl ∗
+      etcdstart.srvPeerCtl γn s mid ∗
+      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd none gs lis a cid mid' R ⊢ |={⊤}=>
+    ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcServes (etcdSvcOn (GF := GF) Γ mid) c.ics c.sics c.regs c.sregs := by
+  iintro ⟨#H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12, #H13, #H14, Hpc, Hup⟩
+  iunfold etcdstart.grpcUpMAt at Hup
+  imod Serve_dist.servesOn_registeredOn (fun _ _ _ => iprop(True)) s ρ E cfg mid Γ γn gs (fun _ => netListenerOpen lis a) cid mid' R γa hau hM hk hh hr hc HL Hms hlp
+    $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, -, Hsv⟩
+  · iframe Hpc Hup; iframe #
+  imodintro
+  iexists c, svcs
+  iframe Hnew Hlis Hsv
+  ipureintro; exact Hnd
 
 end Perennial.EtcdGrove.etcd_dist

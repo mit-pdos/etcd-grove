@@ -74,7 +74,7 @@ theorem Serve_dist.specAtOn_live [HasExt reflectExt] (lm : lease.Mode) :
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨⟨Htos.1, Htos.2.1⟩, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOnAt s a {ρ with wait := γw} E cfg mid Γ γn gs lis cid mid' R γa Hau HEa hkv hh hr.symm hc
         HL Hms hlp $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
