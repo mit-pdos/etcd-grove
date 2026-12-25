@@ -68147,8 +68147,10 @@ The two production deployment statements are unchanged.
   `--grpc-keepalive-interval` or `--grpc-keepalive-timeout` is 0, so the server of the real `main` is not covered. The programs over `etcdstart.Serve` do not pass the option.
 - **Evidence**: `server/embed/etcd.go:782-788`. The option is not `.neutral`: `srvOptsSameBut` fixes the field, because a `MaxConnectionAge` that is negative or 1 to 9 ns panics on a
   connection's goroutine. etcd leaves `MaxConnectionAge` zero, which the transport replaces by no maximum. `grpc.KeepaliveParams.spec` proves what the option does (`grpc.keepaliveOpt`).
-- **Proposed change**: a kind of `SrvOptKind` for the option, for parameters whose `MaxConnectionAge` is zero, and the same condition in `srvOptsIs` in place of the default. It changes the
-  meaning of two axioms: `grpc.Server.Serve.wp_proof` and `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`.
-- **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime`, a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). Keeping it in
-  `internalInit` changes the meaning of 30 axioms.
+- **Proposed change** (corrected the same day; the first text here allowed any parameters whose `MaxConnectionAge` is zero, which lets in negative and tiny durations nobody has checked):
+  `srvOptsIs` accepts the default parameters or exactly `{Time: 2h, Timeout: 20s}` with the rest zero, and a new kind of `SrvOptKind` carries only those. The transport replaces a zero `Time`
+  by 2h and a zero `Timeout` by 20s (`internal/transport/http2_server.go:227-243`, `defaults.go:36-39`), so etcd's parameters are the ones it uses by default. The rows it moves are to be
+  measured by a build of this tree.
+- **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime` (1s), a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). It would be kept in
+  `internalInit`; measured separately.
 - **Decision**: none yet; nothing trusted changed.
