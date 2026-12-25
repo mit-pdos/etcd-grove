@@ -34,7 +34,7 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
   "TCPListener", "TCPListener.ok", "TCPListener.Accept", "TCPListener.Close", "TCPListener.Addr",
   # go-chord's `TCPTransport.listen` calls `AcceptTCP` (H5, notes/hub-requests.md)
   "TCPListener.AcceptTCP",
-  "netFD", "ListenConfig", "KeepAliveConfig", "mptcpStatusListen",
+  "netFD", "ListenConfig", "ListenConfig.Listen", "KeepAliveConfig", "mptcpStatusListen",
   # (grpc-model M2, 2026-12-02) the type `Dialer` (not its methods: `DialContext` stays names only),
   # which grpc's dial path builds (`(&net.Dialer{}).DialContext`, `models/grpc/model_clientconn.go`
   # `dialAddr`), so that it is translated, not axiomatized (G0's gate, notes/grpc-model-proof-plan.md §8)
@@ -82,7 +82,7 @@ replaces = ["netFD.Read", "netFD.Write", "netFD.Close", "netFD.closeWrite",
   "setReadBuffer", "setWriteBuffer", "setKeepAlive", "setLinger", "setNoDelay",
   "setKeepAliveIdle",
   "TCPListener.accept", "TCPListener.close",
-  "Listen", "Dial", "DialTimeout", "TCPAddr.String",
+  "Listen", "ListenConfig.Listen", "Dial", "DialTimeout", "TCPAddr.String",
   "sysListener.listenUDP", "UDPConn.readFrom", "UDPConn.writeTo", "UDPAddr.String"]
 
 # `net`'s other package variables (the DNS configuration, the error values, the address constants,

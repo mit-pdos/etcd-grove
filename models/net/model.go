@@ -216,6 +216,22 @@ func Listen(network, address string) (Listener, error) {
 		Err: codeKindErr(code, extAnyString())}
 }
 
+// MODEL: ListenConfig.Listen (dial.go) of a configuration with no Control function: Listen's model, of
+// which Go's body is this method on the zero ListenConfig. The other fields change nothing the model
+// says: KeepAlive and KeepAliveConfig are options set on the accepted connections (D24), mptcpStatus
+// chooses the socket's protocol, and the listener is a *TCPListener either way. A Control function would run
+// between socket(2) and bind(2): not modelled (stuck). The context is read only to look a host name up
+// (lookupIPAddr returns before it for an IP literal), so with a host name Go's result depends on it (a
+// cancelled one gives an error, a nil one panics); at such an address, as at every one that is not a
+// literal's or an empty host's, the extension's Listen panics (listenOk; the builtin panic, not recoverable), so
+// no proof covers the call. A nil lc panics; Go returns a bad address's error first.
+func (lc *ListenConfig) Listen(ctx context.Context, network, address string) (Listener, error) {
+	if lc.Control != nil {
+		stuck()
+	}
+	return Listen(network, address)
+}
+
 // MODEL: Dial (dial.go: Dialer.Dial with the zero Dialer: the address resolved, socket(2),
 // connect(2) and the handshake's wait): for "tcp" and "tcp4" (D23), the extension's Dial (D8,
 // D16); the connection's addresses arbitrary (D18); an error is Go's `&OpError{Op: "dial", Net:
@@ -411,13 +427,21 @@ func codeErr(code uint64, name string) error {
 
 // ---- primitive stubs (trusted; Go bodies for gc builds only) ----
 
-// extListen: the extension's Listen of the address (the listener's id, the result's code).
+// extListen: the extension's Listen of the address (the listener's id, the result's code). Go's
+// ListenConfig.Listen, which the model replaces, written out for "tcp" and the zero configuration (without
+// Multipath TCP).
 func extListen(address string) (int, uint64) {
-	l, err := (&ListenConfig{}).Listen(context.Background(), "tcp", address)
+	ctx := context.Background()
+	addrs, err := DefaultResolver.resolveAddrList(ctx, "listen", "tcp", address, nil)
 	if err != nil {
 		return 0, 3
 	}
-	return detach(l.(*TCPListener).fd)
+	sl := &sysListener{network: "tcp", address: address}
+	l, err := sl.listenTCP(ctx, addrs.first(isIPv4).(*TCPAddr))
+	if err != nil {
+		return 0, 3
+	}
+	return detach(l.fd)
 }
 
 // extDial: the extension's Dial of the address (the end's id, the code).
