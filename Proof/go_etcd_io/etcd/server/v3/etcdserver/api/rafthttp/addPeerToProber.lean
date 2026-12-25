@@ -25,8 +25,8 @@ variable [sem : go.Semantics]
 (`probing_status.go`) builds the probe URLs (`us[i] + ProbingPrefix`, reading `us`), adds them to the
 prober `p` (`github.com/xiang90/probing`, untranslated: its goroutine `GET`s them on the transport's
 round tripper and records round trips), and, if the prober has the peer, starts
-`monitorProbingStatus`, a goroutine that logs and observes `rttSec`: neither touches anything the
-proofs track (no call into `Raft`, no message), and neither panics. -/
+`monitorProbingStatus`, a goroutine that logs and observes `rttSec`: neither calls into `Raft`, and
+neither panics. The prober's requests are why the spec asks for each address's protocol (`ImplOk.lean`). -/
 /-- `rafthttp.addPeerToProber.spec` from its trust-boundary axiom `rafthttp.addPeerToProber.implOk`
 (`ImplOk.lean`) on the body the `Assumptions` pin the entry to (etcd-grove#94 N batch, 2026-12-15; until
 then this was the axiom, documented above, and false of any prober and vector:

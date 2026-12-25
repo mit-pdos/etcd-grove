@@ -4,7 +4,9 @@ model body, proved in every semantics instance with Lean's three axioms only, so
 `addPeerToProber.impl` as the model turns the axiom into a theorem (coordinator-E 7742304004, 7742502006).
 - `addPeerToProber`: the model returns, having read nothing (the post gives back `us ↦*{dq} ss` and claims
   nothing else; Go returns too, after `AddHTTP`, `Status` and starting the monitoring goroutine, which the
-  premises keep from panicking).
+  premises keep from panicking). It shows only that the statement is consistent: the model sends nothing, so it uses
+  none of the premises on the prober or the addresses, and says nothing of the real function's requests. It would
+  witness the statement without the addresses' premise too, which was false of Go.
 -/
 module
 

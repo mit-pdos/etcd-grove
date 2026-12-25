@@ -48,8 +48,8 @@ The model (the note's points 1-6):
   server answers some requests itself (`srvStatuses`: `400`, `417`, `431`, `501`, `505`), and every
   registered protocol admits those answers (`Proto.srvOk`).
 * (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
-  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any peer URL
-  (`http://` and a host, then the endpoint's fixed path: never a query, `reqAt`), with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
+  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients (rafthttp's prober among them) send to a peer URL
+  (`http://` and a host, then the endpoint's fixed path: never a query, `reqAt`), with a protocol fact of the host (`httpProtoAt host P`) but none about which requests `P` admits, so a server's handler is promised `req` of their requests only if
   every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`). (lease 7(b), 2026-12-09)
   A `POST` to `/leases/internal` only with a time-to-live request in its body (`leaseTTLReqOk`, `LeaseIntBody.lean`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's

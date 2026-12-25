@@ -67,11 +67,16 @@ builds the probe URLs (`us[i] + ProbingPrefix`, reading `us`), adds them to the 
 target and starts a goroutine that `GET`s them on the transport's round tripper, its `Status` returns the
 target's status), and, if the prober has the peer, starts `monitorProbingStatus`, a goroutine that logs and
 observes `h.WithLabelValues(id)` (`h` a one-label vector, `id` valid UTF-8: it does not panic): neither
-touches anything the proofs track (no call into `Raft`, no message), and neither panics.
+calls into `Raft`, and neither panics, whatever the answer. The prober's goroutine does write on the network: until the target
+is removed, and possibly after (a request in flight goes on, and its `select` may take a tick that is ready), it sends
+`GET http://a/raft/probing` by `RoundTrip` (no redirect is followed), which is why each address's protocol must admit it.
+Assumes the answer fits in memory: of a `200`, `json.Decoder` buffers the whole first value with no limit, and the model has no
+memory bound.
 (PROPOSAL, not approved, 2026-12-25) Each URL is `http://` and an address set to an HTTP protocol that this process reaches with
 no proxy (`http.httpProtoAt`): the goroutine's `GET`s go there, by etcd's transport, whose `Proxy` is
 `http.ProxyFromEnvironment` (`client/pkg/transport/transport.go:42`), and every HTTP protocol admits them (`http.namesOnlyReq`).
-Until then false with `HTTP_PROXY` set: the `GET`s are written on the proxy (`examples/axiomcx/proberproxy`). Stated over the
+Until then false: the `GET` could be written on an address whose protocol is not HTTP, or, with `HTTP_PROXY` set, on the proxy
+(`examples/axiomcx/proberproxy`). Stated over the
 literal record of the sealed predicates (`http.httpPredsLit`), so that it names each opaque it speaks of (pin gate G-6);
 `rafthttp.addPeerToProber.implOk_lit` is `implSpec`. -/
 axiom rafthttp.addPeerToProber.implOk
