@@ -38,12 +38,16 @@ theorem NewWatcher.wp_proof
   wp_auto
   wp_apply wp_NewWatchClient as %v ⟨%wc, %Hv, #Hcc⟩
   subst Hv
-  wp_apply wp_NewWatchFromWatchClient { V with wc := wc } c callSl vs $$ [] as %wi ⟨%w, %lg, %Hwi, #Hw⟩
+  iapply wp_fupd
+  wp_apply wp_NewWatchFromWatchClient (wcIface wc) c callSl $$ [] as %wi ⟨%w, %lg, %Hwi, Hw⟩
   · iframe #
-    isplitr
-    · unfold v3rpc.watchStubAt
-      iexact Hcc
     ipureintro; exact Hc
+  imod isClientWatcherCore_of_over { V with wc := wc } w lg callSl vs (ThreadBoundLe.le (GF := GF) _) $$ [Hw] with #Hw
+  · iframe Hw
+    iframe #
+    unfold v3rpc.watchStubAt
+    iexact Hcc
+  imodintro
   iapply HΦ
   iexists w, wc, lg
   iframe #
