@@ -1267,6 +1267,21 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-25: `rafthttp.addPeerToProber` asks that the peer's address is an HTTP address reached with no proxy (`p2-su-httpproxy/2026-12-24`)
+
+- **Specs.** `rafthttp.addPeerToProber.spec` and its axiom `rafthttp.addPeerToProber.implOk` (`implSpec`).
+- **Defect.** They said nothing of the peer's address. The prober's goroutine sends `GET http://A/raft/probing` with etcd's transport, whose
+  `Proxy` is `http.ProxyFromEnvironment` (`client/pkg/transport/transport.go:42`). With `HTTP_PROXY=http://B` it writes on B and not on A: B's
+  handler gets a request of the host A, which `handlerOk` excludes. With no proxy it writes on A even if A does not speak HTTP.
+- **Evidence.** Go, run, `examples/axiomcx/proberproxy`. `TestRaw`: a listener on loopback with a protocol of its own panics on the prober's
+  `G`, with no proxy. `TestProbe`: with `HTTP_PROXY` the `GET` goes to the proxy. (`TestProbeCrash` shows such a crash too, but reads `r.Host`, of
+  which `reqAt` says nothing, so that program has no proof.) No Lean triple of the old axiom was written. No closed theorem is affected: the
+  one caller, `AddPeer_core`, holds the fact, and `addPeerToProber` is unexported.
+- **Proposed change.** One more conjunct: each URL is `http://a` with `http.httpProtoAt a P` for some `P` (it contains `http.proxyOk a`). The axiom
+  is over the predicates' literals (`implSpecP`, `httpPredsLit`), as `leasehttp.ClientDo.implOk`. `AddPeer_core` gives it from `pipeReg`; no other spec
+  changes. `SpecPlan/`'s `addPeerToProber.spec` lacks it too, and is not edited.
+- **Decision.** Not approved: a trusted statement changes (it asks for more). `/shared/tmp/ps2/p2-su-httpproxy/request.md`.
+
 ## 2026-12-24: `kubernetes.Client.Count`, where the proved spec differs from the plan's (#102 item 15, branch `d4-kube-count/2026-12-24`)
 
 - **Spec.** `kubernetes.Client.Count.specV` and its in-process instance `Client.Count.spec` (`Spec/go_etcd_io/etcd/client/v3/kubernetes/`,
