@@ -15,7 +15,10 @@ The hypotheses left:
   descriptors below `2 ^ 31`: a fact of the kernel that the trusted model of `FDLimit` does not say);
 * `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (translated by name only) and `version.GitSHA.law` (the package's
   initialization fact does not name `GitSHA`);
-* the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say);
+* the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say). For a member of the
+  deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
+  `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
+  `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
 * `EtcdServer.StopNotify.law` and `osutil.RegisterInterruptHandler.law` (P14);
 * functions translated by name only: `time.ParseDuration`, `net.ParseIP`, `slices.Compact`;
 * for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law`.

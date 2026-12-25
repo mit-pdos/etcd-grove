@@ -431,12 +431,39 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 | `Etcd.servePeers.law` | P8 |
 | `Etcd.serveClients.law` | P9 to P11 |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
-| `version.GitSHA.law` | one more conjunct in the `version` package's initialization fact (`etc/gen-init.py`) |
+| `version.GitSHA.law` | one more conjunct in the `version` package's initialization fact (`etc/gen-init.py`): proved in scratch, but it changes what 16 axioms mean, so it waits for a review |
 | `time.ParseDuration.spec` | Perennial has the name only |
-| `NewServer`, `Start` and the member's facts | `memberAsk_of_lawE`, `startBAt_start`, `srvCfgIs_serverCfg`, and `DataDirBridge.lean` of `p2-su-rest` |
+| `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
 | `StopNotify.law`, `RegisterInterruptHandler.law` | P14 |
 
 **`FDLimit`.** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with that capacity. The model lets the limit be any 64-bit
 number, so `runtime.FDLimit.lawBound` (a limit below 2^31) is **false of the present model**, and every theorem that takes it says nothing until the model is bounded. An axiom
 beside the model would be inconsistent. The proof needs only a limit below 2^32 + 150. On Linux the limit is at most 2147483584: `setrlimit` refuses a hard
 limit above `fs.nr_open` (`kernel/sys.c`, `do_prlimit`), whose greatest value is `INT_MAX` rounded down to a multiple of 64 (`fs/file.c`, `sysctl_nr_open_max`).
+
+## The member that `StartEtcd` starts (2026-12-25)
+
+`memberStart.law`, `hStart`, `hEr` and `hW` are proved for a member of the crash theorems' deployment: `Stage1.memberStart_linked` and `Stage1.serverStart_linked`
+(`dist/crash/m1/MemberStartLinked.lean`), `embed.errReadable_ne_nil`, `etcdmain.serving_runs` and `etcdmain.serving_memberID` (`dist/crash/robust/MemberStart.lean`).
+`W` is chosen by whoever proves `servePeers` and `serveClients`; `serverRuns` is persistent, so both can keep it.
+
+**The data directory and a crash.** `startEtcd` lists the data directory before the ghost boot can run. `DataDirBridge`'s wand alone lends the directory's whole claim, and
+a crash meanwhile would leave the crash invariant without it. So half of the claim is lent, with the member's slot still in its state from before the boot
+(`crash/robust/DirLend.lean`, `crash/m1/DataDirLend.lean`, `crash/m1/MemberDirLendLinked.lean`):
+
+- `memberGenL_start`: the generation's start gives the slot and the lent directory;
+- `memberGenL_boot`: `memberStart.law` returns the directory at the first step of `NewServer`, and the boot runs there;
+- `memberGenL_crash`: a crash while it is lent gives the next generation its slot.
+
+**The facts the member needs** (`Robust.memberFm` and the theorem's hypotheses), and who gives them:
+
+| Fact | Given by |
+|---|---|
+| `configRepr`, `memberDistFacts`, `clusterFacts`, the lower bound on the log, `authExpiryCap`, the right to revoke | the crash theorem's allocation, as for today's program (`crash/robust/ThmA.lean`) |
+| `osSharedInv` and the lent directory | the generation's start, `memberGenL_start`. No theorem calls it yet: `ThmA` allocates the slot without lending |
+| `threadTok`, the bounds on threads and receipts | the boot and adequacy |
+| `EtcdVerifyOff` | the environment premise (`etcdVerifyOff_of_env`) |
+| ten later credits | **nothing yet**: today's come from the steps of the deployment's literal, which etcd's main does not evaluate. Its own pure steps have to give them |
+| `http.noProxyEnv` | **nothing**: dist's server program checks the variables itself and etcd's main does not. It needs a premise on the initial environment, as `putget`'s `HProxy` |
+| `isPkgInit dist.server` | **nothing yet**: only a program in that package that calls etcd's main has it, and there is none |
+| the cluster's text is not `Validate`'s default | proved from `WellFormed` (`clusterText_ne_default`) |

@@ -67911,6 +67911,21 @@ The two production deployment statements are unchanged.
 - **Change**: a new field, `discovery`. The one place that builds a `stateOk` (`dist/server/MainArgs.lean`) proves it.
 - **Decision**: made; a stronger fact, every user still proves.
 
+### 2026-12-25: `NewConfig`'s feature gate is not nil
+
+- **Spec**: `etcdmain.newConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean`), and `etcdmain.gateLaw` (`StartState.lean`), its form in `ownStart`.
+- **Defect**: neither said that the gate's reference is not nil, which the server's configuration needs (`srvCfgIs`).
+- **Change**: both say it. The proof had the fact.
+- **Decision**: made; a stronger post, every user still proves.
+
+### 2026-12-25: `etcdmain.memberStart.law` knows whose configuration it is
+
+- **Spec**: `etcdmain.memberStart.law` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/StartEtcdDefs.lean`), a hypothesis of `startEtcd`.
+- **Defect**: it was for any references `r`, with no relation to the parsed command line and no fact of the feature gate. No proof could show that the configuration
+  `NewServer` gets is the member's.
+- **Change**: it gives the parse's `stateOk`, `keepsRefs` and the gate's `gateLaw`, which `startEtcd` has from `ownStart`.
+- **Decision**: made; a weaker hypothesis, now proved for the deployment's members (`Stage1.memberStart_linked`).
+
 ### 2026-12-25: `embed.startServer.law` at any result variables
 
 - **Spec**: `embed.startServer.law` (`Proof/go_etcd_io/etcd/server/v3/embed/StartServer.lean`), of 2026-12-24.
