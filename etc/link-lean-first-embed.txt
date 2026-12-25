@@ -63,3 +63,4 @@ embed_createAccessController: zap_NewNop
 embed_configureHTTPServer:
 embed_Etcd__grpcGatewayDial:
 grpc_KeepaliveParams:
+grpc_KeepaliveEnforcementPolicy:

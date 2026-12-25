@@ -46,6 +46,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeature
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
+public import Proof.google_golang_org.grpc.KeepaliveEnforcementPolicy
 public import Proof.google_golang_org.grpc.KeepaliveParams
 public import Proof.maps.Copy
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
@@ -276,6 +277,10 @@ theorem embed.serveCtx.wp_createMux :
 theorem embed.serveCtx.wp_startHandler :
     EtcdGrove.embed.serveCtx.startHandler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.serveCtx.startHandler.wp_proof _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done
+
+theorem grpc.wp_KeepaliveEnforcementPolicy :
+    EtcdGrove.grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.KeepaliveEnforcementPolicy.wp_proof
 
 theorem grpc.wp_KeepaliveParams :
     EtcdGrove.grpc.KeepaliveParams.spec (GF := GF) (hG := hG) :=

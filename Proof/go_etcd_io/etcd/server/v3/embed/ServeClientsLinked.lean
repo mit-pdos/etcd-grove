@@ -20,7 +20,6 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__serveClients
 public import Proof.go_etcd_io.etcd.server.v3.embed.ServeLinked
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__grpcGatewayDial
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Link
-public import Proof.google_golang_org.grpc.KeepaliveEnforcementPolicy
 
 @[expose] public section
 
@@ -65,7 +64,7 @@ theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoSt
   embed.Etcd.serveClients.wp_proof la Svc U Hl X V W hbuq hfit hV
     (fun σ => embed.serveCtx.serve.wp_linked (σ := σ) la Svc U law_Server (laws.serveStop σ) laws.preface laws.httpServe)
     embed_config.embed.Etcd.wp_startHandler embed_config.embed.Etcd.wp_errHandler embed.Etcd.grpcGatewayDial.wp_proof transport.TLSInfo.wp_Empty
-    http.NewServeMux_ok grpc.KeepaliveEnforcementPolicy.wp_proof laws.keepaliveParams laws.handleDebug laws.handleVersion laws.handleMetrics hHealth
+    http.NewServeMux_ok embed_config.grpc.wp_KeepaliveEnforcementPolicy laws.keepaliveParams laws.handleDebug laws.handleVersion laws.handleMetrics hHealth
 
 end linked
 
