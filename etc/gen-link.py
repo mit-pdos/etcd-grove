@@ -1837,12 +1837,20 @@ variable [sem : go.Semantics]
         if sys.argv[1] == "--v3rpc" and fn == "Server":
             # Register the constructor's receiver with arbitrary extra evidence.
             args = " ".join("hNewM" if c == "NewMaintenanceServer" else arg(fn, c) for c in callees[fn])
-            extra = (f"theorem wp_Server_withMaintenance {link_exts.BINDERS['clockExt']}{allg}\n"
+            extra = (f"theorem wp_Server_withMaintenanceOpts {link_exts.BINDERS['clockExt']}{allg}\n"
+                     f"    (optOk : GoInterface → IProp GF)\n"
+                     f"    (hopt : ∀ v, optOk v ⊢ ∃ k : SrvOptKind, ⌜k.unary = [] ∧ k.stream = []⌝ ∗ grpcSrvOpt v k)\n"
+                     f"    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)\n"
+                     f"    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)\n"
+                     f"    (hNewM : v3rpc.Server.constructMaintenance P R) :\n"
+                     f"    v3rpc.Server.withMaintenanceOpts optOk P R :=\n"
+                     f"  {specref(fn)}.wp_proof optOk hopt P R {args}\n\n"
+                     f"theorem wp_Server_withMaintenance {link_exts.BINDERS['clockExt']}{allg}\n"
                      f"    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)\n"
                      f"    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)\n"
                      f"    (hNewM : v3rpc.Server.constructMaintenance P R) :\n"
                      f"    v3rpc.Server.withMaintenance P R :=\n"
-                     f"  {specref(fn)}.wp_proof P R {args}\n\n")
+                     f"  wp_Server_withMaintenanceOpts _ EtcdGrove.v3rpc.srvOpt_neutral P R hNewM\n\n")
             body = f"{specref(fn)}.plain wp_NewMaintenanceServer (wp_Server_withMaintenance _ _)"
         if fn == "EtcdServer__ApplyLeasePrimary+At":
             # The linked callback is polymorphic in the installed lease row.

@@ -68,33 +68,39 @@ theorem v3rpc.srvOpts_forall2_app {α β : Type} {R : α → β → Prop} :
   | _, _, _, _, .nil, h => h
   | _, _, _, _, .cons a h1, h => .cons a (v3rpc.srvOpts_forall2_app h1 h)
 
-/-- Neutral options, each of the kind `.neutral`. -/
-theorem v3rpc.srvOpts_neutral (vs : List GoInterface) :
-    ([∗list] v ∈ vs, grpcSrvOpt (GF := GF) v .neutral) ⊢
-      [∗list] v;k ∈ vs;vs.map (fun _ => SrvOptKind.neutral), grpcSrvOpt v k := by
+/-- Options that add no interceptor, each of some kind. -/
+theorem v3rpc.srvOpts_quiet (optOk : GoInterface → IProp GF)
+    (hopt : ∀ v, optOk v ⊢ ∃ k : SrvOptKind, ⌜k.unary = [] ∧ k.stream = []⌝ ∗ grpcSrvOpt v k) (vs : List GoInterface) :
+    ([∗list] v ∈ vs, optOk v) ⊢
+      ∃ ks : List SrvOptKind, ⌜srvOptsUnary ks = [] ∧ srvOptsStream ks = []⌝ ∗ [∗list] v;k ∈ vs;ks, grpcSrvOpt v k := by
+  induction vs with
+  | nil =>
+    iintro -
+    iexists []
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
+    iapply BigSepL2.bigSepL2_nil.2; iempintro
+  | cons v vs ih =>
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hv, H⟩
+    icases hopt v $$ Hv with ⟨%k, %hk, Hv⟩
+    icases ih $$ H with ⟨%ks, %hks, H⟩
+    iexists k :: ks
+    isplitr
+    · ipureintro
+      simp only [srvOptsUnary, srvOptsStream, List.flatMap_cons] at hks ⊢
+      rw [hk.1, hk.2, hks.1, hks.2]
+      exact ⟨rfl, rfl⟩
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe
+
+/-- A neutral option is one. -/
+theorem v3rpc.srvOpt_neutral (v : GoInterface) :
+    grpcSrvOpt (GF := GF) v .neutral ⊢ ∃ k : SrvOptKind, ⌜k.unary = [] ∧ k.stream = []⌝ ∗ grpcSrvOpt v k := by
   iintro H
-  iapply (BigSepL2.bigSepL2_map_right (fun _ => SrvOptKind.neutral)).2
-  iapply BigSepL2.bigSepL2_const_sepL_left.2
-  isplit
-  · ipureintro; rfl
-  · iexact H
-
-theorem v3rpc.srvOpts_neutral_unary (vs : List GoInterface) :
-    srvOptsUnary (vs.map fun _ => SrvOptKind.neutral) = [] := by
-  induction vs with
-  | nil => rfl
-  | cons v vs ih =>
-    simp only [srvOptsUnary, List.map_cons, List.flatMap_cons, SrvOptKind.unary, List.nil_append] at ih ⊢
-    exact ih
-
-theorem v3rpc.srvOpts_neutral_stream (vs : List GoInterface) :
-    srvOptsStream (vs.map fun _ => SrvOptKind.neutral) = [] := by
-  induction vs with
-  | nil => rfl
-  | cons v vs ih =>
-    simp only [srvOptsStream, List.map_cons, List.flatMap_cons, SrvOptKind.stream,
-      List.nil_append] at ih ⊢
-    exact ih
+  iexists .neutral
+  iframe H
+  ipureintro; exact ⟨rfl, rfl⟩
 
 theorem v3rpc.srvOptsUnary_append (a b : List SrvOptKind) :
     srvOptsUnary (a ++ b) = srvOptsUnary a ++ srvOptsUnary b := by
@@ -111,7 +117,8 @@ theorem v3rpc.srvOptsStream_single (k : SrvOptKind) : srvOptsStream [k] = k.stre
   simp [srvOptsStream]
 
 set_option maxHeartbeats 0 in
-theorem v3rpc.Server.wp_proof
+theorem v3rpc.Server.wp_proof (optOk : GoInterface → IProp GF)
+    (hopt : ∀ v, optOk v ⊢ ∃ k : SrvOptKind, ⌜k.unary = [] ∧ k.stream = []⌝ ∗ grpcSrvOpt v k)
     (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (hCodec : grpc.CustomCodec.spec (GF := GF) (hG := hG))
@@ -146,10 +153,10 @@ theorem v3rpc.Server.wp_proof
     (hNewM : v3rpc.Server.constructMaintenance P R)
     (hRegM : etcdserverpb.RegisterMaintenanceServer.spec (GF := GF) (hG := hG))
     (hInit : grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG)) :
-    v3rpc.Server.withMaintenance P R := by
+    v3rpc.Server.withMaintenanceOpts optOk P R := by
   intro _
   intro s C d gsl gvs Hbuq Htb30
-  wp_start as ⟨⟨HM, #Hc⟩, Hlr, Hbr, Hgo, #Hd, %Hdb, #Hgvs, #Hgn⟩
+  wp_start as ⟨⟨HM, #Hc⟩, Hlr, Hbr, Hgo, #Hd, %Hdb, #Hgvs, Hgn⟩
   iunfold v3rpc.grpcCfgOk at Hc
   icases Hc with ⟨#HKV, #Hws, #Hkv, #Hids, #Hlg0, #Hlg0n, #Hlg, #Hlgn, #Hqb, #Hmid, #Hn, %Hmx, #Hwd,
     #Hlead, #Hcl, #Hrc, #Hlk, #Hch, #Hstop, #Htm, #Het, #Hm, #Hfg, #Hgate, #Hmt, #Htr, #Htsl,
@@ -330,18 +337,18 @@ theorem v3rpc.Server.wp_proof
     $$ [Hcap8] as %oF ⟨#HoF, -, -⟩
   · iframe; iframe #
   (try wp_auto)
-  ihave #Hgn' := v3rpc.srvOpts_neutral gvs $$ Hgn
+  icases v3rpc.srvOpts_quiet optOk hopt gvs $$ Hgn with ⟨%gks, %hgks, #Hgn'⟩
   ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
   wp_apply (hNewSrv _ _ ((((((ks2 ++ [SrvOptKind.chainUnary [il, im, iu]]) ++
       [SrvOptKind.chainStream [ims, is]]) ++ [SrvOptKind.neutral]) ++ [SrvOptKind.neutral]) ++
-      [SrvOptKind.neutral]) ++ gvs.map (fun _ => SrvOptKind.neutral))) as %gs Hgs
+      [SrvOptKind.neutral]) ++ gks)) as %gs Hgs
   · iframe #
     iframe Hgn'
     repeat isplitl []
     all_goals (iapply BigSepL2.bigSepL2_nil.2; iempintro)
   simp only [v3rpc.srvOptsUnary_append, v3rpc.srvOptsStream_append, v3rpc.srvOptsUnary_single,
-    v3rpc.srvOptsStream_single, v3rpc.srvOpts_neutral_unary, v3rpc.srvOpts_neutral_stream,
+    v3rpc.srvOptsStream_single, hgks.1, hgks.2,
     SrvOptKind.unary, SrvOptKind.stream, List.nil_append, List.append_nil, Hks2.1, Hks2.2]
   (try wp_auto)
   iunfold v3rpc.svcDescsOk at Hdescs

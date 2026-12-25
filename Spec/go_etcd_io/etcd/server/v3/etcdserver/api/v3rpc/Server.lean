@@ -32,7 +32,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`Server(s, nil, nil, gopts...)`** (no TLS, no extra interceptor; `gopts` neutral options,
+/-- **`Server(s, nil, nil, gopts...)`** (no TLS, no extra interceptor; `gopts` options that meet `optOk`,
 read-only) returns a `*grpc.Server` being built (`grpcSrvNew`) with etcd's unary chain
 `[il, im, iu]` (`newLogUnaryInterceptor(s)`'s, grpc-prometheus's, `newUnaryInterceptor(s)`'s) and
 stream chain `[ims, is]` (grpc-prometheus's, transparent; `newStreamInterceptor(s)`'s, weakening the
@@ -54,7 +54,7 @@ type checker's facts). The server's resources come back (J8a-3: the progress int
 (`etcdUnaryIcs`: the three constructors' closures). (2026-12-25, real start-up P10) The services
 registered so far are the seven named (`serverSvcs`): `embed.serve` registers two more on the result, which grpc
 allows only under new names. -/
-abbrev v3rpc.Server.specCore
+abbrev v3rpc.Server.specCoreOpts (optOk : GoInterface → IProp GF)
     (pre : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (post : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF → IProp GF) : Prop :=
   v3rpc.ServerMethodSets → ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (d : w64) (gsl : GoSlice) (gvs : List GoInterface),
@@ -66,7 +66,7 @@ abbrev v3rpc.Server.specCore
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       pre s C ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗
-      gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, grpcSrvOpt v .neutral) }}
+      gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, optOk v) }}
     (App (App (App (App (Val (@! v3rpc.Server)) (Val #s)) (Val #(null : Loc)))
       (Val #(func.nil : GoFunc))) (Val #gsl))
   {{ (gs : Loc), RET #gs; ∃ (q p pw pa ql pl pc pm : Loc) (il im iu ims is : GoFunc) (svcs : List GoString)
@@ -92,6 +92,12 @@ abbrev v3rpc.Server.specCore
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       v3rpc.etcdUnaryIcs s [il, im, iu] ∗ ⌜svcs = v3rpc.serverSvcs⌝) }}
 
+/-- `specCoreOpts` of neutral options. -/
+abbrev v3rpc.Server.specCore
+    (pre : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (post : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF → IProp GF) : Prop :=
+  v3rpc.Server.specCoreOpts (fun v => grpcSrvOpt v .neutral) pre post
+
 /-- The usual server contract. -/
 abbrev v3rpc.Server.spec : Prop :=
   v3rpc.Server.specCore (GF := GF) v3rpc.grpcCfgOk (fun _ _ _ H => H)
@@ -116,6 +122,12 @@ abbrev v3rpc.Server.withMaintenance
     (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) : Prop :=
   v3rpc.Server.specCore (fun s C => iprop(P s C ∗ v3rpc.grpcCfgOk s C)) (fun s C pm H => iprop(R s C pm ∗ H))
+
+/-- `withMaintenance` for options that meet `optOk`. -/
+abbrev v3rpc.Server.withMaintenanceOpts (optOk : GoInterface → IProp GF)
+    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) : Prop :=
+  v3rpc.Server.specCoreOpts optOk (fun s C => iprop(P s C ∗ v3rpc.grpcCfgOk s C)) (fun s C pm H => iprop(R s C pm ∗ H))
 
 end spec
 
