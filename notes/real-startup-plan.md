@@ -404,3 +404,12 @@ Missing from the model or the proof:
 - **B15**, the five packages with very large tables (`notes/axiom-review/omitted-tables/README.md`): that etcd's main reaches none of their readers rests on conditions 7-10 there, read in the source and in
   `Args`, not checked: no certificate, auto-TLS, discovery, config-file or tracing flag, `http://` client URLs, no subcommand. A change of `Args` must be checked against them. `NO_PROXY` is settled for the etcd and k8s deployments
   and for etcd's main by coordinator-E's answer (#102 8061829508): only trusted functions read the two tables (`etc/global-readers/run-table-readers.sh`); that run too rests on `Args`' flags.
+- **B16**, four generated instances proved by `sorry`, which `embed`'s initializer (so `etcdmain`'s) reached: `Int64Counter_typed_pointsto` and `Int64Counter_into_val_typed`, and the same two of
+  `Int64UpDownCounter`, of `go.opentelemetry.io/otel/metric`. They say how a value of the type is laid out in memory. The paths: `sdk/trace`'s initializer runs `var _ trace.Tracer = &tracer{}` (`tracer.go:25`), and a `tracer`
+  holds an `observ.Tracer`, which has a field of type `Int64UpDownCounter`; `sdk/trace/internal/observ`'s runs `ErrQueueFull = otelconv.SDKProcessorSpanProcessed{}.AttrErrorType(...)`
+  (`batch_span_processor.go:29`), and that struct holds an `Int64Counter`. Both types are interfaces with the methods
+  `Add(context.Context, int64, ...AddOption)` and `Enabled(context.Context) bool`, and `Code/go_opentelemetry_io/otel/metric.toml` did not import `context`, so goose left them without a definition (an opaque type
+  and `sorry -- axiomatized type`). Removal: add `"context"` to that file's `imports`. All eight synchronous instruments and the three callback types get their definitions; five types of the package stay opaque
+  (`MeterConfig`, `AddConfig`, `RecordConfig`, `ObserveConfig`, `attrOpt`: a field of `attribute`'s type), and no initializer allocates one. It adds no axiom, model or omission, and needs no change to goose or to a proof written by
+  hand. **Done on `p2-su-maininit` as a configuration change that waits for approval** (`/shared/tmp/ps2/p2-su-maininit/request.md`, item 2). The entry goes when that commit lands and
+  `#print axioms etcdmain.wp_initialize'` shows no `sorryAx`.
