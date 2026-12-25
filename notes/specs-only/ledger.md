@@ -8,6 +8,14 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: `embed.NewConfig` gives its discovery fields' ownership (`p2-su-args/2026-12-24`)
+
+- **Spec.** `embed.NewConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/NewConfig.lean`).
+- **Defect.** Its post did not give the two structs of `DiscoveryCfg.ConfigSpec` (`Secure`, `Auth`), into which `AddFlags` binds flags.
+- **Evidence.** `AddFlags` calls `fs.StringVar(&cfg.DiscoveryCfg.Secure.Cert, …)` and the like: `embed.Config.AddFlags.spec`.
+- **Change.** The post gains `embed.ownDiscovery r.secure r.auth` (`Proof/go_etcd_io/etcd/server/v3/embed/Defs.lean`).
+- **Decision.** Ours: a stronger post of a proved spec; no axiom's text changes.
+
 ## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
 
 - **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).

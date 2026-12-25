@@ -16,7 +16,7 @@ field, the feature gate carries it), the logger and the feature gate's own objec
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.embed.Defs
+public import Proof.go_etcd_io.etcd.server.v3.embed.FlagDefs
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.ParsePeerURL
 public import Proof.time.DurationText
 public import Perennial.Proof.internal.strconv.AtoiBasics
@@ -32,16 +32,8 @@ namespace etcd_dist
 
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist etcdstart
 
-/-- The references of a parsed configuration: `NewConfig`'s, and the slices the flags without a value leave (any
-references: `embedCfg_valid` asks that they are empty). -/
-structure ParsedRefs extends embed.CfgRefs where
-  listenClientHttp : GoSlice
-  listenMetrics : GoSlice
-  endpoints : GoSlice
-  cipherSuites : GoSlice
-  clientHostnames : GoSlice
-  peerCNs : GoSlice
-  peerHostnames : GoSlice
+/-- The references of a parsed configuration (`embed.ParsedRefs`). -/
+abbrev ParsedRefs := embed.ParsedRefs
 
 section pure
 variable [GooseExts]
