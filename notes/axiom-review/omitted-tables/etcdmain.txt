@@ -1,0 +1,272 @@
+program: 53264 functions; func parameters: by caller
+assumed: net/http.connectMethod.targetScheme!=https
+assumed: net/http.connectMethod.proxyURL==
+assumed: net/http/internal/ascii.Is returns true to net/http.idnaASCII
+assumed: vendor/golang.org/x/net/http/httpproxy.isASCII returns true to vendor/golang.org/x/net/http/httpproxy.idnaASCII
+assumed: vendor/golang.org/x/net/http/httpguts.isASCII returns true to vendor/golang.org/x/net/http/httpguts.PunycodeHostPort
+assumed: go.etcd.io/etcd/client/v3.ConfigSpec.Endpoints==
+assumed: go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo.CertFile==
+assumed: go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo.KeyFile==
+assumed: go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo.TrustedCAFile==
+assumed: go.etcd.io/etcd/server/v3/embed.Config.ClientAutoTLS==
+assumed: go.etcd.io/etcd/server/v3/embed.Config.PeerAutoTLS==
+assumed: go.etcd.io/etcd/server/v3/embed.serveCtx.secure==
+whole program: the initializers reach 13381 functions, mention 2270 as values, make 4114 types; left running or registered:
+    (*context.cancelCtx).propagateCancel$2
+    (*github.com/prometheus/client_golang/prometheus.Registry).Register$1
+    (*golang.org/x/net/trace.trace).unref$1
+    (*internal/singleflight.Group).doCall
+    (*net.Dialer).dialCtx$1
+    (*net.Resolver).goLookupIPCNAMEOrder$3$1
+    (*net.Resolver).lookupIPAddr$2
+    (*net.netFD).Close$thunk
+    (*net.netFD).connect$1
+    (*net.sysDialer).dialParallel$1
+    (*os.file).close$thunk
+    (*runtime.traceAdvancerState).start$1
+    (*runtime/trace.traceMultiplexer).startLocked$1
+    (*unique.canonMap[net/netip.addrDetail]).LoadOrStore$1
+    internal/poll.newPoolPipe$1
+    runtime.forcegchelper
+    runtime.gcBgMarkWorker
+    runtime.runCleanups
+    runtime.runFinalizers
+    runtime.traceStartReadCPU$1
+    runtime/pprof.profileWriter
+roots are not followed from go.etcd.io/etcd/server/v3/auth.NewTokenProvider into go.etcd.io/etcd/server/v3/auth.newTokenProviderJWT
+roots are not followed into (net/http.http2RoundTripper).RoundTrip
+roots are not followed from go.etcd.io/etcd/server/v3/etcdmain.Main into (*github.com/spf13/cobra.Command).Execute
+roots are not followed into go.etcd.io/etcd/server/v3/embed.newTracingExporter
+roots are not followed into go.etcd.io/etcd/client/pkg/v3/transport.newTLSKeepaliveListener
+roots are not followed into golang.org/x/text/unicode/norm.init
+roots are not followed into golang.org/x/net/idna.init
+roots are not followed into vendor/golang.org/x/text/unicode/norm.init
+roots are not followed into vendor/golang.org/x/net/idna.init
+roots are not followed into crypto/internal/fips140/nistec.init
+go.etcd.io/etcd/server/v3/etcdmain.Main: checked: go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo.EmptyCN==
+go.etcd.io/etcd/server/v3/etcdmain.Main: checked: go.etcd.io/etcd/client/v3.Config.TLS==
+go.etcd.io/etcd/server/v3/etcdmain.Main: checked: net/http.Server.Protocols==
+go.etcd.io/etcd/server/v3/etcdmain.Main: checked: net/http.Transport.Protocols==
+go.etcd.io/etcd/server/v3/etcdmain.Main: checked: net/http.Transport.h2Config==
+go.etcd.io/etcd/server/v3/etcdmain.Main: checked: net/http.persistConn.tlsState==
+root go.etcd.io/etcd/server/v3/etcdmain.Main: reaches 20383 functions, 0 of them named or writing a field
+    note: reflect call in (*reflect.rtype).In in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*reflect.rtype).In in (*text/template.state).evalCall
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq$1
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq2$1
+    note: reflect call in (*reflect.rtype).In in github.com/google/go-cmp/cmp/internal/function.IsType
+    note: reflect call in (*reflect.rtype).In in github.com/google/go-cmp/cmp/internal/value.appendTypeName
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/descfmt.formatDescOpt
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (*reflect.rtype).In in text/template.call
+    note: reflect call in (reflect.Value).Call in (*github.com/google/go-cmp/cmp.state).callTTBFunc
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq2$1
+    note: reflect call in (reflect.Value).Call in github.com/google/go-cmp/cmp.detectRaces
+    note: reflect call in (reflect.Value).Call in github.com/grpc-ecosystem/grpc-gateway/v2/runtime.decodeNonProtoField
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (reflect.Value).Call in text/template.safeCall
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq$1
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq2$1
+go.etcd.io/etcd/server/v3/etcdmain.init: checked: go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo.EmptyCN==
+go.etcd.io/etcd/server/v3/etcdmain.init: checked: go.etcd.io/etcd/client/v3.Config.TLS==
+go.etcd.io/etcd/server/v3/etcdmain.init: checked: net/http.Server.Protocols==
+go.etcd.io/etcd/server/v3/etcdmain.init: checked: net/http.Transport.Protocols==
+go.etcd.io/etcd/server/v3/etcdmain.init: checked: net/http.Transport.h2Config==
+go.etcd.io/etcd/server/v3/etcdmain.init: checked: net/http.persistConn.tlsState==
+root go.etcd.io/etcd/server/v3/etcdmain.init: reaches 13171 functions, 0 of them named or writing a field
+    note: reflect call in (*reflect.rtype).In in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*reflect.rtype).In in (*text/template.state).evalCall
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq$1
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq2$1
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/descfmt.formatDescOpt
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (*reflect.rtype).In in text/template.call
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq2$1
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (reflect.Value).Call in text/template.safeCall
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq$1
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq2$1
+net/http.Get: checked: go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo.EmptyCN==
+net/http.Get: checked: go.etcd.io/etcd/client/v3.Config.TLS==
+net/http.Get: checked: net/http.Server.Protocols==
+net/http.Get: checked: net/http.Transport.Protocols==
+net/http.Get: checked: net/http.Transport.h2Config==
+net/http.Get: checked: net/http.persistConn.tlsState==
+control net/http.Get: reaches 14079 functions, 45 of them named or writing a field
+    mentions crypto/internal/fips140/nistec.p224GeneratorTableOnce; mentions crypto/internal/fips140/nistec.p224GeneratorTable; 
+        net/http.Get
+        > (*net/http.Client).Get
+        > (*net/http.Client).Do
+        > (*net/http.Client).do
+        > (*net/http.Client).send
+        > net/http.send
+        > (*net/http.Transport).RoundTrip
+        > (*net/http.Transport).roundTrip
+        > (net/http.http2RoundTripper).RoundTrip
+        > (*net/http/internal/http2.Transport).RoundTrip$bound
+        > (*net/http/internal/http2.Transport).RoundTrip
+        > (*net/http/internal/http2.Transport).RoundTripOpt
+        > (net/http/internal/http2.noDialClientConnPool).GetClientConn
+        > (*net/http/internal/http2.clientConnPool).getClientConn
+        > (*net/http/internal/http2.Transport).dialClientConn
+        > (*net/http/internal/http2.Transport).dialTLS
+        > (*net/http/internal/http2.Transport).dialTLSWithContext
+        > (*crypto/tls.Dialer).DialContext
+        > crypto/tls.dial
+        > (*crypto/tls.Conn).HandshakeContext
+        > (*crypto/tls.Conn).handshakeContext
+        > (*crypto/tls.Conn).clientHandshake$bound
+        > (*crypto/tls.Conn).clientHandshake
+        > (*crypto/tls.Conn).loadSession
+        > crypto/tls.anyValidVerifiedChain
+        > (*crypto/x509.Certificate).Verify
+        > (*crypto/x509.Certificate).buildChains
+        > (*crypto/x509.Certificate).buildChains$1
+        > (*crypto/x509.Certificate).CheckSignatureFrom
+        > crypto/x509.checkSignature
+        > crypto/ecdsa.VerifyASN1
+        > crypto/ecdsa.verifyLegacy
+        > (*crypto/elliptic.nistCurve[*crypto/internal/fips140/nistec.P224Point]).ScalarBaseMult
+        > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+        > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+    mentions crypto/internal/fips140/nistec.p224GeneratorTable; 
+        net/http.Get
+        > (*net/http.Client).Get
+        > (*net/http.Client).Do
+        > (*net/http.Client).do
+        > (*net/http.Client).send
+        > net/http.send
+        > (*net/http.Transport).RoundTrip
+        > (*net/http.Transport).roundTrip
+        > (net/http.http2RoundTripper).RoundTrip
+        > (*net/http/internal/http2.Transport).RoundTrip$bound
+        > (*net/http/internal/http2.Transport).RoundTrip
+        > (*net/http/internal/http2.Transport).RoundTripOpt
+        > (net/http/internal/http2.noDialClientConnPool).GetClientConn
+        > (*net/http/internal/http2.clientConnPool).getClientConn
+        > (*net/http/internal/http2.Transport).dialClientConn
+        > (*net/http/internal/http2.Transport).dialTLS
+        > (*net/http/internal/http2.Transport).dialTLSWithContext
+        > (*crypto/tls.Dialer).DialContext
+        > crypto/tls.dial
+        > (*crypto/tls.Conn).HandshakeContext
+        > (*crypto/tls.Conn).handshakeContext
+        > (*crypto/tls.Conn).clientHandshake$bound
+        > (*crypto/tls.Conn).clientHandshake
+        > (*crypto/tls.Conn).loadSession
+        > crypto/tls.anyValidVerifiedChain
+        > (*crypto/x509.Certificate).Verify
+        > (*crypto/x509.Certificate).buildChains
+        > (*crypto/x509.Certificate).buildChains$1
+        > (*crypto/x509.Certificate).CheckSignatureFrom
+        > crypto/x509.checkSignature
+        > crypto/ecdsa.VerifyASN1
+        > crypto/ecdsa.verifyLegacy
+        > (*crypto/elliptic.nistCurve[*crypto/internal/fips140/nistec.P224Point]).ScalarBaseMult
+        > (*crypto/internal/fips140/nistec.P224Point).ScalarBaseMult
+        > (*crypto/internal/fips140/nistec.P224Point).generatorTable
+        > (*crypto/internal/fips140/nistec.P224Point).generatorTable$1
+    mentions crypto/internal/fips140/nistec.p256One; 
+        net/http.Get
+        > (*net/http.Client).Get
+        > (*net/http.Client).Do
+        > (*net/http.Client).do
+        > (*net/http.Client).send
+        > net/http.send
+        > (*net/http.Transport).RoundTrip
+        > (*net/http.Transport).roundTrip
+        > (net/http.http2RoundTripper).RoundTrip
+        > (*net/http/internal/http2.Transport).RoundTrip$bound
+        > (*net/http/internal/http2.Transport).RoundTrip
+        > (*net/http/internal/http2.Transport).RoundTripOpt
+        > (net/http/internal/http2.noDialClientConnPool).GetClientConn
+        > (*net/http/internal/http2.clientConnPool).getClientConn
+        > (*net/http/internal/http2.Transport).dialClientConn
+        > (*net/http/internal/http2.Transport).dialTLS
+        > (*net/http/internal/http2.Transport).dialTLSWithContext
+        > (*crypto/tls.Dialer).DialContext
+        > crypto/tls.dial
+        > (*crypto/tls.Conn).HandshakeContext
+        > (*crypto/tls.Conn).handshakeContext
+        > (*crypto/tls.Conn).clientHandshake$bound
+        > (*crypto/tls.Conn).clientHandshake
+        > (*crypto/tls.Conn).loadSession
+        > crypto/tls.anyValidVerifiedChain
+        > (*crypto/x509.Certificate).Verify
+        > crypto/x509.systemRootsPool
+        > crypto/x509.initSystemRoots
+        > crypto/x509.loadSystemRoots
+        > crypto/x509.loadOnDiskRoots
+        > (*crypto/x509.CertPool).AppendCertsFromPEM
+        > crypto/x509.ParseCertificate
+        > crypto/x509.parseCertificate
+        > crypto/x509.parsePublicKey
+        > crypto/ecdsa.ParseUncompressedPublicKey
+        > crypto/ecdsa.parseUncompressedPublicKey[*crypto/internal/fips140/nistec.P256Point]
+        > crypto/internal/fips140/ecdsa.NewPublicKey[*crypto/internal/fips140/nistec.P256Point]
+        > (*crypto/internal/fips140/nistec.P256Point).SetBytes
+    (the other mentions and their call paths left out)
+    note: reflect call in (*reflect.rtype).In in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*reflect.rtype).In in (*text/template.state).evalCall
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq$1
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq2$1
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/descfmt.formatDescOpt
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (*reflect.rtype).In in text/template.call
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq2$1
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (reflect.Value).Call in text/template.safeCall
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq$1
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq2$1
+golang.org/x/net/idna.ToASCII: checked: go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo.EmptyCN==
+golang.org/x/net/idna.ToASCII: checked: go.etcd.io/etcd/client/v3.Config.TLS==
+golang.org/x/net/idna.ToASCII: checked: net/http.Server.Protocols==
+golang.org/x/net/idna.ToASCII: checked: net/http.Transport.Protocols==
+golang.org/x/net/idna.ToASCII: checked: net/http.Transport.h2Config==
+golang.org/x/net/idna.ToASCII: checked: net/http.persistConn.tlsState==
+control golang.org/x/net/idna.ToASCII: reaches 11416 functions, 25 of them named or writing a field
+    mentions golang.org/x/net/idna.trie; mentions golang.org/x/net/idna.joinStates; 
+        golang.org/x/net/idna.ToASCII
+        > (*golang.org/x/net/idna.Profile).process
+        > (*golang.org/x/net/idna.Profile).validateLabel
+    mentions golang.org/x/net/idna.idnaValues; mentions golang.org/x/net/idna.idnaIndex; 
+        golang.org/x/net/idna.ToASCII
+        > (*golang.org/x/net/idna.Profile).process
+        > golang.org/x/net/idna.validateRegistration
+        > (*golang.org/x/net/idna.idnaTrie).lookupString
+    mentions golang.org/x/net/idna.idnaValues; mentions golang.org/x/net/idna.idnaSparse; 
+        golang.org/x/net/idna.ToASCII
+        > (*golang.org/x/net/idna.Profile).process
+        > golang.org/x/net/idna.validateRegistration
+        > (*golang.org/x/net/idna.idnaTrie).lookupString
+        > (*golang.org/x/net/idna.idnaTrie).lookupValue
+    (the other mentions and their call paths left out)
+    note: reflect call in (*reflect.rtype).In in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (*reflect.rtype).In in (*text/template.state).evalCall
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq$1
+    note: reflect call in (*reflect.rtype).In in (reflect.Value).Seq2$1
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/descfmt.formatDescOpt
+    note: reflect call in (*reflect.rtype).In in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (*reflect.rtype).In in text/template.call
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/descfmt.records).appendAttribute
+    note: reflect call in (reflect.Value).Call in (*google.golang.org/protobuf/internal/impl.MessageInfo).makeStructInfo
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq$1
+    note: reflect call in (reflect.Value).Call in (reflect.Value).Seq2$1
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/descfmt.formatListOpt
+    note: reflect call in (reflect.Value).Call in google.golang.org/protobuf/internal/impl.aberrantLoadMessageDescReentrant
+    note: reflect call in (reflect.Value).Call in text/template.safeCall
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq$1
+    note: reflect call in reflect.MakeFunc in (reflect.Value).Seq2$1
+OK: no root reaches one; every control does

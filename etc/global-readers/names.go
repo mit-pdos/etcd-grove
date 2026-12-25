@@ -37,6 +37,11 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 			return 2
 		}
 	}
+	named := map[*ssa.Function]bool{}
+	for f := range want {
+		named[f] = true
+	}
+	a.mentioned = map[*ssa.Function][]ssa.Instruction{}
 	for _, n := range varsOf {
 		if !a.mentions(n, want) {
 			fmt.Println("no such package, or no function mentions a variable of it:", n)
@@ -44,8 +49,11 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 		}
 	}
 	inits := map[*ssa.Function]bool{}
+	for g := range a.inits {
+		inits[g] = true
+	}
 	for _, p := range a.prog.AllPackages() {
-		if f := p.Func("init"); f != nil && !inits[f] {
+		if f := p.Func("init"); f != nil && !inits[f] && !a.whole {
 			parent, _ := a.reach(f)
 			for g := range parent {
 				inits[g] = true
@@ -53,9 +61,21 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 		}
 	}
 	status := 0
+	told := map[string]bool{} // the packages of varsOf that a control reaches
 	for i, names := range [][]string{roots, controls} {
-		a.cut = map[*ssa.Function]bool{}
+		a.cut, a.cutEdge = map[*ssa.Function]bool{}, map[[2]*ssa.Function]bool{}
 		for _, n := range cut {
+			if f, g, ok := strings.Cut(n, ">"); ok { // caller>callee
+				if byName[f] == nil || byName[g] == nil {
+					fmt.Println("no such function:", n)
+					return 2
+				}
+				if i == 0 {
+					fmt.Println("roots are not followed from", f, "into", g)
+					a.cutEdge[[2]*ssa.Function{byName[f], byName[g]}] = true
+				}
+				continue
+			}
 			if byName[n] == nil {
 				fmt.Println("no such function:", n)
 				return 2
@@ -63,6 +83,14 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 			if i == 0 {
 				fmt.Println("roots are not followed into", n)
 				a.cut[byName[n]] = true
+			}
+		}
+		if a.whole && i == 0 {
+			for _, n := range varsOf {
+				if p := a.prog.ImportedPackage(n); p != nil && p.Func("init") != nil {
+					fmt.Println("roots are not followed into", p.Func("init"))
+					a.cut[p.Func("init")] = true
+				}
 			}
 		}
 		for _, n := range names {
@@ -74,7 +102,7 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 			parent, refl := a.reach(f)
 			var hit []*ssa.Function
 			for g := range parent {
-				if want[g] == "" {
+				if want[g] == "" || a.whole && !named[g] && !a.mentionRuns(g) {
 					continue
 				}
 				if p := g.Parent(); p != nil && !made(p, parent, inits) {
@@ -88,6 +116,9 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 			sort.Slice(hit, func(i, j int) bool { return hit[i].String() < hit[j].String() })
 			fmt.Printf("%s %s: reaches %d functions, %d of them named or writing a field\n", []string{"root", "control"}[i], n, len(parent), len(hit))
 			for _, g := range hit {
+				for _, p := range varsOf {
+					told[p] = told[p] || i == 1 && strings.Contains(want[g], "mentions "+p+".")
+				}
 				var p []string
 				for h := g; h != nil; h = parent[h] {
 					p = append([]string{h.String()}, p...)
@@ -97,13 +128,33 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 			for _, r := range refl {
 				fmt.Printf("    note: reflect call in %s\n", r)
 			}
+			if a.whole && i == 0 && len(from) > 0 {
+				a.within(n, from, hit)
+			}
 			if i == 0 && len(hit) > 0 || i == 1 && len(hit) == 0 {
 				status = 1
 			}
 		}
 	}
+	for _, p := range varsOf {
+		if len(controls) > 0 && !told[p] {
+			fmt.Println("no control reaches a function that mentions a variable of", p)
+			status = 1
+		}
+	}
 	fmt.Println(map[int]string{0: "OK: no root reaches one; every control does", 1: "FAILED"}[status])
 	return status
+}
+
+// mentionRuns: does one of the mentions of f run?
+func (a *analysis) mentionRuns(f *ssa.Function) bool {
+	fl := a.last.flow(f)
+	for _, in := range a.mentioned[f] {
+		if fl.in[in.Block().Index] {
+			return true
+		}
+	}
+	return false
 }
 
 // made: may a closure written in f exist when only the functions of parent and of inits ran?
@@ -113,6 +164,7 @@ func made(f *ssa.Function, parent map[*ssa.Function]*ssa.Function, inits map[*ss
 }
 
 // mentions adds to want every function with a package variable of pkg among its operands, but pkg's initializers.
+// With -whole, a mention counts only where it may run (a.mentioned).
 func (a *analysis) mentions(pkg string, want map[*ssa.Function]string) bool {
 	found := false
 	for f := range a.fns {
@@ -123,7 +175,12 @@ func (a *analysis) mentions(pkg string, want map[*ssa.Function]string) bool {
 		for _, b := range f.Blocks {
 			for _, in := range b.Instrs {
 				for _, o := range in.Operands(nil) {
-					if g, ok := (*o).(*ssa.Global); ok && g.Pkg != nil && g.Pkg.Pkg.Path() == pkg && !seen[g] {
+					g, ok := (*o).(*ssa.Global)
+					if !ok || g.Pkg == nil || g.Pkg.Pkg.Path() != pkg {
+						continue
+					}
+					a.mentioned[f] = append(a.mentioned[f], in)
+					if !seen[g] {
 						seen[g], found = true, true
 						want[f] += "mentions " + g.String() + "; "
 					}
