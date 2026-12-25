@@ -616,6 +616,12 @@ does not check: `etc/import-all-check.py` does (`etc/gates.sh`, CI). A proof tha
 A connection whose `Read` failed must keep failing until the server sets its read deadline again (`RdSt.failed`): the header parser drops a
 `Read` error and reads on. etcd's `timeoutConn` with a read timeout does not meet that.
 
+**Not covered: etcd's peer port, as `embed` builds it** (`embed/etcd.go:598-604`: cmux over transport's timeout listener with a 5 s read timeout),
+for the reason just given, until `timeoutConn` is changed in the fork (`issues/etcd-peer-read-timeout-truncated-header.md`).
+
+**Not covered: HTTP/1 clients of etcd's client port** (`embed/serve.go:207`: cmux's `Match(HTTP1())`). `cmux.HTTP1.spec` has no proof and says
+nothing of a client that speaks HTTP/1, and an address has one protocol, http's or grpc's, so one that serves both kinds of client has none here.
+
 **Limit: it says nothing about a handler that reaches `(*response).EnableFullDuplex` or `(*response).SetReadDeadline`**, after which the server
 may read on where a `Read` failed (`examples/stdlib/servelis/failedread_test.go`). Neither has a translation, model or spec, and
 `etc/response-readfrom-check.py` fails if one appears.
@@ -633,8 +639,10 @@ panic ends the process. The old axiom had the same gap.
 
 **None of these limits is a premise**: `handlerOkP` does not exclude the three methods, nor `httpSrvCfgOk` the logger. What keeps them out is
 that no proof can run the calls. For the methods: they have no table entry, model or spec, and `etc/response-readfrom-check.py` fails if
-one appears, or a claim about one of the functions it lists as reaching them (a list made by hand from Go's source). For the logger: `log.SetOutput` is not translated, and nothing gives a
-proof the standard logger's memory; no check watches this one.
+one appears, or a claim about one of the functions it lists as reaching them (a list made by hand from Go's source). For the logger: `log.SetOutput` and the other functions
+that change its writer (`log.Default`, `log.Writer`, `slog.SetDefault`, zap's `RedirectStdLog`, ...) have no translation, model or spec that
+gives it, and nothing gives a proof the standard logger's memory; `etc/stdlog-check.py` fails if something may. This axiom must then ask that
+a nil `ErrorLog` comes with a standard logger whose writer does not panic.
 
 Stated over the literal record of the sealed predicates and the opaque body, so that it names each opaque it speaks of (pin
 gate G-6). The postcondition says nothing of the error; in Go it is not nil. -/

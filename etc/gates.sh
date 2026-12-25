@@ -205,6 +205,9 @@ fi
 # cover a handler that reaches them (Proof/net/ListenerOk.lean). A walk over the elaborated entries, axioms and classes of every
 # environment, with its self-tests; reads the .lake/tcb.json above (its axioms must all be walked)
 "${pcap[@]}" python3 etc/response-readfrom-check.py || fail=1
+# 3e. nothing gives a proof the standard logger's writer or memory (`log.std`, `log.SetOutput`, ...): `ServerServe_implOk` with a nil
+# `ErrorLog` would then be refutable. The mentions in every environment's constants, and pinned texts, with its self-tests (about 20 s)
+"${pcap[@]}" python3 etc/stdlog-check.py || fail=1
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
 # the polarity walk of the axiom reviews (etc/polwalk.py): its self-test only (seconds), on toy axioms; the walk itself is run
