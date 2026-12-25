@@ -28,7 +28,8 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **The server `v3rpc.Server` built serves the auth-on table**, whatever it is to be served on (`LP`, passed on; real start-up P11, 2026-12-25). -/
+/-- **The server `v3rpc.Server` built serves the auth-on table**, whatever it is to be served on (`LP`, passed on; real start-up P11, 2026-12-25). The server's
+goroutine rights (`srvGoRes`) come back. -/
 theorem Serve_dist.servesOn_registeredOn [HasExt reflectExt]
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) (s : Loc) (ρ : ReqNames) (E : apply.AEnv GF)
@@ -48,7 +49,7 @@ theorem Serve_dist.servesOn_registeredOn [HasExt reflectExt]
       etcdstart.srvPeerCtl γn s mid ∗
       etcdstart.grpcUpMOn ρ.kv.au s E ρ ρ.rd none gs LP cid mid' R extra ⊢ |={⊤}=>
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
-      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ LP svcs ∗ ⌜grpcSrvNodup c⌝ ∗ registrationAt extra s E ρ none c ∗
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ LP svcs ∗ srvGoRes s ∗ ⌜grpcSrvNodup c⌝ ∗ registrationAt extra s E ρ none c ∗
       grpcServes (etcdSvcOn (GF := GF) Γ mid) c.ics c.sics c.regs c.sregs := by
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have Hrb62 : receiptBound GF ≤ 2 ^ 62 :=
@@ -62,7 +63,7 @@ theorem Serve_dist.servesOn_registeredOn [HasExt reflectExt]
   ihave #Hmem : memberWV (srvTLSId s) (memberView Γ γa) mid $$ []
   · iunfold memberWV; simp only [memberView]; iframe Htls Hupd
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
-    Hgsn, #Hq, #Hkvs, #Has, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #HimNR, #Hims, #His, -, -, -, Hlis, #Hlu, -, %ql0, %pc0, %pm0, %Hregs0, Hextra⟩
+    Hgsn, #Hq, #Hkvs, #Has, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #HimNR, #Hims, #His, -, -, Hgo, Hlis, #Hlu, -, %ql0, %pc0, %pm0, %Hregs0, Hextra⟩
   obtain ⟨hA, hE, Hkv, Hauth, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
@@ -113,7 +114,7 @@ theorem Serve_dist.servesOn_registeredOn [HasExt reflectExt]
   ihave %hws := etcdstart.kv_wsIface_of_cfg s E cfg C $$ [$Hsf $Hcfg]
   imodintro
   iexists ⟨[il, im, iu], [ims, is], regs, sregs⟩, svcs
-  iframe Hgsn Hlis
+  iframe Hgsn Hlis Hgo
   isplitr
   · ipureintro; exact hnd
   isplitl [Hextra]
@@ -159,7 +160,7 @@ theorem Serve_dist.servesOnAt [HasExt reflectExt]
   iintro ⟨#H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12, #H13, #H14, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
   imod Serve_dist.servesOn_registeredOn (fun _ _ _ => iprop(True)) s ρ E cfg mid Γ γn gs (fun _ => netListenerOpen lis a) cid mid' R γa hau hM hk hh hr hc HL Hms hlp
-    $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, -, Hsv⟩
+    $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, -, %Hnd, -, Hsv⟩
   · iframe Hpc Hup; iframe #
   imodintro
   iexists c, svcs

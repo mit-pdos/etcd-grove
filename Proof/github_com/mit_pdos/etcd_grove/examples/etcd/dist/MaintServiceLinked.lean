@@ -136,7 +136,7 @@ theorem Serve_dist.servesOff_maintenanceOn [ExtSemantics clockExt] [ClockSemOk] 
   ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   imod Serve_dist.servesOff_registeredOn h_kvNR Hms maintenanceAt s ρ E cfg mid Γ wl γn
       gs LP cid mid' R hauth hau hk HL L leaseEntries kaReady $$ [Hrr Hpc Hup] with
-      ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hreg, #Hold, #Hrange⟩
+      ⟨%c, %svcs, Hnew, Hlis, -, %Hnd, Hreg, #Hold, #Hrange⟩
   · iframe Hrr Hpc Hup; iframe #
   iunfold registrationAt at Hreg
   ihave #Hall := Hreg

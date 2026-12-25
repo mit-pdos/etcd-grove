@@ -210,7 +210,7 @@ theorem memberArgs_startMore [GoGlobalContext] {d : Deployment} (Hd : d.WellForm
   rw [← hc] at hrt
   have hname := congrArg (·.Name') hc
   refine
-    { metrics := ?_, httpUrls := ?_, minVersion := ?_, maxVersion := ?_, noAutoTLS := ?_, noPeerTLS := ?_, noSocketOpts := ?_, noHandlers := ?_, noPprof := ?_,
+    { metrics := ?_, httpUrls := ?_, minVersion := ?_, maxVersion := ?_, noAutoTLS := ?_, noPeerTLS := ?_, clients := ?_, noSocketOpts := ?_, noHandlers := ?_, noPprof := ?_,
       basicMetrics := ?_, noTracing := ?_, walDir := ?_, cluster := ?_, entries := fun e he => ⟨(hent e he).1, (hent e he).2.1, (hent e he).2.2.1⟩
       clusterLen := ?_, clusterFits := ?_, hasRetention := ?_, retention := hrt, tick := ?_, dirLen := ?_, gateLen := ?_, noLocalAddr := ?_ }
   · rw [hv]; rfl
@@ -219,6 +219,9 @@ theorem memberArgs_startMore [GoGlobalContext] {d : Deployment} (Hd : d.WellForm
   · exact (congrArg (fun e => tlsutil.versionOf e.TlsMaxVersion') hc).trans (show tlsutil.versionOf go!"" = some (W16 0) by decide)
   · exact ⟨congrArg (·.ClientAutoTLS') hc, congrArg (·.PeerAutoTLS') hc⟩
   · exact ⟨congrArg (·.PeerTLSInfo'.CertFile') hc, congrArg (·.PeerTLSInfo'.KeyFile') hc⟩
+  · exact ⟨⟨congrArg (·.ClientTLSInfo'.CertFile') hc, congrArg (·.ClientTLSInfo'.KeyFile') hc⟩, congrArg (·.EnableGRPCGateway') hc,
+      congrArg (·.GRPCAdditionalServerOptions') hc, congrArg (·.GRPCKeepAliveMinTime') hc, congrArg (·.GRPCKeepAliveInterval') hc,
+      congrArg (·.GRPCKeepAliveTimeout') hc⟩
   · exact ⟨congrArg (·.SocketOpts'.ReusePort') hc, congrArg (·.SocketOpts'.ReuseAddress') hc⟩
   · exact ⟨congrArg (·.UserHandlers') hc, congrArg (·.ServiceRegister') hc⟩
   · exact congrArg (·.EnablePprof') hc
