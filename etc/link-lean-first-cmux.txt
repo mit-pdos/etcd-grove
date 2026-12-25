@@ -2,12 +2,8 @@
 # counterpart), read by `etc/gen-link.py --cmux`:
 # `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
 # `cmux_links` (`cmux_links.cmux.cMux.wp_Serve`). `HTTP1` is specified, not proved: it is not linked.
-#
-# `(*bytes.Buffer).Cap` is not translated by Perennial (`notes/perennial-changes.md`): its spec is a
-# hypothesis of every result that reaches `bufferedReader.Read`.
-?(h_Buffer_Cap : _root_.Perennial.bytes.Buffer.Cap.spec (GF := GF) (hG := hG))
 # The sniffing reader and the connection.
-bufferedReader__Read: =_root_.Perennial.bytes.Buffer.wp_Bytes =h_Buffer_Cap =_root_.Perennial.bytes.Buffer.wp_Write
+bufferedReader__Read: =_root_.Perennial.bytes.Buffer.wp_Bytes =_root_.Perennial.bytes.Buffer.wp_Cap =_root_.Perennial.bytes.Buffer.wp_Write
 bufferedReader__reset: =_root_.Perennial.bytes.Buffer.wp_Len
 newMuxConn:
 MuxConn__Read: bufferedReader__Read

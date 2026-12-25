@@ -1,8 +1,8 @@
 /-
 **`newConfig` and `parse` over linked results** (real start-up, 2026-12-24; Lean-first, no Rocq counterpart): the proofs of
 `etcdmain`'s configuration composed with the linked results of `flag`, `pkg/v3/flags`, `featuregate` and `embed`, so that
-each theorem's hypotheses are exactly the specs that have no proof yet: functions Perennial does not translate at this
-pin (`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or this repository does not (`net.ParseIP`), a log line Perennial's `reflect` model is stuck on
+each theorem's hypotheses are exactly the specs that are not linked here: functions Perennial proves
+(`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or this repository does not translate (`net.ParseIP`), a log line Perennial's `reflect` model is stuck on
 (`featuregate.sprintfEnabled.law`) and etcd's loggers (`logutil.CreateDefaultZapLogger`, `embed.Config.setupLogging`).
 -/
 module
@@ -67,7 +67,7 @@ theorem etcdmain.config.parse.wp_linked [ExtSemantics clockExt] [ClockSemOk] [Ha
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF)
     (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
     (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.spec (GF := GF) (hG := hG))
+    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
     (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
     (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_CreateLogger : logutil.CreateDefaultZapLogger.spec (GF := GF) (hG := hG))

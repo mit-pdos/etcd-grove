@@ -29,7 +29,6 @@ public import Proof.github_com.soheilhy.cmux.muxListener__Accept
 public import Proof.github_com.soheilhy.cmux.newMuxConn
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.sync.Link
-public import Spec.bytes.Buffer__Cap
 
 @[expose] public section
 
@@ -72,6 +71,14 @@ theorem cmux.wp_hasHTTP2Preface :
 theorem cmux.wp_HTTP2 :
     EtcdGrove.cmux.HTTP2.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cmux.HTTP2.wp_proof cmux.wp_hasHTTP2Preface
+
+theorem cmux.bufferedReader.wp_Read :
+    EtcdGrove.cmux.bufferedReader.Read.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cmux.bufferedReader.Read.wp_proof _root_.Perennial.bytes.Buffer.wp_Bytes _root_.Perennial.bytes.Buffer.wp_Cap _root_.Perennial.bytes.Buffer.wp_Write
+
+theorem cmux.MuxConn.wp_Read :
+    EtcdGrove.cmux.MuxConn.Read.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cmux.MuxConn.Read.wp_proof cmux.bufferedReader.wp_Read
 
 theorem cmux.bufferedReader.wp_reset :
     EtcdGrove.cmux.bufferedReader.reset.spec (GF := GF) (hG := hG) :=
@@ -121,37 +128,15 @@ theorem cmux.cMux.wp_handleErr :
     EtcdGrove.cmux.cMux.handleErr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cmux.cMux.handleErr.wp_proof
 
-end links_hasLC
-
-/-! The results that reach a function specified but not proved yet (a later unit's):
-its spec is a hypothesis (`h_<fn>`) of each of them. -/
-section links_pending
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.soheilhy.cmux.Assumptions]
-variable [π : Net.NetProtoGS]
-variable (h_Buffer_Cap : _root_.Perennial.bytes.Buffer.Cap.spec (GF := GF) (hG := hG))
-include h_Buffer_Cap
-
-theorem cmux.bufferedReader.wp_Read :
-    EtcdGrove.cmux.bufferedReader.Read.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cmux.bufferedReader.Read.wp_proof _root_.Perennial.bytes.Buffer.wp_Bytes h_Buffer_Cap _root_.Perennial.bytes.Buffer.wp_Write
-
-theorem cmux.MuxConn.wp_Read :
-    EtcdGrove.cmux.MuxConn.Read.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cmux.MuxConn.Read.wp_proof (cmux.bufferedReader.wp_Read h_Buffer_Cap)
-
 theorem cmux.cMux.wp_serve :
     EtcdGrove.cmux.cMux.serve.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cmux.cMux.serve.wp_proof cmux.wp_newMuxConn (cmux.MuxConn.wp_Read h_Buffer_Cap) (cmux.bufferedReader.wp_Read h_Buffer_Cap) cmux.MuxConn.wp_startSniffing cmux.MuxConn.wp_doneSniffing cmux.cMux.wp_handleErr _root_.Perennial.sync.WaitGroup.wp_Done
+  EtcdGrove.cmux.cMux.serve.wp_proof cmux.wp_newMuxConn cmux.MuxConn.wp_Read cmux.bufferedReader.wp_Read cmux.MuxConn.wp_startSniffing cmux.MuxConn.wp_doneSniffing cmux.cMux.wp_handleErr _root_.Perennial.sync.WaitGroup.wp_Done
 
 theorem cmux.cMux.wp_Serve :
     EtcdGrove.cmux.cMux.Serve.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cmux.cMux.Serve.wp_proof (cmux.cMux.wp_serve h_Buffer_Cap) cmux.cMux.wp_closeDoneChans cmux.cMux.wp_handleErr _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Wait
+  EtcdGrove.cmux.cMux.Serve.wp_proof cmux.cMux.wp_serve cmux.cMux.wp_closeDoneChans cmux.cMux.wp_handleErr _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Wait
 
-end links_pending
+end links_hasLC
 
 end cmux_links
 end EtcdGrove

@@ -2,9 +2,9 @@
 # only compute; all Lean-first), read by `etc/gen-link.py --embed`: `<fn>: <callees in the order of <fn>.wp_proof's
 # hypotheses>`. The results are in the namespace `embed_config`.
 #
-# Proved but not linked, a callee having no proof yet: `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
-# (`checkBindURLs`, `Config.setupLogging`), `parseCompactionRetention` (`time.ParseDuration`, names only),
-# `Config.UpdateDefaultClusterFromName` (`URL.Hostname` and `URL.Port`, over `strings.LastIndexByte`, not translated).
+# Proved but not linked: `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
+# (`checkBindURLs`, `Config.setupLogging`), `parseCompactionRetention` (`time.ParseDuration.specText`),
+# `Config.UpdateDefaultClusterFromName` (`URL.Hostname` and `URL.Port`, over `strings.LastIndexByte`).
 #
 # the feature gate (as `etc/link-lean-first-common.txt`)
 zap_NewNop:

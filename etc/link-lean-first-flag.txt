@@ -2,8 +2,8 @@
 # `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace `flag`.
 # (real start-up, 2026-12-24)
 #
-# Not linked: `durationValue__Set`, whose proof takes `time.ParseDuration`'s spec, which nothing proves yet
-# (`Spec/time/ParseDuration.lean`).
+# Not linked: `durationValue__Set`, whose proof takes `time.ParseDuration.specText` (proved, `Proof/time/ParseDuration.lean`):
+# not linked yet.
 #
 # `strconv.ParseUint` in base 0
 strconv_ParseUint+AtBase0:

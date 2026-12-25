@@ -307,7 +307,7 @@ theorem wf_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : Boot
 
 theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bytes G :=
-  And.intro h.e_bytes ⟨wf_errors h, wf_io h, True.intro⟩
+  And.intro h.e_bytes ⟨wf_errors h, wf_io h, wf_internal_bytealg h, True.intro⟩
 
 theorem wf_bufio {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bufio G :=
@@ -629,7 +629,7 @@ theorem wfO_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : Boo
 theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bytes ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, True.intro⟩
+    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, wfO_internal_bytealg h S hS, True.intro⟩
 
 theorem wfO_bufio {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bufio (gOff S G) :=

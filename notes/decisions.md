@@ -46089,7 +46089,7 @@ a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in
   `ownTokAuth γs`: no goroutine sends on a closed channel.
 
 **Proved.** Every function `embed` reaches but `HTTP1` (`cmux/Link.lean`, `etc/gen-link.py --cmux`). `cMux.Serve`, `cMux.serve`,
-`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it.
+`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it (until its pin `9d4e66fab`, 2026-12-25; proved since).
 **Open.** `HTTP1` is specified only: it needs `bufio.(*Reader).ReadLine` and `http.ParseHTTPVersion` with bodies. `HandleError` and
 `SetReadTimeout` have no spec; `embed` calls neither.
 

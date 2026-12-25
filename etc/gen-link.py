@@ -128,7 +128,7 @@ timeout, `NewListenerWithOpts`) over the net extension, from etc/link-lean-first
 results are in the namespace `transport`.
 `--cmux` links the proofs of `github.com/soheilhy/cmux` (the port multiplexer of etcd's peer and client
 ports) over the net extension, from etc/link-lean-first-cmux.txt; its results are in the namespace
-`cmux_links`, those that reach `bytes.Buffer.Cap` over its spec as a hypothesis.
+`cmux_links`.
 `--mirror` links the proofs of `client/v3/mirror` (the prefix syncer, #102 item 8) from
 etc/link-lean-first-mirror.txt, as `--ordering`; its results are in the namespace `mirror`.
 
@@ -1150,7 +1150,7 @@ LEAN_FIRST["--cmux"] = ("link-lean-first-cmux.txt", "github_com.soheilhy.cmux",
 NAMESPACED["--cmux"] = "cmux_links"
 EXTS["--cmux"] = "[HasExt Net.netExt]"
 PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
-EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Spec.bytes.Buffer__Cap"]
+EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link"]
 # (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
 # initializers build
 LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",

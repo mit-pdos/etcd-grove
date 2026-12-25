@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 theorem embed.parseCompactionRetention.wp_proof
     (hAtoi : _root_.Perennial.strconv.Atoi.spec (GF := GF) (hG := hG))
-    (hParse : _root_.Perennial.time.ParseDuration.spec (GF := GF) (hG := hG)) :
+    (hParse : _root_.Perennial.time.ParseDuration.specText (GF := GF) (hG := hG)) :
     embed.parseCompactionRetention.spec (GF := GF) (hG := hG) := by
   intro mode retention ret h
   wp_start as #Hv

@@ -35,7 +35,8 @@ case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
 - **`strconv.ParseUint` in base 0.** Perennial's spec covers bases 2 to 36; `flag`'s integer values parse in base 0. Workaround:
   `ParseUint.specBase0`, on a number's decimal text (`{Spec,Proof}/{internal/strconv/ParseUintAtBase0,strconv/ParseUintBase0}.lean`).
   `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
-- **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+- **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves the three; `specText`, `specAscii` and `specByte` are cases of its specs
+  (`Proof/time/ParseDuration.lean` for the first), still to be linked. Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
@@ -6385,7 +6386,7 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** None needed. Read from the translator's code and the generated `newListener`; no Go program was run.
 - **Proposed change.** `X: cond, Y: getCond(i)` in that loop. Every translated `case` with a list changes.
 
-## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux)
+## `bytes.Buffer.Cap` is not translated (2026-12-24, real start-up, cmux) -- DONE (perennial#772, pin `9d4e66fab`, 2026-12-25: `Spec/bytes/Buffer__Cap.lean` deleted, `cmux_links` without the hypothesis)
 
 - **Where.** cmux v0.1.5's `bufferedReader.Read` (`buffer.go`), which every connection of a cmux listener reads through:
   once sniffing is over it tests `s.buffer.Cap() != 0`. Perennial lists the methods of `bytes` it translates

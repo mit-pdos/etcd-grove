@@ -2,9 +2,8 @@
 `time.ParseDuration(s)` (`time/format.go:1621`, go1.27.3) of the text `d.String()` of a duration `d` that is not
 negative: `d`. `time.durationText` is that text (`Duration.format`, `time/time.go:957`). (real start-up, 2026-12-24)
 
-**Not proved, and linked nowhere**: Perennial does not translate `ParseDuration` (`Perennial/Code/time.toml`), and its spec
-of `Duration.String` returns some string. The proof that needs it (`embed.parseCompactionRetention`) takes this spec as a
-hypothesis. Lean-first.
+A case of Perennial's `time.ParseDuration.spec`, which is of any string (`Proof/time/ParseDuration.lean`). Perennial's spec of
+`Duration.String` returns some string, so that text is defined here. Lean-first.
 -/
 module
 
@@ -53,7 +52,7 @@ variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
 /-- **`time.ParseDuration(s)`** of the text of a duration `d ≥ 0`: `d`, and no error. -/
-abbrev time.ParseDuration.spec : Prop :=
+abbrev time.ParseDuration.specText : Prop :=
   ∀ (d : w64), 0 ≤ sint.Z d →
   {{ isPkgInit (PROP := IProp GF) pkg_id.time }}
     (App (Val (@! time.ParseDuration)) (Val #(time.durationText (sint.nat d))))
