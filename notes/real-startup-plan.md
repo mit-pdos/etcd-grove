@@ -402,4 +402,5 @@ Missing from the model or the proof:
 - **B13**, the temporary omissions of section 12.
 - **B14**, the coming fields of the deployment, quota and `StopAfter`: section 13.
 - **B15**, the five packages with very large tables (`notes/axiom-review/omitted-tables/README.md`): that etcd's main reaches none of their readers rests on conditions 7-10 there, read in the source and in
-  `Args`, not checked: no certificate, auto-TLS, discovery, config-file or tracing flag, `http://` client URLs, no subcommand. A change of `Args` must be checked against them. `NO_PROXY` is open for every program.
+  `Args`, not checked: no certificate, auto-TLS, discovery, config-file or tracing flag, `http://` client URLs, no subcommand. A change of `Args` must be checked against them. `NO_PROXY` is settled for the etcd and k8s deployments
+  and for etcd's main by coordinator-E's answer (#102 8061829508): only trusted functions read the two tables (`etc/global-readers/run-table-readers.sh`); that run too rests on `Args`' flags.

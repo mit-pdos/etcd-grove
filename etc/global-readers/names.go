@@ -21,6 +21,14 @@ import (
 // anywhere but in another variable of PKG, needs one of these functions to have run, or PKG's initializers to have given the address away.
 // Not seen: writes by reflection, unsafe or assembly.
 func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, roots, controls, except, cut, varsOf []string) int {
+	var bodies map[string]string
+	if bodiesFile != "" {
+		var err error
+		if bodies, err = readBodies(bodiesFile); err != nil {
+			fmt.Println(err)
+			return 2
+		}
+	}
 	want := map[*ssa.Function]string{}
 	for _, n := range calls {
 		f := byName[n]
@@ -63,27 +71,8 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 	status := 0
 	told := map[string]bool{} // the packages of varsOf that a control reaches
 	for i, names := range [][]string{roots, controls} {
-		a.cut, a.cutEdge = map[*ssa.Function]bool{}, map[[2]*ssa.Function]bool{}
-		for _, n := range cut {
-			if f, g, ok := strings.Cut(n, ">"); ok { // caller>callee
-				if byName[f] == nil || byName[g] == nil {
-					fmt.Println("no such function:", n)
-					return 2
-				}
-				if i == 0 {
-					fmt.Println("roots are not followed from", f, "into", g)
-					a.cutEdge[[2]*ssa.Function{byName[f], byName[g]}] = true
-				}
-				continue
-			}
-			if byName[n] == nil {
-				fmt.Println("no such function:", n)
-				return 2
-			}
-			if i == 0 {
-				fmt.Println("roots are not followed into", n)
-				a.cut[byName[n]] = true
-			}
+		if !a.setCuts(byName, cut, i == 0) {
+			return 2
 		}
 		if a.whole && i == 0 {
 			for _, n := range varsOf {
@@ -131,6 +120,15 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 			if a.whole && i == 0 && len(from) > 0 {
 				a.within(n, from, hit)
 			}
+			if a.whole && i == 0 && !a.checkOptions(n, except) {
+				status = 1
+			}
+			if a.whole && i == 0 && bodies != nil {
+				if a.frontier(n, bodies, hit) > 0 {
+					status = 1
+				}
+				continue
+			}
 			if i == 0 && len(hit) > 0 || i == 1 && len(hit) == 0 {
 				status = 1
 			}
@@ -142,8 +140,39 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 			status = 1
 		}
 	}
-	fmt.Println(map[int]string{0: "OK: no root reaches one; every control does", 1: "FAILED"}[status])
+	ok := "OK: no root reaches one; every control does"
+	if bodies != nil {
+		ok = "OK: no function with a translated body is one of them, whoever calls it; every control reaches one"
+	}
+	fmt.Println(map[int]string{0: ok, 1: "FAILED"}[status])
 	return status
+}
+
+// setCuts: the roots do not follow cut (a function, or caller>callee), the controls do.
+func (a *analysis) setCuts(byName map[string]*ssa.Function, cut []string, root bool) bool {
+	a.cut, a.cutEdge = map[*ssa.Function]bool{}, map[[2]*ssa.Function]bool{}
+	for _, n := range cut {
+		if f, g, ok := strings.Cut(n, ">"); ok { // caller>callee
+			if byName[f] == nil || byName[g] == nil {
+				fmt.Println("no such function:", n)
+				return false
+			}
+			if root {
+				fmt.Println("roots are not followed from", f, "into", g)
+				a.cutEdge[[2]*ssa.Function{byName[f], byName[g]}] = true
+			}
+			continue
+		}
+		if byName[n] == nil {
+			fmt.Println("no such function:", n)
+			return false
+		}
+		if root {
+			fmt.Println("roots are not followed into", n)
+			a.cut[byName[n]] = true
+		}
+	}
+	return true
 }
 
 // mentionRuns: does one of the mentions of f run?
