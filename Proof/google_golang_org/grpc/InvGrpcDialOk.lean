@@ -64,14 +64,15 @@ world each way to write there starts with the preface, or writes nothing:
    `checkClientOk` has `clientDialsDirect`.
 3. **Raw net code** that holds `ccDialOk a`, or `grpcAddrAt a Svc` through `grpcAddrAt_dialOk`: the protocols are existential there, and
    the one thing known of them is `grpcCliPI_preface`, so it can write only a prefix of the preface. `net.Dial` uses no proxy.
-4. **A bridge** (`third_party/bridge`) copies what its own client writes; that client is a grpc connection.
+4. **A bridge** (`third_party/bridge`) copies what its own client writes; that client is a grpc connection, or raw net code
+   (point 3), which writes a prefix of the preface.
 5. **net/http's clients**, for which this law rests on their own specs: a client whose proxy is `a` would write `GET http://…` or
-   `CONNECT` to `a`, and one sent to `a` itself `GET /…`. The specs that send a request ask for `httpProtoAt`, which excludes both, but for one known gap,
-   `rafthttp.addPeerToProber.implOk` (audit of #102, branch `p2-su-httpproxy`): **this law is true only with that gap closed.**
+   `CONNECT` to `a`, and one sent to `a` itself `GET /…`. Each spec or axiom that sends a request asks for `httpProtoAt` of the address,
+   or for its two parts (its protocol is HTTP, and this process uses no proxy for it), itself or inside a server's predicates. That excludes both.
+   (The contract `promoteHTTPOk` does not ask for it; nothing supplies that contract.)
    A new spec that sends an HTTP request must take `httpProtoAt`, and one that makes a gRPC connection `grpcDialDirect`.
-**It needs two repairs, and must not land before them**: the prober's (`p2-su-httpproxy`, point 5), and `p2-su-envis`, by which
-`http.noProxyEnv` says that the environment is there and names no proxy (`Fs.EnvIs`). Before it, `noProxyEnv` held for free in a proof that
-registers the Linux extension at another interpretation, and then a client behind a proxy met `grpcDialDirect`.
+So it rests on two things: `Fs.EnvIs` in `http.noProxyEnv` (the environment is there and names no proxy; it cannot be had for free), and
+`httpProtoAt`, or its parts, in every spec that sends an HTTP request, the prober's included (`rafthttp.addPeerToProber`).
 The environment: `noProxyEnv` speaks of the initial one; `os.Setenv`, `Unsetenv` and `Clearenv` have neither model nor spec.
 It is true of the intended reading `grpcCliP Svc` (`grpcCliP_first`, `InvGrpcCallLib.lean`), which also meets
 `grpcCliPI_preface` (`grpcCliP_preface`), so the two laws are consistent. -/
