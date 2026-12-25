@@ -20,6 +20,10 @@ One entry per defect, newest first, in this format:
   `Proof/net/ListenerDeadline.lean`: after a failed `SetReadDeadline` or `SetDeadline` no `Read` returns a byte), proved of a `*net.TCPConn`; the keep-alive
   listener's two specs take and give it. `newListener`'s and `NewListenerWithOpts`'s premise "no timeout" becomes "no timeout, or the options'
   `ListenConfig` has no `Control` function", which every option of the package meets. `newKeepAliveListener` takes such a `ListenConfig` or `nil`.
+- **The timeout dialer** (`timeout_dialer.go`, the wrapper's other builder) has no spec. The trusted one it could affect,
+  `transport.NewTimeoutTransport.implOk`, holds as before: `NewTransport` always sets the transport's `DialContext`, and net/http's
+  `Transport.dial` calls `Dial` only when `DialContext` is nil (go1.27.3), so the dialer never runs. To check again if etcd's
+  `NewTimeoutTransport` changes which of the two it sets.
 - **Decision.** Asked for by the start-up proof's lead. No axiom, no contract of `Proof/net/ListenerOk.lean` and nothing of the net extension changes.
   `SpecPlan/` is not touched.
 
