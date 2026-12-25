@@ -81,14 +81,14 @@ instance srvCfgIs_persistent (cv : server.Config) (lg : Loc) (pl : List server.P
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Persistent (srvCfgIs (GF := GF) cv lg pl im cfg) := by
   unfold srvCfgIs; infer_instance
 
-/-- **`NewServer(cfg)` for a member at rest**, the environment and the thread token given: an error `Er` holds of and the token, or the
+/-- **`NewServer(cfg)` for a member at rest**, the environment and the thread token given: no server, an error `Er` holds of and the token, or the
 built member (`nsStepB`'s success; `rb` is `Exist`'s answer: at `true` the initial corruption check may run first). -/
 def newServerAt (Er : GoInterface → IProp GF) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
     (cv : server.Config) (lg : Loc) (pl : List server.Peer) (ReqOK : ReqNames → Prop) (im rb : Bool) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Φ : val → IProp GF),
     srvCfgIs cv lg pl im cfg -∗
     (∀ (srv : Loc) (err : GoInterface),
-        ((Er err ∗ threadTok) ∨
+        ((⌜srv = null⌝ ∗ Er err ∗ threadTok) ∨
           (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
             ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName), ⌜ReqOK ρ ∧ Pl γl⌝ ∗
               ((⌜rb = false⌝ ∗ Bt srv ρ E₀ γl) ∨ srvInitCheckOk srv (Bt srv ρ E₀ γl)))) -∗
@@ -172,9 +172,16 @@ theorem nsStep1_toB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp
   iapply HΦe
   iintro %Φ HΦ
   iunfold newServerAt at H
-  iapply H $$ [] HΦ
-  iapply srvCfgIs_member cv lg pl cluster M pu cu fgp bch Hfgp Hdom Hct
-  iframe Hclm Hsls Hpu Hcu Hfg Hfgc Hflc
+  iapply H $$ []
+  · iapply srvCfgIs_member cv lg pl cluster M pu cu fgp bch Hfgp Hdom Hct
+    iframe Hclm Hsls Hpu Hcu Hfg Hfgc Hflc
+  iintro %srv %err Hres
+  iapply HΦ
+  icases Hres with (⟨-, He, Htok⟩ | Hres)
+  · ileft
+    iframe He Htok
+  iright
+  iexact Hres
 
 /-- **The old step is an instance** of `nsStepE`. -/
 theorem nsStepE_toB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)

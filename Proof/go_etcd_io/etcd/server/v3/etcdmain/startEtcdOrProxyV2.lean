@@ -134,7 +134,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     iexact H
   try wp_auto
   wp_apply wp_parse p f l m r0 _ _ sets hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hraft]
-    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, Hrefs, Hgate, Hset, Hraft⟩
+    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hgate, Hset, Hraft⟩
   · unfold etcdmain.ownCmd etcdmain.ownMainSt
     simp only [named]
     iframe Hec Hst Hcmd Hraft; iframe #
@@ -191,6 +191,8 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
   ihave Hec : iprop((structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c) $$ [Hec]
   · rw [hc]; iexact Hec
   rw [← hlgc, ← hmuc]
+  ihave #Hlgdc : embed.isLogged c $$ []
+  · rw [hc, embed.isLogged_defaultedCluster]; iexact Hlgd
   clear hc
   wp_join at next with [lg dhErr]
   · rcases st with ie | _
@@ -247,7 +249,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
         rw [hkr.1, hkr.2.2.1, hkr.2.2.2.1, hkr.2.2.2.2, hdirc]
         simp only [named]
         iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate Hraft HD Hown HF; iframe #
-        ipureintro; exact hcfg
+        ipureintro; exact ⟨⟨hso, r0, hok, hkr⟩, hcfg⟩
       try wp_auto
       wp_join_done
   iintro ⟨%stopped, %errc, %err, Hsp, Hep, Herr, Hcp, Hlp, HQ⟩

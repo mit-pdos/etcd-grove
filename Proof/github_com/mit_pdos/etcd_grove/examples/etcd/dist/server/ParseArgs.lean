@@ -32,13 +32,7 @@ variable [sem : go.Semantics]
 theorem embedCfg_defaultLogging (c : server.Config) (ps : List server.Peer) (r : embed.ParsedRefs) :
     (r.logOutputs ↦* [go!"default"] ∗ r.loggerMu ↦ (zeroValDef : _root_.Perennial.sync.RWMutex) : IProp GF) ⊢
       embed.defaultLogging (embedCfg c ps r) := by
-  unfold embed.defaultLogging
-  iintro ⟨Hout, Hmu⟩
-  isplitr
-  · ipureintro
-    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  rw [show (embedCfg c ps r).LogOutputs' = r.logOutputs from rfl, show (embedCfg c ps r).loggerMu' = r.loggerMu from rfl]
-  iframe Hout Hmu
+  exact embed.defaultLogging_fresh (embedCfg c ps r) ⟨rfl, rfl, rfl, rfl⟩ rfl
 
 /-- See the file header. `wp_parse` is `etcdmain.config.parse.wp_linked`'s conclusion. -/
 theorem parseArgs_of (wp_parse : etcdmain.config.parse.spec (GF := GF) (hG := hG) embed.defaultLogging)
@@ -58,7 +52,7 @@ theorem parseArgs_of (wp_parse : etcdmain.config.parse.spec (GF := GF) (hG := hG
       (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"parse")) (Val #arguments))
     {{ (r : embed.ParsedRefs) (c' : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
         ⌜etcdmain.keepsRefs r0 r ∧ embed.sameButLogging (embedCfg c ps r) c'⌝ ∗
-        (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗
+        (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗ embed.isLogged c' ∗
         etcdmain.ownParsed r (argVals c) ∗
         featuregate.isGate r0.gate serverGateKnown (featuregate.setGates serverGateKnown ∅ (argGates c)) ∗
         (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗

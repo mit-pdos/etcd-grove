@@ -125,7 +125,7 @@ theorem mainArgs_stateOk [GoGlobalContext] {c : server.Config} (ps : List server
   have hc := parsedCfg_mainArgs c ps r0 lvl { r0 with
     listenClientHttp := slice.nil, listenMetrics := slice.nil, endpoints := slice.nil, cipherSuites := slice.nil,
     clientHostnames := slice.nil, peerCNs := slice.nil, peerHostnames := slice.nil } ⟨rfl, rfl, rfl, rfl, rfl⟩
-  refine { noDNS := ?_, advertised := ?_, gate := ?_, registered := ?_, bind := ?_, host := ?_, advertise := ?_,
+  refine { noDNS := ?_, advertised := ?_, gate := ?_, discovery := ?_, registered := ?_, bind := ?_, host := ?_, advertise := ?_,
            checkpoint := ?_, valid := ?_ }
   · exact ⟨congrArg (·.DNSCluster') hc, congrArg (·.DNSClusterServiceName') hc⟩
   · intro _
@@ -133,6 +133,7 @@ theorem mainArgs_stateOk [GoGlobalContext] {c : server.Config} (ps : List server
     rw [List.map_append]
     exact List.mem_append_left _ (by simp [MainArg.name])
   · exact ⟨congrArg (·.ServerFeatureGate') hc, congrArg (·.FlagsExplicitlySet') hc, congrArg (·.loggerMu') hc⟩
+  · exact ⟨congrArg (·.DiscoveryCfg'.ConfigSpec'.Secure') hc, congrArg (·.DiscoveryCfg'.ConfigSpec'.Auth') hc⟩
   · intro n hn
     obtain ⟨a, -, rfl⟩ := List.mem_map.1 hn
     exact a.name_mem

@@ -37,7 +37,7 @@ theorem etcdmain.config.validate.wp_proof (P : _root_.Perennial.go_etcd_io.etcd.
   · iframe Hfb;
   rw [decide_eq_false (by decide : ¬ (go!"exit" : GoString) = go!"proxy")]
   wp_auto
-  wp_apply wp_Validate _ g (DFrac.own 1) c lp lc lh lm ap ac K E h1 h2 h3 h4 h5 h6 h7 $$ [HP Hec Hlp Hlc Hlh Hlm Hap Hac] as %c' ⟨%hs, Hec, #Hlg, Hmu, Hlp, Hlc, Hlh, Hlm, Hap, Hac⟩
+  wp_apply wp_Validate _ g (DFrac.own 1) c lp lc lh lm ap ac K E h1 h2 h3 h4 h5 h6 h7 $$ [HP Hec Hlp Hlc Hlh Hlm Hap Hac] as %c' ⟨%hs, Hec, #Hlg, Hmu, #Hlgd, Hlp, Hlc, Hlh, Hlm, Hap, Hac⟩
   · iframe; iframe #
   iapply HΦ
   iframe Hec Hmu Hlp Hlc Hlh Hlm Hap Hac

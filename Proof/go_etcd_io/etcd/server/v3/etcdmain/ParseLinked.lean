@@ -85,6 +85,14 @@ theorem embed.Config.setupLogging.wp_linked (wp_Compact : slices.Compact.spec (G
     logutil.ConvertToZapLevel.wp_proof (logutil.ConvertToZapFormat.wp_proof fmt.ErrorfErrs.wp_proof) _root_.Perennial.sync.atomic.Int32.wp_Store
     (zap.Config.Build.wp_proof zap.NewNop.wp_proof) embed.NewZapLoggerBuilder.wp_proof
 
+/-- `Validate` of a deployment's logging, not yet set up or set up already, but for `slices.Compact`. -/
+theorem embed.Config.Validate.wp_linked
+    (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
+    embed.Config.Validate.spec (GF := GF) (hG := hG) embed.defaultLogging :=
+  embed.Config.Validate.wp_proof embed.defaultLogging (embed.Config.setupLogging.wp_linked wp_Compact)
+    (embed.checkBindURLs.wp_proof _root_.Perennial.net.SplitHostPort.wp_linked _root_.Perennial.net.ParseIP.wp_linked) embed_config.embed.wp_checkHostURLs
+    embed_config.featuregate.featureGate.wp_Enabled clientpkg.tlsutil.wp_GetTLSVersion flags.zap.Logger.wp_Warn flags.zap.wp_String
+
 /-- `parse`, for a deployment's logging. -/
 theorem etcdmain.config.parse.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
@@ -94,9 +102,7 @@ theorem etcdmain.config.parse.wp_linked [ExtSemantics clockExt] [ClockSemOk] [Ha
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.config.parse.spec (GF := GF) (hG := hG) embed.defaultLogging :=
   have wp_FlagToEnv := flags.FlagToEnv.wp_proof wp_ReplaceAll wp_ToUpper
-  have wp_Validate := embed.Config.Validate.wp_proof embed.defaultLogging (embed.Config.setupLogging.wp_linked wp_Compact)
-    (embed.checkBindURLs.wp_proof _root_.Perennial.net.SplitHostPort.wp_linked _root_.Perennial.net.ParseIP.wp_linked) embed_config.embed.wp_checkHostURLs
-    embed_config.featuregate.featureGate.wp_Enabled clientpkg.tlsutil.wp_GetTLSVersion flags.zap.Logger.wp_Warn flags.zap.wp_String
+  have wp_Validate := embed.Config.Validate.wp_linked wp_Compact
   etcdmain.config.parse.wp_proof embed.defaultLogging flag.FlagSet.wp_Parse flag.FlagSet.wp_Args flag.boolValue.wp_Set flag.stringValue.wp_Set
     flag.uintValue.wp_Set flag.uint64Value.wp_Set (flag.durationValue.Set.wp_proof wp_ParseDuration) flags.UniqueURLs.wp_Set
     flags.SelectiveStringValue.wp_Set (featuregate.featureGate.Set.wp_linked hlaw) wp_FlagToEnv os.Getenv.wp_linked

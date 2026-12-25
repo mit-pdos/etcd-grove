@@ -13,6 +13,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.ParseLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Main
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.identifyDataDirOrDie
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__GetLogger
 public import Proof.go_etcd_io.etcd.server.v3.embed.Config__SetupGlobalLoggers
@@ -99,6 +100,14 @@ theorem etcdmain.startEtcdOrProxyV2.wp_linked [HasExt reflectExt] (F : IProp GF)
     (embed.Config.UpdateDefaultClusterFromName.wp_linked wp_LastIndexByte) etcdmain.identifyDataDirOrDie.wp_linked
     (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write) zap.Strings.wp_proof flags.zap.wp_String
     zap.Error.wp_proof
+
+/-- **`Main`**, over any proof of `startEtcdOrProxyV2`: the logger that `checkSupportArch` makes is proved. -/
+theorem etcdmain.Main.wp_linked (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
+    (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
+    (wp_start_ : etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D) :
+    etcdmain.Main.spec (GF := GF) (hG := hG) P F lvl sets R qc D :=
+  etcdmain.Main.wp_proof P F lvl sets R qc D
+    (logutil.CreateDefaultZapLogger.wp_proof (zap.Config.Build.wp_proof zap.NewNop.wp_proof) _root_.Perennial.sync.atomic.Int32.wp_Store) wp_start_
 
 end linked
 

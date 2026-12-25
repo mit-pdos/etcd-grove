@@ -38,7 +38,7 @@ theorem NewServer.wp_fail [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : 
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG)) (h1 : zap.Error.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗ P }}
       (App (Val (@! NewServer)) (Val #cfg))
-    {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); Er err ∗ threadTok }} := by
+    {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); ⌜srv = null⌝ ∗ Er err ∗ threadTok }} := by
   wp_start as ⟨#Hzlg, HP⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -60,6 +60,7 @@ theorem NewServer.wp_fail [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : 
   · iexact Hzlg
   iapply HΦ
   iframe He Htok
+  ipureintro; rfl
 
 section member
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -186,10 +187,11 @@ theorem fresh_callNoMapE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (l
     isplitl
     · iExactEq Hreg; rfl
     iintro %_; itrivial
-  iintro !> %srv %err ⟨He, Htok⟩
+  iintro !> %srv %err ⟨%Hn, He, Htok⟩
   iapply HΦ'
   ileft
   iframe He Htok
+  ipureintro; exact Hn
 
 end X04
 end member

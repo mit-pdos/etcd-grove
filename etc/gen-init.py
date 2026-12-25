@@ -6942,9 +6942,26 @@ SPECIAL['gopkg_in.natefinch.lumberjack_v2'] = dict(
 `osChown = os.Chown`, `currentTime = time.Now` and `osStat = os.Stat` (taken, not called) and `megabyte`.""",
     alloc_types=_ALLOC_ANY)
 SPECIAL['go_etcd_io.etcd.pkg.v3.osutil'] = dict(
-    doc=_START_DOC + """: the function value
+    doc="""Its fact (`osutilInit`, `Base.lean`): the two mutexes with their invariants, over the empty list of
+handlers. Its initializer initializes its imports, allocates its variables and stores the function value
 `setDflSignal = dflSignal` (not called); the two mutexes and `interruptHandlers` are zero.""",
-    alloc_types=_ALLOC_ANY)
+    alloc_types={'interruptRegisterMu': '_root_.Perennial.sync.Mutex', 'interruptExitMu': '_root_.Perennial.sync.Mutex',
+                 'interruptHandlers': 'GoSlice', 'setDflSignal': '_'},
+    finish=['imod mono_list_own_alloc (GF := GF) ([] : List GoFunc) with ⟨%γl, Hhs, -⟩',
+            'icases (authHalves γl []).2 $$ Hhs with ⟨Hh1, Hh2⟩',
+            'imod token_alloc (GF := GF) with ⟨%γt, Htk⟩',
+            'imod sync.init_Mutex (registerInv γl) ⊤ (globalAddr interruptRegisterMu) $$ HinterruptRegisterMu '
+            '[HinterruptHandlers Hh1] with ⟨%γr, #Hmr⟩',
+            '· inext; iunfold registerInv; iexists slice.nil, []',
+            '  iframe HinterruptHandlers Hh1',
+            '  isplitl []',
+            '  · iapply ownSlice_nil',
+            '  · iapply ownSliceCap_nil',
+            'imod sync.init_Mutex (exitTok γt) ⊤ (globalAddr interruptExitMu) $$ HinterruptExitMu [Htk] with ⟨%γe, #Hme⟩',
+            '· inext; iunfold exitTok; iexact Htk',
+            'imod inv_alloc handlersN ⊤ (handlersInv γl γt) $$ [Hh2] with #Hhi',
+            '· inext; iunfold handlersInv; iexists []; iframe Hh2; ileft; iapply BigSepL.bigSepL_nil.2; itrivial'] +
+           FIN_PRE[:6] + ['imodintro', 'iunfold osutilInit', 'iexists γr, γe, γl, γt', 'iframe Hmr Hme Hhi'])
 SPECIAL['go_etcd_io.etcd.server.v3.proxy.grpcproxy.adapter'] = newvars_cfg(dict(
     doc=_START_DOC + """ (`errAlreadySentHeader`,
 an `errors.New` error)."""), ['errAlreadySentHeader'])

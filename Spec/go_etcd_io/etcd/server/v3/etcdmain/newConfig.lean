@@ -26,7 +26,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`newConfig()`**: the `config` at `p` in its default state (`mainSt0`), no flag set. (`logutil`'s default level
+/-- **`newConfig()`**: the `config` at `p` in its default state (`mainSt0`), no flag set; its feature gate is not nil. (`logutil`'s default level
 is a package variable, any string `lvl`.) -/
 abbrev etcdmain.newConfig.spec : Prop :=
   ∀ (lvl : GoString),
@@ -40,7 +40,7 @@ abbrev etcdmain.newConfig.spec : Prop :=
     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.newConfig)) (Val #()))
   {{ (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r : embed.CfgRefs), RET #p;
       etcdmain.ownCmd p f l m r (etcdmain.mainSt0 r lvl) [] ∗ embed.ownDiscovery r.secure r.auth ∗
-      embed.ownRaftTimeouts ∗
+      embed.ownRaftTimeouts ∗ ⌜r.gate ≠ null⌝ ∗
       □ (∀ (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool),
         ⌜(∀ f ∈ serverFeatures, (K !! f).isSome) ∧ featureLabelsOk K⌝ -∗ featuregate.isGate r.gate K E -∗
         isFeatureGate (fgOf r.gate) ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗

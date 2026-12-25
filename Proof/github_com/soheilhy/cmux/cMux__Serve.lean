@@ -55,13 +55,12 @@ theorem cmux.cMux.Serve.wp_proof
   wp_apply wp_with_defer as %defer defer
   try wp_auto
   imod sync.init_WaitGroup (nroot.@"wg") wg_ptr $$ wg with ⟨%γwg, #Hiswg, Hctr, Hwait⟩
-  ihave #Hlaw := sync.tokJoin.lendLaw_false (GF := GF) nroot
-  imod sync.tokJoin.init nroot iprop(False) wg_ptr γwg ⊤ (ThreadBoundLe.le _) $$ [$Hiswg $Hctr $Hwait $Hlaw] with Hadd
+  imod sync.tokJoinL.init nroot 1 wg_ptr γwg ⊤ (by have hb : threadBound GF ≤ 2 ^ 30 := ThreadBoundLe.le _; omega) $$ [$Hiswg $Hctr $Hwait] with Hadd
   imod ownToks_0 (GF := GF) γs with Ht0
-  ihave Hadd := sync.tokJoin.ownAdder_wand (ownToks γs 0) nroot iprop(False) wg_ptr 0 iprop(True) $$ [Ht0] Hadd
+  ihave Hadd := sync.tokJoinL.ownAdder_wand (ownToks γs 0) nroot 1 wg_ptr 0 iprop(True) $$ [Ht0] Hadd
   · iintro -; iexact Ht0
-  ihave HI : (∃ n : Nat, "Hs" ∷ ownTokAuth γs n ∗ "Hl" ∷ lisServe l (netAccepted la P Q) ∗ "Htok" ∷ threadTok ∗
-      "Hadd" ∷ sync.tokJoin.ownAdder nroot iprop(False) wg_ptr n (ownToks γs n) : IProp GF) $$ [Hs Hl Htok Hadd]
+  ihave HI : (∃ n : Nat, "Hs" ∷ ownTokAuth γs n ∗ "Hl" ∷ lisServe l (netAccepted la P Q) ∗ "Htok" ∷ levelTok 1 ∗
+      "Hadd" ∷ sync.tokJoinL.ownAdder nroot 1 wg_ptr n (ownToks γs n) : IProp GF) $$ [Hs Hl Htok Hadd]
   · iexists 0
     iframe
   wp_for HI
@@ -75,15 +74,19 @@ theorem cmux.cMux.Serve.wp_proof
   · -- a connection, given to a goroutine
     subst he
     wp_auto
-    wp_apply sync.tokJoin.WaitGroup.wp_Add_of hAdd (ownToks γs 1) nroot iprop(False) wg_ptr n (ownToks γs n)
+    wp_apply sync.tokJoinL.WaitGroup.wp_Add_of hAdd (ownToks γs 1) nroot 1 wg_ptr n (ownToks γs n)
       $$ [$Hsync $Hadd $Htok] as ⟨Hadd, Hdone⟩
     imod ownTokAuth_S γs n $$ Hs with ⟨Hs, Hp⟩
     wp_bind (Fork _)
-    iapply wp_fork_tok_self $$ [Hc Hp Hdone]
+    iapply (sync.tokJoinL.wp_fork nroot 1 wg_ptr (ownToks γs 1) _ _ CoPset.subseteq_top) $$ [Hdone] [Hc Hp]
+    · iexact Hdone
     · inext
-      wp_apply hserve m (GoInterface.ok ii) la P Q γs donec es c wg_ptr nroot iprop(False) $$ [$HM $Hc $Hp $Hdone] as Htok
-      iframe Htok
-      ipureintro; exact isPanic_intoVal ()
+      iintro Hdone Hrest
+      wp_apply hserve m (GoInterface.ok ii) la P Q γs donec es c wg_ptr nroot $$ [$HM $Hc $Hp $Hdone] as Htok
+      ihave Htt := (threadTok_level0 (GF := GF)).2 $$ [Htok Hrest]
+      · iframe
+      iframe Htt
+      try (ipureintro; exact isPanic_intoVal ())
     inext
     iintro Htok
     wp_auto
@@ -91,7 +94,7 @@ theorem cmux.cMux.Serve.wp_proof
     iframe
     iexists n + 1
     iframe Hs Hl Htok
-    iapply sync.tokJoin.ownAdder_wand (ownToks γs (n + 1)) nroot iprop(False) wg_ptr (n + 1) _ $$ [] Hadd
+    iapply sync.tokJoinL.ownAdder_wand (ownToks γs (n + 1)) nroot 1 wg_ptr (n + 1) _ $$ [] Hadd
     iintro H
     iapply ownToks_add_2 $$ H
   · -- an error
@@ -105,7 +108,7 @@ theorem cmux.cMux.Serve.wp_proof
     · wp_auto
       wp_for_post
       wp_apply hClose m $$ [$Hclos]
-      wp_apply sync.tokJoin.WaitGroup.wp_Wait_of hWait nroot iprop(False) wg_ptr n (ownToks γs n)
+      wp_apply sync.tokJoinL.WaitGroup.wp_Wait_of hWait nroot 1 wg_ptr n (ownToks γs n)
         $$ [$Hsync $Hadd] as ⟨Hts, -⟩
       (try wp_auto)
       iapply fupd_wp

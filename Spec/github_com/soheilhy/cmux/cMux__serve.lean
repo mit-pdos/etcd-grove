@@ -26,11 +26,11 @@ variable [π : NetProtoGS]
 /-- See the file header. -/
 abbrev cmux.cMux.serve.spec : Prop :=
   ∀ (m : Loc) (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF) (γs : GName) (donec : Loc)
-    (es : List cmux.matchersListener) (c : GoInterface) (wg : Loc) (N : Namespace) (L : IProp GF),
+    (es : List cmux.matchersListener) (c : GoInterface) (wg : Loc) (N : Namespace),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.isMux m l la P Q γs donec es ∗ netAccepted la P Q c ∗
-      ownToks γs 1 ∗ sync.tokJoin.ownDone N L wg (ownToks γs 1) }}
+      ownToks γs 1 ∗ sync.tokJoinL.ownDone N 1 wg (ownToks γs 1) }}
     (App (App (App (Val (m @!! go.GoType.PointerType cmux.cMux.ty @!! go!"serve")) (Val #c)) (Val #donec)) (Val #wg))
-  {{ RET #(); threadTok }}
+  {{ RET #(); levelTok 0 }}
 
 end spec
 

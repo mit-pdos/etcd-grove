@@ -20,6 +20,29 @@ One entry per defect, newest first, in this format:
   `envAll_of` where the fact is made.
 - **Decision.** Approved by coordinator-E (#102, 8068917929): it changes the meaning of the eleven axioms (each claims less).
 
+## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
+
+- **Spec.** `server.newServerAt`, the call in `server.nsStepE` and so in `MemberDiskI.newServer.lawE` (`dist/server/NewServerStep.lean`).
+- **Defect.** Its error case said nothing of the first result. `StartEtcd` stores it in `e.Server` before it tests the error, and its deferred `Close`
+  tests `e.Server != nil`: without `srv = null` the proof would have to stop a server that nothing describes.
+- **Evidence.** `server/embed/etcd.go:262`, `:438`, `:469`; every error return of `NewServer` is `return nil, err` (`etcdserver/server.go`).
+- **Change.** `⌜srv = null⌝` added to the error case. The proofs under it had it (`NewServer.specFreshGuardedErr`, `restart`'s, `NewServer.wp_fail`) and dropped
+  it. `nsStepB`, our start code's step, is unchanged and still follows.
+- **Decision.** Ours: a proved law made stronger; no axiom's text changes. `SpecPlan/` has none of these.
+## 2026-12-24: `setupLogging` and `Validate` can be called again, and `ownStart` says that its state is valid (`p2-su-start/2026-12-24`)
+
+- **Specs.** `embed.Config.{setupLogging,Validate}.spec`, `etcdmain.config.{validate,configFromCmdLine,parse}.spec`; the vocabulary `embed.defaultLogging`
+  (what `setupLogging`'s proof covers) and `etcdmain.ownStart` (what `startEtcd` is called with).
+- **Defect.** `StartEtcd` validates again the configuration that `parse` validated. `defaultLogging` asked for no logger builder and an unused `loggerMu`,
+  and the posts gave neither the builder's behavior nor the outputs' slice, so no spec applied to the second call. `ownStart` did not say that the flags'
+  state is valid (`stateOk`, `keepsRefs`), so `Validate`'s other premises could not be met either.
+- **Evidence.** `server/embed/etcd.go:111`; `config_logging.go:117` (`if cfg.ZapLoggerBuilder == nil`), `:172` (`cfg.ZapLoggerBuilder(cfg)` in either case).
+- **Change.** The precondition is weaker: any fraction of the outputs, the mutex unused or its owner's (`ownLoggerMu`), no builder or one that sets a good logger
+  (`setsLogger`). The five posts gain the persistent `embed.isLogged c'`, which with the logger and the mutex gives the precondition back
+  (`embed.defaultLogging_of_isLogged`). `ownStart` gains it, `startOk s`, and `∃ r0, stateOk r0 s ws ∧ keepsRefs r0 r`: `startEtcdOrProxyV2` proves them,
+  `startEtcd.law` (a hypothesis) may use them. `embed.ownLoggerMu` also offers a pool for tokens of one level (`ownLoggerMu_poolL`). Nothing is removed from a post,
+  and no premise is added. `Logging.lean` holds the logging's vocabulary, moved out of `Defs.lean`. `etcdmain.ownStart_Validate` is the second call.
+- **Decision.** Ours: proved specs made stronger; no axiom's text changes. `SpecPlan/` has none of these.
 ## 2026-12-24: `embed.NewConfig` gives its discovery fields' ownership (`p2-su-args/2026-12-24`)
 
 - **Spec.** `embed.NewConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/NewConfig.lean`).
@@ -67922,6 +67945,63 @@ The two production deployment statements are unchanged.
 - **Change**: the fact gains `zap.globalsInv`: `_globalMu` guards the two variables, a `zapLoggerOk` logger and a `zap.sugarOk` one. It is the mutex's write side, for any
   number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
 - **Decision**: made; every fact it had is kept.
+
+### 2026-12-25: `osutil.RegisterInterruptHandler` takes the right to call the handler once
+
+- **Spec**: `Spec/go_etcd_io/etcd/pkg/v3/osutil/RegisterInterruptHandler.lean`, in place of the hypothesis `osutil.RegisterInterruptHandler.law` of `startEtcd`.
+- **Defect**: the hypothesis asked nothing of the handler, and `osutil`'s package fact was `True`, so nothing could prove it.
+- **Change**: the package fact is `osutilInit` (`Proof/go_etcd_io/etcd/pkg/v3/osutil/Base.lean`): both mutexes and the list of handlers. The spec takes `handlerOnce h`,
+  the right to call `h` once if a signal arrives, which is free (`handlerOnce_quiet`) while `signalArrives` is `False`.
+- **Decision**: a one-shot right and not a persistent triple, because etcd registers `e.Close`, which panics when called twice. Which of the two signal options holds
+  is not decided here: `signalArrives` is the one definition that changes, and then `startEtcd` has to prove its handler.
+
+### 2026-12-25: etcd's main keeps its configuration without discovery
+
+- **Spec**: `etcdmain.stateOk` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/StateOk.lean`), what the parsed command line gives `startEtcdOrProxyV2`.
+- **Defect**: it did not say that the discovery configuration's `Secure` and `Auth` pointers are those of `NewConfig`. `StartEtcd`'s `print` reads through both.
+- **Change**: a new field, `discovery`. The one place that builds a `stateOk` (`dist/server/MainArgs.lean`) proves it.
+- **Decision**: made; a stronger fact, every user still proves.
+
+### 2026-12-25: `cMux.Serve` takes one level of the thread's token
+
+- **Spec**: `cmux.cMux.Serve.spec` and `cmux.cMux.serve.spec` (`Spec/github_com/soheilhy/cmux/`).
+- **Defect**: `Serve` took and gave back a whole `threadTok`. etcd calls it in goroutines that `Etcd.startHandler`'s wait group counts, and that group's `Done` keeps
+  level 0 of the token, so no caller in `embed` could have met the spec.
+- **Change**: `levelTok 1` in place of `threadTok`, the wait group by `sync.tokJoinL` at level 1, and at most `2 ^ 30` threads where it was `2 ^ 31` (the
+  levelled join asks that twice the thread bound fit in the wait group's counter). `serve` gives back `levelTok 0`. A caller with a whole token splits it.
+- **Other branches**: `p2-su-serve-fix/2026-12-24` (frozen) still has the old text. The two must agree when it lands: this one is meant to win.
+- **Decision**: made, approved by the coordinator; the two specs had no user outside cmux.
+
+### 2026-12-25: `etcdmain.memberStart.law` gets ten later credits
+
+- **Spec**: `etcdmain.memberStart.law` (`etcdmain/StartEtcdDefs.lean`), a hypothesis of `etcdmain.startEtcd.spec`.
+- **Defect**: the member's ghost boot spends ten later credits (`Robust.memberGenL_boot`), and they were a row of `Robust.memberFm` that nothing in etcd's main could give:
+  the deployment's program collects them from the steps of its own literal.
+- **Change**: `£ 10` in the law's premise, so the law is a weaker hypothesis, and the row is gone from `Robust.memberFm`. `startEtcd.wp_proof` gives them: its own first steps,
+  before it calls `embed.StartEtcd`, are at least ten (`wp_auto_lc 10`). No other spec carries them.
+- **Decision**: made; the law's one proof (`MemberDiskI.memberStart_of_lawE`) and its users still prove.
+
+### 2026-12-25: `NewConfig`'s feature gate is not nil
+
+- **Spec**: `etcdmain.newConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean`), and `etcdmain.gateLaw` (`StartState.lean`), its form in `ownStart`.
+- **Defect**: neither said that the gate's reference is not nil, which the server's configuration needs (`srvCfgIs`).
+- **Change**: both say it. The proof had the fact.
+- **Decision**: made; a stronger post, every user still proves.
+
+### 2026-12-25: `etcdmain.memberStart.law` knows whose configuration it is
+
+- **Spec**: `etcdmain.memberStart.law` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/StartEtcdDefs.lean`), a hypothesis of `startEtcd`.
+- **Defect**: it was for any references `r`, with no relation to the parsed command line and no fact of the feature gate. No proof could show that the configuration
+  `NewServer` gets is the member's.
+- **Change**: it gives the parse's `stateOk`, `keepsRefs` and the gate's `gateLaw`, which `startEtcd` has from `ownStart`.
+- **Decision**: made; a weaker hypothesis, now proved for the deployment's members (`Stage1.memberStart_linked`).
+
+### 2026-12-25: `embed.startServer.law` at any result variables
+
+- **Spec**: `embed.startServer.law` (`Proof/go_etcd_io/etcd/server/v3/embed/StartServer.lean`), of 2026-12-24.
+- **Defect**: it named `StartEtcd`'s two result variables, which the text from `NewServer` to `Start` reads nowhere.
+- **Change**: the two parameters are gone. Same proof.
+- **Decision**: made.
 
 ### 2026-12-24: `startEtcdOrProxyV2` takes its package variables from the packages' facts
 

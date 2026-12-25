@@ -52,10 +52,11 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := _) setDflSignal _ as HsetDflSignal
-  wp_apply wp_GlobalAlloc (V := _) interruptHandlers _ as HinterruptHandlers
-  wp_apply wp_GlobalAlloc (V := _) interruptExitMu _ as HinterruptExitMu
-  wp_apply wp_GlobalAlloc (V := _) interruptRegisterMu _ as HinterruptRegisterMu
+  wp_apply wp_GlobalAlloc (V := GoSlice) interruptHandlers _ as HinterruptHandlers
+  wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.Mutex) interruptExitMu _ as HinterruptExitMu
+  wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.Mutex) interruptRegisterMu _ as HinterruptRegisterMu
   wp_apply (_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.verify.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
   wp_apply (_root_.Perennial.go_uber_org.zap.wp_initialize'_lb _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
   wp_apply (_root_.Perennial.syscall.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
@@ -64,8 +65,29 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (_root_.Perennial.os.signal.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (_root_.Perennial.os.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of setDflSignal))
+  imod mono_list_own_alloc (GF := GF) ([] : List GoFunc) with ⟨%γl, Hhs, -⟩
+  icases (authHalves γl []).2 $$ Hhs with ⟨Hh1, Hh2⟩
+  imod token_alloc (GF := GF) with ⟨%γt, Htk⟩
+  imod sync.init_Mutex (registerInv γl) ⊤ (globalAddr interruptRegisterMu) $$ HinterruptRegisterMu [HinterruptHandlers Hh1] with ⟨%γr, #Hmr⟩
+  · inext; iunfold registerInv; iexists slice.nil, []
+    iframe HinterruptHandlers Hh1
+    isplitl []
+    · iapply ownSlice_nil
+    · iapply ownSliceCap_nil
+  imod sync.init_Mutex (exitTok γt) ⊤ (globalAddr interruptExitMu) $$ HinterruptExitMu [Htk] with ⟨%γe, #Hme⟩
+  · inext; iunfold exitTok; iexact Htk
+  imod inv_alloc handlersN ⊤ (handlersInv γl γt) $$ [Hh2] with #Hhi
+  · inext; iunfold handlersInv; iexists []; iframe Hh2; ileft; iapply BigSepL.bigSepL_nil.2; itrivial
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  imodintro
+  iunfold osutilInit
+  iexists γr, γe, γl, γt
+  iframe Hmr Hme Hhi
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

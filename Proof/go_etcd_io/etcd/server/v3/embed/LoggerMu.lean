@@ -29,11 +29,12 @@ variable [sem : go.Semantics]
 def embed.loggerSlot (mu : Loc) : IProp GF := _root_.Perennial.sync.ownRWMutex mu (fun _ => iprop(emp))
 
 /-- **The logger's mutex, for all its readers**: a reader slot for the owner's own calls of `GetLogger`, one after another
-(`ownLoggerMu_slot`), and, once, a pool of the other slots for calls by any number of goroutines (`ownLoggerMu_pool`). The thread bound is
-the pool's maker's to give. -/
+(`ownLoggerMu_slot`), and the other slots, for calls by any number of goroutines: a pool of them, made once, that a thread token
+borrows from (`ownLoggerMu_pool`), or a token of one level (`ownLoggerMu_poolL`). -/
 def embed.ownLoggerMu (mu : Loc) : IProp GF :=
-  iprop(embed.loggerSlot mu ∗
-    ∀ N : Namespace, ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ={⊤}=∗ ∃ γ : GName, threadPool.isThreadPool N γ (embed.loggerSlot mu))
+  iprop(embed.loggerSlot mu ∗ ∀ N : Namespace, ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ -∗
+    ((|={⊤}=> ∃ γ : GName, threadPool.isThreadPool N γ (embed.loggerSlot mu)) ∧
+      ∀ l : Nat, |={⊤}=> ∃ γ : GName, threadPool.isThreadPoolL N l γ (embed.loggerSlot mu)))
 
 variable [package_sem : _root_.Perennial.sync.Assumptions]
 
@@ -55,9 +56,14 @@ theorem embed.ownLoggerMu_init (mu : Loc) :
   iintro %N %Hb
   have hb : threadBound GF ≤ m + 1 := by
     rw [_root_.Perennial.sync.rwmutex.actualMaxReaders_unseal] at hm; omega
-  iapply threadPool.init N (embed.loggerSlot mu) ⊤ m hb
-  unfold embed.loggerSlot
-  iexact Hslots
+  isplit
+  · iapply threadPool.init N (embed.loggerSlot mu) ⊤ m hb
+    unfold embed.loggerSlot
+    iexact Hslots
+  · iintro %l
+    iapply threadPool.initL N l (embed.loggerSlot mu) ⊤ m hb
+    unfold embed.loggerSlot
+    iexact Hslots
 
 /-- The owner's slot, taken for a call and given back. -/
 theorem embed.ownLoggerMu_slot (mu : Loc) :
@@ -84,7 +90,19 @@ theorem embed.ownLoggerMu_pool (mu : Loc) (N : Namespace) (Hb : threadBound GF �
       |={⊤}=> embed.loggerSlot mu ∗ ∃ γ : GName, threadPool.isThreadPool N γ (embed.loggerSlot mu) := by
   unfold embed.ownLoggerMu
   iintro ⟨H1, H2⟩
-  imod H2 $$ %N %Hb with Hp
+  icases H2 $$ %N %Hb with ⟨H2, -⟩
+  imod H2 with Hp
+  imodintro
+  iframe H1 Hp
+
+/-- The same pool for tokens of level `l`: for goroutines that have given the other levels away. -/
+theorem embed.ownLoggerMu_poolL (mu : Loc) (N : Namespace) (l : Nat) (Hb : threadBound GF ≤ 2 ^ 30 - 1) :
+    embed.ownLoggerMu (GF := GF) (hG := hG) mu ⊢
+      |={⊤}=> embed.loggerSlot mu ∗ ∃ γ : GName, threadPool.isThreadPoolL N l γ (embed.loggerSlot mu) := by
+  unfold embed.ownLoggerMu
+  iintro ⟨H1, H2⟩
+  icases H2 $$ %N %Hb with ⟨-, H2⟩
+  imod H2 $$ %l with Hp
   imodintro
   iframe H1 Hp
 
