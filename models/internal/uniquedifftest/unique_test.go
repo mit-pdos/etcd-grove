@@ -1,10 +1,13 @@
 package uniquedifftest
 
 import (
+	"errors"
 	"math"
 	"net"
 	"net/netip"
+	"runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"unique"
 )
@@ -83,8 +86,9 @@ func TestConcurrent(t *testing.T) {
 func TestUnhashable(t *testing.T) {
 	func() {
 		defer func() {
-			if recover() == nil {
-				t.Error("no panic")
+			e, ok := recover().(error)
+			if !ok || e.Error() != "runtime error: hash of unhashable type []int" {
+				t.Errorf("panic: %v", e)
 			}
 		}()
 		unique.Make[any]([]int{1})
@@ -92,4 +96,83 @@ func TestUnhashable(t *testing.T) {
 	if unique.Make("after").Value() != "after" {
 		t.Error("after a panic")
 	}
+}
+
+// Signed zeros are equal inside a composite too, and a handle keeps the first value made while it is held.
+func TestSignedZero(t *testing.T) {
+	type pt struct{ x, y float64 }
+	neg := math.Copysign(0, -1)
+	a, b := unique.Make([2]float64{0, 1}), unique.Make([2]float64{neg, 1})
+	if a != b || math.Signbit(b.Value()[0]) {
+		t.Error("array")
+	}
+	c, d := unique.Make(pt{neg, 1}), unique.Make(pt{0, 1})
+	if c != d || !math.Signbit(d.Value().x) {
+		t.Error("struct")
+	}
+	runtime.KeepAlive(a)
+	runtime.KeepAlive(c)
+}
+
+// Handles of a zero-size type are equal as interfaces and as map keys, and so are handles of an interface holding its value.
+func TestZeroSize(t *testing.T) {
+	m := map[any]bool{}
+	for range 3 {
+		m[unique.Make(struct{}{})] = true
+		m[unique.Make([0]int{})] = true
+	}
+	if len(m) != 2 {
+		t.Error(len(m))
+	}
+	if unique.Make[any](struct{}{}) != unique.Make[any](struct{}{}) {
+		t.Error("in an interface")
+	}
+}
+
+// A handle stays canonical while handles of equal values of other types are made.
+func TestInterleavedTypes(t *testing.T) {
+	type myInt int
+	h, i, m := unique.Make[any](1), unique.Make(1), unique.Make(myInt(1))
+	if h != unique.Make[any](1) || i != unique.Make(1) || m != unique.Make(myInt(1)) || h != unique.Make[any](1) {
+		t.Error("a handle was replaced by another type's")
+	}
+}
+
+// Two interface types with the same printed name are two types.
+func TestSameNamedInterfaces(t *testing.T) {
+	e := errors.New("x")
+	f := func() any { type I interface{ Error() string }; return unique.Make[I](e) }
+	g := func() any { type I interface{ Error() string }; return unique.Make[I](e) }
+	a, b := f(), g()
+	if a == b || a != f() || b != g() {
+		t.Error("types of the same name confused")
+	}
+}
+
+// Goroutines that make the same new value at the same moment get the same handle.
+func TestConcurrentSameNew(t *testing.T) {
+	const n, rounds = 8, 1000
+	var hs [n]unique.Handle[key]
+	var at atomic.Int64 // spin barrier: a WaitGroup lets the goroutines start too far apart
+	wait := func(k int64) {
+		at.Add(1)
+		for at.Load() < k*n {
+			runtime.Gosched()
+		}
+	}
+	var wg sync.WaitGroup
+	for g := range n {
+		wg.Go(func() {
+			for r := range int64(rounds) {
+				wait(3*r + 1)
+				hs[g] = unique.Make(key{"new", r})
+				wait(3*r + 2)
+				if hs[g] != hs[0] {
+					t.Errorf("round %d: goroutine %d has another handle", r, g)
+				}
+				wait(3*r + 3) // everybody has read hs before it is written again
+			}
+		})
+	}
+	wg.Wait()
 }

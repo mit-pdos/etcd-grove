@@ -10,9 +10,16 @@
 // their types T are identical and their values are ==, which is Go's rule (a map per type, compared with the type's
 // ==); so two handles of a type are equal exactly if the values they were made of are. (Boxing the value itself would
 // not do: any(any(1)) == any(1), so Make[any](1) and Make[int](1) would share an entry.) A NaN equals nothing, in
-// both. Go drops an entry once no handle to it is left (its pointers are weak): nothing can compare a handle with one
-// that no longer exists, so keeping the entry forever is not observable but as memory. Go returns the address of one
-// variable for a zero-size type, whose values are all equal: the model's one entry.
+// both. Go returns the address of one variable for a zero-size type, whose values are all equal: the model's one entry.
+//
+// Limits: where a program can see a difference (measured: notes/axiom-review/unique-model.md). Go's entries are weak,
+// dropped once no handle refers to them, and Go clones the strings of a value; the model's entries are permanent and
+// keep the value as given. So the model is claimed only for a type T
+//   - whose == is identity: Make(0.0), dropped and collected, then Make(-0.0).Value() is -0 in Go and 0 here;
+//   - that holds no pointer the program watches: a cleanup, finalizer or weak pointer on it fires in Go, never here;
+//   - whose strings are not made by unsafe from memory that changes: Go's handle keeps the value.
+//
+// net/netip's addrDetail{isV6 bool; zoneV6 string}, the only type a verified program makes a handle of, is such a type.
 package unique
 
 import "sync"

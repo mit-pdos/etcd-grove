@@ -43,7 +43,7 @@ noncomputable def Make [GooseExts] [GoGlobalContext] : GoString :=
 /-- Value returns a shallow copy of the T value that produced the Handle.
     Value is safe for concurrent use by multiple goroutines.
 
-    go: handle.go:31:20 -/
+    go: handle.go:38:20 -/
 noncomputable def Handle.Value.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "h"
   (Lam BAnon
@@ -62,7 +62,7 @@ noncomputable def Handle.Value.impl [GooseExts] [GoGlobalContext] («T#tp» : go
     are equal if and only if the values used to produce them are equal.
     Make is safe for concurrent use by multiple goroutines.
 
-    go: handle.go:49:6 -/
+    go: handle.go:56:6 -/
 noncomputable def Make.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "value"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (Handle.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (Handle.ty «T#tp»)))) (Val #())))

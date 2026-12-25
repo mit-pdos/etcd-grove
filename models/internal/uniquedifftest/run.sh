@@ -22,7 +22,9 @@ ov=$(python3 goroot.py overlay "$M/../.lake/models/overlay-unique.json" --pkg un
 echo "== Go's unique"
 go vet ./internal/uniquedifftest/
 go test -count=1 "$@" ./internal/uniquedifftest/
+go test -race -count=1 "$@" ./internal/uniquedifftest/
 echo "== the model (models/unique)"
 go vet -overlay "$ov" ./internal/uniquedifftest/
 go test -count=1 -overlay "$ov" "$@" ./internal/uniquedifftest/
+go test -race -count=1 -overlay "$ov" "$@" ./internal/uniquedifftest/
 echo "uniquedifftest: ok"
