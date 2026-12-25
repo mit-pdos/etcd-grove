@@ -8,6 +8,8 @@
 #
 # the feature gate (as `etc/link-lean-first-common.txt`)
 zap_NewNop:
+# etcd main's logger, over the weak model of notes/known-limitations.md
+zap_Config__Build: zap_NewNop
 maps_Copy:
 featuregate_New: zap_NewNop
 featureGate__Add: maps_Copy

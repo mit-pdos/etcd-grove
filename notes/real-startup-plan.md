@@ -367,3 +367,24 @@ for today's programs, where a call-graph check finds no load and there is no sto
 top-level theorem runs etcd's main over these axioms**, settle mechanically the load (`durationValue.String` through `fmt`) and the store
 (`durationValue.Set`): show that none of the six functions can format or set main's flag values, or give those values a `startCell` discipline of their own.
 The packet that first proves `etcdmain.Main` over the axioms (piece "etcdmain") carries it. Details: `notes/axiom-review/rafthttp-timeouts/`.
+
+## 15. The logger (decided 2026-12-24)
+
+By zeldovich's ruling on printing and logging, the logger etcd's `main` builds is a weak model: `zap.Config.Build` returns `zap.NewNop()`'s logger and no error
+(`TrustedCode/go_uber_org/zap.lean`; coordinator-E, #102 8046781140). What it hides: `notes/known-limitations.md`. `zapLoggerOk` and every logging spec stay as they are, so nothing is to
+prove at the `Fatal` call sites. **`Args` must keep `--log-level=error`:** at `debug` the model would be wrong about branches of the program. The earlier designs (a real
+logger at error or fatal level: branches `p2-su-zap`, `p2-su-zapfatal`) are dropped.
+
+Left: `logutil.CreateDefaultZapLogger`, `embed.Config.setupLogging` and `SetupGlobalLoggers` over this model. `logutil`'s functions but `ConvertToZapLevel` are names only today, so the first two
+need lines in `Code/go_etcd_io/etcd/client/pkg/v3/logutil.toml` (not proposed yet).
+
+## 16. Open obligation: the 153 unapproved omissions
+
+Frans approved the `new` lines of `etc/omitted-inits.txt` (#102, 8047631011). The 153 lines that are `OTHER` and `old` (packages whose initializers were already left
+out of the deployment's earlier main, `examples/etcd/dist/server`; most say "translation not tried") are **not approved**. **Before any top-level theorem runs etcd's main**, each must be
+revisited: its initializer translated, or its line given a reason of an accepted class (`goose`, `large`, `empty`) that was checked. This is a precondition of the final step, beside
+section 14's; `grep -c '^OTHER.*| old |' etc/omitted-inits.txt` counts what is left.
+
+A trusted change that enters the closure of `etcd_robust`, `etcd_robust_nocrash` or `k8s_robust` is shown to Frans before it lands. The logger's model (section 15) does, for all three:
+the statements reach zap's class, which holds its body, and so do 20, 20 and 21 of their axioms. The one call in their programs' code is `clientv3.New`'s, made only when `Logger` is nil and
+`LogConfig` is set; `newClient.spec` requires a `Logger` that is not nil (`clientCfgOk`), so the proofs never use the model.

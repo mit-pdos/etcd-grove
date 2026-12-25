@@ -67810,3 +67810,10 @@ The two production deployment statements are unchanged.
 - **Change**: a get is exact and linearizable (`OpFull.getServed`, a new premise on leasing's gets) and its server answer is
   `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
 - **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".
+
+### 2026-12-24: `zap.Config.Build`, a weak model
+
+- **Spec**: `Config.Build.spec` (`Spec/go_uber_org/zap/Config__Build.lean`), new, proved over the model in `TrustedCode/go_uber_org/zap.lean`.
+- **Why**: etcd's own `main` builds a JSON logger at error level; `zapLoggerOk` describes `NewNop`'s logger only, and a predicate for a real one would reach every logging spec.
+- **Change**: none to existing specs. The model returns `NewNop`'s logger and no error; what it hides: `notes/known-limitations.md`.
+- **Decision**: approved by coordinator-E (#102 8046781140; the 26 rows, 8049346804), by zeldovich's ruling that weak models of printing and logging are tolerated.
