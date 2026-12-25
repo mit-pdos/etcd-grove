@@ -252,8 +252,10 @@ func TestProbeNotHTTP(t *testing.T) {
 	}
 }
 
-// TestProbeCrash: one process serves B with a handler that crashes on a request of another host, which HTTP's axioms promise
-// it never gets (`handlerOk`: `R.host = a`), and adds the peer A. With HTTP_PROXY=http://B it crashes; without, it does not.
+// TestProbeCrash: one process serves B with a handler that crashes on a request of another host, and adds the peer A. With
+// HTTP_PROXY=http://B it crashes; without, it does not. This is no program with a proof, so by itself it does not refute the old
+// axiom: `handlerOk` says that the request's host is the address (`R.host = a`), but no proof can read r.Host, of which `reqAt`
+// (Proof/net/http/Boundary.lean) says nothing. The program that refutes it is rawMain (raw_test.go).
 func TestProbeCrash(t *testing.T) {
 	if a := os.Getenv("PROBER_CRASH"); a != "" {
 		l, err := net.Listen("tcp", os.Getenv("PROBER_B"))
