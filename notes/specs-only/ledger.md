@@ -67904,6 +67904,19 @@ The two production deployment statements are unchanged.
   number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
 - **Decision**: made; every fact it had is kept.
 
+### 2026-12-25: the early `embed.Etcd.Close` needs `ETCD_VERIFY` unset
+
+- **Spec**: `embed.Etcd.Close.lawEarly` (it was in `Proof/go_etcd_io/etcd/server/v3/embed/StartParts.lean`), a hypothesis of `embed.StartEtcd` and of
+  `Stage1.etcdMain_linked`.
+- **Defect**: it said nothing about the environment. `Close` ends with `verify.MustVerifyIfEnabled`. With `ETCD_VERIFY` equal to `all` or `storage_wal` that function
+  opens the data directory's database and checks it against the WAL, and it may exit or panic. So the law had no proof. The fact `EtcdVerifyOff`, which other
+  specs use, is not enough: it allows `storage_wal`.
+- **Change**: the law is now `embed.Etcd.Close.specEarly` (`Spec/go_etcd_io/etcd/server/v3/embed/Etcd__Close.lean`), with the premise `etcdVerifyUnset`
+  (`Proof/go_etcd_io/etcd/server/v3/verify/Env.lean`), and it is proved. `embed.startDefer.lawFail`, `embed.StartEtcd.spec`, `etcdmain.startEtcd.spec` and
+  `etcdmain.startEtcd.wp_atArgs` take the same premise. `Stage1.etcdMain_linked` has it from its environment premise, so it gains none, and
+  `etcdmain.MainLaws` loses its field `closeEarly`. New beside it: `Etcd.GetLogger.specSlot`, for an `Etcd` that is not shared yet.
+- **Decision**: made; every user still proves. The states the law covers were checked against the Go code: `notes/real-startup-plan.md`, "`Close` on a serving member".
+
 ### 2026-12-25: `osutil.RegisterInterruptHandler` takes the right to call the handler once
 
 - **Spec**: `Spec/go_etcd_io/etcd/pkg/v3/osutil/RegisterInterruptHandler.lean`, in place of the hypothesis `osutil.RegisterInterruptHandler.law` of `startEtcd`.

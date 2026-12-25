@@ -29,6 +29,13 @@ abbrev embed.Etcd.GetLogger.spec : Prop :=
     (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Etcd.ty @!! go!"GetLogger")) (Val #()))
   {{ RET #c.logger'; (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"cfg" e) ↦{dq} c ∗ levelTok 1 }}
 
+/-- **`e.GetLogger()`, by the owner of a reader slot of `loggerMu`** (`embed.loggerSlot`), before the slots are pooled: what the early `Close` calls. -/
+abbrev embed.Etcd.GetLogger.specSlot : Prop :=
+  ∀ (e : Loc) (dq : DFrac) (c : go_etcd_io.etcd.server.v3.embed.Config),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"cfg" e) ↦{dq} c ∗ embed.loggerSlot c.loggerMu' }}
+    (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Etcd.ty @!! go!"GetLogger")) (Val #()))
+  {{ RET #c.logger'; (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"cfg" e) ↦{dq} c ∗ embed.loggerSlot c.loggerMu' }}
+
 end spec
 
 end EtcdGrove
