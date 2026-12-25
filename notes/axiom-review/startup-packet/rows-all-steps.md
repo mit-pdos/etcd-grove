@@ -1,40 +1,46 @@
 # The trust rows of each landing step
 
-Measured by building every step's tree on `lean` 41231e0787b with **the old Perennial pin** (the pin move, `PIN-EDITS.md`, was not in; it may change values). Branch `p2-su-landtrial2/2026-12-25`, never to land; no baseline was updated.
-A step's rows are its tree's fingerprints against the previous step's, not against the recorded baseline. Step 0, `lean` itself, matches its baseline.
+Measured on `lean` 1d76c19bb90, that is with the new Perennial pin 9d4e66fab. Branch `p2-su-landtrial3/2026-12-25`, never to land; no baseline was updated.
+Pin: **new**, the step's tree and the one it is compared with were both built on it. **old**, built on `lean` 41231e0787b with the old pin only, where nothing moved. The pin move itself changes no row, value or opaque definition: compared on both pins at `lean` and at steps 2 to 7, 11 and 12.
+A step's rows are its tree's fingerprints against the last step measured before it on the same pin, not against the recorded baseline. `lean` itself matches its baseline.
 
 - **beyond**: names the step moves that its request does not list. **not moved**: names the request lists that do not move here. **other value**: listed, but with another value than shown.
 - **text**: axioms whose own statement (the axiom and the spec definitions it names, comments left out) reads differently here than on the branch.
 - A dash under "approves" means that the step changes nothing trusted. The state of the approvals is in `APPROVALS.md`.
 
-| # | Branch | sha | Approves | Changed | New | Gone | Collections | Beyond | Not moved | Other value | Text |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | notes | `e81b185bca5` | nobody | 0 | 0 | 0 | 0 | none | 0 | 0 | no Lean file changes: not built |
-| 2 | logger | `aa3be268c72` | Frans | 26 | 0 | 0 | 12 | none | none | 9 | none |
-| 3 | listenconfig | `d9572caf7d9` | Frans | 71 | 0 | 0 | 29 | none | none | 24 | none |
-| 4 | serve-fix | `c2e9bf156c6` | Frans, Upamanyu | 74 | 1 | 1 | 38 | none | none | 70 | none |
-| 5 | errlog | `c684ef8aaf3` | E | 0 | 0 | 0 | 0 | none | none | 0 | none |
-| 6 | cfg | `efa57589314` | Frans | 81 | 0 | 0 | 36 | none | none | 70 | none |
-| 7 | parseip | `e885e0340b4` | see request | 79 | 0 | 0 | 56 | none | none | 76 | none |
-| 8 | mlaw | `516c6890b48` | - | 0 | 0 | 0 | 0 | none | none | 0 | none |
-| 9 | rest | `456f7c8ba3a` | - | 0 | 0 | 0 | 0 | none | none | 0 | none |
-| 10 | start | `bddbf7c9349` | - | 0 | 0 | 0 | 0 | none | none | 0 | none |
-| 11 | batch | `8906fdaa4c0` | Upamanyu, Frans | | | | | | | | not measured yet |
-| 12 | close | `0c441a18d8e` | - | | | | | | | | not measured yet |
-| 13 | v3c | `db235f8a821` | - | | | | | | | | not measured yet |
-| 14 | lisnone | `4fe3bbf0671` | E | | | | | | | | not measured yet |
-| 15 | http1 | `02c88e8b62e` | E, Frans | | | | | | | | not measured yet |
-| 16 | maininit | `5784bfa0eb5` | E, Frans | | | | | | | | not measured yet |
-| 17 | omit | `99139f05600` | - | 0 | 0 | 0 | 0 | none | 0 | 0 | no Lean file changes: not built |
-| 18 | omit2 | `51db411bbcd` | see request | | | | | | | | not measured yet |
-| 19 | etaxioms | `132b2b5d950` | - | | | | | | | | not measured yet |
-| 20 | httpproxy | `b50404c8a7f` | E | | | | | | | | not measured yet |
-| 21 | preface | `25064e273aa` | E, Frans | | | | | | | | not measured yet |
+| # | Branch | sha | Approves | Pin | Changed | New | Gone | Collections | Beyond | Not moved | Other value | Text |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | notes | `e81b185bca5` | nobody | - | 0 | 0 | 0 | 0 | none | none | 0 | no Lean file changes: not built |
+| 2 | logger | `aa3be268c72` | Frans | new | 26 | 0 | 0 | 12 | none | none | 9 | none |
+| 3 | listenconfig | `d9572caf7d9` | Frans | new | 71 | 0 | 0 | 29 | none | none | 24 | none |
+| 4 | serve-fix | `c2e9bf156c6` | Frans, Upamanyu | new | 74 | 1 | 1 | 38 | none | none | 70 | none |
+| 5 | errlog | `c684ef8aaf3` | E | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 5b | timeoutconn | `cd9c332f86a` | E | new | 12 | 0 | 0 | 18 | none | none | 12 | none |
+| 6 | cfg | `efa57589314` | Frans | new | 81 | 0 | 0 | 36 | none | none | 70 | none |
+| 7 | parseip | `e885e0340b4` | see request | new | 79 | 0 | 0 | 56 | none | none | 76 | none |
+| 8 | mlaw | `516c6890b48` | - | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 9 | rest | `456f7c8ba3a` | - | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 10 | start | `bddbf7c9349` | - | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 11 | batch | `8906fdaa4c0` | Upamanyu, Frans | new | 28 | 0 | 0 | 27 | none | none | 27 | none |
+| 12 | close | `0c441a18d8e` | - | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 13 | v3c | `db235f8a821` | - | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 14 | lisnone | `4fe3bbf0671` | E | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 15 | http1 | `02c88e8b62e` | E, Frans | new | 52 | 0 | 0 | 21 | none | none | 51 | none |
+| 16 | maininit | `5784bfa0eb5` | E, Frans | new | 13 | 0 | 0 | 19 | none | none | 13 | none |
+| 17 | omit | `99139f05600` | - | - | 0 | 0 | 0 | 0 | none | none | 0 | no Lean file changes: not built |
+| 18 | omit2 | `51db411bbcd` | see request | new | 64 | 0 | 0 | 28 | none | 1 | 63 | none |
+| 19 | etaxioms | `132b2b5d950` | - | new | 0 | 0 | 0 | 0 | none | none | 0 | none |
+| 20 | httpproxy | `b50404c8a7f` | E | new | 1 | 0 | 0 | 11 | none | none | 1 | none |
+| 21 | preface | `25064e273aa` | E, Frans | new | 4 | 0 | 0 | 21 | none | 1 | 4 | none |
+
+No step moves a row beyond its request. Steps 18 and 21 each list one row that an earlier step moved already; no other row of a request is missing. Every axiom whose row moves, and every spec definition it names, reads byte for byte as on the branch.
+`http.ServerServe_implOk` counts as `http.Serve_implOk`: step 4 renames it, so later requests still list the old name.
+
+Every value that differs from the one in a request has a cause: an earlier step (or p2-su-envis, landed) that the branch does not contain moves the same row, or, at step 16,
+changes a constant that the row newly reaches.
 
 
-
-
-## Step 2: p2-su-logger (`aa3be268c72`, tree `7049c6fd7c3`)
+## Step 2: p2-su-logger (`aa3be268c72`, tree `efe0643cd59`)
 
 Against step 0 (lean). Request: `p2-su-logger/rows.after`.
 - Collections that differ (12): etcd-all-single-process, etcd-dist, etcd-robust, etcd-robust-stage1, k8s-all-single-process, k8s-dist, k8s-robust, lease-timing, putget-dist, robust-scaffold, server, v3rpc
@@ -73,7 +79,7 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | `v3rpc.logUnaryRequestStats.implOk` | 17864356087311125203 | 17746291942979097204 | same value |  | G1 |
 | `zap.Stack.implOk` | 1394164763762837310 | 2406831462474683193 | same value |  | G1 |
 
-## Step 3: p2-su-listenconfig (`d9572caf7d9`, tree `7bdbfc53d69`)
+## Step 3: p2-su-listenconfig (`d9572caf7d9`, tree `fdb33132e20`)
 
 Against step 2. Request: `notes/axiom-review/listenconfig-request/request.md`.
 - Collections that differ (29): apply, cache-client, client, etcd-all-single-process, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc, grpcdriver, httpdriver, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust, lease, lease-served, lease-timing, putget-dist, quepaxa, recipes, robust-scaffold, server, slice, snapshot, txn, v3rpc, watch
@@ -157,7 +163,7 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | `txnRequestStringer.String.implOk` | 9699837675424183392 | 15249273666133943786 | same value |  | G1 |
 | `v3rpc.logUnaryRequestStats.implOk` | 17746291942979097204 | 15213966485495524654 | 12634106637551569077 | step 2 | G1 |
 
-## Step 4: p2-su-serve-fix (`c2e9bf156c6`, tree `0a92a881a8e`)
+## Step 4: p2-su-serve-fix (`c2e9bf156c6`, tree `fa98523831a`)
 
 Against step 3. Request: `notes/axiom-review/serve-repair/request.md`.
 - New axioms: `http.ServerServe_implOk` 15395403729849086158
@@ -254,19 +260,45 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | `txnRequestStringer.String.implOk` | 15249273666133943786 | 10230383268197696287 | 872913073016958401 | step 3 | G1 |
 | `v3rpc.logUnaryRequestStats.implOk` | 15213966485495524654 | 12551564086107460805 | 3574101619837812252 | step 2, step 3 | G4 |
 
-## Step 5: p2-su-errlog (`c684ef8aaf3`, tree `4fbb8bb753b`)
+## Step 5: p2-su-errlog (`c684ef8aaf3`, tree `3d9f9ac31fb`)
 
 Against step 4. Request: `p2-su-errlog/request.md` (no rows).
 No row moves, no collection differs.
 
-## Step 6: p2-su-cfg (`efa57589314`, tree `66c2177a11b`)
 
-Against step 5. Request: packet, parts 1 and 2.
+## Step 5b: p2-su-timeoutconn (`cd9c332f86a`, tree `01e8b2dbd32`)
+
+Against step 5. Request: `landing/ROWS-timeoutconn.md`.
+- Collections that differ (18): apply, cache-client, client, etcd-all-single-process, etcd-dist, etcd-robust, etcd-robust-stage1, k8s-all-single-process, k8s-dist, k8s-robust, lease-served, lease-timing, putget-dist, robust-scaffold, server, slice, snapshot, v3rpc
+- Values that differ from the request, by what moved the row before: 9 by envis (landed), step 2 (logger); 3 by step 2 (logger). All are attributed.
+
+Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
+
+- **G1** (12 rows): changed `go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener.Accept.impl`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.Read.impl`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.TypeAssumptions`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.Write.impl`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.fieldsUnsealed`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.mk`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.zero_val`; new `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.SetDeadline.impl`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.SetReadDeadline.impl`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.mu'`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.readErr'`, `go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn.startRead.impl`
+
+| Axiom | Before | After | In the request | Why the value differs from it | Group |
+|---|---|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.implOk` | 12202331851135840131 | 9989868968195690651 | 6547286039901236603 | envis, step 2 | G1 |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 477827258070218671 | 2286075349656996147 | 11175783535873863311 | envis, step 2 | G1 |
+| `EtcdServer.monitorClusterVersions.implOk` | 6869812428266950487 | 6024776288812078779 | 13069785334278132361 | envis, step 2 | G1 |
+| `EtcdServer.monitorStorageVersion.implOk` | 9940720219275311201 | 8785293308364768553 | 10073004661538687749 | envis, step 2 | G1 |
+| `bootstrap.wp_proofOne` | 16742783068537461443 | 13937956171840068843 | 17153355279331230467 | envis, step 2 | G1 |
+| `bootstrap.wp_proofRestart` | 17087711615157353323 | 17654985032966783671 | 12816237642128330471 | envis, step 2 | G1 |
+| `bootstrap.wp_proofUnserved` | 2349094412681109534 | 11593847334968896026 | 13312721747134309838 | envis, step 2 | G1 |
+| `bootstrap.wp_proof_dist` | 8822496505875798843 | 5008595285213508903 | 15634467945700701235 | envis, step 2 | G1 |
+| `rafthttp.addPeerToProber.implOk` | 11177488092214165544 | 11520317908169193960 | 14370164837020927767 | step 2 | G1 |
+| `storage.NewBackendQuota.wp_proof` | 302072528315895624 | 15217444155778657636 | 15416271486915148735 | step 2 | G1 |
+| `transport.NewTimeoutTransport.implOk` | 9239007163915877563 | 15425814296823152015 | 12163972346443747629 | envis, step 2 | G1 |
+| `v3rpc.logUnaryRequestStats.implOk` | 12551564086107460805 | 7292830219204709897 | 2053625506562042934 | step 2 | G1 |
+
+## Step 6: p2-su-cfg (`efa57589314`, tree `c9ef8a498f0`)
+
+Against step 5b. Request: packet, parts 1 and 2.
 - Collections that differ (36): apply, backend, bbolt-etcdapi, cache-client, client, compactor-pilot, etcd-all-single-process, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc, grpcdriver, httpdriver, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust, lease, lease-served, lease-timing, mvccfull, putget-dist, quepaxa, rabia, raft-witness, recipes, robust-scaffold, server, slice, snapshot, swiftpaxos, txn, v3rpc, watch
 - Not in the request because an earlier step introduces them: `http.ServerServe_implOk` (step 4)
 - In the request, but an earlier step (or this one) removes them: `http.Serve_implOk` (step 4)
-- The branch already contained the change of step(s) [2] (found by equal values).
-- Values that differ from the request, by what moved the row before: 59 by step 3 (listenconfig), step 4 (serve-fix); 11 by envis (landed), step 3 (listenconfig), step 4 (serve-fix). All are attributed.
+- The branch already contained the change of step(s) 2 (found by equal values).
+- Values that differ from the request, by what moved the row before: 56 by step 3 (listenconfig), step 4 (serve-fix); 9 by envis (landed), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn); 2 by envis (landed), step 3 (listenconfig), step 4 (serve-fix); 3 by step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn). All are attributed.
 
 Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
 
@@ -289,10 +321,10 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 |---|---|---|---|---|---|
 | `AlarmMember.String.implOk` | 6863515203097124703 | 13132131710591228659 | 2268510239267836360 | step 3, step 4 | G2 |
 | `DescribeConfChange.wp_proof` | 6408005603014363478 | 17664480768752828996 | same value |  | G3 |
-| `EtcdServer.leaseTimeToLive.implOk` | 12202331851135840131 | 71897678767150727 | 9457353645139066209 | envis, step 3, step 4 | G4 |
-| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 477827258070218671 | 3903436805264420931 | 7837461902029203333 | envis, step 3, step 4 | G4 |
-| `EtcdServer.monitorClusterVersions.implOk` | 6869812428266950487 | 11488374794906426035 | 3826326041301102443 | envis, step 3, step 4 | G4 |
-| `EtcdServer.monitorStorageVersion.implOk` | 9940720219275311201 | 18004939123350102785 | 15619919378228787467 | envis, step 3, step 4 | G4 |
+| `EtcdServer.leaseTimeToLive.implOk` | 9989868968195690651 | 18130449003860852791 | 9457353645139066209 | envis, step 3, step 4, step 5b | G4 |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 2286075349656996147 | 17651162845914530015 | 7837461902029203333 | envis, step 3, step 4, step 5b | G4 |
+| `EtcdServer.monitorClusterVersions.implOk` | 6024776288812078779 | 5332483913843688431 | 3826326041301102443 | envis, step 3, step 4, step 5b | G4 |
+| `EtcdServer.monitorStorageVersion.implOk` | 8785293308364768553 | 9580968151088025921 | 15619919378228787467 | envis, step 3, step 4, step 5b | G4 |
 | `Perennial.net.http.ReadResponse.wp_proof_resp` | 6411285480406339685 | 16977592500022366921 | 6452696878733702886 | step 3, step 4 | G1 |
 | `Perennial.net.http.Serve.wp_proof` | 16740998917989133252 | 5944495674604573310 | 17637787967747906985 | step 3, step 4 | G3 |
 | `Perennial.net.http.ServeMux.ServeHTTP.wp_proof` | 32832179704956344 | 16432786542499822518 | 15835383622861998721 | step 3, step 4 | G3 |
@@ -309,10 +341,10 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | `auth.newTokenProviderJWT.implOk` | 1524575426342238624 | 9546776871580429432 | 16624891955910264579 | step 3, step 4 | G9 |
 | `auth.redactToken.implOk` | 9523914558531297238 | 4688156568222745644 | 5886119448852840411 | step 3, step 4 | G12 |
 | `auth.tokenSimple.genTokenPrefix.implOk` | 4855310427475553430 | 9618274921941190828 | same value |  | G13 |
-| `bootstrap.wp_proofOne` | 16742783068537461443 | 6239657462960737523 | 5019114579710119073 | envis, step 3, step 4 | G4 |
-| `bootstrap.wp_proofRestart` | 17087711615157353323 | 8845079595448190391 | 5331545370610687697 | envis, step 3, step 4 | G4 |
-| `bootstrap.wp_proofUnserved` | 2349094412681109534 | 11606174562008907778 | 15254313394719289140 | envis, step 3, step 4 | G4 |
-| `bootstrap.wp_proof_dist` | 8822496505875798843 | 11106212373111436959 | 15496612682612946481 | envis, step 3, step 4 | G4 |
+| `bootstrap.wp_proofOne` | 13937956171840068843 | 18057228131532375171 | 5019114579710119073 | envis, step 3, step 4, step 5b | G4 |
+| `bootstrap.wp_proofRestart` | 17654985032966783671 | 7117738041753327163 | 5331545370610687697 | envis, step 3, step 4, step 5b | G4 |
+| `bootstrap.wp_proofUnserved` | 11593847334968896026 | 4792349865544777174 | 15254313394719289140 | envis, step 3, step 4, step 5b | G4 |
+| `bootstrap.wp_proof_dist` | 5008595285213508903 | 15681230050967453483 | 15496612682612946481 | envis, step 3, step 4, step 5b | G4 |
 | `bridge.New.wp_proof` | 6948481510030560353 | 2690803013896084283 | 16813550778153122496 | step 3, step 4 | G3 |
 | `bridge.bridge.Blackhole.wp_proof` | 10023543461006345946 | 12061653664721529604 | 12689898414281406371 | step 3, step 4 | G3 |
 | `bridge.bridge.DropConnections.wp_proof` | 9893447425195920916 | 5801526381083720210 | 7956354056628567453 | step 3, step 4 | G3 |
@@ -355,28 +387,28 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | `otelgrpc.NewServerHandler.implOk` | 3705374822697257980 | 3094601054629542803 | 453023485003971568 | step 3, step 4 | G5 |
 | `pbTxnRequestT_reg` | 12646096759319262974 | 4057000623833838329 | 11010503562693460058 | step 3, step 4 | G7 |
 | `probing.NewHandler.implOk` | 15329435742113470642 | 3212883428237051436 | 11641377199081618465 | step 3, step 4 | G3 |
-| `rafthttp.addPeerToProber.implOk` | 11177488092214165544 | 17484924316185704226 | 16624236658503107315 | step 3, step 4 | G10 |
+| `rafthttp.addPeerToProber.implOk` | 11520317908169193960 | 11838521732957438290 | 16624236658503107315 | step 3, step 4, step 5b | G10 |
 | `snap.NewMessage.implOk` | 12492996355867527622 | 6050669960707220166 | same value |  | G11 |
 | `snap.Snapshotter.ReleaseSnapDBs.implOk` | 6257984541438088556 | 12593827822508480730 | same value |  | G10 |
 | `snap.Snapshotter.SaveDBFrom.implOk` | 12611580558993408424 | 13248615654261428020 | same value |  | G11 |
-| `storage.NewBackendQuota.wp_proof` | 302072528315895624 | 9111773221637982896 | 14863595656471871457 | step 3, step 4 | G8 |
+| `storage.NewBackendQuota.wp_proof` | 15217444155778657636 | 6586687207438028172 | 14863595656471871457 | step 3, step 4, step 5b | G8 |
 | `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 5445818813558525159 | 10998173890728129512 | 4472669595413656371 | step 3, step 4 | G7 |
 | `streamKeyFromCtx.implOk` | 8430284505471241290 | 12345792553543402757 | 6427732553724484922 | step 3, step 4 | G7 |
-| `transport.NewTimeoutTransport.implOk` | 9239007163915877563 | 856938710215405107 | 8988649470015607133 | envis, step 3, step 4 | G6 |
+| `transport.NewTimeoutTransport.implOk` | 15425814296823152015 | 6771201061399369079 | 8988649470015607133 | envis, step 3, step 4, step 5b | G6 |
 | `txn.WarnOfExpensiveRequest.implOk` | 14654132143789634329 | 12985894328147119109 | 9795086939087265666 | step 3, step 4 | G8 |
 | `txn.WarnOfFailedRequest.implOk` | 18061140367755099419 | 5095760874827796419 | 6253867949997250408 | step 3, step 4 | G8 |
 | `txnRequestStringer.String.implOk` | 10230383268197696287 | 1011768731864876123 | 17513331683379819028 | step 3, step 4 | G2 |
-| `v3rpc.logUnaryRequestStats.implOk` | 12551564086107460805 | 1620876493900548417 | 10513631669591632800 | step 3, step 4 | G4 |
+| `v3rpc.logUnaryRequestStats.implOk` | 7292830219204709897 | 14695112971039298813 | 10513631669591632800 | step 3, step 4, step 5b | G4 |
 | `zap.Stack.implOk` | 2406831462474683193 | 2962310331837319401 | same value |  | G6 |
 
-## Step 7: p2-su-parseip (`e885e0340b4`, tree `3336043e016`)
+## Step 7: p2-su-parseip (`e885e0340b4`, tree `73dc3ca37cb`)
 
 Against step 6. Request: packet, part 3.
 - Opaque definitions: new none; gone `Perennial.net.netip.Addr.Is4.impl`, `Perennial.net.netip.ParseAddr.impl`
 - Collections that differ (56): apply, backend, cache, cache-client, cacher, client, clientgo-cache, clientgo-informers, compactor-pilot, concurrency, craq, epaxos, etcd-all-single-process, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc, grpcdriver, gryff, hraft, hraft-antithesis, hraft-antithesis-nocrash, httpdriver, k8s, k8s-all-single-process, k8s-apimodel, k8s-authz, k8s-compactor, k8s-dist, k8s-robust, lease, lease-served, lease-timing, leasing, models-net, mvcc, mvcc-compaction, mvccfull, putget-dist, quepaxa, read, recipes, robust-scaffold, rpcdriver, server, server-raft, slice, snapshot, swiftpaxos, txn, v3rpc, wal-fsext, wal-safe, wal-tester, watch
 - Not in the request because an earlier step introduces them: `http.ServerServe_implOk` (step 4)
 - In the request, but an earlier step (or this one) removes them: `http.Serve_implOk` (step 4)
-- Values that differ from the request, by what moved the row before: 46 by step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg); 9 by envis (landed), step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg); 13 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg); 2 by step 6 (cfg); 2 by envis (landed), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg); 4 by step 2 (logger), step 6 (cfg). All are attributed.
+- Values that differ from the request, by what moved the row before: 46 by step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg); 9 by envis (landed), step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 6 (cfg); 10 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg); 2 by step 6 (cfg); 2 by envis (landed), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg); 3 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 6 (cfg); 4 by step 2 (logger), step 6 (cfg). All are attributed.
 
 Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
 
@@ -391,10 +423,10 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | Axiom | Before | After | In the request | Why the value differs from it | Group |
 |---|---|---|---|---|---|
 | `AlarmMember.String.implOk` | 13132131710591228659 | 3761105278646552051 | 6085346218037629584 | step 3, step 4, step 6 | G1 |
-| `EtcdServer.leaseTimeToLive.implOk` | 71897678767150727 | 6450322908407210779 | 16077723031170991602 | envis, step 2, step 3, step 4, step 6 | G1 |
-| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 3903436805264420931 | 15620183949959554543 | 17077504532682111246 | envis, step 2, step 3, step 4, step 6 | G1 |
-| `EtcdServer.monitorClusterVersions.implOk` | 11488374794906426035 | 17740956980947473659 | 3508006356444633444 | envis, step 2, step 3, step 4, step 6 | G1 |
-| `EtcdServer.monitorStorageVersion.implOk` | 18004939123350102785 | 13029457190529197641 | 1277458319465066472 | envis, step 2, step 3, step 4, step 6 | G1 |
+| `EtcdServer.leaseTimeToLive.implOk` | 18130449003860852791 | 15886693155255865767 | 16077723031170991602 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 17651162845914530015 | 1624759824303653615 | 17077504532682111246 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
+| `EtcdServer.monitorClusterVersions.implOk` | 5332483913843688431 | 9477607472001415067 | 3508006356444633444 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
+| `EtcdServer.monitorStorageVersion.implOk` | 9580968151088025921 | 18200858719533614621 | 1277458319465066472 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
 | `Perennial.net.http.ReadResponse.wp_proof_resp` | 16977592500022366921 | 15315742769529734087 | 2748451850704218204 | step 3, step 4, step 6 | G2 |
 | `Perennial.net.http.Serve.wp_proof` | 5944495674604573310 | 3121869474719826618 | 15307547161486596855 | step 3, step 4, step 6 | G1 |
 | `Perennial.net.http.ServeMux.ServeHTTP.wp_proof` | 16432786542499822518 | 5504858328782146550 | 16528736855349804691 | step 3, step 4, step 6 | G1 |
@@ -409,10 +441,10 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | `auth.newTokenProviderJWT.implOk` | 9546776871580429432 | 8005391933225266820 | 14092968108683696556 | step 2, step 3, step 4, step 6 | G1 |
 | `auth.redactToken.implOk` | 4688156568222745644 | 12269557138903424052 | 725963625955358010 | step 2, step 3, step 4, step 6 | G1 |
 | `auth.tokenSimple.genTokenPrefix.implOk` | 9618274921941190828 | 3129425590176233267 | 16521073469659199105 | step 6 | G6 |
-| `bootstrap.wp_proofOne` | 6239657462960737523 | 9698028408614760175 | 1457098770403052590 | envis, step 2, step 3, step 4, step 6 | G1 |
-| `bootstrap.wp_proofRestart` | 8845079595448190391 | 254923606668645255 | 2915558688875387274 | envis, step 2, step 3, step 4, step 6 | G1 |
-| `bootstrap.wp_proofUnserved` | 11606174562008907778 | 14346230313578087338 | 2599179574030442951 | envis, step 2, step 3, step 4, step 6 | G1 |
-| `bootstrap.wp_proof_dist` | 11106212373111436959 | 15676961571402499315 | 956438316089108106 | envis, step 2, step 3, step 4, step 6 | G1 |
+| `bootstrap.wp_proofOne` | 18057228131532375171 | 14072641321672137515 | 1457098770403052590 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
+| `bootstrap.wp_proofRestart` | 7117738041753327163 | 4806282920697439791 | 2915558688875387274 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
+| `bootstrap.wp_proofUnserved` | 4792349865544777174 | 13208561477904448178 | 2599179574030442951 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
+| `bootstrap.wp_proof_dist` | 15681230050967453483 | 12767853237959740091 | 956438316089108106 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
 | `bridge.New.wp_proof` | 2690803013896084283 | 11087446599022171321 | 4067844249157033276 | step 3, step 4, step 6 | G3 |
 | `bridge.bridge.Blackhole.wp_proof` | 12061653664721529604 | 8200666926217917854 | 13080714944805011235 | step 3, step 4, step 6 | G3 |
 | `bridge.bridge.DropConnections.wp_proof` | 5801526381083720210 | 2537720330811057756 | 2837612653841374841 | step 3, step 4, step 6 | G3 |
@@ -456,31 +488,328 @@ Definitions that moved the rows (constants whose hash changed, those newly reach
 | `otelgrpc.NewServerHandler.implOk` | 3094601054629542803 | 9224760307686370645 | 8160916680706944249 | step 3, step 4, step 6 | G2 |
 | `pbTxnRequestT_reg` | 4057000623833838329 | 15898968981435388663 | 7180008609763450304 | step 2, step 3, step 4, step 6 | G2 |
 | `probing.NewHandler.implOk` | 3212883428237051436 | 14536241248104075028 | 16704873578984039271 | step 3, step 4, step 6 | G1 |
-| `rafthttp.addPeerToProber.implOk` | 17484924316185704226 | 3320251698532045190 | 8456806116546278086 | step 2, step 3, step 4, step 6 | G1 |
+| `rafthttp.addPeerToProber.implOk` | 11838521732957438290 | 13816695816588578602 | 8456806116546278086 | step 2, step 3, step 4, step 5b, step 6 | G1 |
 | `snap.NewMessage.implOk` | 6050669960707220166 | 5248038768526442998 | 10346254419675795133 | step 2, step 6 | G4 |
 | `snap.Snapshotter.ReleaseSnapDBs.implOk` | 12593827822508480730 | 6447756838070185573 | 16478644192490012016 | step 2, step 6 | G5 |
 | `snap.Snapshotter.SaveDBFrom.implOk` | 13248615654261428020 | 16701375457283656188 | 14479187192667257339 | step 2, step 6 | G4 |
-| `storage.NewBackendQuota.wp_proof` | 9111773221637982896 | 8789086826861000168 | 16144900591664362210 | step 2, step 3, step 4, step 6 | G1 |
+| `storage.NewBackendQuota.wp_proof` | 6586687207438028172 | 12180794701022469120 | 16144900591664362210 | step 2, step 3, step 4, step 5b, step 6 | G1 |
 | `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 10998173890728129512 | 10328662371824177274 | 50877023101937197 | step 2, step 3, step 4, step 6 | G2 |
 | `streamKeyFromCtx.implOk` | 12345792553543402757 | 18351369159202192191 | 3634945831926353652 | step 2, step 3, step 4, step 6 | G2 |
-| `transport.NewTimeoutTransport.implOk` | 856938710215405107 | 11720103438312403579 | 10802138203401624622 | envis, step 2, step 3, step 4, step 6 | G1 |
+| `transport.NewTimeoutTransport.implOk` | 6771201061399369079 | 4071400068226001219 | 10802138203401624622 | envis, step 2, step 3, step 4, step 5b, step 6 | G1 |
 | `txn.WarnOfExpensiveRequest.implOk` | 12985894328147119109 | 13732806611694233513 | 5904116697800232573 | step 2, step 3, step 4, step 6 | G1 |
 | `txn.WarnOfFailedRequest.implOk` | 5095760874827796419 | 5793752829739103031 | 13515798541500889947 | step 2, step 3, step 4, step 6 | G1 |
 | `txnRequestStringer.String.implOk` | 1011768731864876123 | 8640505353938545423 | 11524465485098403576 | step 3, step 4, step 6 | G1 |
-| `v3rpc.logUnaryRequestStats.implOk` | 1620876493900548417 | 5104766104017004961 | 9936019461428210703 | step 2, step 3, step 4, step 6 | G1 |
+| `v3rpc.logUnaryRequestStats.implOk` | 14695112971039298813 | 18274066804752078641 | 9936019461428210703 | step 2, step 3, step 4, step 5b, step 6 | G1 |
 | `zap.Stack.implOk` | 2962310331837319401 | 16486001982727563650 | 15194480687240530213 | step 2, step 6 | G5 |
 
-## Step 8: p2-su-mlaw (`516c6890b48`, tree `bfb787fdd1a`)
+## Step 8: p2-su-mlaw (`516c6890b48`, tree `de74b8b6993`)
 
 Against step 7. Request: none: the branch changes nothing trusted.
 No row moves, no collection differs.
 
-## Step 9: p2-su-rest (`456f7c8ba3a`, tree `a92e3e52fbf`)
+
+## Step 9: p2-su-rest (`456f7c8ba3a`, tree `9eb6b0e3f23`)
 
 Against step 8. Request: none: the branch changes nothing trusted.
 No row moves, no collection differs.
 
-## Step 10: p2-su-start (`bddbf7c9349`, tree `4363f1f081b`)
+
+## Step 10: p2-su-start (`bddbf7c9349`, tree `ce6d02b1484`)
 
 Against step 9. Request: none: the branch changes nothing trusted.
 No row moves, no collection differs.
+
+
+## Step 11: p2-su-batch (`8906fdaa4c0`, tree `9d20d66e988`)
+
+Against step 10. Request: `p2-su-batch/request.md`.
+- Collections that differ (27): apply, backend, cache-client, client, compactor-pilot, etcd-all-single-process, etcd-dist, etcd-robust, etcd-robust-stage1, grpc, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust, lease-served, lease-timing, mvccfull, putget-dist, recipes, robust-scaffold, server, slice, snapshot, txn, v3rpc, watch
+- Values that differ from the request, by what moved the row before: 9 by envis (landed), step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 7 (parseip); 10 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 7 (parseip); 1 by step 7 (parseip); 3 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 7 (parseip); 4 by step 2 (logger), step 7 (parseip). All are attributed.
+
+Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
+
+- **G1** (9 rows): changed `go_etcd_io.etcd.api.v3.version.isPkgInit_inst`, `go_etcd_io.etcd.client.v3.Assumptions`, `go_etcd_io.etcd.pkg.v3.runtime.FDLimit.impl`, `go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.TypeAssumptions`, `go_etcd_io.etcd.server.v3.etcdserver.hasherAdapter.TypeAssumptions`, `go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter.TypeAssumptions`, `go_uber_org.zap.Logger.TypeAssumptions`; new `go_etcd_io.etcd.api.v3.version.GitSHA`, `go_etcd_io.etcd.client.v3.NewAuthFromAuthClient`, `go_etcd_io.etcd.client.v3.NewAuthFromAuthClient.impl`, `go_etcd_io.etcd.client.v3.NewClusterFromClusterClient`, `go_etcd_io.etcd.client.v3.NewClusterFromClusterClient.impl`, `go_etcd_io.etcd.client.v3.NewCtxClient`, `go_etcd_io.etcd.client.v3.NewCtxClient.impl`, `go_etcd_io.etcd.client.v3.NewKVFromKVClient`, `go_etcd_io.etcd.client.v3.NewKVFromKVClient.impl`, `go_etcd_io.etcd.client.v3.NewMaintenanceFromMaintenanceClient`, `go_etcd_io.etcd.client.v3.NewMaintenanceFromMaintenanceClient.impl`, `go_etcd_io.etcd.client.v3.WithZapLogger`, `go_etcd_io.etcd.client.v3.WithZapLogger.impl`, `go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.StopNotify.impl` and 1 more
+- **G2** (9 rows): changed `go_uber_org.zap.Logger.TypeAssumptions`; new `go_uber_org.zap.Logger.Sync.impl`
+- **G3** (3 rows): changed `go_etcd_io.etcd.client.v3.Assumptions`, `go_uber_org.zap.Logger.TypeAssumptions`; new `go_etcd_io.etcd.client.v3.NewAuthFromAuthClient`, `go_etcd_io.etcd.client.v3.NewAuthFromAuthClient.impl`, `go_etcd_io.etcd.client.v3.NewClusterFromClusterClient`, `go_etcd_io.etcd.client.v3.NewClusterFromClusterClient.impl`, `go_etcd_io.etcd.client.v3.NewCtxClient`, `go_etcd_io.etcd.client.v3.NewCtxClient.impl`, `go_etcd_io.etcd.client.v3.NewKVFromKVClient`, `go_etcd_io.etcd.client.v3.NewKVFromKVClient.impl`, `go_etcd_io.etcd.client.v3.NewMaintenanceFromMaintenanceClient`, `go_etcd_io.etcd.client.v3.NewMaintenanceFromMaintenanceClient.impl`, `go_etcd_io.etcd.client.v3.WithZapLogger`, `go_etcd_io.etcd.client.v3.WithZapLogger.impl`, `go_uber_org.zap.Logger.Sync.impl`
+- **G4** (3 rows): changed `go_etcd_io.etcd.api.v3.version.isPkgInit_inst`, `go_etcd_io.etcd.client.v3.Assumptions`, `go_uber_org.zap.Logger.TypeAssumptions`; new `go_etcd_io.etcd.api.v3.version.GitSHA`, `go_etcd_io.etcd.client.v3.NewAuthFromAuthClient`, `go_etcd_io.etcd.client.v3.NewAuthFromAuthClient.impl`, `go_etcd_io.etcd.client.v3.NewClusterFromClusterClient`, `go_etcd_io.etcd.client.v3.NewClusterFromClusterClient.impl`, `go_etcd_io.etcd.client.v3.NewCtxClient`, `go_etcd_io.etcd.client.v3.NewCtxClient.impl`, `go_etcd_io.etcd.client.v3.NewKVFromKVClient`, `go_etcd_io.etcd.client.v3.NewKVFromKVClient.impl`, `go_etcd_io.etcd.client.v3.NewMaintenanceFromMaintenanceClient`, `go_etcd_io.etcd.client.v3.NewMaintenanceFromMaintenanceClient.impl`, `go_etcd_io.etcd.client.v3.WithZapLogger`, `go_etcd_io.etcd.client.v3.WithZapLogger.impl`, `go_uber_org.zap.Logger.Sync.impl`
+- **G5** (2 rows): changed `go_etcd_io.etcd.api.v3.version.isPkgInit_inst`; new `go_etcd_io.etcd.api.v3.version.GitSHA`
+- **G6** (2 rows): changed `go_etcd_io.etcd.api.v3.version.isPkgInit_inst`, `go_uber_org.zap.Logger.TypeAssumptions`; new `go_etcd_io.etcd.api.v3.version.GitSHA`, `go_uber_org.zap.Logger.Sync.impl`
+
+| Axiom | Before | After | In the request | Why the value differs from it | Group |
+|---|---|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.implOk` | 15886693155255865767 | 7249347554419932100 | 6134071265037617786 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 1624759824303653615 | 9043264469033639140 | 11029736265357233118 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `EtcdServer.monitorClusterVersions.implOk` | 9477607472001415067 | 113219615960879136 | 377518855944260304 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `EtcdServer.monitorStorageVersion.implOk` | 18200858719533614621 | 9787826855189715178 | 5015843371957578540 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk` | 4927316426272217394 | 17131206467528071885 | same value |  | G5 |
+| `auth.authStore.AuthInfoFromTLS.implOk` | 13729448640585540958 | 11127622154986312497 | 9650384377099936574 | step 2, step 3, step 4, step 7 | G2 |
+| `auth.newTokenProviderJWT.implOk` | 8005391933225266820 | 2053073921639994087 | 5819004379432617328 | step 2, step 3, step 4, step 7 | G2 |
+| `auth.redactToken.implOk` | 12269557138903424052 | 7154132159799386223 | 16901827188423661712 | step 2, step 3, step 4, step 7 | G2 |
+| `bootstrap.wp_proofOne` | 14072641321672137515 | 2244814051374797500 | 18355915858209843438 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `bootstrap.wp_proofRestart` | 4806282920697439791 | 11569940010826378288 | 7027055010940610486 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `bootstrap.wp_proofUnserved` | 13208561477904448178 | 495939162928880205 | 1403525520083733899 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `bootstrap.wp_proof_dist` | 12767853237959740091 | 17963921736912475864 | 16715528928842688498 | envis, step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `context.WithCancelValCtx.wp_core` | 11098392481285828470 | 3260347890443082881 | 16135357122791412266 | step 7 | G5 |
+| `membership.RaftCluster.String.implOk` | 15326938452498422166 | 670307891762696422 | 16158048623537938661 | step 2, step 3, step 4, step 7 | G6 |
+| `netutil.normalizeHost.implOk` | 11013085934136589835 | 18082904782890706408 | 284354658911948415 | step 2, step 3, step 4, step 7 | G2 |
+| `pbTxnRequestT_reg` | 15898968981435388663 | 13974184005739420870 | 2961287647436511631 | step 2, step 3, step 4, step 7 | G3 |
+| `rafthttp.addPeerToProber.implOk` | 13816695816588578602 | 18040384141834884690 | 9605064842592964439 | step 2, step 3, step 4, step 5b, step 7 | G6 |
+| `snap.NewMessage.implOk` | 5248038768526442998 | 3734400716776823897 | 15228939359065730237 | step 2, step 7 | G2 |
+| `snap.Snapshotter.ReleaseSnapDBs.implOk` | 6447756838070185573 | 8804396157268682718 | 1499272204273609801 | step 2, step 7 | G2 |
+| `snap.Snapshotter.SaveDBFrom.implOk` | 16701375457283656188 | 3953575149840486175 | 12721072525837349763 | step 2, step 7 | G2 |
+| `storage.NewBackendQuota.wp_proof` | 12180794701022469120 | 17936147614546893538 | 2253317866618510823 | step 2, step 3, step 4, step 5b, step 7 | G4 |
+| `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 10328662371824177274 | 11606548898539951863 | 7266799323290358646 | step 2, step 3, step 4, step 7 | G3 |
+| `streamKeyFromCtx.implOk` | 18351369159202192191 | 1626057793909573614 | 106459934492369111 | step 2, step 3, step 4, step 7 | G3 |
+| `transport.NewTimeoutTransport.implOk` | 4071400068226001219 | 5877270138327178176 | 14928303272610770286 | envis, step 2, step 3, step 4, step 5b, step 7 | G2 |
+| `txn.WarnOfExpensiveRequest.implOk` | 13732806611694233513 | 17279505985636642247 | 14878375669792615884 | step 2, step 3, step 4, step 7 | G4 |
+| `txn.WarnOfFailedRequest.implOk` | 5793752829739103031 | 5824496799788385453 | 14171350009106623994 | step 2, step 3, step 4, step 7 | G4 |
+| `v3rpc.logUnaryRequestStats.implOk` | 18274066804752078641 | 13275095208636105686 | 11466781649312983623 | step 2, step 3, step 4, step 5b, step 7 | G1 |
+| `zap.Stack.implOk` | 16486001982727563650 | 4568676441950676905 | 17435223875946454442 | step 2, step 7 | G2 |
+
+## Step 12: p2-su-close (`0c441a18d8e`, tree `79414816306`)
+
+Against step 11. Request: none: the branch changes nothing trusted.
+No row moves, no collection differs.
+
+
+## Step 13: p2-su-v3c (`db235f8a821`, tree `bdde89ec7c7`)
+
+Against step 12. Request: none: the branch changes nothing trusted.
+No row moves, no collection differs.
+
+
+## Step 14: p2-su-lisnone (`4fe3bbf0671`, tree `b2ecaaca4e4`)
+
+Against step 13. Request: `p2-su-lisnone/request.md` (no rows of its own).
+No row moves, no collection differs.
+The branch's axiom `http.ServerServe_noConn_implOk` is in the tree, with the branch's text, but no result reaches it: it is no row until something uses it.
+
+## Step 15: p2-su-http1 (`02c88e8b62e`, tree `87b8b33adb2`)
+
+Against step 14. Request: `p2-su-http1/request.md` (names) and its `gates.log` (values).
+- Collections that differ (21): apply, cache-client, client, etcd-all-single-process, etcd-dist, etcd-robust, etcd-robust-stage1, grpc, httpdriver, k8s-all-single-process, k8s-dist, k8s-robust, lease-served, lease-timing, putget-dist, quepaxa, robust-scaffold, server, slice, snapshot, v3rpc
+- Not in the request because an earlier step introduces them: `http.ServerServe_implOk` (step 4)
+- In the request, but an earlier step (or this one) removes them: `http.Serve_implOk` (step 4)
+- Values that differ from the request, by what moved the row before: 9 by envis (landed), step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 7 (parseip), step 11 (batch); 2 by envis (landed), step 3 (listenconfig), step 4 (serve-fix), step 7 (parseip); 31 by step 3 (listenconfig), step 4 (serve-fix), step 7 (parseip); 3 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 7 (parseip), step 11 (batch); 3 by step 2 (logger), step 7 (parseip), step 11 (batch); 3 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 7 (parseip), step 11 (batch). All are attributed.
+
+Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
+
+- **G1** (24 rows): changed `bufio.ReadWriter.TypeAssumptions`, `bufio.Reader.TypeAssumptions`, `net.http.Assumptions`; new `bufio.Reader.ReadLine.impl`
+- **G2** (16 rows): changed `bufio.ReadWriter.TypeAssumptions`, `bufio.Reader.TypeAssumptions`, `bufio.isPkgInit_inst`, `net.http.Assumptions`, `net.http.isPkgInit_inst`; new `bufio.Reader.ReadLine.impl`, `bufio.bufioInit`
+- **G3** (7 rows): changed `bufio.ReadWriter.TypeAssumptions`, `bufio.Reader.TypeAssumptions`, `bufio.isPkgInit_inst`; new `EtcdGrove.errorsNewVar`, `EtcdGrove.errorsNewVarInit._proof_1`, `bufio.Reader.ReadLine.impl`, `bufio.bufioInit`
+- **G4** (2 rows): changed `bufio.ReadWriter.TypeAssumptions`, `bufio.Reader.TypeAssumptions`; new `bufio.Reader.ReadLine.impl`
+- **G5** (2 rows): changed `bufio.ReadWriter.TypeAssumptions`, `bufio.Reader.TypeAssumptions`, `bufio.isPkgInit_inst`; new `bufio.Reader.ReadLine.impl`, `bufio.bufioInit`
+- **G6** (1 rows): changed `bufio.ReadWriter.TypeAssumptions`, `bufio.Reader.TypeAssumptions`, `bufio.isPkgInit_inst`, `net.http.Assumptions`; new `EtcdGrove.errorsNewVar`, `EtcdGrove.errorsNewVarInit._proof_1`, `bufio.Reader.ReadLine.impl`, `bufio.bufioInit`
+
+| Axiom | Before | After | In the request | Why the value differs from it | Group |
+|---|---|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.implOk` | 7249347554419932100 | 3294373598087937050 | 3327562866588751969 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 9043264469033639140 | 10932488166922546750 | 7988130902198989621 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `EtcdServer.monitorClusterVersions.implOk` | 113219615960879136 | 9521422903544210242 | 17321549292429761119 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `EtcdServer.monitorStorageVersion.implOk` | 9787826855189715178 | 15320791658565279116 | 5568705569407332595 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `Perennial.net.http.ReadResponse.wp_proof_resp` | 15315742769529734087 | 2864131983413829033 | 6913933735631910888 | step 3, step 4, step 7 | G6 |
+| `Perennial.net.http.Serve.wp_proof` | 3121869474719826618 | 11253735708313626079 | 11671925212817759072 | step 3, step 4, step 7 | G2 |
+| `Perennial.net.http.ServeMux.ServeHTTP.wp_proof` | 5504858328782146550 | 14764115155198612599 | 9781724677739541648 | step 3, step 4, step 7 | G2 |
+| `Perennial.raxos.msg.pbDecideRequestT_reqReg` | 14345869626786144176 | 18425058656265104282 | 16611190638287381657 | step 3, step 4, step 7 | G3 |
+| `Perennial.raxos.msg.pbDecideResponseT_repReg` | 6136645990545816698 | 16306527930894257704 | 1794930874570080619 | step 3, step 4, step 7 | G3 |
+| `Perennial.raxos.msg.pbDecisionsT_reqReg` | 17817404186419785553 | 5752547300933780655 | 14453508764898688228 | step 3, step 4, step 7 | G3 |
+| `Perennial.raxos.msg.pbEmptyT_repReg` | 17004339909372446731 | 10117699004313112221 | 13086667217634971706 | step 3, step 4, step 7 | G3 |
+| `Perennial.raxos.msg.pbProposerMessageT_reqReg` | 10182753896526142698 | 13529132708344992872 | 16463274411945232939 | step 3, step 4, step 7 | G3 |
+| `Perennial.raxos.msg.pbRecorderResponseT_repReg` | 6831720949776276518 | 13114400640956585540 | 14990276447679674323 | step 3, step 4, step 7 | G3 |
+| `bootstrap.wp_proofOne` | 2244814051374797500 | 14679215402026292194 | 2118530573060451497 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `bootstrap.wp_proofRestart` | 11569940010826378288 | 6718371816839099030 | 12131469545412688853 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `bootstrap.wp_proofUnserved` | 495939162928880205 | 8688964960123407059 | 13786815961468820348 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `bootstrap.wp_proof_dist` | 17963921736912475864 | 4040014678707160298 | 10704941227834291041 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `http.ClientGet_implOk` | 2358948740958542974 | 18412519781499927485 | 11081952286984689203 | envis, step 3, step 4, step 7 | G2 |
+| `http.CloseIdleConnections_implOk` | 13864370825215022387 | 10149301308817145385 | 14963815790631839997 | step 3, step 4, step 7 | G1 |
+| `http.Error_implOk` | 17141935048674784282 | 12737884237277592564 | 17638279627474871588 | step 3, step 4, step 7 | G1 |
+| `http.Flush_implOk` | 14486973750821395800 | 14703564004530202934 | 15967692082171267954 | step 3, step 4, step 7 | G1 |
+| `http.HandleFunc_implOk` | 9813350306460835034 | 7671013852462012336 | 10175055342616893900 | step 3, step 4, step 7 | G1 |
+| `http.Handle_implOk` | 11228537520370882888 | 14991266631490360586 | 12555367630055837918 | step 3, step 4, step 7 | G1 |
+| `http.NewRequest_implOk` | 778191931257371410 | 13012750112571900464 | 3027414872269762164 | step 3, step 4, step 7 | G1 |
+| `http.NewServeMux_implOk` | 14258114402433517145 | 3899338530499762227 | 6079306901696375335 | step 3, step 4, step 7 | G1 |
+| `http.ReqBodyClose_implOk` | 3037390098594271184 | 5078527877166561290 | 6405038417001021918 | step 3, step 4, step 7 | G1 |
+| `http.ReqContext_implOk` | 259967162939202464 | 3802517163774946714 | 6705393994463630718 | step 3, step 4, step 7 | G1 |
+| `http.RespCloseAny_implOk` | 186887490172132115 | 10735402654397419265 | 7201926434476737617 | step 3, step 4, step 7 | G1 |
+| `http.RespClose_implOk` | 5686922801113338459 | 5990973538432887609 | 12547068933418075245 | step 3, step 4, step 7 | G1 |
+| `http.RespHeader_implOk` | 13427960593962839993 | 11953966893052081059 | 7726237942252450223 | step 3, step 4, step 7 | G1 |
+| `http.ServerServe_implOk` | 3908239447965818358 | 3103050518715294564 | new in step 4 |  | G1 |
+| `http.WithContext_implOk` | 18192789884025703815 | 6809181070871132417 | 15224364232441128797 | step 3, step 4, step 7 | G1 |
+| `http.bodyRead_implOk` | 13247957017021238775 | 2742229411326147361 | 2448922034989615253 | step 3, step 4, step 7 | G1 |
+| `http.bodyStreamRead_implOk` | 11568497539535656749 | 12418909607896376899 | 1862410690125076899 | step 3, step 4, step 7 | G1 |
+| `http.mux_handlerOk_okP` | 11990915925455334755 | 4262102082422569221 | 12450051200527830669 | step 3, step 4, step 7 | G1 |
+| `http.requestTooLarge_implOk` | 4470380274327023069 | 18178197171607817183 | 15071235205770347543 | step 3, step 4, step 7 | G1 |
+| `http.respRead_implOk` | 5467714992923080088 | 9201181885837510338 | 16914755013028876466 | step 3, step 4, step 7 | G1 |
+| `http.respWriteHeader_implOk` | 15627887850269829550 | 6199288883454352416 | 17979882249957178448 | step 3, step 4, step 7 | G1 |
+| `http.respWrite_implOk` | 9521142280175852396 | 9519513118501899162 | 5132283261369082290 | step 3, step 4, step 7 | G1 |
+| `leasehttp.ClientDo.implOk` | 7957212947905707661 | 373625114121680646 | 11164211186496528524 | envis, step 3, step 4, step 7 | G2 |
+| `otelgrpc.NewServerHandler.implOk` | 9224760307686370645 | 14494994215398526007 | 15462247911349781339 | step 3, step 4, step 7 | G1 |
+| `probing.NewHandler.implOk` | 14536241248104075028 | 5744734195216496555 | 15752833407421806088 | step 3, step 4, step 7 | G2 |
+| `rafthttp.addPeerToProber.implOk` | 18040384141834884690 | 12344815997082924632 | 10222263558260784779 | step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `snap.NewMessage.implOk` | 3734400716776823897 | 9931877054736451875 | 18206987449675649632 | step 2, step 7, step 11 | G4 |
+| `snap.Snapshotter.ReleaseSnapDBs.implOk` | 8804396157268682718 | 2164685971039204864 | 15824491457399231704 | step 2, step 7, step 11 | G3 |
+| `snap.Snapshotter.SaveDBFrom.implOk` | 3953575149840486175 | 4145609484991177093 | 1602711685392213778 | step 2, step 7, step 11 | G4 |
+| `storage.NewBackendQuota.wp_proof` | 17936147614546893538 | 15917261003805871920 | 12569013808876696209 | step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+| `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 11606548898539951863 | 13193282667410317785 | 13627239059943658448 | step 2, step 3, step 4, step 7, step 11 | G1 |
+| `transport.NewTimeoutTransport.implOk` | 5877270138327178176 | 4029127134852964870 | 5937470375603671070 | envis, step 2, step 3, step 4, step 5b, step 7, step 11 | G1 |
+| `txn.WarnOfExpensiveRequest.implOk` | 17279505985636642247 | 943590947839611978 | 5180543890378212515 | step 2, step 3, step 4, step 7, step 11 | G5 |
+| `txn.WarnOfFailedRequest.implOk` | 5824496799788385453 | 15403222125397983792 | 4339833199001109353 | step 2, step 3, step 4, step 7, step 11 | G5 |
+| `v3rpc.logUnaryRequestStats.implOk` | 13275095208636105686 | 8630231584199123080 | 11120905573151632452 | step 2, step 3, step 4, step 5b, step 7, step 11 | G2 |
+
+## Step 16: p2-su-maininit (`5784bfa0eb5`, tree `6265de50164`)
+
+Against step 15. Request: `p2-su-maininit/request.md`.
+- Collections that differ (19): apply, cache-client, client, etcd-all-single-process, etcd-dist, etcd-robust, etcd-robust-stage1, grpc, k8s-all-single-process, k8s-dist, k8s-robust, lease-served, lease-timing, putget-dist, robust-scaffold, server, slice, snapshot, v3rpc
+- `Perennial.k8s_io.apiserver.pkg.features.init_0_implOk`: this row moves here for the first time, so no earlier step moved it. Against the branch's own measurement, only `bufio.Reader.TypeAssumptions` and `bufio.ReadWriter.TypeAssumptions` differ among the 2590 constants it reaches (and `bufio.Reader.ReadLine.impl` is new): step 15 translates `ReadLine`, and the row reaches `bufio` only since this step.
+- Values that differ from the request, by what moved the row before: 8 by envis (landed), step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 7 (parseip), step 11 (batch), step 15 (http1); 1 by step 3 (listenconfig), step 4 (serve-fix), step 7 (parseip), step 15 (http1); 2 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 7 (parseip), step 11 (batch), step 15 (http1); 1 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 7 (parseip), step 11 (batch), step 15 (http1); 1 by step 15 (http1). All are attributed.
+
+Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
+
+- **G1** (10 rows): changed `go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.isPkgInit_inst`, `go_opentelemetry_io.otel.metric.Assumptions`, `go_opentelemetry_io.otel.metric.Callback.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Callback.underlying`, `go_opentelemetry_io.otel.metric.Float64Callback`, `go_opentelemetry_io.otel.metric.Float64Callback.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Callback.underlying`, `go_opentelemetry_io.otel.metric.Float64Counter.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Counter.underlying`, `go_opentelemetry_io.otel.metric.Float64Gauge.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Gauge.underlying`, `go_opentelemetry_io.otel.metric.Float64Histogram.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Histogram.underlying`, `go_opentelemetry_io.otel.metric.Float64UpDownCounter.TypeAssumptions` and 23 more; gone `go_opentelemetry_io.otel.metric.Callback`, `go_opentelemetry_io.otel.metric.Callback.nonempty_type`, `go_opentelemetry_io.otel.metric.Callback.zero_val`, `go_opentelemetry_io.otel.metric.Float64Callback.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Callback.zero_val`, `go_opentelemetry_io.otel.metric.Float64Counter`, `go_opentelemetry_io.otel.metric.Float64Counter.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Counter.zero_val`, `go_opentelemetry_io.otel.metric.Float64Gauge`, `go_opentelemetry_io.otel.metric.Float64Gauge.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Gauge.zero_val`, `go_opentelemetry_io.otel.metric.Float64Histogram`, `go_opentelemetry_io.otel.metric.Float64Histogram.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Histogram.zero_val` and 17 more
+- **G2** (1 rows): changed `go_opentelemetry_io.otel.metric.Assumptions`, `go_opentelemetry_io.otel.metric.Callback.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Callback.underlying`, `go_opentelemetry_io.otel.metric.Float64Callback`, `go_opentelemetry_io.otel.metric.Float64Callback.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Callback.underlying`, `go_opentelemetry_io.otel.metric.Float64Counter.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Counter.underlying`, `go_opentelemetry_io.otel.metric.Float64Gauge.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Gauge.underlying`, `go_opentelemetry_io.otel.metric.Float64Histogram.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64Histogram.underlying`, `go_opentelemetry_io.otel.metric.Float64UpDownCounter.TypeAssumptions`, `go_opentelemetry_io.otel.metric.Float64UpDownCounter.underlying` and 21 more; gone `go_opentelemetry_io.otel.metric.Callback`, `go_opentelemetry_io.otel.metric.Callback.nonempty_type`, `go_opentelemetry_io.otel.metric.Callback.zero_val`, `go_opentelemetry_io.otel.metric.Float64Callback.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Callback.zero_val`, `go_opentelemetry_io.otel.metric.Float64Counter`, `go_opentelemetry_io.otel.metric.Float64Counter.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Counter.zero_val`, `go_opentelemetry_io.otel.metric.Float64Gauge`, `go_opentelemetry_io.otel.metric.Float64Gauge.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Gauge.zero_val`, `go_opentelemetry_io.otel.metric.Float64Histogram`, `go_opentelemetry_io.otel.metric.Float64Histogram.nonempty_type`, `go_opentelemetry_io.otel.metric.Float64Histogram.zero_val` and 17 more
+- **G3** (1 rows): changed `github_com.spf13.pflag.Assumptions`, `github_com.spf13.pflag.ErrorHandling`, `github_com.spf13.pflag.ErrorHandling.TypeAssumptions`, `github_com.spf13.pflag.ErrorHandling.underlying`, `github_com.spf13.pflag.Flag`, `github_com.spf13.pflag.Flag.TypeAssumptions`, `github_com.spf13.pflag.Flag.underlying`, `github_com.spf13.pflag.Flag.zero_val`, `github_com.spf13.pflag.FlagSet`, `github_com.spf13.pflag.FlagSet.TypeAssumptions`, `github_com.spf13.pflag.FlagSet.underlying`, `github_com.spf13.pflag.FlagSet.zero_val`, `github_com.spf13.pflag.NormalizedName.TypeAssumptions`, `github_com.spf13.pflag.NormalizedName.underlying` and 25 more; new `encoding.csv.Assumptions`, `encoding.csv.NewWriter`, `encoding.csv.NewWriter.impl`, `encoding.csv.ParseError`, `encoding.csv.ParseError.TypeAssumptions`, `encoding.csv.ParseError.nonempty_type`, `encoding.csv.ParseError.ty`, `encoding.csv.ParseError.underlying`, `encoding.csv.ParseError.zero_val`, `encoding.csv.Reader`, `encoding.csv.Reader.TypeAssumptions`, `encoding.csv.Reader.nonempty_type`, `encoding.csv.Reader.ty`, `encoding.csv.Reader.underlying` and 259 more; gone `github_com.spf13.pflag.ErrorHandling.nonempty_type`, `github_com.spf13.pflag.ErrorHandling.zero_val`, `github_com.spf13.pflag.Flag.nonempty_type`, `github_com.spf13.pflag.FlagSet.nonempty_type`, `github_com.spf13.pflag.NormalizedName`, `github_com.spf13.pflag.NormalizedName.nonempty_type`, `github_com.spf13.pflag.NormalizedName.zero_val`, `github_com.spf13.pflag.ParseErrorsAllowlist.nonempty_type`, `github_com.spf13.pflag.Value.nonempty_type`, `github_com.spf13.pflag.Value.zero_val`, `github_com.spf13.pflag.boolValue`, `github_com.spf13.pflag.boolValue.nonempty_type`, `github_com.spf13.pflag.boolValue.zero_val`, `github_com.spf13.pflag.durationValue` and 15 more
+- **G4** (1 rows): changed `github_com.spf13.pflag.Assumptions`, `github_com.spf13.pflag.ErrorHandling`, `github_com.spf13.pflag.ErrorHandling.TypeAssumptions`, `github_com.spf13.pflag.ErrorHandling.underlying`, `github_com.spf13.pflag.Flag`, `github_com.spf13.pflag.Flag.TypeAssumptions`, `github_com.spf13.pflag.Flag.underlying`, `github_com.spf13.pflag.Flag.zero_val`, `github_com.spf13.pflag.FlagSet`, `github_com.spf13.pflag.FlagSet.TypeAssumptions`, `github_com.spf13.pflag.FlagSet.underlying`, `github_com.spf13.pflag.FlagSet.zero_val`, `github_com.spf13.pflag.NormalizedName.TypeAssumptions`, `github_com.spf13.pflag.NormalizedName.underlying` and 25 more; new `Fs.Cands`, `Fs.Dir`, `Fs.FsState`, `Fs.FsState.mk`, `Fs.Ino`, `Fs.LogEntry`, `Fs.MapDesc`, `Fs.MetaOp`, `Fs.Node`, `Fs.OsChange`, `Fs.OsChangeKind`, `Fs.OsDirFd`, `Fs.OsDirRead`, `Fs.OsFd` and 2184 more; gone `github_com.spf13.pflag.ErrorHandling.nonempty_type`, `github_com.spf13.pflag.ErrorHandling.zero_val`, `github_com.spf13.pflag.Flag.nonempty_type`, `github_com.spf13.pflag.FlagSet.nonempty_type`, `github_com.spf13.pflag.NormalizedName`, `github_com.spf13.pflag.NormalizedName.nonempty_type`, `github_com.spf13.pflag.NormalizedName.zero_val`, `github_com.spf13.pflag.ParseErrorsAllowlist.nonempty_type`, `github_com.spf13.pflag.Value.nonempty_type`, `github_com.spf13.pflag.Value.zero_val`, `github_com.spf13.pflag.boolValue`, `github_com.spf13.pflag.boolValue.nonempty_type`, `github_com.spf13.pflag.boolValue.zero_val`, `github_com.spf13.pflag.durationValue` and 15 more
+
+| Axiom | Before | After | In the request | Why the value differs from it | Group |
+|---|---|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.implOk` | 3294373598087937050 | 4234024637554083475 | 682171415404141800 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 10932488166922546750 | 14686223131284890203 | 13307625153459667112 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `EtcdServer.monitorClusterVersions.implOk` | 9521422903544210242 | 4812641778832900739 | 7419769954146262154 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `EtcdServer.monitorStorageVersion.implOk` | 15320791658565279116 | 2621515292150236545 | 16466364220140583126 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `Perennial.k8s_io.apiserver.pkg.features.init_0_implOk` | 13948739998502420798 | 8898837239597764917 | 7267290353754824063 | step 15 | G4 |
+| `bootstrap.wp_proofOne` | 14679215402026292194 | 2482037652455221687 | 4334184121970175644 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `bootstrap.wp_proofRestart` | 6718371816839099030 | 8851264965352359975 | 15652286398415048320 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `bootstrap.wp_proofUnserved` | 8688964960123407059 | 14617513860373991862 | 3024986329235982121 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `bootstrap.wp_proof_dist` | 4040014678707160298 | 10760947347881200487 | 590280268823591844 | envis, step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `otelgrpc.NewServerHandler.implOk` | 14494994215398526007 | 18427310648863272198 | 2767289545042850681 | step 3, step 4, step 7, step 15 | G2 |
+| `storage.NewBackendQuota.wp_proof` | 15917261003805871920 | 1305435462292032037 | 5392127012439197756 | step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+| `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 13193282667410317785 | 2777787124864497050 | 5279194955172745166 | step 2, step 3, step 4, step 7, step 11, step 15 | G3 |
+| `v3rpc.logUnaryRequestStats.implOk` | 8630231584199123080 | 11016940735254600557 | 13742553361516634541 | step 2, step 3, step 4, step 5b, step 7, step 11, step 15 | G1 |
+
+## Step 18: p2-su-omit2 (`51db411bbcd`, tree `03cc6734ddb`)
+
+Against step 16. Request: packet, part 4, values from `p2-su-omit/gates-omit2.log`.
+- Collections that differ (28): apply, cache-client, client, etcd-all-single-process, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc, grpcdriver, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust, lease, lease-served, lease-timing, putget-dist, quepaxa, recipes, robust-scaffold, server, slice, snapshot, txn, v3rpc, watch
+- Not in the request because an earlier step introduces them: `http.ServerServe_implOk` (step 4)
+- In the request, but an earlier step (or this one) removes them: `http.Serve_implOk` (step 4)
+- **In the request, not moved here**: `Perennial.k8s_io.apiserver.pkg.features.init_0_implOk`: step 16 moved it already, and this step adds nothing to it
+- Values that differ from the request, by what moved the row before: 11 by step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg), step 7 (parseip); 8 by envis (landed), step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1), step 16 (maininit); 5 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg), step 7 (parseip), step 11 (batch); 1 by step 6 (cfg), step 7 (parseip); 1 by step 6 (cfg), step 7 (parseip), step 11 (batch); 2 by envis (landed), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg), step 7 (parseip), step 15 (http1); 27 by step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg), step 7 (parseip), step 15 (http1); 1 by step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg), step 7 (parseip), step 15 (http1), step 16 (maininit); 1 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1); 2 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1), step 16 (maininit); 1 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1), step 16 (maininit); 1 by envis (landed), step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 5b (timeoutconn), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1); 2 by step 2 (logger), step 3 (listenconfig), step 4 (serve-fix), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1). All are attributed.
+
+Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
+
+- **G1** (23 rows): changed `mime.multipart.Assumptions`; new `mime.quotedprintable.Assumptions`, `mime.quotedprintable.Reader`, `mime.quotedprintable.Reader.TypeAssumptions`, `mime.quotedprintable.Reader.nonempty_type`, `mime.quotedprintable.Reader.ty`, `mime.quotedprintable.Reader.underlying`, `mime.quotedprintable.Reader.zero_val`, `mime.quotedprintable.Writer`, `mime.quotedprintable.Writer.TypeAssumptions`, `mime.quotedprintable.Writer.nonempty_type`, `mime.quotedprintable.Writer.ty`, `mime.quotedprintable.Writer.underlying`, `mime.quotedprintable.Writer.zero_val`
+- **G2** (18 rows): changed `go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.grpcsync.isPkgInit_inst`, `go_etcd_io.etcd.cache.v3.grpc_is_pkg_init_inst`, `google_golang_org.grpc.internal.grpcsync.Assumptions`; new `google_golang_org.grpc.internal.buffer.Assumptions`, `google_golang_org.grpc.internal.buffer.Unbounded`, `google_golang_org.grpc.internal.buffer.Unbounded.TypeAssumptions`, `google_golang_org.grpc.internal.buffer.Unbounded.nonempty_type`, `google_golang_org.grpc.internal.buffer.Unbounded.ty`, `google_golang_org.grpc.internal.buffer.Unbounded.underlying`, `google_golang_org.grpc.internal.buffer.Unbounded.zero_val`, `google_golang_org.grpc.internal.buffer.isPkgInit_inst`, `pkg_id.google_golang_org.grpc.internal.buffer`
+- **G3** (10 rows): changed `go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.grpcsync.isPkgInit_inst`, `go_etcd_io.etcd.cache.v3.grpc_is_pkg_init_inst`, `google_golang_org.grpc.internal.grpcsync.Assumptions`, `mime.multipart.Assumptions`, `mime.multipart.isPkgInit_inst`; new `google_golang_org.grpc.internal.buffer.Assumptions`, `google_golang_org.grpc.internal.buffer.Unbounded`, `google_golang_org.grpc.internal.buffer.Unbounded.TypeAssumptions`, `google_golang_org.grpc.internal.buffer.Unbounded.nonempty_type`, `google_golang_org.grpc.internal.buffer.Unbounded.ty`, `google_golang_org.grpc.internal.buffer.Unbounded.underlying`, `google_golang_org.grpc.internal.buffer.Unbounded.zero_val`, `google_golang_org.grpc.internal.buffer.isPkgInit_inst`, `mime.quotedprintable.Assumptions`, `mime.quotedprintable.Reader`, `mime.quotedprintable.Reader.TypeAssumptions`, `mime.quotedprintable.Reader.nonempty_type`, `mime.quotedprintable.Reader.ty`, `mime.quotedprintable.Reader.underlying` and 10 more
+- **G4** (6 rows): changed `google_golang_org.grpc.internal.grpcsync.Assumptions`; new `google_golang_org.grpc.internal.buffer.Assumptions`, `google_golang_org.grpc.internal.buffer.Unbounded`, `google_golang_org.grpc.internal.buffer.Unbounded.TypeAssumptions`, `google_golang_org.grpc.internal.buffer.Unbounded.nonempty_type`, `google_golang_org.grpc.internal.buffer.Unbounded.ty`, `google_golang_org.grpc.internal.buffer.Unbounded.underlying`, `google_golang_org.grpc.internal.buffer.Unbounded.zero_val`
+- **G5** (4 rows): changed `mime.multipart.Assumptions`, `mime.multipart.isPkgInit_inst`; new `mime.quotedprintable.Assumptions`, `mime.quotedprintable.Reader`, `mime.quotedprintable.Reader.TypeAssumptions`, `mime.quotedprintable.Reader.nonempty_type`, `mime.quotedprintable.Reader.ty`, `mime.quotedprintable.Reader.underlying`, `mime.quotedprintable.Reader.zero_val`, `mime.quotedprintable.Writer`, `mime.quotedprintable.Writer.TypeAssumptions`, `mime.quotedprintable.Writer.nonempty_type`, `mime.quotedprintable.Writer.ty`, `mime.quotedprintable.Writer.underlying`, `mime.quotedprintable.Writer.zero_val`, `mime.quotedprintable.isPkgInit_inst` and 1 more
+- **G6** (2 rows): changed `go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.grpcsync.isPkgInit_inst`, `go_etcd_io.etcd.cache.v3.grpc_is_pkg_init_inst`; new `google_golang_org.grpc.internal.buffer.isPkgInit_inst`, `pkg_id.google_golang_org.grpc.internal.buffer`
+- **G7** (1 rows): changed `google_golang_org.grpc.internal.grpcsync.Assumptions`, `mime.multipart.Assumptions`; new `google_golang_org.grpc.internal.buffer.Assumptions`, `google_golang_org.grpc.internal.buffer.Unbounded`, `google_golang_org.grpc.internal.buffer.Unbounded.TypeAssumptions`, `google_golang_org.grpc.internal.buffer.Unbounded.nonempty_type`, `google_golang_org.grpc.internal.buffer.Unbounded.ty`, `google_golang_org.grpc.internal.buffer.Unbounded.underlying`, `google_golang_org.grpc.internal.buffer.Unbounded.zero_val`, `mime.quotedprintable.Assumptions`, `mime.quotedprintable.Reader`, `mime.quotedprintable.Reader.TypeAssumptions`, `mime.quotedprintable.Reader.nonempty_type`, `mime.quotedprintable.Reader.ty`, `mime.quotedprintable.Reader.underlying`, `mime.quotedprintable.Reader.zero_val` and 6 more
+
+| Axiom | Before | After | In the request | Why the value differs from it | Group |
+|---|---|---|---|---|---|
+| `AlarmMember.String.implOk` | 3761105278646552051 | 4477392859199369560 | 17993691136084339967 | step 3, step 4, step 6, step 7 | G2 |
+| `EtcdServer.leaseTimeToLive.implOk` | 4234024637554083475 | 5880424604739542999 | 2755181190003397570 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 14686223131284890203 | 9080033016119747 | 5450120592316508682 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `EtcdServer.monitorClusterVersions.implOk` | 4812641778832900739 | 12427895103716323879 | 5412350957990661568 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `EtcdServer.monitorStorageVersion.implOk` | 2621515292150236545 | 404818738512173721 | 11599166001062550208 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `Perennial.raxos.msg.pbDecideRequestT_reqReg` | 18425058656265104282 | 3170533172004454933 | 2749311499061076300 | step 3, step 4, step 6, step 7, step 15 | G2 |
+| `Perennial.raxos.msg.pbDecideResponseT_repReg` | 16306527930894257704 | 15081661366382204875 | 15910851340573514434 | step 3, step 4, step 6, step 7, step 15 | G2 |
+| `Perennial.raxos.msg.pbDecisionsT_reqReg` | 5752547300933780655 | 14653016910268556236 | 12211396465087761521 | step 3, step 4, step 6, step 7, step 15 | G2 |
+| `Perennial.raxos.msg.pbEmptyT_repReg` | 10117699004313112221 | 16221402421837235370 | 1315876860708506047 | step 3, step 4, step 6, step 7, step 15 | G2 |
+| `Perennial.raxos.msg.pbProposerMessageT_reqReg` | 13529132708344992872 | 12348847231371062223 | 17842823014666309894 | step 3, step 4, step 6, step 7, step 15 | G2 |
+| `Perennial.raxos.msg.pbRecorderResponseT_repReg` | 13114400640956585540 | 5715647910343828779 | 530849644639061478 | step 3, step 4, step 6, step 7, step 15 | G2 |
+| `RangeRequest.String.implOk` | 2549680409619864622 | 18379497348917714197 | 16866500846595945598 | step 3, step 4, step 6, step 7 | G2 |
+| `auth.authStore.AuthInfoFromTLS.implOk` | 11127622154986312497 | 9863223606820421094 | 6040850305817885585 | step 2, step 3, step 4, step 6, step 7, step 11 | G2 |
+| `auth.newTokenProviderJWT.implOk` | 2053073921639994087 | 8512023361807996864 | 5679308134456707079 | step 2, step 3, step 4, step 6, step 7, step 11 | G2 |
+| `auth.redactToken.implOk` | 7154132159799386223 | 14868774425776365184 | 11305888218430890693 | step 2, step 3, step 4, step 6, step 7, step 11 | G2 |
+| `auth.tokenSimple.genTokenPrefix.implOk` | 3129425590176233267 | 11939258364716708831 | 2691077699270655130 | step 6, step 7 | G6 |
+| `bootstrap.wp_proofOne` | 2482037652455221687 | 17204874639238552015 | 6864609852016222866 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `bootstrap.wp_proofRestart` | 8851264965352359975 | 4462580469671092711 | 16195851342195438354 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `bootstrap.wp_proofUnserved` | 14617513860373991862 | 7420491380322681066 | 15243679674857477099 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `bootstrap.wp_proof_dist` | 10760947347881200487 | 6282075809244646715 | 2376863840162408506 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `context.WithCancelValCtx.wp_core` | 3260347890443082881 | 6486732128234150457 | 6521349443730244965 | step 6, step 7, step 11 | G6 |
+| `grpc.ClientConn.Invoke.wp_proof` | 16795953316231219179 | 14760369635122621824 | 9214209424757124759 | step 3, step 4, step 6, step 7 | G2 |
+| `grpc.ClientConn.NewStream.wp_proof` | 14935741877780753604 | 11538766987355553263 | 2532341954857191812 | step 3, step 4, step 6, step 7 | G2 |
+| `grpc.Server.Serve.wp_proof` | 7275620797816565516 | 4908101604158869631 | 17589410874573513826 | step 3, step 4, step 6, step 7 | G2 |
+| `grpc.WithKeepaliveParams.wp_proof` | 16936414237239837836 | 5558165941938907499 | 7995307905180517768 | step 3, step 4, step 6, step 7 | G2 |
+| `grpc_prometheus.NewServerMetrics.implOk` | 1745356618624843327 | 17380577959222196444 | 13213058635268323670 | step 3, step 4, step 6, step 7 | G4 |
+| `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk` | 3053271541120362806 | 1301658946964351733 | 13823992362435312087 | step 3, step 4, step 6, step 7 | G4 |
+| `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` | 11110715366137097656 | 6698884773967780603 | 16781464785818931313 | step 3, step 4, step 6, step 7 | G4 |
+| `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk` | 858676523487351798 | 9153223570762679477 | 463744488191524831 | step 3, step 4, step 6, step 7 | G4 |
+| `http.ClientGet_implOk` | 18412519781499927485 | 5511319257238719938 | 7276616812946098307 | envis, step 3, step 4, step 6, step 7, step 15 | G5 |
+| `http.CloseIdleConnections_implOk` | 10149301308817145385 | 10702443811376129917 | 17552661154082736054 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.Error_implOk` | 12737884237277592564 | 4074195260244209176 | 3516540384048218459 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.Flush_implOk` | 14703564004530202934 | 1110614832443113186 | 8851070938295655021 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.HandleFunc_implOk` | 7671013852462012336 | 15796521534012384352 | 10268369224412809803 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.Handle_implOk` | 14991266631490360586 | 252293773679712610 | 5463906521088728221 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.NewRequest_implOk` | 13012750112571900464 | 721835359299829600 | 12021389551968255755 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.NewServeMux_implOk` | 3899338530499762227 | 11978335011939119835 | 14914913999101514404 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.ReqBodyClose_implOk` | 5078527877166561290 | 6634192092268080798 | 9542347317208087089 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.ReqContext_implOk` | 3802517163774946714 | 1384606188373664910 | 8643754539675855089 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.RespCloseAny_implOk` | 10735402654397419265 | 16563238873896551645 | 14834173801106264958 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.RespClose_implOk` | 5990973538432887609 | 3026692283649376089 | 6004519871767323458 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.RespHeader_implOk` | 11953966893052081059 | 18043766152287015 | 11867158369538682360 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.ServerServe_implOk` | 3103050518715294564 | 2912294889307320808 | new in step 4 |  | G1 |
+| `http.WithContext_implOk` | 6809181070871132417 | 15339419279847540961 | 3779367863733127350 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.bodyRead_implOk` | 2742229411326147361 | 15458483954926395533 | 8013867657401711594 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.bodyStreamRead_implOk` | 12418909607896376899 | 6834432214575018491 | 13546662551908732848 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.mux_handlerOk_okP` | 4262102082422569221 | 16120915332149371169 | 8286342312910739170 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.requestTooLarge_implOk` | 18178197171607817183 | 3684458351572345767 | 8940570334906079672 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.respRead_implOk` | 9201181885837510338 | 10951211198641926202 | 8556498510636326457 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.respWriteHeader_implOk` | 6199288883454352416 | 10713527539120142568 | 581670005748671679 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `http.respWrite_implOk` | 9519513118501899162 | 12652934929394600206 | 7805939628574056989 | step 3, step 4, step 6, step 7, step 15 | G1 |
+| `leasehttp.ClientDo.implOk` | 373625114121680646 | 4030612333374706393 | 9307936750351533524 | envis, step 3, step 4, step 6, step 7, step 15 | G5 |
+| `otelgrpc.NewServerHandler.implOk` | 18427310648863272198 | 18347153673046439078 | 13775993178567933787 | step 3, step 4, step 6, step 7, step 15, step 16 | G1 |
+| `pbTxnRequestT_reg` | 13974184005739420870 | 2508883264378944489 | 12971543296267819617 | step 2, step 3, step 4, step 6, step 7, step 11 | G4 |
+| `probing.NewHandler.implOk` | 5744734195216496555 | 4752498372422795120 | 16531961717900196900 | step 3, step 4, step 6, step 7, step 15 | G5 |
+| `rafthttp.addPeerToProber.implOk` | 12344815997082924632 | 12917788265850231547 | 10792366647474888309 | step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15 | G5 |
+| `storage.NewBackendQuota.wp_proof` | 1305435462292032037 | 14543039856650613601 | 16633120891768760966 | step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+| `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 2777787124864497050 | 2683656942709428193 | 7018051514064647813 | step 2, step 3, step 4, step 6, step 7, step 11, step 15, step 16 | G7 |
+| `streamKeyFromCtx.implOk` | 1626057793909573614 | 12736826913827151205 | 6057298468623327485 | step 2, step 3, step 4, step 6, step 7, step 11 | G4 |
+| `transport.NewTimeoutTransport.implOk` | 4029127134852964870 | 1973988325234862850 | 7342393475714082674 | envis, step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15 | G1 |
+| `txn.WarnOfExpensiveRequest.implOk` | 943590947839611978 | 14345311493532604605 | 4498330899392268386 | step 2, step 3, step 4, step 6, step 7, step 11, step 15 | G2 |
+| `txn.WarnOfFailedRequest.implOk` | 15403222125397983792 | 18220438525179569099 | 15038094839518985816 | step 2, step 3, step 4, step 6, step 7, step 11, step 15 | G2 |
+| `txnRequestStringer.String.implOk` | 8640505353938545423 | 2984806940401129192 | 11680556202532575239 | step 3, step 4, step 6, step 7 | G2 |
+| `v3rpc.logUnaryRequestStats.implOk` | 11016940735254600557 | 1686108404409696953 | 11896981791007343027 | step 2, step 3, step 4, step 5b, step 6, step 7, step 11, step 15, step 16 | G3 |
+
+## Step 19: p2-su-etaxioms (`132b2b5d950`, tree `51207b4e9e6`)
+
+Against step 18. Request: none: the branch changes nothing trusted.
+No row moves, no collection differs.
+
+
+## Step 20: p2-su-httpproxy (`b50404c8a7f`, tree `06263ee5111`)
+
+Against step 19. Request: `p2-su-httpproxy/request.md`.
+- Collections that differ (11): etcd-all-single-process, etcd-dist, etcd-robust, etcd-robust-stage1, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist, robust-scaffold, server, snapshot
+- The axiom's own text changes in this step, as approved (it asks for more). It is byte-identical to the branch's.
+- Values that differ from the request, by what moved the row before: 1 by step 2 (logger), step 3 (listenconfig), step 5b (timeoutconn), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1), step 18 (omit2). All are attributed.
+
+Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
+
+- **G1** (1 rows): changed none; new `EtcdGrove.EtcdPb.LeaseIntReqC`, `EtcdGrove.EtcdPb.LeaseIntReqC.ttlReq`, `EtcdGrove.EtcdPb.LeaseIntReqC.uf`, `EtcdGrove.EtcdPb.LeaseTTLReqC`, `EtcdGrove.EtcdPb.LeaseTTLReqC.id`, `EtcdGrove.EtcdPb.LeaseTTLReqC.keys`, `EtcdGrove.EtcdPb.LeaseTTLReqC.uf`, `EtcdGrove.EtcdPb.boolF`, `EtcdGrove.EtcdPb.leaseIntReqEnc`, `EtcdGrove.EtcdPb.leaseIntReqRecs`, `EtcdGrove.EtcdPb.leaseIntReqUfValid`, `EtcdGrove.EtcdPb.leaseInternalReqSchema`, `EtcdGrove.EtcdPb.leaseTTLReqEnc`, `EtcdGrove.EtcdPb.leaseTTLReqRecs` and 668 more; gone `EtcdGrove.rafthttp.addPeerToProber.implSpec`
+
+| Axiom | Before | After | In the request | Why the value differs from it | Group |
+|---|---|---|---|---|---|
+| `rafthttp.addPeerToProber.implOk` | 12917788265850231547 | 5837049364380513692 | 15307083030191304039 | step 2, step 3, step 5b, step 6, step 7, step 11, step 15, step 18 | G1 |
+
+## Step 21: p2-su-preface (`25064e273aa`, tree `c9b7d127e7a`)
+
+Against step 20. Request: `p2-su-preface/request.md`, without envis's 11 (landed).
+- Collections that differ (21): cache-client, client, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc, grpcdriver, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust, lease, lease-served, putget-dist, quepaxa, recipes, robust-scaffold, slice, watch
+- **In the request, not moved here**: `rafthttp.addPeerToProber.implOk`: step 20 moved it already, and this step adds nothing to it
+- The branch's new axiom `grpcCliPI_first` is in the tree, with the branch's text, but no result reaches it: it is no row until something uses it.
+- Values that differ from the request, by what moved the row before: 3 by step 3 (listenconfig), step 6 (cfg), step 7 (parseip), step 18 (omit2); 1 by step 2 (logger), step 3 (listenconfig), step 6 (cfg), step 7 (parseip), step 11 (batch), step 15 (http1), step 16 (maininit), step 18 (omit2). All are attributed.
+
+Definitions that moved the rows (constants whose hash changed, those newly reached, those no longer reached):
+
+- **G1** (2 rows): changed `EtcdGrove.grpcConnCore`; new `EtcdGrove.bytesSplit`, `EtcdGrove.bytesSplit._f`, `EtcdGrove.bytesSplit.match_1`, `EtcdGrove.bytesSplit.match_3`, `EtcdGrove.decNumeral?`, `EtcdGrove.grpcConnDirect`, `EtcdGrove.http.noProxyEnv`, `EtcdGrove.http.proxyEnvKeys`, `EtcdGrove.netAddrLit`, `EtcdGrove.netAddrLit._sparseCasesOn_1`, `EtcdGrove.netAddrLit._sparseCasesOn_2`, `EtcdGrove.netAddrLit.match_1`, `EtcdGrove.netAddrLit.match_5`, `EtcdGrove.targetEndpoint` and 315 more
+- **G2** (1 rows): changed `EtcdGrove.dialOptFnOk`, `EtcdGrove.grpc.WithKeepaliveParams.spec`, `EtcdGrove.grpcDialOptIs`; new `EtcdGrove.dialOptFnOk._proof_1`; gone `EtcdGrove.grpcStateOk._proof_1`
+- **G3** (1 rows): changed `EtcdGrove.storagefeature.defaultFeatureSupportChecker.CheckClient.implSpec`, `k8s_io.apiserver.pkg.storage.etcd3.checkClientOk`; new `EtcdGrove.GrpcDialOpt`, `EtcdGrove.GrpcDialOpt.casesOn`, `EtcdGrove.GrpcDialOpt.ctorIdx`, `EtcdGrove.GrpcDialOpt.defaultScheme`, `EtcdGrove.GrpcDialOpt.insecure`, `EtcdGrove.GrpcDialOpt.keepalive`, `EtcdGrove.GrpcDialOpt.localDNS`, `EtcdGrove.GrpcDialOpt.noProxy`, `EtcdGrove.GrpcDialOpt.perRPCCreds`, `EtcdGrove.GrpcDialOpt.rec`, `EtcdGrove.GrpcDialOpt.resolvers`, `EtcdGrove.GrpcDialOpt.streamInterceptor`, `EtcdGrove.GrpcDialOpt.transportCreds`, `EtcdGrove.GrpcDialOpt.unaryInterceptor` and 370 more
+
+| Axiom | Before | After | In the request | Why the value differs from it | Group |
+|---|---|---|---|---|---|
+| `grpc.ClientConn.Invoke.wp_proof` | 14760369635122621824 | 3155953450252693313 | 1533496847616730400 | step 3, step 6, step 7, step 18 | G1 |
+| `grpc.ClientConn.NewStream.wp_proof` | 11538766987355553263 | 12995313064321298310 | 10147639516582558891 | step 3, step 6, step 7, step 18 | G1 |
+| `grpc.WithKeepaliveParams.wp_proof` | 5558165941938907499 | 6653280149997950156 | 13850051599464997161 | step 3, step 6, step 7, step 18 | G2 |
+| `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 2683656942709428193 | 29640988257652878 | 13552619601883414013 | step 2, step 3, step 6, step 7, step 11, step 15, step 16, step 18 | G3 |

@@ -45,7 +45,7 @@ not seen the comments.
 
 `ServeNoConnProposal.lean` also says "No module imports this file, no result rests on it, and it is in no baseline". It stays true until something imports it; the file's name says "Proposal" too.
 
-## p2-su-timeoutconn (added 2026-12-25; PROPOSAL, not approved: comments in trusted files; apply after that branch lands)
+## p2-su-timeoutconn (approved by E, #102 8071466108; the first two are in the branch at cd9c332f86a; the third at step 5b, `5b-peer-port.py`)
 
 - Proof/net/ListenerOk.lean:68. Now: "A type that sets a new read deadline of its own before each `Read` does not meet this: etcd's `timeoutConn` with a read timeout."
   New: "A type that sets a new read deadline of its own before each `Read` does not meet this unless it keeps the error of a failed `Read`, as
