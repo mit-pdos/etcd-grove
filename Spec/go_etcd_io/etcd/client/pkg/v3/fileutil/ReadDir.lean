@@ -93,6 +93,26 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.specRd : Prop :=
        ⌜err ≠ interface.nil ∧ ¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno)⌝ ∗
          fmtErrorOkOrNil err ∗ errTreeTerm err ∗ errReadable err) }}
 
+/-- `spec`, with the error as `os` makes it: a `*PathError` of an errno, never `ENOENT`, since the directory is there
+(what `os.IsNotExist` needs to answer `false`), and any resource `F` that shows what the names `N` of the directory are
+(`os.namesKnown`: one claim, or two) in place of the claim (p2-su-main, 2026-12-24). -/
+abbrev fileutil.ReadDir.specErrno : Prop :=
+  ∀ (d : GoString) (sl : GoSlice) (gs : List GoFunc) (es : List GoString) (dqs : DFrac) (R : Roots)
+    (j : Ino) (dq : DFrac) (qc : Qp) (N : NameSet) (F : IProp GF) (nx : Nat) (cur : GoString → Option Node),
+  os.namesKnown (GF := GF) (hG := hG) F j N nx cur → es.length = gs.length →
+  {{ osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      osPathS (GF := GF) R d dq j ∗ osCallPerm (GF := GF) (callKey R d) qc ∗ F ∗
+      sl ↦*{dqs} gs ∗ [∗list] i ↦ g ∈ gs, fileutil.withExtFn (GF := GF) g (es.getD i "") }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir)) (Val #d)) (Val #sl))
+  {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      F ∗ sl ↦*{dqs} gs ∗
+      ((∃ names rs : List GoString, ⌜err = interface.nil ∧ (∀ b ∈ names, NameOk b) ∧
+            (∀ b, N.Mem b → ((cur b).isSome ↔ b ∈ names)) ∧
+            (∀ b, N.Mem b → names.count b ≤ 1) ∧ fileutil.ReadDirOut names (fileutil.optsExt es) rs⌝ ∗
+          r ↦* rs) ∨
+       ∃ e : w64, ⌜e ≠ 0 ∧ e ≠ ENOENT ∧ ¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno)⌝ ∗ os.errnoPathErr err e) }}
+
 end spec
 
 end EtcdGrove

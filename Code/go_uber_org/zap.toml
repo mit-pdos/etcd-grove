@@ -12,7 +12,7 @@ translate = ["!*", "DebugLevel", "InfoLevel", "WarnLevel", "ErrorLevel",
   # (prove-initleft, 2026-11-21) the package variables but `_minTimeInt64`/`_maxTimeInt64` (Perennial's
   # `time.Unix` is names only) and `_sinkRegistry`, so that their initializers are translated
   # (`etc/gen-init.py`; until then `opaqueInitsOk`), with what they call: `NewNop`, `Sugar`/`clone`
-  "errNoEncoderNameSpecified", "_encoderNameToConstructor", "_errArrayElemPool", "_globalL", "_globalS",
+  "errNoEncoderNameSpecified", "_encoderNameToConstructor", "_errArrayElemPool", "_globalL", "_globalS", "_globalMu", "ReplaceGlobals",
   "_", "NewNop", "Logger.Sugar", "Logger.clone",
   # (prove-zap3, 2026-11-21) the last package variable, `_sinkRegistry` (`newSinkRegistry`, which registers
   # the file sink: `RegisterSink`, `normalizeScheme` over `strings.ToLower`)

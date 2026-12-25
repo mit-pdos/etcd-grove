@@ -5,6 +5,7 @@ Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.embed.LoggerMu
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Defs
 public import Spec.go_etcd_io.etcd.server.v3.embed.Config__Validate
 
@@ -35,6 +36,7 @@ abbrev etcdmain.config.validate.spec (P : _root_.Perennial.go_etcd_io.etcd.serve
     featuregate.gateValue K E go!"LeaseCheckpoint" = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗ isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ featuregate.isGate g K E ∗ P c ∗
       (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c ∗
       (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"cf" p) ↦ (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.configFlags.mk f cs fb) ∗
@@ -43,7 +45,7 @@ abbrev etcdmain.config.validate.spec (P : _root_.Perennial.go_etcd_io.etcd.serve
       c.ListenMetricsUrls' ↦* lm ∗ c.AdvertisePeerUrls' ↦* ap ∗ c.AdvertiseClientUrls' ↦* ac }}
     (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"validate")) (Val #()))
   {{ (c' : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
-      ⌜embed.sameButLogging c c'⌝ ∗ (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗
+      ⌜embed.sameButLogging c c'⌝ ∗ (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗
       c.ListenPeerUrls' ↦* lp ∗ c.ListenClientUrls' ↦* lc ∗ c.ListenClientHttpUrls' ↦* lh ∗
       c.ListenMetricsUrls' ↦* lm ∗ c.AdvertisePeerUrls' ↦* ap ∗ c.AdvertiseClientUrls' ↦* ac }}
 

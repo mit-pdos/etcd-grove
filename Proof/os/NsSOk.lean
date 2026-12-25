@@ -48,7 +48,7 @@ theorem os.OpenFile.wp_dirSOk (p : GoString) (perm : w32) (R : Roots) (j : Ino) 
   · iright
     ihave %hne := (os.errnoPathErr_ne err e) $$ Herr
     isplitr
-    · ipureintro; exact ⟨hne, he.2⟩
+    · ipureintro; exact ⟨hne, he.2.1⟩
     isplitl []
     · iapply (os.errnoPathErr_fmtErrorOkOrNil err e he.1) $$ Hsys Herr
     · iapply (osErrKnown_pathErr err e he.1) $$ Herr

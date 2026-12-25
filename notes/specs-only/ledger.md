@@ -67847,3 +67847,52 @@ The two production deployment statements are unchanged.
 - **Change**: the reader's state says that a `Read` failed (`RdSt.failed k`); bytes then need that the read deadline was set since, and only the server
   holds the right to set it (`rdlLaws`). `timeoutConn.Read.spec` and `rwTimeoutListener.Accept.spec` ask that there be no read timeout.
 - **Decision**: made here for the contract; the axioms that name it and the net extension's D27 wait for approval.
+
+### 2026-12-24: the logger's mutex after `parse`
+
+- **Specs**: `embed.Config.setupLogging.spec`, `embed.Config.Validate.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/`),
+  `etcdmain.config.{validate,configFromCmdLine,parse}.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/`), and `parseArgs_of`.
+- **Defect**: each consumed `loggerMu`'s memory (in the client's `P`) and returned only the logger, so no caller could then call
+  `cfg.GetLogger()`, whose spec takes a reader slot of the mutex.
+- **Evidence**: `startEtcdOrProxyV2` (`server/etcdmain/etcd.go:50`) calls `cfg.ec.GetLogger()` right after `parse`, then in
+  `SetupGlobalLoggers`, for `identifyDataDirOrDie` and in the deferred `Sync`; `StartEtcd` copies the configuration, sharing the mutex,
+  and `embed`'s goroutines call `e.GetLogger()`.
+- **Change**: `embed.ownLoggerMu c'.loggerMu'` added to the five posts (`Proof/go_etcd_io/etcd/server/v3/embed/LoggerMu.lean`): a reader
+  slot of a mutex that guards nothing (nothing writes `logger` after `setupLogging`), and the right to make, once, a thread pool of the
+  other slots, whose thread bound only its maker gives. Nothing removed from a post, no premise added. `GetLogger.spec` is unchanged:
+  a slot and a fraction of the configuration is what one call needs, concurrent or not.
+  `Proof/go_etcd_io/etcd/server/v3/etcdmain/ParseGetLoggerLinked.lean` proves `parse` followed by `GetLogger`, and `GetLogger` from the pool.
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: reading a directory that another holder also uses, with the error's number
+
+- **Specs**: `fileutil.ReadDir.specErrno` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDir.lean`), new; `os.OpenFile.wp_proofDirErrS`,
+  `os.Open.wp_proofDirErrS`, `os.File.Readdirnames.wp_proofDirS` (`Proof/os/`), whose error arm now also says `e ≠ ENOENT`.
+- **Defect**: `specRd` says only that the error is not `os.ErrNotExist` under `errors.Is`, and takes one claim on the names. `identifyDataDirOrDie` calls
+  `os.IsNotExist` on it, and at a restart the claim on `member` is the snapshot directory's, apart from the claim on the other names.
+- **Evidence**: `server/etcdmain/etcd.go:194`; the claims of `RestDBw` (`examples/etcd/dist/crash/m1/DataURestW.lean`).
+- **Change**: `specErrno` gives the error as `os.errnoPathErr err e`, over any resource that knows the names (`os.namesKnown`: one claim, or two). `specRd` keeps
+  its statement and is now derived from it.
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: `grpclog.NewLoggerV2`'s spec was false of three writers, one a `*multiWriter`
+
+- **Specs**: `grpclog.NewLoggerV2.spec` (`Spec/google_golang_org/grpc/grpclog/NewLoggerV2.lean`), unproved until now; new
+  `grpclog.internal.{NewLoggerV2,combineLoggers}.spec` and `io.MultiWriter.spec` (`Spec/io/MultiWriter.lean`).
+- **Defect**: the spec held for every writer. Two writers that are not `io.Discard` go to `io.MultiWriter`, which reads the list of writers of one that is itself a
+  `*multiWriter`. At such a writer whose memory the caller does not own (or nil), the call is stuck, so the triple was false.
+- **Evidence**: `io/multi.go`'s `MultiWriter` (`mw.writers...`); `grpclog/internal/loggerv2.go`'s `combineLoggers`. Its result can be the next call's argument.
+- **Change**: a persistent premise on each writer, `io.writerArgOk`: its type is not `*multiWriter`, or its list is read-only for good. `MultiWriter`'s result meets it.
+  The one caller, `Config.SetupGlobalLoggers`, passes `io.Discard` and `os.Stderr`, for which it is a fact about types (`io.writerArgOk_of_ty`); its own spec is unchanged.
+  The premise `isPkgInit io` is dropped: `grpclog`'s own gives it.
+- **Not proved**: `io.MultiWriter.spec`, a hypothesis (Perennial translates the name only). It was checked once against goose's translation of the body
+  (`notes/perennial-changes.md`).
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: zap's package fact holds its global loggers
+
+- **Spec**: `zap.ReplaceGlobals.spec`, unchanged and now proved; `isPkgInit go_uber_org.zap` (`Proof/go_uber_org/zap/PkgInit.lean`).
+- **Defect**: the package fact said nothing of `_globalL` and `_globalS`, so the spec had no proof.
+- **Change**: the fact gains `zap.globalsInv`: `_globalMu` guards the two variables, a `zapLoggerOk` logger and a `zap.sugarOk` one. It is the mutex's write side, for any
+  number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
+- **Decision**: made; every fact it had is kept.

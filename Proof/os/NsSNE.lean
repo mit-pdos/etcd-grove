@@ -139,7 +139,7 @@ theorem os.Open.wp_proofDirErrS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
         ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗
             os.ownOff f (W64 0) ∗ osDirFdS fd j .idle) ∨
-         (∃ e : w64, ⌜e ≠ 0 ∧ f = null⌝ ∗ os.errnoPathErr err e ∗
+         (∃ e : w64, ⌜e ≠ 0 ∧ f = null ∧ e ≠ ENOENT⌝ ∗ os.errnoPathErr err e ∗
             ⌜¬ (FsNoErrOn (· = p) ∧ PathFits p)⌝)) }} := by
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
   try wp_auto

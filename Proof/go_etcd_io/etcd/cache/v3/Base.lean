@@ -29,6 +29,7 @@ public import Perennial.Proof.fmt
 public import Perennial.Proof.sync
 public import Perennial.Proof.time
 public import Perennial.Proof.io
+public import Perennial.Proof.log.Base
 -- (phase 7 S2 core) grpc imports `encoding/binary` (the model's frame writers): its package fact
 public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.strings.Base
@@ -55,6 +56,8 @@ public import Proof.runtime.InitInv
 public import Proof.path.PkgInit
 -- (pinEb, 2026-12-16) `client/v3`'s `withVersion` reads `version.APIVersion`: its package is a dependency
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
+-- (real start-up, 2026-12-24) `logutil`'s package fact, `True` here until then
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.PkgInit
 
 @[expose] public section
 
@@ -2030,11 +2033,7 @@ instance clientv3_resolver_get_is_pkg_init_wf_inst :
 -- `etcdserver/BaseApply.lean` (stage R8b), now that `clientv3` imports it. (`crypto/tls`'s:
 -- `Proof/crypto/tls/PkgInit.lean`, L1, 2026-11-24.)
 -- (grpc-insecure's instance: above, before grpc's, which imports it since grpc-model)
-instance logutil_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil :=
-  define_is_pkg_init iprop(True)
-instance logutil_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil :=
-  build_get_is_pkg_init_wf
+-- (logutil's instance: `Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean`, real start-up, 2026-12-24)
 
 
 

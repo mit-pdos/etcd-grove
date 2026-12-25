@@ -328,7 +328,7 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
   wp_apply wp_validate p r0.gate f m.clusterState m.fallback c _ _ _ _ _ _ serverGateKnown s.gates (hc ▸ hvalid) h2 h3 hcg.1
     gate_checkpoint.1 gate_checkpoint.2 hs.checkpoint
     $$ [HP Hec Hcf Hfallback PlistenPeer PlistenClient PlistenClientHttp PlistenMetrics PadvertisePeer PadvertiseClient]
-    as %c' ⟨%hsame, Hec, #Hlg', PlistenPeer, PlistenClient, PlistenClientHttp, PlistenMetrics, PadvertisePeer, PadvertiseClient⟩
+    as %c' ⟨%hsame, Hec, #Hlg', Hmu', PlistenPeer, PlistenClient, PlistenClientHttp, PlistenMetrics, PadvertisePeer, PadvertiseClient⟩
   · iframe HP Hec Hcf Hfallback
     iframe #
     subst hc hr
@@ -337,7 +337,7 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
   iapply HΦ $$ %r %c'
   isplitr
   · ipureintro; exact ⟨hk, hc ▸ hsame⟩
-  iframe Hec Hlg'
+  iframe Hec Hlg' Hmu'
   isplitl [PlistenPeer PlistenClient PlistenClientHttp PlistenMetrics PadvertisePeer PadvertiseClient Pendpoints PcipherSuites PclientHostnames PpeerCNs PpeerHostnames Pcors Phosts]
   · subst hc hr
     unfold etcdmain.ownParsed named

@@ -17,6 +17,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `slices.Compact` is not translated (2026-12-24, real start-up)
+
+`logutil.mergePaths` (`client/pkg/logutil/zap.go`), so `MergeOutputPaths` and `embed.Config.setupLogging`, calls `slices.Compact`, which
+Perennial's `slices` configuration does not list. Goose refuses it as it stands (tried 2026-12-24, by adding it to the configuration):
+`copy of E between two memory places (s[k] = s2[k2]); the semantics copies by value, but gc does not when the two sides partially
+overlap (docs/design/unsafe-memory.md, R4)` at `slices.go:380`. That is the only refusal: the rest of the body is `==`/`!=` on elements, reslicing
+and the builtin `clear` on a slice, which Goose translates (`clear_slice`, `Perennial/Golang/Defn/Slice.lean`). Workaround: none; the
+proofs of `mergePaths` and of what calls it take its spec on `[]string` (`Spec/slices/Compact.lean`) as a hypothesis, which
+`etcdmain.config.parse.wp_linked` keeps. Proposed: translate `Compact`, either by Goose accepting a copy between two elements of slices of
+the same element type (two elements of one array coincide or are disjoint; only `unsafe` makes slices whose elements partially overlap) or by a source overlay that copies through a local
+variable, and prove its spec for any comparable element type.
+
 ### fmt: `%q` of a `[]string` (2026-12-24, real start-up; proved here, upstreamable)
 
 `fmt.Sprintf(… "%q", valids)` with a `[]string` prints it through `printValue`'s slice case, by reflection, and Perennial's
@@ -6393,3 +6405,11 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`Perennial/Code/bytes.toml`), and `Cap` is not one, so the call is stuck.
 - **Proposed change.** Add `"Buffer.Cap"` to that list, with a spec: under `bytes.ownBuffer l bs`, it returns some
   `n` with `bs.length <= n`, and gives the buffer back. The body is `return cap(b.buf)`; nothing trusted.
+
+## `io.MultiWriter` is not translated (2026-12-24, real start-up)
+
+- **Where.** grpc's `grpclog.NewLoggerV2(io.Discard, os.Stderr, os.Stderr)`, which etcd's `Config.SetupGlobalLoggers` calls: `combineLoggers` hands two writers
+  that are not `io.Discard` to `io.MultiWriter`. `Perennial/Code/io.toml` translates its type `multiWriter` and not the function, so the call is stuck.
+- **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
+- **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
+  was proved over it with no axiom of either repository.

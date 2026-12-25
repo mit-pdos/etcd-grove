@@ -152,7 +152,7 @@ theorem os.OpenFile.wp_proofFileS (d b : GoString) (flag : w64) (perm : w32) (R 
     · exact h4
 
 /-- `os.OpenFile(p, O_RDONLY, perm)` of the directory `j` (a spine to it): a shared directory fd,
-not read, holding nothing; or a `*PathError` of a nonzero errno. -/
+not read, holding nothing; or a `*PathError` of a nonzero errno other than `ENOENT` (the directory is in the tree). -/
 theorem os.OpenFile.wp_proofDirErrS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
     (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
@@ -160,7 +160,7 @@ theorem os.OpenFile.wp_proofDirErrS (p : GoString) (perm : w32) (R : Roots) (j :
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
         ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗
             os.ownOff f (W64 0) ∗ osDirFdS fd j .idle) ∨
-         (∃ e : w64, ⌜e ≠ 0 ∧ f = null⌝ ∗ os.errnoPathErr err e)) }} := by
+         (∃ e : w64, ⌜e ≠ 0 ∧ f = null ∧ e ≠ ENOENT⌝ ∗ os.errnoPathErr err e)) }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
@@ -233,7 +233,10 @@ theorem os.OpenFile.wp_proofDirErrS (p : GoString) (perm : w32) (R : Roots) (j :
       iright
       iexists e
       iframe Herr
-      ipureintro; exact ⟨he0, rfl⟩
+      ipureintro
+      rcases hres with ⟨h0, -⟩ | ⟨-, hne, -⟩
+      · exact absurd h0 he0
+      · exact ⟨he0, rfl, hne⟩
 
 /-- `os.OpenFile(p, O_RDONLY, perm)` of the directory `j` (a spine to it): a shared directory fd,
 not read, holding nothing; or an error. -/
@@ -378,25 +381,51 @@ theorem os.File.Close.wp_proofDirS (f : Loc) (fd : w64) (name : GoString) (j : I
     · iapply EtcdGrove.fmtErrorOkOrNil_of $$ Hpe
     · iexact Hk
 
-/-- `f.Readdirnames(n)`, `n ≤ 0`, of a shared directory fd not yet read, with a fraction of a claim
-on names `N` of its directory and a spine to it (`osPathS`, given back: the directory is in the tree,
+/-- What a caller knows of the names `N` of the directory `j` from a resource `F`, in every state the shared history allows
+(`Fs.NamesView`): a fraction of a claim on `N` (`os.namesKnown_of_claim`), or two claims (`os.namesKnown_pair`).
+(p2-su-main, 2026-12-24) -/
+def os.namesKnown (F : IProp GF) (j : Ino) (N : NameSet) (nx : Nat) (cur : GoString → Option Node) : Prop :=
+  ∀ (st : OsState) (Γn : GMap (Ino × NameSet) NamesH), NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+    ⊢ gAuth (gooseOsGS (L := hG.goose_localGS)) (gooseOsGS (L := hG.goose_localGS)).γn Γn -∗ F -∗ ⌜NamesView st j N nx cur⌝
+
+theorem os.namesKnown_of_claim (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) :
+    os.namesKnown (GF := GF) (hG := hG) (osNames j N dq h) j N h.next (fun b => h.cur !! b) := by
+  intro st Γn hcoh
+  iintro HA Hn
+  icases osNames_auth _ hcoh j N dq h $$ HA Hn with %h1
+  ipureintro; exact namesView_of_namesOf h1
+
+/-- A name of one claim and a name of another (or of the same, by two fractions of it). -/
+theorem os.namesKnown_pair (j : Ino) (N1 N2 : NameSet) (dq1 dq2 : DFrac) (h1 h2 : NamesH) (b1 b2 : GoString)
+    (hb1 : N1.Mem b1) (hb2 : N2.Mem b2) :
+    os.namesKnown (GF := GF) (hG := hG) iprop(osNames j N1 dq1 h1 ∗ osNames j N2 dq2 h2) j (.only [b1, b2])
+      (max h1.next h2.next) (fun b => if b = b1 then h1.cur !! b else h2.cur !! b) := by
+  intro st Γn hcoh
+  iintro HA ⟨Hn1, Hn2⟩
+  icases osNames_auth _ hcoh j N1 dq1 h1 $$ HA Hn1 with %e1
+  icases osNames_auth _ hcoh j N2 dq2 h2 $$ HA Hn2 with %e2
+  ipureintro
+  exact (namesView_of_namesOf e1).pair (namesView_of_namesOf e2) hb1 hb2
+
+/-- `f.Readdirnames(n)`, `n ≤ 0`, of a shared directory fd not yet read, with a resource `F` that shows what
+the names `N` of its directory are (`os.namesKnown`) and a spine to it (`osPathS`, given back: the directory is in the tree,
 so no `ENOENT`): every name returned is valid; a name of `N` is returned iff it is there, at most
 once; or an error, only where the file system may fail on some inode (`¬ FsNoErrIno`; hNS H7,
 N1-b). -/
-theorem os.File.Readdirnames.wp_proofDirS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
-    (R : Roots) (dqp : DFrac) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (n : w64)
-    (hn : sint.Z n ≤ 0) :
+theorem os.File.Readdirnames.wp_proofDirKnownS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
+    (R : Roots) (dqp : DFrac) (j : Ino) (N : NameSet) (F : IProp GF) (nx : Nat)
+    (cur : GoString → Option Node) (hF : os.namesKnown (GF := GF) (hG := hG) F j N nx cur) (n : w64) (hn : sint.Z n ≤ 0) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗
-        os.ownOff (GF := GF) f (W64 0) ∗ osDirFdS fd j .idle ∗ osNames j N dq h ∗
+        os.ownOff (GF := GF) f (W64 0) ∗ osDirFdS fd j .idle ∗ F ∗
         osPathS R name dqp j }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Readdirnames")) (Val #n))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); os.ownFile f fd name dqf ∗
-        osNames j N dq h ∗ osPathS R name dqp j ∗
+        F ∗ osPathS R name dqp j ∗
         ((∃ names : List GoString, ⌜err = interface.nil ∧ (∀ b ∈ names, NameOk b) ∧
-              (∀ b, N.Mem b → ((h.cur !! b).isSome ↔ b ∈ names)) ∧
+              (∀ b, N.Mem b → ((cur b).isSome ↔ b ∈ names)) ∧
               (∀ b, N.Mem b → names.count b ≤ 1) ∧ names.length ≤ 2 ^ 44⌝ ∗ sl ↦* names ∗
             osDirFdS fd j .done) ∨
-         ((∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗ ⌜¬ FsNoErrIno⌝) ∗
+         ((∃ e : w64, ⌜e ≠ 0 ∧ e ≠ ENOENT⌝ ∗ os.errnoPathErr err e ∗ ⌜¬ FsNoErrIno⌝) ∗
             ∃ r0 rs, osDirFdS fd j (.reading N r0 rs))) }} := by
   unfold os.ownFile os.ownOff
   wp_start as ⟨#Hinv, #Hsi, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, ⟨%inner', #Hf', Hoff⟩, Hosfd, Hcl, Hpth⟩
@@ -425,8 +454,8 @@ theorem os.File.Readdirnames.wp_proofDirS (f : Loc) (fd : w64) (name : GoString)
   generalize hsl0 : slice.mk _ _ _ = sl0
   ihave Hsl : sl0 ↦* rs.reverse $$ [Hsl]
   · subst hrs; rw [List.reverse_nil]; iexact Hsl
-  ihave Hp : ⌜(fresh = true → rs = []) ∧ (fresh = false → h.next ≤ r0) ∧
-      (∀ b ∈ rs, NameOk b ∧ (N.Mem b → (h.cur !! b).isSome)) ∧
+  ihave Hp : ⌜(fresh = true → rs = []) ∧ (fresh = false → nx ≤ r0) ∧
+      (∀ b ∈ rs, NameOk b ∧ (N.Mem b → (cur b).isSome)) ∧
       (∀ b, N.Mem b → rs.count b ≤ 1) ∧ rs.length ≤ 2 ^ 44⌝ $$ []
   · ipureintro; subst hrs hfresh; simp
   clear hfresh hrs hsl0
@@ -437,11 +466,16 @@ theorem os.File.Readdirnames.wp_proofDirS (f : Loc) (fd : w64) (name : GoString)
   obtain ⟨hfr, hr0, hin, hcnt, hlen⟩ := Hp
   try wp_auto
   wp_stub os.fsDirReadNext.impl
-  wp_apply wp_osDirReadNextGenS' R fd j N r0 rs fresh dq h (osPathS R name dqp j)
+  wp_apply wp_osDirReadNextViewS R fd j N r0 rs fresh iprop(F ∗ osPathS R name dqp j) nx cur
     (fun st => st.lookup name = some (.dir j)) False
-    (fun st Γn hR hcoh => osPathS_lookup hR hcoh name dqp j)
-    (fun st _ hl hr => hr (reach_of_lookup hl)) hfr hr0 CoPset.subseteq_top
-    CoPset.subseteq_top $$ Hinv Hsi Hosfd Hcl Hpth as %v Hcl Hpth ⟨%r0', %hr1, %hr2, Hv⟩
+    (fun st Γn hR hcoh => by
+      iintro HA ⟨HF, Hp⟩
+      icases hF st Γn hcoh $$ HA HF with %h1
+      icases osPathS_lookup hR hcoh name dqp j $$ HA Hp with %h2
+      ipureintro; exact ⟨h1, h2⟩)
+    (fun st _ hl hr => hr (reach_of_lookup hl)) hfr hr0 (fun _ => N) (fun _ _ h => h) CoPset.subseteq_top
+    CoPset.subseteq_top $$ Hinv Hsi Hosfd [Hcl Hpth] as %v ⟨Hcl, Hpth⟩ ⟨%r0', %hr1, %hr2, Hv⟩
+  · iframe
   icases Hv with (⟨%b, %hv, Hosfd⟩ | ⟨%hv, Hosfd⟩ | ⟨%e, %hv, Hosfd⟩)
   · obtain ⟨rfl, hb, hbr, -⟩ := hv
     try wp_auto
@@ -527,9 +561,32 @@ theorem os.File.Readdirnames.wp_proofDirS (f : Loc) (fd : w64) (name : GoString)
       · (repeat' isplitl []) <;> iassumption
       iright
       isplitr
-      · iexists e; iframe Herr; ipureintro; exact ⟨he, fun hni => hgn (hio hni)⟩
+      · iexists e; iframe Herr; ipureintro; exact ⟨⟨he, fun h => hgn h⟩, fun hni => hgn (hio hni)⟩
       iexists r0', rs
       iexact Hosfd
+
+/-- `f.Readdirnames(n)`, `n ≤ 0`, of a shared directory fd not yet read, with a fraction of a claim
+on names `N` of its directory and a spine to it (`osPathS`, given back: the directory is in the tree,
+so no `ENOENT`): every name returned is valid; a name of `N` is returned iff it is there, at most
+once; or an error, only where the file system may fail on some inode (`¬ FsNoErrIno`; hNS H7,
+N1-b). -/
+theorem os.File.Readdirnames.wp_proofDirS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
+    (R : Roots) (dqp : DFrac) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (n : w64)
+    (hn : sint.Z n ≤ 0) :
+    {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗
+        os.ownOff (GF := GF) f (W64 0) ∗ osDirFdS fd j .idle ∗ osNames j N dq h ∗
+        osPathS R name dqp j }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Readdirnames")) (Val #n))
+    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); os.ownFile f fd name dqf ∗
+        osNames j N dq h ∗ osPathS R name dqp j ∗
+        ((∃ names : List GoString, ⌜err = interface.nil ∧ (∀ b ∈ names, NameOk b) ∧
+              (∀ b, N.Mem b → ((h.cur !! b).isSome ↔ b ∈ names)) ∧
+              (∀ b, N.Mem b → names.count b ≤ 1) ∧ names.length ≤ 2 ^ 44⌝ ∗ sl ↦* names ∗
+            osDirFdS fd j .done) ∨
+         ((∃ e : w64, ⌜e ≠ 0 ∧ e ≠ ENOENT⌝ ∗ os.errnoPathErr err e ∗ ⌜¬ FsNoErrIno⌝) ∗
+            ∃ r0 rs, osDirFdS fd j (.reading N r0 rs))) }} := by
+  exact os.File.Readdirnames.wp_proofDirKnownS f fd name dqf R dqp j N (osNames j N dq h) h.next (fun b => h.cur !! b)
+    (os.namesKnown_of_claim j N dq h) n hn
 
 end proof
 
