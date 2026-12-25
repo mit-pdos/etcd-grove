@@ -75,7 +75,7 @@ everything `parse` gives is still there. -/
 abbrev etcdmain.parse_GetLogger.law (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) : Prop :=
   ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt]
     (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r0 : embed.CfgRefs) (lvl : GoString)
-    (arguments : GoSlice) (args : List etcdmain.MainArg),
+    (arguments : GoSlice) (args : List etcdmain.MainArg) (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
   (∀ a ∈ args, a.ok) →
   etcdmain.stateOk r0 (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args) (args.map (·.name)) →
   Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERSION" = [] →
@@ -88,7 +88,7 @@ abbrev etcdmain.parse_GetLogger.law (P : _root_.Perennial.go_etcd_io.etcd.server
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
       isPkgInit (PROP := IProp GF) pkg_id.internal.testlog ∗
       isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.ownRaftTimeouts ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.raftTimeouts ∗ ownInitLb g σ0 ∗
       etcdmain.ownCmd p f l m r0 (etcdmain.mainSt0 r0 lvl) [] ∗
       arguments ↦*□ (args.map fun a => flag.argText a.name a.text) }}
     (App (Rec BAnon BAnon (App (Val ((structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) @!!
@@ -98,16 +98,15 @@ abbrev etcdmain.parse_GetLogger.law (P : _root_.Perennial.go_etcd_io.etcd.server
       ⌜etcdmain.keepsRefs r0 r ∧ embed.sameButLogging (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args) r) c'⌝ ∗
       (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗ embed.isLogged c' ∗ etcdmain.ownParsed r ((etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args)).vals ∗
       featuregate.isGate r0.gate serverGateKnown ((etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args)).gates ∗
-      (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ args.map (·.name) then some true else none⌝) ∗
-      embed.ownRaftTimeouts }}
+      (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ args.map (·.name) then some true else none⌝) ∗ ownInitLb g σ0 }}
 
 theorem etcdmain.parse_GetLogger.law_of (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF)
     (wp_parse : etcdmain.config.parse.spec (GF := GF) (hG := hG) P) :
     etcdmain.parse_GetLogger.law (GF := GF) (hG := hG) P := by
-  intro _S _ok _hX p f l m r0 lvl arguments args h1 h2 h3 h4 h5
+  intro _S _ok _hX p f l m r0 lvl arguments args g σ0 h1 h2 h3 h4 h5
   iintro %Φ ⟨#Hsync, Hpre⟩ HΦ
   wp_bind (App (Val (p @!! _ @!! _)) _)
-  iapply wp_parse p f l m r0 lvl arguments args h1 h2 h3 h4 h5 $$ Hpre
+  iapply wp_parse p f l m r0 lvl arguments args g σ0 h1 h2 h3 h4 h5 $$ Hpre
   inext
   iintro %r %c' ⟨%hk, Hec, #Hlg, Hmu, Hrest⟩
   wp_pures
@@ -124,14 +123,11 @@ theorem etcdmain.parse_GetLogger.law_of (P : _root_.Perennial.go_etcd_io.etcd.se
 
 /-- The same over `parse`'s linked result, for a deployment's logging. -/
 theorem etcdmain.parse_GetLogger.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
-    (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
     (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.parse_GetLogger.law (GF := GF) (hG := hG) embed.defaultLogging :=
   etcdmain.parse_GetLogger.law_of embed.defaultLogging
-    (etcdmain.config.parse.wp_linked wp_ToUpper wp_ReplaceAll wp_ParseDuration hlaw wp_Compact)
+    (etcdmain.config.parse.wp_linked hlaw wp_Compact)
 
 end linked
 

@@ -73,7 +73,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     subst hI
     intro c1
     unfold etcdmain.ownStart etcdmain.ownParsed embed.ownDiscovery flags.ownKeys
-    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hraft, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
+    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
     obtain ⟨hso, r0, hs, hkr⟩ := Hok
     icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Haq, Had, Hep, Hcs, -, -, -, ⟨%M1, Hcors, %hM1⟩, ⟨%M2, Hhosts, %hM2⟩⟩
     have hs1 := keys_one hM1
@@ -119,8 +119,8 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     iunfold etcdmain.gateLaw at HgateLaw1
     icases HgateLaw1 with ⟨-, #HgateLaw1⟩
     icases HgateLaw1 $$ %serverGateKnown %s.gates %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate' with ⟨#Hfg, -⟩
-    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hraft Hdir Hown Hcrd HFm] with ⟨#Hover, Hask⟩
-    · iframe Hraft Hdir Hown Hcrd HFm; iframe #
+    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hdir Hown Hcrd HFm] with ⟨#Hover, Hask⟩
+    · iframe Hdir Hown Hcrd HFm; iframe #
       rw [hok.gate]; iexact Hfg
     imodintro
     iframe Hec

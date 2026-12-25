@@ -68111,3 +68111,31 @@ The two production deployment statements are unchanged.
   new `close` functions, which call `http.Server.Shutdown`: no spec, and `Serve`'s contract excludes it.
 - **Decision**: made; the laws are ours, and no axiom changes. `Stage1.etcdMain_linked` no longer takes the peer half's two laws nor `Ap`; it takes
   `godebugHttpmuxgo121 ≠ "1"` (as the three top-level statements do), which `etcdhttp.NewPeerHandler` needs.
+
+### 2026-12-25: `rafthttp`'s two timeouts are not owned by etcd's main
+
+- **Specs**: `embed.Config.AddFlags.spec`, `etcdmain.newConfig.spec`, `config.configFromCmdLine.spec`, `config.parse.spec`; on the branch of the real `main` also
+  `startEtcdOrProxyV2.spec`, `Main.spec`, `memberStart.law` and what `startEtcd` holds.
+- **Defect**: they took `embed.ownRaftTimeouts`, the full ownership of `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`. `rafthttp`'s package fact has given these
+  variables away since 2026-12-24: each is a `startCell`, which lends the variable to the holder of the package state. So nothing gives the ownership once `rafthttp` is
+  initialized, and the preconditions of `startEtcdOrProxyV2` and `Main`, which also have the package state (`ownInitLb`) and `isPkgInit etcdmain`, were contradictory:
+  a proof of them said nothing.
+- **Evidence**: a Lean proof of `isPkgInit etcdmain ∗ ownInitLb g σ0 ∗ ownRaftTimeouts ⊢ |={⊤}=> False` (found by the work on `servePeers`).
+- **Change**: `embed.raftTimeouts`, the two `startCell`s (persistent, from `rafthttp`'s package fact), and the package state, given back. `AddFlags` stores each
+  default and `configFromCmdLine` reads each variable, one at a time, so one holder is enough. `ownRaftTimeouts` is deleted.
+- **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
+  their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
+- **Decision**: made; no axiom.
+- **What the preconditions rest on now** (`Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean`): `etcdmain.initMain.wp_of` runs `etcdmain`'s initializer and then
+  `Main(args)`, and takes `isPkgInit etcdmain` and the package state together from what the initializer leaves (`etcdmain.initialized_rows`). Not derived: `DefaultLogLevel ↦□ lvl`.
+  `logutil`'s initializer proves it (`"info"`) and drops it. A third conjunct of `logutilInit` gives it, and was tried, but it moves the fingerprints of the axioms whose
+  statements reach that package fact, so it waits for approval.
+
+### 2026-12-25: `etcdmain.afterStart.law` proved over three laws
+
+- **Spec**: the statements of `startEtcdOrProxyV2` after `startEtcd` (`etcdmain.afterStart.law`), until now a hypothesis (`MainLaws.afterStart`).
+- **Change**: its precondition also has `isPkgInit etcdmain`, which the caller has. Proved in `Proof/go_etcd_io/etcd/server/v3/etcdmain/AfterStart.lean` from what
+  `startEtcd` returns: an error that can be read is printed and the program exits; a started server is waited for, then `osutil.Exit` (new spec, proved).
+- **What it takes** (`MainLaws.{handleInterrupts,notifySystemd,urlsString}` in place of `afterStart`): `osutil.HandleInterrupts(lg)` returns; `notifySystemd(lg)` returns;
+  `types.URLs.String()` of at most one URL returns. The first two wait for a decision about signals and `NOTIFY_SOCKET`; the third is translated by name only.
+- **Decision**: made; no axiom.

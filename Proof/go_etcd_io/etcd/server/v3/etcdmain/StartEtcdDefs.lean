@@ -184,7 +184,7 @@ abbrev etcdmain.memberStart.law (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdm
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r0 : embed.CfgRefs) (ws : List GoString) (r : embed.ParsedRefs) (c : Config),
     etcdmain.stateOk r0 s ws → etcdmain.keepsRefs r0 r → etcdmain.startCfg s r c →
     zapLoggerOk c.logger' ∗ embed.isCfgRefs c (etcdmain.startURLs s) ∗ isFeatureGate c.ServerFeatureGate' ∗
-      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
+      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
       |={⊤}=> startOver ∗ embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
 
 end laws

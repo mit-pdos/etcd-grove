@@ -15,12 +15,16 @@ The hypotheses left:
   deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
   `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
-* functions translated by name only: `time.ParseDuration`, `slices.Compact`;
-* for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law`.
+* `slices.Compact`, which Perennial does not translate;
+* for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law` and `afterStart.law`, which rests on `osutil.HandleInterrupts.law`,
+  `etcdmain.notifySystemd.law` and `types.URLs.String.law`.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.pkg.v3.osutil.RegisterInterruptHandler
+public import Proof.go_etcd_io.etcd.pkg.v3.osutil.Exit
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.AfterStart
+public import Proof.strings.Contains
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.startEtcd
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartLinked
@@ -175,8 +179,7 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     (hU : ∀ srv, U srv ⊢ levelTok 1 ∗ (levelTok 1 -∗ U srv)) (hV : ∀ srv, V srv ⊢ levelTok 1 ∗ (levelTok 1 -∗ V srv))
     (wp_NewPeerHandler : embed.NewPeerHandler.law (GF := GF) (hG := hG) H pa U V)
     (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W)
-    (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)) :
+    (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG)) :
     embed.StartEtcd.spec (GF := GF) (hG := hG) (embed.peerAp pa (H.proto pa)) (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
   embed.StartEtcd.wp_proof (embed.peerAp pa (H.proto pa)) _ (embed.peerLis pa (H.proto pa)) (fun l => lisServe l (netAccepted la P Q)) Er G U V W
     (embed.peerAp_one pa (H.proto pa)) hEr hW hStart (embed.configurePeerListeners.wp_linked pa (H.proto pa))
@@ -184,7 +187,7 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     (embed.startDefer.lawFail_holds _ _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) (embed.Etcd.Close.wp_linkedEarly _))
     (embed.Etcd.servePeers.wp_linked H pa U V hU hV wp_NewPeerHandler) wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
     embed_config.embed.wp_isMemberInitialized embed_config.embed.wp_parseBackendFreelistType
-    (embed.parseCompactionRetention.wp_proof _root_.Perennial.strconv.wp_Atoi wp_ParseDuration)
+    (embed.parseCompactionRetention.wp_proof _root_.Perennial.strconv.wp_Atoi (time.ParseDuration.wp_proofText _root_.Perennial.time.wp_ParseDuration))
     embed_config.embed.Config.wp_PeerURLsMapAndToken embed_config.embed.Config.wp_InferLocalAddr embed_config.embed.Config.wp_IsNewCluster
     embed_config.embed.Config.wp_ElectionTicks embed_config.embed.Config.wp_getListenPeerURLs embed_config.embed.Config.wp_getListenClientURLs
     embed_config.embed.Config.wp_getAdvertisePeerURLs embed_config.embed.Config.wp_getAdvertiseClientURLs embed_config.embed.Config.wp_getMetricsURLs
@@ -239,6 +242,19 @@ theorem etcdmain.startEtcd.wp_atArgs (Ap : List _root_.Perennial.net.url.URL →
   iapply HΦ
   iexists r0
   iexact HQ
+
+/-- **The statements after `startEtcd`**, at a command line's settings: `etcdmain.startEtcdOrProxyV2.wp_linked`'s hypothesis `wp_afterStart`, at the `Q` of
+`etcdmain.startEtcd.wp_atArgs` for errors that can be read. The three laws left are `AfterStartDefs.lean`'s and `types.URLs.String`'s. -/
+theorem etcdmain.afterStart.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (W : Loc → IProp GF) (lvl : GoString) (sets : List etcdmain.MainArg) (d : etcdmain.StartPick)
+    (hstart : ∀ r0 : embed.CfgRefs, etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets))
+    (wp_HandleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)) (wp_notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG))
+    (wp_URLsString : types.URLs.String.law (GF := GF) (hG := hG)) :
+    etcdmain.afterStart.law (GF := GF) (hG := hG) (fun ec stopped errc err => iprop(∃ r0 : embed.CfgRefs,
+      etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d (errReadable (hG := hG)) W ec stopped errc err)) :=
+  etcdmain.afterStart.law_holds (fun r0 => etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d W hstart wp_HandleInterrupts wp_notifySystemd wp_URLsString
+    (osutil.Exit.wp_proof _root_.Perennial.sync.Mutex.wp_Lock flags.os.wp_Exit) flags.os.wp_Exit strings.Contains.wp_proof
+    embed_config.embed.Config.wp_InitialClusterFromName flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal flags.zap.wp_String zap.Strings.wp_proof
+    zap.Error.wp_proof
 
 end linked
 

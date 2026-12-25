@@ -52,7 +52,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     (wp_Error : zap.Error.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D := by
   intro argsSl prog dir g σ0 hargs hst hver henv hP hproxy
-  wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hraft, Hown, HF, #Hargs⟩
+  wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hown, HF, #Hargs⟩
   -- the package variables, from the packages' facts
   ihave #Hmi := _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.etcdmainInit_of_isPkgInit $$ Hpkg
   iunfold _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.etcdmainInit at Hmi
@@ -102,6 +102,14 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
   ihave #Hli := _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hlu
   iunfold _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hli
   icases Hli with ⟨-, #Hfmt⟩
+  ihave #Hraft : embed.raftTimeouts $$ []
+  · ihave #Hrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
+    · iPkgInit
+    ihave Hri : (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hrp
+    icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HC2⟩
+    unfold embed.raftTimeouts
+    iframe HC1 HC2
   unfold etcdmain.dirTypesInit
   icases Hdt with ⟨#Hdm, #Hdp, #Hde⟩
   try wp_auto
@@ -110,8 +118,8 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
   wp_apply wp_storeTracing g σ0 $$ [Hown] as Hown
   · iframe Hown
   try wp_auto
-  wp_apply wp_newConfig _ $$ [Hraft] as %p %f %l %m %r0 ⟨Hcmd, Hdisc, Hraft, #Hlaw⟩
-  · iframe #; iframe Hraft
+  wp_apply wp_newConfig _ g σ0 $$ [Hown] as %p %f %l %m %r0 ⟨Hcmd, Hdisc, Hown, #Hlaw⟩
+  · iframe #; iframe Hown
   obtain ⟨hok, hso, hdir⟩ := hst r0
   unfold etcdmain.ownCmd etcdmain.ownMainSt
   icases Hcmd with ⟨⟨Hec, Hst⟩, Hcmd⟩
@@ -133,11 +141,11 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
       exact List.take_of_length_le (by simp)]
     iexact H
   try wp_auto
-  wp_apply wp_parse p f l m r0 _ _ sets hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hraft]
-    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hgate, Hset, Hraft⟩
+  wp_apply wp_parse p f l m r0 _ _ sets g σ0 hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hown]
+    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hgate, Hset, Hown⟩
   · unfold etcdmain.ownCmd etcdmain.ownMainSt
     simp only [named]
-    iframe Hec Hst Hcmd Hraft; iframe #
+    iframe Hec Hst Hcmd Hown; iframe #
   obtain ⟨hkr, hsame⟩ := hc0
   ihave %hnn := zapLoggerOk_ne_null $$ Hlg
   try wp_auto
@@ -243,12 +251,12 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
       wp_apply wp_Info c.logger' _ _ $$ []
       · iframe #
       try wp_auto
-      wp_apply wp_startEtcd r0 g σ0 _ r c $$ [Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate Hraft HD Hown HF]
+      wp_apply wp_startEtcd r0 g σ0 _ r c $$ [Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate HD Hown HF]
         as %stopped %errc %err HQ
       · unfold etcdmain.ownStart etcdmain.ownParsed etcdmain.gateLaw
         rw [hkr.1, hkr.2.2.1, hkr.2.2.2.1, hkr.2.2.2.2, hdirc]
         simp only [named]
-        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate Hraft HD Hown HF; iframe #
+        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate HD Hown HF; iframe #
         ipureintro; exact ⟨⟨hso, r0, hok, hkr⟩, hcfg⟩
       try wp_auto
       wp_join_done

@@ -35,10 +35,12 @@ variable [sem : go.Semantics]
 
 /-- **`cfg.configFromCmdLine()`**, the flags `ws` set and in the state `s` (`etcdmain.stateOk`): no error, and the
 configuration is `parsedCfg s r` for some references `r`, but for the logging's fields. `P` is what `setupLogging`
-needs, which the outputs `["default"]` and the logger's mutex give. -/
+needs, which the outputs `["default"]` and the logger's mutex give. By the holder of the package state (`ownInitLb`): it reads `rafthttp`'s two
+timeouts, which are five seconds, so it does not raise them. -/
 abbrev etcdmain.config.configFromCmdLine.spec (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) : Prop :=
   ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt]
-    (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r0 : embed.CfgRefs) (s : etcdmain.MainSt) (ws : List GoString),
+    (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r0 : embed.CfgRefs) (s : etcdmain.MainSt) (ws : List GoString)
+    (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
   etcdmain.stateOk r0 s ws →
   Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERSION" = [] →
   (∀ n ∈ etcdmain.mainNames, n ∉ ws → Fs.fsEnv (L := hG.goose_localGS) (flags.envName go!"ETCD" n) = []) →
@@ -49,15 +51,14 @@ abbrev etcdmain.config.configFromCmdLine.spec (P : _root_.Perennial.go_etcd_io.e
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
       isPkgInit (PROP := IProp GF) pkg_id.internal.testlog ∗
       isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.ownRaftTimeouts ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.raftTimeouts ∗ ownInitLb g σ0 ∗
       etcdmain.ownCmd p f l m r0 s ws }}
     (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"configFromCmdLine")) (Val #()))
   {{ (r : embed.ParsedRefs) (c' : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
       ⌜etcdmain.keepsRefs r0 r ∧ embed.sameButLogging (etcdmain.parsedCfg s r) c'⌝ ∗
       (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗ embed.isLogged c' ∗ etcdmain.ownParsed r (s).vals ∗
       featuregate.isGate r0.gate serverGateKnown (s).gates ∗
-      (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ ws then some true else none⌝) ∗
-      embed.ownRaftTimeouts }}
+      (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ ws then some true else none⌝) ∗ ownInitLb g σ0 }}
 
 end spec
 

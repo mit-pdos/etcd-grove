@@ -48,6 +48,10 @@ def embed.peerLis (pa : GoString) (Pp : http.Proto GF) (l : GoInterface) : IProp
 
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
+/-- The copies of `Rs` that `http.Server.Serve` lends its handler's calls, one each (`http.httpProcSlots`, net/http's bound). -/
+abbrev embed.peerSlots (Rs : IProp GF) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate http.httpProcSlots (), Rs)
+
 /-- See the file header. -/
 abbrev embed.NewPeerHandler.law (H : http.HttpNet GF) (pa : GoString) (U V : Loc → IProp GF) : Prop :=
   ∀ (lg srv : Loc),
@@ -55,7 +59,7 @@ abbrev embed.NewPeerHandler.law (H : http.HttpNet GF) (pa : GoString) (U V : Loc
     (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.NewPeerHandler)) (Val #lg))
       (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #srv : GoInterface)))
   {{ (h : GoInterface), RET #h; ∃ Rs : IProp GF, http.handlerOk H pa iprop(Rs ∗ threadTok) h ∗
-      ([∗list] _x ∈ List.replicate http.httpProcSlots (), Rs) ∗ V srv }}
+      embed.peerSlots Rs ∗ V srv }}
 
 /-- A `peerListener`'s new `serve` function, `servePeers`'s: to be called once, by a thread with a token of level `1`. -/
 def embed.serveFnOk (f : GoFunc) : IProp GF :=

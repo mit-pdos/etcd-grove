@@ -3,8 +3,7 @@
 the writers, so the caller must know such a one is readable (`io.writerArgOk`: any writer of another type is, and so is what `MultiWriter`
 returned). The spec says nothing of the writers the result holds, which no verified code writes to.
 
-Perennial's `io` has the function's name only (`Perennial/Code/io.toml`), so the spec has no proof here: `grpclog.NewLoggerV2`'s proof takes it as a
-hypothesis (`notes/perennial-changes.md`: checked against the body once). (p2-su-cfg, 2026-12-24) Lean-first.
+Proved from Perennial's spec, which also says what the result holds (`Proof/io/MultiWriter.lean`). (p2-su-cfg, 2026-12-24) Lean-first.
 -/
 module
 

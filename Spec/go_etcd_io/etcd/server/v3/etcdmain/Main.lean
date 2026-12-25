@@ -39,7 +39,7 @@ abbrev etcdmain.Main.spec (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.
   D.hasProxy = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗
       globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
-      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ embed.ownRaftTimeouts ∗ ownInitLb g σ0 ∗ F ∗
+      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ ownInitLb g σ0 ∗ F ∗
       argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl))
   {{ (v : val), RET v; False }}

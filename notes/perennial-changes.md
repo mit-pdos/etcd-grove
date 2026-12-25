@@ -25,9 +25,13 @@ Perennial's `slices` configuration does not list. Goose refuses it as it stands 
 overlap (docs/design/unsafe-memory.md, R4)` at `slices.go:380`. That is the only refusal: the rest of the body is `==`/`!=` on elements, reslicing
 and the builtin `clear` on a slice, which Goose translates (`clear_slice`, `Perennial/Golang/Defn/Slice.lean`). Workaround: none; the
 proofs of `mergePaths` and of what calls it take its spec on `[]string` (`Spec/slices/Compact.lean`) as a hypothesis, which
-`etcdmain.config.parse.wp_linked` keeps. Proposed: translate `Compact`, either by Goose accepting a copy between two elements of slices of
-the same element type (two elements of one array coincide or are disjoint; only `unsafe` makes slices whose elements partially overlap) or by a source overlay that copies through a local
-variable, and prove its spec for any comparable element type.
+`etcdmain.config.parse.wp_linked` keeps. Proposed (2026-12-25), the smallest general fix, in goose's guard
+only (`goose/modelcheck`, `sameBase`; no change to the semantics): two element places have the same base also when one's slice is a local variable
+defined once as a reslice of the other's (`s2 := s[k:]`), neither being assigned again nor having its address taken in the function. Then both places are elements of one array at
+whole multiples of the element's size, so they coincide or are disjoint, and gc's `Move` is right. It must come with a rejected test for `s2` reassigned. `Compact` and
+`CompactFunc` (the same statement) then translate as they are; their specs are to be proved for any comparable element type. The guard is trusted, so this needs review. Not enough:
+"both sides are elements of slices of the same type" (proposed here on 2026-12-24) is unsound, because two `unsafe.Slice`s of a pointer-free struct can partially overlap.
+The other way, a source overlay that copies through a local variable, needs no change to goose but keeps an edited copy of the function.
 
 ### fmt: `%q` of a `[]string` (2026-12-24, real start-up; proved here, upstreamable)
 
@@ -48,7 +52,7 @@ case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
   `ParseUint.specBase0`, on a number's decimal text (`{Spec,Proof}/{internal/strconv/ParseUintAtBase0,strconv/ParseUintBase0}.lean`).
   `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
 - **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves the three; `specText`, `specAscii` and `specByte` are cases of its specs
-  (`Proof/time/ParseDuration.lean` for the first), still to be linked. Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+  (`Proof/time/ParseDuration.lean`, `Proof/strings/{ToUpper,ReplaceAll}.lean`), linked in `etcdmain`'s `ParseLinked.lean`. Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).
@@ -6414,7 +6418,9 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 
 - **Where.** grpc's `grpclog.NewLoggerV2(io.Discard, os.Stderr, os.Stderr)`, which etcd's `Config.SetupGlobalLoggers` calls: `combineLoggers` hands two writers
   that are not `io.Discard` to `io.MultiWriter`. `Perennial/Code/io.toml` translates its type `multiWriter` and not the function, so the call is stuck.
-- **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
+- **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves it; `Spec/io/MultiWriter.lean` is proved from its spec
+  (`Proof/io/MultiWriter.lean`), and `strings.LastIndexByte` likewise. What follows was before that.
+- **Workaround here.** The spec `Spec/io/MultiWriter.lean` was a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
 - **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
   was proved over it with no axiom of either repository.
 

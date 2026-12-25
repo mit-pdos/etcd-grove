@@ -47,22 +47,21 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assu
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The Go laws that `etcdmain.Main` still rests on.** The client listener is at `la`, with protocols `P`, `Q`; `V`, `W`: the server with its peers
-served, its clients served; `Ret`: what `startEtcd` returns. -/
-structure etcdmain.MainLaws (la : GoString) (P Q : GoString → Proto GF) (V W : Loc → IProp GF) (Ret : Loc → Loc → Loc → GoInterface → IProp GF) : Prop where
+served, its clients served. -/
+structure etcdmain.MainLaws (la : GoString) (P Q : GoString → Proto GF) (V W : Loc → IProp GF) : Prop where
   /- parts of etcd's start with no proof yet -/
   serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W
-  afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Ret
+  /-- `signal.Notify` and what a signal may do: not decided. -/
+  handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
+  /-- `daemon.SdNotify`, by `NOTIFY_SOCKET`: not decided. -/
+  notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG)
   /-- **Not provable today**: it stores to a variable that grpc's package fact keeps read-only (see the file header). -/
   storeTracing : etcdmain.storeTracing.law (GF := GF) (hG := hG)
   /- functions translated by name only, or facts that a package's initialization does not give -/
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
+  urlsString : types.URLs.String.law (GF := GF) (hG := hG)
   timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
-  multiWriter : io.MultiWriter.spec (GF := GF) (hG := hG)
-  lastIndexByte : strings.LastIndexByte.spec (GF := GF) (hG := hG)
-  toUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG)
-  replaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG)
-  parseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)
   compact : slices.Compact.spec (GF := GF) (hG := hG)
   sprintfEnabled : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)
 
@@ -100,14 +99,6 @@ def Stage1.wrapperGives (L : GooseLocalGS etcdDistGF) : IProp etcdDistGF :=
 /-- The flags of the member with configuration `cv`, without a metrics address. -/
 abbrev Stage1.memberFlags (cv : server.Config) : List etcdmain.MainArg := mainArgs (memberArgCfg cv) (d.members.map peerOf)
 
-/-- What `startEtcd` returns at the member's flags, `W0` left by the serving goroutines. -/
-def Stage1.memberRet (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl : GoString) (W0 : Loc → IProp etcdDistGF)
-    (ec stopped errc : Loc) (err : GoInterface) : IProp etcdDistGF :=
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ r0 : embed.CfgRefs, etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv)) (memberPick d)
-    (errReadable (hG := hG)) (etcdmain.serving W0) ec stopped errc err)
-
 /-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine** (see the file header; **no use today**, because
 `etcdmain.MainLaws.storeTracing` has no proof). After an update, two parts: the call is safe and never returns; and, whenever the machine
 crashes, the next generation `L'` has the member's crash invariant again. -/
@@ -126,15 +117,14 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     (hlaws : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) cv.Client' P Q
-        (Robust.memberServedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) (etcdmain.serving W0)
-        (Stage1.memberRet d L cv lvl W0)) :
+        (Robust.memberServedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) (etcdmain.serving W0)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     (-- the member's crash invariant, and what the wrapper gives
      Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.wrapperGives L ∗
-     -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and two package variables
+     -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and a package variable
      isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb g σ0 ∗ threadTok ∗
-     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗ embed.ownRaftTimeouts ∗
+     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
      -- the arguments
      argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
      -- the member's place in the deployment, and what the clients have seen (as in the crash theorems)
@@ -155,7 +145,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30 - 1) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
-  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hlvl, Hraft, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, #Hac⟩
+  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hlvl, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, #Hac⟩
   iunfold Stage1.wrapperGives at Hwrap
   icases Hwrap with ⟨#Hpk, #Hpx, %henv⟩
   ihave %hcv : ⌜∃ m : Member, d.members[i]? = some m ∧ cv = configOf d m cv.Cluster'⌝ $$ []
@@ -212,23 +202,24 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
       (Robust.memberServedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) (etcdmain.serving W0)
       errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ pub false L high)
       (Robust.memberServedRow_level1 c d i lm _ true _ pub false L high)
-      (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ pub false L ht high) hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU hlaws.parseDuration
+      (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ pub false L ht high) hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU
     have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
       (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.compact)
       _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
       (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
     have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
-      (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart hlaws.afterStart
-        hlaws.multiWriter hlaws.lastIndexByte hlaws.toUpper hlaws.replaceAll hlaws.parseDuration hlaws.sprintfEnabled hlaws.compact)
+      (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart
+        (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
+        hlaws.sprintfEnabled hlaws.compact)
     iapply hMain argsSl prog _ g σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
-      $$ [HD Hraft Hown Hrun Htok Hsp]
+      $$ [HD Hown Hrun Htok Hsp]
     · rw [hdir]
       iframe Hmain Hlvl
       isplitr
       · iExactEq Hos; rfl
       isplitr
       · iExactEq Hsi; rfl
-      iframe HD Hraft Hown Hargs
+      iframe HD Hown Hargs
       iunfold etcdmain.startNeeds
       isplitr
       · iPkgInit

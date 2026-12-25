@@ -393,3 +393,7 @@ stock ^Proof/net/http/AxiomsCore\.lean$ decl=^ServerServe_ok$  # the same triple
 # a fixed backend. Each slot consumes one rdTok and one bOpen. Both
 # leftover stocks are returned. RPCs borrow slots through the pool.
 stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/SnapshotSlotsLinked\.lean$ decl=^init_snapshot_(slots|stock)$
+
+# (2026-12-25, p2-su-peers) The peer handler's stock for `http.Server.Serve`, named once for `embed`'s `servePeers`: the copies
+# that `ServerServe_specOfP` asks for (net/http's `httpProcSlots`), given by the member's `srvServeSlots`.
+stock ^Proof/go_etcd_io/etcd/server/v3/embed/PeerParts\.lean$ decl=^embed\.peerSlots$

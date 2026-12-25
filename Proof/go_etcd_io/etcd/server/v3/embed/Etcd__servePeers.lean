@@ -96,7 +96,7 @@ theorem embed.Etcd.servePeers.wp_proof [ThreadBoundLe GF (2 ^ 30)] (H : http.Htt
   ihave HF : (∃ (k : w64), "i" ∷ i_ptr ↦ k ∗ "p" ∷ (∃ q : Loc, p_ptr ↦ q) ∗ "ph" ∷ ph_ptr ↦ h ∗
       "HS" ∷ ((⌜k = W64 0⌝ ∗ (structFieldRef peerListener go!"serve" p) ↦ (zeroValDef : GoFunc) ∗ (structFieldRef peerListener go!"close" p) ↦ cl ∗
           lisServe (GoInterface.ok ii) (netAccepted pa (fun _ => http.httpCliP (H.proto pa)) (fun _ => http.httpSrvP (H.proto pa))) ∗
-          http.handlerOk H pa iprop(Rs ∗ threadTok) h ∗ ([∗list] _x ∈ List.replicate http.httpProcSlots (), Rs)) ∨
+          http.handlerOk H pa iprop(Rs ∗ threadTok) h ∗ embed.peerSlots Rs) ∨
         (⌜k = W64 1⌝ ∗ ∃ f : GoFunc, (structFieldRef peerListener go!"serve" p) ↦ f ∗ embed.serveFnOk f)) : IProp GF)
     $$ [i p ph Pserve Pclose PL Hhd Hslots]
   · iexists W64 0; iframe i ph

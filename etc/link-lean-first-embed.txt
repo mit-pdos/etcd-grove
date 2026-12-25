@@ -2,7 +2,7 @@
 # only compute; all Lean-first), read by `etc/gen-link.py --embed`: `<fn>: <callees in the order of <fn>.wp_proof's
 # hypotheses>`. The results are in the namespace `embed_config`.
 #
-# Proved but not linked: `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
+# Proved, linked elsewhere (`etcdmain`'s `ParseLinked`, `StartLinked`, `StartEtcdLinked`): `checkBindURLs` (`net.ParseIP`, names only), `Config.Validate`
 # (`checkBindURLs`, `Config.setupLogging`), `parseCompactionRetention` (`time.ParseDuration.specText`),
 # `Config.UpdateDefaultClusterFromName` (`URL.Hostname` and `URL.Port`, over `strings.LastIndexByte`).
 #
