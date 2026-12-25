@@ -31,10 +31,11 @@ variable [sem : go.Semantics]
 
 /-- **`(*http.Server).Serve(l)`** (`serve`: its body), **of a listener `l` that delivers no connection** (`lisServe` with
 `False`: `Accept` fails, or does not return): a server of a configuration as `httpSrvCfgOk` says, not served yet, may be
-served on it whatever its handler is (`nil` too), and with no protocol of any address. -/
+served on it whatever its handler is (`nil` too), and with no protocol of any address. Its error log is set, so (`httpSrvCfgOk`) it is
+one that discards, as `embed`'s is (`serve.go`, `defaultLog.New(io.Discard, ...)`). -/
 def ServerServe_noConnSpecOf (serve : val) : Prop :=
   ∀ (s : Loc) (sv : _root_.Perennial.net.http.Server) (l : GoInterface),
-    ⊢ {{ s ↦ sv ∗ httpSrvCfgOk (GF := GF) sv ∗
+    ⊢ {{ s ↦ sv ∗ httpSrvCfgOk (GF := GF) sv ∗ ⌜sv.ErrorLog' ≠ null⌝ ∗
           lisServe l (fun _ => iprop(False)) }}
         (App (App (Val serve) (Val #s)) (Val #l))
       {{ (err : GoInterface), RET #err; True }}
@@ -48,16 +49,20 @@ What it runs then, all of it: the assertion that `l` is no `http2ExternalServerC
 the test hook (`nil` outside net/http's tests); `setupHTTP2_Serve`, which with no `TLSConfig`, `Protocols` or `TLSNextProto`
 (`httpSrvCfgOk`) either configures HTTP/2, which cannot fail for the empty TLS configuration it makes, or under
 `GODEBUG=http2server=0` does nothing; `trackListener`, on a map and a wait group of the server's own; `context.WithValue`; then
-`l.Accept()`, one call at a time. An error that is temporary is logged (`ErrorLog`: `nil` or one that discards) and retried after
+`l.Accept()`, one call at a time. An error that is temporary is logged (`ErrorLog`: one that discards, so nothing is written) and retried after
 a sleep; another is returned, after `l.Close()`. No line reads `Handler`: `serverHandler.ServeHTTP` does, on a connection's
 goroutine. `BaseContext` and `ConnContext` are `nil`. `l.Addr()` is not called.
 
-`lisServe l (fun _ => False)` is what `cmux.cMux.Match.spec` gives for `cmux.HTTP1.spec`'s matcher, by `lisServe_mono`. Like
-`ServerServe_implOk`, this rests on the seal of `lisServe` (no other thread accepts from `l`: `etc/import-all-check.py`), and
-has its limit on the standard logger: with a nil `ErrorLog` it says nothing about a program that gave that logger a writer
-that panics (`log.SetOutput`; no proof reaches it). Its limits on handlers do not arise: none is called.
+`lisServe l (fun _ => False)` is what `cmux.cMux.Match.spec` gives for `cmux.HTTP1.spec`'s matcher, by `lisServe_mono`, for a port all of
+whose clients write the HTTP/2 preface first: `Match` asks for `cmux.sentOk la P cmux.prefaceOk`. Neither is proved today: that premise needs
+a law of the opaque `grpcCliPI`, and `cmux.HTTP1.spec` has no proof. Like `ServerServe_implOk`, this rests on the seal of `lisServe` (no
+other thread accepts from `l`: `etc/import-all-check.py`).
 
-The server is `Serve`'s for good: nobody calls its `Shutdown` or `Close`. net/http's package initialization is not a premise, as in `ServerServe_implOk`: Go initializes the package before
+Why the error log must be set: with none, `Serve` logs a temporary error through the standard logger, and panics if that logger's writer
+does (`log.SetOutput`, `log.Default().SetOutput`, `slog.SetDefault`, `zap.RedirectStdLog`). `ServerServe_implOk` allows it; this need not.
+
+The server is `Serve`'s for good: nobody calls its `Shutdown` or `Close`. So this cannot serve a proof of etcd's shutdown, whose `stopServers`
+calls `Shutdown` on this server (`embed/etcd.go:490`). net/http's package initialization is not a premise, as in `ServerServe_implOk`: Go initializes the package before
 any package that can call this. -/
 axiom ServerServe_noConn_implOk [_root_.Perennial.net.http.Assumptions] :
     ServerServe_noConnSpecOf (GF := GF) _root_.Perennial.net.http.Server.Serve.impl
@@ -65,7 +70,7 @@ axiom ServerServe_noConn_implOk [_root_.Perennial.net.http.Assumptions] :
 /-- `ServerServe_noConn_implOk` of the method's table entry. It rests on the proposed axiom. -/
 theorem ServerServe_noConn_ok [_root_.Perennial.net.http.Assumptions] (s : Loc)
     (sv : _root_.Perennial.net.http.Server) (l : GoInterface) :
-    ⊢ {{ s ↦ sv ∗ httpSrvCfgOk (GF := GF) sv ∗
+    ⊢ {{ s ↦ sv ∗ httpSrvCfgOk (GF := GF) sv ∗ ⌜sv.ErrorLog' ≠ null⌝ ∗
           lisServe l (fun _ => iprop(False)) }}
         (App (Val (s @!! go.GoType.PointerType _root_.Perennial.net.http.Server.ty @!! go!"Serve")) (Val #l))
       {{ (err : GoInterface), RET #err; True }} := by
