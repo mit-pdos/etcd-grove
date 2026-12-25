@@ -52,7 +52,7 @@ abbrev run.spec : Prop :=
     [_root_.Perennial.fmt.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (srvsl msl : GoSlice) (lg : Loc) (ss : List Loc) (xs : List (GMember × MemberG GF))
     (x0 : GMember × MemberG GF) (γn : NetNames GF),
-  xs[0]? = some x0 → xs.length ≤ 1000 → (∀ x ∈ xs, plainEndpoint x.1.Client') →
+  xs[0]? = some x0 → xs.length ≤ 1000 → (∀ x ∈ xs, plainEndpoint x.1.Client' ∧ netAddrLit x.1.Client' = true) →
   threadBound GF ≤ 2 ^ 28 →
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 →
   apply.backendUnderQuota → grpcRepliesFit → v3rpc.ServerMethodSets →

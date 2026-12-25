@@ -50,7 +50,9 @@ abbrev run.spec : Prop :=
     [_root_.Perennial.fmt.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (s₁ s₂ s₃ lg : Loc) (a₁ a₂ a₃ : GoString) (ρ₁ ρ₂ ρ₃ : ReqNames) (E₁ E₂ E₃ : apply.AEnv GF)
     (γn : NetNames GF) (id₁ id₂ id₃ : w64) (γa₁ γa₂ γa₃ : auth.AuthNames),
-  plainEndpoint a₁ → plainEndpoint a₂ → plainEndpoint a₃ →
+  plainEndpoint a₁ ∧ netAddrLit a₁ = true →
+  plainEndpoint a₂ ∧ netAddrLit a₂ = true →
+  plainEndpoint a₃ ∧ netAddrLit a₃ = true →
   threadBound GF ≤ 2 ^ 28 →
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 →
   apply.backendUnderQuota → grpcRepliesFit → v3rpc.ServerMethodSets →

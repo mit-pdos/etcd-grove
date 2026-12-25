@@ -9,6 +9,7 @@ module
 
 public import QuePaxa.Proof.raxos.examples.quepaxanet.ClientSpec
 public import QuePaxa.Spec.raxos.examples.quepaxanet.WellFormed
+public import QuePaxa.Spec.raxos.examples.quepaxanet.proxyEnvSet
 
 @[expose] public section
 
@@ -62,13 +63,25 @@ theorem Client.wp_proofBad
     iapply HΦ
     itrivial
 
-theorem Server.wp_proofBad
+theorem Server.wp_proofBad [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_WellFormed : raxos.examples.quepaxanet.WellFormed.spec (GF := GF) (hG := hG)) :
     Server.specBad (GF := GF) (hG := hG) := by
   intro v D i hbad
   wp_start as #Hrepr
   ihave %Hlen := quepaxa_dist.deployRepr_lens v D $$ Hrepr
   wp_auto
+  -- `proxyEnvSet()`: return if a proxy variable is set
+  ihave #Ptl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
+  · iPkgInit
+  wp_apply wp_proxyEnvSet $$ [$Ptl] as %bp Hnp
+  cases bp
+  rotate_left
+  · (try wp_auto)
+    iapply HΦ; itrivial
+  try simp only [Bool.false_eq_true, ↓reduceIte]
+  iclear Hnp
+  (try wp_auto)
   wp_apply wp_WellFormed v D $$ [Hrepr]
   · iframe #
   by_cases hD : D.WF

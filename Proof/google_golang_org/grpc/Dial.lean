@@ -34,7 +34,7 @@ theorem grpc.Dial.wp_proof
     (wp_DialContext : grpc.DialContext.spec (GF := GF) (hG := hG)) :
     grpc.Dial.spec (GF := GF) (hG := hG) := by
   intro target sl ds Ok
-  wp_start as ⟨#Hds, %Hp, #Hdok⟩
+  wp_start as ⟨#Hds, %Hp, #Hdok, #Hdir⟩
   wp_auto
   wp_apply wp_Background
   wp_apply wp_DialContext _ target sl ds Ok $$ [] as %conn %err ⟨%Herr, #Hconn, #Hcc, #Hco⟩

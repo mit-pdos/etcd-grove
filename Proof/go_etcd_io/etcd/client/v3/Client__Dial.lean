@@ -37,7 +37,7 @@ theorem Client.Dial.wp_proof
     (wp_Build : resolver.EtcdManualResolver.Build.spec (GF := GF) (hG := hG)) :
     Client.Dial.spec (GF := GF) (hG := hG) := by
   intro c cfg cr esl ep atb P n
-  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Hcr, #Heps, #Hesl, %Hp1, %Hcr0⟩
+  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hdir, #Hatb, #Htb, #Hcr, #Heps, #Hesl, %Hp1, %Hcr0⟩
   have Hplain := plainEndpoints_singleton ep Hp1
   ihave #Hgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
@@ -68,7 +68,7 @@ theorem Client.Dial.wp_proof
   (try wp_auto)
   ihave Hrb := etcdResolver_grpc (GF := GF) wp_Build r [ep] Hplain $$ [$Hrp $Hro]
   wp_apply wp_dial c cfg cr _ (resolverIface r) esl [ep] atb P n
-    $$ [$Hlt $Hc $Hcfg $Hdo $Hatb $Htb $Heps $Hesl $Hrb]
+    $$ [$Hlt $Hc $Hcfg $Hdo $Hdir $Hatb $Htb $Heps $Hesl $Hrb]
     as %conn %err Hres
   · isplitr
     · ipureintro; exact Hplain

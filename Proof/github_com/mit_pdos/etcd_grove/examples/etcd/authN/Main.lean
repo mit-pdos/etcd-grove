@@ -185,8 +185,8 @@ theorem Main.wp_proof
     simp
   have hzl : ((members k).zip gs).length ≤ 1000 := by
     rw [List.length_zip, ← hglen, Nat.min_self, membersOf_length]; exact hk
-  have hpe : ∀ x ∈ (members k).zip gs, plainEndpoint x.1.Client' :=
-    fun x hx => members_client_plain k _ (List.of_mem_zip hx).1
+  have hpe : ∀ x ∈ (members k).zip gs, plainEndpoint x.1.Client' ∧ netAddrLit x.1.Client' = true :=
+    fun x hx => members_client_plain k hk _ (List.of_mem_zip hx).1
   ihave Hcfree : [∗list] x ∈ (members k).zip gs, netAddrFree (GF := GF) x.1.Client' $$ [Hcfree]
   · have he := BigSepL.bigSepL_map (PROP := IProp GF) (fun x : GMember × MemberG GF => x.1)
       (Φ := fun _ m => netAddrFree (GF := GF) m.Client') (l := (members k).zip gs)

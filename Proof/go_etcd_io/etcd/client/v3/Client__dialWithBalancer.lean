@@ -37,7 +37,7 @@ theorem Client.dialWithBalancer.wp_proof
     (wp_Build : resolver.EtcdManualResolver.Build.spec (GF := GF) (hG := hG)) :
     Client.dialWithBalancer.spec (GF := GF) (hG := hG) := by
   intro c cfg cr r esl eps atb P n
-  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Hcr, #Heps, #Hesl, %Hplain, #Hr, Hro, %Hcr0⟩
+  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hdir, #Hatb, #Htb, #Hcr, #Heps, #Hesl, %Hplain, #Hr, Hro, %Hcr0⟩
   obtain ⟨ep, rest, rfl⟩ : ∃ ep rest, eps = ep :: rest := by
     cases eps with
     | nil => exact absurd rfl Hplain.1
@@ -78,7 +78,7 @@ theorem Client.dialWithBalancer.wp_proof
   · iPkgInit
   ihave Hrb := etcdResolver_grpc (GF := GF) wp_Build r (ep :: rest) Hplain $$ [$Hrp $Hro]
   wp_apply wp_dial c cfg cr o2 (resolverIface r) esl (ep :: rest) atb P n
-    $$ [$Hlt $Hc $Hcfg $Hdo $Hatb $Htb $Heps $Hesl $Hrb]
+    $$ [$Hlt $Hc $Hcfg $Hdo $Hdir $Hatb $Htb $Heps $Hesl $Hrb]
     as %conn %err ⟨Hlt, Hres⟩
   · isplitr
     · ipureintro; exact Hplain

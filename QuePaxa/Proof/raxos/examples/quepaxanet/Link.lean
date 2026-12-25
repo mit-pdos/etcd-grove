@@ -15,6 +15,8 @@ public import QuePaxa.Proof.raxos.examples.quepaxanet.ServerProof
 public import QuePaxa.Proof.raxos.examples.quepaxanet.OrchProof
 public import QuePaxa.Proof.raxos.examples.quepaxanet.ClientProof
 public import QuePaxa.Proof.raxos.examples.quepaxanet.EntryBad
+public import QuePaxa.Proof.raxos.examples.quepaxanet.proxyEnvSet
+public import Proof.os.GetenvLinked
 public import QuePaxa.Proof.raxos.examples.quepaxanet.WellFormed
 public import QuePaxa.Proof.raxos.examples.quepaxanet.Deployment__Addrs
 public import QuePaxa.Proof.raxos.examples.quepaxanet.host
@@ -60,7 +62,12 @@ theorem wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG) := Orch.wp_proofBad wp_
 
 theorem wp_Client_bad : Client.specBad (GF := GF) (hG := hG) := Client.wp_proofBad wp_WellFormed
 
-theorem wp_Server_bad : Server.specBad (GF := GF) (hG := hG) := Server.wp_proofBad wp_WellFormed
+/-- **The proxy check** (`proxyEnvSet()`; #102, 2026-12-25). -/
+theorem wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG) :=
+  proxyEnvSet.wp_proof EtcdGrove.os.Getenv.wp_linked
+
+theorem wp_Server_bad [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] :
+    Server.specBad (GF := GF) (hG := hG) := Server.wp_proofBad wp_proxyEnvSet wp_WellFormed
 
 end wellformed
 
@@ -85,13 +92,13 @@ theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.sp
     net.Conn.Write.wp_proof net.Conn.Close.wp_proof
     (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof) net.Dial.wp_proof
 
-theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ThreadBoundLe GF (2 ^ 30)] [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
+theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30)] [hyp.MapSpecs GF] [hyp.GrpcSpecs GF]
     [hyp.RandHyp GF] [hyp.UtcHyp GF] [hyp.PrintlnHyp GF] [hyp.PbSpecs GF] [hyp.SortHyp GF]
     [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
     [strconv.Assumptions] [time.Assumptions] [fmt.Assumptions]
     [_root_.Perennial.bufio.Assumptions] [errors.Assumptions] :
     Server.spec (GF := GF) (hG := hG) :=
-  Server.wp_proof wp_WellFormed raxos.New.wp_proof raxos.Server.NetworkInit.wp_proof
+  Server.wp_proof wp_proxyEnvSet wp_WellFormed raxos.New.wp_proof raxos.Server.NetworkInit.wp_proof
     raxos.Server.StartProposers.wp_proof raxos.Server.Run.wp_proof net.Listen.wp_proof
     net.Listener.Accept.wp_proof net.Conn.Read.wp_proof net.Conn.Write.wp_proof
     net.Conn.Close.wp_proof (raxos.ioLt.ReadFull.wp_proof raxos.ioLt.ReadAtLeast.wp_proof)

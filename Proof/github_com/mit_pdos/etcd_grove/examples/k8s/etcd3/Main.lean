@@ -205,7 +205,10 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iframe #
     isplitr
     · isplitr
-      · iexists 0; iapply noProxyOptsAt_nil
+      · iexists 0
+        isplitl []
+        · iapply noProxyOptsAt_nil
+        iapply clientDirect_lit _ _ _ (by decide)
       ipureintro
       refine ⟨?_, ?_⟩
       · exact plainEndpoints_singleton _ (by unfold plainEndpoint; decide)

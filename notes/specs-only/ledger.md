@@ -8,6 +8,17 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
+
+- **Spec.** `defaultFeatureSupportChecker.CheckClient.implOk`'s premise `checkClientOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`).
+- **Defect.** It said nothing of a proxy. `CheckClient` calls `Status` on each endpoint, which makes a new gRPC connection (`Client.Dial`);
+  behind a proxy that connection starts with `CONNECT`, which `grpcCliPI_first` excludes.
+- **Evidence.** The review of `grpcCliPI_first` ran it with `HTTPS_PROXY` set (`gok8s/`): the proxy got `CONNECT`. No program here reaches it.
+- **Change.** `checkClientOk` gains `clientDialsDirect c'` (`InvClientNew.lean`), which `clientv3.New`'s client gives (`clientCheckFields`).
+  After the recheck it also says that the client's `creds` are nil and its endpoints plain: with TLS the first bytes are a ClientHello (by reading).
+  The dial options' predicates (`grpcDialOptIs`, `dialOptsAt`, `noProxyOptsAt`) are now stated for any `hlc`.
+- **Decision.** Proposed, not approved (#102): the axiom claims less.
+
 ## 2026-12-25: a premise about the environment holds only where the environment is there (`p2-su-envis/2026-12-24`)
 
 - **Definitions.** `http.noProxyEnv` (`Proof/net/http/Boundary.lean`), `etcd_dist.noProxyEnv` (`S5Interim.lean`), `EtcdVerifyOff`
@@ -68064,3 +68075,13 @@ The two production deployment statements are unchanged.
 - **Defect**: `True`, so no proof could know what `RegisterLockServer` and `RegisterElectionServer` register.
 - **Change**: the service descriptor, as for `grpc_health_v1` (`lockDescs`, `electionDescs`). The initializers prove it.
 - **Decision**: made; no axiom.
+### 2026-12-25, #102: a gRPC client's connection uses no proxy
+
+- **Specs**: `grpc.NewClient.spec`, `DialContext.spec`, `Dial.spec` (`grpcDialDirect`), `grpcConnCore` (`grpcConnDirect`); clientv3's `clientCfgOk`,
+  `Client.dial`, `dialWithBalancer`, `Dial`, `maintenanceEndpoint` (`clientDirect`); QuePaxa's `Server.spec`, `StartProposers.spec`.
+- **Defect**: they said nothing of the proxy variables. Behind a proxy grpc-go sends `CONNECT` to the proxy first, which may be the port of another
+  server of the program, so what reaches a gRPC address need not start with the HTTP/2 preface.
+- **Evidence**: `examples/stdlib/servelis/proxy_test.go` (`TestProxyCrash`, `TestProxyIsOtherPort`); grpc-go v1.84.0 `resolver_wrapper.go:89`, `internal/transport/proxy.go`.
+- **Change**: one of three facts of Go is asked: `WithNoProxy()`, a loopback target, or no proxy variable in the environment the process starts with. The
+  connection keeps it. QuePaxa's driver checks the environment (`proxyEnvSet`) and a server returns if a variable is set.
+- **Decision**: coordinator-E, #102 8066226199 (design (c)); the law it serves, `grpcCliPI_first`, and QuePaxa's Go change wait for approval.

@@ -16,7 +16,7 @@ admitted by the history's check) and the client's view of the auth history at th
 the first consistent index `0` and the start log `[[], []]` (`alloc`'s, the boot state's).
 
 **The pure premises:** `Main.spec`'s that `Main`'s proof uses after the start, and `addr` a plain
-`host:port` (`plainEndpoint`, `clientv3.New`'s premise).
+`host:port` (`plainEndpoint`, `clientv3.New`'s premise) and a numeric loopback literal (`netAddrLit`).
 -/
 module
 
@@ -53,7 +53,7 @@ abbrev Run.spec : Prop :=
     [_root_.Perennial.fmt.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (s lg : Loc) (addr : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF)
     (id : w64) (γa : auth.AuthNames),
-  plainEndpoint addr →
+  plainEndpoint addr ∧ netAddrLit addr = true →
   threadBound GF ≤ 2 ^ 28 →
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 →
   apply.backendUnderQuota → grpcRepliesFit → v3rpc.ServerMethodSets →

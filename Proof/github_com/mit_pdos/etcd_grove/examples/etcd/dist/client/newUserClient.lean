@@ -81,6 +81,8 @@ theorem newUserClient.wp_proof
     isplitr
     · isplitr
       · iexists 1
+        isplitl []; rotate_left
+        · iapply clientDirect_noProxy
         iunfold noProxyOptsAt, dialOptsAt
         iexists [o]
         iframe Hdol

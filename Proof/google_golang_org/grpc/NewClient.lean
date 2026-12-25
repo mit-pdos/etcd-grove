@@ -14,6 +14,7 @@ public import Spec.google_golang_org.grpc.ClientConn__initAuthority
 public import Spec.google_golang_org.grpc.newConnectivityStateManager
 public import Spec.google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder__Build
 public import Proof.google_golang_org.grpc.InvNewClient
+public import Proof.google_golang_org.grpc.ParseTargetDial
 public import Perennial.Proof.context.Results
 
 @[expose] public section
@@ -51,7 +52,7 @@ theorem grpc.NewClient.wp_proof
     (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG)) :
     grpc.NewClient.spec (GF := GF) (hG := hG) := by
   intro target sl ds rb scheme addrs Ok Q
-  wp_start as ⟨#Hds, %Hci, %Hsch, Htgt, Hcreds⟩
+  wp_start as ⟨#Hds, %Hci, %Hsch, Htgt, Hcreds, #Hdir⟩
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hi with ⟨-, -, -, #Hgdo, #Hgpt, -, -, -, -⟩
@@ -118,7 +119,8 @@ theorem grpc.NewClient.wp_proof
         "Hrbc" ∷ ownSliceCap GoInterface d.resolvers' (DFrac.own 1) ∗
         "Hpcs" ∷ d.copts'.PerRPCCredentials' ↦* credsOfDial (ds.take j) ∗
         "Hpcc" ∷ ownSliceCap GoInterface d.copts'.PerRPCCredentials' (DFrac.own 1) ∗
-        "%Hj" ∷ ⌜j ≤ os.length ∧ dialOptsAfter (ds.take j) d⌝ : IProp GF) $$ [i opt fdopts]
+        "%Hj" ∷ ⌜j ≤ os.length ∧ dialOptsAfter (ds.take j) d⌝ ∗
+        "%Hnp" ∷ ⌜dialNoProxyAfter (ds.take j) d⌝ : IProp GF) $$ [i opt fdopts]
     · iexists 0, _, d0
       simp only [List.take_zero, rbsOfDial, credsOfDial_nil, List.flatMap_nil]
       rw [hd11, hd17]
@@ -131,7 +133,9 @@ theorem grpc.NewClient.wp_proof
       · iapply ownSlice_nil
       isplitl []
       · iapply ownSliceCap_nil
-      ipureintro; exact ⟨by omega, dialOptsAfter_nil d0 Hd0⟩
+      isplitl []
+      · ipureintro; exact ⟨by omega, dialOptsAfter_nil d0 Hd0⟩
+      ipureintro; intro h; cases h
     wp_for HL2
     by_cases hj : j < os.length
     · have hc : sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
@@ -165,12 +169,14 @@ theorem grpc.NewClient.wp_proof
       have hcr : credsOfDial [dd] = dd.credsOf.toList := by simp
       rw [hrb, hcr]
       iframe
-      ipureintro; exact ⟨by omega, dialOptsAfter_snoc _ dd d d' Hj.2 Hd'.1 Hd'.2⟩
+      isplitl []
+      · ipureintro; exact ⟨by omega, dialOptsAfter_snoc _ dd d d' Hj.2 Hd'.1 Hd'.2⟩
+      ipureintro; exact dialNoProxyAfter_snoc _ dd d d' Hnp Hd'.1 Hd'.2
     · have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hjl : j = ds.length := by omega
       subst hjl
-      rw [List.take_length] at Hj ⊢
+      rw [List.take_length] at Hj Hnp ⊢
       wp_auto
       ihave #Hptp : isPkgInit (PROP := IProp GF)
           pkg_id.google_golang_org.grpc.internal.resolver.passthrough $$ []
@@ -187,7 +193,7 @@ theorem grpc.NewClient.wp_proof
           icases HrbAt with ⟨%S, %ii, %Hrb, HS, %Hnao, %Hsok, HschT, #Hbuild⟩
           wp_apply (wp_initParsed.1 cc target (DFrac.own 1) d (DFrac.own 1) (rbsOfDial ds) _ _ rb ii
               scheme S) $$ [$Hpkg $ftarget $fdopts $Hrbs $fparsedTarget $fresolverBuilder $HS HschT]
-            as %err ⟨ftarget, fdopts, Hrbs, HS, ⟨%pt, fparsedTarget⟩, Hres⟩
+            as %err ⟨ftarget, fdopts, Hrbs, HS, ⟨%pt, fparsedTarget, %Hpt⟩, Hres⟩
           · iunfold builderSchemeOk
             iframe
             ipureintro; exact ⟨hne, hall, Hrb, Hsok, hth, dialOptsAfter_schemeOk ds d Hj.2 Hsch⟩
@@ -220,7 +226,8 @@ theorem grpc.NewClient.wp_proof
                 go.typeSetContains ii'.ty google_golang_org.grpc.resolver.AuthorityOverrider.ty = false ∧
                 (dialNoErr ds target → (∃ p : Loc, rbv = interface.mkOk (go.GoType.PointerType
                   google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p) ∧
-                  targetEndpoint pt ≠ [] ∧ targetEndpoint pt ∈ addrs)⌝ : IProp GF) $$ [fparsedTarget fresolverBuilder HS]
+                  targetEndpoint pt ≠ [] ∧ targetEndpoint pt ∈ addrs) ∧
+                (dialLoopback target → netAddrLit (targetEndpoint pt) = true)⌝ : IProp GF) $$ [fparsedTarget fresolverBuilder HS]
           · iexists pt, rb, ii, S
             iframe
             isplitl []
@@ -231,7 +238,12 @@ theorem grpc.NewClient.wp_proof
               iintro !> %ccv %opts
               iapply Hbuild
             ipureintro
-            refine ⟨Hrb, Hnao, ?_⟩
+            refine ⟨Hrb, Hnao, ?_, ?_⟩
+            rotate_left
+            · intro hl
+              obtain ⟨r, ul, hr, rfl⟩ := Hpt rfl
+              obtain ⟨g, p, -, -, htg⟩ := hth
+              exact dialLoopback_endpoint target hl (by rw [htg]; simp) r ul hr
             rintro ⟨-, -, a, h | h⟩
             · exact absurd hdok.2 (h.1 [rb])
             · exact absurd hdok.2 (h.1 [rb]))
@@ -252,7 +264,8 @@ theorem grpc.NewClient.wp_proof
                 go.typeSetContains ii'.ty google_golang_org.grpc.resolver.AuthorityOverrider.ty = false ∧
                 (dialNoErr ds target → (∃ p : Loc, rbv = interface.mkOk (go.GoType.PointerType
                   google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p) ∧
-                  targetEndpoint pt ≠ [] ∧ targetEndpoint pt ∈ addrs)⌝ : IProp GF) $$ [fparsedTarget fresolverBuilder]
+                  targetEndpoint pt ≠ [] ∧ targetEndpoint pt ∈ addrs) ∧
+                (dialLoopback target → netAddrLit (targetEndpoint pt) = true)⌝ : IProp GF) $$ [fparsedTarget fresolverBuilder]
           · iexists pt, _, _, iprop(True)
             isplitl [fparsedTarget]
             · iexact fparsedTarget
@@ -265,7 +278,10 @@ theorem grpc.NewClient.wp_proof
                 (by rw [had, Hep]; simp))
               iexact Hptp
             ipureintro
-            refine ⟨rfl, by go_type_set, fun _ => ⟨⟨p, rfl⟩, by rw [Hep]; exact hane, by rw [had, Hep]; simp⟩⟩)
+            refine ⟨rfl, by go_type_set, fun _ => ⟨⟨p, rfl⟩, by rw [Hep]; exact hane, by rw [had, Hep]; simp⟩, ?_⟩
+            intro hl
+            rw [Hep]
+            exact dialLoopback_slash go!"passthrough://" a (by rw [htg] at hl; exact hl) hab)
       | (
           -- a digit-first target, by the default scheme `passthrough`
           obtain ⟨hnr, hlast, htb, hdig, had⟩ := Hdp
@@ -285,7 +301,8 @@ theorem grpc.NewClient.wp_proof
                 go.typeSetContains ii'.ty google_golang_org.grpc.resolver.AuthorityOverrider.ty = false ∧
                 (dialNoErr ds target → (∃ p : Loc, rbv = interface.mkOk (go.GoType.PointerType
                   google_golang_org.grpc.internal.resolver.passthrough.passthroughBuilder.ty) #p) ∧
-                  targetEndpoint pt ≠ [] ∧ targetEndpoint pt ∈ addrs)⌝ : IProp GF) $$ [fparsedTarget fresolverBuilder]
+                  targetEndpoint pt ≠ [] ∧ targetEndpoint pt ∈ addrs) ∧
+                (dialLoopback target → netAddrLit (targetEndpoint pt) = true)⌝ : IProp GF) $$ [fparsedTarget fresolverBuilder]
           · iexists pt, _, _, iprop(True)
             isplitl [fparsedTarget]
             · iexact fparsedTarget
@@ -298,7 +315,10 @@ theorem grpc.NewClient.wp_proof
                 (by rw [had, Hep]; simp))
               iexact Hptp
             ipureintro
-            refine ⟨rfl, by go_type_set, fun _ => ⟨⟨p, rfl⟩, by rw [Hep]; exact htne, by rw [had, Hep]; simp⟩⟩)
+            refine ⟨rfl, by go_type_set, fun _ => ⟨⟨p, rfl⟩, by rw [Hep]; exact htne, by rw [had, Hep]; simp⟩, ?_⟩
+            intro hl
+            rw [Hep]
+            exact dialLoopback_noSlash target hl htb)
       all_goals (
         icases HArm with ⟨%pt, %rbv, %ii', %S, HArm⟩
         iNamed HArm
@@ -483,6 +503,13 @@ theorem grpc.NewClient.wp_proof
           iexact Hcancel
         ihave #HpinD : grpcConnPin (GF := GF) cc ⟨γf, γcr, γw⟩ $$ []
         · iunfold grpcConnPin; iexact Hpin
+        ihave #HdirC : grpcConnDirect (GF := GF) D pt $$ []
+        · iunfold grpcDialDirect at Hdir
+          iunfold grpcConnDirect
+          icases Hdir with (%Hd | %Hd | #Hd)
+          · ileft; ipureintro; rw [← hD]; exact Hnp Hd
+          · iright; ileft; ipureintro; exact Harm.2.2.2 Hd
+          · iright; iright; iexact Hd
         ihave #Hcore : grpcConnCore (GF := GF) cc ⟨γf, γcr, γw⟩ addrs (unaryIcsOf ds) [] Ok $$ []
         · iunfold grpcConnCore
           iexists target, pt, au, D, rbv, GoInterface.ok ctx', cancel, csm, D.copts'.KeepaliveParams',
@@ -503,7 +530,7 @@ theorem grpc.NewClient.wp_proof
           iframe Hfresh
           iframe #
           iintro !> %Hne
-          obtain ⟨⟨p, hp⟩, hne, hin⟩ := Harm.2.2 Hne
+          obtain ⟨⟨p, hp⟩, hne, hin⟩ := Harm.2.2.1 Hne
           iexists p, pt
           rw [← hp]
           iframe #

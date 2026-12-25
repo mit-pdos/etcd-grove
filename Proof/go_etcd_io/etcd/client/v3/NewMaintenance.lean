@@ -70,10 +70,10 @@ theorem NewMaintenance.wp_proof (wp_GetLogger : Client.GetLogger.spec (GF := GF)
   iunfold maintenanceDial
   iintro !> %ep %Ψ Hlt Hep HΨ
   iunfold maintenanceEndpoint at Hep
-  icases Hep with ⟨%cfg, %esl, %n, #Hrc, #Hcfg, #Hno, #Hab, #Hcr, #Heps, #Hesl, %Hp⟩
+  icases Hep with ⟨%cfg, %esl, %n, #Hrc, #Hcfg, #Hno, #Hdir, #Hab, #Hcr, #Heps, #Hesl, %Hp⟩
   wp_auto
   wp_apply wp_Dial c cfg GoInterface.nil esl ep GoInterface.nil (fun _ => iprop(True)) n
-    $$ [$Hlt $Hrc $Hcfg $Hno $Hab $Hcr $Heps $Hesl] as %cc %err ⟨Hlt, Hres⟩
+    $$ [$Hlt $Hrc $Hcfg $Hno $Hdir $Hab $Hcr $Heps $Hesl] as %cc %err ⟨Hlt, Hres⟩
   · isplitr
     · ileft; ipureintro; rfl
     ipureintro; exact ⟨Hp.1, Or.inl rfl⟩

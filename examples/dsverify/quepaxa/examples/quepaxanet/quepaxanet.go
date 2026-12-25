@@ -21,7 +21,9 @@
 //     operations are unknown);
 //   - server i's machine, 0 <= i < len(d.Servers) (Server): it waits for the configuration, then
 //     runs QuePaxa replica i+1 (its proxy, its recorder served over gRPC, its proposers), as
-//     replica/main.go runs it. Every server is a replica.
+//     replica/main.go runs it. Every server is a replica. Before anything else it returns if its
+//     environment names an HTTP proxy (proxyEnvSet): grpc-go would send the replica's dials to the
+//     proxy. The other two programs make no gRPC connection and do not look.
 //
 // The workload. Client c's j-th operation (Gen) is a put (j even) and then a get (j odd) of the
 // same key, one of NKeys keys of KeyLen bytes; a put's value "v<c>-<j>" names its client, so two
@@ -48,6 +50,7 @@ import (
 	"log"
 	"math/rand"
 	"net"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -609,10 +612,26 @@ func Client(d Deployment, c uint64) {
 	runClient(d, c, false)
 }
 
+// proxyEnvSet says whether the environment names an HTTP proxy: HTTP_PROXY, http_proxy, HTTPS_PROXY
+// or https_proxy nonempty (examples/etcd/dist/server's proxyEnvSet, copied: it is not exported, and
+// is in a module this one does not require). grpc-go asks net/http's ProxyFromEnvironment for the
+// proxy of an https URL, so it reads the last two; NO_PROXY only ever turns a proxy off.
+func proxyEnvSet() bool {
+	return os.Getenv("HTTP_PROXY") != "" || os.Getenv("http_proxy") != "" ||
+		os.Getenv("HTTPS_PROXY") != "" || os.Getenv("https_proxy") != ""
+}
+
 // Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
-// once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
-// the configuration, then runs QuePaxa replica i+1 (runReplica). It never returns then.
+// once if the environment names a proxy (proxyEnvSet), d is not well formed (WellFormed) or i is not
+// a server's index; otherwise it waits for the configuration, then runs QuePaxa replica i+1
+// (runReplica). It never returns then.
 func Server(d Deployment, i uint64) {
+	// No proxy: QuePaxa dials the other replicas' recorders with grpc.Dial and no WithNoProxy
+	// (replica/src/server.go), and behind a proxy those connections would go to the proxy, starting
+	// with a CONNECT. Nothing in the process sets these variables.
+	if proxyEnvSet() {
+		return
+	}
 	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
 		return
 	}

@@ -69,6 +69,21 @@ theorem dialOptsAfter_snoc (ds : List GrpcDialOpt) (x : GrpcDialOpt)
       h11, h12, h13, h14, h15, h16, h17, hs] <;>
     simpa [credsAfter] using h3
 
+/-- `WithNoProxy()` among the options leaves `useProxy` `false`: no descriptor sets it back (#102, 2026-12-25). -/
+def dialNoProxyAfter (ds : List GrpcDialOpt) (d : google_golang_org.grpc.dialOptions) : Prop :=
+  GrpcDialOpt.noProxy ∈ ds → d.useProxy' = false
+
+theorem dialNoProxyAfter_snoc (ds : List GrpcDialOpt) (x : GrpcDialOpt)
+    (d d' : google_golang_org.grpc.dialOptions) (h : dialNoProxyAfter ds d)
+    (hs : dialOptSets x d') (hk : dialOptsKeep x d d') : dialNoProxyAfter (ds ++ [x]) d' := by
+  intro hm
+  cases x
+  case noProxy => exact hs
+  all_goals
+    unfold dialOptsKeep at hk
+    rw [hk]
+    exact h (by simpa using hm)
+
 theorem rbsOfDial_append (ds ds' : List GrpcDialOpt) :
     rbsOfDial (ds ++ ds') = rbsOfDial ds ++ rbsOfDial ds' := by
   simp [rbsOfDial]

@@ -4,7 +4,8 @@ authkv's (`Spec/.../auth/newUserClient.lean`), copied into auth3 for the clients
 principal's and root's at each member). Lean-first (no Rocq counterpart).
 
 **The triple:** authkv's: `clientv3.New.spec`'s at the configuration it builds; given `Authenticate`
-registered at the address with a reply to `(name, pw)` meeting `P` (`authTokReg`), a new client
+registered at the address (a plain endpoint and a numeric loopback literal, which grpc never proxies:
+`netAddrLit`, #102, 2026-12-25) with a reply to `(name, pw)` meeting `P` (`authTokReg`), a new client
 whose KV calls carry a token meeting `P` or the context's own (`clientTokAt`), or an error and
 `nil`.
 -/
@@ -33,7 +34,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth3.Assum
 /-- See the file header. -/
 abbrev newUserClient.spec : Prop :=
   ∀ (addr name pw : GoString) (lg : Loc) (V : WEnv GF) (P : GoString → IProp GF),
-  plainEndpoint addr → threadBound GF ≤ 2 ^ 30 → strsSizeOk [name, pw] →
+  plainEndpoint addr ∧ netAddrLit addr = true → threadBound GF ≤ 2 ^ 30 → strsSizeOk [name, pw] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth3 ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
       zapLoggerOk lg ∗
       client.ctxErrClientAll ∗ authTokReg [addr] name pw P) }}

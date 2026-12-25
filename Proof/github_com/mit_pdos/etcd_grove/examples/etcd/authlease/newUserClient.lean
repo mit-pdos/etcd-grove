@@ -32,7 +32,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authlease.A
 
 theorem newUserClient.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG)) :
     newUserClient.spec (GF := GF) (hG := hG) := by
-  intro addr name pw lg V P Hpe Htb Hsz
+  intro addr name pw lg V P ⟨Hpe, Hal⟩ Htb Hsz
   wp_start as ⟨Hlt, #Hzlg, #Hce, #Hreg⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -55,7 +55,10 @@ theorem newUserClient.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG)
     iframe #
     isplitr
     · isplitr
-      · iexists 0; iapply noProxyOptsAt_nil
+      · iexists 0
+        isplitl []
+        · iapply noProxyOptsAt_nil
+        iapply clientDirect_lit _ _ _ Hal
       ipureintro
       refine ⟨?_, ?_⟩
       · exact plainEndpoints_singleton _ Hpe

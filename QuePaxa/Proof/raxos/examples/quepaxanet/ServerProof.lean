@@ -1,5 +1,6 @@
 /-
-Server machine `i` (`quepaxanet.go`'s `Server`, `runReplica`) on the well-formed deployment:
+Server machine `i` (`quepaxanet.go`'s `Server`, `runReplica`) on the well-formed deployment: it returns if
+a proxy variable is set in its environment (`proxyEnvSet`; #102, 2026-12-25);
 `WellFormed(d)` (true) and the index check, then it waits for the configuration (`awaitConf` at
 its configuration address, the first configuration on a bag channel: `confIs γ c`, `c.n = nS`)
 and runs replica `i + 1` (`raxos.New` of `config(d)`'s `InstanceConfig`, `NetworkInit`,
@@ -14,6 +15,7 @@ public import QuePaxa.Proof.raxos.examples.quepaxanet.NewClient
 public import QuePaxa.Proof.raxos.examples.quepaxanet.config
 public import QuePaxa.Proof.raxos.Replica
 public import QuePaxa.Spec.raxos.examples.quepaxanet.WellFormed
+public import QuePaxa.Spec.raxos.examples.quepaxanet.proxyEnvSet
 
 @[expose] public section
 
@@ -60,9 +62,10 @@ theorem replicaRes_of (γ : QNames) (c : QConf) (k : Nat) (hc : c.ok) (hk : 1 �
   iframe
   iframe Hconf Hc Hs Hn Hb Hsp
 
-/-- **`Server(d, i)`** on the well-formed deployment, `i < nS`: the configuration, then replica
-`i + 1`; it never returns. -/
-theorem Server.wp_proof
+/-- **`Server(d, i)`** on the well-formed deployment, `i < nS`: it returns if a proxy variable is set; otherwise the
+configuration, then replica `i + 1`, whose dials of the recorders use no proxy. -/
+theorem Server.wp_proof [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_WellFormed : raxos.examples.quepaxanet.WellFormed.spec (GF := GF) (hG := hG))
     (wp_New : raxos.New.spec (GF := GF) (hG := hG))
     (wp_NI : raxos.Server.NetworkInit.spec (GF := GF) (hG := hG))
@@ -90,6 +93,17 @@ theorem Server.wp_proof
   have hnsv : v.Servers'.len = W64 (nS : Int) := len_eq_w64 nS _ Hlen.1 Hlen.2.1 hnS32
   obtain ⟨hk0, hkl, hk2⟩ := slice_idx k nS _ Hlen.1 Hlen.2.1 hi hnS32
   wp_auto
+  -- `proxyEnvSet()`: return if a proxy variable is set
+  ihave #Ptl : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
+  · iPkgInit
+  wp_apply wp_proxyEnvSet $$ [$Ptl] as %bp Hnp
+  cases bp
+  rotate_left
+  · (try wp_auto)
+    iapply HΦ; itrivial
+  try simp only [Bool.false_eq_true, ↓reduceIte]
+  icases Hnp with #Hnp
+  (try wp_auto)
   wp_apply wp_WellFormed v QpCfg.cfgD $$ []
   · iframe #
   rw [decide_eq_true QpCfg.cfgWF]
@@ -148,7 +162,7 @@ theorem Server.wp_proof
   ihave #Hsrc : isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src $$ []
   · iPkgInit
   wp_apply wp_NI γ c (k + 1) srv $$ [$Hsrc $Hsrv] as Hsrv
-  wp_apply wp_SP γ c (k + 1) srv $$ [$Hsrc $Hsrv] as Hsrv
+  wp_apply wp_SP γ c (k + 1) srv $$ [$Hsrc $Hsrv $Hnp] as Hsrv
   wp_apply wp_Run γ c (k + 1) srv $$ [$Hsrc $Hsrv]
   try wp_auto
   ihave HT : (True : IProp GF) $$ []

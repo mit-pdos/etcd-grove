@@ -32,6 +32,7 @@ module
 public import Proof.encoding.csv.Base
 public import GeneratedProof.k8s_io.apiserver.pkg.storage.etcd3
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Base
+public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Perennial.Proof.strings.Base
 public import Proof.go_etcd_io.raft.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
@@ -146,7 +147,9 @@ which the per-endpoint goroutines wait on), the embedded `Maintenance`, a non-ni
 Read-only (`↦□`): no party can write them afterwards, so a struct copy or an owner that later sets
 `Maintenance` to nil cannot meet the guard (the attack's `maintnil` and `copy` cases, whose
 `CheckClient` crashes). A nil client, a typed-nil one, or a zero `clientv3.Client` does not meet it
-either (`notes/axiom-review/k8s-featureinit.md`). Producer: `New`'s client (`isNewClient_ctxOk`). -/
+either (`notes/axiom-review/k8s-featureinit.md`). And (#102, 2026-12-25) `c'` dials with no proxy and no TLS (`clientDialsDirect`):
+each `Status` makes a new gRPC connection to its endpoint (`Client.Dial`), which behind a proxy starts with `CONNECT`, and
+with TLS with a ClientHello (`grpcCliPI_first`). Producer: `New`'s client (`isNewClient_ctxOk`). -/
 def checkClientOk (ctx cl : val) : IProp GF :=
   iprop(∃ (kc c' mp mu : Loc) (h cx : GoInterface),
     ⌜cl = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty) #kc) ∧
@@ -155,7 +158,8 @@ def checkClientOk (ctx cl : val) : IProp GF :=
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" c' ↦□ cx ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"Maintenance" c' ↦□
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp : GoInterface) ∗
-    structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" c' ↦□ mu)
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" c' ↦□ mu ∗
+    EtcdGrove.clientDialsDirect c')
 
 /-- `storage/feature`'s fact: `CheckClient` on `DefaultFeatureSupportChecker`'s checker returns,
 for a constructed client and its context (`checkClientOk`; see the file header) and any feature (a
