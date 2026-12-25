@@ -67802,3 +67802,14 @@ The two production deployment statements are unchanged.
 - **Change**: the reader's state says that a `Read` failed (`RdSt.failed k`); bytes then need that the read deadline was set since, and only the server
   holds the right to set it (`rdlLaws`). `timeoutConn.Read.spec` and `rwTimeoutListener.Accept.spec` ask that there be no read timeout.
 - **Decision**: made here for the contract; the axioms that name it and the net extension's D27 wait for approval.
+
+### 2026-12-25, #102: a gRPC client's connection uses no proxy
+
+- **Specs**: `grpc.NewClient.spec`, `DialContext.spec`, `Dial.spec` (`grpcDialDirect`), `grpcConnCore` (`grpcConnDirect`); clientv3's `clientCfgOk`,
+  `Client.dial`, `dialWithBalancer`, `Dial`, `maintenanceEndpoint` (`clientDirect`); QuePaxa's `Server.spec`, `StartProposers.spec`.
+- **Defect**: they said nothing of the proxy variables. Behind a proxy grpc-go sends `CONNECT` to the proxy first, which may be the port of another
+  server of the program, so what reaches a gRPC address need not start with the HTTP/2 preface.
+- **Evidence**: `examples/stdlib/servelis/proxy_test.go` (`TestProxyCrash`, `TestProxyIsOtherPort`); grpc-go v1.84.0 `resolver_wrapper.go:89`, `internal/transport/proxy.go`.
+- **Change**: one of three facts of Go is asked: `WithNoProxy()`, a loopback target, or no proxy variable in the environment the process starts with. The
+  connection keeps it. QuePaxa's driver checks the environment (`proxyEnvSet`) and a server returns if a variable is set.
+- **Decision**: coordinator-E, #102 8066226199 (design (c)); the law it serves, `grpcCliPI_first`, and QuePaxa's Go change wait for approval.
