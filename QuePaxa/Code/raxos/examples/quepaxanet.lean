@@ -11,6 +11,7 @@ public import Perennial.Code.io
 public import Perennial.Code.log
 public import Perennial.Code.math.rand
 public import Net.Code.net
+public import Code.os
 public import Perennial.Code.sync
 public import Perennial.Code.time
 public import QuePaxa.Code.raxos.configuration
@@ -291,6 +292,9 @@ noncomputable def runClient [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def Client [GooseExts] [GoGlobalContext] : GoString :=
   go!"raxos/examples/quepaxanet.Client"
+
+noncomputable def proxyEnvSet [GooseExts] [GoGlobalContext] : GoString :=
+  go!"raxos/examples/quepaxanet.proxyEnvSet"
 
 noncomputable def Server [GooseExts] [GoGlobalContext] : GoString :=
   go!"raxos/examples/quepaxanet.Server"
@@ -1824,7 +1828,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
 /-- attemptMs bounds one call between the orchestrator and a client machine of a deployment of nc
     clients: a client's stagger and an operation's wait, with time to spare.
 
-    go: quepaxanet.go:84:6 -/
+    go: quepaxanet.go:87:6 -/
 noncomputable def attemptMs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nc"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -1840,7 +1844,7 @@ noncomputable def attemptMs.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- choose picks a configuration of ns replicas at random (math/rand: in the theorem, any choice).
 
-    go: quepaxanet.go:106:6 -/
+    go: quepaxanet.go:109:6 -/
 noncomputable def choose.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ns"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Conf.ty))) (App (Val (GoInstruction (GoZeroVal Conf.ty))) (Val #())))
@@ -1865,7 +1869,7 @@ noncomputable def choose.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- encode is c on the wire: five bytes, N, ServerMode, Pipeline, Epoch, TimeoutUs/5000.
 
-    go: quepaxanet.go:112:15 -/
+    go: quepaxanet.go:115:15 -/
 noncomputable def Conf.encode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1887,7 +1891,7 @@ noncomputable def Conf.encode.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decode is the configuration b (confLen bytes) encodes, if b is one choose(ns) can pick.
 
-    go: quepaxanet.go:117:6 -/
+    go: quepaxanet.go:120:6 -/
 noncomputable def decode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "ns"
@@ -1925,7 +1929,7 @@ noncomputable def decode.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- String is c for the log: "replicas N, server mode S, pipeline P, epochs of E, leader timeout T us".
 
-    go: quepaxanet.go:126:15 -/
+    go: quepaxanet.go:129:15 -/
 noncomputable def Conf.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1948,7 +1952,7 @@ noncomputable def Conf.String.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Configure sends the configuration conf to every client machine and every server of d, at their
     configuration addresses, each until it acknowledges it.
 
-    go: quepaxanet.go:144:6 -/
+    go: quepaxanet.go:147:6 -/
 noncomputable def Configure.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "conf"
@@ -2006,7 +2010,7 @@ noncomputable def Configure.impl [GooseExts] [GoGlobalContext] : val :=
 /-- sendConf sends the configuration b to the node at addr and waits for its acknowledgment; true
     if acknowledged.
 
-    go: quepaxanet.go:160:6 -/
+    go: quepaxanet.go:163:6 -/
 noncomputable def sendConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "b"
@@ -2102,7 +2106,7 @@ noncomputable def sendConf.impl [GooseExts] [GoGlobalContext] : val :=
     (the stress test only), a replica that answers a request twice panics (it executed the request
     twice).
 
-    go: quepaxanet.go:213:6 -/
+    go: quepaxanet.go:216:6 -/
 noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -2243,7 +2247,7 @@ noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- tryConnect connects to the replica's proxy if not connected; true if connected.
 
-    go: quepaxanet.go:240:19 -/
+    go: quepaxanet.go:243:19 -/
 noncomputable def replica.tryConnect.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -2272,7 +2276,7 @@ noncomputable def replica.tryConnect.impl [GooseExts] [GoGlobalContext] : val :=
 /-- connect dials the replica's proxy and sends the handshake (the client's name in the first two
     of four bytes, little-endian, as QuePaxa's client sends it); true if connected. r.mu is held.
 
-    go: quepaxanet.go:249:19 -/
+    go: quepaxanet.go:252:19 -/
 noncomputable def replica.connect.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -2357,7 +2361,7 @@ noncomputable def replica.connect.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- drop closes the connection (the next send reconnects). r.mu is held and r.c is not nil.
 
-    go: quepaxanet.go:266:19 -/
+    go: quepaxanet.go:269:19 -/
 noncomputable def replica.drop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -2378,7 +2382,7 @@ noncomputable def replica.drop.impl [GooseExts] [GoGlobalContext] : val :=
 /-- send writes batch b to the replica's proxy (connecting first if not connected); on an error the
     connection is dropped and b is not sent to this replica.
 
-    go: quepaxanet.go:274:19 -/
+    go: quepaxanet.go:277:19 -/
 noncomputable def replica.send.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "b"
@@ -2406,7 +2410,7 @@ noncomputable def replica.send.impl [GooseExts] [GoGlobalContext] : val :=
 /-- reset drops the connection to the replica's proxy, whose connection back to the client has
     ended: the next send reconnects, and the proxy, accepting, dials back again.
 
-    go: quepaxanet.go:286:19 -/
+    go: quepaxanet.go:289:19 -/
 noncomputable def replica.reset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -2427,7 +2431,7 @@ noncomputable def replica.reset.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- accept takes the replicas' connections back to the client.
 
-    go: quepaxanet.go:295:15 -/
+    go: quepaxanet.go:298:15 -/
 noncomputable def Sys.accept.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "l"
@@ -2465,7 +2469,7 @@ noncomputable def Sys.accept.impl [GooseExts] [GoGlobalContext] : val :=
     then ClientBatch messages, the answers to requests, each delivered to the operation waiting for
     its batch id. When the connection ends, the client's connection to that replica is reset.
 
-    go: quepaxanet.go:307:15 -/
+    go: quepaxanet.go:310:15 -/
 noncomputable def Sys.receive.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -2563,7 +2567,7 @@ noncomputable def Sys.receive.impl [GooseExts] [GoGlobalContext] : val :=
     first answer counts; a later one, from another replica, or one to an operation that gave up, is
     dropped).
 
-    go: quepaxanet.go:335:15 -/
+    go: quepaxanet.go:338:15 -/
 noncomputable def Sys.deliver.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "from"
@@ -2630,7 +2634,7 @@ noncomputable def Sys.deliver.impl [GooseExts] [GoGlobalContext] : val :=
     the type ("0" a write, "1" a read), the key (KeyLen bytes: the inputs' keys have that length)
     and a write's value.
 
-    go: quepaxanet.go:356:6 -/
+    go: quepaxanet.go:359:6 -/
 noncomputable def command.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2670,7 +2674,7 @@ noncomputable def command.impl [GooseExts] [GoGlobalContext] : val :=
     (one ticket per replica, client and request: MaxSlots, deployment.go). An operation past the budget has an unknown outcome
     without sending anything.
 
-    go: quepaxanet.go:378:6 -/
+    go: quepaxanet.go:381:6 -/
 noncomputable def Op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "in"
@@ -2804,7 +2808,7 @@ noncomputable def Op.impl [GooseExts] [GoGlobalContext] : val :=
 /-- result is the operation's output from the answer rep. With checks (the stress test only), the
     answer must be to a command of the request's type and key.
 
-    go: quepaxanet.go:414:6 -/
+    go: quepaxanet.go:417:6 -/
 noncomputable def result.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "checks"
   (Lam "in"
@@ -2885,7 +2889,7 @@ noncomputable def result.impl [GooseExts] [GoGlobalContext] : val :=
     key for the round is mix(c, r) mod NKeys, so the rounds spread over the keys without a fixed
     per-client pattern of the keys' order and without state.
 
-    go: quepaxanet.go:438:6 -/
+    go: quepaxanet.go:441:6 -/
 noncomputable def mix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "r"
@@ -2920,7 +2924,7 @@ noncomputable def mix.impl [GooseExts] [GoGlobalContext] : val :=
     and every key is written and read by several clients); put values "v<c>-<j>" (c and j in
     decimal) are distinct, never empty and never "nil".
 
-    go: quepaxanet.go:450:6 -/
+    go: quepaxanet.go:453:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "j"
@@ -2966,7 +2970,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
     may be called for any c >= 0, concurrently (its spec is lintest's genSpec), so the counters are
     taken under a lock, client c's at index c mod nc (nc >= 1, the deployment's clients).
 
-    go: quepaxanet.go:461:6 -/
+    go: quepaxanet.go:464:6 -/
 noncomputable def Gens.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nc"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Val #())))
@@ -3020,7 +3024,7 @@ noncomputable def Gens.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- digit is n's last decimal digit.
 
-    go: quepaxanet.go:475:6 -/
+    go: quepaxanet.go:478:6 -/
 noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -3037,7 +3041,7 @@ noncomputable def digit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- digits is n in decimal.
 
-    go: quepaxanet.go:480:6 -/
+    go: quepaxanet.go:483:6 -/
 noncomputable def digits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -3070,7 +3074,7 @@ noncomputable def digits.impl [GooseExts] [GoGlobalContext] : val :=
     replica's or client's own IP is replaced by 0.0.0.0 (every node dials its peers' configured
     addresses, itself included; QuePaxa listens on 0.0.0.0 anyway).
 
-    go: quepaxanet.go:492:6 -/
+    go: quepaxanet.go:495:6 -/
 noncomputable def config.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.raxos.configuration.InstanceConfig.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.raxos.configuration.InstanceConfig.ty)))) (Val #())))
@@ -3162,7 +3166,7 @@ noncomputable def config.impl [GooseExts] [GoGlobalContext] : val :=
     first is sent on ch. A connection that fails, or whose bytes are not such a configuration, is
     closed without an answer.
 
-    go: quepaxanet.go:512:6 -/
+    go: quepaxanet.go:515:6 -/
 noncomputable def awaitConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "ns"
@@ -3300,7 +3304,7 @@ noncomputable def awaitConf.impl [GooseExts] [GoGlobalContext] : val :=
     its proposers started as the benchmark client's bootstrap status request (ClientStatus
     operation 1) starts them: Server.StartProposers.
 
-    go: quepaxanet.go:544:6 -/
+    go: quepaxanet.go:547:6 -/
 noncomputable def runReplica.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "conf"
@@ -3350,7 +3354,7 @@ noncomputable def runReplica.impl [GooseExts] [GoGlobalContext] : val :=
 /-- registerProto: the real google.golang.org/protobuf needs no codec (the lab's protobuf model took
     the kit's generated codec here, proto.SetCodec; notes/dsv-quepaxa.md, "What is missing").
 
-    go: quepaxanet.go:556:6 -/
+    go: quepaxanet.go:559:6 -/
 noncomputable def registerProto.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -3360,7 +3364,7 @@ noncomputable def registerProto.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- attempt is attemptMs(nc) as a duration.
 
-    go: quepaxanet.go:559:6 -/
+    go: quepaxanet.go:562:6 -/
 noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nc"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -3377,7 +3381,7 @@ noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- serveAddrs is the client machines' serve addresses, client c's at index c.
 
-    go: quepaxanet.go:564:6 -/
+    go: quepaxanet.go:567:6 -/
 noncomputable def serveAddrs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -3415,7 +3419,7 @@ noncomputable def serveAddrs.impl [GooseExts] [GoGlobalContext] : val :=
     the machines to connect (time is not modeled), then checks the clients' operations, 1 to K each
     (remote.Check panics unless porcupine accepts the history).
 
-    go: quepaxanet.go:576:6 -/
+    go: quepaxanet.go:579:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -3463,7 +3467,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
     QuePaxa client of client c would listen at the same address again), then remote.ServeClient at
     d.Clients[c].Serve. With checks (the stress test only), see newClient.
 
-    go: quepaxanet.go:590:6 -/
+    go: quepaxanet.go:593:6 -/
 noncomputable def runClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -3535,7 +3539,7 @@ noncomputable def runClient.impl [GooseExts] [GoGlobalContext] : val :=
     once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs the
     client machine (runClient), which never returns.
 
-    go: quepaxanet.go:605:6 -/
+    go: quepaxanet.go:608:6 -/
 noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "c"
@@ -3557,17 +3561,41 @@ noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
-    once if d is not well formed (WellFormed) or i is not a server's index; otherwise it waits for
-    the configuration, then runs QuePaxa replica i+1 (runReplica). It never returns then.
+/-- proxyEnvSet says whether the environment names an HTTP proxy: HTTP_PROXY, http_proxy, HTTPS_PROXY
+    or https_proxy nonempty (examples/etcd/dist/server's proxyEnvSet, copied: it is not exported, and
+    is in a module this one does not require). grpc-go asks net/http's ProxyFromEnvironment for the
+    proxy of an https URL, so it reads the last two; NO_PROXY only ever turns a proxy off.
 
-    go: quepaxanet.go:615:6 -/
+    go: quepaxanet.go:619:6 -/
+noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (Val #(go!"HTTP_PROXY"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.os.Getenv []))) (Val #())) (Var "$a0"))) (Val #(go!""))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (Val #(go!"http_proxy"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.os.Getenv []))) (Val #())) (Var "$a0"))) (Val #(go!"")))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (Val #(go!"HTTPS_PROXY"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.os.Getenv []))) (Val #())) (Var "$a0"))) (Val #(go!"")))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Let "$a0" (Val #(go!"https_proxy"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.os.Getenv []))) (Val #())) (Var "$a0"))) (Val #(go!""))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- Server is the program of the machine of d's server i (0 <= i < len(d.Servers)): it returns at
+    once if the environment names a proxy (proxyEnvSet), d is not well formed (WellFormed) or i is not
+    a server's index; otherwise it waits for the configuration, then runs QuePaxa replica i+1
+    (runReplica). It never returns then.
+
+    go: quepaxanet.go:628:6 -/
 noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
   (Seq (App (Val exceptionDo)
   (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "i"))
   (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad ServerAddrs.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType ServerAddrs.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType ServerAddrs.ty)))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Servers"))) (Var "d"))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))))))
   (Let "me" (App (Val (GoInstruction (GoAlloc ServerAddrs.ty))) (App (Val (GoInstruction (GoZeroVal ServerAddrs.ty))) (Val #())))
@@ -3612,16 +3640,22 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
+  (Val #()))))))
+  (If (App (App (Val (GoInstruction (FuncResolve proxyEnvSet []))) (Val #())) (Val #()))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
   (Val #())))))))
   (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.raxos.examples.quepaxanet where
-  pkgImportedPkgs := [pkg_id.strings, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.bufio, pkg_id.encoding.binary, pkg_id.io, pkg_id.log, pkg_id.math.rand, pkg_id.net, pkg_id.sync, pkg_id.time, pkg_id.raxos.configuration, pkg_id.raxos.proto.client, pkg_id.raxos.replica.src]
+  pkgImportedPkgs := [pkg_id.strings, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.bufio, pkg_id.encoding.binary, pkg_id.io, pkg_id.log, pkg_id.math.rand, pkg_id.net, pkg_id.os, pkg_id.sync, pkg_id.time, pkg_id.raxos.configuration, pkg_id.raxos.proto.client, pkg_id.raxos.replica.src]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.raxos.examples.quepaxanet)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3656,6 +3690,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.math.rand.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.os.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -4266,6 +4302,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Orch_unfold : FuncUnfold Orch [] Orch.impl
   runClient_unfold : FuncUnfold runClient [] runClient.impl
   Client_unfold : FuncUnfold Client [] Client.impl
+  proxyEnvSet_unfold : FuncUnfold proxyEnvSet [] proxyEnvSet.impl
   Server_unfold : FuncUnfold Server [] Server.impl
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_scw_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.Assumptions
@@ -4277,6 +4314,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_log_Assumption : _root_.Perennial.log.Assumptions
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_configuration_Assumption : _root_.Perennial.raxos.configuration.Assumptions
@@ -4341,6 +4379,7 @@ attribute [instance] Assumptions.ServerAddrs_instance
   Assumptions.Orch_unfold
   Assumptions.runClient_unfold
   Assumptions.Client_unfold
+  Assumptions.proxyEnvSet_unfold
   Assumptions.Server_unfold
   Assumptions.import_strings_Assumption
   Assumptions.import_scw_Assumption
@@ -4352,6 +4391,7 @@ attribute [instance] Assumptions.ServerAddrs_instance
   Assumptions.import_log_Assumption
   Assumptions.import_rand_Assumption
   Assumptions.import_net_Assumption
+  Assumptions.import_os_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_configuration_Assumption
