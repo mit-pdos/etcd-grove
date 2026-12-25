@@ -159,6 +159,7 @@ sealed Proof.net.ListenerOk
 allow Proof.net.ListenerOk Proof.net.ListenerTcpLinked
 allow Proof.net.ListenerOk Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewKeepAliveListener
 allow Proof.net.ListenerOk Proof.go_etcd_io.etcd.client.pkg.v3.transport.LimitListener
+allow Proof.net.ListenerOk Proof.go_etcd_io.etcd.client.pkg.v3.transport.newListener
 # cmux's `Match`: the listener it makes accepts from a channel of its own; `A` is a new exclusive token.
 allow Proof.net.ListenerOk Proof.github_com.soheilhy.cmux.cMux__MatchWithWriters
 

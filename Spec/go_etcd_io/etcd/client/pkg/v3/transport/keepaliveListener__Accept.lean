@@ -1,6 +1,6 @@
 /-
 `(*keepaliveListener).Accept` (`keepalive_listener.go`), over a listener whose `Accept` gives `*net.TCPConn`s
-(`tcpAccepted`): a connection with the same contract, a `*keepAliveConn`, or an error. Its errors include a failed
+(`tcpAcceptedFinal`): a connection with the same contract, a `*keepAliveConn`, or an error. Its errors include a failed
 `SetKeepAlive`, wrapped by `fmt.Errorf`: the connection is then dropped, not closed
 (`nonissues/etcd-transport-keepalive-accept-error-leaks-conn.md`).
 -/
@@ -28,10 +28,10 @@ abbrev transport.keepaliveListener.Accept.spec : Prop :=
   ∀ (k : Loc) (ii : GoInterfaceOk) (A : IProp GF) (la : GoString) (P Q : GoString → Proto GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗
       k.[transport.keepaliveListener, go!"Listener"] ↦□ GoInterface.ok ii ∗
-      lisAcceptOk ii A (tcpAccepted la P Q) ∗ A }}
+      lisAcceptOk ii A (tcpAcceptedFinal la P Q) ∗ A }}
     (App (Val (k @!! go.GoType.PointerType transport.keepaliveListener.ty @!! go!"Accept")) (Val #()))
   {{ (c : GoInterface) (err : GoInterface), RET (PairV #c #err);
-      A ∗ ((⌜err = interface.nil⌝ ∗ netAccepted la P Q c) ∨ netErrOk err) }}
+      A ∗ ((⌜err = interface.nil⌝ ∗ netAcceptedFinal la P Q c) ∨ netErrOk err) }}
 
 end spec
 

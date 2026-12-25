@@ -1450,7 +1450,7 @@ noncomputable def SocketOpts.Empty.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: timeout_conn.go:28:22 -/
+/-- go: timeout_conn.go:36:23 -/
 noncomputable def timeoutConn.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "b"
@@ -1459,11 +1459,11 @@ noncomputable def timeoutConn.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "$res1" (Var "err")
   (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc timeoutConn.ty))) (Var "c"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -1476,10 +1476,10 @@ noncomputable def timeoutConn.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"writeTimeout"))) (Var "c"))) (Val #(W64 0)))))
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"writeTimeout"))) (Var "c")))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -1501,7 +1501,7 @@ noncomputable def timeoutConn.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: timeout_conn.go:37:22 -/
+/-- go: timeout_conn.go:45:23 -/
 noncomputable def timeoutConn.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "b"
@@ -1510,15 +1510,21 @@ noncomputable def timeoutConn.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "$res1" (Var "err")
   (Seq (App (Val exceptionDo)
-  (Let "c" (App (Val (GoInstruction (GoAlloc timeoutConn.ty))) (Var "c"))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
   (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1526,11 +1532,24 @@ noncomputable def timeoutConn.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readTimeout"))) (Var "c"))) (Val #(W64 0)))))
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readTimeout"))) (Var "c")))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "c")))) (Var "$a0")))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readErr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType timeoutConn.ty) go!"startRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))) (Val #()))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -1547,10 +1566,127 @@ noncomputable def timeoutConn.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (Val #(W64 0)))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val doExecute)
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
+
+/-- go: timeout_conn.go:61:23 -/
+noncomputable def timeoutConn.startRead.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readErr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readErr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- go: timeout_conn.go:70:23 -/
+noncomputable def timeoutConn.SetReadDeadline.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "t"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))
+  (Let "t" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "t"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readErr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- go: timeout_conn.go:77:23 -/
+noncomputable def timeoutConn.SetDeadline.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "t"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))
+  (Let "t" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "t"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"readErr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType timeoutConn.ty)))) (Var "c")))) (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- NewTimeoutListener returns a listener that listens on the given address.
     If read/write on the accepted connection blocks longer than its time limit,
@@ -1612,10 +1748,10 @@ noncomputable def rwTimeoutListener.Accept.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert timeoutConn.ty _root_.Perennial.net.Conn.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType timeoutConn.ty) _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (GoAlloc timeoutConn.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (Var "c"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef rwTimeoutListener.ty go!"writeTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType rwTimeoutListener.ty)))) (Var "rwln"))))
   (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef rwTimeoutListener.ty go!"readTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType rwTimeoutListener.ty)))) (Var "rwln"))))
-  (App (Val (GoInstruction (CompositeLiteral timeoutConn.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Conn")) (ElementExpression _root_.Perennial.net.Conn.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"writeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"readTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2")))]))))))
+  (App (Val (GoInstruction (CompositeLiteral timeoutConn.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Conn")) (ElementExpression _root_.Perennial.net.Conn.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"writeTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"readTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2")))])))))))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2526,14 +2662,18 @@ structure timeoutConn [GooseExts] where
   Conn' : _root_.Perennial.net.Conn
   writeTimeout' : _root_.Perennial.time.Duration
   readTimeout' : _root_.Perennial.time.Duration
+  mu' : _root_.Perennial.sync.Mutex
+  readErr' : GoError
 
 noncomputable instance timeoutConn.zero_val [GooseExts] : ZeroVal timeoutConn :=
-  ⟨timeoutConn.mk zeroValDef zeroValDef zeroValDef⟩
+  ⟨timeoutConn.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def timeoutConn.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.EmbeddedField go!"Conn" _root_.Perennial.net.Conn.ty),
 (go.field_decl.FieldDecl go!"writeTimeout" _root_.Perennial.time.Duration.ty),
-(go.field_decl.FieldDecl go!"readTimeout" _root_.Perennial.time.Duration.ty)]
+(go.field_decl.FieldDecl go!"readTimeout" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"readErr" go.error)]
 
 @[irreducible] noncomputable def timeoutConn.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   timeoutConn.fieldsUnsealed
@@ -2554,38 +2694,33 @@ class timeoutConn.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_writeTimeout : ∀ (x : timeoutConn) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"writeTimeout") (PairV #x #y) (Val #(({ x with writeTimeout' := y } : timeoutConn)))
   get_readTimeout : ∀ (x : timeoutConn), go.IsGoStepPureDetTagged under (StructFieldGet timeoutConn.underlying go!"readTimeout") #x (Val #(x.readTimeout'))
   set_readTimeout : ∀ (x : timeoutConn) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"readTimeout") (PairV #x #y) (Val #(({ x with readTimeout' := y } : timeoutConn)))
-  method_set : go.MethodSetIs timeoutConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType timeoutConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  get_mu : ∀ (x : timeoutConn), go.IsGoStepPureDetTagged under (StructFieldGet timeoutConn.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : timeoutConn) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : timeoutConn)))
+  get_readErr : ∀ (x : timeoutConn), go.IsGoStepPureDetTagged under (StructFieldGet timeoutConn.underlying go!"readErr") #x (Val #(x.readErr'))
+  set_readErr : ∀ (x : timeoutConn) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet timeoutConn.underlying go!"readErr") (PairV #x #y) (Val #(({ x with readErr' := y } : timeoutConn)))
+  method_set : go.MethodSetIs timeoutConn.ty [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType timeoutConn.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LocalAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"RemoteAddr", (some (go.signature.Signature [] false [_root_.Perennial.net.Addr.ty]))), (go!"SetDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetReadDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"SetWriteDeadline", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.error]))), (go!"Write", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.startRead", (some (go.signature.Signature [] false [go.error])))]
   Close_unfold : MethodUnfold timeoutConn.ty go!"Close" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
   LocalAddr_unfold : MethodUnfold timeoutConn.ty go!"LocalAddr" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
-  Read_unfold : MethodUnfold timeoutConn.ty go!"Read" timeoutConn.Read.impl
   RemoteAddr_unfold : MethodUnfold timeoutConn.ty go!"RemoteAddr" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"RemoteAddr"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
-  SetDeadline_unfold : MethodUnfold timeoutConn.ty go!"SetDeadline" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetDeadline"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
-  SetReadDeadline_unfold : MethodUnfold timeoutConn.ty go!"SetReadDeadline" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
   SetWriteDeadline_unfold : MethodUnfold timeoutConn.ty go!"SetWriteDeadline" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (StructFieldGet timeoutConn.ty go!"Conn"))) (Var "$r"))))
-  Write_unfold : MethodUnfold timeoutConn.ty go!"Write" timeoutConn.Write.impl
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Close" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
   ptr_LocalAddr_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"LocalAddr" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"LocalAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
-  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Read" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve timeoutConn.ty go!"Read"))) (App (Val (GoInstruction (GoLoad timeoutConn.ty))) (Var "$r"))))
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Read" timeoutConn.Read.impl
   ptr_RemoteAddr_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"RemoteAddr" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"RemoteAddr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
-  ptr_SetDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetDeadline" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
-  ptr_SetReadDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetReadDeadline" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetReadDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
+  ptr_SetDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetDeadline" timeoutConn.SetDeadline.impl
+  ptr_SetReadDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetReadDeadline" timeoutConn.SetReadDeadline.impl
   ptr_SetWriteDeadline_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"SetWriteDeadline" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Conn.ty go!"SetWriteDeadline"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Conn.ty))) (App (Val (GoInstruction (StructFieldRef timeoutConn.ty go!"Conn"))) (Var "$r")))))
-  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Write" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve timeoutConn.ty go!"Write"))) (App (Val (GoInstruction (GoLoad timeoutConn.ty))) (Var "$r"))))
+  ptr_Write_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"Write" timeoutConn.Write.impl
+  ptr_startRead_unfold : MethodUnfold (go.GoType.PointerType timeoutConn.ty) go!"startRead" timeoutConn.startRead.impl
 
 attribute [instance] timeoutConn.TypeAssumptions.type_repr
   timeoutConn.TypeAssumptions.underlying
@@ -2595,16 +2730,16 @@ attribute [instance] timeoutConn.TypeAssumptions.type_repr
   timeoutConn.TypeAssumptions.set_writeTimeout
   timeoutConn.TypeAssumptions.get_readTimeout
   timeoutConn.TypeAssumptions.set_readTimeout
+  timeoutConn.TypeAssumptions.get_mu
+  timeoutConn.TypeAssumptions.set_mu
+  timeoutConn.TypeAssumptions.get_readErr
+  timeoutConn.TypeAssumptions.set_readErr
   timeoutConn.TypeAssumptions.method_set
   timeoutConn.TypeAssumptions.ptr_method_set
   timeoutConn.TypeAssumptions.Close_unfold
   timeoutConn.TypeAssumptions.LocalAddr_unfold
-  timeoutConn.TypeAssumptions.Read_unfold
   timeoutConn.TypeAssumptions.RemoteAddr_unfold
-  timeoutConn.TypeAssumptions.SetDeadline_unfold
-  timeoutConn.TypeAssumptions.SetReadDeadline_unfold
   timeoutConn.TypeAssumptions.SetWriteDeadline_unfold
-  timeoutConn.TypeAssumptions.Write_unfold
   timeoutConn.TypeAssumptions.ptr_Close_unfold
   timeoutConn.TypeAssumptions.ptr_LocalAddr_unfold
   timeoutConn.TypeAssumptions.ptr_Read_unfold
@@ -2613,6 +2748,7 @@ attribute [instance] timeoutConn.TypeAssumptions.type_repr
   timeoutConn.TypeAssumptions.ptr_SetReadDeadline_unfold
   timeoutConn.TypeAssumptions.ptr_SetWriteDeadline_unfold
   timeoutConn.TypeAssumptions.ptr_Write_unfold
+  timeoutConn.TypeAssumptions.ptr_startRead_unfold
 
 structure rwTimeoutDialer [GooseExts] where
   mk ::

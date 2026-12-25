@@ -614,10 +614,11 @@ does not check: `etc/import-all-check.py` does (`etc/gates.sh`, CI). A proof tha
 `Serve` (`notes/axiom-review/http-serve-close.md`).
 
 A connection whose `Read` failed must keep failing until the server sets its read deadline again (`RdSt.failed`): the header parser drops a
-`Read` error and reads on. etcd's `timeoutConn` with a read timeout does not meet that.
+`Read` error and reads on. etcd's `timeoutConn` with a read timeout meets that since the fork's 886590a69, which keeps the error
+(`issues/etcd-peer-read-timeout-truncated-header.md`).
 
-**Not covered: etcd's peer port, as `embed` builds it** (`embed/etcd.go:598-604`: cmux over transport's timeout listener with a 5 s read timeout),
-for the reason just given, until `timeoutConn` is changed in the fork (`issues/etcd-peer-read-timeout-truncated-header.md`).
+**etcd's peer port, as `embed` builds it** (`embed/etcd.go:598-604`: cmux over transport's timeout listener with a 5 s read timeout): the timeout
+listener meets the contract since the fork's 886590a69 (`transport.NewListenerWithOpts.spec`); `servePeers` itself is not proved.
 
 **Not covered: HTTP/1 clients of etcd's client port** (`embed/serve.go:207`: cmux's `Match(HTTP1())`). `cmux.HTTP1.spec` has no proof and says
 nothing of a client that speaks HTTP/1, and an address has one protocol, http's or grpc's, so one that serves both kinds of client has none here.

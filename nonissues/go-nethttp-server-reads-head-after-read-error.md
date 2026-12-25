@@ -35,4 +35,4 @@ proof (`Net/Proof/net/http/connReader__Read.lean`, `crHead`) holds the end's `rd
 ## Notes
 
 A connection wrapper that sets a new deadline before every `Read` does yield bytes after a timeout: etcd's `timeoutConn`, on its peer
-port (`issues/etcd-peer-read-timeout-truncated-header.md`, with a test; the bug is the wrapper's).
+port, before the fork's 886590a69 (`issues/etcd-peer-read-timeout-truncated-header.md`, with a test; the bug is the wrapper's).
