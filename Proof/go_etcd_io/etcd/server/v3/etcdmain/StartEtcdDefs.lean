@@ -7,8 +7,8 @@ that takes `embed.StartEtcd`'s spec to the shape `startEtcd.law` that `startEtcd
   address for metrics `serveMetrics` runs, which is not verified); the others say that a flag is left at its default, or name what its text means.
 * `startIn s r d`: `embed.StartEtcd`'s data for them.
 * `startRet`: `startEtcd`'s postcondition, which `afterStart` starts from.
-* The rules `….law`, of what it calls that is not proved: `EtcdServer.StopNotify` (translated by name only), `osutil.RegisterInterruptHandler` (its
-  package's fact does not say who owns the list of handlers), and `memberStart.law`, the member's storage.
+* The rules `….law`, of what it calls that is not proved: `EtcdServer.StopNotify` (translated by name only), and `memberStart.law`, the
+  member's storage.
 -/
 module
 
@@ -173,14 +173,6 @@ abbrev EtcdServer.StopNotify.law : Prop :=
   {{ (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"done" srv ↦□ ch : IProp GF) }}
     (App (Val (srv @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"StopNotify")) (Val #()))
   {{ RET #ch; True }}
-
-/-- **`osutil.RegisterInterruptHandler(h)`** only stores `h`. An open obligation (P14): `osutil`'s package fact must give the list of handlers to its
-mutex. Nothing is asked of `h`, so nothing is said of a run in which a signal arrives: `HandleInterrupts`' proof must account for calling it. -/
-abbrev osutil.RegisterInterruptHandler.law : Prop :=
-  ∀ h : GoFunc,
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.osutil }}
-    (App (Val (@! _root_.Perennial.go_etcd_io.etcd.pkg.v3.osutil.RegisterInterruptHandler)) (Val #h))
-  {{ RET #(); True }}
 
 /-- **The member's storage gives `embed.StartEtcd` its two contracts**, from its data directory, the package state and what the deployment has (`Fm`):
 for the deployment's member, `newServer.lawE` (`examples/etcd/dist/crash/robust/EmbedStartServerLaw.lean`), `Fm` with the way back from the data

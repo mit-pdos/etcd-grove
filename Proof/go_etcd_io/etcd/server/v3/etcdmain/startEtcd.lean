@@ -4,6 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdmain/startEtcd.lean`: `embed.StartE
 -/
 module
 
+public import Spec.go_etcd_io.etcd.pkg.v3.osutil.RegisterInterruptHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdmain.startEtcd
 public import Spec.go_etcd_io.etcd.server.v3.embed.StartEtcd
 public import Spec.go_etcd_io.etcd.server.v3.embed.Etcd__Err
@@ -38,7 +39,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     (hW : ∀ srv, W srv ⊢ W srv ∗ etcdmain.serverRuns srv)
     (wp_StartEtcd : embed.StartEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W)
     (wp_Validate : etcdmain.ownStart_Validate.law (GF := GF) (hG := hG))
-    (wp_Register : osutil.RegisterInterruptHandler.law (GF := GF) (hG := hG))
+    (wp_Register : osutil.RegisterInterruptHandler.spec (GF := GF) (hG := hG))
     (wp_StopNotify : EtcdServer.StopNotify.law (GF := GF) (hG := hG))
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_Err : embed.Etcd.Err.spec (GF := GF) (hG := hG)) :
@@ -177,7 +178,8 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
   iunfold embed.etcdShared at Hshared
   simp only [named]
   try wp_auto
-  wp_apply wp_Register _ $$ [] 
+  wp_apply wp_Register _ $$ []
+  · iapply _root_.Perennial.go_etcd_io.etcd.pkg.v3.osutil.handlerOnce_quiet
   try wp_auto
   wp_apply wp_ReadyNotify srv $$ [] as %rdc ⟨%γr, #Hrc⟩
   · iexact Hrd

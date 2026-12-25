@@ -4,8 +4,8 @@ Package initialization of `go_etcd_io.etcd.pkg.v3.osutil`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs their
-translated initializers: the function value
+Its fact (`osutilInit`, `Base.lean`): the two mutexes with their invariants, over the empty list of
+handlers. Its initializer initializes its imports, allocates its variables and stores the function value
 `setDflSignal = dflSignal` (not called); the two mutexes and `interruptHandlers` are zero.
 -/
 module

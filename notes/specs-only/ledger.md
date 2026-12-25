@@ -67904,6 +67904,15 @@ The two production deployment statements are unchanged.
   number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
 - **Decision**: made; every fact it had is kept.
 
+### 2026-12-25: `osutil.RegisterInterruptHandler` takes the right to call the handler once
+
+- **Spec**: `Spec/go_etcd_io/etcd/pkg/v3/osutil/RegisterInterruptHandler.lean`, in place of the hypothesis `osutil.RegisterInterruptHandler.law` of `startEtcd`.
+- **Defect**: the hypothesis asked nothing of the handler, and `osutil`'s package fact was `True`, so nothing could prove it.
+- **Change**: the package fact is `osutilInit` (`Proof/go_etcd_io/etcd/pkg/v3/osutil/Base.lean`): both mutexes and the list of handlers. The spec takes `handlerOnce h`,
+  the right to call `h` once if a signal arrives, which is free (`handlerOnce_quiet`) while `signalArrives` is `False`.
+- **Decision**: a one-shot right and not a persistent triple, because etcd registers `e.Close`, which panics when called twice. Which of the two signal options holds
+  is not decided here: `signalArrives` is the one definition that changes, and then `startEtcd` has to prove its handler.
+
 ### 2026-12-25: etcd's main keeps its configuration without discovery
 
 - **Spec**: `etcdmain.stateOk` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/StateOk.lean`), what the parsed command line gives `startEtcdOrProxyV2`.

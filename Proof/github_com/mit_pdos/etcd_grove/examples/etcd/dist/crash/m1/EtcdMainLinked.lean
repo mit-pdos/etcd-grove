@@ -59,7 +59,6 @@ structure etcdmain.MainLaws (Ap : List _root_.Perennial.net.url.URL → IProp GF
   servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V
   serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W
   afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Ret
-  registerInterrupt : osutil.RegisterInterruptHandler.law (GF := GF) (hG := hG)
   stopNotify : EtcdServer.StopNotify.law (GF := GF) (hG := hG)
   /-- **Not provable today**: it stores to a variable that grpc's package fact keeps read-only (see the file header). -/
   storeTracing : etcdmain.storeTracing.law (GF := GF) (hG := hG)
@@ -212,7 +211,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
       errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) hlaws.peerListeners hlaws.selfCert hlaws.fdLimit hlaws.closeEarly
       hlaws.servePeers hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU hlaws.gitSHA hlaws.parseDuration
     have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) Ap _ _ _ _
-      (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.registerInterrupt hlaws.stopNotify hlaws.parseIP hlaws.compact)
+      (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.stopNotify hlaws.parseIP hlaws.compact)
       _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore hmemS
     have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
       (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart hlaws.afterStart
