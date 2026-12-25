@@ -5,7 +5,7 @@
 etcd's `getClusterFromRemotePeers` returns it from its `CheckRedirect`). The package also initializes
 `DefaultTransport` (#102 probing). The proof needs `net` for its dialer, `sync` and `sync/atomic`
 for the transport, and `container/list` for the idle connection cache. The package fact keeps
-`ErrUseLastResponse` alone. Callers passing a non-nil round tripper never read `DefaultTransport`.
+`ErrUseLastResponse` alone. `strings` and `strconv` are `ParseHTTPVersion`'s (cmux's `HTTP1`, 2026-12-25). Callers passing a non-nil round tripper never read `DefaultTransport`.
 -/
 module
 
@@ -22,6 +22,8 @@ public import Perennial.Proof.context.Base
 public import Perennial.Proof.io.Base
 public import Proof.crypto.tls.PkgInit
 public import Proof.mime.multipart.PkgInit
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.strconv.Base
 
 @[expose] public section
 

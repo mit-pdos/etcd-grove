@@ -1166,7 +1166,7 @@ LFS_OS['finish'] = ['ipersist HStderr', 'ipersist HErrExist', 'ipersist HErrNotE
                     '· ipureintro', '  exact isPanic_intoVal _', 'is_pkg_init_finish']
 
 # (WAL leaf specs, 2026-11-13) the part's bufio, internal/filepathlite and path/filepath: their
-# translated `errors.New` variables; fact `True` (`PkgInit.lean`).
+# translated `errors.New` variables; fact `True` (`PkgInit.lean`), but bufio's: `ErrBufferFull`'s value (`bufioInit`).
 _BUFIO_ERRS = ['ErrInvalidUnreadByte', 'ErrInvalidUnreadRune', 'ErrBufferFull', 'ErrNegativeCount',
                'errNegativeRead', 'errNegativeWrite', 'ErrTooLong', 'ErrNegativeAdvance',
                'ErrAdvanceTooFar', 'ErrBadReadCount', 'ErrFinalToken']
@@ -1176,7 +1176,11 @@ SPECIAL['bufio'] = dict(
     # (#23, 2026-11-22: keyed `errorRune` until it was skipped, goose `[[skip]]`; it ran last)
     before={'$end': ['try wp_auto'] + [f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{i} ⟨#_, #E{i}⟩'
                      for i in range(len(_BUFIO_ERRS))]},
-    finish=['iframe Hown', 'is_pkg_init_finish'],
+    doc='''Its fact (`bufioInit`, `bufio/PkgInit.lean`): `ErrBufferFull` holds its `errors.New` error (`errorsNewVar`). Its
+initializer initializes its imports, allocates its variables and runs their translated initializers
+(`errors.New` calls).''',
+    finish=['ipersist HErrBufferFull', 'iframe Hown', 'is_pkg_init_finish',
+            'unfold bufioInit EtcdGrove.errorsNewVar', 'isplitr', '· ipureintro; exact isPanic_intoVal _', 'imodintro', 'iexists _', 'iframe HErrBufferFull', 'iexact E2'],
 )
 # (featuregate-3, 2026-11-23) `flag` (project etcd's, `Code/flag.toml`: featuregate imports it): its
 # translated `errors.New` variables and `Usage` (a function literal), then `init.0`, which reads
