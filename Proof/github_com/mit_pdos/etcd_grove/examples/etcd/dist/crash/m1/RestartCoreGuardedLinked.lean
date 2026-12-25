@@ -37,18 +37,17 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 open WalKeepR
 attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 
-/-- Supply the concrete callees of the guarded restart constructor.
-The caller still supplies the deployment, bootstrap and ticket evidence. -/
-theorem coreGuarded (L : GooseLocalGS etcdDistGF) :
+/-- `coreGuarded` with the error predicate `errNe`, for any initial cluster and token (`specRCoreGuardedErr`). -/
+theorem coreGuardedNe (L : GooseLocalGS etcdDistGF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    NewServer.specRCoreGuarded (GF := etcdDistGF) := by
+    NewServer.specRCoreGuardedErr errNe (GF := etcdDistGF) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  exact NewServer.wp_proofRCoreGuarded zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+  exact NewServer.wp_proofRCoreGuardedErr errNe zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String
     srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With
     membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout
-    EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_onH
+    EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds math.wp_Ceil lease.wp_NewLessorAt (authSrvTPAtHErr_errNe true srv_auth_tp_onH)
     srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds
@@ -81,6 +80,14 @@ theorem coreGuarded (L : GooseLocalGS etcdDistGF) :
     EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_RevokeDomain
     v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_CloseTag EtcdServer.wp_Compact wp_clusterRestLaw
     membership.RaftCluster.wp_MembersMem
+
+/-- Supply the concrete callees of the guarded restart constructor.
+The caller still supplies the deployment, bootstrap and ticket evidence. -/
+theorem coreGuarded (L : GooseLocalGS etcdDistGF) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    NewServer.specRCoreGuarded (GF := etcdDistGF) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact NewServer.specRCoreGuarded_of_err (coreGuardedNe L)
 
 end X04
 end member

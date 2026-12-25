@@ -30,11 +30,11 @@ theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e,
     (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ρo : ReqNames) (N : Nat) (dir : w64 → List GoString) (ps : List w64) (γw γd γf : GName)
-    (Hvs : γ.vs = ps) (Hvsb : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hvs : γ.vs = ps) (Hpss : ps.Pairwise (fun a b => uint.Z a < uint.Z b))
     (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps)
-    (Hid : id = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
+    (HidR : id ≠ W64 18446744073709551615 ∧ id ≠ W64 18446744073709551614)
     (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
     (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
@@ -58,7 +58,7 @@ theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e,
     let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.memberRestartFacts γ ρo id (au := au) (lm := lm) ∗ memberReceipt R (atCtx L) γw γd ⊢
-      bootContractRCQPreHErr Er K F cfg U γ id N dir ρo γ.boot.length
+      bootContractRCQPreHErr Er K F cfg γ id N dir ρo γ.boot.length
         (fun γA ρw => KSwalk R W (fun L => { (DM L) with Qd := QdAt ρw γA }) PrR Qo Qs Sd Hn
           cfg γ id L γw γd γf) := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -91,17 +91,17 @@ theorem restartWalk_adapterPreHErr (Ew : GoInterface → IProp GF) [hPE : ∀ e,
   iintro %ρ %γil %γs %Ir %hn
   obtain ⟨HrN, Hraft⟩ := hn
   imodintro
-  iintro %Φ ⟨HF, HP, Htok, Hlg, Hfg, Hoff, Hro, Ha, Htp, #HkvNew, HL, Hgate, HI⟩ HΦ
+  iintro %Φ ⟨HF, HP, Htok, Hlg, Hfg, Hoff, Ha, Htp, #HkvNew, HL, Hgate, HI⟩ HΦ
   icases HP with ⟨Hw, Hd, Hsd, Hm, #Hinv⟩
   ihave %hmt := kvInv_mt ⟨γ, [], W64 0⟩ ρ.rd.kv $$ HkvNew
   have hPinNew : RestartTmp.kvPin γ ρ.rd.kv := by
     obtain ⟨-, h2, h3, h4, -⟩ := HrN.2.1
     exact ⟨h2.symm.trans hPin.1, h3.symm.trans hPin.2.1, h4.symm.trans hPin.2.2.1, hmt⟩
   iapply wp_fupd
-  iapply (bootstrap.wp_proofRestartWalkPreHErr Ew Er R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id
-    QdAt hC hFinPr H hCU ρ N dir ps γw γd γf γil γs Ir Hraft hPinNew Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
-    Hdir Hcok Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL Hgate HI]
-  · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Hro Ha Htp HL Hgate HI Hinv HkvNew
+  iapply (bootstrap.wp_proofRestartWalkPreHErr Ew Er R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg γ id
+    QdAt hC hFinPr H hCU ρ N dir ps γw γd γf γil γs Ir Hraft hPinNew Hvs Hpss Hpsne Hpsnd Hps0 Hidps Hlog HidR
+    Hdir Hcok Hfnc Hns Hwd Hlen HdbOk Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Ha Htp HL Hgate HI]
+  · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Ha Htp HL Hgate HI Hinv HkvNew
   inext
   iintro %b %err ⟨Htok, Hres⟩
   icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %γA, %gBoot, %tag, %ρw, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, #Hseal, #Hseal0, Hboot, HpreCert, %hidx, Hwo, Hq, Hm⟩)
@@ -174,7 +174,19 @@ theorem restartWalk_adapterPreH [HasExt reflectExt] [inj : go.BasicIntoValInj]
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : MemStorReg GF := ⟨γ.reg⟩
   intro Hbnd hC hFinPr HdbOk QdAt H hCU
-  exact restartWalk_adapterPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W DM WOc CU CR cfg U γ id ρo N dir ps γw γd γf Hvs Hvsb Hps0 Hidps Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen HN PrR Qo Qs Sd Hn L hL F au lm
-    Hbnd hC.toErr hFinPr HdbOk QdAt H.toErr hCU
+  intro K
+  iintro ⟨#Hpkg, #Hrf, Hr⟩
+  ihave %Hnd : ⌜ps.Nodup⌝ $$ []
+  · iunfold etcdstart.memberRestartFacts at Hrf
+    icases Hrf with ⟨%Hρ, -, #Hsrl, -⟩
+    iunfold srvRaftLogInv at Hsrl
+    icases Hsrl with ⟨-, -, -, -, -, -, %hv⟩
+    rw [Hρ.1] at hv
+    ipureintro; rw [← Hvs]; exact hv.2.1
+  iapply bootContractRCQPreH_of_err
+  iapply (restartWalk_adapterPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W DM WOc CU CR cfg γ id ρo N dir ps γw γd γf Hvs
+    (by rw [Hvs.symm.trans Hvsb]; exact bootGo.ps_lt U _ (by rw [← Hvs.symm.trans Hvsb]; exact Hnd)) Hps0 Hidps (by rw [Hid]; exact HidOk) Hdir Hcok Hfnc Hns Hwd Hlen HN PrR Qo Qs Sd Hn L hL F au lm
+    Hbnd hC.toErr hFinPr HdbOk QdAt H.toErr hCU)
+  iframe Hpkg Hrf Hr
 end etcd_dist.Skel
 end Perennial.EtcdGrove
