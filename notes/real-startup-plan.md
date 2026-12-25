@@ -426,20 +426,21 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 |---|---|
 | `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen`, and `PeerSelfCert`'s body translated |
 | `Config.ClientSelfCert.law` | its body: drop `!Config.ClientSelfCert` from `Code/go_etcd_io/etcd/server/v3/embed.toml` |
-| `runtime.FDLimit.lawBound` | a bound in the trusted model `FDLimit.impl` (below) |
 | `Etcd.Close.lawEarly` | P5: `zap.Logger.Sync` and `verify.MustVerifyIfEnabled` translated |
 | `Etcd.servePeers.law` | P8 |
 | `Etcd.serveClients.law` | P9 to P11 |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
-| `version.GitSHA.law` | one more conjunct in the `version` package's initialization fact (`etc/gen-init.py`): proved in scratch, but it changes what 16 axioms mean, so it waits for a review |
 | `time.ParseDuration.spec` | Perennial has the name only |
 | `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
 | `StopNotify.law`, `RegisterInterruptHandler.law` | P14 |
 
-**`FDLimit`.** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with that capacity. The model lets the limit be any 64-bit
-number, so `runtime.FDLimit.lawBound` (a limit below 2^31) is **false of the present model**, and every theorem that takes it says nothing until the model is bounded. An axiom
-beside the model would be inconsistent. The proof needs only a limit below 2^32 + 150. On Linux the limit is at most 2147483584: `setrlimit` refuses a hard
-limit above `fs.nr_open` (`kernel/sys.c`, `do_prlimit`), whose greatest value is `INT_MAX` rounded down to a multiple of 64 (`fs/file.c`, `sysctl_nr_open_max`).
+**`FDLimit` (branch `p2-su-batch`, a proposal until approved).** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with
+that capacity. The proof needs a limit below 2^32 + 150. The trusted model of `FDLimit` now returns a limit below 2^31, so `runtime.FDLimit.lawBound` is proved. **The
+model has no run with a larger limit**, so a theorem about a program that calls `FDLimit` says nothing of one. That includes `etcd_robust`, `etcd_robust_nocrash` and
+`k8s_robust`: each member runs `monitorFileDescriptor`. On Linux the limit is at most 2147483584: `setrlimit` refuses a hard limit above `fs.nr_open` (`kernel/sys.c`,
+`do_prlimit`), whose greatest value is `INT_MAX` rounded down to a multiple of 64 (`fs/file.c`, `sysctl_nr_open_max`).
+
+**Also in that branch**: `GitSHA` is in the `version` package's fact, so `print` takes no law of it; and the configuration lines that P3, P5, P9 to P11 and P14 need.
 
 ## The member that `StartEtcd` starts (2026-12-25)
 

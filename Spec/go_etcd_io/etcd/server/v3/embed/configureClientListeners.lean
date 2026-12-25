@@ -31,11 +31,9 @@ abbrev embed.Config.ClientSelfCert.law : Prop :=
     (App (Val (p @!! go.GoType.PointerType Config.ty @!! go!"ClientSelfCert")) (Val #()))
   {{ RET #GoInterface.nil; p ↦ c }}
 
-/-- **`runtime.FDLimit()` returns a limit below `2 ^ 31`**, or an error. An open obligation, on the trusted model of `FDLimit`
-(`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`), which returns any `uint64`: a fact of the kernel, not of etcd's code. Linux never lets a process
-have a limit above the `fs.nr_open` of the moment it is set (`getrlimit(2)`, `EPERM`; `do_prlimit` in `kernel/sys.c`), whose own greatest value is
-`0x7fffffc0` (`sysctl_nr_open_max` in `fs/file.c`, Linux 7.0). The proof needs only `limit < 2 ^ 32 + 150` (`LimitListener.spec`).
-The model as it is refutes this law (its count is any `uint64`), so it is discharged by bounding the model's count, never by an axiom beside it. -/
+/-- **`runtime.FDLimit()` returns a limit below `2 ^ 31`**, or an error: a fact of the kernel, which the trusted model of `FDLimit` states
+(`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`, with the reason) and `runtime.FDLimit.lawBound_holds` (`etcdmain/StartEtcdLinked.lean`) reads off
+it. The proof needs only `limit < 2 ^ 32 + 150` (`LimitListener.spec`). -/
 abbrev runtime.FDLimit.lawBound : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.runtime }}
     (App (Val (@! go_etcd_io.etcd.pkg.v3.runtime.FDLimit)) (Val #()))
