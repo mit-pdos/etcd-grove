@@ -18,7 +18,7 @@ One entry per defect, newest first, in this format:
   program was written. Found by the review of `grpcCliPI_first`.
 - **Change.** `Fs.EnvIs P` in place of `Fs.EnvAll P`: the extension is registered at `fs_interp`, and `P`. `envIs_of` in place of
   `envAll_of` where the fact is made.
-- **Decision.** Proposed, not approved (#102): it changes the meaning of the eleven axioms (each claims less).
+- **Decision.** Approved by coordinator-E (#102, 8068917929): it changes the meaning of the eleven axioms (each claims less).
 
 ## 2026-12-24: `embed.NewConfig` gives its discovery fields' ownership (`p2-su-args/2026-12-24`)
 
