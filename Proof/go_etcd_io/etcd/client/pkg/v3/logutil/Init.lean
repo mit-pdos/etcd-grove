@@ -4,8 +4,9 @@ Package initialization of `go_etcd_io.etcd.client.pkg.v3.logutil`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports (zap, zapcore, time), allocates its
-variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
+Its fact (`logutilInit`, `logutil/PkgInit.lean`; real start-up, 2026-12-24, `True` until then):
+`DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. Its initializer
+initializes its imports (zap, zapcore, time, fmt, slices), allocates its variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
 was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
 `DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal
 whose level is `zap.NewAtomicLevelAt(ConvertToZapLevel(DefaultLogLevel))` (`Level.Set("info")`, which
@@ -14,7 +15,9 @@ called).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.PkgInit
+public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.slices.Link
 public import Perennial.Proof.time.Link
 public import Proof.go_uber_org.zap.Init
 public import Proof.go_uber_org.zap.zapcore.Init

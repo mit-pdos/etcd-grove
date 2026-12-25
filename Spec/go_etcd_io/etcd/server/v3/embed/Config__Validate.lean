@@ -3,6 +3,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.embed.LoggerMu
 public import Proof.go_etcd_io.etcd.server.v3.embed.Defs
 public import Spec.go_etcd_io.etcd.server.v3.embed.Config__setupLogging
 public import Spec.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__Enabled
@@ -36,6 +37,7 @@ abbrev embed.Config.Validate.spec (P : go_etcd_io.etcd.server.v3.embed.Config �
   (featuregate.gateValue K E go!"LeaseCheckpointPersist" = true →
     featuregate.gateValue K E go!"LeaseCheckpoint" = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗
       embed.varsInit ∗ featuregate.isGate g K E ∗ P c ∗ p ↦ c ∗
@@ -47,7 +49,7 @@ abbrev embed.Config.Validate.spec (P : go_etcd_io.etcd.server.v3.embed.Config �
       c.AdvertiseClientUrls' ↦*{dqu} ac }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"Validate")) (Val #()))
   {{ (c' : go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
-      ⌜embed.sameButLogging c c'⌝ ∗ p ↦ c' ∗ zapLoggerOk c'.logger' ∗
+      ⌜embed.sameButLogging c c'⌝ ∗ p ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗
       c.ListenPeerUrls' ↦*{dqu} lp ∗
       c.ListenClientUrls' ↦*{dqu} lc ∗
       c.ListenClientHttpUrls' ↦*{dqu} lh ∗

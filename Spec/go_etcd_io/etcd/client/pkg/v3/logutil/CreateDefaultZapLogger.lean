@@ -1,6 +1,6 @@
 /-
 `logutil.CreateDefaultZapLogger(level)` builds zap's logger that writes JSON to the standard error. Building it opens
-no file, so it does not fail. (Assumed by its callers' proofs until `zap.Config.Build` is verified.)
+no file, so it does not fail. Over `zap.Config.Build`'s weak model (`notes/known-limitations.md`): the logger writes nothing.
 Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module

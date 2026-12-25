@@ -67805,3 +67805,19 @@ The two production deployment statements are unchanged.
 - **Why**: etcd's own `main` builds a JSON logger at error level; `zapLoggerOk` describes `NewNop`'s logger only, and a predicate for a real one would reach every logging spec.
 - **Change**: none to existing specs. The model returns `NewNop`'s logger and no error; what it hides: `notes/known-limitations.md`.
 - **Decision**: approved by coordinator-E (#102 8046781140; the 26 rows, 8049346804), by zeldovich's ruling that weak models of printing and logging are tolerated.
+
+### 2026-12-24: the logger's mutex after `parse`
+
+- **Specs**: `embed.Config.setupLogging.spec`, `embed.Config.Validate.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/`),
+  `etcdmain.config.{validate,configFromCmdLine,parse}.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/`), and `parseArgs_of`.
+- **Defect**: each consumed `loggerMu`'s memory (in the client's `P`) and returned only the logger, so no caller could then call
+  `cfg.GetLogger()`, whose spec takes a reader slot of the mutex.
+- **Evidence**: `startEtcdOrProxyV2` (`server/etcdmain/etcd.go:50`) calls `cfg.ec.GetLogger()` right after `parse`, then in
+  `SetupGlobalLoggers`, for `identifyDataDirOrDie` and in the deferred `Sync`; `StartEtcd` copies the configuration, sharing the mutex,
+  and `embed`'s goroutines call `e.GetLogger()`.
+- **Change**: `embed.ownLoggerMu c'.loggerMu'` added to the five posts (`Proof/go_etcd_io/etcd/server/v3/embed/LoggerMu.lean`): a reader
+  slot of a mutex that guards nothing (nothing writes `logger` after `setupLogging`), and the right to make, once, a thread pool of the
+  other slots, whose thread bound only its maker gives. Nothing removed from a post, no premise added. `GetLogger.spec` is unchanged:
+  a slot and a fraction of the configuration is what one call needs, concurrent or not.
+  `Proof/go_etcd_io/etcd/server/v3/etcdmain/ParseGetLoggerLinked.lean` proves `parse` followed by `GetLogger`, and `GetLogger` from the pool.
+- **Decision**: made; untrusted specs, no axiom changes.

@@ -28,16 +28,25 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- See the file header. `P` is what `setupLogging` needs of the configuration (`embed.Config.Validate.spec`). -/
-theorem parseArgs_of (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF)
-    (wp_parse : etcdmain.config.parse.spec (GF := GF) (hG := hG) P)
+/-- `Args(c)`'s logging is what `setupLogging`'s proof covers: `NewConfig`'s defaults, at level `error`. -/
+theorem embedCfg_defaultLogging (c : server.Config) (ps : List server.Peer) (r : embed.ParsedRefs) :
+    (r.logOutputs ↦* [go!"default"] ∗ r.loggerMu ↦ (zeroValDef : _root_.Perennial.sync.RWMutex) : IProp GF) ⊢
+      embed.defaultLogging (embedCfg c ps r) := by
+  unfold embed.defaultLogging
+  iintro ⟨Hout, Hmu⟩
+  isplitr
+  · ipureintro
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  rw [show (embedCfg c ps r).LogOutputs' = r.logOutputs from rfl, show (embedCfg c ps r).loggerMu' = r.loggerMu from rfl]
+  iframe Hout Hmu
+
+/-- See the file header. `wp_parse` is `etcdmain.config.parse.wp_linked`'s conclusion. -/
+theorem parseArgs_of (wp_parse : etcdmain.config.parse.spec (GF := GF) (hG := hG) embed.defaultLogging)
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
     (c : server.Config) (ps : List server.Peer) (hc : cfgArgsOk c)
     (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r0 : embed.CfgRefs) (lvl : GoString) (arguments : GoSlice)
     (hver : Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERSION" = [])
-    (henv : ∀ n ∈ etcdmain.mainNames, Fs.fsEnv (L := hG.goose_localGS) (flags.envName go!"ETCD" n) = [])
-    (hP : ∀ r : embed.ParsedRefs, etcdmain.keepsRefs r0 r → (r.logOutputs ↦* [go!"default"] ∗
-      r.loggerMu ↦ (zeroValDef : _root_.Perennial.sync.RWMutex) : IProp GF) ⊢ P (embedCfg c ps r)) :
+    (henv : ∀ n ∈ etcdmain.mainNames, Fs.fsEnv (L := hG.goose_localGS) (flags.envName go!"ETCD" n) = []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.flag ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
@@ -49,14 +58,14 @@ theorem parseArgs_of (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Confi
       (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"parse")) (Val #arguments))
     {{ (r : embed.ParsedRefs) (c' : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
         ⌜etcdmain.keepsRefs r0 r ∧ embed.sameButLogging (embedCfg c ps r) c'⌝ ∗
-        (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗
+        (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗
         etcdmain.ownParsed r (argVals c) ∗
         featuregate.isGate r0.gate serverGateKnown (featuregate.setGates serverGateKnown ∅ (argGates c)) ∗
         (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗
           ⌜∀ n, m !! n = if n ∈ (mainArgs c ps).map (·.name) then some true else none⌝) ∗
         embed.ownRaftTimeouts }} := by
   have h := wp_parse p f l m r0 lvl arguments (mainArgs c ps) (mainArgs_ok ps hc) (mainArgs_stateOk ps hc r0 lvl) hver
-    (fun n hn _ => henv n hn) (fun r hk => by rw [parsedCfg_mainArgs c ps r0 lvl r hk]; exact hP r hk)
+    (fun n hn _ => henv n hn) (fun r hk => by rw [parsedCfg_mainArgs c ps r0 lvl r hk]; exact embedCfg_defaultLogging c ps r)
   obtain ⟨hv, -, hg⟩ := applyArgs_mainArgs c ps r0 lvl
   iintro %Φ Hpre HΦ
   iapply h $$ Hpre

@@ -55,6 +55,8 @@ public import Proof.runtime.InitInv
 public import Proof.path.PkgInit
 -- (pinEb, 2026-12-16) `client/v3`'s `withVersion` reads `version.APIVersion`: its package is a dependency
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit
+-- (real start-up, 2026-12-24) `logutil`'s package fact, `True` here until then
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.PkgInit
 
 @[expose] public section
 
@@ -2030,11 +2032,7 @@ instance clientv3_resolver_get_is_pkg_init_wf_inst :
 -- `etcdserver/BaseApply.lean` (stage R8b), now that `clientv3` imports it. (`crypto/tls`'s:
 -- `Proof/crypto/tls/PkgInit.lean`, L1, 2026-11-24.)
 -- (grpc-insecure's instance: above, before grpc's, which imports it since grpc-model)
-instance logutil_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil :=
-  define_is_pkg_init iprop(True)
-instance logutil_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil :=
-  build_get_is_pkg_init_wf
+-- (logutil's instance: `Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean`, real start-up, 2026-12-24)
 
 
 
