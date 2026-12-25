@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/types"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -122,5 +123,140 @@ func TestCut(t *testing.T) {
 	set, f, cut := []string{toy + ".Set"}, []string{toy + ".S.F"}, []string{toy + ".cutHere"}
 	if run(pkgs, nil, r, r, false, "", nil, set, f, cut) != 0 || run(pkgs, nil, r, r, false, "", nil, set, f) != 1 {
 		t.Error("cut")
+	}
+}
+
+// Bad functions reach a function that mentions a variable of table, whose initializers do not count; OK functions do not.
+func TestVarsOf(t *testing.T) {
+	toy := td + "toyvars"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n, of := 0, []string{toy + "/table"}
+	for _, f := range append(pkgs[0].Types.Scope().Names(), "init") {
+		bad := strings.HasPrefix(f, "Bad")
+		if !bad && !strings.HasPrefix(f, "OK") && f != "init" {
+			continue
+		}
+		n++
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, nil, of); (got == 1) != bad || got > 1 {
+			t.Error(f, got)
+		}
+		if got := run(pkgs, nil, nil, []string{toy + "." + f}, false, "", nil, nil, nil, nil, of); (got == 0) != bad {
+			t.Error("control", f, got)
+		}
+	}
+	if n != 11 {
+		t.Error("functions", n)
+	}
+	if run(pkgs, nil, []string{toy + ".BadCut"}, nil, false, "", nil, nil, nil, []string{toy + ".cutHere"}, of) != 0 {
+		t.Error("cut")
+	}
+	if run(pkgs, nil, []string{toy + ".OKCall"}, nil, false, "", nil, nil, nil, nil, []string{toy}) != 2 {
+		t.Error("a package without variables must be an error")
+	}
+}
+
+// -whole: Bad functions reach a function that mentions a variable of table, OKNew functions do not; without -whole both are reported.
+func TestWhole(t *testing.T) {
+	toy := td + "toywhole"
+	assumed = []string{toy + ".C.Scheme!=https", toy + ".OKNewAssume>" + toy + ".isOK==true"}
+	checked = []string{toy + ".C.Nil==", toy + ".C.Name==", toy + ".C.On==", toy + ".C.Set==", toy + ".C.Addr==", toy + ".P.Name=="}
+	defer func() { assumed, checked = nil, nil }()
+	checkWhole(t, toy, 44, toy+".cutHere>"+toy+".dirty")
+}
+
+func TestOnce(t *testing.T) { checkWhole(t, td+"toyonce", 4) }
+
+func TestHanded(t *testing.T) { checkWhole(t, td+"toyhanded", 6) }
+
+func checkWhole(t *testing.T, toy string, want int, cut ...string) {
+	defer func() { wholeProgram = false }()
+	of := []string{td + "toywhole/table"}
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		bad, isNew := strings.HasPrefix(f, "Bad"), strings.HasPrefix(f, "OKNew")
+		if !bad && !isNew {
+			continue
+		}
+		n++
+		wholeProgram = true
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, cut, of); (got == 1) != bad || got > 1 {
+			t.Error(f, got)
+		}
+		wholeProgram = false
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, nil, of); got != 1 {
+			t.Error("without -whole", f, got)
+		}
+	}
+	if n != want {
+		t.Error("functions", n)
+	}
+}
+
+func TestLeft(t *testing.T) {
+	defer func() { wholeProgram = false }()
+	wholeProgram = true
+	toy := td + "toyleft"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	for f, want := range map[string]int{"BadSend": 1, "BadNothing": 1, "NotEntry": 2} {
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, nil, []string{td + "toywhole/table"}); got != want {
+			t.Error(f, got)
+		}
+	}
+}
+
+// -bodies: whether a function with a translated body reads; -options, -callers: whether each made value has the option.
+func TestBodies(t *testing.T) {
+	toy := td + "toybodies"
+	bodiesFile = t.TempDir() + "/bodies"
+	list := ""
+	for _, f := range []string{"BodyReads", "T.BodyMethod", "BodyClosure", "BodyCalls", "BodyWrapped"} {
+		list += toy + "\t" + f + "\tbody\n"
+	}
+	if err := os.WriteFile(bodiesFile, []byte(list+toy+"\ttrusted\ttrusted\n"+toy+"\tnamed\tnames\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { bodiesFile = "" }()
+	badAndOK(t, toy, 6, []string{td + "toywhole/table"}, nil)
+}
+
+func TestOptions(t *testing.T) {
+	toy := td + "toyoptions"
+	optionList, callerList = []string{toy + ".C.Opts=" + toy + ".With"}, []string{toy + ".dial=" + toy + ".New"}
+	defer func() { optionList, callerList = nil, nil }()
+	badAndOK(t, toy, 13, nil, []string{toy + ".Never"})
+}
+
+func badAndOK(t *testing.T, toy string, want int, of, calls []string) {
+	wholeProgram = true
+	defer func() { wholeProgram = false }()
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		bad := strings.HasPrefix(f, "Bad")
+		if !bad && !strings.HasPrefix(f, "OK") {
+			continue
+		}
+		n++
+		options, callers = nil, nil
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, calls, nil, nil, of); (got == 1) != bad || got > 1 {
+			t.Error(f, got)
+		}
+	}
+	options, callers = nil, nil
+	if n != want {
+		t.Error("functions", n)
 	}
 }

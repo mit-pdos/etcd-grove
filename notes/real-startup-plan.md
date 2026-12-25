@@ -403,6 +403,53 @@ A trusted change that enters the closure of `etcd_robust`, `etcd_robust_nocrash`
 the statements reach zap's class, which holds its body, and so do 20, 20 and 21 of their axioms. The one call in their programs' code is `clientv3.New`'s, made only when `Logger` is nil and
 `LogConfig` is set; `newClient.spec` requires a `Logger` that is not nil (`clientCfgOk`), so the proofs never use the model.
 
+## 17. Before a top-level theorem runs etcd's main
+
+Everything that was accepted, or left open, only because no top-level theorem runs `etcdmain.Main` today. None of the theorems may run it before every entry is settled; the packet that makes one do so goes through
+this list. An entry goes when it is settled, and only then. (`etc/omitted-inits.py --check` wants an entry for each `before-main` line of `etc/omitted-inits.txt`.)
+
+Set by a reviewer:
+
+- **B1**, rafthttp's timeouts (coordinator-E, #102 8041764471; section 14): settle mechanically the load (`durationValue.String` through `fmt`) and the store (`durationValue.Set` through `flag.Value`) of
+  `ConnReadTimeout` and `ConnWriteTimeout`, under the ten axioms that receive their cells.
+- **B2**, `expvar`'s initializer (coordinator-E, #102 8054344586): it publishes `cmdline` and `memstats` and registers `/debug/vars` on `http.DefaultServeMux`; the model does neither. Today nothing shows it. etcd's main
+  serves its own `/debug/vars` on the client port (`embed/etcd.go:770`), which lists every published name, so the model's answer would lack two. Translate the initializer (689 lines of net/http with bodies and a
+  specification of the mux), or show that no specification or client says anything of that answer.
+- **B3**, `golang.org/x/net/trace`'s initializer (the same comment): it registers two handlers on `http.DefaultServeMux`. etcd's main serves its pages only at log level debug (`embed/etcd.go:741`): show that the level of `Args`
+  excludes it, or translate it (1,219 lines).
+- **B4**, the other lines of `etc/omitted-inits.txt` with class `OTHER` and `old` (Frans, #102 8047631011): each translated, or given a reason of an accepted class that was checked.
+
+Waiting for a person's decision:
+
+- **B5**, signals: may one arrive (then all of `Etcd.Close` is to be proved), or is none delivered (then the statement says so)? Section 3.
+- **B6**, `NOTIFY_SOCKET`: a trusted model of the send, or `EtcdMain` returns when it is set. Section 4, T5; section 7.
+- **B7**, the metrics listener: with it, a failure to open it runs all of `Etcd.Close` on a running member. Sections 1 and 7.
+- **B8**, the peer port: `embed` serves it through `timeoutConn` with a read timeout, which does not meet the contract of the `Serve` axiom until the fork changes it
+  (`issues/etcd-peer-read-timeout-truncated-header.md`, on the branch of the `Serve` repair).
+
+Missing from the model or the proof:
+
+- **B9**, HTTP/1 clients of the client port: `cmux.HTTP1`'s spec has no proof and covers clients that send the HTTP/2 preface only, and an address has one protocol. A theorem about etcd's main must say that its client
+  addresses serve gRPC clients only, or the protocol must cover both.
+- **B10**, `grpc.EnableTracing`'s store: section 9.
+- **B11**, `transport.NewTimeoutTransport`'s error must be readable: section 8.
+- **B12**, trusted changes not asked for yet: the client's HTTP/2 preface (section 4, T2c), `GOMAXPROCS` and `NumCPU` (T8), and a bound on `runtime.FDLimit`'s result, which `configureClientListeners` subtracts from and
+  converts to `int`.
+- **B13**, the temporary omissions of section 12.
+- **B14**, the coming fields of the deployment, quota and `StopAfter`: section 13.
+- **B15**, the five packages with very large tables (`notes/axiom-review/omitted-tables/README.md`): that etcd's main reaches none of their readers rests on conditions 7-10 there, read in the source and in
+  `Args`, not checked: no certificate, auto-TLS, discovery, config-file or tracing flag, `http://` client URLs, no subcommand. A change of `Args` must be checked against them. `NO_PROXY` is settled for the etcd and k8s deployments
+  and for etcd's main by coordinator-E's answer (#102 8061829508): only trusted functions read the two tables (`etc/global-readers/run-table-readers.sh`); that run too rests on `Args`' flags.
+- **B16**, four generated instances proved by `sorry`, which `embed`'s initializer (so `etcdmain`'s) reached: `Int64Counter_typed_pointsto` and `Int64Counter_into_val_typed`, and the same two of
+  `Int64UpDownCounter`, of `go.opentelemetry.io/otel/metric`. They say how a value of the type is laid out in memory. The paths: `sdk/trace`'s initializer runs `var _ trace.Tracer = &tracer{}` (`tracer.go:25`), and a `tracer`
+  holds an `observ.Tracer`, which has a field of type `Int64UpDownCounter`; `sdk/trace/internal/observ`'s runs `ErrQueueFull = otelconv.SDKProcessorSpanProcessed{}.AttrErrorType(...)`
+  (`batch_span_processor.go:29`), and that struct holds an `Int64Counter`. Both types are interfaces with the methods
+  `Add(context.Context, int64, ...AddOption)` and `Enabled(context.Context) bool`, and `Code/go_opentelemetry_io/otel/metric.toml` did not import `context`, so goose left them without a definition (an opaque type
+  and `sorry -- axiomatized type`). Removal: add `"context"` to that file's `imports`. All eight synchronous instruments and the three callback types get their definitions; five types of the package stay opaque
+  (`MeterConfig`, `AddConfig`, `RecordConfig`, `ObserveConfig`, `attrOpt`: a field of `attribute`'s type), and no initializer allocates one. It adds no axiom, model or omission, and needs no change to goose or to a proof written by
+  hand. **Done on `p2-su-maininit` as a configuration change that waits for approval** (`/shared/tmp/ps2/p2-su-maininit/request.md`, item 2). The entry goes when that commit lands and
+  `#print axioms etcdmain.wp_initialize'` shows no `sorryAx`.
+
 ## The client port (tried in Lean, 2026-12-24)
 
 `StartEtcd` serves gRPC and HTTP on one client address, split by cmux. Tried in scratch with the statements of cmux's `Match`, `Serve` and `HTTP2`,
