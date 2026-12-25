@@ -65,7 +65,8 @@ Connection:
   with a `nil` error, and `textproto` drops the errors of its `Peek`s and of `skipSpace` (`net/textproto/reader.go`). If the next
   `Read` succeeded, the rest of the cut line would be the next line (`\r\n`, the end of the header), and the handler would get a request
   nobody sent. As it fails, the parser returns the error: it cannot end a header without reading a `\n`.
-  A type that sets a new read deadline of its own before each `Read` does not meet this: etcd's `timeoutConn` with a read timeout.
+  A type that sets a new read deadline of its own before each `Read` does not meet this unless it keeps the error of a failed `Read`, as
+  etcd's `timeoutConn` does since the fork's 886590a69.
   http calls the two methods between requests; before it reads a request's header and body; and inside a request, in
   `startBackgroundRead` (`server.go:741`, on the goroutine that read the body to its end, or before the handler if there is no body).
   After an error it calls them only in `abortPendingRead` (the background read's one byte is kept) and before it reads the next

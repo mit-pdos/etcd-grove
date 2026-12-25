@@ -23,8 +23,9 @@ One entry per defect, newest first, in this format:
 - **The timeout dialer** (`timeout_dialer.go`, the wrapper's other builder) has no spec. The trusted one it could affect,
   `transport.NewTimeoutTransport.implOk`, holds as before: `NewTransport` always sets the transport's `DialContext`, and net/http's
   `Transport.dial` calls `Dial` only when `DialContext` is nil (go1.27.3), so the dialer never runs. To check again if etcd's
-  `NewTimeoutTransport` changes which of the two it sets.
-- **Decision.** Asked for by the start-up proof's lead. No axiom, no contract of `Proof/net/ListenerOk.lean` and nothing of the net extension changes.
+  `NewTimeoutTransport` changes which of the two it sets, so when the etcd pin passes etcd-io/etcd#22639.
+- **Decision.** Approved by coordinator-E (#102 8071466108): 12 rows' fingerprints, which move through the translated `transport`, the `import all` of
+  `Proof.net.ListenerOk` by `newListener`'s proof, and the comments corrected. No axiom's text, no contract of `Proof/net/ListenerOk.lean` and nothing of the net extension changes.
   `SpecPlan/` is not touched.
 
 ## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
