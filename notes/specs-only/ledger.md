@@ -67810,3 +67810,18 @@ The two production deployment statements are unchanged.
 - **Change**: a get is exact and linearizable (`OpFull.getServed`, a new premise on leasing's gets) and its server answer is
   `kvGetAnswer`; `NewSession` and leasing ask `sessionStartClient` and `sessionRevokeReady`.
 - **Decision**: made; untrusted specs, no axiom changes. `notes/decisions.md`, "Leasing: a deployed client".
+
+### 2026-12-25: `rafthttp`'s two timeouts are not owned by etcd's main
+
+- **Specs**: `embed.Config.AddFlags.spec`, `etcdmain.newConfig.spec`, `config.configFromCmdLine.spec`, `config.parse.spec`; on the branch of the real `main` also
+  `startEtcdOrProxyV2.spec`, `Main.spec`, `memberStart.law` and what `startEtcd` holds.
+- **Defect**: they took `embed.ownRaftTimeouts`, the full ownership of `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`. `rafthttp`'s package fact has given these
+  variables away since 2026-12-24: each is a `startCell`, which lends the variable to the holder of the package state. So nothing gives the ownership once `rafthttp` is
+  initialized, and the preconditions of `startEtcdOrProxyV2` and `Main`, which also have the package state (`ownInitLb`) and `isPkgInit etcdmain`, were contradictory:
+  a proof of them said nothing.
+- **Evidence**: a Lean proof of `isPkgInit etcdmain ∗ ownInitLb g σ0 ∗ ownRaftTimeouts ⊢ |={⊤}=> False` (found by the work on `servePeers`).
+- **Change**: `embed.raftTimeouts`, the two `startCell`s (persistent, from `rafthttp`'s package fact), and the package state, given back. `AddFlags` stores each
+  default and `configFromCmdLine` reads each variable, one at a time, so one holder is enough. `ownRaftTimeouts` is deleted.
+- **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
+  their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
+- **Decision**: made; no axiom.
