@@ -7,7 +7,7 @@ what the listeners, the serving contexts and the new `Etcd` are between the piec
 * `ownServeCtx`: a serving context, not served yet (`configureClientListeners`'s, for `serveClients`); `isClosedCtx`: one that is never to be served,
   after `sctx.close()`.
 * `ownEtcdEarly`: the new `Etcd` at a failure before its server runs: what its `Close` needs.
-* The rules `….law`: `configurePeerListeners`, the early `Close`, `servePeers`, `serveClients`. The predicates that two of them share are parameters:
+* The rules `….law`: `configurePeerListeners`, `servePeers`, `serveClients`. The predicates that two of them share are parameters:
   `Lp` what a peer listener gives, `Lc` a client listener, `U`, `V`, `W` what is had of the started server before, between and after the two.
 -/
 module
@@ -224,14 +224,6 @@ abbrev embed.configureClientListeners.law (Ac : _root_.Perennial.net.url.URL →
   {{ (sctxs : Loc) (err : GoInterface), RET (PairV #sctxs #err); p ↦ embed.clientVersions c vn vx ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ sc : Loc, sctxs ↦$ ({[u.Host' := sc]} : GMap GoString Loc) ∗ embed.ownServeCtx Lc c.logger' u sc) ∨
         (⌜sctxs = map.nil⌝ ∗ netErrOk err)) }}
-
-/-- **The early `e.Close()`** (P5): it closes the listeners and returns. An open obligation: `zap.Logger.Sync` and `verify.MustVerifyIfEnabled`, which
-its deferred function calls, are translated by name only. -/
-abbrev embed.Etcd.Close.lawEarly (Lp : GoInterface → IProp GF) : Prop :=
-  ∀ (e : Loc) (c : Config) (us : embed.CfgURLs) (u : _root_.Perennial.net.url.URL),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ embed.ownEtcdEarly Lp embed.isClosedCtx e c us u }}
-    (App (Val (e @!! go.GoType.PointerType Etcd.ty @!! go!"Close")) (Val #()))
-  {{ RET #(); True }}
 
 /-- **What `servePeers` and `serveClients` read of the running `Etcd` at `e`** (persistent): `etcdShared`, its configuration's lists and its server. -/
 def embed.etcdRunning (e : Loc) (c : Config) (us : embed.CfgURLs) (γ : embed.EtcdNames) (srv : Loc) : IProp GF :=

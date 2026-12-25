@@ -46,6 +46,18 @@ theorem embed.Etcd.GetLogger.wp_proof :
   iapply HΦ
   iframe
 
+theorem embed.Etcd.GetLogger.wp_proofSlot :
+    embed.Etcd.GetLogger.specSlot (GF := GF) (hG := hG) := by
+  intro e dq c
+  wp_start as ⟨Hc, Hmu⟩
+  wp_auto
+  iunfold embed.loggerSlot at Hmu
+  wp_apply _root_.Perennial.sync.RWMutex.wp_RLock c.loggerMu' _ $$ [$Hpkg $Hmu] as ⟨Hmu, HP⟩
+  wp_apply _root_.Perennial.sync.RWMutex.wp_RUnlock c.loggerMu' _ $$ [$Hpkg $Hmu $HP] as Hmu
+  iapply HΦ
+  unfold embed.loggerSlot
+  iframe
+
 end proof
 
 end EtcdGrove

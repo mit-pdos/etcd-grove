@@ -4,6 +4,8 @@ the storage_wal option open, so use the process's actual environment. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.verify.Base
+public import Spec.go_etcd_io.etcd.server.v3.verify.VerifyIfEnabled
+public import Proof.go_etcd_io.etcd.server.v3.verify.MustVerifyIfEnabled
 public import Proof.os.GetenvLinked
 public import Proof.os.PkgInit
 public import Proof.strings.ToLower
@@ -63,3 +65,23 @@ theorem VerifyIfEnabled.wp_proof (cfg : Config)
   ipureintro; trivial
 
 end Perennial.EtcdGrove.restore
+
+namespace Perennial.EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [go.Semantics]
+variable [go_etcd_io.etcd.server.v3.verify.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+
+theorem srvverify.VerifyIfEnabled.wp_linkedUnset : srvverify.VerifyIfEnabled.specUnset (GF := GF) (hG := hG) := by
+  intro cfg
+  iintro %Φ ⟨#Hpkg, %Hoff⟩ HΦ
+  unfold etcdVerifyUnset at Hoff
+  iapply restore.VerifyIfEnabled.wp_proof cfg Hoff.get $$ Hpkg HΦ
+
+theorem srvverify.MustVerifyIfEnabled.wp_linkedUnset : srvverify.MustVerifyIfEnabled.specUnset (GF := GF) (hG := hG) :=
+  srvverify.MustVerifyIfEnabled.wp_proofUnset srvverify.VerifyIfEnabled.wp_linkedUnset
+
+end Perennial.EtcdGrove
