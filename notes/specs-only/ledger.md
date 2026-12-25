@@ -68139,3 +68139,16 @@ The two production deployment statements are unchanged.
 - **What it takes** (`MainLaws.{handleInterrupts,notifySystemd,urlsString}` in place of `afterStart`): `osutil.HandleInterrupts(lg)` returns; `notifySystemd(lg)` returns;
   `types.URLs.String()` of at most one URL returns. The first two wait for a decision about signals and `NOTIFY_SOCKET`; the third is translated by name only.
 - **Decision**: made; no axiom.
+
+### 2026-12-25: a gRPC server with `grpc.KeepaliveParams` has no spec (open)
+
+- **Specs**: `grpc.NewServer.spec` and what `grpc.Server.Serve.wp_proof` (an axiom) says of the server (`srvOptsIs`, `srvConnOptsAs`).
+- **Defect**: too narrow. They require the default keepalive parameters. etcd's `Etcd.serveClients` passes `grpc.KeepaliveParams({Time: 2h, Timeout: 20s})` unless
+  `--grpc-keepalive-interval` or `--grpc-keepalive-timeout` is 0, so the server of the real `main` is not covered. The programs over `etcdstart.Serve` do not pass the option.
+- **Evidence**: `server/embed/etcd.go:782-788`. The option is not `.neutral`: `srvOptsSameBut` fixes the field, because a `MaxConnectionAge` that is negative or 1 to 9 ns panics on a
+  connection's goroutine. etcd leaves `MaxConnectionAge` zero, which the transport replaces by no maximum. `grpc.KeepaliveParams.spec` proves what the option does (`grpc.keepaliveOpt`).
+- **Proposed change**: a kind of `SrvOptKind` for the option, for parameters whose `MaxConnectionAge` is zero, and the same condition in `srvOptsIs` in place of the default. It changes the
+  meaning of two axioms: `grpc.Server.Serve.wp_proof` and `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`.
+- **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime`, a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). Keeping it in
+  `internalInit` changes the meaning of 30 axioms.
+- **Decision**: none yet; nothing trusted changed.
