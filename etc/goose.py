@@ -744,7 +744,10 @@ PROJECTS = [
         # Then (2026-12-24, #102 item 2, approved by zeldovich at 8023858674) 4fdcfabf5, branch
         # `codex1-restore-trailer/2026-12-24` (on 3a7049410). In etcdutl's `copyAndVerifyDB`,
         # `io.ReadFull` reads all 32 checksum bytes even when the first file read is short.
-        rev="4fdcfabf5d6ed92cdd49f5a96a8d52cfa1aea588",
+        # Then (2026-12-25, #102, the fix approved by zeldovich at 8068864787) 886590a69, branch
+        # `goose-lean-timeoutconn/2026-12-25` (one commit on 4fdcfabf5): `transport.timeoutConn` keeps a read's error
+        # until the read deadline is set again (issues/etcd-peer-read-timeout-truncated-header.md).
+        rev="886590a69970c873f994f7ccd02837cde3065e99",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
