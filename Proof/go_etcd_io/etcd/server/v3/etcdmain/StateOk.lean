@@ -20,6 +20,7 @@ structure etcdmain.stateOk [GooseExts] [GoGlobalContext] (r0 : embed.CfgRefs) (s
   noDNS : s.cfg.DNSCluster' = go!"" ∧ s.cfg.DNSClusterServiceName' = go!""
   advertised : go!"listen-client-urls" ∈ ws → go!"advertise-client-urls" ∈ ws
   gate : s.cfg.ServerFeatureGate' = fgOf r0.gate ∧ s.cfg.FlagsExplicitlySet' = r0.flagsSet ∧ s.cfg.loggerMu' = r0.loggerMu
+  discovery : s.cfg.DiscoveryCfg'.ConfigSpec'.Secure' = r0.secure ∧ s.cfg.DiscoveryCfg'.ConfigSpec'.Auth' = r0.auth
   registered : ∀ n ∈ ws, n ∈ etcdmain.mainNames
   bind : ∀ t ∈ [s.vals.listenPeer, s.vals.listenClient, s.vals.listenClientHttp, s.vals.listenMetrics], t ≠ [] →
     embed.bindURLOk (netutil.peerURLOf t)
