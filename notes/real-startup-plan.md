@@ -183,7 +183,7 @@ touch the most existing files. F as soon as d4's `Serve_implOk` change lands. G,
    zap returns from `Error` and `Errorf` before formatting, as with the no-op logger. The cost: the theorems then say nothing of a member
    that logs errors.
 
-## 8. Finding 5 sized: `NewServer`'s error (nothing changed; needs a ledger entry and a go-ahead)
+## 8. Finding 5 sized: `NewServer`'s error (landed 2026-12-24 as `errReadable`, but for the row on `NewTimeoutTransport`, still a hypothesis)
 
 **What main does with the error**: `errors.AsType[*DiscoveryError](err)`, `err.Error()`, and `zap.Error(err)` in `lg.Fatal`.
 
@@ -218,10 +218,9 @@ few error returns; `bootstrapBackend.lean` (4,108) and `bootstrapRestartBranch.l
 **To keep it small**: state the new posts as variants beside the old ones, the old ones following by dropping the fact, so that MainLogger's path
 does not change.
 
-## 9. Finding 7: ownership of the variables main writes. A prototype works
+## 9. Finding 7: ownership of the variables main writes (landed 2026-12-24 for rafthttp's two timeouts; `grpc.EnableTracing` open)
 
-Branch `p2-su-own/2026-12-24`, commit `c6421eabe02`, built on the VM. It has no axiom or `sorry` of its own. It is a prototype: the
-callers of the changed specs are not adapted, so the whole tree does not build there.
+The text up to "It covers only stores" describes the prototype; `Proof/runtime/StartCell.lean` is what landed.
 
 `Proof/runtime/StartCell.lean`: `startCell a v` (persistent) says that variable `a` holds `v`. The holder of the package state
 (`ownInitializing`), which main still has after its imports' initialization, may store `v` again or load it. `startOver` (persistent) says that
@@ -236,14 +235,16 @@ Checked on `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`:
 
 It covers only stores of the value the variable already has. That is what main does under `Args`.
 
-**Cost of landing it**: `startOver` becomes a premise of the readers' callers: `Transport.Start`, `startStreamWriter`, `startPeer`, `AddPeer`, `EtcdServer.adjustTicks`,
-`EtcdServer.start`/`Start` and every `NewServer` variant used. 142 files name a `NewServer` spec or proof; most only pass it on. Every program that calls `NewServer`
-ends its own start first, one step in its adequacy proof, where the package state is dropped today. `startOver` can sit inside
-the predicates `Transport.Start` and `NewServer` return, so that only those two take it as a premise. Best done together with section 8, which touches
-the same statements.
+**What carries `startOver`**: `netHttpOk` (persistent; `Transport.Start` and every `NewServer` variant already took it), so that `NewServer`'s specs
+kept their text. The adequacy proofs supply it, where they dropped the package state before, so no adequacy theorem gained a hypothesis.
 
-**`grpc.EnableTracing`**: no translated code reads it. The text of an axiom on grpc (`InvGrpc.lean:921`) relies on grpc's package fact that it is
-false. That fact would become a start cell, so the axioms it supports need rereading: a statement review for coordinator-E, not a new axiom.
+**`grpc.EnableTracing`, open.** `etcdmain` stores `false` (`etcdmain/etcd.go:44`), the value it has; `embed` stores `true` only at log level debug, which
+`Args` does not set. `grpcInit` says that the variable is read-only and false for good, so the store has no proof. Two rules do not do:
+- `startCell` alone lends the holder of the package state the whole variable: a program could store `true`, never end the start, and still call
+  `ClientConn.Invoke`, whose axiom holds only while the variable is `false`.
+- `startFlag` (only the value already there may be stored) was withdrawn: a goroutine already inside `Invoke`, `NewStream` or `Serve` may read the
+  variable during the store, a data race in Go, and those axioms asked only for `isPkgInit` (`notes/specs-only/ledger.md`).
+What is being prepared is `startCell` with `startOver` required to enter grpc: about 98 statements if each caller takes it as a premise; a cheaper carrier is being looked for.
 
 `grpclog`'s logger already has this form (`hookCell`), and `SetLoggerV2` is proved with it.
 
@@ -291,7 +292,7 @@ Recommendation: include `grpc/encoding/gzip`, leave out the other 53.
 header. etcd's server keeps the value in the request's metadata and never reads it (it reads it only in `SetSendCompressor` and
 `ClientSupportedCompressors`, which etcd does not call), so no answer differs. It is an omission of the present Kubernetes theorems, not of `etcdmain`'s start.
 
-## 11. Finding 8: the environment. The change proposed (not made)
+## 11. Finding 8: the environment (landed here 2026-12-24; Perennial's half is not proposed yet)
 
 **Problem.** `syscall.Environ` returns the package variable `envs`, set at initialization by `runtime_envs`, whose model returns arbitrary strings.
 `Getenv`'s model reads the machine's `OsState.env`. In Go both read the same list.
