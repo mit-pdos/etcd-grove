@@ -1572,6 +1572,24 @@ noncomputable def Logger.Fatal.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.zapcore.CheckedEntry.ty)))) (Pair (Var "ce") (Var "$r0")))))))))))
   (Val #())))))
 
+/-- Sync calls the underlying Core's Sync method, flushing any buffered log
+    entries. Applications should take care to call Sync before exiting.
+
+    go: logger.go:302:20 -/
+noncomputable def Logger.Sync.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "log"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "log" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "log"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.Core.ty go!"Sync"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Core.ty))) (App (Val (GoInstruction (StructFieldRef Logger.ty go!"core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "log"))))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- Core returns the Logger's underlying zapcore.Core.
 
     go: logger.go:307:20 -/
@@ -3116,6 +3134,7 @@ class Logger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Named_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Named" Logger.Named.impl
   ptr_Panic_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Panic" Logger.Panic.impl
   ptr_Sugar_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Sugar" Logger.Sugar.impl
+  ptr_Sync_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Sync" Logger.Sync.impl
   ptr_Warn_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"Warn" Logger.Warn.impl
   ptr_WithOptions_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"WithOptions" Logger.WithOptions.impl
   ptr_check_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"check" Logger.check.impl
@@ -3154,6 +3173,7 @@ attribute [instance] Logger.TypeAssumptions.type_repr
   Logger.TypeAssumptions.ptr_Named_unfold
   Logger.TypeAssumptions.ptr_Panic_unfold
   Logger.TypeAssumptions.ptr_Sugar_unfold
+  Logger.TypeAssumptions.ptr_Sync_unfold
   Logger.TypeAssumptions.ptr_Warn_unfold
   Logger.TypeAssumptions.ptr_WithOptions_unfold
   Logger.TypeAssumptions.ptr_check_unfold
