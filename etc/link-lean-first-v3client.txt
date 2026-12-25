@@ -1,0 +1,30 @@
+# The functions linked in `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3client/Link.lean` (all
+# Lean-first: no Rocq counterpart), read by `etc/gen-link.py --v3client`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
+# `v3client`. What `embed.serveCtx.serve` builds for the lock and election services (real start-up P9, P10,
+# 2026-12-25): the in-process client (`v3client.New`), grpcproxy's adapters it is made of, and the two
+# services' registrations. `@`: linked in the server's, the v3rpc's and the client's `Link.lean`.
+EtcdServer__Logger: @
+WithZapLogger: @
+NewCtxClient: @
+NewQuotaKVServer: @
+NewQuotaLeaseServer: @
+NewWatchServer: @
+NewMaintenanceServer: @
+NewClusterServer: @
+NewAuthServer: @
+NewKVFromKVClient: @
+NewLeaseFromLeaseClient: @
+NewWatchFromWatchClient: @
+NewMaintenanceFromMaintenanceClient: @
+NewClusterFromClusterClient: @
+NewAuthFromAuthClient: @
+adapter_KvServerToKvClient:
+adapter_LeaseServerToLeaseClient:
+adapter_WatchServerToWatchClient:
+adapter_MaintenanceServerToMaintenanceClient:
+adapter_ClusterServerToClusterClient:
+adapter_AuthServerToAuthClient:
+v3client_New: EtcdServer__Logger WithZapLogger NewCtxClient NewQuotaKVServer adapter_KvServerToKvClient NewKVFromKVClient NewQuotaLeaseServer adapter_LeaseServerToLeaseClient NewLeaseFromLeaseClient NewWatchServer adapter_WatchServerToWatchClient NewWatchFromWatchClient NewMaintenanceServer adapter_MaintenanceServerToMaintenanceClient NewMaintenanceFromMaintenanceClient NewClusterServer adapter_ClusterServerToClusterClient NewClusterFromClusterClient NewAuthServer adapter_AuthServerToAuthClient NewAuthFromAuthClient
+RegisterElectionServer: =EtcdGrove.v3rpc.grpc.Server.wp_RegisterService
+RegisterLockServer: =EtcdGrove.v3rpc.grpc.Server.wp_RegisterService

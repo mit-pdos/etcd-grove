@@ -57,6 +57,8 @@ importable Proof.google_golang_org.grpc.InvGrpcServer
 importable Proof.google_golang_org.grpc.InvGrpcCodec
 # the single-process start and `grpc.serve` (`grpcServerAt`)
 importable Proof.google_golang_org.grpc.InvGrpcRun
+# registering more services keeps the right to serve (`grpcServes_append`; real start-up P10, 2026-12-25)
+importable Proof.google_golang_org.grpc.RegisterMore
 importable Proof.google_golang_org.grpc.InvGrpcStats
 importable Proof.google_golang_org.grpc.InvGrpcHealth
 importable Proof.google_golang_org.grpc.InvGrpcProm

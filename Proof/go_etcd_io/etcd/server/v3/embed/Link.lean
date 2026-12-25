@@ -28,9 +28,11 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__errHandler
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__startHandler
 public import Proof.go_etcd_io.etcd.server.v3.embed.NewConfig
 public import Proof.go_etcd_io.etcd.server.v3.embed.checkHostURLs
+public import Proof.go_etcd_io.etcd.server.v3.embed.createAccessController
 public import Proof.go_etcd_io.etcd.server.v3.embed.isMemberInitialized
 public import Proof.go_etcd_io.etcd.server.v3.embed.parseBackendFreelistType
 public import Proof.go_etcd_io.etcd.server.v3.embed.resolveURL
+public import Proof.go_etcd_io.etcd.server.v3.embed.serveCtx__createMux
 public import Proof.go_etcd_io.etcd.server.v3.embed.serveCtx__startHandler
 public import Proof.go_etcd_io.etcd.server.v3.embed.updateCipherSuites
 public import Proof.go_etcd_io.etcd.server.v3.embed.updateMinMaxVersions
@@ -248,9 +250,17 @@ theorem embed.wp_NewConfig [HasExt reflectExt] :
     EtcdGrove.embed.NewConfig.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.NewConfig.wp_proof _root_.Perennial.net.url.Parse.wp features.wp_NewDefaultServerFeatureGate embed.Config.wp_InitialClusterFromName
 
+theorem embed.wp_createAccessController :
+    EtcdGrove.embed.createAccessController.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.createAccessController.wp_proof zap.wp_NewNop
+
 theorem embed.wp_isMemberInitialized :
     EtcdGrove.embed.isMemberInitialized.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.isMemberInitialized.wp_proof embed.Config.wp_GetLogger
+
+theorem embed.serveCtx.wp_createMux :
+    EtcdGrove.embed.serveCtx.createMux.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.serveCtx.createMux.wp_proof http.NewServeMux_ok http.Handle_ok
 
 theorem embed.serveCtx.wp_startHandler :
     EtcdGrove.embed.serveCtx.startHandler.spec (GF := GF) (hG := hG) :=

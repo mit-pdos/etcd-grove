@@ -2911,15 +2911,20 @@ trusted model does nothing (`TrustedCode/google_golang_org/grpc/health/grpc_heal
             # the slice literal's second element, at index `sint.nat 1`
             'all_goals (simp [sint.nat, BitVec.toInt])'])
 
-# grpcproxy initializes the lock and election service descriptors. Both packages have
-# trivial facts. Step the two slice literals just as in grpc_health_v1 before init.0.
+# (real start-up P10, 2026-12-25) their facts `lockDescs`, `electionDescs` (`v3lock/Base.lean`, `v3election/Base.lean`):
+# the descriptor's fields, its methods and streams exactly, as `grpc_health_v1`'s; `True` until then
 for _service in ('Lock', 'Election'):
     _api = 'v3' + _service.lower()
+    _h = SPECIAL['google_golang_org.grpc.health.grpc_health_v1']
+    _fact = f'go_etcd_io.etcd.server.v3.etcdserver.api.{_api}.{_api}pb.{_service.lower()}Descs'
     SPECIAL[f'go_etcd_io.etcd.server.v3.etcdserver.api.{_api}.{_api}pb'] = dict(
-        doc=f'''Its fact is `True`. Its initializer allocates and sets `{_service}_ServiceDesc` (a
-translated `grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.''',
+        doc=f'''Its fact (`{_service.lower()}Descs`, `{_api}/Base.lean`): its service descriptor `{_service}_ServiceDesc`,
+read-only, with its methods and streams exactly. Its initializer allocates and sets the descriptor (a translated
+`grpc.ServiceDesc` literal) and runs its existing file descriptor registration model.''',
         alloc_types={_service + '_ServiceDesc': 'google_golang_org.grpc.ServiceDesc'},
-        before=SPECIAL['google_golang_org.grpc.health.grpc_health_v1']['before'])
+        before=_h['before'],
+        finish=[t.replace('Health_ServiceDesc', _service + '_ServiceDesc')
+                 .replace('google_golang_org.grpc.health.grpc_health_v1.healthDescs', _fact) for t in _h['finish']])
 
 SPECIAL['go_etcd_io.etcd.api.v3.etcdserverpb'] = dict(
     doc='''Its fact is `True`. Its initializer allocates and sets the translated gRPC service

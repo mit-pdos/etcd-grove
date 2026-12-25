@@ -68025,3 +68025,27 @@ The two production deployment statements are unchanged.
   `isPkgInit logutil` mean (its initializer does prove it, with `lvl` = `info`).
 - **Not proved**: that `etcdmain`'s initializer gives this fact (`notes/real-startup-plan.md`, "`etcdmain`'s initializer").
 - **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-25: `NewLeaseFromLeaseClient` and `NewWatchFromWatchClient` over any stub
+
+- **Specs**: `NewLeaseFromLeaseClient.spec`, `NewWatchFromWatchClient.spec` (`Spec/go_etcd_io/etcd/client/v3/`).
+- **Defect**: they asked for the generated stub over a connection (`retryLeaseAt`, `watchStubAt`). The code only stores the stub, and `v3client.New` passes
+  grpcproxy's adapters, which have no connection.
+- **Change**: any stub. The post says what the constructor stores (`lessorOver`, `watcherOver`, `Proof/go_etcd_io/etcd/client/v3/InvCtxClient.lean`); the old posts follow from it
+  for the old stubs (`lessorAtS_of_over`, `isClientWatcherCore_of_over`).
+- **Decision**: made; the specs of the two callers, `NewLease` and `NewWatcher`, are unchanged and still prove.
+
+### 2026-12-25: `v3rpc.Server` names the services it registered
+
+- **Spec**: `v3rpc.Server.specCore` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean`).
+- **Defect**: the list of service names in the post was existential. `embed.serve` registers two more services on the result, and grpc stops the program if a name is
+  already registered, so the caller has to know the names. The registered methods do not give them: a service may have none.
+- **Change**: one conjunct at the end of the post, `svcs = v3rpc.serverSvcs` (seven names).
+- **Decision**: made; a stronger post, every user still proves.
+
+### 2026-12-25: `v3lockpb` and `v3electionpb` have facts
+
+- **Definition**: the package facts of `v3lockpb` and `v3electionpb` (`v3lock/Base.lean`, `v3election/Base.lean`; `etc/gen-init.py`).
+- **Defect**: `True`, so no proof could know what `RegisterLockServer` and `RegisterElectionServer` register.
+- **Change**: the service descriptor, as for `grpc_health_v1` (`lockDescs`, `electionDescs`). The initializers prove it.
+- **Decision**: made; no axiom.

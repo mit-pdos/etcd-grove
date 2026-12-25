@@ -27,6 +27,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --mirror > Proof/go_etcd_io/etcd/client/v3/mirror/Link.lean
        etc/gen-link.py --transport > Proof/go_etcd_io/etcd/client/pkg/v3/transport/Link.lean
        etc/gen-link.py --cmux > Proof/github_com/soheilhy/cmux/Link.lean
+       etc/gen-link.py --v3client > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3client/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -126,6 +127,9 @@ etc/link-lean-first-ordering.txt, as `--namespace`; its results are in the names
 `--transport` links the proofs of the listeners of `client/pkg/v3/transport` (keep-alive, limited,
 timeout, `NewListenerWithOpts`) over the net extension, from etc/link-lean-first-transport.txt; its
 results are in the namespace `transport`.
+`--v3client` links the proofs of etcd's in-process client (`api/v3client`), grpcproxy's adapters it is made
+of and the lock and election services' registrations, from etc/link-lean-first-v3client.txt; its results
+are in the namespace `v3client`.
 `--cmux` links the proofs of `github.com/soheilhy/cmux` (the port multiplexer of etcd's peer and client
 ports) over the net extension, from etc/link-lean-first-cmux.txt; its results are in the namespace
 `cmux_links`.
@@ -1157,6 +1161,16 @@ LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosy
                            "github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Assumptions",
                            "The grpc gateway's pattern compiler's proofs (`runtime`)", [""])
 NAMESPACED["--gateway"] = "gatewayrt"
+# (real start-up P9, P10, 2026-12-25) the in-process client and the lock and election services' registrations
+LEAN_FIRST["--v3client"] = ("link-lean-first-v3client.txt",
+                            "go_etcd_io.etcd.server.v3.etcdserver.api go_etcd_io.etcd.server.v3.etcdserver.api.v3election "
+                            "go_etcd_io.etcd.server.v3.etcdserver.api.v3lock go_etcd_io.etcd.server.v3.etcdserver "
+                            "go_etcd_io.etcd.server.v3.proxy.grpcproxy",
+                            "go_etcd_io.etcd.server.v3.etcdserver.api.v3client.Assumptions",
+                            "The proofs of etcd's in-process client (`api/v3client`) and of the lock and election "
+                            "services' registrations", [""])
+NAMESPACED["--v3client"] = "v3client"
+EXTS["--v3client"] = EXTS["--v3rpc"]
 # (real start-up, 2026-12-24) what the initializer of protobuf's `reflect/protoregistry` calls
 LEAN_FIRST["--pberrors"] = ("link-lean-first-pberrors.txt", "google_golang_org.protobuf.internal.errors",
                             "google_golang_org.protobuf.internal.errors.Assumptions",

@@ -33,8 +33,8 @@ theorem NewLeaseFromLeaseClient.wp_proof
     (wp_WithRequireLeader : WithRequireLeader.spec (GF := GF) (hG := hG))
     (wp_GetLogger : Client.GetLogger.spec (GF := GF) (hG := hG)) :
     NewLeaseFromLeaseClient.spec (GF := GF) (hG := hG) := by
-  intro rlc conn c d
-  wp_start as ⟨#Hrlc, %Hcnn, #Hlgc, %sl, #Hco, #Hcopts⟩
+  intro remote0 c sl d
+  wp_start as ⟨%Hcnn, #Hlgc, #Hco⟩
   wp_auto
   wp_apply chan.wp_make1 (V := Unit) as %dc %γd ⟨#Hdcc, %_, Hdoc⟩
   imod alloc_broadcast_chan iprop(True) γd dc $$ Hdcc Hdoc with Hdpend
@@ -92,8 +92,8 @@ theorem NewLeaseFromLeaseClient.wp_proof
     isplitr
     · ipureintro; rfl
     isplitl
-    · unfold lessorAtS
-      iexists dc, γd, sctx, _, lg, _, γr, rlc, sl
+    · unfold lessorOver
+      iexists dc, γd, sctx, _, lg, _, γr
       iframe #
     unfold lessorCloseAt
     iexists dc, γd, scancel
@@ -147,8 +147,8 @@ theorem NewLeaseFromLeaseClient.wp_proof
     isplitr
     · ipureintro; rfl
     isplitl
-    · unfold lessorAtS
-      iexists dc, γd, sctx, _, lg, _, γr, rlc, sl
+    · unfold lessorOver
+      iexists dc, γd, sctx, _, lg, _, γr
       iframe #
     unfold lessorCloseAt
     iexists dc, γd, scancel
