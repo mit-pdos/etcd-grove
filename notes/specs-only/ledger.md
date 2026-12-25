@@ -67821,3 +67821,14 @@ The two production deployment statements are unchanged.
   a slot and a fraction of the configuration is what one call needs, concurrent or not.
   `Proof/go_etcd_io/etcd/server/v3/etcdmain/ParseGetLoggerLinked.lean` proves `parse` followed by `GetLogger`, and `GetLogger` from the pool.
 - **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: reading a directory that another holder also uses, with the error's number
+
+- **Specs**: `fileutil.ReadDir.specErrno` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDir.lean`), new; `os.OpenFile.wp_proofDirErrS`,
+  `os.Open.wp_proofDirErrS`, `os.File.Readdirnames.wp_proofDirS` (`Proof/os/`), whose error arm now also says `e ≠ ENOENT`.
+- **Defect**: `specRd` says only that the error is not `os.ErrNotExist` under `errors.Is`, and takes one claim on the names. `identifyDataDirOrDie` calls
+  `os.IsNotExist` on it, and at a restart the claim on `member` is the snapshot directory's, apart from the claim on the other names.
+- **Evidence**: `server/etcdmain/etcd.go:194`; the claims of `RestDBw` (`examples/etcd/dist/crash/m1/DataURestW.lean`).
+- **Change**: `specErrno` gives the error as `os.errnoPathErr err e`, over any resource that knows the names (`os.namesKnown`: one claim, or two). `specRd` keeps
+  its statement and is now derived from it.
+- **Decision**: made; untrusted specs, no axiom changes.
