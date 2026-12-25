@@ -385,10 +385,10 @@ theorem embed.configureClientListeners.wp_proof
   · exact absurd hbad hsn
   ihave Hc := Hback $$ Hso
   try wp_auto
-  icases Hl with (⟨%he, Hl⟩ | ⟨%hl, #He⟩)
+  icases Hl with (⟨%he, Hl⟩ | ⟨%hl, -, #He⟩)
   rotate_left
   · -- the listen fails
-    ihave %hne := netErrOk_ne_nil $$ He
+    ihave %hne := errReadable_ne _ $$ He
     cases err with
     | nil => exact absurd rfl hne
     | ok ei =>

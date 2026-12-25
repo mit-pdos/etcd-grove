@@ -154,7 +154,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
   icases Hpl with (⟨%hn, Hpl⟩ | ⟨%hn, #Hpe⟩)
   rotate_left
   · subst hn
-    ihave %hpn := netErrOk_ne_nil _ $$ Hpe
+    ihave %hpn := errReadable_ne _ $$ Hpe
     cases perr with
     | nil => exact absurd rfl hpn
     | ok ei => ?_
@@ -217,7 +217,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
   icases Hcl with (⟨%hn, Hcl⟩ | ⟨%hn, #Hce⟩)
   rotate_left
   · subst hn
-    ihave %hcn := netErrOk_ne_nil _ $$ Hce
+    ihave %hcn := errReadable_ne _ $$ Hce
     cases cerr with
     | nil => exact absurd rfl hcn
     | ok ei => ?_

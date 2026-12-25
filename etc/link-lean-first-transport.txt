@@ -36,7 +36,7 @@ ListenerOptions__IsSocketOpts:
 ListenerOptions__IsTLS: TLSInfo__Empty
 ListenerOptions__applyOpts:
 newListenOpts: ListenerOptions__applyOpts
-newKeepAliveListener: =_root_.Perennial.net.Listen.wp_proof =(_root_.Perennial.net.ListenConfig.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof) NewKeepAliveListener =_root_.Perennial.EtcdGrove.netListenerOpenOn_lisServeFinal =_root_.Perennial.EtcdGrove.resErr_netErrOrNil
+newKeepAliveListener: =_root_.Perennial.net.Listen.wp_proof =(_root_.Perennial.net.ListenConfig.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof) NewKeepAliveListener =_root_.Perennial.EtcdGrove.netListenerOpenOn_lisServeFinal =_root_.Perennial.EtcdGrove.resErr_netErrOrNil =_root_.Perennial.EtcdGrove.resErr_errReadable
 wrapTLS:
 newListener: newListenOpts newKeepAliveListener wrapTLS ListenerOptions__IsTimeout ListenerOptions__IsSocketOpts ListenerOptions__IsTLS rwTimeoutListener__Accept
 NewListenerWithOpts: newListener

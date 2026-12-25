@@ -1,7 +1,7 @@
 /-
 `transport.newListener(addr, scheme, opts...)` (`listener.go`), TLS off (the scheme neither `"https"`, `"unix"` nor
 `"unixs"`) and the socket options off: a listener at `addr`, whose protocols are set (`lisAddrProto`), its connections kept
-alive; or an error and no listener. With or without a timeout (`WithTimeout`, `embed`'s peer port): with one, it listens with
+alive; or an error that can be read (`errReadable`) and no listener. With or without a timeout (`WithTimeout`, `embed`'s peer port): with one, it listens with
 `(*net.ListenConfig).Listen`, of the options' `ListenConfig` (none of the package's options sets it, so its `Control` is `nil`), and the connections are `*timeoutConn`s.
 (With socket options `newListenConfig` sets a `Control` function, which the net model does not have.)
 -/
@@ -40,7 +40,7 @@ abbrev transport.newListener.spec : Prop :=
   {{ (l : GoInterface) (err : GoInterface), RET (PairV #l #err);
       sl ↦*{dq} fs ∗
       transport.soptsAt (transport.optsOf us).socketOpts' ds so ∗ transport.tlsAt (transport.optsOf us).tlsInfo' dt ti ∗
-      ((⌜err = interface.nil⌝ ∗ lisServe l (netAccepted la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err)) }}
+      ((⌜err = interface.nil⌝ ∗ lisServe l (netAccepted la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err ∗ errReadable err)) }}
 
 end spec
 

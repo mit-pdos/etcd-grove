@@ -1146,7 +1146,7 @@ EXTS["--transport"] = "[HasExt Net.netExt]"
 PKG_ASMS["--transport"] = "[π : Net.NetProtoGS]"
 EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.ListenConfig__Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
                                 "Net.Proof.net.TCPConn__SetKeepAlivePeriod", "Perennial.Proof.time.Link",
-                                "Proof.fmt.ErrorfWraps", "Proof.net.ListenerTcpLinked", "Proof.time.NowLoc"]
+                                "Proof.fmt.ErrorfWraps", "Proof.net.ListenerTcpLinked", "Proof.net.ListenErrLinked", "Proof.time.NowLoc"]
 # (2026-12-24, the etcd program's startup) `github.com/soheilhy/cmux` over the net extension
 LEAN_FIRST["--cmux"] = ("link-lean-first-cmux.txt", "github_com.soheilhy.cmux",
                         "github_com.soheilhy.cmux.Assumptions",

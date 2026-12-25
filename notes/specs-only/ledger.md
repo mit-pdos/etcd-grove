@@ -68085,3 +68085,15 @@ The two production deployment statements are unchanged.
 - **Change**: one of three facts of Go is asked: `WithNoProxy()`, a loopback target, or no proxy variable in the environment the process starts with. The
   connection keeps it. QuePaxa's driver checks the environment (`proxyEnvSet`) and a server returns if a variable is set.
 - **Decision**: coordinator-E, #102 8066226199 (design (c)); the law it serves, `grpcCliPI_first`, and QuePaxa's Go change wait for approval.
+
+### 2026-12-25: a listener's error can be read by etcd's main
+
+- **Specs**: `transport.newKeepAliveListener.spec`, `newListener.spec`, `NewListenerWithOpts.spec`; `embed.configureClientListeners.law`,
+  `configurePeerListeners.law`, `embed.StartEtcd.spec`, `etcdmain.startRet`.
+- **Defect**: at an error they gave `netErrOk`: the error's own methods return. It does not say what the error wraps, and etcd's `main` walks the
+  error of `StartEtcd` (`errors.AsType[*v2discovery.DiscoveryError](err)`, `server/etcdmain/etcd.go`), which unwraps it. So the branch could not be proved.
+- **Evidence**: the proof of `etcdmain.afterStart`.
+- **Change**: `errReadable` (`Spec/errors/ErrReadable.lean`) beside `netErrOk` in the three of `transport`, in place of it in `embed` and `etcdmain`. It comes
+  from the net extension's own description of a failed listen (`resErr_errReadable`, `Proof/net/ListenErrLinked.lean`): an `*net.OpError` around
+  `poll.ErrNetClosing` or an `*os.SyscallError` of an `Errno`. `net.Listen.spec` and `ListenConfig.Listen.spec` (both proved) are as before, and so are `netErrOk` and `lisServe`.
+- **Decision**: made; stronger posts, no axiom.

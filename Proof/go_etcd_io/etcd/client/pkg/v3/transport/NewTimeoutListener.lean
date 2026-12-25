@@ -56,8 +56,11 @@ theorem transport.NewTimeoutListener.wp_proof
     simp only [transport.optsOf, List.foldl]
     iexact Hti
   iapply HΦ
-  iframe H
-  iexact Hti
+  isplitl [Hti]
+  · iexact Hti
+  icases H with (⟨%he, Hs⟩ | ⟨%hl, #He, -⟩)
+  · ileft; iframe Hs; ipureintro; exact he
+  · iright; iframe He; ipureintro; exact hl
 
 end proof
 
