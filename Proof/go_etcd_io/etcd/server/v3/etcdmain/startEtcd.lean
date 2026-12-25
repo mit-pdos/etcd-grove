@@ -43,7 +43,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_Err : embed.Etcd.Err.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W := by
-  intro Fm s d ws R qc D hm Hb hmem g σ0 ec r c
+  intro _ Fm s d ws R qc D hm hmem g σ0 ec r c
   obtain ⟨I, hI⟩ : ∃ I : Config → IProp GF, I = fun c => iprop(etcdmain.ownStart s ws R qc D g σ0 ec r c ∗
     Ap (etcdmain.startURLs s).listenPeer ∗ Ac (netutil.peerURLOf s.vals.listenClient) ∗ Fm) := ⟨_, rfl⟩
   -- the second `Validate`
@@ -133,7 +133,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
   subst hI
   wp_start as ⟨Hs, #Hpkg, #Hos, Hap, Hac, HFm⟩
   wp_auto
-  wp_apply wp_StartEtcd ec c _ _ _ hvalid hready Hb $$ [Hs Hap Hac HFm] as %e %err %c' ⟨Hec, ⟨%Hc, #Hrefs, #Hlg⟩, Hres⟩
+  wp_apply wp_StartEtcd ec c _ _ _ hvalid hready $$ [Hs Hap Hac HFm] as %e %err %c' ⟨Hec, ⟨%Hc, #Hrefs, #Hlg⟩, Hres⟩
   · iframe
   try wp_auto
   icases Hres with (⟨%hn, ⟨%srv, Hst, HW⟩⟩ | ⟨%hn, Her⟩)

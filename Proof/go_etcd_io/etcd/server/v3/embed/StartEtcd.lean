@@ -92,7 +92,8 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     (wp_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG)) :
     embed.StartEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W := by
-  intro ec c I T D hvalid hready Hb
+  intro _ ec c I T D hvalid hready
+  have Hb : threadBound GF ≤ 2 ^ 30 - 1 := ThreadBoundLe.threadBound_le
   wp_start as HI
   wp_auto
   wp_apply wp_with_defer as %defer defer

@@ -166,7 +166,7 @@ theorem etcdmain.startEtcd.wp_atArgs (Ap : List _root_.Perennial.net.url.URL →
     (hmore : ∀ r0 : embed.CfgRefs, etcdmain.startMore (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d ∧
       (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets)).listenPeer = ps ∧
       netutil.peerURLOf (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets).vals.listenClient = u)
-    (Hb : threadBound GF ≤ 2 ^ 30 - 1)
+    [ThreadBoundLe GF (2 ^ 30 - 1)]
     (hmem : ∀ r0 : embed.CfgRefs,
       etcdmain.memberStart.law (GF := GF) (hG := hG) Fm (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d R qc D Er G) :
     ∀ r0 : embed.CfgRefs, etcdmain.startEtcd.law (GF := GF) (hG := hG) (etcdmain.startNeeds Ap Ac Fm ps u)
@@ -177,7 +177,7 @@ theorem etcdmain.startEtcd.wp_atArgs (Ap : List _root_.Perennial.net.url.URL →
   obtain ⟨hm, h1, h2⟩ := hmore r0
   iintro %Φ ⟨Hs, HF⟩ HΦ
   unfold etcdmain.startNeeds
-  iapply wp_startEtcd Fm _ d (sets.map (·.name)) R qc D hm Hb (hmem r0) g σ0 ec r c $$ [Hs HF]
+  iapply wp_startEtcd Fm _ d (sets.map (·.name)) R qc D hm (hmem r0) g σ0 ec r c $$ [Hs HF]
   · rw [h1, h2]
     iframe Hs HF
   inext

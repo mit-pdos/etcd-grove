@@ -26,8 +26,8 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assu
 (`startMore`), whose member's storage gives what `NewServer` needs (`memberStart.law`), and the rights to listen on its peer and client addresses. -/
 abbrev etcdmain.startEtcd.spec (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Ac : _root_.Perennial.net.url.URL → IProp GF)
     (Er : GoInterface → IProp GF) (G W : Loc → IProp GF) : Prop :=
-  ∀ (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdmain.StartPick) (ws : List GoString) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir),
-  etcdmain.startMore s d → threadBound GF ≤ 2 ^ 30 - 1 → etcdmain.memberStart.law (GF := GF) (hG := hG) Fm s d R qc D Er G →
+  ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdmain.StartPick) (ws : List GoString) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir),
+  etcdmain.startMore s d → etcdmain.memberStart.law (GF := GF) (hG := hG) Fm s d R qc D Er G →
   etcdmain.startEtcd.law (GF := GF) (hG := hG)
     iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.osutil ∗
       Ap (etcdmain.startURLs s).listenPeer ∗ Ac (netutil.peerURLOf s.vals.listenClient) ∗ Fm)

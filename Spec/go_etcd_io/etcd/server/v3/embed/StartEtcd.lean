@@ -27,13 +27,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 `T c` through the call: it returns the running `Etcd`, or no `Etcd` and an error, of a listener (`netErrOk`) or of `NewServer` (`Er`). -/
 abbrev embed.StartEtcd.spec (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Ac : _root_.Perennial.net.url.URL → IProp GF)
     (Er : GoInterface → IProp GF) (G W : Loc → IProp GF) : Prop :=
-  ∀ (ec : Loc) (c : Config) (I T : Config → IProp GF) (D : Config → embed.StartIn),
+  ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] (ec : Loc) (c : Config) (I T : Config → IProp GF) (D : Config → embed.StartIn),
   (hvalid : ∀ c : Config,
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ I c }}
       (App (Val (ec @!! go.GoType.PointerType Config.ty @!! go!"Validate")) (Val #()))
     {{ (c' : Config), RET #GoInterface.nil; I c' }}) →
   (hready : ∀ c : Config, I c ⊢ |={⊤}=> ec ↦ c ∗ embed.startReady (D c) c Ap Ac Er G ∗ T c) →
-  threadBound GF ≤ 2 ^ 30 - 1 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ I c }}
     (App (Val (@! go_etcd_io.etcd.server.v3.embed.StartEtcd)) (Val #ec))
   {{ (e : Loc) (err : GoInterface) (c' : Config), RET (PairV #e #err); ec ↦ c' ∗ T c' ∗
