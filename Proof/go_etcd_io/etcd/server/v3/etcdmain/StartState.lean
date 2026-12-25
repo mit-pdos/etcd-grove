@@ -74,7 +74,7 @@ def ownStart (s : MainSt) (ws : List GoString) (R : Fs.Roots) (qc : Qp) (D : Dat
     "Hrefs" ∷ ownParsed r s.vals ∗ "Hdisc" ∷ embed.ownDiscovery r.secure r.auth ∗
     "Hset" ∷ (∃ m : GMap GoString Bool, r.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ ws then some true else none⌝) ∗
     "Hgate" ∷ featuregate.isGate r.gate serverGateKnown s.gates ∗ "#HgateLaw" ∷ gateLaw r.gate ∗
-    "Hraft" ∷ embed.ownRaftTimeouts ∗ "Hdir" ∷ D.own R c.Dir' qc ∗ "Hown" ∷ ownInitLb g σ0)
+    "Hdir" ∷ D.own R c.Dir' qc ∗ "Hown" ∷ ownInitLb g σ0)
 
 end defs
 

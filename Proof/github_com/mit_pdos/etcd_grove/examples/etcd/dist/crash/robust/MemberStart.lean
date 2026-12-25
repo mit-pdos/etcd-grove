@@ -356,7 +356,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     intro p hp
     obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hp
     exact addrOk_plainPeerURL (Hd.peerAddrs.2 x hx).1
-  iintro ⟨#Hlg, #Hrefs, #Hfg, #Hgate, #Hlaw, -, HD, Hown, Hlc, HFm⟩
+  iintro ⟨#Hlg, #Hrefs, #Hfg, #Hgate, #Hlaw, HD, Hown, Hlc, HFm⟩
   imod (startOver_intro ⊤ g σ0) $$ Hown with #Hover
   iunfold memberFm at HFm
   icases HFm with ⟨#Hpk, #Hcfg, #Hdf, #Hcf, #Hhigh, #Hcap, #Hpx, #Hsi, Hrun, Htok, Hsp⟩
