@@ -12,7 +12,7 @@ translate = ["*",
   "!*_*Client.*", "!*_FullMethodName",
   # `Observe`'s stream (an alias of grpc's generic `ServerStreamingServer`: an untranslated alias
   # is emitted without the `.ty` its users name)
-  "Election_ObserveServer"]
+  "Election_ObserveServer", "RegisterElectionServer"]
 
 imports = ["google.golang.org/grpc", "google.golang.org/protobuf/runtime/protoimpl",
   "google.golang.org/protobuf/reflect/protoreflect", "go.etcd.io/etcd/api/v3/etcdserverpb",

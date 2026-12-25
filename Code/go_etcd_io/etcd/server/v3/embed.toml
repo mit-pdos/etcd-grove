@@ -1,10 +1,11 @@
 # (real start-up, 2026-12-24) etcd's `embed.Config` and `embed.StartEtcd`, with bodies, but for the functions
 # no configuration of the deployment reaches (notes/real-startup-plan.md): the configuration file, log rotation,
-# the journal, tracing, the grpc gateway, DNS discovery, self-signed certificates, the profiler's and tracer's handlers
+# the journal, tracing, the grpc gateway, DNS discovery, the profiler's and tracer's handlers
+# (p2-su-batch, 2026-12-25) `Config.ClientSelfCert` and `Config.PeerSelfCert` with bodies; `transport.SelfCert`, which makes a certificate, is by name only
 translate = ["*", "!setupLogRotation", "!logRotationConfig", "!logRotationConfig.*", "!getJournalWriteSyncer",
   "!newJournalWriter", "!journalWriter", "!journalWriter.*", "!newTracingExporter", "!tracingExporter.Close",
   "!determineSampler", "!determineResourceWithIDKey", "!ConfigFromFile", "!configYAML", "!configYAML.*",
-  "!Config.ConfigFromFile", "!Config.configFromFile", "!Config.GetDNSClusterNames", "!Config.ClientSelfCert", "!Config.PeerSelfCert",
+  "!Config.ConfigFromFile", "!Config.configFromFile", "!Config.GetDNSClusterNames",
   "!serveCtx.registerGateway", "!serveCtx.registerPprof", "!serveCtx.registerTrace",
   "!wsProxyZapLogger", "!wsProxyZapLogger.*"]
 imports = ["*", "!encoding/json", "!google.golang.org/protobuf/encoding/protojson", "!golang.org/x/net/trace"]
