@@ -44,7 +44,9 @@ passed `ReadyNotify` [sends its servers on that channel](https://github.com/etcd
 
 ## Proof
 
-no: the deployments verified have no metrics URL, so `serveMetrics` does not fail.
+no: the deployments verified today start the server with our own code, not `StartEtcd`. It will block a theorem about etcd's own `main` whose
+command line has `--listen-metrics-urls`: in the network model a listen can fail and a goroutine can be delayed at any point, so the panic
+is reachable there (`notes/real-startup-plan.md`, section 1).
 
 ## Fix
 
