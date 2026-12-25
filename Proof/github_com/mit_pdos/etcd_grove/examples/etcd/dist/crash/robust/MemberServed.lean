@@ -98,7 +98,7 @@ def memberServedRow (c : ClusterNames) (d : Deployment) (i : Nat) (lm : lease.Mo
     (L : GooseLocalGS etcdDistGF) (high : List EntryModel) (srv : Loc) : IProp etcdDistGF :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ (lg : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (γl : GName), ⌜serveMemberAt c au withRaft ρ⌝ ∗
+  iprop(∃ (lg : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (γl : GName), ⌜serveMemberAt c au withRaft ρ⌝ ∗ zapLoggerOk lg ∗
     server.memberUpAt au true srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl false high (df := df) (pub := pub) (wt := wt) ∗
     (srvReadyRecv srv ∗ srvReadyBoot srv ρ) ∗
     ∃ τ : SrvTr etcdDistGF, srvNetMember (memberNet c.net (dirD d) c.γ c.γk) srv (memberIdD d i) τ)
@@ -113,7 +113,7 @@ theorem memberServedRow_level1 (c : ClusterNames) (d : Deployment) (i : Nat) (lm
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro H
   iunfold memberServedRow at H
-  icases H with ⟨%lg, %ρ, %E₀, %γl, %hc, Hup, Hrest⟩
+  icases H with ⟨%lg, %ρ, %E₀, %γl, %hc, #Hzl, Hup, Hrest⟩
   icases memberUpAt_thread _ _ _ _ _ _ _ _ _ _ _ _ _ _ L $$ Hup with ⟨Ht, Hup⟩
   icases threadTok_level1 L $$ Ht with ⟨H1, Ht⟩
   iframe H1
@@ -122,7 +122,7 @@ theorem memberServedRow_level1 (c : ClusterNames) (d : Deployment) (i : Nat) (lm
   iexists lg, ρ, E₀, γl
   isplitr
   · ipureintro; exact hc
-  iframe Hrest
+  iframe Hrest Hzl
   iapply Hup
   iapply Ht $$ H1
 
@@ -136,7 +136,7 @@ theorem memberStartedRow_level1 (c : ClusterNames) (d : Deployment) (i : Nat) (l
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro H
   iunfold memberStartedRow at H
-  icases H with ⟨%lg, %ρ, %E₀, %γl, %hc, Hup, Hrest⟩
+  icases H with ⟨%lg, %ρ, %E₀, %γl, %hc, #Hzl, Hup, Hrest⟩
   icases memberUpAt_thread _ _ _ _ _ _ _ _ _ _ _ _ _ _ L $$ Hup with ⟨Ht, Hup⟩
   icases threadTok_level1 L $$ Ht with ⟨H1, Ht⟩
   iframe H1
@@ -145,7 +145,7 @@ theorem memberStartedRow_level1 (c : ClusterNames) (d : Deployment) (i : Nat) (l
   iexists lg, ρ, E₀, γl
   isplitr
   · ipureintro; exact hc
-  iframe Hrest
+  iframe Hrest Hzl
   iapply Hup
   iapply Ht $$ H1
 

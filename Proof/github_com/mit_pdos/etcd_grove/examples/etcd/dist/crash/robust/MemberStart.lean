@@ -269,7 +269,7 @@ def memberBuiltRow (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployme
     (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur) (high : List EntryModel) (srv : Loc) : IProp etcdDistGF :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ (lg : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (γl : GName), ⌜serveMemberAt c au withRaft ρ⌝ ∗
+  iprop(∃ (lg : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (γl : GName), ⌜serveMemberAt c au withRaft ρ⌝ ∗ zapLoggerOk lg ∗
     I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl ∗
       monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap au ρ.kv)
 
@@ -279,7 +279,7 @@ def memberStartedRow (c : ClusterNames) (d : Deployment) (i : Nat) (lm : lease.M
     (L : GooseLocalGS etcdDistGF) (high : List EntryModel) (srv : Loc) : IProp etcdDistGF :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ (lg : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (γl : GName), ⌜serveMemberAt c au withRaft ρ⌝ ∗
+  iprop(∃ (lg : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (γl : GName), ⌜serveMemberAt c au withRaft ρ⌝ ∗ zapLoggerOk lg ∗
     server.memberUpAt au true srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl false high (df := df) (pub := pub) (wt := wt) ∗
     (srvReadyRecv srv ∗ srvReadyBoot srv ρ) ∗
     ∃ τ : SrvTr etcdDistGF, srvNetMember (memberNet c.net (dirD d) c.γ c.γk) srv (memberIdD d i) τ ∗
@@ -389,7 +389,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
   rw [hwal]
   -- `NewServer`'s contract, at either answer
   have hOk : ∀ im rb : Bool,
-      iprop((monoListLbOwn (c.view au).kv.rlog high ∗ authExpiryCap au c.γk) ∗ r.advertisePeer ↦*□ [httpURL cv.Peer'] ∗
+      iprop((monoListLbOwn (c.view au).kv.rlog high ∗ authExpiryCap au c.γk ∗ zapLoggerOk e.logger') ∗ r.advertisePeer ↦*□ [httpURL cv.Peer'] ∗
         r.advertiseClient ↦*□ [httpURL cv.Client'] ∗ isFeatureGate (server.gateI r.gate) ∗
         featureIs (server.gateI r.gate) go!"CompactHashCheck"
           (featuregate.gateValue serverGateKnown (featuregate.setGates serverGateKnown ∅ (argGates cv)) go!"CompactHashCheck") ∗
@@ -400,7 +400,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
       embed.serverOk (etcdmain.startIn (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs { cv with Health' := hh } ps)) r.gate pk) e Er
         (memberBuiltRow I c d i lm au withRaft L γm ds high) rb im := by
     intro im rb
-    iintro ⟨⟨⟨#Hhigh, #Hcap⟩, #Hpu, #Hcu, #Hfg, #Hchk, #Hlchk⟩, H⟩
+    iintro ⟨⟨⟨#Hhigh, #Hcap, #Hzl⟩, #Hpu, #Hcu, #Hfg, #Hchk, #Hlchk⟩, H⟩
     iunfold embed.serverOk
     iintro %cluster #Hcl
     iapply server.newServerAt_ok (cfg := embed.serverCfg _ e im cluster) (im := im)
@@ -418,7 +418,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     iexists e.logger', ρ, E₀, γl
     isplitr
     · ipureintro; exact hc.1
-    iframe Hb
+    iframe Hb Hzl
     rw [show ρ.kv.rlog = (c.view au).kv.rlog from (serveCongrAt.basic hc.1.1).basic.2.2.2.2.2.2.1]
     isplitr
     · iexact Hhigh
@@ -426,7 +426,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     iExactEq Hcap; rfl
   iapply embed.memberAsk_mono e.logger' (server.memberWalDir cv) _ _ _ _ _ (hOk true) (hOk false true)
   isplitr
-  · iframe Hhigh Hcap Hpu Hcu Hfg' Hchk Hlchk
+  · iframe Hhigh Hcap Hlg Hpu Hcu Hfg' Hchk Hlchk
   -- `wal.Exist`'s first step: the directory goes back and the member boots
   iapply embed.memberAsk_step e.logger' (server.memberWalDir cv)
     iprop(D.own R (memberDataDir (memberNameD d i)) qc ∗ memberLentRun l L qc D γb γm ds ∗ £ 10 ∗ threadTok ∗
@@ -487,7 +487,7 @@ theorem MemberDiskI.start_of_built (I : MemberDiskI etcdDistGF) (c : ClusterName
   obtain ⟨γn, hγn⟩ : ∃ γn : NetNames etcdDistGF, γn = memberNet (hG := hG) c.net (dirD d) c.γ c.γk := ⟨_, rfl⟩
   unfold memberBuiltRow memberStartedRow
   rw [← hγn]
-  iintro %Φ ⟨#Hpkg, ⟨%lg, %ρ, %E₀, %γl, %hc, Hb⟩, Htok⟩ HΦ
+  iintro %Φ ⟨#Hpkg, ⟨%lg, %ρ, %E₀, %γl, %hc, #Hzl, Hb⟩, Htok⟩ HΦ
   have h6 : server.MainLogger.startBAt (GF := etcdDistGF) (hG := hG) au
       (fun srv ρ E₀ γl => iprop(I.built γm ⟨fl, lc, nh, gs, th, cr⟩ ds srv ρ E₀ lg γn (memberIdD d i) lm γl ∗ monoListLbOwn ρ.kv.rlog high ∗
         authExpiryCap au ρ.kv))
@@ -506,7 +506,7 @@ theorem MemberDiskI.start_of_built (I : MemberDiskI etcdDistGF) (c : ClusterName
   iintro ⟨%ρ', %E₀', %γl', %hc', H⟩
   iapply HΦ
   iexists lg, ρ', E₀', γl'
-  iframe H
+  iframe H Hzl
   ipureintro; exact hc'
 
 /-- **A started server's ready and done channels and its member's ID**, which `startEtcd` reads (`etcdmain.serverRuns`). -/
@@ -521,7 +521,7 @@ theorem memberStartedRow_runs (c : ClusterNames) (d : Deployment) (i : Nat) (lm 
   refine (BI.and_intro .rfl ?_).trans persistent_and_sep_mp
   iintro H
   iunfold memberStartedRow at H
-  icases H with ⟨%lg, %ρ, %E₀, %γl, -, Hup, ⟨#Hrd, -⟩, -⟩
+  icases H with ⟨%lg, %ρ, %E₀, %γl, -, -, Hup, ⟨#Hrd, -⟩, -⟩
   iunfold server.memberUpAt at Hup
   icases Hup with ⟨%E, %cfg, %γw, -, -, -, -, -, #Hreq, -⟩
   iunfold isServerReqM at Hreq

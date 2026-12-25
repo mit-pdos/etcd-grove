@@ -1278,6 +1278,21 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-25: `serveClients` at the member: what the start's specs had to carry (`p2-su-peers/2026-12-25`)
+
+- **Specs.** `embed.serveCtx.serve.spec` and `embed.clientServer.law`; `srvServeCfg` (`InvServe.lean`); the member's rows `memberBuiltRow`,
+  `memberStartedRow`, `memberServedRow` (`crash/robust/`); `Serve_dist.servesOn_registeredOn`, `servesOff_registeredOn`; `Stage1.etcdMain_linked`.
+- **Defect.** (1) `serve` took the member's facts when it was called, but a member gives them only after `ReadyNotify`. (2) `serve` and
+  `v3rpc.Server` both need the thread's token. (3) Nothing said that the server's configuration has no gRPC gateway, which `serve` reads. (4) The
+  rows dropped that the member's logger is a logger. (5) The registered server's law dropped the thread's resources.
+- **Evidence.** `server/embed/serve.go:136` (`<-s.ReadyNotify()`), `:153` (`s.Cfg.EnableGRPCGateway`); the proof of `clientMember_of_memberUp`.
+- **Change.** (1) `embed.clientMember`: the facts come at the receive. (2) The thread's token is lent, by level. (3) One more cell in `srvServeCfg` and
+  one more clause in `server.memberUpAt`; no axiom's statement reaches either. (4) The rows have `zapLoggerOk lg`. (5) The laws return `srvGoRes s`.
+- **Kept open.** `grpc.KeepaliveParams.lawDefaults`: its spec has the premise `grpc.keepaliveMinIs`, which grpc's initializer makes true and its package fact does
+  not say. `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
+  both rows.
+- **Decision.** Ours: proved specs and laws; no trusted text changes. The two open points wait for a decision.
+
 ## 2026-12-25: `createMux` only reads the user handlers' map; `Stop` cannot have a triple of its own (`p2-su-peers/2026-12-25`)
 
 - **Spec 1.** `embed.serveCtx.createMux.spec`. It asked for the whole map `userHandlers`; `serve` has it read-only (`ownServeCtx`). Any fraction now.

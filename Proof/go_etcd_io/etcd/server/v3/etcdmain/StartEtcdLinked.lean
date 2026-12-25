@@ -3,7 +3,8 @@
 
 The hypotheses left:
 
-* a piece of `embed.StartEtcd` not proved: `Etcd.serveClients.law` (P9 to P11);
+* `Etcd.serveClients.law` (P9 to P11): proved for a member of the deployment, over the Go laws of `embed.ServeClientsLaws`
+  (`Stage1.serveClients_linked`, `examples/etcd/dist/crash/m1/MemberClientsLinked.lean`);
 * `configurePeerListeners` (P3) and `Etcd.servePeers` (P8) are proved, for one peer URL. What `servePeers` needs of the member is a
   hypothesis, `embed.NewPeerHandler.law`: for a member of the deployment, `Stage1.newPeerHandler_linked` (`examples/etcd/dist/crash/m1/MemberPeersLinked.lean`);
 * the early `Close` is proved (P5), for a process with `ETCD_VERIFY` unset (`etcdVerifyUnset`, a premise of the two specs);
@@ -119,6 +120,36 @@ theorem embed.configureClientListeners.wp_linked [package_sem : _root_.Perennial
     transport.wp_NewListenerWithOpts transport.wp_WithSocketOpts transport.wp_WithSkipTLSInfoCheck transport.wp_LimitListener
     flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal http.URLStringAny_ok flags.zap.wp_String zap.Uint64.wp_proof zap.Int'.wp_proof
 
+/-- **`configureClientListeners` keeps what comes with its URL**: `X` goes to the listener, or nowhere if there is none. -/
+theorem embed.configureClientListeners.law_frame [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
+    (Ac : _root_.Perennial.net.url.URL → IProp GF) (Lc : GoInterface → IProp GF) (X : IProp GF)
+    (h : embed.configureClientListeners.law (GF := GF) (hG := hG) Ac Lc) :
+    embed.configureClientListeners.law (GF := GF) (hG := hG) (fun u => iprop(Ac u ∗ X)) (fun l => iprop(Lc l ∗ X)) := by
+  intro p c vn vx u h1 h2 h3 h4
+  iintro %Φ ⟨#Hpkg, Hp, #Hlg, #Hu, HA, HX⟩ HΦ
+  iapply h p c vn vx u h1 h2 h3 h4 $$ [Hp HA]
+  · iframe Hpkg Hp Hlg Hu HA
+  inext
+  iintro %sctxs %err ⟨Hp, H⟩
+  iapply HΦ
+  iframe Hp
+  icases H with (⟨%he, %sc, Hm, Hsc⟩ | H)
+  · ileft
+    isplitr
+    · ipureintro; exact he
+    iexists sc
+    iframe Hm
+    iunfold embed.ownServeCtx at Hsc
+    icases Hsc with ⟨%l, %ch, %γ, %mh, H⟩
+    simp only [named]
+    icases H with ⟨H1, H2, H3, HL, Hrest⟩
+    iunfold embed.ownServeCtx
+    iexists l, ch, γ, mh
+    simp only [named]
+    iframe H1 H2 H3 HL HX Hrest
+  · iright
+    iexact H
+
 /-- **`configurePeerListeners`** of one peer URL. -/
 theorem embed.configurePeerListeners.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
@@ -165,10 +196,10 @@ theorem embed.Etcd.Close.wp_linkedEarly [package_sem : _root_.Perennial.go_etcd_
     context.WithTimeoutBackground.wp_proof _root_.Perennial.sync.Once.wp_Do
 
 /-- **`embed.StartEtcd`** (see the file header). Its one peer URL is at the address `pa`, with the HTTP protocol `H.proto pa`; its client URL is at `la`,
-whose connections have the protocols `P` and `Q`. -/
+whose connections have the protocols `P` and `Q`. `X` is what else its caller gives for serving the clients: `serveClients` gets it with the listener. -/
 theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-    [ThreadBoundLe GF (2 ^ 30)] (H : http.HttpNet GF) (pa : GoString) (la : GoString) (P Q : GoString → Proto GF)
+    [ThreadBoundLe GF (2 ^ 30)] (H : http.HttpNet GF) (pa : GoString) (la : GoString) (P Q : GoString → Proto GF) (X : IProp GF)
     (Er : GoInterface → IProp GF) (G U V W : Loc → IProp GF)
     (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝)
     (hW : ∀ srv, W srv ⊢ W srv ∗ ∃ id : w64, srvMemberIDAddr srv ↦□ id)
@@ -178,12 +209,12 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
       {{ RET #(); U srv }})
     (hU : ∀ srv, U srv ⊢ levelTok 1 ∗ (levelTok 1 -∗ U srv)) (hV : ∀ srv, V srv ⊢ levelTok 1 ∗ (levelTok 1 -∗ V srv))
     (wp_NewPeerHandler : embed.NewPeerHandler.law (GF := GF) (hG := hG) H pa U V)
-    (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W)
+    (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => iprop(lisServe l (netAccepted la P Q) ∗ X)) V W)
     (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG)) :
-    embed.StartEtcd.spec (GF := GF) (hG := hG) (embed.peerAp pa (H.proto pa)) (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
-  embed.StartEtcd.wp_proof (embed.peerAp pa (H.proto pa)) _ (embed.peerLis pa (H.proto pa)) (fun l => lisServe l (netAccepted la P Q)) Er G U V W
+    embed.StartEtcd.spec (GF := GF) (hG := hG) (embed.peerAp pa (H.proto pa)) (fun u => iprop((⌜u.Host' = la⌝ ∗ lisAddrProto la P Q) ∗ X)) Er G W :=
+  embed.StartEtcd.wp_proof (embed.peerAp pa (H.proto pa)) _ (embed.peerLis pa (H.proto pa)) (fun l => iprop(lisServe l (netAccepted la P Q) ∗ X)) Er G U V W
     (embed.peerAp_one pa (H.proto pa)) hEr hW hStart (embed.configurePeerListeners.wp_linked pa (H.proto pa))
-    (embed.configureClientListeners.wp_linked la P Q)
+    (embed.configureClientListeners.law_frame _ _ X (embed.configureClientListeners.wp_linked la P Q))
     (embed.startDefer.lawFail_holds _ _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) (embed.Etcd.Close.wp_linkedEarly _))
     (embed.Etcd.servePeers.wp_linked H pa U V hU hV wp_NewPeerHandler) wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
     embed_config.embed.wp_isMemberInitialized embed_config.embed.wp_parseBackendFreelistType

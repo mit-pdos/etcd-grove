@@ -67,7 +67,7 @@ theorem Stage1.newPeerHandler_linked (Hd : d.WellFormed) (m : Member) (hm : d.me
   intro lg srv
   iintro %Φ ⟨#Hpkg, #Hlg, HU⟩ HΦ
   iunfold Robust.memberStartedRow at HU
-  icases HU with ⟨%lg', %ρ, %E₀, %γl, %hc, Hup, Hrd, %τ, #Hnm, Hsl⟩
+  icases HU with ⟨%lg', %ρ, %E₀, %γl, %hc, #Hzl, Hup, Hrd, %τ, #Hnm, Hsl⟩
   icases server.memberUpAt_reqRd au true srv ρ E₀ lg' _ (memberIdD d i) lm γl high df pub wt $$ Hup with ⟨Hup, Hrl, %on, %E, %ρr, %hρ, #Hreq, #Hpso⟩
   ihave #Hsrc := hkvAnsSrc_member (mvcc.api.mvccApi_persistent_law_holds) ⟨c.γ, [], W64 0⟩ c.γk srv E ρr (by rw [hρ]; exact hc.2) hcc $$ Hpso
   iapply (NewPeerHandler_dist.wp_proof HLv lg srv (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) τ on E ρr m.peer (dirD_ok Hd).2.1 Hdir Hmux
@@ -86,7 +86,7 @@ theorem Stage1.newPeerHandler_linked (Hd : d.WellFormed) (m : Member) (hm : d.me
   iexists lg', ρ, E₀, γl
   isplitr
   · ipureintro; exact hc
-  iframe Hup Hrd
+  iframe Hzl Hup Hrd
   iexists τ
   iexact Hnm
 
