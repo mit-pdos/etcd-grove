@@ -46066,9 +46066,9 @@ one connection. No premise names a type: an optional method is absent, or behave
 **Proved.** The `*net.TCPListener` meets it (`netListenerOpenOn_lisServe`), and so do the keep-alive, limited and timeout
 listeners of `client/pkg/v3/transport` over a listener that does (`etc/gen-link.py --transport`).
 **Open.** `newListener.spec` covers no timeout and no socket option; the peer port's timeout goes through
-`(*net.ListenConfig).Listen`, which the net model does not have. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needs `bufio`'s `Reader.ReadLine` and
-`http.ParseHTTPVersion` with bodies (`Code/bufio.toml`, `Code/net/http.toml`, with `strings` and `strconv` imported):
-left names only, since translating them changes the meaning of 40 axiom rows (generated `Assumptions` classes).
+`(*net.ListenConfig).Listen`, which the net model does not have. The two `Serve` axioms are not restated yet. cmux's `HTTP1` needed `bufio`'s `Reader.ReadLine` and
+`http.ParseHTTPVersion` with bodies (`Code/bufio.toml`, `Code/net/http.toml`, with `strings` and `strconv` imported);
+done 2026-12-25, below.
 
 ## cmux: a mux's phases, its matchers and the bytes they read (2026-12-24, real start-up, `p2-su-lis`)
 
@@ -46088,10 +46088,16 @@ a `cmux.New(l)`. `Match` and `Serve` run in one goroutine or two, the servers in
 * The channel of a mux listener is closed only by who holds `entryClose`, after the wait group has given back every token of
   `ownTokAuth γs`: no goroutine sends on a closed channel.
 
-**Proved.** Every function `embed` reaches but `HTTP1` (`cmux/Link.lean`, `etc/gen-link.py --cmux`). `cMux.Serve`, `cMux.serve`,
-`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it (until its pin `9d4e66fab`, 2026-12-25; proved since).
-**Open.** `HTTP1` is specified only: it needs `bufio.(*Reader).ReadLine` and `http.ParseHTTPVersion` with bodies. `HandleError` and
-`SetReadTimeout` have no spec; `embed` calls neither.
+**Proved.** Every function `embed` reaches (`cmux/Link.lean`, `etc/gen-link.py --cmux`; `HTTP1` in `cmux/HTTP1Linked.lean`). `cMux.Serve`, `cMux.serve`,
+`MuxConn.Read` and `bufferedReader.Read` have the spec of `bytes.Buffer.Cap` as a hypothesis: Perennial does not translate it.
+**Open.** `HandleError` and `SetReadTimeout` have no spec; `embed` calls neither.
+**`HTTP1`** (2026-12-25, `p2-su-http1`). Its statement did not change. The proof is over the bodies of `ReadLine`, `ReadSlice`, `fill` and
+`ParseHTTPVersion`, with `bytes.IndexByte`'s spec as a hypothesis (not translated by Perennial). It needs a configuration change
+(`Code/bufio.toml`, `Code/net/http.toml`), and `bufio`'s package fact to say what `ErrBufferFull` holds: `ReadLine` compares with it always.
+No way was found to translate the two functions without moving axiom rows: a package has one `Assumptions` class, every translated
+function is a field of it, and every axiom that takes the class changes meaning. A part with its own translation of the package
+declares the same Lean names, so the main tree's `cmux` could not import it.
+`ReadSlice` lends a piece of the reader's buffer (`bufio.ownBufReaderLent`, `Proof/bufio/Lent.lean`), which `ReadLine` gives as a wand.
 
 ## The kube workload: the counters' sum is a log of numbered requests (2026-12-24 · #102 item 15, branch `d4-kube-proof/2026-12-24`)
 

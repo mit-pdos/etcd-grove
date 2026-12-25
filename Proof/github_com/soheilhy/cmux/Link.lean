@@ -27,8 +27,10 @@ public import Proof.github_com.soheilhy.cmux.hasHTTP2Preface
 public import Proof.github_com.soheilhy.cmux.matchersToMatchWriters
 public import Proof.github_com.soheilhy.cmux.muxListener__Accept
 public import Proof.github_com.soheilhy.cmux.newMuxConn
+public import Proof.github_com.soheilhy.cmux.parseRequestLine
 public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.sync.Link
+public import Perennial.Proof.strings.Link
 
 @[expose] public section
 
@@ -135,6 +137,10 @@ theorem cmux.cMux.wp_serve :
 theorem cmux.cMux.wp_Serve :
     EtcdGrove.cmux.cMux.Serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cmux.cMux.Serve.wp_proof cmux.cMux.wp_serve cmux.cMux.wp_closeDoneChans cmux.cMux.wp_handleErr _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Wait
+
+theorem cmux.wp_parseRequestLine :
+    EtcdGrove.cmux.parseRequestLine.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cmux.parseRequestLine.wp_proof _root_.Perennial.strings.wp_Index
 
 end links_hasLC
 

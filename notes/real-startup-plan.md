@@ -416,7 +416,7 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 - **It composes at another address**: a listener that delivers no connection is a listener of any protocol. So the HTTP server can be served at the plain
   protocol of an unused address, once its handlers are proved to answer every such request.
 - **Missing law**: a gRPC client's first bytes are the HTTP/2 preface, `∀ cn W, grpcCliPI Svc cn W ⊢ ⌜cmux.prefaceOk W⌝`. With it `Match(HTTP1())` gets no
-  connection. The existing `grpcCliPI_preface` is the converse. Also unproved: `cmux.HTTP1`'s spec.
+  connection. The existing `grpcCliPI_preface` is the converse. `cmux.HTTP1`'s spec is proved (2026-12-25, `p2-su-http1`), over `bytes.IndexByte`'s and pending a configuration approval.
 - An alternative is to change the axiom: a case for a listener that delivers no connection, with no protocol and no handler. It is then a trusted statement
   about `(*http.Server).Serve` alone, and the handlers need no proof.
 

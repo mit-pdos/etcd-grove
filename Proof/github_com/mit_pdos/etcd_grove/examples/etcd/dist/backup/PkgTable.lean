@@ -859,7 +859,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h153 : GetIsPkgInitProp pkg_id.net.http (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h130, h14, h49, h73, h10, h6, h11, h75, h150, h151, h152, True.intro⟩
+    exact ⟨h12, h130, h14, h49, h73, h44, h10, h6, h11, h75, h150, h151, h28, h152, True.intro⟩
   have h154 : GetIsPkgInitProp pkg_id.go_opentelemetry_io.otel.propagation (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

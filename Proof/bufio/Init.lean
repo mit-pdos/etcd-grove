@@ -2,8 +2,9 @@
 Package initialization of `bufio`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact (`bufioInit`, `bufio/PkgInit.lean`): `ErrBufferFull` holds its `errors.New` error (`errorsNewVar`). Its
+initializer initializes its imports, allocates its variables and runs their translated initializers
+(`errors.New` calls).
 -/
 module
 
@@ -95,8 +96,16 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_apply _root_.Perennial.errors.wp_New_errorString as %x8 ⟨#_, #E8⟩
   wp_apply _root_.Perennial.errors.wp_New_errorString as %x9 ⟨#_, #E9⟩
   wp_apply _root_.Perennial.errors.wp_New_errorString as %x10 ⟨#_, #E10⟩
+  ipersist HErrBufferFull
   iframe Hown
   is_pkg_init_finish
+  unfold bufioInit EtcdGrove.errorsNewVar
+  isplitr
+  · ipureintro; exact isPanic_intoVal _
+  imodintro
+  iexists _
+  iframe HErrBufferFull
+  iexact E2
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

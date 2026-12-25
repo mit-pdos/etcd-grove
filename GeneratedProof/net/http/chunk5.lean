@@ -12,6 +12,8 @@ public import GeneratedProof.mime.multipart
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.textproto
 public import GeneratedProof.net.url
+public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time

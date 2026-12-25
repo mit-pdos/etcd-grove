@@ -522,7 +522,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h60 : GetIsPkgInitProp pkg_id.net.http (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h55, h22, h56, h52, h10, h6, h11, h54, h57, h58, h59, True.intro⟩
+    exact ⟨h12, h55, h22, h56, h52, h46, h10, h6, h11, h54, h57, h58, h18, h59, True.intro⟩
   have h61 : GetIsPkgInitProp pkg_id.cmp (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

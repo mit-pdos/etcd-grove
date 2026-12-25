@@ -1,7 +1,7 @@
 # The functions linked in `Proof/github_com/soheilhy/cmux/Link.lean` (all Lean-first: no Rocq
 # counterpart), read by `etc/gen-link.py --cmux`:
 # `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
-# `cmux_links` (`cmux_links.cmux.cMux.wp_Serve`). `HTTP1` is specified, not proved: it is not linked.
+# `cmux_links` (`cmux_links.cmux.cMux.wp_Serve`).
 # The sniffing reader and the connection.
 bufferedReader__Read: =_root_.Perennial.bytes.Buffer.wp_Bytes =_root_.Perennial.bytes.Buffer.wp_Cap =_root_.Perennial.bytes.Buffer.wp_Write
 bufferedReader__reset: =_root_.Perennial.bytes.Buffer.wp_Len
@@ -13,6 +13,8 @@ MuxConn__doneSniffing: bufferedReader__reset
 Any:
 hasHTTP2Preface:
 HTTP2: hasHTTP2Preface
+parseRequestLine: =_root_.Perennial.strings.wp_Index
+# `HTTP1` is linked in `Proof/github_com/soheilhy/cmux/HTTP1Linked.lean`.
 matchersToMatchWriters:
 # The multiplexer.
 New:
