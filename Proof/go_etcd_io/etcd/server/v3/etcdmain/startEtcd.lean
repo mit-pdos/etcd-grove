@@ -27,6 +27,12 @@ variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 
+/-- A map whose one key is `x` has one key. -/
+private theorem keys_one {m : GMap GoString Unit} {x : GoString} (h : ∀ k, k ∈ [x] ↔ (m !! k).isSome) : GMap.size m ≤ 2 ^ 62 := by
+  have hp : m.domList.Perm [x] := (List.perm_ext_iff_of_nodup (GMap.nodup_dom_list m) (by simp)).2
+    (fun k => (GMap.mem_dom_list m k).trans (h k).symm)
+  rw [GMap.size_eq_dom_list_length, hp.length_eq, List.length_singleton]; decide
+
 theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Ac : _root_.Perennial.net.url.URL → IProp GF)
     (Er : GoInterface → IProp GF) (G W : Loc → IProp GF)
     (hW : ∀ srv, W srv ⊢ W srv ∗ etcdmain.serverRuns srv)
@@ -68,7 +74,9 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     unfold etcdmain.ownStart etcdmain.ownParsed embed.ownDiscovery flags.ownKeys
     iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hraft, Hdir, Hown⟩, Hap, Hac, HFm⟩
     obtain ⟨hso, r0, hs, hkr⟩ := Hok
-    icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Haq, Had, Hep, Hcs, -, -, -, ⟨%M1, Hcors, -⟩, ⟨%M2, Hhosts, -⟩⟩
+    icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Haq, Had, Hep, Hcs, -, -, -, ⟨%M1, Hcors, %hM1⟩, ⟨%M2, Hhosts, %hM2⟩⟩
+    have hs1 := keys_one hM1
+    have hs2 := keys_one hM2
     icases Hdisc with ⟨Hsec, Hauth⟩
     simp only [named]
     ihave %hlm := ownSlice_len _ _ _ $$ Hlm
@@ -102,6 +110,9 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
       simp only [named]
       rw [elp, elc, elm, eap, eac, eep, ecr, ehw, esc, eau]
       iframe #
+      isplitr
+      · ipureintro; exact hs1
+      ipureintro; exact hs2
     ihave #Hgate' := Hgate
     iunfold etcdmain.gateLaw at HgateLaw
     icases HgateLaw $$ %serverGateKnown %s.gates %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate' with ⟨#Hfg, -⟩

@@ -71,7 +71,8 @@ def embed.isCfgRefs (c : Config) (us : embed.CfgURLs) : IProp GF :=
     "#RlistenMetrics" ∷ c.ListenMetricsUrls' ↦*□ us.listenMetrics ∗ "#RadvertisePeer" ∷ c.AdvertisePeerUrls' ↦*□ us.advertisePeer ∗
     "#RadvertiseClient" ∷ c.AdvertiseClientUrls' ↦*□ us.advertiseClient ∗
     "#Rendpoints" ∷ c.DiscoveryCfg'.ConfigSpec'.Endpoints' ↦*□ ([] : List GoString) ∗
-    "#Rcors" ∷ (∃ M : GMap GoString Unit, c.CORS' ↦$□ M) ∗ "#Rhosts" ∷ (∃ M : GMap GoString Unit, c.HostWhitelist' ↦$□ M) ∗
+    "#Rcors" ∷ (∃ M : GMap GoString Unit, c.CORS' ↦$□ M ∗ ⌜GMap.size M ≤ 2 ^ 62⌝) ∗
+    "#Rhosts" ∷ (∃ M : GMap GoString Unit, c.HostWhitelist' ↦$□ M ∗ ⌜GMap.size M ≤ 2 ^ 62⌝) ∗
     "#Rsecure" ∷ (∃ s : go_etcd_io.etcd.client.v3.SecureConfig, c.DiscoveryCfg'.ConfigSpec'.Secure' ↦□ s) ∗
     "#Rauth" ∷ ∃ a : go_etcd_io.etcd.client.v3.AuthConfig, c.DiscoveryCfg'.ConfigSpec'.Auth' ↦□ a)
 
