@@ -92,19 +92,21 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `NewServer`, `Start`, `InitialCheck`, `v3rpc.Server` | | R, with finding 5's stronger error post |
 | `MustVerifyIfEnabled` | | P: returns at once, `ETCD_VERIFY` unset |
 
-### `etcdmain`'s initializer (2026-12-24, p2-su-rest)
+### `etcdmain`'s initializer (2026-12-25, p2-su-start)
 
-`startEtcdOrProxyV2` takes `isPkgInit etcdmain`; no proof gives it yet. What stops `etcdmain.wp_initialize'`:
+`startEtcdOrProxyV2` takes `isPkgInit etcdmain`; no proof on this branch gives it. A **trial** in a scratch worktree proved `etcdmain.wp_initialize'` with
+one new hypothesis, `writeAsCSV`'s spec. Nothing of the trial is committed, because it needs a configuration change that a person has to approve:
 
-1. `rootCmd = &cobra.Command{...}` (`gateway.go:41`) allocates a struct with the field `FParseErrWhitelist` of type `pflag.ParseErrorsAllowlist`.
-   `Code/github_com/spf13/pflag.toml` has `translate = ["!*"]` and no `translate_types`, so the type is axiomatized and its typed points-to is
-   `sorry -- axiomatized type`. Needed there: `translate_types = true` (with whatever imports pflag's types name). Not tried.
-2. The two `init` functions build the `gateway` and `grpc-proxy` commands with cobra's `Command.Flags` and `Command.AddCommand` and pflag's
-   `FlagSet.{StringVar,BoolVar,StringSliceVar,DurationVar,IntVar,UintVar,Uint32Var}`, all translated by name only. They need their bodies
-   (`translate` in `Code/github_com/spf13/{cobra,pflag}.toml`), or their specs as hypotheses of `wp_initialize'`.
-3. `flagsline` calls `features.NewDefaultServerFeatureGate("", nil).KnownFeatures()`, `strings.Join`, `fmt.Sprintf` and `strconv`. No configuration.
+1. `Code/github_com/spf13/pflag.toml` has `translate = ["!*"]`. Add the types `FlagSet`, `Flag`, `Value`, `NormalizedName`, `ErrorHandling`, `ParseErrorsAllowlist`,
+   and with bodies the seven `...Var` methods, each value type with its constructor and `String`, `BoolVarP`, `VarP`, `VarPF`, `AddFlag`,
+   `normalizeFlagName`, `GetNormalizeFunc`, `SetOutput`, `Output`, `NewFlagSet`; imports `flag`, `fmt`, `io`, `os`, `strconv`, `time`.
+2. `Code/github_com/spf13/cobra.toml`: `Command.{Flags,AddCommand,CommandPath,DisplayName,Name,HasParent,Parent}` and `CommandDisplayNameAnnotation`.
+3. `etc/goose.py`: `"flag="` among project `k8s-apiserver`'s `lean_roots`, since `pflag` is translated there.
 
-The rest is ordinary: the `varsInit`/`dirTypesInit` stores, and every import but `etcdmain` itself has its package fact.
+`writeAsCSV` (`pflag/string_slice.go`) runs `encoding/csv`'s writer, which is not translated. `StringSliceVar` calls it to print a flag's default value; the
+hypothesis says only that it returns and leaves the slice alone. `flagsline` and the two `init` functions need nothing else.
+
+With `ParseErrorsAllowlist` as the only addition, `rootCmd` can be allocated, but cobra's and pflag's nine methods stay names, so their specs could only ever be axioms.
 
 ## 3. `Etcd.Close` and signals: two options, for a person to choose
 
@@ -434,12 +436,17 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 | `version.GitSHA.law` | one more conjunct in the `version` package's initialization fact (`etc/gen-init.py`): proved in scratch, but it changes what 16 axioms mean, so it waits for a review |
 | `time.ParseDuration.spec` | Perennial has the name only |
 | `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
-| `StopNotify.law`, `RegisterInterruptHandler.law` | P14 |
+| `StopNotify.law` | P14 |
 
 **`FDLimit`.** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with that capacity. The model lets the limit be any 64-bit
 number, so `runtime.FDLimit.lawBound` (a limit below 2^31) is **false of the present model**, and every theorem that takes it says nothing until the model is bounded. An axiom
 beside the model would be inconsistent. The proof needs only a limit below 2^32 + 150. On Linux the limit is at most 2147483584: `setrlimit` refuses a hard
 limit above `fs.nr_open` (`kernel/sys.c`, `do_prlimit`), whose greatest value is `INT_MAX` rounded down to a multiple of 64 (`fs/file.c`, `sysctl_nr_open_max`).
+
+**`RegisterInterruptHandler`** is proved (`Proof/go_etcd_io/etcd/pkg/v3/osutil/Base.lean`). `osutil`'s package fact owns the list of handlers and both mutexes. For each
+handler it holds the right to call it once; whoever takes `interruptExitMu`, which is never unlocked, may take these rights (`handlers_take`). What a handler's right asks
+depends on `signalArrives`, which is `False` as long as `signal.Notify`'s axiom says that no signal comes. Under option A of section 3 it becomes `True`, and
+`startEtcd` then has to prove that `Etcd.Close` may run once.
 
 ## The member that `StartEtcd` starts (2026-12-25)
 
