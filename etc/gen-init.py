@@ -10240,6 +10240,74 @@ ROOTS += ['github_com.spf13.cobra', 'github_com.coreos.go_systemd.v22.daemon', '
           'go_etcd_io.etcd.server.v3.proxy.grpcproxy.adapter', 'go_uber_org.zap.zapgrpc',
           'gopkg_in.natefinch.lumberjack_v2', 'go_etcd_io.etcd.server.v3.embed']
 
+# (real start-up, 2026-12-25) etcd's `server/v3/etcdmain`: `rootCmd` and the help text, and the two `init` functions, which build the
+# commands `gateway` and `grpc-proxy` with cobra and pflag (`etcdmain.wp_init_0`, `wp_init_1` of `CommandsLinked.lean`)
+_ETCDMAIN = 'go_etcd_io.etcd.server.v3.etcdmain'
+ROOTS.append(_ETCDMAIN)
+
+
+def _sprintf_d(n, x):
+    """The steps of `fmt.Sprintf("%d", n)`, whose text is `rx`."""
+    return ['wp_apply (wp_slice_literal (V := GoInterface) [interface.mkOk go.int #(W64 %d)])' % n, 'isplitr', '· ipureintro; rfl',
+            'iintro %%s%s ⟨S%s, -⟩' % (x, x), 'try wp_auto',
+            'wp_apply EtcdGrove.fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%d"',
+            '    [.dir none _root_.Perennial.fmt.verb_d] _ [interface.mkOk go.int #(W64 %d)] _ _' % n,
+            '    (by fmt_encode) (by fmt_fits) (.int _ _ _ _ (.int _) .nil) $$ [$S%s] as %%r%s -' % (x, x), 'try wp_auto']
+
+# the variables of the flags of `gateway start` and of `grpc-proxy start`, in the order of `gatewayVars` and `proxyVars` (`FlagVars.lean`)
+_GATEWAY_VARS = ('gatewayListenAddr gatewayDNSCluster gatewayDNSClusterServiceName gatewayInsecureDiscovery '
+                 'gatewayCA gatewayEndpoints gatewayRetryDelay ').split()
+_PROXY_VARS = ('grpcProxyListenAddr grpcProxyDNSCluster grpcProxyDNSClusterServiceName '
+               'grpcProxyMetricsListenAddr grpcProxyInsecureDiscovery grpcProxyEndpoints '
+               'grpcProxyEndpointsAutoSyncInterval grpcProxyDialKeepAliveTime grpcProxyDialKeepAliveTimeout '
+               'grpcProxyPermitWithoutStream grpcProxyAdvertiseClientURL grpcProxyResolverPrefix '
+               'grpcProxyResolverTTL grpcProxyNamespace grpcProxyEnablePprof grpcProxyDataDir '
+               'grpcMaxCallSendMsgSize grpcMaxCallRecvMsgSize grpcKeepAliveMinTime grpcKeepAliveInterval '
+               'grpcKeepAliveTimeout grpcProxyCert grpcProxyKey grpcProxyCA grpcProxyInsecureSkipTLSVerify '
+               'grpcProxyListenCert grpcProxyListenKey grpcProxyListenCA grpcProxyListenCipherSuites '
+               'grpcProxyListenAutoTLS grpcProxyListenCRL selfSignedCertValidity grpcProxyListenTLSMinVersion '
+               'grpcProxyListenTLSMaxVersion grpcProxyEnableOrdering grpcProxyLeasing grpcProxyEnableLogging '
+               'grpcProxyDebug maxConcurrentStreams ').split()
+
+
+def _init_steps(k, pred, xs):
+    """The steps of `init.«k»`, which takes the variables `xs` as `pred` and adds a command to `rootCmd`."""
+    hs = ' '.join('H' + x for x in xs)
+    out = [f'wp_apply EtcdGrove.etcdmain.wp_init_{k} _ _ $$ [{hs} HrootCmd Hroot] as ⟨HrootCmd, Hroot⟩', f'· isplitl [{hs}]',
+           f'  · iunfold EtcdGrove.etcdmain.{pred}']
+    for x in xs[:-1]:
+        # `proxyVars` keeps this one's value, nil
+        out += [f'    isplitl [H{x}]', f'    · iexact H{x}' if x == 'grpcProxyListenCipherSuites' else f'    · iexists _; iexact H{x}']
+    return out + [f'    iexists _; iexact H{xs[-1]}', '  · iframe HrootCmd Hroot', 'try wp_auto']
+
+
+SPECIAL[_ETCDMAIN] = dict(
+    doc="""Its fact is `etcdmainInit` (`PkgInit.lean`). Its two `init` functions add the commands `gateway` and `grpc-proxy` to `rootCmd`
+(`CommandsLinked.lean`), over cobra's and pflag's bodies.""",
+    imports=['Proof.go_etcd_io.etcd.server.v3.etcdmain.CommandsLinked', 'Proof.go_etcd_io.etcd.server.v3.etcdmain.FlagsLine',
+             'Proof.go_etcd_io.etcd.server.v3.embed.Link', 'Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeatures',
+             'Perennial.Proof.sort.Link', 'Proof.strings.Join', 'Proof.fmt.SprintfPure'],
+    alloc_types=_ALLOC_ANY, rec_depth=100000, heavy=True,
+    before={'ignored': [x.replace('(l := _)', '(l := EtcdGrove.etcdmain.ignoredNames)') for x in slice_lit_steps('ig')], 'rootCmd': slice_lit_steps('sf'),
+            'flagsline': ['try wp_auto', 'ihave Hroot := EtcdGrove.cobra.ownCommand_new _ _ ⟨rfl, rfl⟩ rfl rfl rfl $$ «$r0»', 'try wp_auto'] + [
+                'wp_apply _root_.Perennial.strconv.wp_Itoa', 'try wp_auto'] + [
+                'wp_apply _root_.Perennial.time.Duration.wp_String as %ds1 -', 'try wp_auto'] + [
+                'wp_apply _root_.Perennial.time.Duration.wp_String as %ds2 -', 'try wp_auto'] + [
+                'wp_apply EtcdGrove.embed_config.features.wp_NewDefaultServerFeatureGate _ null $$ [] as %gp ⟨%hgp, Hgate⟩',
+                '· ileft; ipureintro; rfl',
+                'try wp_auto',
+                'ihave Hgate := EtcdGrove.etcdmain.gateMaps_of_fresh gp $$ Hgate',
+                'wp_apply EtcdGrove.featuregate.featureGate.KnownFeatures.wp_proof _root_.Perennial.fmt.wp_Sprintf _root_.Perennial.sort.wp_Strings gp (DFrac.own 1) _ _ '
+                'EtcdGrove.etcdmain.knownLines_len $$ [Hgate] as %ksl %kl ⟨-, Hkl, %hkl⟩',
+                '· iframe Hgate',
+                'try wp_auto',
+                'wp_apply EtcdGrove.strings.Join.wp_proof _root_.Perennial.strings.wp_Join ksl kl _ 200 (EtcdGrove.etcdmain.knownLines_le hkl) (by decide) $$ [$Hkl] as %js -',
+                'try wp_auto'] + [
+                'wp_apply _root_.Perennial.strconv.wp_FormatBool', 'try wp_auto'] + _sprintf_d(10, 'x3') + _sprintf_d(4, 'x4') + _sprintf_d(31, 'x5')},
+    initfn_apply={'init.«0»': _init_steps(0, 'gatewayVars', _GATEWAY_VARS), 'init.«1»': _init_steps(1, 'proxyVars', _PROXY_VARS)},
+    finish=[f'ipersist H{x}' for x in ('ignored', 'fallbackFlagExit', 'fallbackFlagProxy', 'dirMember', 'dirProxy', 'dirEmpty')] + ['ipersist Sig'] + FIN_PRE[:6] + [
+        'imodintro', 'unfold etcdmainInit EtcdGrove.etcdmain.varsInit EtcdGrove.etcdmain.dirTypesInit', 'iframe #'])
+
 
 def gw_pattern_steps(p):
     """The steps of `p`'s variables `x = runtime.MustPattern(runtime.NewPattern(1, ops, pool, verb))`, in
