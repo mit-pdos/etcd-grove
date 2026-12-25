@@ -25,10 +25,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom AlarmMember.String.implOk 15783529964891505652
-axiom EtcdServer.leaseTimeToLive.implOk 193657149625632810
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 12843284939884407678
-axiom EtcdServer.monitorClusterVersions.implOk 6337268026997700240
-axiom EtcdServer.monitorStorageVersion.implOk 474350377116055540
+axiom EtcdServer.leaseTimeToLive.implOk 17011659736889519641
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 3925851892992362313
+axiom EtcdServer.monitorClusterVersions.implOk 15805678621980281617
+axiom EtcdServer.monitorStorageVersion.implOk 8195050813593611803
 axiom RangeRequest.String.implOk 5980989481163292013
 axiom auth.authStore.AuthInfoFromTLS.implOk 15075413939308232766
 axiom auth.newTokenProviderJWT.implOk 6500512556382501624
@@ -40,7 +40,7 @@ axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom http.ClientGet_implOk 5814865844614668936
+axiom http.ClientGet_implOk 5058295824391224745
 axiom http.CloseIdleConnections_implOk 16665761717057829270
 axiom http.Error_implOk 6538480867197856083
 axiom http.Flush_implOk 2652189255432775493
@@ -69,7 +69,7 @@ axiom http.respWrite_implOk 1928188100908996117
 axiom io.MultiReader.wp_proof 18409472140143122714
 axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
-axiom leasehttp.ClientDo.implOk 13607510879857225727
+axiom leasehttp.ClientDo.implOk 3758860569519853670
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom membership.RaftCluster.String.implOk 16626511724129195254
 axiom netutil.normalizeHost.implOk 10665481125517251591
@@ -93,7 +93,7 @@ axiom snap.Snapshotter.SaveDBFrom.implOk 1849912207444266159
 axiom storage.NewBackendQuota.wp_proof 11561677301911437554
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom transport.NewTimeoutTransport.implOk 11137816158578094010
+axiom transport.NewTimeoutTransport.implOk 16897210441625916923
 axiom transportErrEtcdTree_okP 12996622198390268771
 axiom txn.WarnOfExpensiveRequest.implOk 8761204170492549589
 axiom txn.WarnOfFailedRequest.implOk 15490797020344157899

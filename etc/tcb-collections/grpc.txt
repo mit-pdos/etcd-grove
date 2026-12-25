@@ -75,7 +75,7 @@ axiom grpc_prometheus.NewServerMetrics.implOk 3888119514242489233
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 7777361375706003256
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 3997625729784311470
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 7063795926596824752
-axiom http.ClientGet_implOk 5814865844614668936
+axiom http.ClientGet_implOk 5058295824391224745
 axiom http.CloseIdleConnections_implOk 16665761717057829270
 axiom http.Error_implOk 6538480867197856083
 axiom http.Flush_implOk 2652189255432775493

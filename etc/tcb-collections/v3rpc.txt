@@ -22,7 +22,7 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 193657149625632810
+axiom EtcdServer.leaseTimeToLive.implOk 17011659736889519641
 axiom RangeRequest.String.implOk 5980989481163292013
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
 axiom context.WithValue.wp_core 17828242031325267059
@@ -37,7 +37,7 @@ axiom http.RespCloseAny_implOk 8380185000277107222
 axiom http.RespClose_implOk 11140614294490959366
 axiom http.WithContext_implOk 16070133181882472722
 axiom http.respRead_implOk 13117594921806382141
-axiom leasehttp.ClientDo.implOk 13607510879857225727
+axiom leasehttp.ClientDo.implOk 3758860569519853670
 axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom otelgrpc.NewServerHandler.implOk 2851230818501681631
 axiom pbAuthEnableRequestT_reg 1858371192864631156

@@ -26,8 +26,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom AlarmMember.String.implOk 15783529964891505652
-axiom EtcdServer.monitorClusterVersions.implOk 6337268026997700240
-axiom EtcdServer.monitorStorageVersion.implOk 474350377116055540
+axiom EtcdServer.monitorClusterVersions.implOk 15805678621980281617
+axiom EtcdServer.monitorStorageVersion.implOk 8195050813593611803
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -180,7 +180,7 @@ axiom storage.NewBackendQuota.wp_proof 11561677301911437554
 axiom streamKeyFromCtx.implOk 1132776832556162526
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom transport.NewTimeoutTransport.implOk 11137816158578094010
+axiom transport.NewTimeoutTransport.implOk 16897210441625916923
 axiom txn.WarnOfExpensiveRequest.implOk 8761204170492549589
 axiom txn.WarnOfFailedRequest.implOk 15490797020344157899
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
