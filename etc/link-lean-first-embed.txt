@@ -59,3 +59,7 @@ embed_isMemberInitialized: embed_Config__GetLogger
 # (real start-up P11, 2026-12-25) the constructors of the client port's HTTP server
 embed_serveCtx__createMux: =http.NewServeMux_ok =http.Handle_ok
 embed_createAccessController: zap_NewNop
+# (real start-up P11, 2026-12-25) what `serveClients` calls before it serves
+embed_configureHTTPServer:
+embed_Etcd__grpcGatewayDial:
+grpc_KeepaliveParams:

@@ -25,9 +25,11 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.Config__getMetricsURLs
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__Err
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__GetLogger
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__errHandler
+public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__grpcGatewayDial
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__startHandler
 public import Proof.go_etcd_io.etcd.server.v3.embed.NewConfig
 public import Proof.go_etcd_io.etcd.server.v3.embed.checkHostURLs
+public import Proof.go_etcd_io.etcd.server.v3.embed.configureHTTPServer
 public import Proof.go_etcd_io.etcd.server.v3.embed.createAccessController
 public import Proof.go_etcd_io.etcd.server.v3.embed.isMemberInitialized
 public import Proof.go_etcd_io.etcd.server.v3.embed.parseBackendFreelistType
@@ -44,6 +46,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__KnownFeature
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
+public import Proof.google_golang_org.grpc.KeepaliveParams
 public import Proof.maps.Copy
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_uber_org.zap.Config__Build
@@ -226,6 +229,10 @@ theorem embed.Etcd.wp_errHandler :
     EtcdGrove.embed.Etcd.errHandler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.Etcd.errHandler.wp_proof embed.Etcd.wp_GetLogger zap.wp_Error zap.Logger.wp_Error
 
+theorem embed.Etcd.wp_grpcGatewayDial :
+    EtcdGrove.embed.Etcd.grpcGatewayDial.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.Etcd.grpcGatewayDial.wp_proof
+
 theorem embed.Etcd.wp_startHandler :
     EtcdGrove.embed.Etcd.startHandler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.Etcd.startHandler.wp_proof embed.Etcd.wp_errHandler _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done
@@ -250,6 +257,10 @@ theorem embed.wp_NewConfig [HasExt reflectExt] :
     EtcdGrove.embed.NewConfig.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.NewConfig.wp_proof _root_.Perennial.net.url.Parse.wp features.wp_NewDefaultServerFeatureGate embed.Config.wp_InitialClusterFromName
 
+theorem embed.wp_configureHTTPServer :
+    EtcdGrove.embed.configureHTTPServer.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.embed.configureHTTPServer.wp_proof
+
 theorem embed.wp_createAccessController :
     EtcdGrove.embed.createAccessController.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.createAccessController.wp_proof zap.wp_NewNop
@@ -265,6 +276,10 @@ theorem embed.serveCtx.wp_createMux :
 theorem embed.serveCtx.wp_startHandler :
     EtcdGrove.embed.serveCtx.startHandler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.serveCtx.startHandler.wp_proof _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done
+
+theorem grpc.wp_KeepaliveParams :
+    EtcdGrove.grpc.KeepaliveParams.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.KeepaliveParams.wp_proof
 
 end links_hasLC
 
