@@ -67911,6 +67911,16 @@ The two production deployment statements are unchanged.
 - **Change**: a new field, `discovery`. The one place that builds a `stateOk` (`dist/server/MainArgs.lean`) proves it.
 - **Decision**: made; a stronger fact, every user still proves.
 
+### 2026-12-25: `cMux.Serve` takes one level of the thread's token
+
+- **Spec**: `cmux.cMux.Serve.spec` and `cmux.cMux.serve.spec` (`Spec/github_com/soheilhy/cmux/`).
+- **Defect**: `Serve` took and gave back a whole `threadTok`. etcd calls it in goroutines that `Etcd.startHandler`'s wait group counts, and that group's `Done` keeps
+  level 0 of the token, so no caller in `embed` could have met the spec.
+- **Change**: `levelTok 1` in place of `threadTok`, the wait group by `sync.tokJoinL` at level 1, and at most `2 ^ 30` threads where it was `2 ^ 31` (the
+  levelled join asks that twice the thread bound fit in the wait group's counter). `serve` gives back `levelTok 0`. A caller with a whole token splits it.
+- **Other branches**: `p2-su-serve-fix/2026-12-24` (frozen) still has the old text. The two must agree when it lands: this one is meant to win.
+- **Decision**: made, approved by the coordinator; the two specs had no user outside cmux.
+
 ### 2026-12-25: `NewConfig`'s feature gate is not nil
 
 - **Spec**: `etcdmain.newConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean`), and `etcdmain.gateLaw` (`StartState.lean`), its form in `ownStart`.
