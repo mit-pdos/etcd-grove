@@ -116,7 +116,9 @@ not one gives the limit `0`, which is one). **The model has no run with a limit 
 theorem about a program that calls `FDLimit` says nothing of such a run. Linux has none (v7.0):
 `do_prlimit` (`kernel/sys.c`) refuses a hard limit above `fs.nr_open` with `EPERM`, whatever the caller's
 privileges, and a soft limit above the hard one; `fs.nr_open` is one number for the whole machine, containers
-included, at most `sysctl_nr_open_max` (`fs/file.c`), `INT_MAX` rounded down to a multiple of 64. And
+included, at most `sysctl_nr_open_max` (`fs/file.c`), `INT_MAX` rounded down to a multiple of 64. Measured
+(2026-12-25, root, kernel 7.0.0-1021-gcp, `fs.nr_open` = 2147483584): a limit of 2147483584 (`2 ^ 31 - 64`) is accepted and
+read back; 2147483585, `2 ^ 31 - 1`, `2 ^ 31`, `2 ^ 32` and `2 ^ 64 - 1` give `EPERM`, the limit unchanged. And
 `(0, Errno(e))` for the call's nonzero errno: the model's, for any nonzero `e`. -/
 noncomputable def FDLimit.impl : val :=
   λ: <>,
