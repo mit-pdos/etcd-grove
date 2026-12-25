@@ -15,13 +15,14 @@ All of it is committed on the branch; none of it is approved, and no baseline is
 **What it does to `etcd_robust`, `etcd_robust_nocrash` and `k8s_robust`.** Their text does not change, and all three still prove. But their meaning rests on two of the changes (`Closure.lean` beside this file walks every
 constant of a statement and prints the path):
 
-* **D27 is in the statements.** They run the programs over the net extension's semantics, and D27 removes executions from it: those in which a `Read` times out and a later one returns bytes with no read deadline set in
-  between. So each theorem speaks of fewer executions than before, all of them ones that Go does not have, by part 1. Formally that is a weaker theorem, and needs the sign-off such a change needs.
+* **D27 is in the statements.** They run the programs over the net extension's semantics, and D27 removes executions from it: those in which a `Read` times out and a later one, with no read deadline set in
+  between, returns anything but a timeout: bytes, the end of the stream or a reset. So each theorem speaks of fewer executions than before, all of them ones that Go does not have, by part 1. Formally that is a weaker theorem, and needs the sign-off such a change needs.
 * The body of `(*http.Server).Serve` is in the statements, through `net/http`'s class of assumptions, as `http.Serve`'s was.
 * The contract and `grpcServeTokLis` are not. They are in axioms the theorems rest on: `grpc.Server.Serve.wp_proof` and `http.ServerServe_implOk`, which all three use, the second through `http.Serve`'s translated body.
 
-**State of review.** Three independent reviews so far. The first refuted the first version (two attacks). The second accepted the repaired one with limits. The third refuted that for http. This text
-is the repair of the third; nobody but its authors has reviewed it.
+**State of review.** Four independent reviews. The first refuted the first version (two attacks). The second accepted the repaired one with limits. The third refuted that for http. The fourth read
+the repair of the third (`377632d216d`): it found no unsound axiom and no Go execution that D27 removes, and corrected this text and the guard. Since that commit no statement, definition or trusted
+code has changed: only docstrings, notes and the guard.
 
 ## What changed since the third review
 
@@ -32,7 +33,7 @@ is the repair of the third; nobody but its authors has reviewed it.
   `Accept`, with no read timeout. **etcd's peer port, as `embed` builds it (5s), is not covered.** It needs a change of `timeoutConn` in the fork (`issues/etcd-peer-read-timeout-truncated-header.md`), which waits
   for a decision; its own semantics there are this contract's.
 * **A second limit** of the http axiom: handlers that reach `(*response).EnableFullDuplex` or `(*response).SetReadDeadline` (part 2).
-* **The guard** `etc/response-readfrom-check.py` catches the forms the review found it to miss, and has self-tests (part 5).
+* **The guard** `etc/response-readfrom-check.py` walks elaborated constants instead of searching text, and catches the forms the third and fourth reviews found it to miss (part 5).
 
 ## Which listeners meet the contract
 
@@ -41,14 +42,16 @@ listener (above).
 
 | `embed`'s program text | listener | covered |
 |---|---|---|
-| `serve.go:207`, client port, http | cmux over limit, keep-alive, TCP | yes |
-| `serve.go:213`, client port, grpc | the same | yes |
+| `serve.go:207`, client port, http | cmux's `Match(HTTP1())` over limit, keep-alive, TCP | **no**: `HTTP1()` has a spec without a proof, of clients that send the HTTP/2 preface only |
+| `serve.go:213`, client port, grpc | cmux's `Match(HTTP2())`, the same mux and address | yes, if the address serves gRPC clients only |
 | `serve.go:200`, client port, grpc only | limit, keep-alive, TCP | yes |
 | `etcd.go:889`, metrics port | keep-alive, TCP | yes |
 | `etcd.go:598-604`, peer port | cmux over **timeout**, keep-alive, TCP | **no** |
 
 "Covered" means that the listener meets the contract. `embed`'s functions are not proved. cmux's `Match` takes a hypothesis on what clients send
 (`cmux.sentOk`); for grpc's client, that its bytes start with the HTTP/2 preface, which nothing proves yet.
+
+Rows 207 and 213 are one mux at one address, and an address has one protocol, set once: http's or grpc's. So the two rows cannot both be used for real clients of one address.
 
 ## 1. The net extension: D27
 
@@ -369,6 +372,15 @@ so the client would read a response the handler never made. No proof reaches it 
 spec, and the specs of `io.Copy` exclude such a destination. Any future spec of it, or of `io.Copy` to a response writer, must
 revisit the contract; `etc/response-readfrom-check.py` fails if one appears.
 
+**Limit: it says nothing about a server with a nil `ErrorLog` in a program that gave the standard logger a writer that panics**
+(`log.SetOutput`). The server then logs through `log.Printf`, for one when a handler panics, which `handlerOk` allows, and the writer's
+panic ends the process. The old axiom had the same gap.
+
+**None of these limits is a premise**: `handlerOkP` does not exclude the three methods, nor `httpSrvCfgOk` the logger. What keeps them out is
+that no proof can run the calls. For the methods: they have no table entry, model or spec, and `etc/response-readfrom-check.py` fails if
+one appears, or a claim about one of the functions it lists as reaching them (a list made by hand from Go's source). For the logger: `log.SetOutput` is not translated, and nothing gives a
+proof the standard logger's memory; no check watches this one.
+
 Stated over the literal record of the sealed predicates and the opaque body, so that it names each opaque it speaks of (pin
 gate G-6). The postcondition says nothing of the error; in Go it is not nil. -/
 axiom ServerServe_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) :
@@ -503,7 +515,7 @@ index 6ac10d87078..9a25fd73e07 100644
 
 The header of `Proof/net/ListenerOk.lean` lists every use the two servers make of a listener and its connections, with the clause for each. Case by case, with what was tried: `notes/axiom-review/serve-any-listener.md`.
 
-**New** `Proof/net/ListenerOk.lean:116`
+**New** `Proof/net/ListenerOk.lean:118`
 
 ```lean
 /-- The method `m() bool` of the interface value `ii`, if its type has one, returns, needing nothing. -/
@@ -512,7 +524,7 @@ def boolMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
     □ ∀ Φ : val → IProp GF, ▷ (∀ b : Bool, Φ #b) -∗ WP (App (Val #(methods ii.ty m ii.v)) (Val #())) {{ Φ }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:125`
+**New** `Proof/net/ListenerOk.lean:127`
 
 ```lean
 /-- **`e` is an error of a listener or a connection** (not `nil`): `Error()`, and `Timeout()` and `Temporary()` if its
@@ -524,14 +536,14 @@ def netErrOk (e : GoInterface) : IProp GF :=
     (⌜ii.ty = go.GoType.PointerType net.OpError.ty⌝ → ∃ (pe : Loc) (v : net.OpError), ⌜ii.v = #pe⌝ ∗ pe ↦□ v))
 ```
 
-**New** `Proof/net/ListenerOk.lean:136`
+**New** `Proof/net/ListenerOk.lean:138`
 
 ```lean
 /-- `nil`, or an error (`netErrOk`). -/
 def netErrOrNil (e : GoInterface) : IProp GF := iprop(⌜e = interface.nil⌝ ∨ netErrOk e)
 ```
 
-**New** `Proof/net/ListenerOk.lean:142`
+**New** `Proof/net/ListenerOk.lean:144`
 
 ```lean
 /-- **`e` is an error of a connection's `Read`, `Write` or deadline method**, `io.EOF` aside (`connEOF`): an `*net.OpError`
@@ -544,21 +556,21 @@ def connErrOk (e : GoInterface) : IProp GF :=
     pe ↦□ v ∗ net.opErrOk v)
 ```
 
-**New** `Proof/net/ListenerOk.lean:154`
+**New** `Proof/net/ListenerOk.lean:156`
 
 ```lean
 /-- `nil`, or an error of a connection (`connErrOk`). -/
 def connErrOrNil (e : GoInterface) : IProp GF := iprop(⌜e = interface.nil⌝ ∨ connErrOk e)
 ```
 
-**New** `Proof/net/ListenerOk.lean:160`
+**New** `Proof/net/ListenerOk.lean:162`
 
 ```lean
 /-- `e` is the value of `io.EOF`. -/
 def connEOF (e : GoInterface) : IProp GF := iprop(globalAddr io.EOF ↦□ e ∗ netErrOk e)
 ```
 
-**New** `Proof/net/ListenerOk.lean:166`
+**New** `Proof/net/ListenerOk.lean:168`
 
 ```lean
 /-- **`x` is an address** (a `net.Addr`, not `nil`): `String()` and `Network()` return, needing nothing, and `fmt`
@@ -569,7 +581,7 @@ def netAddrOk (x : GoInterface) : IProp GF :=
     fmt.stringMethodSpec (GF := GF) ii go!"String" ∗ fmt.stringMethodSpec (GF := GF) ii go!"Network")
 ```
 
-**New** `Proof/net/ListenerOk.lean:178`
+**New** `Proof/net/ListenerOk.lean:180`
 
 ```lean
 /-- **The state of a connection's reader**: it may return bytes (`live`); its last `Read` failed, when `SetReadDeadline` and
@@ -581,7 +593,7 @@ inductive RdSt where
 deriving DecidableEq, Inhabited
 ```
 
-**New** `Proof/net/ListenerOk.lean:186`
+**New** `Proof/net/ListenerOk.lean:188`
 
 ```lean
 /-- What `Read` returns (`connReadOk`), into the buffer `p` that held `xs`, from the reader's state `Rd st R`, called when the read
@@ -595,7 +607,7 @@ def connReadPost (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) (k 
       ⌜ys = [] ∧ st' = .ended⌝ ∗ connEOF err))
 ```
 
-**New** `Proof/net/ListenerOk.lean:196`
+**New** `Proof/net/ListenerOk.lean:198`
 
 ```lean
 /-- **`Read` of a connection**, with the reader's state `Rd st R` (`R`: what was read): into a non-empty buffer, one of
@@ -614,7 +626,7 @@ def connReadOk (ii : GoInterfaceOk) (S : Nat → IProp GF) (Rd : RdSt → List w
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err); connReadPost S Rd k st R p xs n err }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:215`
+**New** `Proof/net/ListenerOk.lean:217`
 
 ```lean
 /-- **The count of a connection's calls of `SetReadDeadline` and `SetDeadline`**: `D k`, exclusive, the right to call them, called `k`
@@ -624,7 +636,7 @@ def rdlLaws (D S : Nat → IProp GF) : IProp GF :=
   iprop(□ (∀ k, D k -∗ D k ∗ S k) ∗ □ (∀ k j, D k -∗ S j -∗ ⌜j ≤ k⌝) ∗ □ (∀ k, S k -∗ □ S k) ∗ □ S 0)
 ```
 
-**New** `Proof/net/ListenerOk.lean:224`
+**New** `Proof/net/ListenerOk.lean:226`
 
 ```lean
 /-- **`Write` of a connection** `cn`'s acceptor's end, by the protocol `Q`: some first bytes `w` of the buffer are written
@@ -639,7 +651,7 @@ def connWriteOk (ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) : IProp GF :=
           ⌜w <+: xs ∧ n = W64 w.length ∧ (err = interface.nil → w = xs)⌝ ∗ connErrOrNil err }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:239`
+**New** `Proof/net/ListenerOk.lean:241`
 
 ```lean
 /-- The method `m() error` of `ii` returns `nil` or an error, needing nothing; `R` holds then. -/
@@ -648,7 +660,7 @@ def errMethodOk (ii : GoInterfaceOk) (m : GoString) (R : IProp GF) : IProp GF :=
     {{ (err : GoInterface), RET #err; netErrOrNil err ∗ □ R }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:248`
+**New** `Proof/net/ListenerOk.lean:250`
 
 ```lean
 /-- The method `m(t time.Time) error` of `ii` (`SetWriteDeadline`) returns `nil` or an error, needing nothing. -/
@@ -657,7 +669,7 @@ def deadlineMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
     {{ (err : GoInterface), RET #err; connErrOrNil err }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:257`
+**New** `Proof/net/ListenerOk.lean:259`
 
 ```lean
 /-- The method `m(t time.Time) error` of `ii` that sets the read deadline (`SetReadDeadline`, `SetDeadline`) returns `nil` or an
@@ -667,7 +679,7 @@ def rdlMethodOk (ii : GoInterfaceOk) (D : Nat → IProp GF) (m : GoString) : IPr
     {{ (err : GoInterface), RET #err; D (k + 1) ∗ connErrOrNil err }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:267`
+**New** `Proof/net/ListenerOk.lean:269`
 
 ```lean
 /-- The method `m() net.Addr` of `ii` returns an address, the same at every call. -/
@@ -676,7 +688,7 @@ def addrMethodOk (ii : GoInterfaceOk) (m : GoString) : IProp GF :=
     □ {{ (True : IProp GF) }} (App (Val #(methods ii.ty m ii.v)) (Val #())) {{ RET #x; True }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:276`
+**New** `Proof/net/ListenerOk.lean:278`
 
 ```lean
 /-- The optional methods of a connection that have no model here: `ii`'s type has no method `m`, or `ii`'s is the one of
@@ -689,7 +701,7 @@ def connPromoted (ii : GoInterfaceOk) (cn : Nat) (m : GoString) : IProp GF :=
         WP (App (Val #(methods ii.ty m ii.v)) (Val v)) {{ Φ }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:289`
+**New** `Proof/net/ListenerOk.lean:291`
 
 ```lean
 /-- **What a server finds by type assertion on a connection** (the file header).
@@ -712,7 +724,7 @@ def connOptOk (ii : GoInterfaceOk) (cn : Nat) : IProp GF :=
       ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty⌝)
 ```
 
-**New** `Proof/net/ListenerOk.lean:311`
+**New** `Proof/net/ListenerOk.lean:313`
 
 ```lean
 /-- **`LocalAddr()` and `RemoteAddr()` of the connection `cn`**: the network connection's own addresses (each a
@@ -725,7 +737,7 @@ def connAddrsOk (ii : GoInterfaceOk) (cn : Nat) : IProp GF :=
     □ {{ (True : IProp GF) }} (App (Val #(methods ii.ty go!"RemoteAddr" ii.v)) (Val #())) {{ RET #ra; True }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:323`
+**New** `Proof/net/ListenerOk.lean:325`
 
 ```lean
 /-- What was read of the direction towards the acceptor was sent, by the protocol `P` (up to extension, a step later); the
@@ -734,7 +746,7 @@ def connReadLaw (cn : Nat) (P : Proto GF) (Rd : RdSt → List w8 → IProp GF) :
   iprop(□ ∀ e R, Rd e R -∗ Rd e R ∗ ▷ protoPrefix P cn R ∗ sentLb (Gg := hG.goose_globalGS) cn false R)
 ```
 
-**New** `Proof/net/ListenerOk.lean:332`
+**New** `Proof/net/ListenerOk.lean:334`
 
 ```lean
 /-- **The methods of `ii`, the acceptor's end of the connection `cn`** (persistent; the file header), its reader's state
@@ -748,7 +760,7 @@ def connMethodsOk (ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (D S : Nat �
     connAddrsOk ii cn ∗ connOptOk ii cn)
 ```
 
-**New** `Proof/net/ListenerOk.lean:346`
+**New** `Proof/net/ListenerOk.lean:348`
 
 ```lean
 /-- **`c` is the acceptor's end of the connection `cn`, new**: nothing read, not ended (`Rd .live []`; a wrapper may have read ahead, its
@@ -759,7 +771,7 @@ def netConnOk (c : GoInterface) (cn : Nat) (P Q : Proto GF) : IProp GF :=
     connFresh (Gg := hG.goose_globalGS) cn true)
 ```
 
-**New** `Proof/net/ListenerOk.lean:353`
+**New** `Proof/net/ListenerOk.lean:355`
 
 ```lean
 /-- **What a listener at `la` accepts** (`la` an address or a wildcard): a connection dialed to an address `a` that `la`
@@ -769,7 +781,7 @@ def netAccepted (la : GoString) (P Q : GoString → Proto GF) (c : GoInterface) 
     netConnAt (extGlobalGS netExt (G := hG.goose_globalGS)) cn a ∗ netConnOk c cn (P a) (Q a))
 ```
 
-**New** `Proof/net/ListenerOk.lean:359`
+**New** `Proof/net/ListenerOk.lean:361`
 
 ```lean
 /-- `netAccepted`, of a listener whose connections are `*net.TCPConn`s (the `*net.TCPListener`): what etcd's
@@ -780,7 +792,7 @@ def tcpAccepted (la : GoString) (P Q : GoString → Proto GF) (c : GoInterface) 
     netConnOk c cn (P a) (Q a))
 ```
 
-**New** `Proof/net/ListenerOk.lean:368`
+**New** `Proof/net/ListenerOk.lean:370`
 
 ```lean
 /-- The methods of the listener `ii` that any thread may call at any time, and what a server asks of its type (the file
@@ -794,7 +806,7 @@ def lisSharedOk (ii : GoInterfaceOk) : IProp GF :=
       (methodSet ii.ty !! go!"SyscallConn" = none ∨ ii.ty = go.GoType.PointerType net.TCPListener.ty)⌝)
 ```
 
-**New** `Proof/net/ListenerOk.lean:381`
+**New** `Proof/net/ListenerOk.lean:383`
 
 ```lean
 /-- **`l` is a listener any thread may close**, at any time, any number of times (persistent). -/
@@ -802,7 +814,7 @@ def lisClosable (l : GoInterface) : IProp GF :=
   iprop(∃ ii : GoInterfaceOk, ⌜l = GoInterface.ok ii⌝ ∗ lisSharedOk ii)
 ```
 
-**New** `Proof/net/ListenerOk.lean:388`
+**New** `Proof/net/ListenerOk.lean:390`
 
 ```lean
 /-- `Accept` of the listener `ii`, one call at a time (`A`): a connection `c` with `C c`, or an error. -/
@@ -812,7 +824,7 @@ def lisAcceptOk (ii : GoInterfaceOk) (A : IProp GF) (C : GoInterface → IProp G
         A ∗ ((⌜err = interface.nil⌝ ∗ C c) ∨ netErrOk err) }})
 ```
 
-**New** `Proof/net/ListenerOk.lean:398`
+**New** `Proof/net/ListenerOk.lean:400`
 
 ```lean
 /-- **The right to serve the listener `l`, once** (exclusive), whoever else may close it: what it accepts meets `C`
@@ -920,19 +932,20 @@ index 96405fc2b36..d8ffc4c4fc3 100644
  # The two Snapshot pool constructors allocate a level-1 reader pool for
  # a fixed backend. Each slot consumes one rdTok and one bOpen. Both
 diff --git a/etc/gates.sh b/etc/gates.sh
-index d537725754c..5bb4228cd6e 100755
+index d537725754c..d60929f1db0 100755
 --- a/etc/gates.sh
 +++ b/etc/gates.sh
-@@ -580,6 +580,9 @@ python3 etc/exit-check.py || fail=1
- # no statement assumes a model of log.New beside log.Assumptions's unfolding to the translated body
- # (the retired log.NewModel; both would make a statement vacuous: etc/log-new-check.py)
- python3 etc/log-new-check.py || fail=1
-+# nothing says what (*http.response).ReadFrom, EnableFullDuplex and SetReadDeadline do: the listener contract does
-+# not cover a handler that reaches them (Proof/net/ListenerOk.lean; etc/response-readfrom-check.py)
-+python3 etc/response-readfrom-check.py || fail=1
- # every UseCachedSize use of the trust base (translated code, models, specs) is a reviewed one: the size-
- # cache freshness witness's global argument (#37 S3, PbCacheFresh.lean; etc/cachedsize-allow.txt)
- python3 etc/cachedsize-check.py || fail=1
+@@ -201,6 +201,10 @@ else
+ fi
+ # its selftests (etc/pin-tests/: the rows G-1/G-2 clear, and the negative cases that stay flagged)
+ "${cap[@]}" python3 etc/pin-check.py --selftest > "$tmp/pins.log" 2>&1 && echo "pin selftest: $(tail -1 "$tmp/pins.log" | sed 's/^pin-check: selftest: //')" || { echo "pin selftest: FAILED"; grep "FAIL\|error\|exited" "$tmp/pins.log" | head -20; fail=1; }
++# 3d. nothing says what (*http.response).ReadFrom, EnableFullDuplex and SetReadDeadline do: the listener contract does not
++# cover a handler that reaches them (Proof/net/ListenerOk.lean). A walk over the elaborated entries, axioms and classes of every
++# environment, with its self-tests; reads the .lake/tcb.json above (its axioms must all be walked)
++"${pcap[@]}" python3 etc/response-readfrom-check.py || fail=1
+ # its selftests, and the real axioms they name (`real-pass`) in the run above
+ "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
+ # the polarity walk of the axiom reviews (etc/polwalk.py): its self-test only (seconds), on toy axioms; the walk itself is run
 diff --git a/etc/import-all-check.py b/etc/import-all-check.py
 index 8a8e0400f7a..541ae5372ee 100755
 --- a/etc/import-all-check.py
@@ -976,10 +989,15 @@ index 493ff595fb5..3ae4f7e83a4 100644
  # reason. The allowed files each build it by consuming a listener's: the TCP listener's law, and the constructors of
 ```
 
-`etc/response-readfrom-check.py` is new and only makes the gates stricter. It fails on: a table entry, trusted body or axiom of `(*response).ReadFrom`, `SetReadDeadline` or `EnableFullDuplex`; the same of a net/http function that copies to its
-response writer, or of `httputil.ReverseProxy`; an axiom that names `io.Copy` and the like. An axiom that names a definition which names one of them, at any
-depth, fails too; one definition is allowed by name, `body.Close.impl`, which copies to `io.Discard` only. It reads this repository's text, not Perennial's, and does not see a definition reached only through a
-notation, a macro or a structure's field.
+`etc/response-readfrom-check.py` is new and only makes the gates stricter. It walks elaborated constants (`etc/ReadFromCheck.lean`), in every environment the results use, Perennial's included. It fails on:
+
+* a table entry of `*http.response`'s `ReadFrom`, `EnableFullDuplex`, `SetReadDeadline`, `SetDeadline` or `Hijack`; of a function or method that passes its response writer to them (`ServeContent`, `FileServer`,
+  `ResponseController`, `ReverseProxy`, `(*bufio.Writer).ReadFrom`, ...); or of a name or type it cannot tell;
+* a claim about one of these, about `io.Copy` and its like, or about an unknown method of an unknown type: in an axiom, an `opaque`, a class's field or a declaration with a `sorry`, however it is spelled.
+
+What a statement only asks of its user (the contract's own clauses) is no claim. Twelve findings are allowed, each by its exact declaration with a reason in the script; a stale one fails. The fourth review's 25 probes, of
+which the old text search missed 23, are among its 77 self-tests, and all are caught. **Not covered:** an axiom on a function that is not in its list, which is made by hand from go1.27.3, and whose Go body reaches `ReadFrom`; what an
+`opaque` predicate means; a premise of a theorem; a negated claim; a `sorry` no result depends on.
 
 ## 6. Trust rows
 
@@ -1115,7 +1133,7 @@ translate them. The contract says of them only that the wrapper's method is the 
 Tests in `examples/stdlib/servelis/` (1 to 3, 5, 6); 4 needs a type inside grpc's module (the test is on `p2-su-serve-review`).
 
 **What to attack.** Is there another place where net/http or grpc swallows a `Read` or `Write` error and goes on, with a deadline set in between? Is a call of `SetReadDeadline` by the server, between a failed `Read` and the
-next, possible inside a request (`abortPendingRead`, `(*conn).serve`'s idle and header deadlines)? Can a handler reach either limit through a method that has a spec here? Does D27 exclude something a Linux socket does?
+next, possible inside a request (`abortPendingRead`, `startBackgroundRead`, `(*conn).serve`'s idle and header deadlines)? Can a handler reach either limit through a method that has a spec here? Does D27 exclude something a Linux socket does?
 
 ## 9. Not proved, or known by reading only
 
@@ -1123,6 +1141,9 @@ next, possible inside a request (`abortPendingRead`, `(*conn).serve`'s idle and 
 * That Go's runtime behaves as D27 says: by reading its source, and the tests.
 * The witness of `ServerServe_implOk` returns an error at once: it shows that the statement has a model, nothing about serving. grpc's axiom has none, as before.
 * The seals of `lisServe` and `netListenerServe`: `etc/import-all-check.py`, not Lean.
-* `ErrorLog` nil: a program that gives the standard logger a panicking writer makes `Serve` panic. The old axiom had the same gap.
+* The client port's HTTP side (`serve.go:207`): `cmux.HTTP1.spec` has no proof, and says nothing of a client that speaks HTTP/1. An address shared by HTTP/1 and gRPC clients has no protocol here.
+* The http axiom's four limits (`ReadFrom`, `EnableFullDuplex`, `SetReadDeadline`, a nil `ErrorLog`) are not premises. The first three are kept out by missing specs and the guard; the fourth by
+  missing specs alone.
+* `ErrorLog` nil: a program that gives the standard logger a panicking writer (`log.SetOutput`) makes `Serve` panic. The old axiom had the same gap.
 * No law yet gives `httpSrvCfgOk`'s `isDiscard` for `log.New(io.Discard, "", 0)`, which `embed` uses.
 * `srv.Shutdown` and `srv.Close`, which `embed` calls when it stops: no proof.
