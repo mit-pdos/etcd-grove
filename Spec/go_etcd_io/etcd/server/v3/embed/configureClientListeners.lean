@@ -1,5 +1,5 @@
 /-
-`embed.configureClientListeners` (`server/embed/etcd.go:644`) and the three laws its proof takes. (p2-su-start, 2026-12-25) Lean-first, no Rocq counterpart.
+`embed.configureClientListeners` (`server/embed/etcd.go:644`) and the laws its proof takes. (p2-su-start, 2026-12-25) Lean-first, no Rocq counterpart.
 -/
 module
 
@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
-/-- **`cfg.ClientSelfCert()`** with no `--auto-tls`: it returns nil at once. An open obligation: the method is translated by name only. -/
+/-- **`cfg.ClientSelfCert()`** with no `--auto-tls`: it returns nil at once. -/
 abbrev embed.Config.ClientSelfCert.law : Prop :=
   ∀ (p : Loc) (c : Config), c.ClientAutoTLS' = false →
   {{ (p ↦ c : IProp GF) }}

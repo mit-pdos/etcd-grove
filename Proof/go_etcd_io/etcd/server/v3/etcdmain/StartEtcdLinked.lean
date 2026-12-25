@@ -5,7 +5,7 @@ The hypotheses left:
 
 * pieces of `embed.StartEtcd` not proved: `configurePeerListeners.law` (P3), `Etcd.Close.lawEarly` (P5),
   `Etcd.servePeers.law` (P8), `Etcd.serveClients.law` (P9 to P11);
-* `configureClientListeners` is proved (P4) over `Config.ClientSelfCert.law` (its body is translated, not proved). That a limit on file descriptors is
+* `configureClientListeners` is proved (P4), with no hypothesis left. That a limit on file descriptors is
   below `2 ^ 31` (`runtime.FDLimit.lawBound`) is proved from the trusted model of `FDLimit`, which has no run with a larger one: these theorems say
   nothing of such a run, and Linux has none (`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`);
 * `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (translated by name only);
@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.strconv.FormatUint
 public import Proof.go_etcd_io.etcd.server.v3.embed.configureClientListeners
+public import Proof.go_etcd_io.etcd.server.v3.embed.Config__ClientSelfCert
 public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDLimit
 public import Proof.go_etcd_io.etcd.server.v3.embed.newServeCtx
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Link
@@ -91,12 +92,11 @@ theorem runtime.FDLimit.lawBound_holds [package_sem : _root_.Perennial.go_etcd_i
   · ipureintro; intro _; exact h.2
   iexact He
 
-/-- **`configureClientListeners`**, over the one law that no proof gives. -/
+/-- **`configureClientListeners`**. -/
 theorem embed.configureClientListeners.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
-    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (wp_SelfCert : embed.Config.ClientSelfCert.law (GF := GF) (hG := hG)) :
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     embed.configureClientListeners.spec (GF := GF) (hG := hG) :=
-  embed.configureClientListeners.wp_proof wp_SelfCert runtime.FDLimit.lawBound_holds embed_config.embed.wp_updateCipherSuites embed_config.embed.wp_updateMinMaxVersions
+  embed.configureClientListeners.wp_proof embed.Config.ClientSelfCert.wp_proof runtime.FDLimit.lawBound_holds embed_config.embed.wp_updateCipherSuites embed_config.embed.wp_updateMinMaxVersions
     embed_config.embed.wp_resolveURL (embed.newServeCtx.wp_proof context.WithCancelBackground.wp_proof) transport.TLSInfo.wp_Empty
     transport.wp_NewListenerWithOpts transport.wp_WithSocketOpts transport.wp_WithSkipTLSInfoCheck transport.wp_LimitListener
     flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal http.URLStringAny_ok flags.zap.wp_String zap.Uint64.wp_proof zap.Int'.wp_proof
@@ -130,7 +130,6 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
         (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
       {{ RET #(); U srv }})
     (wp_peerListeners : embed.configurePeerListeners.law (GF := GF) (hG := hG) Ap Lp)
-    (wp_SelfCert : embed.Config.ClientSelfCert.law (GF := GF) (hG := hG))
     (wp_CloseEarly : embed.Etcd.Close.lawEarly (GF := GF) (hG := hG) Lp)
     (wp_servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V)
     (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W)
@@ -138,7 +137,7 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     (wp_ParseDuration : time.ParseDuration.spec (GF := GF) (hG := hG)) :
     embed.StartEtcd.spec (GF := GF) (hG := hG) Ap (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
   embed.StartEtcd.wp_proof Ap _ Lp (fun l => lisServe l (netAccepted la P Q)) Er G U V W hEr hW hStart wp_peerListeners
-    (embed.configureClientListeners.wp_linked wp_SelfCert la P Q)
+    (embed.configureClientListeners.wp_linked la P Q)
     (embed.startDefer.lawFail_holds Lp _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) wp_CloseEarly)
     wp_servePeers wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
     embed_config.embed.wp_isMemberInitialized embed_config.embed.wp_parseBackendFreelistType

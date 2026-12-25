@@ -424,9 +424,8 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 
 | Hypothesis | What would prove it |
 |---|---|
-| `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen`, and `PeerSelfCert`'s body translated |
-| `Config.ClientSelfCert.law` | its body: drop `!Config.ClientSelfCert` from `Code/go_etcd_io/etcd/server/v3/embed.toml` |
-| `Etcd.Close.lawEarly` | P5: `zap.Logger.Sync` and `verify.MustVerifyIfEnabled` translated |
+| `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen` (`PeerSelfCert`'s body is translated) |
+| `Etcd.Close.lawEarly` | P5 (`zap.Logger.Sync` and `verify.MustVerifyIfEnabled` are translated) |
 | `Etcd.servePeers.law` | P8 |
 | `Etcd.serveClients.law` | P9 to P11 |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
