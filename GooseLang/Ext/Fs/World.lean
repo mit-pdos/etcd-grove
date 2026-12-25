@@ -114,7 +114,11 @@ theorem fsEnv_indep [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFun
 /-- **The environment of the generation `L` satisfies `P`**, under every registration of the Linux
 extension (all the same, `fsEnv_indep`): binder-free, so that a premise or a postcondition about the
 environment (`ETCD_VERIFY` off, no proxy variable set) can be stated in a context that does not fix
-the extension; a proof that runs `Getenv` reads it at its own instances (`EnvAll.get`). -/
+the extension; a proof that runs `Getenv` reads it at its own instances (`EnvAll.get`).
+
+**Not for a premise of a trusted statement**: it holds of any `P` when the extension is not registered at `fs_interp`,
+and which interpretation (`GooseInterp`) registers it is the proof's choice, not the program's. Use `EnvIs`
+(#102, 2026-12-25; `Proof/net/http/EnvAllFree.lean` shows it). -/
 def EnvAll [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [L : GooseLocalGS GF]
     (P : (GoString → GoString) → Prop) : Prop :=
   ∀ (S : ExtSemantics fsExt) (hX : @HasExt _ _ _ fsExt S fs_interp),
@@ -132,6 +136,32 @@ theorem EnvAll.get [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics 
     [hX : HasExt fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF]
     {P : (GoString → GoString) → Prop} (h : EnvAll (L := L) P) : P (fun k => fsEnv (L := L) k) :=
   h S hX
+
+/-- **The environment of the generation `L` satisfies `P`, and the Linux extension is registered** (at its
+interpretation `fs_interp`): binder-free, as `EnvAll`, but never true for want of a registration. What a premise about the
+environment (`ETCD_VERIFY` off, no proxy variable set) says, above all in a trust-boundary axiom. From
+`envIs_of` where the extension is in scope; read with `EnvIs.get`. -/
+def EnvIs [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    (P : (GoString → GoString) → Prop) : Prop :=
+  ∃ (S : ExtSemantics fsExt) (hX : @HasExt _ _ _ fsExt S fs_interp),
+    P (fun k => @fsEnv _ _ _ S hX GF L k)
+
+theorem envIs_of [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics fsExt]
+    [hX : HasExt fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    {P : (GoString → GoString) → Prop} (h : P (fun k => fsEnv (L := L) k)) : EnvIs (L := L) P :=
+  ⟨S, hX, h⟩
+
+/-- `EnvIs` is the stronger one. -/
+theorem EnvIs.all [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
+    [L : GooseLocalGS GF] {P : (GoString → GoString) → Prop} (h : EnvIs (L := L) P) :
+    EnvAll (L := L) P := by
+  obtain ⟨S, hX, h⟩ := h
+  exact envAll_of h
+
+theorem EnvIs.get [GooseExts] [GooseSemantics] [GooseInterp] [S : ExtSemantics fsExt]
+    [hX : HasExt fsExt] {GF : BundledGFunctors} [L : GooseLocalGS GF]
+    {P : (GoString → GoString) → Prop} (h : EnvIs (L := L) P) : P (fun k => fsEnv (L := L) k) :=
+  h.all.get
 
 /-! ## Resources -/
 
