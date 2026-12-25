@@ -3,7 +3,7 @@
 
 * `startOk`: what a command line's state must meet beyond `stateOk`, for the calls between `parse` and `startEtcd`.
 * `ownStart`: what the function holds when it calls `startEtcd(&cfg.ec)`.
-* `startEtcd.law F Q`, `afterStart.law Q`: the two pieces not proved here, `startEtcd` and the statements after it, joined by any `Q`. `F` is what
+* `startEtcd.law F Q`, `afterStart.law Q`: `startEtcd` and the statements after it (`startEtcd.lean`, `AfterStart.lean`), joined by any `Q`. `F` is what
   `startEtcd` needs besides `ownStart` (the WAL's directory, the network, ...), which this function only passes on.
 * `storeTracing.law`: the function's first statement, `grpc.EnableTracing = false`.
 -/
@@ -11,6 +11,7 @@ module
 
 public import Code.go_etcd_io.etcd.server.v3.etcdmain
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StateOk
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.DataDir
 public import Proof.go_etcd_io.etcd.server.v3.embed.Logging
 public import Proof.go_etcd_io.etcd.server.v3.features.FlagGates
@@ -250,7 +251,7 @@ variable [sem : go.Semantics]
 /-- **The statements after `startEtcd` never return** (they end in `osutil.Exit`, `os.Exit` or `Fatal`), from what `startEtcd` returned. -/
 abbrev etcdmain.afterStart.law (Q : Loc → Loc → Loc → GoInterface → IProp GF) : Prop :=
   ∀ (cfgP lgP errP stoppedP errcP p lg stopped errc : Loc) (err : GoInterface),
-  {{ zapLoggerOk lg ∗ cfgP ↦ p ∗ lgP ↦ lg ∗ errP ↦ err ∗ stoppedP ↦ stopped ∗ errcP ↦ errc ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ zapLoggerOk lg ∗ cfgP ↦ p ∗ lgP ↦ lg ∗ errP ↦ err ∗ stoppedP ↦ stopped ∗ errcP ↦ errc ∗
       Q (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) stopped errc err }}
     (etcdmain.afterStart cfgP lgP errP stoppedP errcP)
   {{ (v : val), RET v; False }}

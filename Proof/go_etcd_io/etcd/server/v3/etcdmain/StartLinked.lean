@@ -3,7 +3,7 @@
 around them, at the linked results of what they call, for a deployment's logging. The hypotheses left are
 
 * `parse`'s two (`ParseLinked.lean`);
-* `etcdmain.storeTracing.law`, and the pieces not proved here, `etcdmain.startEtcd.law` and `etcdmain.afterStart.law`.
+* `etcdmain.storeTracing.law`, and `etcdmain.startEtcd.law` and `etcdmain.afterStart.law` (`StartEtcdLinked.lean`).
 
 Its precondition takes `isPkgInit etcdmain`, which `etcdmain.wp_initialize'` (`InitLinked.lean`) gives.
 -/

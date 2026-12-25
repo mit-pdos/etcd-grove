@@ -46,19 +46,23 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assu
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The Go laws that `etcdmain.Main` still rests on.** `Ap`: the right to listen on the peer URLs; the client listener is at `la`, with protocols `P`, `Q`; `Lp`:
-a peer listener; `U`, `V`, `W`: the server started, its peers served, its clients served; `Ret`: what `startEtcd` returns. -/
+a peer listener; `U`, `V`, `W`: the server started, its peers served, its clients served. -/
 structure etcdmain.MainLaws (Ap : List _root_.Perennial.net.url.URL → IProp GF) (la : GoString) (P Q : GoString → Proto GF)
-    (Lp : GoInterface → IProp GF) (U V W : Loc → IProp GF) (Ret : Loc → Loc → Loc → GoInterface → IProp GF) : Prop where
+    (Lp : GoInterface → IProp GF) (U V W : Loc → IProp GF) : Prop where
   /- parts of etcd's start with no proof yet -/
   peerListeners : embed.configurePeerListeners.law (GF := GF) (hG := hG) Ap Lp
   servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V
   serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W
-  afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Ret
+  /-- `signal.Notify` and what a signal may do: not decided. -/
+  handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
+  /-- `daemon.SdNotify`, by `NOTIFY_SOCKET`: not decided. -/
+  notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG)
   /-- **Not provable today**: it stores to a variable that grpc's package fact keeps read-only (see the file header). -/
   storeTracing : etcdmain.storeTracing.law (GF := GF) (hG := hG)
   /- functions translated by name only, or facts that a package's initialization does not give -/
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
+  urlsString : types.URLs.String.law (GF := GF) (hG := hG)
   timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
   compact : slices.Compact.spec (GF := GF) (hG := hG)
   sprintfEnabled : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)
@@ -97,14 +101,6 @@ def Stage1.wrapperGives (L : GooseLocalGS etcdDistGF) : IProp etcdDistGF :=
 /-- The flags of the member with configuration `cv`, without a metrics address. -/
 abbrev Stage1.memberFlags (cv : server.Config) : List etcdmain.MainArg := mainArgs (memberArgCfg cv) (d.members.map peerOf)
 
-/-- What `startEtcd` returns at the member's flags, `W0` left by the serving goroutines. -/
-def Stage1.memberRet (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl : GoString) (W0 : Loc → IProp etcdDistGF)
-    (ec stopped errc : Loc) (err : GoInterface) : IProp etcdDistGF :=
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ r0 : embed.CfgRefs, etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv)) (memberPick d)
-    (errReadable (hG := hG)) (etcdmain.serving W0) ec stopped errc err)
-
 /-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine** (see the file header; **no use today**, because
 `etcdmain.MainLaws.storeTracing` has no proof). After an update, two parts: the call is safe and never returns; and, whenever the machine
 crashes, the next generation `L'` has the member's crash invariant again. -/
@@ -123,8 +119,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     (hlaws : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) Ap cv.Client' P Q Lp
-        (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
-        (Stage1.memberRet d L cv lvl W0)) :
+        (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     (-- the member's crash invariant, and what the wrapper gives
@@ -201,7 +196,8 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
       _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
       (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
     have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
-      (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart hlaws.afterStart
+      (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart
+        (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
         hlaws.sprintfEnabled hlaws.compact)
     iapply hMain argsSl prog _ g σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
       $$ [HD Hown Hap Hrun Htok Hsp]

@@ -68116,3 +68116,14 @@ The two production deployment statements are unchanged.
   `Main(args)`, and takes `isPkgInit etcdmain` and the package state together from what the initializer leaves (`etcdmain.initialized_rows`). Not derived: `DefaultLogLevel ↦□ lvl`.
   `logutil`'s initializer proves it (`"info"`) and drops it. A third conjunct of `logutilInit` gives it, and was tried, but it moves the fingerprints of the axioms whose
   statements reach that package fact, so it waits for approval.
+  `Main(args)`, and takes every row about packages from what the initializer leaves (`etcdmain.initialized_rows`). For `DefaultLogLevel` that needed one more conjunct of
+  `logutilInit`: the variable is `"info"` for good, which its initializer had proved and dropped.
+
+### 2026-12-25: `etcdmain.afterStart.law` proved over three laws
+
+- **Spec**: the statements of `startEtcdOrProxyV2` after `startEtcd` (`etcdmain.afterStart.law`), until now a hypothesis (`MainLaws.afterStart`).
+- **Change**: its precondition also has `isPkgInit etcdmain`, which the caller has. Proved in `Proof/go_etcd_io/etcd/server/v3/etcdmain/AfterStart.lean` from what
+  `startEtcd` returns: an error that can be read is printed and the program exits; a started server is waited for, then `osutil.Exit` (new spec, proved).
+- **What it takes** (`MainLaws.{handleInterrupts,notifySystemd,urlsString}` in place of `afterStart`): `osutil.HandleInterrupts(lg)` returns; `notifySystemd(lg)` returns;
+  `types.URLs.String()` of at most one URL returns. The first two wait for a decision about signals and `NOTIFY_SOCKET`; the third is translated by name only.
+- **Decision**: made; no axiom.
