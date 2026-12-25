@@ -29,6 +29,7 @@ are assumptions about package initialization only once an `Init.lean` proves a p
 -/
 module
 
+public import Proof.encoding.csv.Base
 public import GeneratedProof.k8s_io.apiserver.pkg.storage.etcd3
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Base
 public import Perennial.Proof.strings.Base

@@ -3,6 +3,7 @@ module
 
 public import GeneratedProof.github_com.spf13.pflag
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.encoding.csv
 
 @[expose] public section
 noncomputable section

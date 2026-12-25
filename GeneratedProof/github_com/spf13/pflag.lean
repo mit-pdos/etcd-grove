@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import GeneratedProof.encoding.csv
 public import Perennial.Golang.Theory
 public import Code.github_com.spf13.pflag
 

@@ -804,7 +804,7 @@ PROJECTS = [
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
                     # (real start-up, initializers) p2-su-initmisc's packages
                     "github.com/google=", "github.com/gorilla=", "github.com/sirupsen=", "go.yaml.in=", "sigs.k8s.io=",
-                    "golang.org/x/net=", "runtime/trace=", "internal/profile=", "os/user=", "io/ioutil=",
+                    "golang.org/x/net=", "runtime/trace=", "encoding/csv=", "mime/quotedprintable=", "internal/profile=", "os/user=", "io/ioutil=",
                     "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "github.com/cenkalti=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
@@ -1276,8 +1276,11 @@ PROJECTS = [
             "golang.org/x/net/context",
             "internal/profile",
             "os/user",
+            # (p2-su-omit stage 2) cheap initializers of etc/omitted-inits.txt's old lines
+            "encoding/csv", "mime/quotedprintable", "google.golang.org/grpc/internal/buffer",
         ],
-        owned=[os.path.join("go_etcd_io", "etcd"),
+        owned=[os.path.join("encoding", "csv"), os.path.join("mime", "quotedprintable"),
+               os.path.join("go_etcd_io", "etcd"),
                # (real start-up, 2026-12-24) the initializers' packages
                os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "gorilla"),
                os.path.join("github_com", "sirupsen"), "go_yaml_in", "sigs_k8s_io",
@@ -2740,7 +2743,7 @@ PROJECTS = [
                     "golang.org/x/time=", "container/heap=", "github.com/go-logr=",
                     # pflag, names only: `FlagSet`, which featuregate's `MutableFeatureGate.AddFlag`
                     # names (so that goose translates the interface: the driver's noStreaming)
-                    "github.com/spf13=",
+                    "encoding/csv=", "github.com/spf13=",
                     # types only (the context sweep's fixes, 2026-11-13): runtime/trace's context
                     # key and `Task`, which `k8sctx.k8sCtxOk` names (Code/runtime/trace.toml)
                     "runtime/trace=",

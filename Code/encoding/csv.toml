@@ -1,0 +1,4 @@
+# (real start-up, p2-su-omit stage 2) in etcdmain's import closure for its package initializer only: its variables;
+# its functions names only (nothing translated calls them).
+translate = ["!*", "ErrBareQuote", "ErrQuote", "ErrFieldCount", "ErrTrailingComma", "errInvalidDelim"]
+imports = ["!*", "errors"]

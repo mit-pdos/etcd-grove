@@ -2,7 +2,7 @@
 # `MutableFeatureGate.AddFlag` names, so that goose translates featuregate's interfaces (the
 # driver's noStreaming calls `MutableVersionedFeatureGate.Set`). Types stay axiomatized.
 translate = ["!*"]
-imports = ["!*"]
+imports = ["!*", "encoding/csv"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

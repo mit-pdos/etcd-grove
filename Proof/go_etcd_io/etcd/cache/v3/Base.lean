@@ -19,6 +19,7 @@ package initialization, as in `Proof/go_etcd_io/raft/v3/Base.lean`: nothing prov
 -/
 module
 
+public import Proof.google_golang_org.grpc.internal.buffer.Base
 public import Code.go_etcd_io.etcd.cache.v3
 public import GeneratedProof.go_etcd_io.etcd.cache.v3
 public import Perennial.Proof.ProofPrelude
