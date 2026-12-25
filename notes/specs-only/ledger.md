@@ -68112,3 +68112,7 @@ The two production deployment statements are unchanged.
 - **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
   their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
 - **Decision**: made; no axiom.
+- **What the preconditions rest on now** (`Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean`): `etcdmain.initMain.wp_of` runs `etcdmain`'s initializer and then
+  `Main(args)`, and takes `isPkgInit etcdmain` and the package state together from what the initializer leaves (`etcdmain.initialized_rows`). Not derived: `DefaultLogLevel ↦□ lvl`.
+  `logutil`'s initializer proves it (`"info"`) and drops it. A third conjunct of `logutilInit` gives it, and was tried, but it moves the fingerprints of the axioms whose
+  statements reach that package fact, so it waits for approval.
