@@ -1150,7 +1150,8 @@ LEAN_FIRST["--cmux"] = ("link-lean-first-cmux.txt", "github_com.soheilhy.cmux",
 NAMESPACED["--cmux"] = "cmux_links"
 EXTS["--cmux"] = "[HasExt Net.netExt]"
 PKG_ASMS["--cmux"] = "[π : Net.NetProtoGS]"
-EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Spec.bytes.Buffer__Cap"]
+EXTRA_IMPORTS["--cmux"] = ["Perennial.Proof.bytes.Link", "Perennial.Proof.sync.Link", "Spec.bytes.Buffer__Cap",
+                           "Perennial.Proof.strings.Link"]
 # (real start-up, 2026-12-24) the grpc gateway's compiled patterns, which the generated `gw` packages'
 # initializers build
 LEAN_FIRST["--gateway"] = ("link-lean-first-gateway.txt", "github_com.grpc_ecosystem.grpc_gateway.v2.runtime",
