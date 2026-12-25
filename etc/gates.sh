@@ -332,6 +332,9 @@ if python3 etc/auth-mediation-check.py --check > "$tmp/authmed.log" 2>&1; then
 else
   echo "auth-mediation: FAILED"; grep -v "^auth-mediation: ok" "$tmp/authmed.log" | head -20; fail=1
 fi
+# what etcd's main initializes and the model does not is what etc/omitted-inits.txt lists, and each line's class holds
+# (needs go and the Go sources in .lake/goose that goose.py above clones: so after it; about 10 s)
+python3 etc/omitted-inits.py --check | tail -20; [ ${PIPESTATUS[0]} = 0 ] || { echo "omitted-inits: FAILED"; fail=1; }
 return $fail
 }
 
