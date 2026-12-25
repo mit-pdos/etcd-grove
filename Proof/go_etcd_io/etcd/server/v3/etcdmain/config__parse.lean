@@ -61,8 +61,8 @@ theorem etcdmain.config.parse.wp_proof
     (wp_configFromCmdLine : etcdmain.config.configFromCmdLine.spec (GF := GF) (hG := hG) P)
     (wp_parseWarning : etcdmain.config.parseWarningUnaryRequestDuration.spec (GF := GF) (hG := hG)) :
     etcdmain.config.parse.spec (GF := GF) (hG := hG) P := by
-  intro _S _ok _hX p f l m r0 lvl arguments args hargs hs hver henv hP
-  wp_start as ⟨#Hv, #Hmv, HRT, Hcmd, #Hsl⟩
+  intro _S _ok _hX p f l m r0 lvl arguments args g σ0 hargs hs hver henv hP
+  wp_start as ⟨#Hv, #Hmv, #HRT, Hown, Hcmd, #Hsl⟩
   ihave #Hpflag : isPkgInit (PROP := IProp GF) pkg_id.flag $$ []
   · iframe #
   ihave #Hpflags : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags $$ []
@@ -132,9 +132,9 @@ theorem etcdmain.config.parse.wp_proof
       refine ⟨hst.1, ?_, rfl⟩
       simp only [flag.FlagSetSt.setAll, hw, hst.2.1, List.nil_append]
     · ipureintro; exact Hign
-  wp_apply wp_configFromCmdLine p f l m r0 _ _ hs hver henv hP $$ [HRT Hcmd]
-    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, #Hlgd, Hparsed, #Hgate, Hset, HRT⟩
-  · iframe HRT Hcmd; iframe #
+  wp_apply wp_configFromCmdLine p f l m r0 _ _ g σ0 hs hver henv hP $$ [Hown Hcmd]
+    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, #Hlgd, Hparsed, #Hgate, Hset, Hown⟩
+  · iframe Hown Hcmd; iframe #
   try wp_auto
   have hwd : c'.WarningUnaryRequestDuration' = W64 300000000 := by
     have h := hk.2
