@@ -92,21 +92,19 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `NewServer`, `Start`, `InitialCheck`, `v3rpc.Server` | | R, with finding 5's stronger error post |
 | `MustVerifyIfEnabled` | | P: returns at once, `ETCD_VERIFY` unset |
 
-### `etcdmain`'s initializer (2026-12-25, p2-su-start)
+### `etcdmain`'s initializer (2026-12-25, p2-su-maininit)
 
-`startEtcdOrProxyV2` takes `isPkgInit etcdmain`; no proof on this branch gives it. A **trial** in a scratch worktree proved `etcdmain.wp_initialize'` with
-one new hypothesis, `writeAsCSV`'s spec. Nothing of the trial is committed, because it needs a configuration change that a person has to approve:
+`etcdmain.wp_initialize'` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean`) gives `isPkgInit etcdmain`, which `startEtcdOrProxyV2` takes. Its hypotheses are those of
+`embed.wp_initialize'`: two environment settings (`GODEBUG`'s `fips140`, `GRPC_BINARY_LOG_FILTER`) and `GetDefaultHost.spec`. It needs two configuration changes that a person has to approve, each in a
+commit of its own ("proposal, not approved"):
 
-1. `Code/github_com/spf13/pflag.toml` has `translate = ["!*"]`. Add the types `FlagSet`, `Flag`, `Value`, `NormalizedName`, `ErrorHandling`, `ParseErrorsAllowlist`,
-   and with bodies the seven `...Var` methods, each value type with its constructor and `String`, `BoolVarP`, `VarP`, `VarPF`, `AddFlag`,
-   `normalizeFlagName`, `GetNormalizeFunc`, `SetOutput`, `Output`, `NewFlagSet`; imports `flag`, `fmt`, `io`, `os`, `strconv`, `time`.
-2. `Code/github_com/spf13/cobra.toml`: `Command.{Flags,AddCommand,CommandPath,DisplayName,Name,HasParent,Parent}` and `CommandDisplayNameAnnotation`.
-3. `etc/goose.py`: `"flag="` among project `k8s-apiserver`'s `lean_roots`, since `pflag` is translated there.
+1. Bodies: `Code/github_com/spf13/pflag.toml` (the seven `...Var` methods the two commands use and what they run), `Code/github_com/spf13/cobra.toml` (`Command.{Flags,AddCommand}` and what they
+   run) and `Code/encoding/csv.toml` (the writer, new). A flag of type `[]string` prints its default value with `encoding/csv`'s writer (pflag's `writeAsCSV`), so the writer is proved too.
+2. `context` among the imports of `Code/go_opentelemetry_io/otel/metric.toml`. Without it goose left the counters' types undefined, and `embed`'s initializer reached four generated instances proved by `sorry`.
 
-`writeAsCSV` (`pflag/string_slice.go`) runs `encoding/csv`'s writer, which is not translated. `StringSliceVar` calls it to print a flag's default value; the
-hypothesis says only that it returns and leaves the slice alone. `flagsline` and the two `init` functions need nothing else.
-
-With `ParseErrorsAllowlist` as the only addition, `rootCmd` can be allocated, but cobra's and pflag's nine methods stay names, so their specs could only ever be axioms.
+What the proofs say of these packages is what the initializer needs and no more: `pflag.ownFlagSet f names` (a set holds flags of these names, so declaring one twice, which panics, is excluded by a premise),
+`cobra.ownCommand c names parent`, and `csv.ownWriter`. `csv.Writer.Write`'s spec covers records of at most one field that fits the buffer: a second field needs `bufio.Writer.WriteRune`, which has no body in
+the translation. The two `init` functions are linked in `CommandsLinked.lean`; the help text's lines are in `FlagsLine.lean`.
 
 ## 3. `Etcd.Close` and signals: two options, for a person to choose
 
@@ -486,4 +484,4 @@ cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is 
 `EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
 
 Not joined yet: the crash adequacy theorem. It takes a program that starts at `serverProg` and a state `Robust.memberPcViewAt`, which holds
-`memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change, and for `etcdmain`'s initializer.
+`memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change.
