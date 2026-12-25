@@ -43,10 +43,10 @@ abbrev embed.serveCtx.serve.spec (la : GoString) (Svc : GrpcSvc GF) (U : Loc →
       embed.ownServeCtx (fun l => lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc))) lg u sc ∗
       grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc ∗ (⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
       embed.clientMember U s ∗ ⌜handler = GoInterface.nil ∨ http.handlerRegOk handler⌝ ∗
-      embed.errHandlerOk errh S ∗ S ∗ S ∗ gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, embed.clientOptOk v) ∗ levelTok 1 }}
+      embed.errHandlerOk errh S ∗ S ∗ S ∗ gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, embed.clientOptOk v) ∗ threadTokFrom 1 }}
     (App (App (App (App (App (App (App (Val (sc @!! go.GoType.PointerType serveCtx.ty @!! go!"serve")) (Val #s)) (Val #tls)) (Val #handler))
       (Val #errh)) (Val #dial)) (Val #false)) (Val #gsl))
-  {{ (err : GoInterface), RET #err; S ∗ S ∗ levelTok 1 }}
+  {{ (err : GoInterface), RET #err; S ∗ S ∗ threadTokFrom 1 }}
 
 end spec
 

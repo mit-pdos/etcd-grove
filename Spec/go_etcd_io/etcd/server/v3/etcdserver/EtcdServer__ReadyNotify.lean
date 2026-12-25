@@ -31,6 +31,13 @@ abbrev EtcdServer.ReadyNotify.spec : Prop :=
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
   {{ (rdc : GoChan), RET #rdc; ∃ γ : ChanNames, ownBroadcastChan rdc γ iprop(True) .Unknown }}
 
+/-- `spec` for a receiver's share that gives `P` (`srvReadyRecvAt`): a receive from the channel gives `P`, after an update. -/
+abbrev EtcdServer.ReadyNotify.specAt : Prop :=
+  ∀ (s : Loc) (P : IProp GF),
+  {{ srvReadyRecvAt (GF := GF) s P }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
+  {{ (rdc : GoChan), RET #rdc; ∃ γ : ChanNames, ownBroadcastChan rdc γ iprop(|={⊤}=> P) .Unknown }}
+
 end spec
 
 end EtcdGrove

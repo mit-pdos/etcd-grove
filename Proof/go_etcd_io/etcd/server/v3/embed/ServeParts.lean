@@ -53,14 +53,16 @@ def embed.clientOptOk (v : GoInterface) : IProp GF :=
 instance embed.clientOptOk_persistent (v : GoInterface) : Persistent (embed.clientOptOk (GF := GF) (hG := hG) v) := by
   unfold embed.clientOptOk; infer_instance
 
-/-- **What `serve` reads of the server `s`**, a member that was started, with no gRPC gateway; `U s C`: what the member gives for its services
-(`embed.clientServer.law`), at the configuration `C` that its services are built from. -/
+/-- **What `serve` reads of the server `s`**, a member that was started, with no gRPC gateway. All rows but the last hold from the start. The last is
+what the member gives once it is ready: `P` is what a receive from `s.ReadyNotify()` gives, and the update runs at a step at which the machine has not
+crashed. `U s C`: what the member gives for its services (`embed.clientServer.law`), at the configuration `C` that they are built from. -/
 def embed.clientMember (U : Loc → v3rpc.GrpcCfg GF → IProp GF) (s : Loc) : IProp GF :=
-  iprop(∃ (C : v3rpc.GrpcCfg GF) (d : w64) (stopping : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
-    "#Mstopping" ∷ srvStoppingAddr s ↦□ stopping ∗ "#Mstopc" ∷ stopChan stopping ∗ "#Mready" ∷ srvReadyRecv s ∗
-    "#Mcfg" ∷ srvCfgAddr s ↦□ cfg ∗ "%Mgw" ∷ ⌜cfg.EnableGRPCGateway' = false⌝ ∗ "#Mok" ∷ v3rpc.grpcCfgOk s C ∗
-    "#Mwpi" ∷ srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ "%Mwpile" ∷ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗
-    "Mlg" ∷ srvLgReader s ∗ "MU" ∷ U s C)
+  iprop(∃ (stopping : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (P : IProp GF),
+    "#Mstopping" ∷ srvStoppingAddr s ↦□ stopping ∗ "#Mstopc" ∷ stopChan stopping ∗
+    "#Mcfg" ∷ srvCfgAddr s ↦□ cfg ∗ "%Mgw" ∷ ⌜cfg.EnableGRPCGateway' = false⌝ ∗ "#Mready" ∷ srvReadyRecvAt s P ∗
+    "Mup" ∷ (P -∗ notCrashed ={⊤}=∗ notCrashed ∗ ∃ (C : v3rpc.GrpcCfg GF) (d : w64),
+      v3rpc.grpcCfgOk s C ∗ srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗
+      srvLgReader s ∗ U s C))
 
 /-- **The server's handlers serve the table `Svc`, and still do with the lock and election services registered beside them**, whatever their service
 values (persistent): `serve` registers both, and the table names neither. -/
@@ -75,15 +77,17 @@ instance embed.servesBeside_persistent (Svc : GrpcSvc GF) (ics sics : List GoFun
     Persistent (embed.servesBeside (GF := GF) Svc ics sics regs sregs) := by
   unfold embed.servesBeside; infer_instance
 
-/-- **`v3rpc.Server(s, nil, nil, gopts...)` of a member**: a server being built with etcd's seven services registered, whose handlers serve `Svc`. -/
+/-- **`v3rpc.Server(s, nil, nil, gopts...)` of a member**: a server being built with etcd's seven services registered, whose handlers serve `Svc`.
+The thread's tokens above level `0` come back; the member's part has the token of level `0` (`threadTokFrom 1` is what a handler of
+`Etcd.startHandler` has). -/
 abbrev embed.clientServer.law (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF → IProp GF) : Prop :=
   ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (d : w64) (gsl : GoSlice) (gvs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗ v3rpc.grpcCfgOk s C ∗
-      srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗ srvLgReader s ∗ U s C ∗
+      srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗ srvLgReader s ∗ U s C ∗ threadTokFrom 1 ∗
       gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, embed.clientOptOk v) }}
     (App (App (App (App (Val (@! v3rpc.Server)) (Val #s)) (Val #(null : Loc))) (Val #(func.nil : GoFunc))) (Val #gsl))
   {{ (gs : Loc), RET #gs; ∃ (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface)),
-      grpcSrvNew gs ics sics v3rpc.serverSvcs regs sregs ∗ embed.servesBeside Svc ics sics regs sregs }}
+      grpcSrvNew gs ics sics v3rpc.serverSvcs regs sregs ∗ embed.servesBeside Svc ics sics regs sregs ∗ threadTokFrom 1 }}
 
 /-- **`gs.Stop()` may be called** (persistent: any number of times, by any thread). -/
 def embed.grpcStopOk (gs : Loc) : IProp GF :=

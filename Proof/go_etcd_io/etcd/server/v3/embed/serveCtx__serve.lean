@@ -77,7 +77,7 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
     (wp_createAccessController : embed.createAccessController.spec (GF := GF) (hG := hG))
     (wp_configureHTTPServer : embed.configureHTTPServer.spec (GF := GF) (hG := hG))
     (wp_StoppingNotify : EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG))
-    (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
+    (wp_ReadyNotify : EtcdServer.ReadyNotify.specAt (GF := GF) (hG := hG))
     (wp_v3client : v3client.New.spec (GF := GF) (hG := hG))
     (wp_NewElection : v3election.NewElectionServer.spec (GF := GF) (hG := hG))
     (wp_NewLock : v3lock.NewLockServer.spec (GF := GF) (hG := hG))
@@ -96,13 +96,14 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
     (wp_Wait : sync.WaitGroup.Wait.spec (GF := GF) (hG := hG)) :
     embed.serveCtx.serve.spec (GF := GF) (hG := hG) la Svc U := by
   intro _ sc lg s tls u handler errh dial gsl gvs S hq
-  wp_start as ⟨Hsc, #Haddr, #Hfit, Hm, %hh, #Herr, HS1, HS2, #Hgsl, #Hopts, Ht⟩
+  wp_start as ⟨Hsc, #Haddr, #Hfit, Hm, %hh, #Herr, HS1, HS2, #Hgsl, #Hopts, Htk⟩
   have hb : threadBound GF ≤ 2 ^ 30 := ThreadBoundLe.le (GF := GF) (2 ^ 30)
+  have hlt := threadBound_gt (GF := GF)
   iunfold embed.ownServeCtx at Hsc
   icases Hsc with ⟨%l, %ch, %γ, %mh, Hsc⟩
   iNamed Hsc
   iunfold embed.clientMember at Hm
-  icases Hm with ⟨%C, %d, %stopping, %cfg, Hm⟩
+  icases Hm with ⟨%stopping, %cfg, %P, Hm⟩
   iNamed Hm
   ihave #Hb := Sbase
   iunfold embed.isServeCtxBase at Hb
@@ -130,7 +131,7 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
   wp_apply wp_StoppingNotify s stopping $$ []
   · iframe #
   (try wp_auto)
-  wp_apply wp_ReadyNotify s $$ [] as %rdc ⟨%γr, #Hrdc⟩
+  wp_apply wp_ReadyNotify s P $$ [] as %rdc ⟨%γr, #Hrdc⟩
   · iframe #
   (try wp_auto)
   ihave #Hstopc := Mstopc
@@ -169,7 +170,14 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
   isplit
   · iapply ownBroadcastChan_is_chan $$ Hrdc
   iapply broadcast_chan_receive $$ Hrdc
-  iintro -
+  iintro ⟨#HP, -⟩
+  -- the member is ready: what it gives for its services
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod HP with HP'
+  imod Mup $$ HP' Hnc with ⟨Hnc, %C, %d, #Mok, #Mwpi, %Mwpile, Mlg, MU⟩
+  imodintro
+  iframe Hnc
   wp_auto
   wp_apply wp_Info lg _ _ $$ []
   · iframe #
@@ -207,8 +215,8 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
   · iexact «$r0»
   (try wp_auto)
   -- the gRPC server
-  wp_apply (law_Server s C d gsl gvs) $$ [Mlg MU] as %gs ⟨%ics, %sics, %regs, %sregs, Hgs, #Hserves⟩
-  · iframe Mlg MU; iframe #; ipureintro; exact Mwpile
+  wp_apply (law_Server s C d gsl gvs) $$ [Mlg MU Htk] as %gs ⟨%ics, %sics, %regs, %sregs, Hgs, #Hserves, Htk⟩
+  · iframe Mlg MU Htk; iframe #; ipureintro; exact Mwpile
   (try wp_auto)
   wp_apply (wp_RegElection gs _ ics sics _ regs sregs) $$ [Hgs] as Hgs
   · iframe #; iframe Hgs
@@ -220,6 +228,7 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
     ipureintro
     exact ⟨by unfold v3rpc.serverSvcs; decide, v3lockpb.lockSrvOk_ptr lk⟩
   (try wp_auto)
+  icases (threadTokFrom_succ (GF := GF) 1 hlt).1 $$ Htk with ⟨Ht, Htk'⟩
   -- the two listeners, each served by a goroutine
   wp_apply wp_HTTP1 as %f1 #Hf1
   (try wp_auto)
@@ -389,6 +398,8 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
     iright; iexact Hclosed
   (try wp_auto)
   iapply HΦ
+  iframe HS1 HS2
+  iapply (threadTokFrom_succ (GF := GF) 1 hlt).2
   iframe
 
 end proof
