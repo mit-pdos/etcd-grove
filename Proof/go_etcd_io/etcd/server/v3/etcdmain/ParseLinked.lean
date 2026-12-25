@@ -1,8 +1,8 @@
 /-
 **`newConfig` and `parse` over linked results** (real start-up, 2026-12-24; Lean-first, no Rocq counterpart): the proofs of
 `etcdmain`'s configuration composed with the linked results of `flag`, `pkg/v3/flags`, `featuregate` and `embed`, so that
-each theorem's hypotheses are exactly the specs that no linked proof gives yet: functions that Perennial proves and that are not linked
-here (`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or does not translate at this pin (`slices.Compact`), and a log line Perennial's `reflect` model is stuck on
+each theorem's hypotheses are exactly the specs that no linked proof gives yet: a function that Perennial does not
+translate (`slices.Compact`), and a log line Perennial's `reflect` model is stuck on
 (`featuregate.sprintfEnabled.law`). `parse` is for a deployment's logging (`embed.defaultLogging`).
 -/
 module
@@ -25,6 +25,10 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths
 public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.MergeOutputPaths
 public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger
 public import Proof.slices.Contains
+public import Proof.strings.ReplaceAll
+public import Proof.strings.ToUpper
+public import Proof.time.ParseDuration
+public import Perennial.Proof.time.Link
 public import Proof.slices.Index
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.FlagToEnv
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.setFlagFromEnv
@@ -95,16 +99,13 @@ theorem embed.Config.Validate.wp_linked
 
 /-- `parse`, for a deployment's logging. -/
 theorem etcdmain.config.parse.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
-    (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
     (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.config.parse.spec (GF := GF) (hG := hG) embed.defaultLogging :=
-  have wp_FlagToEnv := flags.FlagToEnv.wp_proof wp_ReplaceAll wp_ToUpper
+  have wp_FlagToEnv := flags.FlagToEnv.wp_proof strings.ReplaceAll.wp_proofByte strings.ToUpper.wp_proofAscii
   have wp_Validate := embed.Config.Validate.wp_linked wp_Compact
   etcdmain.config.parse.wp_proof embed.defaultLogging flag.FlagSet.wp_Parse flag.FlagSet.wp_Args flag.boolValue.wp_Set flag.stringValue.wp_Set
-    flag.uintValue.wp_Set flag.uint64Value.wp_Set (flag.durationValue.Set.wp_proof wp_ParseDuration) flags.UniqueURLs.wp_Set
+    flag.uintValue.wp_Set flag.uint64Value.wp_Set (flag.durationValue.Set.wp_proof (time.ParseDuration.wp_proofText _root_.Perennial.time.wp_ParseDuration)) flags.UniqueURLs.wp_Set
     flags.SelectiveStringValue.wp_Set (featuregate.featureGate.Set.wp_linked hlaw) wp_FlagToEnv os.Getenv.wp_linked
     (etcdmain.config.configFromCmdLine.wp_proof embed.defaultLogging
       (logutil.CreateDefaultZapLogger.wp_proof (zap.Config.Build.wp_proof zap.NewNop.wp_proof) _root_.Perennial.sync.atomic.Int32.wp_Store) os.Getenv.wp_linked

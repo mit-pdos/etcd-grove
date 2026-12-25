@@ -60,11 +60,6 @@ structure etcdmain.MainLaws (Ap : List _root_.Perennial.net.url.URL → IProp GF
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
   timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
-  multiWriter : io.MultiWriter.spec (GF := GF) (hG := hG)
-  lastIndexByte : strings.LastIndexByte.spec (GF := GF) (hG := hG)
-  toUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG)
-  replaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG)
-  parseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)
   compact : slices.Compact.spec (GF := GF) (hG := hG)
   sprintfEnabled : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)
 
@@ -200,14 +195,14 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
       (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high)
       (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
       errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) hlaws.peerListeners
-      hlaws.servePeers hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU hlaws.parseDuration
+      hlaws.servePeers hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU
     have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) Ap _ _ _ _
       (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.compact)
       _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
       (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
     have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
       (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart hlaws.afterStart
-        hlaws.multiWriter hlaws.lastIndexByte hlaws.toUpper hlaws.replaceAll hlaws.parseDuration hlaws.sprintfEnabled hlaws.compact)
+        hlaws.sprintfEnabled hlaws.compact)
     iapply hMain argsSl prog _ g σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
       $$ [HD Hown Hap Hrun Htok Hsp]
     · rw [hdir]

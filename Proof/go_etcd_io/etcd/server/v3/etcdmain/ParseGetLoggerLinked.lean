@@ -123,14 +123,11 @@ theorem etcdmain.parse_GetLogger.law_of (P : _root_.Perennial.go_etcd_io.etcd.se
 
 /-- The same over `parse`'s linked result, for a deployment's logging. -/
 theorem etcdmain.parse_GetLogger.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
-    (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
     (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.parse_GetLogger.law (GF := GF) (hG := hG) embed.defaultLogging :=
   etcdmain.parse_GetLogger.law_of embed.defaultLogging
-    (etcdmain.config.parse.wp_linked wp_ToUpper wp_ReplaceAll wp_ParseDuration hlaw wp_Compact)
+    (etcdmain.config.parse.wp_linked hlaw wp_Compact)
 
 end linked
 
