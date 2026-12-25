@@ -366,3 +366,38 @@ for today's programs, where a call-graph check finds no load and there is no sto
 top-level theorem runs etcd's main over these axioms**, settle mechanically the load (`durationValue.String` through `fmt`) and the store
 (`durationValue.Set`): show that none of the six functions can format or set main's flag values, or give those values a `startCell` discipline of their own.
 The packet that first proves `etcdmain.Main` over the axioms (piece "etcdmain") carries it. Details: `notes/axiom-review/rafthttp-timeouts/`.
+
+## 17. Before a top-level theorem runs etcd's main
+
+Everything that was accepted, or left open, only because no top-level theorem runs `etcdmain.Main` today. None of the theorems may run it before every entry is settled; the packet that makes one do so goes through
+this list. An entry goes when it is settled, and only then. (`etc/omitted-inits.py --check` wants an entry for each `before-main` line of `etc/omitted-inits.txt`.)
+
+Set by a reviewer:
+
+- **B1**, rafthttp's timeouts (coordinator-E, #102 8041764471; section 14): settle mechanically the load (`durationValue.String` through `fmt`) and the store (`durationValue.Set` through `flag.Value`) of
+  `ConnReadTimeout` and `ConnWriteTimeout`, under the ten axioms that receive their cells.
+- **B2**, `expvar`'s initializer (coordinator-E, #102 8054344586): it publishes `cmdline` and `memstats` and registers `/debug/vars` on `http.DefaultServeMux`; the model does neither. Today nothing shows it. etcd's main
+  serves its own `/debug/vars` on the client port (`embed/etcd.go:770`), which lists every published name, so the model's answer would lack two. Translate the initializer (689 lines of net/http with bodies and a
+  specification of the mux), or show that no specification or client says anything of that answer.
+- **B3**, `golang.org/x/net/trace`'s initializer (the same comment): it registers two handlers on `http.DefaultServeMux`. etcd's main serves its pages only at log level debug (`embed/etcd.go:741`): show that the level of `Args`
+  excludes it, or translate it (1,219 lines).
+- **B4**, the other lines of `etc/omitted-inits.txt` with class `OTHER` and `old` (Frans, #102 8047631011): each translated, or given a reason of an accepted class that was checked.
+
+Waiting for a person's decision:
+
+- **B5**, signals: may one arrive (then all of `Etcd.Close` is to be proved), or is none delivered (then the statement says so)? Section 3.
+- **B6**, `NOTIFY_SOCKET`: a trusted model of the send, or `EtcdMain` returns when it is set. Section 4, T5; section 7.
+- **B7**, the metrics listener: with it, a failure to open it runs all of `Etcd.Close` on a running member. Sections 1 and 7.
+- **B8**, the peer port: `embed` serves it through `timeoutConn` with a read timeout, which does not meet the contract of the `Serve` axiom until the fork changes it
+  (`issues/etcd-peer-read-timeout-truncated-header.md`, on the branch of the `Serve` repair).
+
+Missing from the model or the proof:
+
+- **B9**, HTTP/1 clients of the client port: `cmux.HTTP1`'s spec has no proof and covers clients that send the HTTP/2 preface only, and an address has one protocol. A theorem about etcd's main must say that its client
+  addresses serve gRPC clients only, or the protocol must cover both.
+- **B10**, `grpc.EnableTracing`'s store: section 9.
+- **B11**, `transport.NewTimeoutTransport`'s error must be readable: section 8.
+- **B12**, trusted changes not asked for yet: the client's HTTP/2 preface (section 4, T2c), `GOMAXPROCS` and `NumCPU` (T8), and a bound on `runtime.FDLimit`'s result, which `configureClientListeners` subtracts from and
+  converts to `int`.
+- **B13**, the temporary omissions of section 12.
+- **B14**, the coming fields of the deployment, quota and `StopAfter`: section 13.
