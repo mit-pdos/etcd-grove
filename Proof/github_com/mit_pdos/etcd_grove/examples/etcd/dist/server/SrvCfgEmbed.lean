@@ -6,6 +6,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EmbedCfg
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.SrvCfg
+public import Proof.go_etcd_io.etcd.server.v3.embed.SrvCfgOf
 
 @[expose] public section
 
@@ -21,67 +22,10 @@ open _root_.Perennial.go_etcd_io.etcd.client.pkg.v3 _root_.Perennial.EtcdGrove.g
 section embed
 variable [GooseExts] [GoGlobalContext]
 
-/-- **The configuration `embed.StartEtcd` gives `NewServer`** (`server/embed/etcd.go`, the literal `srvcfg` and the line
-`srvcfg.PeerTLSInfo.LocalAddr = srvcfg.LocalAddress`), of the validated configuration `e`: `urlsmap` and `token` are
-`PeerURLsMapAndToken`'s, or nil and empty when the member is initialized; `retention` is `parseCompactionRetention`'s,
-`freelist` `parseBackendFreelistType`'s, `la` `InferLocalAddr`'s. `StartEtcd` sets no other field (`BootstrapTimeout`,
-`InitialCorruptCheck`, `LeaseCheckpointInterval`, `LeasePromoteExtension`, and `TracerOptions` without tracing). -/
-def embedSrvCfg (e : go_etcd_io.etcd.server.v3.embed.Config) (urlsmap : Loc) (token : GoString) (retention : w64)
+/-- `embed.srvCfgOf`, the configuration `embed.StartEtcd` gives `NewServer` (`embed/SrvCfgOf.lean`). -/
+abbrev embedSrvCfg (e : go_etcd_io.etcd.server.v3.embed.Config) (urlsmap : Loc) (token : GoString) (retention : w64)
     (freelist la : GoString) : go_etcd_io.etcd.server.v3.config.ServerConfig :=
-  { (zeroValDef : go_etcd_io.etcd.server.v3.config.ServerConfig) with
-      Name' := e.Name'
-      ClientURLs' := e.AdvertiseClientUrls'
-      PeerURLs' := e.AdvertisePeerUrls'
-      DataDir' := e.Dir'
-      DedicatedWALDir' := e.WalDir'
-      SnapshotCount' := e.SnapshotCount'
-      SnapshotCatchUpEntries' := e.SnapshotCatchUpEntries'
-      MaxWALFiles' := e.MaxWalFiles'
-      InitialPeerURLsMap' := urlsmap
-      InitialClusterToken' := token
-      DiscoveryCfg' := e.DiscoveryCfg'
-      NewCluster' := decide (e.ClusterState' = go!"new")
-      PeerTLSInfo' := { e.PeerTLSInfo' with LocalAddr' := la }
-      TickMs' := e.TickMs'
-      ElectionTicks' := e.ElectionMs' / e.TickMs'
-      InitialElectionTickAdvance' := e.InitialElectionTickAdvance'
-      AutoCompactionRetention' := retention
-      AutoCompactionMode' := e.AutoCompactionMode'
-      QuotaBackendBytes' := e.QuotaBackendBytes'
-      BackendBatchLimit' := e.BackendBatchLimit'
-      BackendFreelistType' := freelist
-      BackendBatchInterval' := e.BackendBatchInterval'
-      MaxTxnOps' := e.MaxTxnOps'
-      MaxRequestBytes' := e.MaxRequestBytes'
-      MaxConcurrentStreams' := e.MaxConcurrentStreams'
-      SocketOpts' := e.SocketOpts'
-      StrictReconfigCheck' := e.StrictReconfigCheck'
-      ClientCertAuthEnabled' := e.ClientTLSInfo'.ClientCertAuth'
-      AuthToken' := e.AuthToken'
-      BcryptCost' := e.BcryptCost'
-      TokenTTL' := e.AuthTokenTTL'
-      CORS' := e.CORS'
-      HostWhitelist' := e.HostWhitelist'
-      CorruptCheckTime' := e.CorruptCheckTime'
-      CompactHashCheckTime' := e.CompactHashCheckTime'
-      PreVote' := e.PreVote'
-      Logger' := e.logger'
-      ForceNewCluster' := e.ForceNewCluster'
-      EnableGRPCGateway' := e.EnableGRPCGateway'
-      EnableDistributedTracing' := e.EnableDistributedTracing'
-      UnsafeNoFsync' := e.UnsafeNoFsync'
-      CompactionBatchLimit' := e.CompactionBatchLimit'
-      CompactionSleepInterval' := e.CompactionSleepInterval'
-      WatchProgressNotifyInterval' := e.WatchProgressNotifyInterval'
-      DowngradeCheckTime' := e.DowngradeCheckTime'
-      WarningApplyDuration' := e.WarningApplyDuration'
-      WarningUnaryRequestDuration' := e.WarningUnaryRequestDuration'
-      MemoryMlock' := e.MemoryMlock'
-      BootstrapDefragThresholdMegabytes' := e.BootstrapDefragThresholdMegabytes'
-      MaxLearners' := e.MaxLearners'
-      LocalAddress' := la
-      ServerFeatureGate' := e.ServerFeatureGate'
-      Metrics' := e.Metrics' }
+  embed.srvCfgOf e urlsmap token retention freelist la
 
 /-- The free fields as `StartEtcd` sets them, from the validated configuration `e`. -/
 def SrvCfgOpts.ofEmbed (e : go_etcd_io.etcd.server.v3.embed.Config) (freelist : GoString) : SrvCfgOpts :=
@@ -108,7 +52,7 @@ theorem embedSrvCfg_at (c : server.Config) (ps : List server.Peer) (r : ParsedRe
     change W64 1000 / W64 100 = W64 10; decide
   unfold embed.sameButLogging at he
   rw [he]
-  unfold embedSrvCfg memberCfgAt memberCfg SrvCfgOpts.ofEmbed
+  unfold embedSrvCfg embed.srvCfgOf memberCfgAt memberCfg SrvCfgOpts.ofEmbed
   simp only [hw, ht]
   rfl
 

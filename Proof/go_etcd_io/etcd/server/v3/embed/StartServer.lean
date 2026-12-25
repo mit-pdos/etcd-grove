@@ -31,9 +31,9 @@ variable [GooseExts] [GoLocalContext] [GoGlobalContext] [GoSemanticsFunctions]
 
 open _root_.Perennial.go_etcd_io.etcd.server.v3.embed in
 /-- **`StartEtcd`'s statements from `if e.Server, err = etcdserver.NewServer(srvcfg); err != nil` to `e.Server.Start()`**, then `rest`: a copy of the
-translation's text (`StartEtcd.impl`) with the variables' addresses for the variables. The proof of `StartEtcd` fails if it differs from the
+translation's text (`StartEtcd.impl`) with the variables' addresses for the variables (the results `$res0` and `$res1` are `e` and `err`: the same cells). The proof of `StartEtcd` fails if it differs from the
 translation. -/
-def embed.startServer (res0 res1 eP errP mi srvcfg : Loc) (rest : Expr) : Expr :=
+def embed.startServer (eP errP mi srvcfg : Loc) (rest : Expr) : Expr :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.ChannelType go.ChanDir.sendrecv go.error)]))) (Val #())) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType peerListener.ty))))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"Peers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Val #eP))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType peerListener.ty))]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.net.Listener.ty)))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"Clients"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Val #eP))))
@@ -61,9 +61,9 @@ def embed.startServer (res0 res1 eP errP mi srvcfg : Loc) (rest : Expr) : Expr :
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Val #res1) (Var "$r1")))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Val #errP) (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Etcd.ty)))) (Pair (Val #res0) (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Etcd.ty)))) (Pair (Val #eP) (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"Server"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Val #eP))) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -99,9 +99,9 @@ def embed.startServer (res0 res1 eP errP mi srvcfg : Loc) (rest : Expr) : Expr :
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Val #res1) (Var "$r1")))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Val #errP) (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Etcd.ty)))) (Pair (Val #res0) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Etcd.ty)))) (Pair (Val #eP) (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -155,7 +155,7 @@ with the server and the error channel in `e`, and every share of the right to se
 `hrest`: `rest` has no use of the variable `$r0`, whose binding encloses it. -/
 abbrev embed.startServer.law : Prop :=
   ∀ (Er : GoInterface → IProp GF) (G U : Loc → IProp GF) (rb mb : Bool) (cfg : _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (res0 res1 eP errP mi srvcfg e : Loc) (rest : Expr) (peers clients : GoSlice) (sctxs : Loc) (m : GMap GoString Loc) (γl : GName) (Φ : val → IProp GF),
+    (eP errP mi srvcfg e : Loc) (rest : Expr) (peers clients : GoSlice) (sctxs : Loc) (m : GMap GoString Loc) (γl : GName) (Φ : val → IProp GF),
   (hrb : mb = true → rb = true) → (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝) →
   (hcap : 0 ≤ sint.Z (embed.errcCap peers clients m) ∧ sint.Z (embed.errcCap peers clients m) < 2 ^ 32) →
   (hrest : ∀ v : val, subst "$r0" v rest = rest) →
@@ -165,16 +165,16 @@ abbrev embed.startServer.law : Prop :=
     {{ RET #(); U srv }}) →
   isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isFeatureGate cfg.ServerFeatureGate' ∗
     embed.newServerOk Er G rb cfg ∗
-    eP ↦ e ∗ (∃ err0 : GoInterface, errP ↦ err0) ∗ mi ↦ mb ∗ srvcfg ↦ cfg ∗ (∃ r : Loc, res0 ↦ r) ∗ (∃ r : GoInterface, res1 ↦ r) ∗
+    eP ↦ e ∗ (∃ err0 : GoInterface, errP ↦ err0) ∗ mi ↦ mb ∗ srvcfg ↦ cfg ∗
     embed.ownNewEtcd e peers clients sctxs m null null ⊢
   -- `NewServer` failed
-  ((∀ err : GoInterface, Er err ∗ threadTok ∗ eP ↦ e ∗ errP ↦ err ∗ mi ↦ mb ∗ srvcfg ↦ cfg ∗ res0 ↦ e ∗ res1 ↦ err ∗
+  ((∀ err : GoInterface, Er err ∗ threadTok ∗ eP ↦ e ∗ errP ↦ err ∗ mi ↦ mb ∗ srvcfg ↦ cfg ∗
       embed.ownNewEtcd e peers clients sctxs m null null -∗ Φ (returnVal #())) ∧
   -- the server is started
     (∀ (srv errc : Loc) (γ : embed.EtcdNames), ⌜γ.logger = γl⌝ ∗ U srv ∗ embed.isErrc errc γ ∗ embed.errSend γ 1 ∗
-      eP ↦ e ∗ errP ↦ GoInterface.nil ∗ mi ↦ mb ∗ srvcfg ↦ cfg ∗ (∃ r : Loc, res0 ↦ r) ∗ (∃ r : GoInterface, res1 ↦ r) ∗
+      eP ↦ e ∗ errP ↦ GoInterface.nil ∗ mi ↦ mb ∗ srvcfg ↦ cfg ∗
       embed.ownNewEtcd e peers clients sctxs m srv errc -∗ WP rest {{ Φ }})) -∗
-  WP (embed.startServer res0 res1 eP errP mi srvcfg rest) {{ Φ }}
+  WP (embed.startServer eP errP mi srvcfg rest) {{ Φ }}
 
 end defs
 

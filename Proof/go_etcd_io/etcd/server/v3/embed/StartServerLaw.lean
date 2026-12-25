@@ -26,8 +26,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 theorem embed.startServer.law_holds (wp_CorruptionChecker : EtcdServer.CorruptionChecker.spec (GF := GF) (hG := hG)) :
     embed.startServer.law (GF := GF) (hG := hG) := by
-  intro Er G U rb mb cfg res0 res1 eP errP mi srvcfg e rest peers clients sctxs m γl Φ hrb hEr hcap hrest hStart
-  iintro ⟨#Hpkg, #Hfg, HN, He, ⟨%err0, Herr⟩, Hmi, Hsc, ⟨%r0, Hr0⟩, ⟨%r1, Hr1⟩, Hown⟩ HΦ
+  intro Er G U rb mb cfg eP errP mi srvcfg e rest peers clients sctxs m γl Φ hrb hEr hcap hrest hStart
+  iintro ⟨#Hpkg, #Hfg, HN, He, ⟨%err0, Herr⟩, Hmi, Hsc, Hown⟩ HΦ
   iunfold embed.ownNewEtcd at Hown
   icases Hown with ⟨Hpeers, Hclients, Hsctxs, Hm, Hserver, Herrc⟩
   simp only [named]
