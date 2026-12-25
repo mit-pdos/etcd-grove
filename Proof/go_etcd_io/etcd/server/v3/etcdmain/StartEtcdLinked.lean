@@ -1,8 +1,10 @@
 /-
 **`startEtcd` and `startEtcdOrProxyV2` linked** (p2-su-start, 2026-12-25; Lean-first, no Rocq counterpart). The hypotheses left:
 
-* pieces of `embed.StartEtcd` not proved: `configurePeerListeners.law` (P3), `configureClientListeners.law` (P4), `Etcd.Close.lawEarly` (P5),
+* pieces of `embed.StartEtcd` not proved: `configurePeerListeners.law` (P3), `Etcd.Close.lawEarly` (P5),
   `print.spec` (P2), `Etcd.servePeers.law` (P8), `Etcd.serveClients.law` (P9 to P11);
+* `configureClientListeners` is proved (P4) over `Config.ClientSelfCert.law` (translated by name only) and `runtime.FDLimit.lawBound` (a limit on file
+  descriptors below `2 ^ 31`: a fact of the kernel that the trusted model of `FDLimit` does not say);
 * the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say);
 * `EtcdServer.StopNotify.law` and `osutil.RegisterInterruptHandler.law` (P14);
 * functions translated by name only: `time.ParseDuration`, `net.ParseIP`, `slices.Compact`;
@@ -24,6 +26,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.strconv.FormatUint
+public import Proof.go_etcd_io.etcd.server.v3.embed.configureClientListeners
+public import Proof.go_etcd_io.etcd.server.v3.embed.newServeCtx
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Link
+public import Proof.context.WithCancelBackground
+public import Proof.go_uber_org.zap.Uint64
+public import Proof.go_uber_org.zap.Int
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.SocketOpts__Empty
 
 @[expose] public section
@@ -42,10 +50,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 
-/-- **`embed.StartEtcd`** (see the file header). -/
+/-- **`configureClientListeners`**, over the two laws that no proof gives. -/
+theorem embed.configureClientListeners.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (wp_SelfCert : embed.Config.ClientSelfCert.law (GF := GF) (hG := hG))
+    (wp_FDLimit : runtime.FDLimit.lawBound (GF := GF) (hG := hG)) :
+    embed.configureClientListeners.spec (GF := GF) (hG := hG) :=
+  embed.configureClientListeners.wp_proof wp_SelfCert wp_FDLimit embed_config.embed.wp_updateCipherSuites embed_config.embed.wp_updateMinMaxVersions
+    embed_config.embed.wp_resolveURL (embed.newServeCtx.wp_proof context.WithCancelBackground.wp_proof) transport.TLSInfo.wp_Empty
+    transport.wp_NewListenerWithOpts transport.wp_WithSocketOpts transport.wp_WithSkipTLSInfoCheck transport.wp_LimitListener
+    flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal http.URLStringAny_ok flags.zap.wp_String zap.Uint64.wp_proof zap.Int'.wp_proof
+
+/-- **`embed.StartEtcd`** (see the file header): its client URL is at the address `la`, whose connections have the protocols `P` and `Q`. -/
 theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
-    (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Ac : _root_.Perennial.net.url.URL → IProp GF)
-    (Lp Lc : GoInterface → IProp GF) (Er : GoInterface → IProp GF) (G U V W : Loc → IProp GF)
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (Ap : List _root_.Perennial.net.url.URL → IProp GF) (la : GoString) (P Q : GoString → Proto GF)
+    (Lp : GoInterface → IProp GF) (Er : GoInterface → IProp GF) (G U V W : Loc → IProp GF)
     (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝)
     (hW : ∀ srv, W srv ⊢ W srv ∗ ∃ id : w64, srvMemberIDAddr srv ↦□ id)
     (hStart : ∀ srv : Loc,
@@ -53,15 +73,17 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
         (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
       {{ RET #(); U srv }})
     (wp_peerListeners : embed.configurePeerListeners.law (GF := GF) (hG := hG) Ap Lp)
-    (wp_clientListeners : embed.configureClientListeners.law (GF := GF) (hG := hG) Ac Lc)
+    (wp_SelfCert : embed.Config.ClientSelfCert.law (GF := GF) (hG := hG))
+    (wp_FDLimit : runtime.FDLimit.lawBound (GF := GF) (hG := hG))
     (wp_CloseEarly : embed.Etcd.Close.lawEarly (GF := GF) (hG := hG) Lp)
     (wp_servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V)
-    (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) Lc V W)
+    (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W)
     (wp_print : embed.print.spec (GF := GF) (hG := hG))
     (wp_ParseDuration : time.ParseDuration.spec (GF := GF) (hG := hG)) :
-    embed.StartEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W :=
-  embed.StartEtcd.wp_proof Ap Ac Lp Lc Er G U V W hEr hW hStart wp_peerListeners wp_clientListeners
-    (embed.startDefer.lawFail_holds Lp Lc (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) wp_CloseEarly)
+    embed.StartEtcd.spec (GF := GF) (hG := hG) Ap (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
+  embed.StartEtcd.wp_proof Ap _ Lp (fun l => lisServe l (netAccepted la P Q)) Er G U V W hEr hW hStart wp_peerListeners
+    (embed.configureClientListeners.wp_linked wp_SelfCert wp_FDLimit la P Q)
+    (embed.startDefer.lawFail_holds Lp _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) wp_CloseEarly)
     wp_servePeers wp_serveClients wp_print embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
     embed_config.embed.wp_isMemberInitialized embed_config.embed.wp_parseBackendFreelistType
     (embed.parseCompactionRetention.wp_proof _root_.Perennial.strconv.wp_Atoi wp_ParseDuration)
