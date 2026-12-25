@@ -3,8 +3,8 @@
 
 The hypotheses left:
 
-* pieces of `embed.StartEtcd` not proved: `configurePeerListeners.law` (P3), `Etcd.Close.lawEarly` (P5),
-  `Etcd.servePeers.law` (P8), `Etcd.serveClients.law` (P9 to P11);
+* pieces of `embed.StartEtcd` not proved: `configurePeerListeners.law` (P3), `Etcd.servePeers.law` (P8),
+  `Etcd.serveClients.law` (P9 to P11). The early `Close` is proved (P5), for a process with `ETCD_VERIFY` unset (`etcdVerifyUnset`, a premise of the two specs);
 * `configureClientListeners` is proved (P4), with no hypothesis left. That a limit on file descriptors is
   below `2 ^ 31` (`runtime.FDLimit.lawBound`) is proved from the trusted model of `FDLimit`, which has no run with a larger one: these theorems say
   nothing of such a run, and Linux has none (`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`);
@@ -27,6 +27,11 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.StartEtcd
 public import Proof.go_etcd_io.etcd.server.v3.embed.StartDeferLaw
 public import Proof.go_etcd_io.etcd.server.v3.embed.StartServerLinked
 public import Proof.go_etcd_io.etcd.server.v3.embed.serveCtx__close
+public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__Close
+public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__GetLogger
+public import Proof.go_etcd_io.etcd.server.v3.verify.VerifyIfEnabledLinked
+public import Proof.go_uber_org.zap.Logger__Sync
+public import Proof.context.WithTimeoutBackground
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__serveMetrics
 public import Proof.go_etcd_io.etcd.server.v3.embed.parseCompactionRetention
 public import Proof.go_etcd_io.etcd.server.v3.embed.Link
@@ -120,9 +125,18 @@ theorem embed.print.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.se
     flags.zap.wp_String zap.Strings.wp_proof zap.Bool.wp_proof zap.Int'.wp_proof zap.Int64.wp_proof zap.Uint.wp_proof zap.Uint32.wp_proof
     zap.Uint64.wp_proof zap.Duration.wp_proof (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write)
 
+/-- **The early `Close`**, of an `Etcd` that has no server. -/
+theorem embed.Etcd.Close.wp_linkedEarly [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (Lp : GoInterface → IProp GF) :
+    embed.Etcd.Close.specEarly (GF := GF) (hG := hG) Lp :=
+  embed.Etcd.Close.wp_proofEarly Lp embed.Etcd.GetLogger.wp_proofSlot embed_config.embed.Config.wp_getAdvertisePeerURLs
+    embed_config.embed.Config.wp_getAdvertiseClientURLs srvverify.MustVerifyIfEnabled.wp_linkedUnset zap.Logger.Sync.wp_proof
+    (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write) zap.Strings.wp_proof flags.zap.wp_String
+    context.WithTimeoutBackground.wp_proof _root_.Perennial.sync.Once.wp_Do
+
 /-- **`embed.StartEtcd`** (see the file header). Its client URL is at the address `la`, whose connections have the protocols `P` and `Q`. -/
 theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
-    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
     (Ap : List _root_.Perennial.net.url.URL → IProp GF) (la : GoString) (P Q : GoString → Proto GF)
     (Lp : GoInterface → IProp GF) (Er : GoInterface → IProp GF) (G U V W : Loc → IProp GF)
     (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝)
@@ -132,7 +146,6 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
         (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
       {{ RET #(); U srv }})
     (wp_peerListeners : embed.configurePeerListeners.law (GF := GF) (hG := hG) Ap Lp)
-    (wp_CloseEarly : embed.Etcd.Close.lawEarly (GF := GF) (hG := hG) Lp)
     (wp_servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V)
     (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W)
     (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG))
@@ -140,7 +153,7 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
     embed.StartEtcd.spec (GF := GF) (hG := hG) Ap (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
   embed.StartEtcd.wp_proof Ap _ Lp (fun l => lisServe l (netAccepted la P Q)) Er G U V W hEr hW hStart wp_peerListeners
     (embed.configureClientListeners.wp_linked la P Q)
-    (embed.startDefer.lawFail_holds Lp _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) wp_CloseEarly)
+    (embed.startDefer.lawFail_holds Lp _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) (embed.Etcd.Close.wp_linkedEarly Lp))
     wp_servePeers wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
     embed_config.embed.wp_isMemberInitialized embed_config.embed.wp_parseBackendFreelistType
     (embed.parseCompactionRetention.wp_proof _root_.Perennial.strconv.wp_Atoi wp_ParseDuration)
@@ -179,7 +192,7 @@ theorem etcdmain.startEtcd.wp_atArgs (Ap : List _root_.Perennial.net.url.URL →
     (hmore : ∀ r0 : embed.CfgRefs, etcdmain.startMore (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d ∧
       (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets)).listenPeer = ps ∧
       netutil.peerURLOf (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets).vals.listenClient = u)
-    [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ThreadBoundLe GF (2 ^ 30 - 1)] (hverify : etcdVerifyUnset (hG := hG))
     (hmem : ∀ r0 : embed.CfgRefs,
       etcdmain.memberStart.law (GF := GF) (hG := hG) Fm (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d R qc D Er G) :
     ∀ r0 : embed.CfgRefs, etcdmain.startEtcd.law (GF := GF) (hG := hG) (etcdmain.startNeeds Ap Ac Fm ps u)
@@ -190,7 +203,7 @@ theorem etcdmain.startEtcd.wp_atArgs (Ap : List _root_.Perennial.net.url.URL →
   obtain ⟨hm, h1, h2⟩ := hmore r0
   iintro %Φ ⟨Hs, HF⟩ HΦ
   unfold etcdmain.startNeeds
-  iapply wp_startEtcd Fm _ d (sets.map (·.name)) R qc D hm (hmem r0) g σ0 ec r c $$ [Hs HF]
+  iapply wp_startEtcd Fm _ d (sets.map (·.name)) R qc D hverify hm (hmem r0) g σ0 ec r c $$ [Hs HF]
   · rw [h1, h2]
     iframe Hs HF
   inext
