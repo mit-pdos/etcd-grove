@@ -15,6 +15,32 @@ One entry per defect, newest first, in this format:
 - **Evidence.** `AddFlags` calls `fs.StringVar(&cfg.DiscoveryCfg.Secure.Cert, …)` and the like: `embed.Config.AddFlags.spec`.
 - **Change.** The post gains `embed.ownDiscovery r.secure r.auth` (`Proof/go_etcd_io/etcd/server/v3/embed/Defs.lean`).
 - **Decision.** Ours: a stronger post of a proved spec; no axiom's text changes.
+## 2026-12-24: the member-level laws of `NewServer` cover etcd's own `StartEtcd` (`p2-su-mlaw/2026-12-24`)
+
+- **Specs.** `newServerFresh.law` (`D/restart/NewServerImageLaw4.lean`), `MemberDiskI.newServer.law` (`D/robust/NewServerFacade.lean`) and the step they
+  give, `MainLogger.nsStepB` (`D` is `Proof/.../etcd/dist/crash`); the restart chain's variants of the entry of `p2-su-err2` below.
+- **Defect.** The laws are of one configuration, `memberCfg` (`serverConfig`'s of our start code), and of one start code, `wal.Exist` then `NewServer`.
+  `StartEtcd` (`server/embed/etcd.go`) gives `NewServer` another: `PreVote`, `InitialElectionTickAdvance`, `StrictReconfigCheck`, `MaxLearners`,
+  `BcryptCost`, `MaxConcurrentStreams`, `CORS`, `HostWhitelist`, `DiscoveryCfg`, `BackendFreelistType`, the two warning durations, `Metrics`,
+  `PeerTLSInfo`'s name lists, the compactor's mode at retention 0 and `CompactHashCheckTime` differ; and it asks `isMemberInitialized` (`wal.Exist`, then
+  `wal.Unsaved`) first, and gives a nil `InitialPeerURLsMap` and an empty `InitialClusterToken` to a member that is initialized. On failure the laws
+  say `err ≠ nil` only.
+- **Evidence.** Read, at the pinned fork. (1) The restart specs take the member's id and the raft members as `bootGo` functions of the map and the
+  token (`restartWalkCfg`, `bootCfgRO`), though `bootstrap` reads neither when it keeps a WAL. (2) On a disk not yet born, `isMemberInitialized` may answer `true`:
+  a WAL whose first `Save` a crash tore, on which `Unsaved` answers other than `(true, nil)`. `StartEtcd` then has no map. `NewServer` keeps that WAL
+  and fails; if its own `Unsaved` answered `(true, nil)` it would discard the WAL and `VerifyBootstrap` would fail ("couldn't find local name"). Either
+  way an error is returned or the process ends, and nothing is served.
+- **Change.** `memberCfgAt c lg o cluster token pu cu fg`: `memberCfg` with the fields above free (`SrvCfgOpts`, what is asked of them `SrvCfgOpts.Ok`) and the map and
+  the token parameters; `memberCfg` is an instance (`memberCfg_at`) and so is `StartEtcd`'s conversion of `embedCfg` (`embedSrvCfg_at`). The step `nsStepE`: after `Exist`,
+  `NewServer` may be called with the map, or `Unsaved` first, and then without the map when the member is initialized; on failure `Er err`. New law
+  `newServer.lawE`, at one state of the member's disk (`.fresh`: a first start). The two old laws and `nsStepB` keep their text and are derived. The restart variants (`…Err`) take the bounds they
+  use of the id and the member's URLs, and nothing of the map and the token; the statements before them keep their text.
+- **Decision.** The start-up proof's lead asks for it (statements beside the old ones). No axiom's text changes.
+- **Done.** `X04.newServer_lawE_readable` (`m1/NewServerLawReadableLinked.lean`): `newServer.lawE` at `errReadable`, at a first start and on any
+  disk image, from `transport.NewTimeoutTransport.specReadable`. Its parts: `X04.fresh_callE`, `X04.fresh_callNoMapE` (the first start with no
+  map: `bootstrap.wp_proofFreshWalkNoMapErr`, `VerifyBootstrap.specNoMapErr` and its callers' `NoMapErr` variants), `X04.restart_lawE`. The old laws'
+  proofs go through them. `bootContractRCQPreHErr` and `imgRestartPreH.lawErr` no longer have `bootCfgRO` and `restartWalkCfg` (`restartCfgOk` instead).
+  The restart law quantifies over the disk image and the configuration separately: nothing on the disk records which start code left it.
 
 ## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
 
