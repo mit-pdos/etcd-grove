@@ -8,6 +8,16 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy (`p2-su-preface/2026-12-24`)
+
+- **Spec.** `defaultFeatureSupportChecker.CheckClient.implOk`'s premise `checkClientOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`).
+- **Defect.** It said nothing of a proxy. `CheckClient` calls `Status` on each endpoint, which makes a new gRPC connection (`Client.Dial`);
+  behind a proxy that connection starts with `CONNECT`, which `grpcCliPI_first` excludes.
+- **Evidence.** The review of `grpcCliPI_first` ran it with `HTTPS_PROXY` set (`gok8s/`): the proxy got `CONNECT`. No program here reaches it.
+- **Change.** `checkClientOk` gains `clientDialsDirect c'` (`InvClientNew.lean`), which `clientv3.New`'s client gives (`clientCheckFields`).
+  The dial options' predicates (`grpcDialOptIs`, `dialOptsAt`, `noProxyOptsAt`) are now stated for any `hlc`.
+- **Decision.** Proposed, not approved (#102): the axiom claims less.
+
 ## 2026-12-25: a premise about the environment holds only where the environment is there (`p2-su-envis/2026-12-24`)
 
 - **Definitions.** `http.noProxyEnv` (`Proof/net/http/Boundary.lean`), `etcd_dist.noProxyEnv` (`S5Interim.lean`), `EtcdVerifyOff`
