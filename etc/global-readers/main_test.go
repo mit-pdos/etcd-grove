@@ -124,3 +124,35 @@ func TestCut(t *testing.T) {
 		t.Error("cut")
 	}
 }
+
+// Bad functions reach a function that mentions a variable of table, whose initializers do not count; OK functions do not.
+func TestVarsOf(t *testing.T) {
+	toy := td + "toyvars"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n, of := 0, []string{toy + "/table"}
+	for _, f := range append(pkgs[0].Types.Scope().Names(), "init") {
+		bad := strings.HasPrefix(f, "Bad")
+		if !bad && !strings.HasPrefix(f, "OK") && f != "init" {
+			continue
+		}
+		n++
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, nil, of); (got == 1) != bad || got > 1 {
+			t.Error(f, got)
+		}
+		if got := run(pkgs, nil, nil, []string{toy + "." + f}, false, "", nil, nil, nil, nil, of); (got == 0) != bad {
+			t.Error("control", f, got)
+		}
+	}
+	if n != 11 {
+		t.Error("functions", n)
+	}
+	if run(pkgs, nil, []string{toy + ".BadCut"}, nil, false, "", nil, nil, nil, []string{toy + ".cutHere"}, of) != 0 {
+		t.Error("cut")
+	}
+	if run(pkgs, nil, []string{toy + ".OKCall"}, nil, false, "", nil, nil, nil, nil, []string{toy}) != 2 {
+		t.Error("a package without variables must be an error")
+	}
+}

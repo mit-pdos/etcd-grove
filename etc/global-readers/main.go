@@ -73,6 +73,7 @@ func main() {
 	field := flag.String("field", "", "instead of -vars: an interface-typed field, pkg/path.Struct.Field (field.go)")
 	calls := flag.String("calls", "", "instead of -vars, functions no root may reach (names.go)")
 	stores := flag.String("stores", "", "with -calls: fields no root may write, pkg/path.Struct.Field (names.go)")
+	of := flag.String("vars-of", "", "with or instead of -calls: packages; no root may reach a function that mentions one of their variables (names.go)")
 	cut := flag.String("cut", "", "functions a root is not followed into (they are printed): say why in the script that names them")
 	plain := flag.Bool("plain", false, "VTA's edges for calls of func parameters")
 	flag.Parse()
@@ -86,7 +87,7 @@ func main() {
 		fmt.Println("package errors:", n)
 		os.Exit(2)
 	}
-	os.Exit(run(pkgs, split(*vars), split(*roots), split(*controls), *plain, *field, split(*except), split(*calls), split(*stores), split(*cut)))
+	os.Exit(run(pkgs, split(*vars), split(*roots), split(*controls), *plain, *field, split(*except), split(*calls), split(*stores), split(*cut), split(*of)))
 }
 
 func split(s string) []string {
@@ -117,12 +118,9 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, f
 	if field != "" {
 		return a.runFields(byName, field, roots, controls)
 	}
-	if len(names) > 1 && len(names[0])+len(names[1]) > 0 {
-		var cut []string
-		if len(names) > 2 {
-			cut = names[2]
-		}
-		return a.runNames(byName, names[0], names[1], roots, controls, except, cut)
+	names = append(names, make([][]string, 4)...)[:4] // calls, stores, cut, vars-of
+	if len(names[0])+len(names[1])+len(names[3]) > 0 {
+		return a.runNames(byName, names[0], names[1], roots, controls, except, names[2], names[3])
 	}
 	reads, ok := a.readers(vars)
 	if !ok {

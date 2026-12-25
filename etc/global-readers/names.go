@@ -16,8 +16,11 @@ import (
 // (from memory, a parameter or a result) has its field written where it was built, which counts there. -except names functions whose writes do not count for a root (they are printed). For a root both must be absent; a control must reach
 // one. A closure is made only by the function it is written in, so one written in a function that neither the root nor any
 // package initializer reaches does not count, though the call graph calls every function of its type; it is printed.
+// -vars-of PKG,... adds every function, of any package, that mentions a package variable of PKG, but PKG's own initializers (their
+// `init` functions and the function `init`, not what these call). Whatever reads such a variable, directly or through an address kept
+// anywhere but in another variable of PKG, needs one of these functions to have run, or PKG's initializers to have given the address away.
 // Not seen: writes by reflection, unsafe or assembly.
-func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, roots, controls, except, cut []string) int {
+func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, roots, controls, except, cut, varsOf []string) int {
 	want := map[*ssa.Function]string{}
 	for _, n := range calls {
 		f := byName[n]
@@ -31,6 +34,12 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 		ok := a.writers(n, want)
 		if !ok {
 			fmt.Println("no such field:", n)
+			return 2
+		}
+	}
+	for _, n := range varsOf {
+		if !a.mentions(n, want) {
+			fmt.Println("no such package, or no function mentions a variable of it:", n)
 			return 2
 		}
 	}
@@ -101,6 +110,28 @@ func (a *analysis) runNames(byName map[string]*ssa.Function, calls, stores, root
 func made(f *ssa.Function, parent map[*ssa.Function]*ssa.Function, inits map[*ssa.Function]bool) bool {
 	_, ok := parent[f]
 	return ok || inits[f]
+}
+
+// mentions adds to want every function with a package variable of pkg among its operands, but pkg's initializers.
+func (a *analysis) mentions(pkg string, want map[*ssa.Function]string) bool {
+	found := false
+	for f := range a.fns {
+		if f.Pkg != nil && f.Pkg.Pkg.Path() == pkg && (f.Name() == "init" || strings.HasPrefix(f.Name(), "init#")) {
+			continue
+		}
+		seen := map[*ssa.Global]bool{}
+		for _, b := range f.Blocks {
+			for _, in := range b.Instrs {
+				for _, o := range in.Operands(nil) {
+					if g, ok := (*o).(*ssa.Global); ok && g.Pkg != nil && g.Pkg.Pkg.Path() == pkg && !seen[g] {
+						seen[g], found = true, true
+						want[f] += "mentions " + g.String() + "; "
+					}
+				}
+			}
+		}
+	}
+	return found
 }
 
 // writers adds to want every function of the program that writes the field.
