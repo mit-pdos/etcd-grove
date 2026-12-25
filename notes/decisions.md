@@ -44915,7 +44915,8 @@ be added to core GooseLang. It's part of an OS-specific extension"; then: no new
   them take them as binders (`Verify`, the backend's `Validate*`, bbolt's `Verify`, the package initializers whose
   closure calls `os.Getenv`: `etc/gen-init.py`'s `vars`). Premises that only pass a fact about the environment along
   (`EtcdVerifyOff`, in 88 files) are over every registration (`Fs.EnvAll`; all registrations agree, `fsEnv_indep`), so
-  they take no binder.
+  they take no binder. (Superseded 2026-12-25, `p2-su-envis`, proposed: `Fs.EnvIs`, some registration. `EnvAll` holds for free where the
+  extension is registered at another interpretation, `Proof/net/http/EnvAllFree.lean`.)
 - **Not done here.** `crypto.fips140.godebugFips140` stays opaque (Go's runtime reads `GODEBUG` without `Getenv`; its
   docstring now says the environment lives in an OS extension). `OsFs` gets nothing (retired with #87).
 

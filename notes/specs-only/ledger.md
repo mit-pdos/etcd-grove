@@ -8,6 +8,18 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-25: a premise about the environment holds only where the environment is there (`p2-su-envis/2026-12-24`)
+
+- **Definitions.** `http.noProxyEnv` (`Proof/net/http/Boundary.lean`), `etcd_dist.noProxyEnv` (`S5Interim.lean`), `EtcdVerifyOff`
+  (`Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`).
+- **Defect.** They were `Fs.EnvAll P`: `P` under every registration of the Linux extension at `fs_interp`. A proof chooses the
+  interpretation. With another one, each held of any environment. Eleven axioms take one of them as a premise.
+- **Evidence.** `Proof/net/http/EnvAllFree.lean`: `interp2`, `noProxyEnv_free2`, `wp_getenv2` (standard axioms only). No proof of a whole
+  program was written. Found by the review of `grpcCliPI_first`.
+- **Change.** `Fs.EnvIs P` in place of `Fs.EnvAll P`: the extension is registered at `fs_interp`, and `P`. `envIs_of` in place of
+  `envAll_of` where the fact is made.
+- **Decision.** Proposed, not approved (#102): it changes the meaning of the eleven axioms (each claims less).
+
 ## 2026-12-24: `embed.NewConfig` gives its discovery fields' ownership (`p2-su-args/2026-12-24`)
 
 - **Spec.** `embed.NewConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/NewConfig.lean`).
