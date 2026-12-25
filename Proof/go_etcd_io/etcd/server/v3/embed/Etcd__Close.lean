@@ -115,7 +115,6 @@ theorem embed.Etcd.Close.wp_proofEarly (Lp : GoInterface → IProp GF)
   imod peers_close Lp ps $$ Hls with #Hpc
   imod sync.init_Once _ (ownBroadcastChan stopc γs iprop(True) .Pending) iprop(True) (E := ⊤) $$ [$Eonce $Hstop] with #Honce
   ipersist Epeers
-  ipersist Hps
   ipersist Eclients
   ipersist Hcl
   ipersist Emetrics

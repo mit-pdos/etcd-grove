@@ -384,6 +384,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     show (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs { cv with Health' := hh } ps))).advertiseClient = [httpURL cv.Client'] from by
       unfold etcdmain.startURLs; rw [hvals]; exact urlsSt_http _]
   imodintro
+  iframe Hover
   iunfold embed.serverAsk
   rw [hwal]
   -- `NewServer`'s contract, at either answer

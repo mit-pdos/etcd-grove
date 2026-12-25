@@ -50,6 +50,7 @@ structure startMore [GooseExts] [GoGlobalContext] (s : MainSt) (d : StartPick) :
   minVersion : tlsutil.versionOf s.cfg.TlsMinVersion' = some d.vn
   maxVersion : tlsutil.versionOf s.cfg.TlsMaxVersion' = some d.vx
   noAutoTLS : s.cfg.ClientAutoTLS' = false ∧ s.cfg.PeerAutoTLS' = false
+  noPeerTLS : s.cfg.PeerTLSInfo'.CertFile' = go!"" ∧ s.cfg.PeerTLSInfo'.KeyFile' = go!""
   noSocketOpts : s.cfg.SocketOpts'.ReusePort' = false ∧ s.cfg.SocketOpts'.ReuseAddress' = false
   noHandlers : s.cfg.UserHandlers' = map.nil ∧ s.cfg.ServiceRegister' = zeroValDef
   noPprof : s.cfg.EnablePprof' = false
@@ -102,7 +103,7 @@ theorem startMore.cfgOk [GooseExts] [GoGlobalContext] {s : MainSt} {ws : List Go
   refine
     { noMetrics := ?_, oneClient := hlc, bindClient := ?_, bindPeers := ?_, fewPeers := ?_, minVersion := ?_, maxVersion := ?_,
       client := { noCiphers := ?_, noAutoTLS := ?_, noSocketOpts := ?_, noHttpOnly := ?_, noHandlers := ?_, noDebug := ?_ },
-      noAutoTLS := ?_, metrics := ?_, noTracing := ?_, walDir := ?_, noDiscovery := ?_, cluster := hcl.trans h.cluster, entries := h.entries
+      noAutoTLS := ?_, noPeerTLS := ?_, metrics := ?_, noTracing := ?_, walDir := ?_, noDiscovery := ?_, cluster := hcl.trans h.cluster, entries := h.entries
       clusterLen := h.clusterLen, clusterFits := h.clusterFits, hasRetention := ?_, retention := ?_, tick := ?_, dirLen := ?_, gate := ?_
       gateLen := h.gateLen, noLocalAddr := ⟨serverGate_localAddr, h.noLocalAddr⟩ }
   · rw [h0]; exact hm
@@ -119,6 +120,7 @@ theorem startMore.cfgOk [GooseExts] [GoGlobalContext] {s : MainSt} {ws : List Go
   · rw [h0]; exact h.noHandlers
   · rw [h0]; exact ⟨h.noPprof, hso.level⟩
   · rw [h0]; exact h.noAutoTLS.2
+  · rw [h0]; exact h.noPeerTLS
   · rw [h0]; exact h.basicMetrics
   · rw [h0]; exact h.noTracing
   · rw [h0]; exact h.walDir
@@ -175,14 +177,15 @@ abbrev EtcdServer.StopNotify.law : Prop :=
 
 /-- **The member's storage gives `embed.StartEtcd` its two contracts**, from its data directory, the package state and what the deployment has (`Fm`):
 for the deployment's member, `newServer.lawE` (`examples/etcd/dist/crash/robust/EmbedStartServerLaw.lean`), `Fm` with the way back from the data
-directory to the member's crash invariant. The ten later credits are from `startEtcd`'s first steps; the member's boot spends them. -/
+directory to the member's crash invariant. The ten later credits are from `startEtcd`'s first steps; the member's boot spends them. The law
+consumes the package state (`ownInitLb`): the program's start is over (`startOver`), which `configurePeerListeners` needs. -/
 abbrev etcdmain.memberStart.law (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdmain.StartPick) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
     (Er : GoInterface → IProp GF) (G : Loc → IProp GF) : Prop :=
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r0 : embed.CfgRefs) (ws : List GoString) (r : embed.ParsedRefs) (c : Config),
     etcdmain.stateOk r0 s ws → etcdmain.keepsRefs r0 r → etcdmain.startCfg s r c →
     zapLoggerOk c.logger' ∗ embed.isCfgRefs c (etcdmain.startURLs s) ∗ isFeatureGate c.ServerFeatureGate' ∗
       featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
-      |={⊤}=> embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
+      |={⊤}=> startOver ∗ embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
 
 end laws
 

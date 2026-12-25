@@ -472,8 +472,8 @@ Missing from the model or the proof:
 
 | Hypothesis | What would prove it |
 |---|---|
-| `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen` (`PeerSelfCert`'s body is translated) |
-| `Etcd.servePeers.law` | P8 |
+| `configurePeerListeners.law` | proved, for one peer URL (`embed.configurePeerListeners.wp_linked`) |
+| `Etcd.servePeers.law` | P8: proved, for one peer URL (`embed.Etcd.servePeers.wp_linked`, `Stage1.newPeerHandler_linked`); its post says nothing of the new `close` |
 | `Etcd.serveClients.law` | P9 to P11 |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
 | `time.ParseDuration.spec` | Perennial has the name only |

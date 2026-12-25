@@ -55,6 +55,7 @@ structure embed.startCfgOk [GooseExts] [GoGlobalContext] (d : embed.StartIn) (c 
   maxVersion : tlsutil.versionOf c.TlsMaxVersion' = some d.vx
   client : embed.plainClient c
   noAutoTLS : c.PeerAutoTLS' = false
+  noPeerTLS : c.PeerTLSInfo'.CertFile' = go!"" ∧ c.PeerTLSInfo'.KeyFile' = go!""
   metrics : c.Metrics' ≠ go!"extensive"
   noTracing : c.EnableDistributedTracing' = false
   walDir : c.WalDir' ≠ go!""
@@ -108,7 +109,7 @@ def embed.serverAsk (d : embed.StartIn) (c : Config) (Er : GoInterface → IProp
 /-- See the file header. -/
 def embed.startReady (d : embed.StartIn) (c : Config) (Ap : List _root_.Perennial.net.url.URL → IProp GF)
     (Ac : _root_.Perennial.net.url.URL → IProp GF) (Er : GoInterface → IProp GF) (G : Loc → IProp GF) : IProp GF :=
-  iprop("%Hok" ∷ ⌜embed.startCfgOk d c⌝ ∗ "#Hrefs" ∷ embed.isCfgRefs c d.us ∗ "#Hlg" ∷ zapLoggerOk c.logger' ∗ "Hmu" ∷ embed.ownLoggerMu c.loggerMu' ∗
+  iprop("%Hok" ∷ ⌜embed.startCfgOk d c⌝ ∗ "#Hover" ∷ startOver ∗ "#Hrefs" ∷ embed.isCfgRefs c d.us ∗ "#Hlg" ∷ zapLoggerOk c.logger' ∗ "Hmu" ∷ embed.ownLoggerMu c.loggerMu' ∗
     "#Hgate" ∷ featuregate.isGate d.g d.K d.E ∗ "#Hfg" ∷ isFeatureGate c.ServerFeatureGate' ∗
     "Hap" ∷ Ap d.us.listenPeer ∗ "Hac" ∷ Ac d.u ∗ "Hask" ∷ embed.serverAsk d c Er G)
 

@@ -1,6 +1,6 @@
 /-
 **The parts of an `embed.Etcd` that `StartEtcd` joins** (`server/embed/etcd.go`, `serve.go`; p2-su-start, 2026-12-25; Lean-first, no Rocq counterpart):
-what the listeners, the serving contexts and the new `Etcd` are between the pieces of `StartEtcd`, and the rules of the pieces that have no proof yet.
+what the listeners, the serving contexts and the new `Etcd` are between the pieces of `StartEtcd`, and the rules of three of the pieces (`serveClients` has no proof yet).
 
 * `isCfgRefs c us` (persistent): what the configuration `c` refers to, once nothing writes it any more: the URL lists `us`, the maps, the records.
 * `ownPeerListener`, `ownPeerListeners`: a `peerListener`, not served yet (`configurePeerListeners`'s, for `servePeers`).
@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.Defs
 public import Proof.go_etcd_io.etcd.server.v3.features.Defs
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.Defs
 public import Proof.net.ListenerOk
+public import Proof.runtime.StartCell
 public import Spec.errors.ErrReadable
 public import Perennial.Proof.context.Base
 public import Proof.go_etcd_io.etcd.server.v3.embed.PkgInit
@@ -102,9 +103,9 @@ def embed.ownPeerListener (Lp : GoInterface → IProp GF) (p : Loc) : IProp GF :
     "#Pl" ∷ (structFieldRef peerListener go!"Listener" p) ↦□ l ∗ "Pserve" ∷ (structFieldRef peerListener go!"serve" p) ↦ (zeroValDef : GoFunc) ∗
     "Pclose" ∷ (structFieldRef peerListener go!"close" p) ↦ cl ∗ "PL" ∷ Lp l ∗ "#Pc" ∷ lisClosable l ∗ "#Pf" ∷ embed.closeFnOk cl)
 
-/-- **The peer listeners**, `n` of them; a nil slice has none. -/
+/-- **The peer listeners**, `n` of them; a nil slice has none. Nothing writes the slice any more: each `close` reads its listener there. -/
 def embed.ownPeerListeners (Lp : GoInterface → IProp GF) (n : Nat) (peers : GoSlice) : IProp GF :=
-  iprop(∃ ps : List Loc, "Hps" ∷ peers ↦* ps ∗ "%Hn" ∷ ⌜ps.length = n⌝ ∗ "Hls" ∷ [∗list] p ∈ ps, embed.ownPeerListener Lp p)
+  iprop(∃ ps : List Loc, "#Hps" ∷ peers ↦*□ ps ∗ "%Hn" ∷ ⌜ps.length = n⌝ ∗ "Hls" ∷ [∗list] p ∈ ps, embed.ownPeerListener Lp p)
 
 /-- No listener. -/
 theorem embed.ownPeerListeners_nil (Lp : GoInterface → IProp GF) : ⊢ embed.ownPeerListeners (GF := GF) (hG := hG) Lp 0 slice.nil := by
@@ -204,14 +205,16 @@ def embed.ownEtcdEarly (Lp : GoInterface → IProp GF) (A : Loc → IProp GF) (e
 /-! ### The rules -/
 
 /-- **`configurePeerListeners(cfg)`** (P3), with no TLS and no socket option: it sets the peers' TLS versions and listens at each URL (`Ap`: the right
-to, and the protocols of the addresses), or returns an error that can be read (`errReadable`), with nothing open. An open obligation: its listeners have timeouts, so they come from
-`net.ListenConfig.Listen`, which has no model yet, and `Config.PeerSelfCert` is translated by name only. -/
+to, and the protocols of the addresses), or returns an error that can be read (`errReadable`). It reads `rafthttp.ConnReadTimeout` and
+`ConnWriteTimeout`, which a program may set at its start: the start is over (`startOver`). At an error the listeners that opened before stay open and
+nobody has them (`issues/etcd-embed-peer-listener-leak.md`). -/
 abbrev embed.configurePeerListeners.law (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Lp : GoInterface → IProp GF) : Prop :=
   ∀ (p : Loc) (c : Config) (vn vx : w16) (lus : List _root_.Perennial.net.url.URL),
   tlsutil.versionOf c.TlsMinVersion' = some vn → tlsutil.versionOf c.TlsMaxVersion' = some vx → c.CipherSuites'.len = W64 0 →
-  c.PeerAutoTLS' = false → c.SocketOpts'.ReusePort' = false ∧ c.SocketOpts'.ReuseAddress' = false →
+  c.PeerAutoTLS' = false → c.PeerTLSInfo'.CertFile' = go!"" ∧ c.PeerTLSInfo'.KeyFile' = go!"" → c.SocketOpts'.ReusePort' = false ∧ c.SocketOpts'.ReuseAddress' = false →
   (∀ u ∈ lus, embed.bindURLOk u) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ p ↦ c ∗ zapLoggerOk c.logger' ∗ c.ListenPeerUrls' ↦*□ lus ∗ Ap lus }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ startOver ∗ p ↦ c ∗ zapLoggerOk c.logger' ∗
+      c.ListenPeerUrls' ↦*□ lus ∗ Ap lus }}
     (App (Val (@! go_etcd_io.etcd.server.v3.embed.configurePeerListeners)) (Val #p))
   {{ (peers : GoSlice) (err : GoInterface), RET (PairV #peers #err); p ↦ embed.peerVersions c vn vx ∗
       ((⌜err = GoInterface.nil⌝ ∗ embed.ownPeerListeners Lp lus.length peers) ∨ (⌜peers = slice.nil⌝ ∗ errReadable err)) }}
@@ -234,12 +237,14 @@ instance embed.etcdRunning_persistent (e : Loc) (c : Config) (us : embed.CfgURLs
     Persistent (embed.etcdRunning (GF := GF) (hG := hG) e c us γ srv) := by
   unfold embed.etcdRunning; infer_instance
 
-/-- **`e.servePeers()`** (P8): from the started server (`U`) and the peer listeners, their servers and handlers run. An open obligation: it rests on
-the contract of `http.Server.Serve` over a listener with timeouts. -/
+/-- **`e.servePeers()`** (P8): from the started server (`U`) and its peer listener, the peer handler is served there and the listener's handler runs.
+One listener: the started server has the request resources of one `http.Server.Serve` (`http.httpProcSlots`). The post does not speak of the listener's
+new `close` function, which calls `http.Server.Shutdown`: that has no spec, and the contract of `Serve` excludes the call. A proof of `Shutdown`, or of
+`Etcd.Close` on a server that serves its peers, needs a row for it here. Proved: `embed.Etcd.servePeers.wp_linked` (`etcdmain/StartEtcdLinked.lean`). -/
 abbrev embed.Etcd.servePeers.law (Lp : GoInterface → IProp GF) (U V : Loc → IProp GF) : Prop :=
-  ∀ (e : Loc) (c : Config) (us : embed.CfgURLs) (γ : embed.EtcdNames) (srv : Loc) (n : Nat) (peers : GoSlice),
+  ∀ (e : Loc) (c : Config) (us : embed.CfgURLs) (γ : embed.EtcdNames) (srv : Loc) (peers : GoSlice),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ embed.etcdRunning e c us γ srv ∗ embed.ownHandlers e γ ∗
-      (structFieldRef Etcd go!"Peers" e) ↦□ peers ∗ embed.ownPeerListeners Lp n peers ∗ U srv }}
+      (structFieldRef Etcd go!"Peers" e) ↦□ peers ∗ embed.ownPeerListeners Lp 1 peers ∗ U srv }}
     (App (Val (e @!! go.GoType.PointerType Etcd.ty @!! go!"servePeers")) (Val #()))
   {{ RET #(); embed.ownHandlers e γ ∗ V srv }}
 

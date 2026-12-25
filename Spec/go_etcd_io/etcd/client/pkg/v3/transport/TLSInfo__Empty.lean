@@ -25,7 +25,7 @@ abbrev transport.TLSInfo.Empty.spec : Prop :=
   ∀ (ti : transport.TLSInfo),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
     (App (Val (ti @!! transport.TLSInfo.ty @!! go!"Empty")) (Val #()))
-  {{ (b : Bool), RET #b; True }}
+  {{ (b : Bool), RET #b; ⌜b = true ↔ ti.CertFile' = go!"" ∧ ti.KeyFile' = go!""⌝ }}
 
 end spec
 

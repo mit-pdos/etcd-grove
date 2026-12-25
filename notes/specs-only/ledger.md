@@ -68097,3 +68097,17 @@ The two production deployment statements are unchanged.
   from the net extension's own description of a failed listen (`resErr_errReadable`, `Proof/net/ListenErrLinked.lean`): an `*net.OpError` around
   `poll.ErrNetClosing` or an `*os.SyscallError` of an `Errno`. `net.Listen.spec` and `ListenConfig.Listen.spec` (both proved) are as before, and so are `netErrOk` and `lisServe`.
 - **Decision**: made; stronger posts, no axiom.
+
+### 2026-12-25: the peer half of `embed.StartEtcd`
+
+- **Specs**: `embed.configurePeerListeners.law`, `embed.Etcd.servePeers.law`, `embed.startReady`, `embed.startCfgOk`, `etcdmain.startMore`,
+  `etcdmain.memberStart.law`, `transport.TLSInfo.Empty.spec`; `embed.ownPeerListeners` (the slice of listeners is read-only).
+- **Defect**: `configurePeerListeners` reads `rafthttp.ConnReadTimeout` and `ConnWriteTimeout`, which a program may set at its start, and the law did not
+  say that the start is over. It did not say that there is no peer TLS either, so the listener could be a TLS one. `servePeers.law` was for any number of
+  listeners, but a started server has the request resources of one `http.Server.Serve`. `TLSInfo.Empty`'s post was `True`.
+- **Evidence**: the two proofs.
+- **Change**: the premise `startOver`, which `memberStart.law` gives (it consumes the package state); no peer certificate and key file, from the command
+  line (`memberArgs_startMore`); one listener in `servePeers.law`; `Empty` returns whether both files are unset. The post of `servePeers.law` does not speak of the
+  new `close` functions, which call `http.Server.Shutdown`: no spec, and `Serve`'s contract excludes it.
+- **Decision**: made; the laws are ours, and no axiom changes. `Stage1.etcdMain_linked` no longer takes the peer half's two laws nor `Ap`; it takes
+  `godebugHttpmuxgo121 ≠ "1"` (as the three top-level statements do), which `etcdhttp.NewPeerHandler` needs.

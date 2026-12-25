@@ -18,6 +18,7 @@ Linking tier.
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberStartLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberPeersLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.StartMore
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartEtcdLinked
 
@@ -45,13 +46,10 @@ variable [π : NetProtoGS]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
-/-- **The Go laws that `etcdmain.Main` still rests on.** `Ap`: the right to listen on the peer URLs; the client listener is at `la`, with protocols `P`, `Q`; `Lp`:
-a peer listener; `U`, `V`, `W`: the server started, its peers served, its clients served; `Ret`: what `startEtcd` returns. -/
-structure etcdmain.MainLaws (Ap : List _root_.Perennial.net.url.URL → IProp GF) (la : GoString) (P Q : GoString → Proto GF)
-    (Lp : GoInterface → IProp GF) (U V W : Loc → IProp GF) (Ret : Loc → Loc → Loc → GoInterface → IProp GF) : Prop where
+/-- **The Go laws that `etcdmain.Main` still rests on.** The client listener is at `la`, with protocols `P`, `Q`; `V`, `W`: the server with its peers
+served, its clients served; `Ret`: what `startEtcd` returns. -/
+structure etcdmain.MainLaws (la : GoString) (P Q : GoString → Proto GF) (V W : Loc → IProp GF) (Ret : Loc → Loc → Loc → GoInterface → IProp GF) : Prop where
   /- parts of etcd's start with no proof yet -/
-  peerListeners : embed.configurePeerListeners.law (GF := GF) (hG := hG) Ap Lp
-  servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V
   serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W
   afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Ret
   /-- **Not provable today**: it stores to a variable that grpc's package fact keeps read-only (see the file header). -/
@@ -118,17 +116,17 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
-    (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) (pub : Bool)
+    (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (pub : Bool)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) (g : GoString → IProp etcdDistGF) (σ0 : GMap GoString Bool)
     (high : List EntryModel)
-    (Ap : List _root_.Perennial.net.url.URL → IProp etcdDistGF) (P Q : GoString → Proto etcdDistGF)
-    (Lp : GoInterface → IProp etcdDistGF) (V W0 : Loc → IProp etcdDistGF)
+    (P Q : GoString → Proto etcdDistGF) (W0 : Loc → IProp etcdDistGF)
     (hlaws : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) Ap cv.Client' P Q Lp
-        (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
+      etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) cv.Client' P Q
+        (Robust.memberServedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) (etcdmain.serving W0)
         (Stage1.memberRet d L cv lvl W0)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -142,8 +140,8 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
      -- the member's place in the deployment, and what the clients have seen (as in the crash theorems)
      configRepr cv d i ∗ memberDistFacts c d bl i Addr ∗ monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗
      (if lm = .revocable then spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) else iprop(True)) ∗
-     -- the right to listen on its two addresses
-     Ap [httpURL cv.Peer'] ∗ lisAddrProto cv.Client' P Q
+     -- the right to listen on its client address (`memberDistFacts` has the peer address's protocol)
+     lisAddrProto cv.Client' P Q
      ⊢ |={⊤}=>
       WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} ∗
       (∀ (L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist), ⌜L'.goose_go_local_context = lctx⌝ -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
@@ -157,7 +155,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30 - 1) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
-  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hlvl, Hraft, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, Hap, #Hac⟩
+  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hlvl, Hraft, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, #Hac⟩
   iunfold Stage1.wrapperGives at Hwrap
   icases Hwrap with ⟨#Hpk, #Hpx, %henv⟩
   ihave %hcv : ⌜∃ m : Member, d.members[i]? = some m ∧ cv = configOf d m cv.Cluster'⌝ $$ []
@@ -166,6 +164,18 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     ipureintro; exact ⟨m, h⟩
   obtain ⟨m, hm, hcv⟩ := hcv
   have hmem : m ∈ d.members := List.mem_of_getElem? hm
+  haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
+  have hpeer : cv.Peer' = m.peer := by rw [hcv]; rfl
+  have hdirm : go!"http://" ++ m.peer ∈ dirD d (memberIdD d i) := by
+    rw [show memberIdD d i = memberId (go!"http://" ++ m.peer) d.token from ids_getD d i m hm, dirD_self d Hd.idsNodup.1 i m hm]; simp
+  ihave #Hap : embed.peerAp (hG := hG) m.peer ((Stage1.peerHttp c d L).proto m.peer) [httpURL cv.Peer'] $$ []
+  · iunfold memberDistFacts at Hdf
+    icases Hdf with ⟨#Hpaf, -⟩
+    unfold embed.peerAp
+    isplitr
+    · ipureintro; exact ⟨_, rfl, hpeer⟩
+    ihave #Hp := peerFactAt c.net c.γ c.γk d (memberIdD d i) m.peer hdirm $$ Hpaf
+    iExactEq Hp; rfl
   imod Robust.memberGenL_start l L $$ Hgen with
     ⟨#Hcf, %γh, %γb, %γm, %ds, %x, %R, %qc, %D, %hD, #Hos, #Hsi, HD, Hrun, #Hslot, Htkh⟩
   imodintro
@@ -196,20 +206,22 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L hlaws.timeoutTransport
       hL ht cv m hm hcv go!"" r0 lvl (memberPick d) rfl hret R qc D γb γm ds high hverify
     rw [← hl] at hmemS
-    have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) Ap cv.Client' P Q Lp (errReadable (hG := hG))
+    have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) (Stage1.peerHttp c d L) m.peer cv.Client' P Q (errReadable (hG := hG))
       (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high)
-      (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
-      errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) hlaws.peerListeners
-      hlaws.servePeers hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU hlaws.parseDuration
-    have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) Ap _ _ _ _
-      (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.compact)
+      (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high)
+      (Robust.memberServedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) (etcdmain.serving W0)
+      errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ pub false L high)
+      (Robust.memberServedRow_level1 c d i lm _ true _ pub false L high)
+      (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ pub false L ht high) hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU hlaws.parseDuration
+    have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
+      (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.compact)
       _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
       (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
     have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
       (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart hlaws.afterStart
         hlaws.multiWriter hlaws.lastIndexByte hlaws.toUpper hlaws.replaceAll hlaws.parseDuration hlaws.sprintfEnabled hlaws.compact)
     iapply hMain argsSl prog _ g σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
-      $$ [HD Hraft Hown Hap Hrun Htok Hsp]
+      $$ [HD Hraft Hown Hrun Htok Hsp]
     · rw [hdir]
       iframe Hmain Hlvl
       isplitr
