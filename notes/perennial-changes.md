@@ -6416,3 +6416,12 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
 - **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
   was proved over it with no axiom of either repository.
+
+## `bytes.IndexByte` is not translated (2026-12-25, real start-up, cmux)
+
+- **Where.** `bufio.(*Reader).ReadSlice`, so `ReadLine`, with which cmux's matcher `HTTP1` reads a connection's first line. `Perennial/Code/bytes.toml` lists
+  neither `IndexByte` nor the import `internal/bytealg`, so the call is stuck. Its body is `return bytealg.IndexByte(b, c)`, which Perennial does translate
+  (from Go's generic version), without a spec (it has `IndexByteString`'s).
+- **Workaround here.** The spec `Spec/bytes/IndexByte.lean` (the first index of `c`, or `-1`; the slice only read) is a hypothesis of `bufio.Reader.wp_ReadLine`
+  (`Proof/bufio/ReadLineLinked.lean`) and `cmux.wp_HTTP1` (`Proof/github_com/soheilhy/cmux/HTTP1Linked.lean`).
+- **Proposed change.** Add `"IndexByte"` and the import `internal/bytealg` to `bytes.toml`, with this spec and `internal/bytealg.IndexByte`'s; nothing trusted. Not tried.
