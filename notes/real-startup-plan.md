@@ -464,6 +464,6 @@ a crash meanwhile would leave the crash invariant without it. So half of the cla
 | `threadTok`, the bounds on threads and receipts | the boot and adequacy |
 | `EtcdVerifyOff` | the environment premise (`etcdVerifyOff_of_env`) |
 | ten later credits | **nothing yet**: today's come from the steps of the deployment's literal, which etcd's main does not evaluate. Its own pure steps have to give them |
-| `http.noProxyEnv` | **nothing**: dist's server program checks the variables itself and etcd's main does not. It needs a premise on the initial environment, as `putget`'s `HProxy` |
-| `isPkgInit dist.server` | **nothing yet**: only a program in that package that calls etcd's main has it, and there is none |
+| `http.noProxyEnv` | the wrapper that calls etcd's main: `server.EtcdMain` returns if `proxyEnvSet()`, as `MainLogger` does (branch p2-realmain, `etcdmain.go`, `func EtcdMain`), so no premise is needed. Not proved yet: the Go change is not on this branch |
+| `isPkgInit dist.server` | **nothing yet**: the same wrapper, which is in that package; it is not on this branch |
 | the cluster's text is not `Validate`'s default | proved from `WellFormed` (`clusterText_ne_default`) |
