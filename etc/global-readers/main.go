@@ -37,6 +37,7 @@
 //
 // -whole: the roots are the program's entry points and are given only data; what the program never makes is then not entered.
 // whole.go says how and under which assumptions, facts.go what -assume and -check state about fields and conditions.
+// -values: calls of function values are followed by what the value can be, not by VTA (values.go). For roots that are not entry points.
 // -bodies FILE: with -whole, whether code that the proof runs reads, and which trusted code it calls does (frontier.go). -options, -callers: options.go.
 // -cut FUNC or 'CALLER>CALLEE': the roots are not followed there, the controls are. Every cut and assumption is printed.
 package main
@@ -66,8 +67,9 @@ type analysis struct {
 	// functions that reach does not enter
 	cut map[*ssa.Function]bool
 	// closure -> where it is made
-	made  map[*ssa.Function][]*ssa.MakeClosure
-	plain bool
+	made   map[*ssa.Function][]*ssa.MakeClosure
+	plain  bool
+	values *values // -values
 	// -whole (whole.go)
 	whole     bool
 	base      *world                          // what the initializers make
@@ -98,12 +100,14 @@ func main() {
 	cut := flag.String("cut", "", "functions a root is not followed into (they are printed): say why in the script that names them")
 	plain := flag.Bool("plain", false, "VTA's edges for calls of func parameters")
 	flag.BoolVar(&wholeProgram, "whole", false, "the roots and controls are entry points of the program (whole.go)")
-	froms := flag.String("from", "", "with -whole and -vars-of: functions (dotted names or suffixes); print which of them reach a mention, along what a root reaches, and how precise the path is")
+	flag.BoolVar(&list, "list", false, "with -vars: print every function of the program that may load a variable, reached or not")
+	froms := flag.String("from", "", "with -whole: functions (dotted names or suffixes); print which of them reach a load or a mention, along what a root reaches, and how precise the path is")
 	flag.StringVar(&bodiesFile, "bodies", "", "with -whole and -calls or -vars-of: the functions with a translated body (frontier.go); fail only if one of them is among those looked for")
 	opts := flag.String("options", "", "with -whole: pkg/path.Struct.Field=FUNC, every Struct made has a result of FUNC in Field (options.go)")
 	only := flag.String("callers", "", "with -whole: FUNC=CALLER, only CALLER calls FUNC (options.go)")
 	assume := flag.String("assume", "", "with -whole: facts taken for granted by the roots and the controls (facts.go): say why in the script")
 	check := flag.String("check", "", "with -whole: fields that may never be set, checked for each root and then used (facts.go)")
+	flag.BoolVar(&byValues, "values", false, "not with -whole: a call of a function value enters only what the value can be (values.go)")
 	flag.StringVar(&why, "why", "", "with -whole: functions; print how the initializers and the roots reach them, and how the initializers reach a function that mentions them")
 	flag.Parse()
 	optionList, callerList = split(*opts), split(*only)
@@ -129,6 +133,9 @@ var why string
 var from []string
 var bodiesFile string
 var optionList, callerList []string
+
+// -list, -values
+var list, byValues bool
 
 func split(s string) []string {
 	if s == "" {
@@ -184,8 +191,20 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, f
 	if !ok {
 		return 2
 	}
+	if list {
+		var all []string
+		for f, what := range reads {
+			all = append(all, fmt.Sprintf("    %s: %s", f, what))
+		}
+		sort.Strings(all)
+		fmt.Printf("%d functions of the program may load a variable:\n%s\n", len(all), strings.Join(all, "\n"))
+	}
 	status := 0
+	cut := names[2]
 	for i, names := range [][]string{roots, controls} {
+		if !a.setCuts(byName, cut, i == 0) {
+			return 2
+		}
 		for _, n := range names {
 			f := byName[n]
 			if f == nil || f.Blocks == nil {
@@ -216,6 +235,9 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, f
 			}
 			for _, r := range refl {
 				fmt.Printf("    note: reflect call in %s\n", r)
+			}
+			if a.whole && i == 0 && len(from) > 0 {
+				a.within(n, from, hit)
 			}
 			if i == 0 && len(hit) > 0 || i == 1 && len(hit) == 0 {
 				status = max(status, 1)
@@ -392,6 +414,14 @@ func (a *analysis) reach(root *ssa.Function) (map[*ssa.Function]*ssa.Function, [
 	parent := map[*ssa.Function]*ssa.Function{root: nil}
 	byValue := map[*ssa.Function]bool{root: true} // may be called from somewhere we do not see
 	refl := map[string]bool{}
+	var x *values
+	if byValues {
+		if a.values == nil {
+			a.values = newValues(a)
+		}
+		x = a.values
+		x.parent, x.root, x.loose = parent, root, false
+	}
 	for changed := true; changed; {
 		changed = false
 		work := make([]*ssa.Function, 0, len(parent))
@@ -429,10 +459,23 @@ func (a *analysis) reach(root *ssa.Function) (map[*ssa.Function]*ssa.Function, [
 				}
 			}
 			n := a.graph.Nodes[f]
+			if x != nil {
+				for _, b := range f.Blocks {
+					for _, in := range b.Instrs {
+						x.given(in, add)
+					}
+				}
+				was := x.loose
+				x.calls(f, add)
+				changed = changed || x.loose != was
+			}
 			if n == nil {
 				continue
 			}
 			for _, e := range n.Out {
+				if x != nil && e.Site != nil && !e.Site.Common().IsInvoke() && e.Site.Common().StaticCallee() == nil {
+					continue
+				}
 				if e.Site != nil && !a.plain && !e.Site.Common().IsInvoke() && e.Site.Common().StaticCallee() == nil &&
 					a.passed(e.Site.Common().Value, parent, byValue, map[passKey]bool{}) {
 					continue

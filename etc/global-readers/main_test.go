@@ -214,6 +214,43 @@ func TestLeft(t *testing.T) {
 	}
 }
 
+// -values: Read functions may load V, Clean ones do not; without -values the CleanNew ones are reported.
+func TestValues(t *testing.T) {
+	toy := td + "toyvalues"
+	defer func() { byValues = false }()
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n, more := 0, 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		read := strings.HasPrefix(f, "Read")
+		if !read && !strings.HasPrefix(f, "CleanNew") {
+			continue
+		}
+		n++
+		byValues = true
+		if got := run(pkgs, []string{toy + ".V"}, []string{toy + "." + f}, nil, false, "", nil); (got == 1) != read || got > 1 {
+			t.Error(f, got)
+		}
+		byValues = false
+		if got := run(pkgs, []string{toy + ".V"}, []string{toy + "." + f}, nil, false, "", nil); got == 1 && !read {
+			more++
+		}
+	}
+	if n != 37 || more == 0 {
+		t.Error("functions", n, "more precise for", more)
+	}
+}
+
+// -values keeps what the other rules find: the toys of the other tests.
+func TestValuesOnOthers(t *testing.T) {
+	byValues = true
+	defer func() { byValues = false }()
+	TestToy(t)
+	TestToy2(t)
+}
+
 // -bodies: whether a function with a translated body reads; -options, -callers: whether each made value has the option.
 func TestBodies(t *testing.T) {
 	toy := td + "toybodies"
