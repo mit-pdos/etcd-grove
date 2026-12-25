@@ -67,7 +67,7 @@ theorem proxyEnvSet.wp_proof (wp_Getenv : os.Getenv.spec (GF := GF) (hG := hG)) 
   try simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   iunfold http.noProxyEnv
   ipureintro
-  apply Fs.envAll_of
+  apply Fs.envIs_of
   intro k hk
   simp only [http.proxyEnvKeys, List.mem_cons, List.not_mem_nil, or_false] at hk
   rcases hk with rfl | rfl | rfl | rfl <;> assumption

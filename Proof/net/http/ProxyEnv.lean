@@ -36,10 +36,11 @@ def proxyEnvKeys : List GoString :=
   [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
 
 /-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (the Linux extension's, `Fs.fsEnv k = ""`, under every registration of it: `Fs.EnvAll`; #80). (#84 S3,
+environment (the Linux extension's, `Fs.fsEnv k = ""`, which must be registered: `Fs.EnvIs`; #80; until 2026-12-25
+`Fs.EnvAll`, true for free where it is not, #102). (#84 S3,
 2026-12-04: as `etcd_dist.noProxyEnv`, `S5Interim.lean`.) -/
 def noProxyEnv : IProp GF :=
-  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
+  iprop(⌜Fs.EnvIs (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
 
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance

@@ -145,7 +145,7 @@ theorem wp_backupRun
       iunfold clientDirect
       iright; iright
       iunfold http.noProxyEnv
-      ipureintro; exact Fs.envAll_of henvp
+      ipureintro; exact Fs.envIs_of henvp
     ipureintro
     exact ⟨plainEndpoints_singleton _ (addrOk_plainEndpoint hep), trivial, trivial, trivial, by change sint.Z (W64 0) ≤ 0; decide, by change sint.Z (W64 0) ≤ 0; decide, trivial, rfl⟩
   wp_apply Hcancel
