@@ -402,3 +402,27 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
   connection. The existing `grpcCliPI_preface` is the converse. Also unproved: `cmux.HTTP1`'s spec.
 - An alternative is to change the axiom: a case for a listener that delivers no connection, with no protocol and no handler. It is then a trusted statement
   about `(*http.Server).Serve` alone, and the handlers need no proof.
+
+## StartEtcd's open laws (2026-12-25)
+
+`embed.StartEtcd` and `etcdmain.startEtcd` are proved over the hypotheses of `etcdmain/StartEtcdLinked.lean`. The proof is for a configuration with no metrics URL
+(`startMore.metrics`; the piece P12 is absent). Each hypothesis, and what would prove it:
+
+| Hypothesis | What would prove it |
+|---|---|
+| `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen`, and `PeerSelfCert`'s body translated |
+| `Config.ClientSelfCert.law` | its body: drop `!Config.ClientSelfCert` from `Code/go_etcd_io/etcd/server/v3/embed.toml` |
+| `runtime.FDLimit.lawBound` | a bound in the trusted model `FDLimit.impl` (below) |
+| `Etcd.Close.lawEarly` | P5: `zap.Logger.Sync` and `verify.MustVerifyIfEnabled` translated |
+| `Etcd.servePeers.law` | P8 |
+| `Etcd.serveClients.law` | P9 to P11 |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
+| `version.GitSHA.law` | one more conjunct in the `version` package's initialization fact (`etc/gen-init.py`) |
+| `time.ParseDuration.spec` | Perennial has the name only |
+| `NewServer`, `Start` and the member's facts | `memberAsk_of_lawE`, `startBAt_start`, `srvCfgIs_serverCfg`, and `DataDirBridge.lean` of `p2-su-rest` |
+| `StopNotify.law`, `RegisterInterruptHandler.law` | P14 |
+
+**`FDLimit`.** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with that capacity. The model lets the limit be any 64-bit
+number, so `runtime.FDLimit.lawBound` (a limit below 2^31) is **false of the present model**, and every theorem that takes it says nothing until the model is bounded. An axiom
+beside the model would be inconsistent. The proof needs only a limit below 2^32 + 150. On Linux the limit is at most 2147483584: `setrlimit` refuses a hard
+limit above `fs.nr_open` (`kernel/sys.c`, `do_prlimit`), whose greatest value is `INT_MAX` rounded down to a multiple of 64 (`fs/file.c`, `sysctl_nr_open_max`).

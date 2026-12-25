@@ -67903,3 +67903,17 @@ The two production deployment statements are unchanged.
 - **Change**: the fact gains `zap.globalsInv`: `_globalMu` guards the two variables, a `zapLoggerOk` logger and a `zap.sugarOk` one. It is the mutex's write side, for any
   number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
 - **Decision**: made; every fact it had is kept.
+
+### 2026-12-25: etcd's main keeps its configuration without discovery
+
+- **Spec**: `etcdmain.stateOk` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/StateOk.lean`), what the parsed command line gives `startEtcdOrProxyV2`.
+- **Defect**: it did not say that the discovery configuration's `Secure` and `Auth` pointers are those of `NewConfig`. `StartEtcd`'s `print` reads through both.
+- **Change**: a new field, `discovery`. The one place that builds a `stateOk` (`dist/server/MainArgs.lean`) proves it.
+- **Decision**: made; a stronger fact, every user still proves.
+
+### 2026-12-25: `embed.startServer.law` at any result variables
+
+- **Spec**: `embed.startServer.law` (`Proof/go_etcd_io/etcd/server/v3/embed/StartServer.lean`), of 2026-12-24.
+- **Defect**: it named `StartEtcd`'s two result variables, which the text from `NewServer` to `Start` reads nowhere.
+- **Change**: the two parameters are gone. Same proof.
+- **Decision**: made.
