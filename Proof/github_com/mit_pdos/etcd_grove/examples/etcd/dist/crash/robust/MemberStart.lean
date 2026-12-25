@@ -136,6 +136,45 @@ theorem clusterEntries_at (ps : List server.Peer) (hnd : (ps.map (·.Name')).Nod
 variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
+/-- No end of `Validate`'s default cluster text is an address of the net extension. -/
+theorem defaultCluster_noAddr : ∀ n < 30, Net.addrOk ((go!"default=http://localhost:2380" : GoString).drop n) = false := by
+  decide +kernel
+
+/-- The cluster text of peers with valid addresses is not the default one, which `Validate` would replace. -/
+theorem clusterText_ne_default (ps : List server.Peer) (hpa : ∀ p ∈ ps, Net.addrOk p.Addr' = true) :
+    clusterText ps ≠ go!"default=http://localhost:2380" := by
+  intro h
+  rcases List.eq_nil_or_concat ps with rfl | ⟨qs, p, rfl⟩
+  · exact absurd h.symm (List.cons_ne_nil _ _)
+  rw [List.concat_eq_append] at h hpa
+  have hsuf : p.Addr' <:+ clusterText (qs ++ [p]) := by
+    have hone : ∀ q : server.Peer, q.Addr' <:+ types.entryStr (q.Name', go!"http://" ++ q.Addr') := fun q =>
+      ⟨q.Name' ++ go!"=" ++ go!"http://", by simp [types.entryStr, List.append_assoc]⟩
+    clear h hpa
+    unfold clusterText
+    induction qs with
+    | nil => simpa [types.clusterStr_single] using hone p
+    | cons q qs ih =>
+      cases qs with
+      | nil =>
+        simp only [List.nil_append, List.cons_append, List.map_cons, List.map_nil] at ih ⊢
+        rw [types.clusterStr_cons]
+        exact ih.trans ((List.suffix_cons _ _).trans (List.suffix_append _ _))
+      | cons r rs =>
+        simp only [List.cons_append, List.map_cons] at ih ⊢
+        rw [types.clusterStr_cons]
+        exact ih.trans ((List.suffix_cons _ _).trans (List.suffix_append _ _))
+  rw [h] at hsuf
+  obtain ⟨a, ha⟩ := hsuf
+  have hl : a.length < 30 := by
+    have := congrArg List.length ha
+    rw [List.length_append] at this
+    have h29 : (go!"default=http://localhost:2380" : GoString).length = 29 := rfl
+    omega
+  have h1 := defaultCluster_noAddr _ hl
+  rw [← ha, List.drop_left, hpa p (List.mem_append_right _ (List.mem_singleton.2 rfl))] at h1
+  cases h1
+
 /-- **The map `PeerURLsMapAndToken` makes of the flag is the member's initial cluster** (`server.srvCfgCluster`). -/
 theorem srvCfgCluster_of_initial (cv : server.Config) (ps : List server.Peer) (im : Bool) (cluster : Loc) (token : GoString)
     (hnd : (ps.map (·.Name')).Nodup) (hpl : ∀ p ∈ ps, types.plainPeerURL (go!"http://" ++ p.Addr'))
@@ -257,7 +296,6 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     (Hd : d.WellFormed) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (cv : server.Config) (m : Member) (hm : d.members[i]? = some m) (hcv : cv = configOf d m cv.Cluster')
-    (hcl : clusterText (d.members.map peerOf) ≠ go!"default=http://localhost:2380")
     (r00 : embed.CfgRefs) (lvl : GoString) (pk : etcdmain.StartPick) (hes : pk.es = clusterEntries (d.members.map peerOf))
     (hret : pk.ret = cv.Retention')
     (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (γb γm : GName) (ds : MemberDur) (high : List EntryModel) :
@@ -270,6 +308,10 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro hv g σ0 r0 ws r e hs hkr he
+  have hcl : clusterText (d.members.map peerOf) ≠ go!"default=http://localhost:2380" := by
+    refine clusterText_ne_default _ fun p hp => ?_
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hp
+    exact (Hd.peerAddrs.2 x hx).1
   obtain ⟨ps, hps⟩ : ∃ ps, ps = d.members.map peerOf := ⟨_, rfl⟩
   rw [← hps] at hcl hs he hes ⊢
   -- the configuration `startEtcd` gets is `embedCfg`
