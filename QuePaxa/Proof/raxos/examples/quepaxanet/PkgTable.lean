@@ -67,6 +67,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.google_golang_org.grpc.internal, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal),
    (pkg_id.google_golang_org.grpc.internal.backoff, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.backoff),
    (pkg_id.google_golang_org.grpc.internal.binarylog, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog),
+   (pkg_id.google_golang_org.grpc.internal.buffer, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.buffer),
    (pkg_id.google_golang_org.grpc.internal.grpcsync, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.grpcsync),
    (pkg_id.google_golang_org.grpc.internal.grpcutil, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.grpcutil),
    (pkg_id.google_golang_org.grpc.internal.mem, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.mem),
@@ -583,47 +584,51 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet (get
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h50, h9, True.intro⟩
-  have h107 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync (getIsPkgInit (GF := GF)) := by
+  have h107 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.buffer (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, True.intro⟩
-  have h108 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.stats (getIsPkgInit (GF := GF)) := by
+    exact ⟨h9, True.intro⟩
+  have h108 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h107, h10, True.intro⟩
+  have h109 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.stats (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h19, h82, True.intro⟩
-  have h109 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.tap (getIsPkgInit (GF := GF)) := by
+  have h110 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.tap (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h110 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.serviceconfig (getIsPkgInit (GF := GF)) := by
+  have h111 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.serviceconfig (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h18, h70, h67, True.intro⟩
-  have h111 : GetIsPkgInitProp pkg_id.google_golang_org.grpc (getIsPkgInit (GF := GF)) := by
+  have h112 : GetIsPkgInitProp pkg_id.google_golang_org.grpc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h18, h65, h19, h15, h70, h74, h9, h29, h49, h76, h16, h14, h68, h69, h77, h85, h86, h87, h88, h93, h96, h92, h42, h97, h80, h98, h99, h101, h82, h41, h102, h84, h103, h26, h3, h81, h50, h90, h104, h73, h105, h61, h106, h67, h107, h108, h109, h110, h10, h47, True.intro⟩
-  have h112 : GetIsPkgInitProp pkg_id.github_com.go_redis.redis.v8 (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact True.intro
-  have h113 : GetIsPkgInitProp pkg_id.encoding.gob (getIsPkgInit (GF := GF)) := by
+    exact ⟨h18, h65, h19, h15, h70, h74, h9, h29, h49, h76, h16, h14, h68, h69, h77, h85, h86, h87, h88, h93, h96, h92, h42, h97, h80, h98, h99, h101, h82, h41, h102, h84, h103, h26, h3, h81, h50, h90, h104, h73, h105, h61, h106, h67, h108, h109, h110, h111, h10, h47, True.intro⟩
+  have h113 : GetIsPkgInitProp pkg_id.github_com.go_redis.redis.v8 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h114 : GetIsPkgInitProp pkg_id.raxos.common (getIsPkgInit (GF := GF)) := by
+  have h114 : GetIsPkgInitProp pkg_id.encoding.gob (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h47, h113, h62, h18, True.intro⟩
-  have h115 : GetIsPkgInitProp pkg_id.raxos.replica.src (getIsPkgInit (GF := GF)) := by
+    exact True.intro
+  have h115 : GetIsPkgInitProp pkg_id.raxos.common (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h29, h51, h41, h64, h26, h14, h19, h56, h59, h27, h111, h70, h74, h112, h63, h10, h52, h18, h48, h42, h114, h55, h24, h16, h50, h15, h62, True.intro⟩
-  have h116 : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet (getIsPkgInit (GF := GF)) := by
+    exact ⟨h47, h114, h62, h18, True.intro⟩
+  have h116 : GetIsPkgInitProp pkg_id.raxos.replica.src (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h16, h17, h30, h46, h48, h50, h15, h51, h52, h42, h14, h18, h55, h64, h115, True.intro⟩
-  exact h116
+    exact ⟨h29, h51, h41, h64, h26, h14, h19, h56, h59, h27, h112, h70, h74, h113, h63, h10, h52, h18, h48, h42, h115, h55, h24, h16, h50, h15, h62, True.intro⟩
+  have h117 : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h16, h17, h30, h46, h48, h50, h15, h51, h52, h42, h14, h18, h55, h64, h116, True.intro⟩
+  exact h117
 
 end table
 

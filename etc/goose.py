@@ -807,7 +807,7 @@ PROJECTS = [
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
                     # (real start-up, initializers) p2-su-initmisc's packages
                     "github.com/google=", "github.com/gorilla=", "github.com/sirupsen=", "go.yaml.in=", "sigs.k8s.io=",
-                    "golang.org/x/net=", "runtime/trace=", "encoding/csv=", "internal/profile=", "os/user=", "io/ioutil=",
+                    "golang.org/x/net=", "runtime/trace=", "encoding/csv=", "mime/quotedprintable=", "internal/profile=", "os/user=", "io/ioutil=",
                     "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "github.com/cenkalti=", "crypto/x509=", "gopkg.in=",
                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
                     "github.com/golang/protobuf=",
@@ -1282,9 +1282,9 @@ PROJECTS = [
             "internal/profile",
             "os/user",
             # (p2-su-omit stage 2) cheap initializers of etc/omitted-inits.txt's old lines
-            "encoding/csv",
+            "encoding/csv", "mime/quotedprintable", "google.golang.org/grpc/internal/buffer",
         ],
-        owned=[os.path.join("encoding", "csv"),
+        owned=[os.path.join("encoding", "csv"), os.path.join("mime", "quotedprintable"),
                os.path.join("go_etcd_io", "etcd"),
                # (real start-up, 2026-12-24) the initializers' packages
                os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "gorilla"),

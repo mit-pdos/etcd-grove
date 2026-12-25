@@ -7027,6 +7027,13 @@ SPECIAL['internal.profile']['alloc_types'] = _ALLOC_ANY
 # (p2-su-omit stage 2) cheap initializers of etc/omitted-inits.txt's old lines
 SPECIAL['encoding.csv'] = newvars_cfg(dict(doc=_START_DOC + """ (five `errors.New` errors).""", before={}),
     ['ErrBareQuote', 'ErrQuote', 'ErrFieldCount', 'ErrTrailingComma', 'errInvalidDelim'])
+SPECIAL['google_golang_org.grpc.internal.buffer'] = newvars_cfg(dict(
+    doc=_START_DOC + """ (`errBufferClosed`, an `errors.New` error).""", before={}), ['errBufferClosed'])
+SPECIAL['mime.quotedprintable'] = dict(
+    doc=_START_DOC + """ (`crlf`, `lf` and `softSuffix`, conversions of constant strings to byte slices, and the
+string `lwspChar`).""", alloc_types=_ALLOC_ANY,
+    before={x: ['try wp_auto', f'wp_apply wp_string_to_bytes {l} as %s{x} -', 'try wp_auto']
+            for x, l in (('crlf', 'go!"\\r\\n"'), ('lf', 'go!"\\n"'), ('softSuffix', 'go!"="'))})
 _WS_ERRS = ['ErrBadHandshake', 'errInvalidCompression', 'errMalformedURL', 'ErrCloseSent', 'ErrReadLimit',
             'errBadWriteOpCode', 'errWriteClosed', 'errInvalidControlFrame']
 SPECIAL['github_com.gorilla.websocket'] = newvars_cfg(dict(

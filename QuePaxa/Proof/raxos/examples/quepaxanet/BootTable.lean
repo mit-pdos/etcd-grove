@@ -178,6 +178,7 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_grpc_internal_metadata : G pkg_id.google_golang_org.grpc.internal.metadata = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.metadata
   e_google_golang_org_grpc_peer : G pkg_id.google_golang_org.grpc.peer = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.peer
   e_compress_gzip : G pkg_id.compress.gzip = isPkgInit (PROP := IProp GF) pkg_id.compress.gzip
+  e_google_golang_org_grpc_internal_buffer : G pkg_id.google_golang_org.grpc.internal.buffer = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.buffer
   e_google_golang_org_grpc_internal_grpcsync : G pkg_id.google_golang_org.grpc.internal.grpcsync = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.grpcsync
   e_google_golang_org_grpc_internal_stats : G pkg_id.google_golang_org.grpc.internal.stats = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.stats
   e_google_golang_org_grpc_tap : G pkg_id.google_golang_org.grpc.tap = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.tap
@@ -617,9 +618,13 @@ theorem wf_compress_gzip {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.compress.gzip G :=
   And.intro h.e_compress_gzip ⟨wf_encoding_binary h, wf_errors h, True.intro⟩
 
+theorem wf_google_golang_org_grpc_internal_buffer {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.buffer G :=
+  And.intro h.e_google_golang_org_grpc_internal_buffer ⟨wf_errors h, True.intro⟩
+
 theorem wf_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync G :=
-  And.intro h.e_google_golang_org_grpc_internal_grpcsync ⟨wf_sync_atomic h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_internal_grpcsync ⟨wf_google_golang_org_grpc_internal_buffer h, wf_sync_atomic h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_internal_stats {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.stats G :=
@@ -1192,10 +1197,15 @@ theorem wfO_compress_gzip {G : GoString → IProp GF} (h : BootG G) (S : List Go
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.compress.gzip ∉ ownedPkgs) (hS _ hm))).trans
     h.e_compress_gzip) ⟨wfO_encoding_binary h S hS, wfO_errors h S hS, True.intro⟩
 
+theorem wfO_google_golang_org_grpc_internal_buffer {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.buffer (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.internal.buffer ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_google_golang_org_grpc_internal_buffer) ⟨wfO_errors h S hS, True.intro⟩
+
 theorem wfO_google_golang_org_grpc_internal_grpcsync {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.grpcsync (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.internal.grpcsync ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_internal_grpcsync) ⟨wfO_sync_atomic h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_internal_grpcsync) ⟨wfO_google_golang_org_grpc_internal_buffer h S hS, wfO_sync_atomic h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_internal_stats {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.stats (gOff S G) :=
