@@ -5,7 +5,7 @@ grpc model connects to each address its resolver reports at once, with no RPC (`
 dialers' protocol must admit the client preface that `dialAddr` writes (`ccDialOk`), and the wrapper's
 goroutines need the connection's facts (`ccrDialOk`). And the one trusted law that lets a caller holding
 only `grpcAddrAt a Svc` (whose dialers' protocol is the opaque `grpcCliPI Svc`) discharge it:
-`grpcCliPI_preface` (an axiom), through `grpcAddrAt_dialOk`. Lean-first (no Rocq counterpart).
+`grpcCliPI_preface` (an axiom), through `grpcAddrAt_dialOk`. And its converse for a server, `grpcCliPI_first`. Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -33,7 +33,7 @@ caveats). `grpcCliPI Svc` (`InvGrpcWire.lean`) is opaque, as the S2 interface's 
 transport writes on a connection to an address serving `Svc`; this law says that HTTP/2's client preface
 (`clientPrefaceBytes`) is within it on any connection. Since the net library's writers need only that what
 they have written be a prefix of what the protocol admits (`protoPrefix`), it permits writing **any prefix of
-the preface**, from nothing up to its 24 bytes, and nothing longer (no other law about `grpcCliPI` exists).
+the preface**, from nothing up to its 24 bytes, and nothing longer (`grpcCliPI_first`, below, gives no right to write).
 Justification: it is true of the intended reading `grpcCliP Svc` (`InvGrpcCallLib.lean`, whose first disjunct
 is `W <+: clientPrefaceBytes`; `grpcCliP_preface` is proved), which `grpcCliPI` is to be replaced by once
 `Invoke` and `Serve` are proved over the model; grpc-go v1.84.0's client writes exactly these 24 bytes first on
@@ -45,6 +45,32 @@ error) and the connection is closed, with no handler run; so `Server.Serve`'s ax
 `grpcSrvPI`/`grpcCliPI` is unaffected (r21's table; Go: r21's preface tests, run against grpc-go and the
 model). -/
 axiom grpcCliPI_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcCliPI Svc cn clientPrefaceBytes
+
+/-- **Whatever is sent to a gRPC address starts with the client preface** (trust boundary, PROPOSAL, not approved: #102,
+2026-12-25; design (c)). The converse of `grpcCliPI_preface`: bytes `W` that `grpcCliPI Svc` admits on a connection are a
+prefix of HTTP/2's 24-byte client preface, or start with it. It is what lets a port that serves gRPC and HTTP/1 through
+`cmux` conclude that `Match(HTTP1())` gets no connection (`cmux.sentOk`, `cmux.prefaceOk`).
+Why it is true: `grpcCliPI` stands for what is written on connections to addresses that serve gRPC, and in the closed
+world each way to write there starts with the preface, or writes nothing:
+1. **A grpc client connection** (`Invoke`, `NewStream`, and the dial at once, `dialAddr`, on every attempt, also after a
+   reconnection, an idle period or an address update). grpc-go v1.84.0's transport writes the preface before anything else
+   (`internal/transport/http2_client.go`, `NewHTTP2Client`), **if it is connected to the address itself**. Behind a proxy it first sends
+   `CONNECT` to the proxy, and the proxy named by the environment may be any address, also a gRPC one. So `NewClient`,
+   `DialContext` and `Dial` take `grpcDialDirect` and the connection keeps `grpcConnDirect` (`InvDial.lean`): `WithNoProxy()`,
+   or a loopback target, or no proxy variable in the environment the process started with. There is no other way to
+   make a `ClientConn` with a spec, and no option with a spec sets a dialer or a transport credential that writes first.
+2. **clientv3**: it dials through `NewClient` or `DialContext`, and passes on the caller's options (`clientDirect`, `InvClientNew.lean`).
+3. **Raw net code** that holds `ccDialOk a`, or `grpcAddrAt a Svc` through `grpcAddrAt_dialOk`: the protocols are existential there, and
+   the one thing known of them is `grpcCliPI_preface`, so it can write only a prefix of the preface. `net.Dial` uses no proxy.
+4. **A bridge** (`third_party/bridge`) copies what its own client writes; that client is a grpc connection.
+5. **net/http's clients**, for which this law rests on their own specs: a client whose proxy is `a` would write `GET http://…` or
+   `CONNECT` to `a`, and one sent to `a` itself `GET /…`. The specs that send a request ask for `httpProtoAt`, which excludes both, but for one known gap,
+   `rafthttp.addPeerToProber.implOk` (audit of #102, branch `p2-su-httpproxy`): **this law is true only with that gap closed.**
+The environment: `noProxyEnv` speaks of the initial one; `os.Setenv`, `Unsetenv` and `Clearenv` have neither model nor spec.
+It is true of the intended reading `grpcCliP Svc` (each disjunct of its definition, `InvGrpcCallLib.lean`), which also meets
+`grpcCliPI_preface`, so the two laws are consistent. -/
+axiom grpcCliPI_first (Svc : GrpcSvc GF) (cn : Nat) (W : List w8) :
+    grpcCliPI Svc cn W ⊢ ⌜W <+: clientPrefaceBytes ∨ clientPrefaceBytes <+: W⌝
 
 end law
 
