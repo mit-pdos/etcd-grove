@@ -13,7 +13,7 @@ The hypotheses left:
   deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
   `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
-* `EtcdServer.StopNotify.law` and `osutil.RegisterInterruptHandler.law` (P14);
+* `osutil.RegisterInterruptHandler.law` (P14);
 * functions translated by name only: `time.ParseDuration`, `net.ParseIP`, `slices.Compact`;
 * for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law`.
 -/
@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.parseCompactionRetention
 public import Proof.go_etcd_io.etcd.server.v3.embed.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StopNotify
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.strconv.FormatUint
 public import Proof.go_etcd_io.etcd.server.v3.embed.configureClientListeners
@@ -157,11 +158,11 @@ theorem etcdmain.startEtcd.wp_linked (Ap : List _root_.Perennial.net.url.URL →
     (hW : ∀ srv, W srv ⊢ W srv ∗ etcdmain.serverRuns srv)
     (wp_StartEtcd : embed.StartEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W)
     (wp_Register : osutil.RegisterInterruptHandler.law (GF := GF) (hG := hG))
-    (wp_StopNotify : EtcdServer.StopNotify.law (GF := GF) (hG := hG))
     (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W :=
-  etcdmain.startEtcd.wp_proof Ap Ac Er G W hW wp_StartEtcd (etcdmain.ownStart_Validate_linked wp_ParseIP wp_Compact) wp_Register wp_StopNotify
+  etcdmain.startEtcd.wp_proof Ap Ac Er G W hW wp_StartEtcd (etcdmain.ownStart_Validate_linked wp_ParseIP wp_Compact) wp_Register
+    EtcdServer.StopNotify.wp_proof
     EtcdServer.ReadyNotify.wp_proof embed_config.embed.Etcd.wp_Err
 
 /-- What `startEtcd` needs at a command line's settings: the rights to listen on its peer URLs `ps` and its client URL `u`, and the member's `Fm`. -/

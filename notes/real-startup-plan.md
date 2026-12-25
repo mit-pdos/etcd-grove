@@ -431,7 +431,7 @@ the statements reach zap's class, which holds its body, and so do 20, 20 and 21 
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
 | `time.ParseDuration.spec` | Perennial has the name only |
 | `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
-| `StopNotify.law`, `RegisterInterruptHandler.law` | P14 |
+| `RegisterInterruptHandler.law` | P14 |
 
 **`FDLimit` (branch `p2-su-batch`, a proposal until approved).** `configureClientListeners` passes `limit - 150` to `netutil.LimitListener`, which makes a channel with
 that capacity. The proof needs a limit below 2^32 + 150. The trusted model of `FDLimit` now returns a limit below 2^31, so `runtime.FDLimit.lawBound` is proved. **The
