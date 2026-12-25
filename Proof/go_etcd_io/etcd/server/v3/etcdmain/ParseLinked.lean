@@ -2,13 +2,13 @@
 **`newConfig` and `parse` over linked results** (real start-up, 2026-12-24; Lean-first, no Rocq counterpart): the proofs of
 `etcdmain`'s configuration composed with the linked results of `flag`, `pkg/v3/flags`, `featuregate` and `embed`, so that
 each theorem's hypotheses are exactly the specs that no linked proof gives yet: functions that Perennial proves and that are not linked
-here (`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or does not translate at this pin (`slices.Compact`),
-`net.ParseIP`, which this repository does not translate, and a log line Perennial's `reflect` model is stuck on
+here (`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or does not translate at this pin (`slices.Compact`), and a log line Perennial's `reflect` model is stuck on
 (`featuregate.sprintfEnabled.law`). `parse` is for a deployment's logging (`embed.defaultLogging`).
 -/
 module
 
 public import Proof.fmt.SprintfStrs
+public import Net.Proof.net.ParseIPLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.newConfig
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.config__parse
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.config__configFromCmdLine
@@ -90,13 +90,12 @@ theorem etcdmain.config.parse.wp_linked [ExtSemantics clockExt] [ClockSemOk] [Ha
     (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
     (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
     (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
-    (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
     (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.config.parse.spec (GF := GF) (hG := hG) embed.defaultLogging :=
   have wp_FlagToEnv := flags.FlagToEnv.wp_proof wp_ReplaceAll wp_ToUpper
   have wp_Validate := embed.Config.Validate.wp_proof embed.defaultLogging (embed.Config.setupLogging.wp_linked wp_Compact)
-    (embed.checkBindURLs.wp_proof _root_.Perennial.net.SplitHostPort.wp_linked wp_ParseIP) embed_config.embed.wp_checkHostURLs
+    (embed.checkBindURLs.wp_proof _root_.Perennial.net.SplitHostPort.wp_linked _root_.Perennial.net.ParseIP.wp_linked) embed_config.embed.wp_checkHostURLs
     embed_config.featuregate.featureGate.wp_Enabled clientpkg.tlsutil.wp_GetTLSVersion flags.zap.Logger.wp_Warn flags.zap.wp_String
   etcdmain.config.parse.wp_proof embed.defaultLogging flag.FlagSet.wp_Parse flag.FlagSet.wp_Args flag.boolValue.wp_Set flag.stringValue.wp_Set
     flag.uintValue.wp_Set flag.uint64Value.wp_Set (flag.durationValue.Set.wp_proof wp_ParseDuration) flags.UniqueURLs.wp_Set

@@ -87,13 +87,12 @@ theorem etcdmain.startEtcdOrProxyV2.wp_linked [HasExt reflectExt] (F : IProp GF)
     (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
     (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
     (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
-    (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
     (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) embed.defaultLogging F lvl sets R qc D :=
   etcdmain.startEtcdOrProxyV2.wp_proof embed.defaultLogging F Q lvl sets R qc D wp_storeTracing wp_startEtcd wp_afterStart
     etcdmain.newConfig.wp_linked
-    (etcdmain.config.parse.wp_linked wp_ToUpper wp_ReplaceAll wp_ParseDuration wp_ParseIP hlaw wp_Compact)
+    (etcdmain.config.parse.wp_linked wp_ToUpper wp_ReplaceAll wp_ParseDuration hlaw wp_Compact)
     embed.Config.GetLogger.wp_proof (embed.Config.SetupGlobalLoggers.wp_linked wp_MultiWriter)
     (embed.Config.UpdateDefaultClusterFromName.wp_linked wp_LastIndexByte) etcdmain.identifyDataDirOrDie.wp_linked
     (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write) zap.Strings.wp_proof flags.zap.wp_String

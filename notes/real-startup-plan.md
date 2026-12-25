@@ -81,7 +81,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `pkg/v3/featuregate` | 82 | `New`, `Add`, `Enabled`, `features.NewDefaultServerFeatureGate`: R; `AddFlag`, `Set`, `SetFromMap`, `String`, `KnownFeatures`: P |
 | `net/url`, `client/pkg/v3/types` | | `Parse`, `URL.String`, `NewURLs`, `URLsMap.String`: R; `NewURLsMap`, `URLs.String`, the round trip of `http://addr`: P |
 | `time.ParseDuration`, `strconv` | | `Duration.String`, `ParseBool`, `ParseInt`, `ParseUint`, `Format…`: R; `ParseDuration` and `ParseDuration (d.String()) = d`: P |
-| `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, now a trusted opaque; the proof needs only that it returns |
+| `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, a trusted opaque until 2026-12-24, now translated over the model of `unique` |
 | `client/pkg/v3/logutil`, `tlsutil.GetTLSVersion` | 24 | P |
 | zap's constructors (`Config.Build`, `New`, `Open`, `ReplaceGlobals`), `zapcore`'s core and sampler | about 200 | P, with T1 for the write itself |
 | `client/pkg/v3/transport` listeners | about 90 | P; the transports they share with `rafthttp` are R |

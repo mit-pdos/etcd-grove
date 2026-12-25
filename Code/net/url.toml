@@ -25,6 +25,8 @@
 # rows of every axiom whose classes pin `parseHost`). Their initializers now run: `internal/godebug`'s `init` is a
 # trusted model that does nothing (TrustedCode/internal/godebug.lean) and `net/netip`'s two `unique.Make` sentinels
 # are `[[skip]]`ped (Code/net/netip.toml).
+# (real start-up, 2026-12-24) Since `net.ParseIP`, `net/netip` is translated with its bodies: `netip.ParseAddr` and `Addr.Is4` are
+# no longer opaque, and its sentinels are initialized, over the model of `unique` (models/unique).
 translate = ["!*", "table", "upperhex", "encode*", "hexChar", "ishex", "unhex", "shouldEscape",
              "unescape", "PathUnescape", "escape", "URL.EscapedPath", "validEncoded",
              "Parse", "parse", "getScheme", "parseAuthority", "URL.setPath",

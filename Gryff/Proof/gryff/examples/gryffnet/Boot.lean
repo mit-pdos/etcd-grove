@@ -188,6 +188,21 @@ theorem wf_math_rand : GetIsPkgInitProp pkg_id.math.rand (getIsPkgInit (GF := GF
   · rfl
   exact ⟨wf_sync, wf_sync_atomic, True.intro⟩
 
+theorem wf_internal_byteorder : GetIsPkgInitProp pkg_id.internal.byteorder (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact True.intro
+
+theorem wf_unique : GetIsPkgInitProp pkg_id.unique (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_sync, True.intro⟩
+
+theorem wf_net_netip : GetIsPkgInitProp pkg_id.net.netip (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_internal_bytealg, wf_internal_byteorder, wf_strconv, wf_unique, True.intro⟩
+
 theorem wf_time : GetIsPkgInitProp pkg_id.time (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
@@ -241,7 +256,7 @@ theorem wf_os : GetIsPkgInitProp pkg_id.os (getIsPkgInit (GF := GF)) := by
 theorem wf_net : GetIsPkgInitProp pkg_id.net (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_context, wf_errors, wf_internal_bytealg, wf_os, wf_internal_poll, wf_syscall, wf_time, wf_io, True.intro⟩
+  exact ⟨wf_net_netip, wf_context, wf_errors, wf_internal_bytealg, wf_os, wf_internal_poll, wf_syscall, wf_time, wf_io, True.intro⟩
 
 theorem wf_log : GetIsPkgInitProp pkg_id.log (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -272,11 +287,6 @@ theorem wf_internal_godebug : GetIsPkgInitProp pkg_id.internal.godebug (getIsPkg
   refine And.intro ?_ ?_
   · rfl
   exact ⟨wf_internal_gomodel, wf_syscall, True.intro⟩
-
-theorem wf_net_netip : GetIsPkgInitProp pkg_id.net.netip (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact True.intro
 
 theorem wf_net_url : GetIsPkgInitProp pkg_id.net.url (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -608,6 +618,21 @@ theorem wfNo_math_rand : GetIsPkgInitProp pkg_id.math.rand (gNo (getIsPkgInit (G
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_sync, wfNo_sync_atomic, True.intro⟩
 
+theorem wfNo_internal_byteorder : GetIsPkgInitProp pkg_id.internal.byteorder (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfNo_unique : GetIsPkgInitProp pkg_id.unique (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_sync, True.intro⟩
+
+theorem wfNo_net_netip : GetIsPkgInitProp pkg_id.net.netip (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_internal_bytealg, wfNo_internal_byteorder, wfNo_strconv, wfNo_unique, True.intro⟩
+
 theorem wfNo_time : GetIsPkgInitProp pkg_id.time (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
@@ -661,7 +686,7 @@ theorem wfNo_os : GetIsPkgInitProp pkg_id.os (gNo (getIsPkgInit (GF := GF))) := 
 theorem wfNo_net : GetIsPkgInitProp pkg_id.net (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_context, wfNo_errors, wfNo_internal_bytealg, wfNo_os, wfNo_internal_poll, wfNo_syscall, wfNo_time, wfNo_io, True.intro⟩
+  exact ⟨wfNo_net_netip, wfNo_context, wfNo_errors, wfNo_internal_bytealg, wfNo_os, wfNo_internal_poll, wfNo_syscall, wfNo_time, wfNo_io, True.intro⟩
 
 theorem wfNo_log : GetIsPkgInitProp pkg_id.log (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -692,11 +717,6 @@ theorem wfNo_internal_godebug : GetIsPkgInitProp pkg_id.internal.godebug (gNo (g
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_internal_gomodel, wfNo_syscall, True.intro⟩
-
-theorem wfNo_net_netip : GetIsPkgInitProp pkg_id.net.netip (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact True.intro
 
 theorem wfNo_net_url : GetIsPkgInitProp pkg_id.net.url (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1018,6 +1038,21 @@ theorem wfS2_math_rand : GetIsPkgInitProp pkg_id.math.rand (gEx noPkgsS2 (getIsP
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_sync, wfS2_sync_atomic, True.intro⟩
 
+theorem wfS2_internal_byteorder : GetIsPkgInitProp pkg_id.internal.byteorder (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS2_unique : GetIsPkgInitProp pkg_id.unique (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_sync, True.intro⟩
+
+theorem wfS2_net_netip : GetIsPkgInitProp pkg_id.net.netip (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_internal_bytealg, wfS2_internal_byteorder, wfS2_strconv, wfS2_unique, True.intro⟩
+
 theorem wfS2_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1071,7 +1106,7 @@ theorem wfS2_os : GetIsPkgInitProp pkg_id.os (gEx noPkgsS2 (getIsPkgInit (GF := 
 theorem wfS2_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_context, wfS2_errors, wfS2_internal_bytealg, wfS2_os, wfS2_internal_poll, wfS2_syscall, wfS2_time, wfS2_io, True.intro⟩
+  exact ⟨wfS2_net_netip, wfS2_context, wfS2_errors, wfS2_internal_bytealg, wfS2_os, wfS2_internal_poll, wfS2_syscall, wfS2_time, wfS2_io, True.intro⟩
 
 theorem wfS2_log : GetIsPkgInitProp pkg_id.log (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1102,11 +1137,6 @@ theorem wfS2_internal_godebug : GetIsPkgInitProp pkg_id.internal.godebug (gEx no
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_internal_gomodel, wfS2_syscall, True.intro⟩
-
-theorem wfS2_net_netip : GetIsPkgInitProp pkg_id.net.netip (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
 
 theorem wfS2_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1423,6 +1453,21 @@ theorem wfS1_math_rand : GetIsPkgInitProp pkg_id.math.rand (gEx noPkgsS1 (getIsP
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS1_sync, wfS1_sync_atomic, True.intro⟩
 
+theorem wfS1_internal_byteorder : GetIsPkgInitProp pkg_id.internal.byteorder (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS1_unique : GetIsPkgInitProp pkg_id.unique (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_sync, True.intro⟩
+
+theorem wfS1_net_netip : GetIsPkgInitProp pkg_id.net.netip (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_internal_bytealg, wfS1_internal_byteorder, wfS1_strconv, wfS1_unique, True.intro⟩
+
 theorem wfS1_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1476,7 +1521,7 @@ theorem wfS1_os : GetIsPkgInitProp pkg_id.os (gEx noPkgsS1 (getIsPkgInit (GF := 
 theorem wfS1_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_context, wfS1_errors, wfS1_internal_bytealg, wfS1_os, wfS1_internal_poll, wfS1_syscall, wfS1_time, wfS1_io, True.intro⟩
+  exact ⟨wfS1_net_netip, wfS1_context, wfS1_errors, wfS1_internal_bytealg, wfS1_os, wfS1_internal_poll, wfS1_syscall, wfS1_time, wfS1_io, True.intro⟩
 
 theorem wfS1_log : GetIsPkgInitProp pkg_id.log (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1507,11 +1552,6 @@ theorem wfS1_internal_godebug : GetIsPkgInitProp pkg_id.internal.godebug (gEx no
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS1_internal_gomodel, wfS1_syscall, True.intro⟩
-
-theorem wfS1_net_netip : GetIsPkgInitProp pkg_id.net.netip (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
 
 theorem wfS1_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1818,6 +1858,21 @@ theorem wfS0_math_rand : GetIsPkgInitProp pkg_id.math.rand (gEx noPkgsS0 (getIsP
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS0_sync, wfS0_sync_atomic, True.intro⟩
 
+theorem wfS0_internal_byteorder : GetIsPkgInitProp pkg_id.internal.byteorder (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS0_unique : GetIsPkgInitProp pkg_id.unique (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_sync, True.intro⟩
+
+theorem wfS0_net_netip : GetIsPkgInitProp pkg_id.net.netip (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_internal_bytealg, wfS0_internal_byteorder, wfS0_strconv, wfS0_unique, True.intro⟩
+
 theorem wfS0_time : GetIsPkgInitProp pkg_id.time (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1871,7 +1926,7 @@ theorem wfS0_os : GetIsPkgInitProp pkg_id.os (gEx noPkgsS0 (getIsPkgInit (GF := 
 theorem wfS0_net : GetIsPkgInitProp pkg_id.net (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_context, wfS0_errors, wfS0_internal_bytealg, wfS0_os, wfS0_internal_poll, wfS0_syscall, wfS0_time, wfS0_io, True.intro⟩
+  exact ⟨wfS0_net_netip, wfS0_context, wfS0_errors, wfS0_internal_bytealg, wfS0_os, wfS0_internal_poll, wfS0_syscall, wfS0_time, wfS0_io, True.intro⟩
 
 theorem wfS0_log : GetIsPkgInitProp pkg_id.log (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1902,11 +1957,6 @@ theorem wfS0_internal_godebug : GetIsPkgInitProp pkg_id.internal.godebug (gEx no
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS0_internal_gomodel, wfS0_syscall, True.intro⟩
-
-theorem wfS0_net_netip : GetIsPkgInitProp pkg_id.net.netip (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
 
 theorem wfS0_net_url : GetIsPkgInitProp pkg_id.net.url (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_

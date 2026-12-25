@@ -817,7 +817,7 @@ PROJECTS = [
                     "github.com/prometheus/client_model=",
                     "github.com/jonboulle/clockwork=",
                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
-                    "internal/godebug=", "net/netip=",
+                    "internal/godebug=", "net/netip=", "unique=",
                     "encoding/hex=", "container/heap=", "container/list=",
                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
@@ -1210,6 +1210,8 @@ PROJECTS = [
             # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
             "internal/godebug",
             "net/netip",
+            # `netip.Addr`'s zone handles, from its model (models/unique), for `netip.ParseAddr`'s body
+            "unique",
             # (real start-up, 2026-12-24) notes/real-startup-plan.md
             "go.etcd.io/etcd/pkg/v3/flags",
             "go.etcd.io/etcd/pkg/v3/osutil",
@@ -1297,7 +1299,7 @@ PROJECTS = [
                os.path.join("net", "http"), os.path.join("net", "textproto"), os.path.join("net", "url"),
                os.path.join("hash", "crc32"), os.path.join("hash", "fnv"), "path",
                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
-               os.path.join("internal", "godebug"), os.path.join("net", "netip"),
+               os.path.join("internal", "godebug"), os.path.join("net", "netip"), "unique",
                os.path.join("crypto", "tls"), os.path.join("mime", "multipart"),
                os.path.join("container", "heap"), os.path.join("container", "list"),
                os.path.join("k8s_io", "utils", "lru"),
@@ -1345,7 +1347,7 @@ PROJECTS = [
         # (jsonlean, 2026-11-23, mit-pdos/etcd-grove#24) encoding/json from its model
         # (models/encoding/json): the names the main tree's `Code/encoding/json.lean` declares
         # (project k8s-apiserver's, names only) are the model's
-        std_models=["encoding/json"],
+        std_models=["encoding/json", "unique"],
     ),
     Project(
         name="kvreconf",
@@ -1538,7 +1540,7 @@ PROJECTS = [
         # (2026-11-24, rpcdriver: net/rpc and net/http are the part's, from their models, as for the
         # dsverify kits; the main tree's names-only `bufio`, `net/url`, `path`, `crypto/tls`)
         lean_roots=["github.com/mit-pdos/etcd-grove=Net", "net=Net", "os=", "syscall=",
-                    "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
+                    "net/netip=", "unique=", "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
                     "crypto/tls=", "golang.org/x/net/http/httpguts=Net", "vendor=Net",
                     "go/token=Net", "mime/multipart=Net"],
         packages=["net", "./wire", "./echo", "./framed", "./acceptloop", "./duplex", "./halfclose",
@@ -1573,9 +1575,10 @@ PROJECTS = [
         # protocol are over the net extension
         parts=[Part(
             root="KvRaft",
-            lean_roots=["net=KvRaft", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
-            packages=["net"],
-            owned=["net"])],
+            # (`net/netip`, for `net.ParseIP`: copy-part takes every package below `net` to be the part's)
+            lean_roots=["net=KvRaft", "unique=", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+            packages=["net", "net/netip"],
+            owned=["net", "net/netip"])],
     ),
     Project(
         name="models",

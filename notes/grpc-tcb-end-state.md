@@ -248,7 +248,8 @@ axiom pb<Msg>C_reg : pbModelOf GF <Msg>.ty = some pb<Msg>C   -- one per message 
     `internal/godebug` and `net/netip` out of `net/url`'s `imports` (size). `Code/net/url.toml` now imports
     them, so that `net/url`'s `Assumptions` pin `parseHost`'s four callees (opaque `godebug.Setting.Value`/
     `IncNonDefault`, `netip.ParseAddr`/`Addr.Is4`): godebug's `init.0` is a trusted no-op model, netip's
-    `z4`/`z6noz` are `[[skip]]`ped (`notes/axiom-review/pinC-boot.md`).
+    `z4`/`z6noz` are `[[skip]]`ped (`notes/axiom-review/pinC-boot.md`). (Since 2026-12-24 netip's bodies and
+    both sentinels are translated, over the model of `unique`.)
 - **D4:** `strings.EqualFold` with `unicode.SimpleFold` (grpclog's init), as a Perennial change. It
   is real Go, proved, so it adds no trust once landed.
 

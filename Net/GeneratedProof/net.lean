@@ -8,6 +8,7 @@ public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.internal.bytealg
 public import GeneratedProof.internal.poll
 public import Perennial.GeneratedProof.io
+public import GeneratedProof.net.netip
 public import GeneratedProof.os
 public import GeneratedProof.syscall
 public import Perennial.GeneratedProof.time

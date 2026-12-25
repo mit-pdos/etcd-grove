@@ -704,6 +704,96 @@ SPECIAL['net.url'] = dict(
 )
 
 
+# (real start-up, 2026-12-24) `unique` from its model (models/unique) and `net/netip`'s handles (`net.ParseIP`)
+SPECIAL['unique'] = dict(
+    doc='''Its fact (`handlesInit`, `unique/PkgInit.lean`): `handles` holds a map for good, protected by
+`handlesMu`. Its initializer makes the empty map.''',
+    imports=['Perennial.Proof.sync.Link'],
+    alloc_types={'handlesMu': 'sync.Mutex', 'handles': 'Loc'},
+    before={'handles': ['try wp_auto', 'letI := unique.detailKeys',
+                        'wp_apply (wp_map_make1 (K := GoInterface) (V := GoInterface) go.any go.any) as %mref Hm',
+                        'try wp_auto']},
+    finish=['ipersist Hhandles', 'ihave HI := handlesInv_empty mref $$ Hm',
+            'imod _root_.Perennial.sync.init_Mutex (handlesInv mref) ⊤ (globalAddr handlesMu) $$ HhandlesMu [HI] with ⟨%γm, #HM⟩',
+            '· inext; iexact HI'] + FIN_PRE + ['unfold handlesInit',
+            'iexists mref, γm', 'iframe Hhandles', 'iexact HM'],
+)
+# `unique.Make(d)` for an `addrDetail`: the model's code run in the initializer (as `godebug.New` in net/url's), as a
+# local fact that both variables' initializers apply
+NETIP_MAKE = [
+    'have hMake : ∀ d : addrDetail, {{ isPkgInit (PROP := IProp GF) pkg_id.unique }}',
+    '      (App (Val #(functions unique.Make [addrDetail.ty])) (Val #d))',
+    '    {{ (p : Loc), RET #(⟨p⟩ : unique.Handle addrDetail); unique.handleOf p d }} := by',
+    '  letI := unique.detailKeys',
+    '  intro d',
+    '  wp_start as #Hpkg',
+    '  ihave #Hi := unique.handlesInit_access $$ Hpkg',
+    '  ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []',
+    '  · iPkgInit',
+    '  unfold unique.handlesInit',
+    '  icases Hi with ⟨%mref, %γ, #Hh, #Hmu⟩',
+    '  try wp_auto',
+    '  try wp_auto',
+    '  wp_apply wp_with_defer as %defer defer',
+    '  try wp_auto',
+    '  wp_apply _root_.Perennial.sync.Mutex.wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩',
+    '  ihave ⟨%m, Hm, #Hents⟩ := (unique.handlesInv_open mref).1 $$ Hinv',
+    '  try wp_auto',
+    '  haveI := unique.detailKey_safe (GF := GF) d',
+    '  wp_apply wp_map_lookup2 go.any go.any mref m (unique.detailKey d) $$ Hm as Hm',
+    '  try wp_auto',
+    '  rcases hd : m !! (unique.detailKey d) with _ | v',
+    '  · rw [show decide ((none : Option GoInterface).isSome = true) = false from rfl]',
+    '    wp_auto',
+    '    wp_apply wp_mapInsert go.any mref m (unique.detailKey d) $$ Hm as Hm',
+    '    try wp_auto',
+    '    irename «$r0» => Hp',
+    '    ipersist Hp',
+    '    wp_apply _root_.Perennial.sync.Mutex.wp_Unlock γ (globalAddr unique.handlesMu) (unique.handlesInv mref) $$ [$Hsync $Hmu $Hown Hm]',
+    '    · iapply (unique.handlesInv_open mref).2',
+    '      iexists _',
+    '      iframe Hm',
+    '      imodintro',
+    "      iintro %d' %v %hv",
+    "      by_cases he : unique.detailKey d = unique.detailKey d'",
+    '      · rw [← he, GMap.lookup_insert] at hv',
+    '        cases hv',
+    "        have hd' := (unique.detailKey_inj (GF := GF) d d').1 he",
+    "        subst hd'",
+    '        iexists _',
+    '        isplitr',
+    '        · ipureintro; rfl',
+    '        · unfold unique.handleOf; iexact Hp',
+    '      · rw [GMap.lookup_insert_ne _ _ he] at hv',
+    "        iapply Hents $$ %d' %v %hv",
+    '    try wp_auto',
+    '    iapply HΦ',
+    '    unfold unique.handleOf; iexact Hp',
+    '  · ihave ⟨%p, %hv, #Hp⟩ := Hents $$ %d %v %hd',
+    '    subst hv',
+    '    simp only [Option.isSome_some, _root_.decide_true, Option.getD_some]',
+    '    wp_auto',
+    '    wp_apply _root_.Perennial.sync.Mutex.wp_Unlock γ (globalAddr unique.handlesMu) (unique.handlesInv mref) $$ [$Hsync $Hmu $Hown Hm]',
+    '    · iapply (unique.handlesInv_open mref).2',
+    '      iexists m',
+    '      iframe Hm',
+    '      iexact Hents',
+    '    try wp_auto',
+    '    iapply HΦ $$ Hp',
+]
+SPECIAL['net.netip'] = dict(
+    doc='''Its fact (`netipInit`, `netip/PkgInit.lean`): `z0` is the zero handle and `z4` a handle of the IPv4
+detail, for good. Its initializer makes the handles of `z4` and `z6noz` (`unique.Make`: the local fact `hMake`,
+over `netip/DetailKeys.lean`).''',
+    imports=['Proof.net.netip.DetailKeys', 'Perennial.Proof.sync.Link'],
+    alloc_types={v: 'unique.Handle addrDetail' for v in ('z0', 'z4', 'z6noz')},
+    before={v: (NETIP_MAKE if v == 'z4' else []) + ['try wp_auto', f'wp_apply hMake _ as %p{v} #P{v}', 'try wp_auto']
+            for v in ('z4', 'z6noz')},
+    finish=['ipersist Hz0', 'ipersist Hz4'] + FIN_PRE + ['unfold netipInit',
+            'isplitl []', '· iexact Hz0', 'iexists _', 'iframe Hz4', 'iexact Pz4'],
+)
+
+
 # (2026-11-19) Kubernetes' conditional authorization (KEP-5681, project k8s-authz)
 SPECIAL['k8s_io.apiserver.pkg.authorization.authorizer'] = dict(
     doc='''Its fact (`authorizerInit`, `authorizer/Base.lean`): `ErrorConditionEvaluationNotSupported`
