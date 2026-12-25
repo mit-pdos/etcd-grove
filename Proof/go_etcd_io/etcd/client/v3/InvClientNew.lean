@@ -298,11 +298,32 @@ theorem dialOk_kaOpts (cfg : go_etcd_io.etcd.client.v3.Config) (ds : List GrpcDi
   · exact dialOk_keepalive ds rb
   · exact id
 
+/-- **A client with `n` `WithNoProxy()` options and the endpoints `eps` dials with no proxy** (persistent; #102,
+2026-12-25, `grpcDialDirect` of its dial): it has at least one such option, or its first endpoint, which the target
+of `Client.dial` carries (`etcd-endpoints://0x<n>/<first endpoint>`) and from which grpc-go decides for all of them,
+is a numeric loopback literal, or no proxy variable is set in the environment the process starts with. -/
+def clientDirect (n : Nat) (eps : List GoString) : IProp GF :=
+  iprop(⌜0 < n⌝ ∨ ⌜∃ ep, eps.head? = some ep ∧ netAddrLit ep = true⌝ ∨ http.noProxyEnv (hG := hG))
+
+instance clientDirect_persistent (n : Nat) (eps : List GoString) :
+    Persistent (clientDirect (GF := GF) n eps) := by
+  unfold clientDirect; infer_instance
+
+/-- One `WithNoProxy()` is enough. -/
+theorem clientDirect_noProxy (n : Nat) (eps : List GoString) : ⊢ clientDirect (GF := GF) (n + 1) eps := by
+  unfold clientDirect; ileft; ipureintro; omega
+
+/-- A loopback first endpoint is enough. -/
+theorem clientDirect_lit (n : Nat) (ep : GoString) (eps : List GoString) (h : netAddrLit ep = true) :
+    ⊢ clientDirect (GF := GF) n (ep :: eps) := by
+  unfold clientDirect; iright; ileft; ipureintro; exact ⟨ep, rfl, h⟩
+
 /-- **`New`'s configuration premise** (persistent; see the file header): the configuration `cfg`
 of one plain endpoint `ep`. (Sweep repairs 1, R1-2: its logger a zap logger, `zapLoggerOk`; until
-then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets.) -/
+then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets.) (#102, 2026-12-25: and no proxy,
+`clientDirect`.) -/
 def clientCfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) : IProp GF :=
-  iprop(cfg.Endpoints' ↦*□ eps ∗ (∃ n : Nat, noProxyOptsAt cfg.DialOptions' n) ∗
+  iprop(cfg.Endpoints' ↦*□ eps ∗ (∃ n : Nat, noProxyOptsAt cfg.DialOptions' n ∗ clientDirect n eps) ∗
     ⌜plainEndpoints eps ∧ cfg.TLS' = null ∧
       cfg.Token' = [] ∧ cfg.Context' = GoInterface.nil ∧
       sint.Z cfg.MaxCallSendMsgSize' ≤ 0 ∧ sint.Z cfg.MaxCallRecvMsgSize' ≤ 0 ∧

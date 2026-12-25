@@ -37,14 +37,14 @@ connection that reaches the server at `target` with the unary interceptor chain 
 (`unaryIcsOf ds`) and no default call options, whose attempts carry no per-RPC credentials
 (`connCredsOk … []`), dialed with the options `connOptsOf ds`: `grpc.NewClient.spec`'s success at
 `addrs = [target]`, without its error branch. The target's protocols admit gRPC's client preface
-(`ccDialOk target`; #81's F1, 2026-12-04, ledger: `Dial` connects at once, as `DialContext`). -/
+(`ccDialOk target`; #81's F1, 2026-12-04, ledger: `Dial` connects at once, as `DialContext`). The dial uses no proxy (`grpcDialDirect`; #102, 2026-12-25). -/
 abbrev grpc.Dial.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (Ok : IProp GF → Prop),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
       ⌜(∀ rbs, GrpcDialOpt.resolvers rbs ∉ ds) ∧ (∀ s, GrpcDialOpt.defaultScheme s ∉ ds) ∧
         dialInsecure ds ∧ credsOfDial ds = [] ∧ (∀ b ∈ target, passthroughByteOk b) ∧
         ∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57⌝ ∗
-      ccDialOk target }}
+      ccDialOk target ∗ grpcDialDirect ds target }}
     (App (App (Val (@! google_golang_org.grpc.Dial)) (Val #target)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);
       ⌜err = GoInterface.nil⌝ ∗ grpcConn conn [target] (unaryIcsOf ds) [] Ok ∗

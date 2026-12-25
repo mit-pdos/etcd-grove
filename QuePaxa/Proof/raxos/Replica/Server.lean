@@ -124,10 +124,11 @@ instance peersAcc_persistent (γ : QNames) (ps : List peer) :
     Persistent (peersAcc (GF := GF) γ ps) := by unfold peersAcc; infer_instance
 
 theorem Server.setupgRPC.wp_proof (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvConsts γ c k s }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvConsts γ c k s ∗
+      EtcdGrove.http.noProxyEnv (hG := hG) }}
       (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"setupgRPC")) (Val #()))
     {{ (peers : GoSlice), RET #peers; ∃ ps, peers ↦* ps ∗ ⌜ps.length = c.n⌝ ∗ peersAcc γ ps }} := by
-  wp_start as #Hc
+  wp_start as ⟨#Hc, #Hnpx⟩
   iunfold srvConsts at Hc
   icases Hc with ⟨%cv, %toProp, %fromProp, %toFetch, %fromFetch, %toDec, %γ1, %γ2, %γ4, %γ5, %γ6,
     -, #Hcfg, #Hcv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hcons, #Hsmr, #Hnet,
@@ -196,6 +197,9 @@ theorem Server.setupgRPC.wp_proof (γ : QNames) (c : QConf) (k : Nat) (s : Loc) 
       iempintro
     ihave #Hlis := netProtos_recLis γ (sint.nat i + 1) Hk' $$ Hnet
     ihave #Hdk := recLisG_dialOk γ (sint.nat i + 1) Hk' $$ Hlis
+    ihave #Hdirg : EtcdGrove.grpcDialDirect (GF := GF) [GrpcDialOpt.insecure] (recAddr (sint.nat i + 1)) $$ []
+    · iunfold EtcdGrove.grpcDialDirect
+      iright; iright; iexact Hnpx
     wp_apply gsp.Dial (recAddr (sint.nat i + 1)) (slice.mk ol (W64 1) (W64 1)) [GrpcDialOpt.insecure] anyRes
       as %cc %err ⟨%He, #Hcc0, -, -⟩
     · iframe #
@@ -246,14 +250,15 @@ theorem Server.setupgRPC.wp_proof (γ : QNames) (c : QConf) (k : Nat) (s : Loc) 
 
 theorem Server.createProposers.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvProposers γ c k s }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvProposers γ c k s ∗
+      EtcdGrove.http.noProxyEnv (hG := hG) }}
       (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"createProposers")) (Val #()))
     {{ RET #(); True }} := by
-  wp_start as Hs
+  wp_start as ⟨Hs, #Hnpx⟩
   unfold srvProposers
   icases Hs with ⟨#Hc, Hpi⟩
   wp_auto
-  wp_apply Server.setupgRPC.wp_proof γ c k s $$ [$Hc] as %peers ⟨%pls, Hpl, %Hpll, #Hacc⟩
+  wp_apply Server.setupgRPC.wp_proof γ c k s $$ [$Hc $Hnpx] as %peers ⟨%pls, Hpl, %Hpll, #Hacc⟩
   ipersist Hpl
   ihave #Hpeers : peersP γ c.n peers $$ []
   · unfold peersP; iexists pls; iframe #
@@ -309,11 +314,11 @@ theorem Server.createProposers.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Ha
 theorem Server.StartProposers.wp_proofCore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     Server.StartProposers.spec (GF := GF) (hG := hG) := by
   intro γ c k s
-  wp_start as Hs
+  wp_start as ⟨Hs, #Hnpx⟩
   unfold serverNet
   icases Hs with ⟨Hpx, Hps⟩
   wp_auto
-  wp_apply Server.createProposers.wp_proof γ c k s $$ [$Hps]
+  wp_apply Server.createProposers.wp_proof γ c k s $$ [$Hps $Hnpx]
   iapply HΦ
   unfold serverProp; iframe
 

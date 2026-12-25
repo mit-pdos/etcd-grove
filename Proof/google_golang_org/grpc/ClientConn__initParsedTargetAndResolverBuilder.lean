@@ -79,6 +79,8 @@ theorem grpc.ClientConn.initParsedTargetAndResolverBuilder.wp_proof
       wp_auto
       iapply HΦ
       iframe
+      isplitr
+      · ipureintro; intro _; exact ⟨r, ul, rfl, rfl⟩
       ileft
       ipureintro
       rfl
@@ -103,6 +105,8 @@ theorem grpc.ClientConn.initParsedTargetAndResolverBuilder.wp_proof
       wp_auto
       iapply HΦ
       iframe
+      isplitr
+      · ipureintro; intro h; cases h
       iright
       isplitr
       · ipureintro; exact ⟨herr2, trivial⟩

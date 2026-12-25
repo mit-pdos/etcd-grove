@@ -170,8 +170,14 @@ theorem Client.wp_proof
     · iunfold dialTargetOk
       iright; ileft
       ipureintro; exact drvAddr_passthrough cr
-    rw [show credsOfDial [GrpcDialOpt.transportCreds cr] = [] from rfl]
-    iapply BigSepL.bigSepL_nil.2; itrivial
+    isplitr
+    · rw [show credsOfDial [GrpcDialOpt.transportCreds cr] = [] from rfl]
+      iapply BigSepL.bigSepL_nil.2; itrivial
+    -- (#102, 2026-12-25) the address is a loopback literal: no proxy
+    iunfold grpcDialDirect
+    iright; ileft; ipureintro
+    exact ⟨go!"127.0.0.1:7301", by decide, Or.inr ⟨go!"passthrough", [], by unfold grpcSchemeOk; decide,
+      by simp, rfl⟩⟩
   icases Hd with (⟨%He, Hfr, Hrel, -⟩ | %He)
   simp only [show unaryIcsOf [GrpcDialOpt.transportCreds cr] = [] from rfl,
     show credsOfDial [GrpcDialOpt.transportCreds cr] = [] from rfl]

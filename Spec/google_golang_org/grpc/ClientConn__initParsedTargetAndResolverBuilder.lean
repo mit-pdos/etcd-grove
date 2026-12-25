@@ -29,7 +29,7 @@ variable [sem : go.Semantics]
 dial's default scheme (`defaultScheme + ":///" + target`). It stores the parsed target and the builder in
 `cc.parsedTarget` and `cc.resolverBuilder` and returns `nil`, or returns an error.
 (1) The dial's resolvers one builder `rb` (one or more times) of the lower-case scheme `scheme`
-(`builderSchemeOk`, given its state `S`, given back), a target `scheme://h/p` (`grpcTargetHostOk`) and a
+(`builderSchemeOk`, given its state `S`, given back; the parsed target `url.Parse`'s of the target), a target `scheme://h/p` (`grpcTargetHostOk`) and a
 lower-case default scheme (`grpcSchemeOk`): `rb`, or an error (the target does not parse, and then neither
 does the fallback).
 (2) No dial resolvers, a target `passthrough:///a` (`dialPassthrough`'s) or, with the default scheme
@@ -54,7 +54,9 @@ abbrev grpc.ClientConn.initParsedTargetAndResolverBuilder.spec : Prop :=
       structFieldRef google_golang_org.grpc.ClientConn go!"target" cc ↦{tq} t ∗
       structFieldRef google_golang_org.grpc.ClientConn go!"dopts" cc ↦ d ∗ d.resolvers' ↦*{dq} rbs ∗ S ∗
       (∃ pt : google_golang_org.grpc.resolver.Target,
-        structFieldRef google_golang_org.grpc.ClientConn go!"parsedTarget" cc ↦ pt) ∗
+        structFieldRef google_golang_org.grpc.ClientConn go!"parsedTarget" cc ↦ pt ∗
+        ⌜err = GoInterface.nil → ∃ (r : net.url.URLRec) (ul : Loc), net.url.parseURL t = .ok r ∧
+          pt = google_golang_org.grpc.resolver.Target.mk (r.val ul)⌝) ∗
       ((⌜err = GoInterface.nil⌝ ∗ structFieldRef google_golang_org.grpc.ClientConn go!"resolverBuilder" cc ↦ rb) ∨
         (⌜err ≠ GoInterface.nil ∧ net.url.parseURL t = .err⌝ ∗ ∃ rb' : GoInterface,
           structFieldRef google_golang_org.grpc.ClientConn go!"resolverBuilder" cc ↦ rb')) }}) ∧

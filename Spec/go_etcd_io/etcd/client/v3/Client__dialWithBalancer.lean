@@ -35,7 +35,7 @@ abbrev Client.dialWithBalancer.spec : Prop :=
     (esl : GoSlice) (eps : List GoString) (atb : GoInterface)
     (P : GoString → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryClientOk c ∗ clientF c go!"cfg" ↦□ cfg ∗
-      noProxyOptsAt cfg.DialOptions' n ∗
+      noProxyOptsAt cfg.DialOptions' n ∗ clientDirect n eps ∗
       clientF c go!"authTokenBundle" ↦□ atb ∗ (⌜atb = GoInterface.nil⌝ ∨ tokenBundleInv atb P) ∗ clientF c go!"creds" ↦□ cr ∗
       clientF c go!"endpoints" ↦□ esl ∗ esl ↦*□ eps ∗ ⌜plainEndpoints eps⌝ ∗
       clientF c go!"resolver" ↦□ r ∗ etcdResolverOwn r eps ∗

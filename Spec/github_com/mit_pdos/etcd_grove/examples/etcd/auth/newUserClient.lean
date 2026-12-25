@@ -8,7 +8,8 @@ timeouts, as `etcdstart.NewClient`'s, and the user name and password): given `Au
 registered at the address with a reply to `(name, pw)` meeting `P` (`authTokReg`; with auth on,
 `P` is `auth.tokIssued γa · name`), a new client (`isNewClient`) whose KV calls carry a token
 meeting `P` or the context's own (`clientTokAt`; `clientTokAt_user` gives `userClientAt`), or an
-error and `nil`. The address is a plain `host:port` (`plainEndpoint`, `New`'s); the name and password fit in a gRPC message (`strsSizeOk`, `New`'s premise for the
+error and `nil`. The address is a plain `host:port` (`plainEndpoint`, `New`'s) and a numeric
+loopback literal, which grpc never proxies (`netAddrLit`; #102, 2026-12-25); the name and password fit in a gRPC message (`strsSizeOk`, `New`'s premise for the
 `Authenticate` it sends; invoke-size).
 -/
 module
@@ -36,7 +37,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth.Assump
 /-- See the file header. -/
 abbrev newUserClient.spec : Prop :=
   ∀ (addr name pw : GoString) (lg : Loc) (V : WEnv GF) (P : GoString → IProp GF),
-  plainEndpoint addr → threadBound GF ≤ 2 ^ 30 → strsSizeOk [name, pw] →
+  plainEndpoint addr ∧ netAddrLit addr = true → threadBound GF ≤ 2 ^ 30 → strsSizeOk [name, pw] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
       zapLoggerOk lg ∗
       client.ctxErrClientAll ∗ authTokReg [addr] name pw P) }}

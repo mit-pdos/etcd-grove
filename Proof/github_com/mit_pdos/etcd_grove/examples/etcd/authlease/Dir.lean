@@ -156,10 +156,12 @@ theorem members_clients_nodup (k : Nat) (hk : k ≤ 1000) : ((members k).map (·
     port_toNat _ _ (by omega) (by omega), port_toNat _ _ (by omega) (by omega)] at this
   exact hne (by omega)
 
-theorem members_client_plain (k : Nat) : ∀ m ∈ members k, plainEndpoint m.Client' := by
+theorem members_client_plain (k : Nat) (hk : k ≤ 1000) :
+    ∀ m ∈ members k, plainEndpoint m.Client' ∧ netAddrLit m.Client' = true := by
   intro m hm
-  obtain ⟨i, -, -, hc⟩ := member_port k m hm
-  rw [hc]; exact loopback_plainEndpoint _
+  obtain ⟨i, hi, -, hc⟩ := member_port k m hm
+  rw [hc]
+  exact ⟨loopback_plainEndpoint _, etcdstart.netAddrLit_loopback _ (by simp [W64]; omega) (by simp [W64]; omega)⟩
 
 theorem authleaseAddrs_nodup (k : Nat) (hk : k ≤ 1000) : (authleaseAddrs k).Nodup := by
   unfold authleaseAddrs

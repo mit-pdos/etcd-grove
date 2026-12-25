@@ -70,7 +70,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #Hvars : (clientNewVars : IProp GF) $$ []
   · iapply clientNewVars_of_init; iPkgInit
   iunfold clientCfgOk at Hcfg
-  icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo⟩, %Hc, #Hzlg⟩
+  icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo, #Hdir⟩, %Hc, #Hzlg⟩
   obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has⟩ := Hc
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hzlg
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
@@ -227,7 +227,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #HDOpt : p.[go_etcd_io.etcd.client.v3.Config, go!"DialOptions"] ↦□ cfg.DialOptions' $$ []
   · iexact DialOptions
   wp_apply wp_dialWithBalancer «$r0_ptr» cfg GoInterface.nil r cfg.Endpoints' eps atb P nd
-    $$ [$Hlt $Hrc $cfg $Hdo $authTokenBundle $Htb $creds $endpoints $Heps $resolver $Hro]
+    $$ [$Hlt $Hrc $cfg $Hdo $Hdir $authTokenBundle $Htb $creds $endpoints $Heps $resolver $Hro]
     as %conn %derr ⟨Hlt, Hres⟩
   · isplitr
     · ipureintro; exact Hplain
@@ -485,7 +485,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe Maintenance HmpS Hcore Hready HconnG
       iunfold maintenanceEndpoint
       iexists cfg, cfg.Endpoints', nd
-      iframe Hrc cfg Hdo creds endpoints Heps
+      iframe Hrc cfg Hdo Hdir creds endpoints Heps
       icases Hcred with (⟨-, %Hnil⟩ | ⟨%Hupc, -⟩)
       · subst Hnil
         iframe authTokenBundle

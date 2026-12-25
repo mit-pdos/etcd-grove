@@ -650,7 +650,7 @@ theorem wf_raxos_replica_src {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_raxos_examples_quepaxanet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet G :=
-  And.intro h.e_raxos_examples_quepaxanet ⟨wf_strings h, wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_github_com_anishathalye_porcupine h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_bufio h, wf_encoding_binary h, wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_sync h, wf_time h, wf_raxos_configuration h, wf_raxos_proto_client h, wf_raxos_replica_src h, True.intro⟩
+  And.intro h.e_raxos_examples_quepaxanet ⟨wf_strings h, wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, wf_github_com_anishathalye_porcupine h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_bufio h, wf_encoding_binary h, wf_io h, wf_log h, wf_math_rand h, wf_net h, wf_os h, wf_sync h, wf_time h, wf_raxos_configuration h, wf_raxos_proto_client h, wf_raxos_replica_src h, True.intro⟩
 
 theorem wfO_unsafe {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.«unsafe» (gOff S G) :=

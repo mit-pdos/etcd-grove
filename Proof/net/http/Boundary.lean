@@ -94,6 +94,7 @@ public import Perennial.Ghost.DGhostVar
 public import Proof.unicode.utf8.Valid
 public import Perennial.Proof.errors.Base
 public import GooseLang.Ext.Fs.World
+public import Proof.net.http.ProxyEnv
 public import Proof.net.http.LeaseIntBody
 
 @[expose] public section
@@ -343,22 +344,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- The variables net/http's `ProxyFromEnvironment` reads a proxy from (`golang.org/x/net/http/httpproxy`'s
-`FromEnvironment`: `HTTP_PROXY` or `http_proxy` for `http` URLs, `HTTPS_PROXY` or `https_proxy` for `https` ones;
-`NO_PROXY` and `REQUEST_METHOD` only turn a proxy off). (#84 S3, 2026-12-04: a copy of `etcd_dist.proxyEnvKeys`,
-`S5Interim.lean`, which the distributed line's next step retires.) -/
-def proxyEnvKeys : List GoString :=
-  [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
-
-/-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (the Linux extension's, `Fs.fsEnv k = ""`, under every registration of it: `Fs.EnvAll`; #80). (#84 S3,
-2026-12-04: as `etcd_dist.noProxyEnv`, `S5Interim.lean`.) -/
-def noProxyEnv : IProp GF :=
-  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
-
-instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
-  unfold noProxyEnv; infer_instance
 
 /-- **`a` is dialed directly** (persistent, process-local; #84 S3, 2026-12-04): a numeric loopback literal
 (`netAddrLit`), which Go never proxies, or no proxy variable set in this process (`noProxyEnv`). `HTTP_PROXY` is read

@@ -494,7 +494,11 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       iframe #
       isplitr
       · isplitr
-        · iexists 0; iapply noProxyOptsAt_nil
+        · iexists 0
+          isplitl []
+          · iapply noProxyOptsAt_nil
+          iunfold clientDirect
+          iright; ileft; ipureintro; exact bridges_head_lit k hk1 hk
         ipureintro
         refine ⟨Hpl, ?_⟩
         simp

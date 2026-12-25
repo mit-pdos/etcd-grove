@@ -33,7 +33,8 @@ proof holds a descriptor of is one of these:
   interceptor, no resolver and no credentials; at run time the connection dials each resolved
   address itself, never through an HTTP `CONNECT` proxy named by the process environment
   (`HTTPS_PROXY` or `https_proxy`), which grpc-go's delegating resolver reads otherwise. The model (`models/grpc`) reads no
-  proxy variable, so `NewClient`'s axiom says the same of a dial with or without it.
+  proxy variable; `NewClient` takes one of the three facts that exclude a proxy (`grpcDialDirect`; #102,
+  2026-12-25; until then it took none and said the same of a dial with or without this option).
 * `.insecure` (`WithInsecure()`: sets `dopts.copts.TransportCredentials` to grpc's insecure credentials,
   a value of type `insecureTC`, as `insecure.NewCredentials()` returns, `insecureCredsIs`; since
   2026-12-01, quepaxa's dial):
@@ -93,6 +94,8 @@ default service config). etcd's `EtcdManualResolver` gives it for plain endpoint
 module
 
 public import Proof.google_golang_org.grpc.InvGrpc
+public import Proof.net.http.ProxyEnv
+public import Proof.net.InvNet
 public import Perennial.Proof.sync.RWMutexGuard
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 
@@ -893,6 +896,57 @@ def connDialFactsOk (d : dialOptions) : Prop :=
     d.compressorV0' = GoInterface.nil ∧ d.dc' = GoInterface.nil ∧
     d.copts'.WriteBufferSize' = W64 32768 ∧ d.copts'.ReadBufferSize' = W64 32768
 
+/-- **The endpoint of a parsed target** (`resolver.Target.Endpoint`, `resolver.go:279-293`): the URL's
+path, or its opaque part when the path is empty, less a leading `/`. -/
+def targetEndpoint (pt : Target) : GoString :=
+  strings.trimPrefix (if pt.URL'.Path' = [] then pt.URL'.Opaque' else pt.URL'.Path') go!"/"
+
+/-- **The connection dials with no proxy** (persistent; #102, 2026-12-25): one of the three Go facts under which
+grpc-go never sends the connection's bytes through an HTTP proxy, for its options `d` and its parsed target `pt`:
+* `d.useProxy` is `false` (`WithNoProxy()`; `resolver_wrapper.go`: the target's own resolver, no delegating one);
+* the target's endpoint is a numeric loopback literal (`netAddrLit`), which `http.ProxyFromEnvironment` never
+  proxies (`httpproxy/proxy.go`, `useProxy`);
+* no proxy variable is set in the environment the process starts with (`http.noProxyEnv`).
+grpc-go decides once for each resolver it builds, from the target's endpoint and not from the addresses the resolver
+reports (`internal/resolver/delegatingresolver`), and the target, the options and the environment never change, so
+this holds of every dial of the connection: the first, a reconnection, one after idleness, one to an address the
+resolver reports later. -/
+def grpcConnDirect (d : dialOptions) (pt : Target) : IProp GF :=
+  iprop(⌜d.useProxy' = false⌝ ∨ ⌜netAddrLit (targetEndpoint pt) = true⌝ ∨ http.noProxyEnv (hG := hG))
+
+instance grpcConnDirect_persistent (d : dialOptions) (pt : Target) :
+    Persistent (grpcConnDirect (GF := GF) d pt) := by
+  unfold grpcConnDirect; infer_instance
+
+/-- **A dial target whose address is a numeric loopback literal** (pure; #102, 2026-12-25): the literal itself
+(`127.0.0.1:2379`), or `scheme://host/a` with the literal `a` as its whole path (`passthrough:///127.0.0.1:2379`,
+etcd's `etcd-endpoints://0x1/127.0.0.1:2379`). grpc's endpoint of such a target is the literal, which Go never
+proxies. The whole path: in `s://h/x/127.0.0.1:1` the endpoint is `x/127.0.0.1:1`, no loopback address. -/
+def dialLoopback (target : GoString) : Prop :=
+  ∃ a : GoString, netAddrLit a = true ∧
+    (target = a ∨ ∃ s h : GoString, grpcSchemeOk s ∧ (∀ b ∈ h, grpcHostByteOk b) ∧
+      target = s ++ go!"://" ++ h ++ go!"/" ++ a)
+
+/-- **A dial to `target` with the options `ds` uses no proxy** (persistent; #102, 2026-12-25; what `NewClient`,
+`DialContext` and `Dial` take, and the connection keeps, `grpcConnDirect`): `WithNoProxy()` is among the options, or
+the target's address is a numeric loopback literal, or the process starts with no proxy variable set. Without one of
+them grpc-go sends `CONNECT` to the proxy the environment names, which may be any address, also one that serves gRPC
+(`examples/stdlib/servelis`, `TestProxyIsOtherPort`); then `grpcCliPI_first` would be false. -/
+def grpcDialDirect (ds : List GrpcDialOpt) (target : GoString) : IProp GF :=
+  iprop(⌜GrpcDialOpt.noProxy ∈ ds⌝ ∨ ⌜dialLoopback target⌝ ∨ http.noProxyEnv (hG := hG))
+
+instance grpcDialDirect_persistent (ds : List GrpcDialOpt) (target : GoString) :
+    Persistent (grpcDialDirect (GF := GF) ds target) := by
+  unfold grpcDialDirect; infer_instance
+
+/-- More options keep a direct dial direct. -/
+theorem grpcDialDirect_append (ds ds' : List GrpcDialOpt) (target : GoString) :
+    grpcDialDirect (GF := GF) ds target ⊢ grpcDialDirect (ds' ++ ds) target := by
+  unfold grpcDialDirect
+  iintro (%h | H)
+  · ileft; ipureintro; exact List.mem_append_right _ h
+  · iright; iexact H
+
 /-- **The client connection `conn` at the names `γ`** (persistent): the fields `NewClient` writes and
 nothing writes after (`↦□`: the target, of which the pin holds the rest, the parsed target, the
 authority, the options, the resolver builder, the context and its cancel function, the state manager,
@@ -906,7 +960,7 @@ at the parsed target with its state `S` (`connBuilderOk`); the state manager (`c
 default buffer sizes),
 the context with its cancel function (`connCtxOk`), and grpc's package initialization (`isPkgInit`, which
 `NewClient` takes: the connection's methods call the package's functions and `sync`'s; #81 group D stage 2,
-2026-12-03, ledger).
+2026-12-03, ledger), and that the connection uses no proxy (`grpcConnDirect`; #102, 2026-12-25).
 
 Known limits (#81 group D, 2026-12-03, r12's caveats 2 and 5, for group C's proofs): (2) a resolver
 wrapper's `resolver` field is held only by `cc.idleMu`'s invariant and only for the current wrapper
@@ -943,7 +997,8 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
     connMuInv conn γ addrs ∗
     (∃ γm, sync.isMutex γm (structFieldRef ClientConn go!"lceMu" conn)
       iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e)) ∗
-    connCtxOk ctx cancel ∗ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc)
+    connCtxOk ctx cancel ∗ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗
+    grpcConnDirect d pt)
 
 instance grpcConnPin_persistent (conn : Loc) (γ : GrpcConnNames) :
     Persistent (grpcConnPin (GF := GF) conn γ) := by
@@ -970,7 +1025,8 @@ instance grpcConnCore_persistent (conn : Loc) (γ : GrpcConnNames) (addrs : List
   unfold grpcConnCore
   constructor
   iintro ⟨%t, %pt, %au, %d, %rb, %ctx, %cancel, %csm, %kp, %pcs, %S, #H1, #H2, #H3, #H4, #H5, #H6,
-    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20⟩
+    #H7, #H8, #H9, %Hi, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20,
+    #H21⟩
   imodintro
   iexists t, pt, au, d, rb, ctx, cancel, csm, kp, pcs, S
   iframe #
@@ -989,11 +1045,6 @@ instance grpcConn_persistent (conn : Loc) (addrs : List GoString) (ics : List Go
     (dopts : List GoInterface) (Ok : IProp GF → Prop) :
     Persistent (grpcConn (GF := GF) conn addrs ics dopts Ok) := by
   unfold grpcConn; infer_instance
-
-/-- **The endpoint of a parsed target** (`resolver.Target.Endpoint`, `resolver.go:279-293`): the URL's
-path, or its opaque part when the path is empty, less a leading `/`. -/
-def targetEndpoint (pt : Target) : GoString :=
-  strings.trimPrefix (if pt.URL'.Path' = [] then pt.URL'.Opaque' else pt.URL'.Path') go!"/"
 
 /-- **The connection `conn` is `NewClient`'s, not handed out yet** (exclusive; #81 group D,
 2026-12-03, a definition; until then an opaque): the connection at some names (`grpcConnCore`) with

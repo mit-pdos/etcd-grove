@@ -54,7 +54,8 @@ local notation "memberName" => go!"copy"
 /-- For a single voter with auth disabled, this checks the ordered history in
 the downloaded file against the offline restore. The checksum implementations
 are explicit parameters. Only a Save error can return false. This proof gives no
-freshness guarantee relative to the last write. -/
+freshness guarantee relative to the last write. The process starts with no proxy variable set (`henvp`; #102,
+2026-12-25): the client passes no `WithNoProxy()`. -/
 theorem wp_backupRun
     (kf : w64 → Option GName) (c : ClusterNames) (dep : Deployment) (hd : dep.WellFormed)
     (i : Nat) (m : Member) (hm : dep.members[i]? = some m)
@@ -81,6 +82,7 @@ theorem wp_backupRun
     (hurllen : (peerURL).length + (memberName).length + 2 < 2 ^ 61)
     (hnz : (singleMember memberName peerURL memberName).id ≠ W64 0)
     (henv : Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERIFY" = go!"")
+    (henvp : ∀ k ∈ http.proxyEnvKeys, Fs.fsEnv (L := hG.goose_localGS) k = go!"")
     (hfips : crypto.fips140.GodebugFips140Off)
     (hwd : PathFits (child (child (child d outName) go!"member") go!"wal")) (hwt : PathFits (child (child (child (child d outName) go!"member") go!"wal") go!".touch"))
     (hshort : (child (child (child d outName) go!"member") go!"wal").length < 2 ^ 59)
@@ -136,7 +138,14 @@ theorem wp_backupRun
     simp only
     iframe #
     isplitr
-    · iexists 0; iapply noProxyOptsAt_nil
+    · iexists 0
+      isplitl []
+      · iapply noProxyOptsAt_nil
+      -- (#102, 2026-12-25) no proxy variable in the process's start environment
+      iunfold clientDirect
+      iright; iright
+      iunfold http.noProxyEnv
+      ipureintro; exact Fs.envAll_of henvp
     ipureintro
     exact ⟨plainEndpoints_singleton _ (addrOk_plainEndpoint hep), trivial, trivial, trivial, by change sint.Z (W64 0) ≤ 0; decide, by change sint.Z (W64 0) ≤ 0; decide, trivial, rfl⟩
   wp_apply Hcancel

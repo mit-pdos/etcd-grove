@@ -80,7 +80,7 @@ theorem Client.dial.wp_proof
     (wp_WithPerRPCCredentials : grpc.WithPerRPCCredentials.spec (GF := GF) (hG := hG)) :
     Client.dial.spec (GF := GF) (hG := hG) := by
   intro c cfg cr sl rb esl eps atb P n
-  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Heps, #Hesl, %Hplain, #Hds, Hrb, %Hcr0⟩
+  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hdir, #Hatb, #Htb, #Heps, #Hesl, %Hplain, #Hds, Hrb, %Hcr0⟩
   -- (2026-11-24, `notes/putget-dist-plan.md` §12) the caller's options, `WithNoProxy()`'s
   iunfold noProxyOptsAt, dialOptsAt at Hdo
   icases Hdo with ⟨%osu, #Hdo, #Hdod⟩
@@ -213,6 +213,20 @@ theorem Client.dial.wp_proof
     exact etcdTarget_hostOk _ _ (by word)
   obtain ⟨host, Hne, Hhost, Htgt⟩ := Hhost
   have Hpre : grpcTargetHostOk go!"etcd-endpoints" tgt := ⟨host, a, Hne, Hhost, Htgt⟩
+  -- (#102, 2026-12-25) no proxy: a `WithNoProxy()`, the first endpoint a loopback literal, or the environment
+  ihave #HdirG : ∀ ex' : List GrpcDialOpt, grpcDialDirect (GF := GF) (ex' ++ List.replicate n .noProxy) tgt $$ []
+  · iintro %ex'
+    iunfold clientDirect at Hdir
+    iunfold grpcDialDirect
+    icases Hdir with (%Hn | %Hl | #He)
+    · ileft; ipureintro
+      exact List.mem_append_right _ (List.mem_replicate.2 ⟨by omega, rfl⟩)
+    · iright; ileft; ipureintro
+      obtain ⟨ep', he, hl⟩ := Hl
+      simp only [List.head?_cons, Option.some.injEq] at he
+      subst he
+      exact ⟨a, by rw [Ha]; exact hl, Or.inr ⟨_, host, by unfold grpcSchemeOk; decide, Hhost, Htgt⟩⟩
+    · iright; iright; iexact He
   have Hdok0 : dialOk ([GrpcDialOpt.resolvers [rb]] ++
       [.transportCreds tc, .streamInterceptor si, .unaryInterceptor ic]) rb := by
     refine ⟨?_, by simp⟩
@@ -274,8 +288,10 @@ theorem Client.dial.wp_proof
         ileft
         iframe Hrb
         ipureintro; exact ⟨Hdok, Hpre⟩
-      rw [Hcr', credsOfDial_nil]
-      iapply BigSepL.bigSepL_nil.2; itrivial
+      isplitr
+      · rw [Hcr', credsOfDial_nil]
+        iapply BigSepL.bigSepL_nil.2; itrivial
+      iapply HdirG
     icases Hres with (⟨%Herr, Hfr, Hrel, -⟩ | %Herr)
     · ispecialize Hrel $$ Hfr
       imod fupd_mask_mono CoPset.subseteq_top $$ Hrel with ⟨#Hconn, #Hcc, #Hco⟩
@@ -339,9 +355,11 @@ theorem Client.dial.wp_proof
         ileft
         iframe Hrb
         ipureintro; exact ⟨Hdok, Hpre⟩
-      rw [Hcr', show credsOfDial [GrpcDialOpt.perRPCCreds pc] = [pc] by simp [GrpcDialOpt.credsOf]]
-      iapply BigSepL.bigSepL_singleton.2
-      iexact Hpc
+      isplitr
+      · rw [Hcr', show credsOfDial [GrpcDialOpt.perRPCCreds pc] = [pc] by simp [GrpcDialOpt.credsOf]]
+        iapply BigSepL.bigSepL_singleton.2
+        iexact Hpc
+      iapply HdirG
     icases Hres with (⟨%Herr, Hfr, Hrel, -⟩ | %Herr)
     · ispecialize Hrel $$ Hfr
       imod fupd_mask_mono CoPset.subseteq_top $$ Hrel with ⟨#Hconn, #Hcc, #Hco⟩

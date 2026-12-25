@@ -294,12 +294,12 @@ theorem wp_serverProg [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (wp
   iapply quepaxa_dist.wp_deploymentLit
   iintro %v #Hrepr
   have hi' : uint.nat (W64 (i : Int)) < nS := by rw [hiw]; exact hi
-  wp_apply wp_Server γ v (W64 (i : Int)) hi' $$ [Hsh] as %hF
+  wp_apply wp_Server γ v (W64 (i : Int)) hi' $$ [Hsh]
   · rw [hiw]
     iframe #
     iunfold serverShare at Hsh
     iframe Hsh
-  exact hF.elim
+  ipureintro; rfl
 
 end good
 

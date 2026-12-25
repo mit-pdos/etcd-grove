@@ -617,7 +617,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet (get
   have h115 : GetIsPkgInitProp pkg_id.raxos.examples.quepaxanet (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h16, h17, h30, h43, h45, h47, h15, h48, h49, h39, h14, h18, h52, h61, h114, True.intro⟩
+    exact ⟨h16, h17, h30, h43, h45, h47, h15, h48, h49, h39, h38, h14, h18, h52, h61, h114, True.intro⟩
   exact h115
 
 end table

@@ -186,7 +186,7 @@ abbrev bArg (γz : GName) (hs : List auth.AuthState) (Lset Lc : List EntryModel)
 theorem barrierPre_all (x0 : GMember × MemberG GF) (w0 : Wit GF) (γz : GName) (hs : List auth.AuthState)
     (Lset Lc : List EntryModel) (r : Nat) (Q : KVState → IProp GF)
     (l : List ((Loc × (GMember × MemberG GF)) × Wit GF))
-    (hl : ∀ q ∈ l, etcdstart.sameCluster x0.2.ρ q.1.2.2.ρ ∧ plainEndpoint q.1.2.1.Client')
+    (hl : ∀ q ∈ l, etcdstart.sameCluster x0.2.ρ q.1.2.2.ρ ∧ (plainEndpoint q.1.2.1.Client' ∧ netAddrLit q.1.2.1.Client' = true))
     (hadm : admStates { x0.2.ρ with wait := w0.γw }.kv Lset = hs ∧
       kvAuth { x0.2.ρ with wait := w0.γw }.kv Lset = setupSt r)
     (hlc : kvAuth { x0.2.ρ with wait := w0.γw }.kv Lc = setupSt r) :
@@ -528,7 +528,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   icases H0 with ⟨⟨%HR₁, #Hrd₁, #Htls₁, #HKV₁, #HSA₁, #HAu₁, #HWF₁, #Htag₁⟩, #HLS₁⟩
   -- `NewClient(a1, lg)`: the client with no user name, at member 0
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-  wp_apply (wp_NewClient x0.1.Client' lg (akV x0.1.Client' x0.2.ρ w0.R) (Hpe x0 hx0m) (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  wp_apply (wp_NewClient x0.1.Client' lg (akV x0.1.Client' x0.2.ρ w0.R) (Hpe x0 hx0m).1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hctk, -⟩ | %Hcfail)
   rotate_left
@@ -564,7 +564,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   (try wp_auto)
   -- `barriers(ms, lg)`: each member's auth state fixed after the set-up
   have hlq : ∀ q ∈ (ss.zip xs).zip ws, etcdstart.sameCluster x0.2.ρ q.1.2.2.ρ ∧
-      plainEndpoint q.1.2.1.Client' := by
+      (plainEndpoint q.1.2.1.Client' ∧ netAddrLit q.1.2.1.Client' = true) := by
     intro q hq
     have hx := List.of_mem_zip (List.of_mem_zip hq).1 |>.2
     exact ⟨hsc _ hx, Hpe _ hx⟩
@@ -683,7 +683,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iapply HΦ; ipureintro; right; rfl
   subst Hverr
   wp_auto
-  wp_apply (wp_NewClient xu.1.Client' lg (akV xu.1.Client' xu.2.ρ wu.R) (Hpe xu hxum) (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
+  wp_apply (wp_NewClient xu.1.Client' lg (akV xu.1.Client' xu.2.ρ wu.R) (Hpe xu hxum).1 (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
   · iframe #
   icases Hbc with (⟨%Hberr, #Hbnc, #Hbtk, -⟩ | %Hbfail)
   rotate_left

@@ -47,7 +47,7 @@ theorem grpc.DialContext.wp_proof
     (wp_exitIdleMode : grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG)) :
     grpc.DialContext.spec (GF := GF) (hG := hG) := by
   intro ctx target sl ds Ok
-  wp_start as ⟨#Hds, %Hp, #Hdok⟩
+  wp_start as ⟨#Hds, %Hp, #Hdok, #Hdir⟩
   obtain ⟨hres, hsch, hins, hcreds, hbytes, hdig⟩ := Hp
   obtain ⟨hne, hdp⟩ := dialNoErr_dialContextPrefix ds target hres hsch hins hcreds hbytes hdig
   iunfold dialOptsAt at Hds
@@ -97,8 +97,10 @@ theorem grpc.DialContext.wp_proof
     · iunfold dialTargetOk
       iright; iright
       ipureintro; exact hdp
-    rw [credsOfDial_dialContextPrefix, hcreds]
-    iapply BigSepL.bigSepL_nil.2; itrivial
+    isplitr
+    · rw [credsOfDial_dialContextPrefix, hcreds]
+      iapply BigSepL.bigSepL_nil.2; itrivial
+    iapply grpcDialDirect_append $$ Hdir
   icases Hres with (⟨%Herr, Hfr, Hrel, #Hblk⟩ | %Herr)
   rotate_left
   · exact absurd hne Herr.2.1
