@@ -1,0 +1,300 @@
+package transport
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// the old wrapper, for comparison
+type oldConn struct {
+	net.Conn
+	rt time.Duration
+}
+
+func (c oldConn) Read(b []byte) (int, error) {
+	if err := c.SetReadDeadline(time.Now().Add(c.rt)); err != nil {
+		return 0, err
+	}
+	return c.Conn.Read(b)
+}
+
+type wrapLis struct {
+	net.Listener
+	f func(net.Conn) net.Conn
+}
+
+func (l wrapLis) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return l.f(c), nil
+}
+
+func pair(t *testing.T, rt time.Duration) (cl net.Conn, sv net.Conn) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	cl, err = net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv, err = (&rwTimeoutListener{Listener: l, readTimeout: rt, writeTimeout: time.Second}).Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cl.Close(); sv.Close() })
+	return cl, sv
+}
+
+func TestStickyTimeout(t *testing.T) {
+	for _, set := range []string{"SetReadDeadline", "SetDeadline"} {
+		cl, sv := pair(t, 50*time.Millisecond)
+		b := make([]byte, 8)
+		if n, err := sv.Read(b); n != 0 || err == nil {
+			t.Fatal(n, err)
+		}
+		cl.Write([]byte("abc"))
+		time.Sleep(20 * time.Millisecond)
+		for i := 0; i < 3; i++ {
+			if n, err := sv.Read(b); n != 0 || err == nil {
+				t.Fatalf("bytes after an error: %d %v", n, err)
+			}
+		}
+		if set == "SetDeadline" {
+			sv.SetDeadline(time.Time{})
+		} else {
+			sv.SetReadDeadline(time.Time{})
+		}
+		if n, err := sv.Read(b); n != 3 || err != nil {
+			t.Fatal(n, err)
+		}
+	}
+}
+
+func TestStickyEOFAndReset(t *testing.T) {
+	cl, sv := pair(t, time.Second)
+	cl.Write([]byte("abc"))
+	cl.Close()
+	b := make([]byte, 8)
+	if n, err := sv.Read(b); n != 3 || err != nil {
+		t.Fatal(n, err)
+	}
+	for i := 0; i < 3; i++ {
+		if n, err := sv.Read(b); n != 0 || err != io.EOF {
+			t.Fatal(n, err)
+		}
+		sv.SetReadDeadline(time.Time{}) // clears the wrapper's error: the kernel still says EOF
+	}
+	cl, sv = pair(t, time.Second)
+	cl.Write([]byte("abc"))
+	time.Sleep(10 * time.Millisecond)
+	cl.(*net.TCPConn).SetLinger(0)
+	cl.Close()
+	time.Sleep(10 * time.Millisecond)
+	failed := false
+	for i := 0; i < 6; i++ {
+		n, err := sv.Read(b) // bytes that came before the reset may be read first
+		t.Logf("after RST: %d %v", n, err)
+		if failed && (n != 0 || err == nil) {
+			t.Fatal("bytes after an error")
+		}
+		failed = failed || err != nil
+		if i == 3 {
+			sv.SetReadDeadline(time.Time{})
+		}
+	}
+	if !failed {
+		t.Fatal("no error")
+	}
+}
+
+func TestMethodSet(t *testing.T) {
+	_, sv := pair(t, time.Second)
+	if _, ok := sv.(*timeoutConn); !ok {
+		t.Fatalf("%T", sv)
+	}
+	if _, ok := sv.(io.ReaderFrom); ok {
+		t.Error("ReadFrom")
+	}
+	if _, ok := sv.(io.WriterTo); ok {
+		t.Error("WriteTo")
+	}
+	if _, ok := sv.(syscall.Conn); ok {
+		t.Error("SyscallConn")
+	}
+	if _, ok := sv.(interface{ CloseWrite() error }); ok {
+		t.Error("CloseWrite")
+	}
+}
+
+// A connection whose SetReadDeadline fails when told to, and works again afterwards.
+type flaky struct {
+	net.Conn
+	fail atomic.Bool
+}
+
+var errFlaky = errors.New("SetReadDeadline failed once")
+
+func (c *flaky) SetReadDeadline(t time.Time) error {
+	if c.fail.CompareAndSwap(true, false) {
+		return errFlaky
+	}
+	return c.Conn.SetReadDeadline(t)
+}
+
+// GAP: Read fails because startRead's SetReadDeadline fails; that error is not stored, so the next Read returns bytes though nobody
+// set a deadline.
+func TestGapStartReadErrorNotSticky(t *testing.T) {
+	cl, raw := net.Pipe()
+	defer cl.Close()
+	f := &flaky{Conn: raw}
+	sv := &timeoutConn{Conn: f, readTimeout: time.Second}
+	go cl.Write([]byte("abc"))
+	f.fail.Store(true)
+	b := make([]byte, 8)
+	n, err := sv.Read(b)
+	t.Logf("first Read: %d %v", n, err)
+	if err == nil {
+		t.Fatal("no error")
+	}
+	if n, err := sv.Read(b); n != 0 || err == nil {
+		t.Errorf("bytes after a failed Read, no deadline set between: %d %v", n, err)
+	}
+}
+
+// The same through net/http: the handler gets a request nobody sent.
+func TestGapThroughHTTP(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conns := make(chan *flaky, 1)
+	reqs := make(chan http.Header, 1)
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reqs <- r.Header })}
+	inner := wrapLis{l, func(c net.Conn) net.Conn { f := &flaky{Conn: c}; conns <- f; return f }}
+	go srv.Serve(&rwTimeoutListener{Listener: inner, readTimeout: 2 * time.Second})
+	defer srv.Close()
+	cl, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close()
+	f := <-conns
+	time.Sleep(50 * time.Millisecond) // the server is in its first Read
+	f.fail.Store(true)                // the second Read's startRead fails
+	fmt.Fprintf(cl, "GET / HTTP/1.1\r\nHost: x\r\nUser-Agent: y")
+	time.Sleep(50 * time.Millisecond)
+	fmt.Fprintf(cl, "\r\nX-Important: 1\r\n\r\n")
+	// X-Important is lost only if a blank line follows; send the CRLF alone next, as in the issue
+	select {
+	case h := <-reqs:
+		t.Logf("handler ran: %v", h)
+		if h.Get("X-Important") == "" {
+			t.Error("the handler ran with a header missing")
+		}
+	case <-time.After(time.Second):
+		t.Log("no handler ran")
+	}
+}
+
+// http's abortPendingRead against the wrapper's own deadline: the background read may set its deadline over the server's past one.
+func TestAbortPendingReadDelay(t *testing.T) {
+	const rt = 300 * time.Millisecond
+	for _, k := range []struct {
+		name string
+		f    func(net.Conn) net.Conn
+	}{
+		{"plain", func(c net.Conn) net.Conn { return c }},
+		{"old", func(c net.Conn) net.Conn { return oldConn{c, rt} }},
+		{"fixed", func(c net.Conn) net.Conn { return &timeoutConn{Conn: c, readTimeout: rt} }},
+	} {
+		ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, r.URL.Path) }))
+		ts.Listener = wrapLis{ts.Listener, k.f}
+		ts.Start()
+		var slow, bad atomic.Int64
+		var wg sync.WaitGroup
+		const G, N = 32, 400
+		for g := 0; g < G; g++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := 0; i < N; i++ {
+					c, err := net.Dial("tcp", ts.Listener.Addr().String())
+					if err != nil {
+						bad.Add(1)
+						continue
+					}
+					t0 := time.Now()
+					fmt.Fprintf(c, "GET /%d HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", i)
+					r, err := http.ReadResponse(bufio.NewReader(c), nil)
+					if err != nil {
+						bad.Add(1)
+					} else {
+						b, err := io.ReadAll(r.Body)
+						if err != nil || string(b) != fmt.Sprintf("/%d", i) {
+							bad.Add(1)
+						}
+						io.Copy(io.Discard, c) // until the server closes
+					}
+					if time.Since(t0) > rt*3/4 {
+						slow.Add(1)
+					}
+					c.Close()
+				}
+			}()
+		}
+		wg.Wait()
+		ts.Close()
+		t.Logf("%-5s: %d of %d connections closed late (> 3/4 of the read timeout), %d wrong answers", k.name, slow.Load(), G*N, bad.Load())
+		if bad.Load() != 0 {
+			t.Error("wrong answers")
+		}
+	}
+}
+
+// Keep-alive connections whose handlers outlast the read timeout: the background read's error must be gone for the next request.
+func TestKeepAliveAfterBackgroundTimeout(t *testing.T) {
+	const rt = 60 * time.Millisecond
+	var cancelled atomic.Int64
+	ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		time.Sleep(100 * time.Millisecond)
+		if r.Context().Err() != nil {
+			cancelled.Add(1)
+		}
+		w.Write(b)
+	}))
+	ts.Listener = &rwTimeoutListener{Listener: ts.Listener, readTimeout: rt, writeTimeout: time.Second}
+	ts.Start()
+	defer ts.Close()
+	c, err := net.Dial("tcp", ts.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	br := bufio.NewReader(c)
+	for i := 0; i < 10; i++ {
+		fmt.Fprintf(c, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\n%03d", i)
+		r, err := http.ReadResponse(br, nil)
+		if err != nil {
+			t.Fatal(i, err)
+		}
+		if b, _ := io.ReadAll(r.Body); string(b) != fmt.Sprintf("%03d", i) {
+			t.Fatal(i, string(b))
+		}
+	}
+	t.Logf("10 requests on one connection; the request's context was cancelled in %d handlers (by the background read's timeout)", cancelled.Load())
+}

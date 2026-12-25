@@ -11,10 +11,26 @@ Branch `p2-su-preface/2026-12-24` (worktree `/shared/etcd-grove-wt/p2-su-preface
 | `ae5802da320` | notes |
 | `127dbbfcb3a` | after review: the law's text, and `grpcCliP_first` proved |
 | `1f08fc91e0f` | merge of `p2-su-envis` |
-| `55cd0c924e3` | after review: k8s's `CheckClient` asks for a client that uses no proxy. Can be dropped alone |
+| `55cd0c924e3` | after review: k8s's `CheckClient` asks for a client that uses no proxy. Can be dropped, with `375218d9c80` |
 | `5dfe8d6b518` | notes |
+| `765d05e69d8` | merge of `p2-su-httpproxy` (`b50404c8a7f`). No conflict |
+| `44af970132b` | the law's docstring, final. No statement changes |
+| `375218d9c80` | after the recheck: `CheckClient`'s client also uses no TLS (R1). Can be dropped alone |
 
-The independent review (`/shared/tmp/ps2/p2-su-review-preface/REPORT.md`) says: sound with fixes. The fixes are in: F1 by `p2-su-envis`, F2 by `p2-su-httpproxy`, F3 to F5 here.
+## The review's verdict
+
+An independent agent reviewed the branch, then rechecked it (`/shared/tmp/ps2/p2-su-review-preface/REPORT.md`, "Recheck"). Verdict: **sound with fixes**. It saw `5dfe8d6b518`,
+not the three commits after it.
+
+| finding | state |
+|---|---|
+| F1, "no proxy variable is set" could hold for free | closed, by `p2-su-envis` |
+| F2, the prober may send `GET` to a gRPC address | closed, by `p2-su-httpproxy`, now merged here |
+| F3, k8s's `CheckClient` said nothing of a proxy | closed |
+| F4, stale texts; R2, two sentences of the docstring | F4 closed by the recheck; R2 fixed in `44af970132b` |
+| F5, `grpcCliP_first` proved | closed |
+| R1, `CheckClient`'s premise did not exclude TLS | done in `375218d9c80` |
+| R3, the law has no line in the baseline, the collections and the exception list | **open, for whoever approves** (see "On approval") |
 
 ## What is asked
 
@@ -22,14 +38,17 @@ The independent review (`/shared/tmp/ps2/p2-su-review-preface/REPORT.md`) says: 
    of direct connections only. This makes both axioms weaker (they claim less).
 2. The law, one new axiom, `grpcCliPI_first`. It has no premise.
 3. The Go change of QuePaxa's driver.
-4. The premise of k8s's `CheckClient` axiom gains one fact: its client dials with no proxy. The axiom claims less.
+4. The premise of k8s's `CheckClient` axiom gains one fact: its client dials with no proxy and no TLS. The axiom claims less.
 5. Six lines in `etc/model-param-allow.txt`, a gate's exception list. **Not added**: the branch fails that gate until they are approved (see Gates).
 
-**Order.** The law must not land before two other branches.
-- `p2-su-httpproxy` (b50404c8a7f), the fix of `rafthttp.addPeerToProber.implOk`. With the old text of that axiom a client may send `GET` to a gRPC address, and the law says nobody does.
-- `p2-su-envis`, merged here. Before it, "no proxy variable is set" could hold for free, and a client behind a proxy met the condition.
+**Order.** The law is true only with the two repairs, and both are in this branch:
+- `p2-su-httpproxy` (`b50404c8a7f`), approved by E. With the old text of `rafthttp.addPeerToProber.implOk` a client may send `GET` to a gRPC address, and the law says nobody does.
+- `p2-su-envis`, approved by E, merged here at `4d1359381d3`. It has since landed on `lean`, at a later commit, `41231e0787b`, which also records its eleven values in the baseline. I did not merge that one.
 
-No theorem here uses the law together with the old texts, but they are false together. The condition (1) does not depend on the first.
+**On approval**, in the landing commit. I changed none of these files:
+- the six lines in `etc/model-param-allow.txt`;
+- the moved values in `etc/tcb-baseline.txt` and the collections. The law has no row today, because no result uses it. The review asks for a line where `grpcCliPI_preface` is listed
+  (`quepaxa.txt`, `grpc.txt`).
 
 ## Why
 
@@ -56,17 +75,18 @@ world each way to write there starts with the preface, or writes nothing:
    make a `ClientConn` with a spec, and no option with a spec sets a dialer or a transport credential that writes first.
 2. **clientv3**: it dials through `NewClient` only (`client.go`, `Client.dial`), and passes on the caller's options (`clientDirect`, `InvClientNew.lean`).
    k8s's `CheckClient` (`defaultFeatureSupportChecker.CheckClient.implOk`) dials each endpoint anew through `Client.Dial`: its premise
-   `checkClientOk` has `clientDialsDirect`.
+   `checkClientOk` has `clientDialsDirect` (no proxy and no TLS).
 3. **Raw net code** that holds `ccDialOk a`, or `grpcAddrAt a Svc` through `grpcAddrAt_dialOk`: the protocols are existential there, and
    the one thing known of them is `grpcCliPI_preface`, so it can write only a prefix of the preface. `net.Dial` uses no proxy.
-4. **A bridge** (`third_party/bridge`) copies what its own client writes; that client is a grpc connection.
+4. **A bridge** (`third_party/bridge`) copies what its own client writes; that client is a grpc connection, or raw net code
+   (point 3), which writes a prefix of the preface.
 5. **net/http's clients**, for which this law rests on their own specs: a client whose proxy is `a` would write `GET http://…` or
-   `CONNECT` to `a`, and one sent to `a` itself `GET /…`. The specs that send a request ask for `httpProtoAt`, which excludes both, but for one known gap,
-   `rafthttp.addPeerToProber.implOk` (audit of #102, branch `p2-su-httpproxy`): **this law is true only with that gap closed.**
+   `CONNECT` to `a`, and one sent to `a` itself `GET /…`. Each spec or axiom that sends a request asks for `httpProtoAt` of the address,
+   or for its two parts (its protocol is HTTP, and this process uses no proxy for it), itself or inside a server's predicates. That excludes both.
+   (The contract `promoteHTTPOk` does not ask for it; nothing supplies that contract.)
    A new spec that sends an HTTP request must take `httpProtoAt`, and one that makes a gRPC connection `grpcDialDirect`.
-**It needs two repairs, and must not land before them**: the prober's (`p2-su-httpproxy`, point 5), and `p2-su-envis`, by which
-`http.noProxyEnv` says that the environment is there and names no proxy (`Fs.EnvIs`). Before it, `noProxyEnv` held for free in a proof that
-registers the Linux extension at another interpretation, and then a client behind a proxy met `grpcDialDirect`.
+So it rests on two things: `Fs.EnvIs` in `http.noProxyEnv` (the environment is there and names no proxy; it cannot be had for free), and
+`httpProtoAt`, or its parts, in every spec that sends an HTTP request, the prober's included (`rafthttp.addPeerToProber`).
 The environment: `noProxyEnv` speaks of the initial one; `os.Setenv`, `Unsetenv` and `Clearenv` have neither model nor spec.
 It is true of the intended reading `grpcCliP Svc` (`grpcCliP_first`, `InvGrpcCallLib.lean`), which also meets
 `grpcCliPI_preface` (`grpcCliP_preface`), so the two laws are consistent. -/
@@ -125,7 +145,7 @@ def clientDirect (n : Nat) (eps : List GoString) : IProp GF :=
 
 ### k8s's `CheckClient`
 
-`CheckClient` runs `Status` on each endpoint. Each call makes a new gRPC connection through `Client.Dial`. The axiom's premise `checkClientOk` said nothing of a proxy.
+`CheckClient` runs `Status` on each endpoint. Each call makes a new gRPC connection through `Client.Dial`. The axiom's premise `checkClientOk` said nothing of a proxy or of TLS.
 It gains, for its client `c'`, `EtcdGrove.clientDialsDirect c'` as its last conjunct:
 
 ```lean
@@ -133,9 +153,11 @@ def clientDialsDirect (cl : Loc) : IProp GF :=
   iprop(∃ (cfg : go_etcd_io.etcd.client.v3.Config) (esl : GoSlice) (eps : List GoString) (n : Nat),
     clientF cl go!"cfg" ↦□ cfg ∗ noProxyOptsAt cfg.DialOptions' n ∗
     clientF cl go!"endpoints" ↦□ esl ∗ esl ↦*□ eps ∗
+    clientF cl go!"creds" ↦□ GoInterface.nil ∗ ⌜plainEndpoints eps⌝ ∗
     ⌜0 < n ∨ (∃ ep, eps.head? = some ep ∧ netAddrLit ep = true) ∨ http.NoProxyEnv (hG := hG)⌝)
 ```
 
+The `creds` and `plainEndpoints` conjuncts are R1: with TLS the first bytes are a ClientHello, not the preface. `clientCfgOk` already asks for both.
 `http.NoProxyEnv` is `noProxyEnv`'s fact as a `Prop`. `clientv3.New`'s client supplies it (`clientCheckFields` has it as a new conjunct). Nothing else makes a `checkClientOk`.
 The axiom is stated for any `hlc`, so `grpcDialOptIs`, `dialOptsAt` and `noProxyOptsAt` are now too. At `HasLC.hasLC`, the only place they were used, they say the same.
 
@@ -239,7 +261,7 @@ theorem that the environment is empty. Their callers prove it. Later, embed's gR
 | `os.Setenv` after the start | not possible | the environment's setters have no model and no spec (grep) |
 | a proof where the file extension is not registered, or registered at another interpretation | not possible | `noProxyEnv` is false there since `p2-su-envis`. I had missed the second case; the review found it |
 | k8s's `CheckClient` | the preface | its premise, `clientDialsDirect` |
-| an HTTP client, directly or through a proxy that is a gRPC address | `GET …` or `CONNECT` | excluded by `httpProtoAt` in the HTTP specs, **but for the prober** (the other agent's audit, not mine) |
+| an HTTP client, directly or through a proxy that is a gRPC address | `GET …` or `CONNECT` | excluded by `httpProtoAt` in the HTTP specs, now the prober's too (the audit of `p2-su-httpproxy`, not mine) |
 
 ## Evidence
 
@@ -277,19 +299,21 @@ served port itself. "host" is a non-loopback address of the machine.
 `TestProxyCrash`: one process serves both sides through cmux and calls `grpc.Dial`, with no RPC. Its HTTP handler starts a goroutine that
 panics. With the proxy it crashes. With `WithNoProxy`, or with no proxy, it does not.
 
-I ran the servelis proxy tests and QuePaxa's again on the final branch. They pass. `TestServerProxyRefused`: with any of the four variables set, a QuePaxa server returns and does not listen.
+I ran the servelis proxy tests and `p2-su-httpproxy`'s prober tests on the merged tree. They pass. QuePaxa's ran on `ae5802da320` and passed. `TestServerProxyRefused`: with any of the four variables set, a QuePaxa server returns and does not listen.
 
 ## Rows
 
 `etc/tcb-report.py --check`, against the baseline. "Before" is the branch this one is based on (`4fe3bbf0671`). Before: 78 rows (74 changed meanings, 2 new, 2 gone). After: 78, the same names.
-15 of them moved again:
+16 of them moved again. Against my last run (`5dfe8d6b518`) only two moved: `rafthttp.addPeerToProber.implOk` and `CheckClient.implOk`.
+`p2-su-envis` came in by the merge `1f08fc91e0f`.
 
-| row | baseline | before | after | why |
+| row | baseline | before | after | moved by |
 |---|---|---|---|---|
-| `grpc.ClientConn.Invoke.wp_proof` | 17541209895740511848 | 2186926864791407425 | 1533496847616730400 | the condition |
-| `grpc.ClientConn.NewStream.wp_proof` | 6539289316462539267 | 10082655733120938858 | 10147639516582558891 | the condition |
-| `grpc.WithKeepaliveParams.wp_proof` | 1286529530176857351 | 15986431012191971910 | 13850051599464997161 | `grpcDialOptIs` is now for any `hlc`; the same meaning |
-| `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 17001767069825181003 | 9351398834262907490 | 8154277567469861148 | its new premise |
+| `grpc.ClientConn.Invoke.wp_proof` | 17541209895740511848 | 2186926864791407425 | 1533496847616730400 | `d2532278bcd`, the condition; its value also has `EnvIs` (`1f08fc91e0f`) |
+| `grpc.ClientConn.NewStream.wp_proof` | 6539289316462539267 | 10082655733120938858 | 10147639516582558891 | the same |
+| `grpc.WithKeepaliveParams.wp_proof` | 1286529530176857351 | 15986431012191971910 | 13850051599464997161 | `55cd0c924e3`: `grpcDialOptIs` is now for any `hlc`; the same meaning |
+| `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | 17001767069825181003 | 9351398834262907490 | 13552619601883414013 | `55cd0c924e3` (no proxy) and `375218d9c80` (no TLS): its new premise |
+| `rafthttp.addPeerToProber.implOk` | 7752045336628765954 | 17258960719636524469 | 13906207449234758018 | `765d05e69d8`, the merge of `p2-su-httpproxy`; its value also has `EnvIs` |
 | `EtcdServer.leaseTimeToLive.implOk` | 193657149625632810 | 4262022435015732805 | 331919639264379734 | `p2-su-envis` |
 | `EtcdServer.leaseTimeToLive.implOk_peerProto` | 12843284939884407678 | 16714889001306404017 | 1192025925747997334 | `p2-su-envis` |
 | `EtcdServer.monitorClusterVersions.implOk` | 6337268026997700240 | 13749473765267396275 | 6695629600463359570 | `p2-su-envis` |
@@ -303,8 +327,10 @@ I ran the servelis proxy tests and QuePaxa's again on the final branch. They pas
 | `transport.NewTimeoutTransport.implOk` | 11137816158578094010 | 3028626707876975371 | 5308514906018197954 | `p2-su-envis` |
 
 - New rows: none. **`grpcCliPI_first` has no row**, because no result uses it yet. It will appear when the HTTP side of `serve` is proved.
-- The other rows did not move. No `sorry`. The full lists are `base/m.base.rows` and `base/m.new2.rows`; the comparison is `base/cmp.base.txt`.
-- Eleven rows are `p2-su-envis`'s. If the commit on `CheckClient` is dropped, its row and that of `WithKeepaliveParams` go back to "before".
+- **The prober's value is not the one in `p2-su-httpproxy`'s request** (`15307083030191304039`). That run had the old `noProxyEnv`. The new premise contains it, so with `p2-su-envis`
+  the value is `13906207449234758018`. Twelve axioms of the other two branches now reach `EnvIs`, not eleven. The baseline must get this value once both have landed.
+- The other rows did not move. No `sorry`. The full lists are `base/m.base.rows` and `base/m.new3.rows`; the comparison is `base/cmp.base3.txt`.
+- If both commits on `CheckClient` are dropped, its row and that of `WithKeepaliveParams` go back to "before". If only `375218d9c80` is, `CheckClient`'s value is `8154277567469861148`.
 - No baseline was updated.
 
 ## Closure of the top-level statements
@@ -327,17 +353,17 @@ I ran the servelis proxy tests and QuePaxa's again on the final branch. They pas
   "`W` is a prefix of the preface or starts with it", in every world. Both use no axiom of ours. So no contradiction follows from the two laws alone.
 - **No cross-world attack.** The law speaks of no heap cell, so it cannot be moved to another heap to give a contradiction.
 - **What it excludes.** `no_connect`: from the law, bytes that start with anything but `P` are impossible. `CONNECT` and `GET` are such bytes. So a proved way to
-  send them to a gRPC address would refute it. I looked for one in every row of the table above. The prober is the only one.
+  send them to a gRPC address would refute it. I looked for one in every row of the table above. The prober was the only one, and its axiom now excludes it.
 - **With `ServerServe_noConn_implOk`.** The law only helps to prove its premise, that the listener gives no connection. That is true in Go when every client is
   direct (the reviewer's connections, my tests). With a proxied client it is false (`TestProxyCrash`), and the condition now excludes that client.
 - **Without the condition the law is false in Go**: `TestProxyCrash`, `TestProxyIsOtherPort`.
-- No counterexample program was found. I wrote no Lean refutation of the law with the prober's old axiom. That conflict is by reading.
+- No counterexample program was found. I wrote no Lean refutation of the law with the prober's old axiom. That conflict was by reading.
 
 ## Checked, and only read
 
 - Checked by Lean: every proof, the composition, the consistency of the pair. Checked by Go: the tests named above.
 - By reading only: grpc-go's write order; that `delegatingresolver` decides once; the user table's "no gRPC client" row; the HTTP side.
-- I did not rerun the reviewer's 1885 connections. The Go tests were last run on `ae5802da320`; only tests of other issues changed since, by the merge of `lean`.
+- I did not rerun the reviewer's 1885 connections. That TLS starts with a ClientHello is by reading too.
 
 ## What could go wrong
 
@@ -348,7 +374,7 @@ I ran the servelis proxy tests and QuePaxa's again on the final branch. They pas
 
 ## Gates
 
-`etc/gates.sh` on `5dfe8d6b518`: **it fails**. The build passes (85857 jobs).
+`etc/gates.sh` on `375218d9c80`: **it fails**. The build passes (85857 jobs).
 
 | failing check | cause |
 |---|---|
@@ -368,5 +394,5 @@ pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.New
 pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamRepModelOf Svc?.streamEnd.e.Wp : grpcCliPI_first reads no entry (a fact of bytes, the preface); as grpcCliPI_preface's
 ```
 
-I tested them on a scratch copy of the list: the check then passes. The file in the branch is unchanged. All other checks pass.
+I tested them on a scratch copy of the list, on this head. With all six the check passes. Without any one of them it fails. The file in the branch is unchanged. All other checks pass.
 
