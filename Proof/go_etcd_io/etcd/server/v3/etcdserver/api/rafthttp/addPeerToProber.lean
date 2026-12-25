@@ -36,7 +36,7 @@ theorem rafthttp.addPeerToProber.wp_proof
     rafthttp.addPeerToProber.spec (GF := GF) (hG := hG) := by
   intro lg p id us dq ss name h Hne Hpl Hid Hh
   wp_start as Hpre
-  wp_apply (rafthttp.addPeerToProber.implOk lg p id us dq ss name h Hne Hpl Hid Hh) $$ [$Hpre]
+  wp_apply (rafthttp.addPeerToProber.implOk_lit lg p id us dq ss name h Hne Hpl Hid Hh) $$ [$Hpre]
   iexact HΦ
 
 end proof

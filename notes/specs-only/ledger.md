@@ -8,6 +8,17 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-25: `rafthttp.addPeerToProber` asks that the peer's address is an HTTP address reached with no proxy (`p2-su-httpproxy/2026-12-24`)
+
+- **Specs.** `rafthttp.addPeerToProber.spec` and its axiom `rafthttp.addPeerToProber.implOk` (`implSpec`).
+- **Defect.** They said nothing of the peer's address. The prober's goroutine sends `GET http://A/raft/probing` with etcd's transport, whose
+  `Proxy` is `http.ProxyFromEnvironment` (`client/pkg/transport/transport.go:42`). With `HTTP_PROXY=http://B` it writes on B and not on A: B's
+  handler gets a request of the host A, which `handlerOk` excludes. With no proxy it writes on A even if A does not speak HTTP.
+- **Evidence.** `examples/axiomcx/proberproxy` (Go, run). No closed theorem is affected: the one caller, `AddPeer_core`, holds the fact.
+- **Proposed change.** One more conjunct: each URL is `http://a` with `http.httpProtoAt a P` for some `P` (it contains `http.proxyOk a`). The axiom
+  is over the predicates' literals (`implSpecP`, `httpPredsLit`), as `leasehttp.ClientDo.implOk`. `AddPeer_core` gives it from `pipeReg`; no other spec
+  changes. `SpecPlan/`'s `addPeerToProber.spec` lacks it too, and is not edited.
+- **Decision.** Not approved: a trusted statement changes (it asks for more). `/shared/tmp/ps2/p2-su-httpproxy/request.md`.
 ## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
 
 - **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).
