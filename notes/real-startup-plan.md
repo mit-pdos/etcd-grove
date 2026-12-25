@@ -460,10 +460,23 @@ a crash meanwhile would leave the crash invariant without it. So half of the cla
 | Fact | Given by |
 |---|---|
 | `configRepr`, `memberDistFacts`, `clusterFacts`, the lower bound on the log, `authExpiryCap`, the right to revoke | the crash theorem's allocation, as for today's program (`crash/robust/ThmA.lean`) |
-| `osSharedInv` and the lent directory | the generation's start, `memberGenL_start`. No theorem calls it yet: `ThmA` allocates the slot without lending |
+| `osSharedInv` and the lent directory | the generation's start, `memberGenL_start`, which `Stage1.etcdMain_linked` calls. `ThmA`, for today's program, still allocates the slot without lending |
 | `threadTok`, the bounds on threads and receipts | the boot and adequacy |
 | `EtcdVerifyOff` | the environment premise (`etcdVerifyOff_of_env`) |
-| ten later credits | **nothing yet**: today's come from the steps of the deployment's literal, which etcd's main does not evaluate. Its own pure steps have to give them |
-| `http.noProxyEnv` | the wrapper that calls etcd's main: `server.EtcdMain` returns if `proxyEnvSet()`, as `MainLogger` does (branch p2-realmain, `etcdmain.go`, `func EtcdMain`), so no premise is needed. Not proved yet: the Go change is not on this branch |
-| `isPkgInit dist.server` | **nothing yet**: the same wrapper, which is in that package; it is not on this branch |
+| ten later credits | `startEtcd`'s own steps before it calls `embed.StartEtcd` (`startEtcd.wp_proof`), through `memberStart.law`'s premise |
+| `http.noProxyEnv` | the wrapper that calls etcd's main: `server.EtcdMain` returns if `proxyEnvSet()`, as `MainLogger` does (branch p2-realmain, `etcdmain.go`, `func EtcdMain`), so no premise is needed. Until the Go change is here, a named row: `Stage1.wrapperGives` |
+| `isPkgInit dist.server`, no variable `ETCD_*` | the same wrapper, which is in that package and returns if `etcdEnvSet()`; in `Stage1.wrapperGives` too |
 | the cluster's text is not `Validate`'s default | proved from `WellFormed` (`clusterText_ne_default`) |
+
+## etcd's `main` at the deployment's member (2026-12-25)
+
+`Stage1.etcdMain_linked` (`dist/crash/m1/EtcdMainLinked.lean`) joins the pieces: from the member's crash invariant, `etcdmain.Main(args)` is safe and never returns, and a crash
+at any time leaves the next generation's crash invariant. `args` is the program's name and the text of `server.Args`, without a metrics address
+(`Stage1.memberFlags`). `Main`'s own body is proved (`etcdmain.Main.spec`): on amd64 `checkSupportArch` only makes a logger, and an argument `--name=value` is no subcommand, so
+cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is proved from `WellFormed` (`memberArgs_startMore`, `dist/crash/robust/StartMore.lean`).
+
+**It is vacuous today**: `MainLaws.fdLimit` is false of the trusted model of `FDLimit`. `MainLaws.storeTracing` has no proof either while grpc's package fact keeps
+`EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
+
+Not joined yet: the crash adequacy theorem. It takes a program that starts at `serverProg` and a state `Robust.memberPcViewAt`, which holds
+`memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change, and for `etcdmain`'s initializer.
