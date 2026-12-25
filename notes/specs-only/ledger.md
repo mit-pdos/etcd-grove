@@ -67832,3 +67832,25 @@ The two production deployment statements are unchanged.
 - **Change**: `specErrno` gives the error as `os.errnoPathErr err e`, over any resource that knows the names (`os.namesKnown`: one claim, or two). `specRd` keeps
   its statement and is now derived from it.
 - **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: `grpclog.NewLoggerV2`'s spec was false of three writers, one a `*multiWriter`
+
+- **Specs**: `grpclog.NewLoggerV2.spec` (`Spec/google_golang_org/grpc/grpclog/NewLoggerV2.lean`), unproved until now; new
+  `grpclog.internal.{NewLoggerV2,combineLoggers}.spec` and `io.MultiWriter.spec` (`Spec/io/MultiWriter.lean`).
+- **Defect**: the spec held for every writer. Two writers that are not `io.Discard` go to `io.MultiWriter`, which reads the list of writers of one that is itself a
+  `*multiWriter`. At such a writer whose memory the caller does not own (or nil), the call is stuck, so the triple was false.
+- **Evidence**: `io/multi.go`'s `MultiWriter` (`mw.writers...`); `grpclog/internal/loggerv2.go`'s `combineLoggers`. Its result can be the next call's argument.
+- **Change**: a persistent premise on each writer, `io.writerArgOk`: its type is not `*multiWriter`, or its list is read-only for good. `MultiWriter`'s result meets it.
+  The one caller, `Config.SetupGlobalLoggers`, passes `io.Discard` and `os.Stderr`, for which it is a fact about types (`io.writerArgOk_of_ty`); its own spec is unchanged.
+  The premise `isPkgInit io` is dropped: `grpclog`'s own gives it.
+- **Not proved**: `io.MultiWriter.spec`, a hypothesis (Perennial translates the name only). It was checked once against goose's translation of the body
+  (`notes/perennial-changes.md`).
+- **Decision**: made; untrusted specs, no axiom changes.
+
+### 2026-12-24: zap's package fact holds its global loggers
+
+- **Spec**: `zap.ReplaceGlobals.spec`, unchanged and now proved; `isPkgInit go_uber_org.zap` (`Proof/go_uber_org/zap/PkgInit.lean`).
+- **Defect**: the package fact said nothing of `_globalL` and `_globalS`, so the spec had no proof.
+- **Change**: the fact gains `zap.globalsInv`: `_globalMu` guards the two variables, a `zapLoggerOk` logger and a `zap.sugarOk` one. It is the mutex's write side, for any
+  number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
+- **Decision**: made; every fact it had is kept.

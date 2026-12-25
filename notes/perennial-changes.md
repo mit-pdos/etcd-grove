@@ -6404,3 +6404,11 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`Perennial/Code/bytes.toml`), and `Cap` is not one, so the call is stuck.
 - **Proposed change.** Add `"Buffer.Cap"` to that list, with a spec: under `bytes.ownBuffer l bs`, it returns some
   `n` with `bs.length <= n`, and gives the buffer back. The body is `return cap(b.buf)`; nothing trusted.
+
+## `io.MultiWriter` is not translated (2026-12-24, real start-up)
+
+- **Where.** grpc's `grpclog.NewLoggerV2(io.Discard, os.Stderr, os.Stderr)`, which etcd's `Config.SetupGlobalLoggers` calls: `combineLoggers` hands two writers
+  that are not `io.Discard` to `io.MultiWriter`. `Perennial/Code/io.toml` translates its type `multiWriter` and not the function, so the call is stuck.
+- **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
+- **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
+  was proved over it with no axiom of either repository.

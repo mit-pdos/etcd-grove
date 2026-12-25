@@ -1,7 +1,6 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/embed/Config__SetupGlobalLoggers.lean`: `GetLogger` with the owner's reader slot, `zap.ReplaceGlobals`, and
-`grpclog.SetLoggerV2` of `grpclog.NewLoggerV2`'s logger, whose dynamic type is `*loggerT`. `ReplaceGlobals` and `NewLoggerV2` are translated by name
-only: their specs are hypotheses with no proof yet. (p2-su-main, 2026-12-24) Lean-first.
+`grpclog.SetLoggerV2` of `grpclog.NewLoggerV2`'s logger, whose dynamic type is `*loggerT`. (p2-su-main, p2-su-cfg, 2026-12-24) Lean-first.
 -/
 module
 
@@ -45,6 +44,21 @@ theorem grpclog.loggerT_ne_componentData (v w : val) :
   injection h with h
   exact absurd h (by decide)
 
+/-- `io.Discard` is not a `*multiWriter`. -/
+theorem io.discard_ne_multiWriter : _root_.Perennial.io.discard.ty ≠ go.GoType.PointerType _root_.Perennial.io.multiWriter.ty := by
+  intro h
+  unfold _root_.Perennial.io.discard.ty at h
+  cases h
+
+/-- Nor is an `*os.File`. -/
+theorem io.file_ne_multiWriter :
+    go.GoType.PointerType _root_.Perennial.os.File.ty ≠ go.GoType.PointerType _root_.Perennial.io.multiWriter.ty := by
+  intro h
+  unfold _root_.Perennial.os.File.ty _root_.Perennial.io.multiWriter.ty at h
+  injection h with h
+  injection h with h
+  exact absurd h (by decide)
+
 theorem embed.Config.SetupGlobalLoggers.wp_proof
     (wp_GetLogger : embed.Config.GetLogger.spec (GF := GF) (hG := hG))
     (wp_ReplaceGlobals : zap.ReplaceGlobals.spec (GF := GF) (hG := hG))
@@ -75,13 +89,14 @@ theorem embed.Config.SetupGlobalLoggers.wp_proof
   rw [decide_eq_false hnn]
   try wp_auto
   rw [decide_eq_false hlvl]
-  have hD : isPkgInit (PROP := IProp GF) pkg_id.io ⊢ ∃ w : GoInterface, typedPointsto (globalAddr io.Discard) w DFrac.discard := by
-    with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.io).trans sep_elim_left
   have hE : isPkgInit (PROP := IProp GF) pkg_id.os ⊢ ∃ f : Loc, typedPointsto (globalAddr os.Stderr) f DFrac.discard := by
     with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.os).trans sep_elim_left
-  ihave ⟨%w, #HD⟩ := hD $$ Hio
+  ihave #HD := _root_.Perennial.io.isInit_access $$ Hio
+  iNamed HD
   ihave ⟨%f, #HE⟩ := hE $$ Hos
   try wp_auto
+  ihave #HaD := io.writerArgOk_of_ty _root_.Perennial.io.discard.ty #(_root_.Perennial.io.discard.mk) io.discard_ne_multiWriter
+  ihave #HaE := io.writerArgOk_of_ty (go.GoType.PointerType _root_.Perennial.os.File.ty) #f io.file_ne_multiWriter
   wp_apply wp_NewLoggerV2 $$ [] as %l -
   · iframe #
   try wp_auto

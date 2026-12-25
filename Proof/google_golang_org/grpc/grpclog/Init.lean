@@ -16,6 +16,7 @@ to bind).
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
+public import Perennial.Proof.io.Link
 public import Proof.google_golang_org.grpc.grpclog.internal.Init
 public import Proof.google_golang_org.grpc.internal.Hooks
 public import Proof.runtime.PkgInitExt
@@ -89,6 +90,8 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := Loc) cache _ as Hcache
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'
+      EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (_root_.Perennial.google_golang_org.grpc.grpclog.internal.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of cache))
   try wp_auto

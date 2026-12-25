@@ -1135,6 +1135,47 @@ noncomputable def Duration.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Field.ty))) (Var "$res0"))))))
 
+/-- ReplaceGlobals replaces the global Logger and SugaredLogger, and returns a
+    function to restore the original values. It's safe for concurrent use.
+
+    go: global.go:66:6 -/
+noncomputable def ReplaceGlobals.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "logger"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "logger" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "logger"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GlobalVarAddr _globalL))) (Val #())))
+  (Let "prev" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Logger.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "logger"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"Sugar"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "logger"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "prev"))
+  (App (App (Val (GoInstruction (FuncResolve ReplaceGlobals []))) (Val #())) (Var "$a0")))))
+  (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GlobalVarAddr _globalMu))) (Val #()))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType SugaredLogger.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr _globalS))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr _globalL))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Logger.ty)))) (Pair (Var "prev") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (GlobalVarAddr _globalMu))) (Val #()))) (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "$res0")))))
+
 /-- NewAtomicLevel creates an AtomicLevel with InfoLevel and above logging
     enabled.
 
@@ -2227,6 +2268,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"no encoder name specified"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2350,6 +2392,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc _minTimeInt64 _root_.Perennial.time.Time.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _maxTimeInt64 _root_.Perennial.time.Time.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc _globalMu _root_.Perennial.sync.RWMutex.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc _globalL (go.GoType.PointerType Logger.ty))) (Val #()))))))
   (App (Val doExecute)
@@ -3450,6 +3494,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Time_unfold : FuncUnfold Time [] Time.impl
   Stack_unfold : FuncUnfold Stack [] Stack.impl
   Duration_unfold : FuncUnfold Duration [] Duration.impl
+  ReplaceGlobals_unfold : FuncUnfold ReplaceGlobals [] ReplaceGlobals.impl
   NewAtomicLevel_unfold : FuncUnfold NewAtomicLevel [] NewAtomicLevel.impl
   NewAtomicLevelAt_unfold : FuncUnfold NewAtomicLevelAt [] NewAtomicLevelAt.impl
   NewNop_unfold : FuncUnfold NewNop [] NewNop.impl
@@ -3536,6 +3581,7 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.Time_unfold
   Assumptions.Stack_unfold
   Assumptions.Duration_unfold
+  Assumptions.ReplaceGlobals_unfold
   Assumptions.NewAtomicLevel_unfold
   Assumptions.NewAtomicLevelAt_unfold
   Assumptions.NewNop_unfold

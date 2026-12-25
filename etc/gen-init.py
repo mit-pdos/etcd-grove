@@ -5789,7 +5789,8 @@ _ZENC = (f'(go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.{_Z
          f'[_root_.Perennial.{_ZC}.Encoder.ty, go.error]))')
 SPECIAL[_Z] = newvars_cfg(dict(
     doc='''Its fact: `_minTimeInt64` and `_maxTimeInt64` hold fixed times (prove-srvloops2, 2026-11-21: `zap.Time`
-compares with them; until then `True`). Its initializer initializes its imports, allocates its variables and runs
+compares with them; until then `True`), and `_globalMu` guards the global loggers `_globalL` and `_globalS`
+(`EtcdGrove.zap.globalsInv`; p2-su-cfg, 2026-12-24: `ReplaceGlobals`). Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (prove-initleft, 2026-11-21; until then the trust-boundary axiom
 `opaqueInitsOk` covered them all): `errNoEncoderNameSpecified` (`errors.New`), the encoder constructors (a
 map literal of two func literals), `_errArrayElemPool` (`pool.New`, proved), `_globalL = NewNop()`
@@ -5798,9 +5799,12 @@ zapcore's fact), `_globalS = _globalL.Sugar()` (a copy of the logger) and the in
 `var _ internal.LeveledEnabler = AtomicLevel{}`, and (prove-srvloops2) `_minTimeInt64`/`_maxTimeInt64`
 (`time.Unix`); `_sinkRegistry` (`newSinkRegistry`) stays untranslated, `opaqueInitsOk`.''',
     alloc_types={'_encoderNameToConstructor': 'Loc', '_errArrayElemPool': 'Loc', '_globalL': 'Loc',
-                 '_globalS': 'Loc', '_minTimeInt64': '_root_.Perennial.time.Time',
+                 '_globalS': 'Loc', '_globalMu': '_root_.Perennial.sync.RWMutex', '_minTimeInt64': '_root_.Perennial.time.Time',
                  '_maxTimeInt64': '_root_.Perennial.time.Time'},
-    finish=['ipersist H_minTimeInt64', 'ipersist H_maxTimeInt64'] + FIN_PRE[:6],
+    finish=['imod EtcdGrove.zap.globalsInv_init $$ [H_globalMu H_globalL H_globalS] with #Hglobals',
+            '· iframe H_globalMu', '  unfold EtcdGrove.zap.globalLoggers', '  iexists lgl, sgl', '  iframe H_globalL H_globalS', '  iframe #',
+            'ipersist H_minTimeInt64', 'ipersist H_maxTimeInt64'] + FIN_PRE[:6] +
+           ['imodintro', 'isplitl []', '· iexists tmin, tmax; iframe #', 'iexact Hglobals'],
     before={
         '_minTimeInt64': ['try wp_auto', 'wp_apply _root_.Perennial.time.wp_Unix as %tmin -', 'try wp_auto'],
         '_maxTimeInt64': ['try wp_auto', 'wp_apply _root_.Perennial.time.wp_Unix as %tmax -', 'try wp_auto'],
@@ -5810,8 +5814,10 @@ zapcore's fact), `_globalS = _globalL.Sugar()` (a copy of the logger) and the in
                      'ihave #HNN : (iprop(isPkgInit (PROP := IProp GF) pkg_id.io ∗ isPkgInit (PROP := IProp GF) '
                      'pkg_id.go_uber_org.zap.zapcore) : IProp GF) $$ []',
                      '· isplitl []', '  · iexact {Hd:io}', '  · iexact {Hd:go_uber_org.zap.zapcore}',
-                     'wp_apply EtcdGrove.zap_wp_NewNop_init $$ HNN as %lgl ⟨%vgl, Hgl, -⟩', 'try wp_auto'],
-        '_globalS': ['try wp_auto', 'wp_apply (EtcdGrove.zap_wp_Sugar_init lgl vgl) $$ Hgl as %sgl Hgl', 'try wp_auto'],
+                     'wp_apply EtcdGrove.zap_wp_NewNop_init $$ HNN as %lgl ⟨%vgl, Hgl, %Hvgl⟩',
+                     'imod EtcdGrove.zap.nopLoggerVal_ok lgl vgl Hvgl $$ Hgl with ⟨#Hgl, -⟩', 'try wp_auto'],
+        '_globalS': ['try wp_auto', 'ihave #HglN := EtcdGrove.zapLoggerOk_N lgl $$ Hgl',
+                     'wp_apply (EtcdGrove.zap.Logger.Sugar.wp_proof lgl) $$ HglN as %sgl #Hsgl', 'try wp_auto'],
     },
     pre=[
         'section zapinit',
@@ -5861,21 +5867,36 @@ zapcore's fact), `_globalS = _globalL.Sugar()` (a copy of the logger) and the in
         '  ipureintro',
         '  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, dc, rfl⟩',
         '',
-        '/-- (prove-initleft) `l.Sugar()` on a `Logger`: a copy of it (`clone`), its caller skip plus 2. -/',
-        'theorem EtcdGrove.zap_wp_Sugar_init (l : Loc) (v : _root_.Perennial.go_uber_org.zap.Logger) :',
-        '    {{ (l ↦ v : IProp GF) }}',
-        '      (App (Val (l @!! go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty @!! go!"Sugar")) (Val #()))',
-        '    {{ (s : Loc), RET #s; l ↦ v }} := by',
-        '  wp_start as Hl',
-        '  wp_auto',
-        '  wp_method_call',
-        '  wp_call',
-        '  wp_auto',
-        '  iapply HΦ',
-        '  iframe',
+        '/-- (p2-su-cfg, 2026-12-24) **A fresh logger with `NewNop`\'s fields is a zap logger** once nothing writes it (`NewNop`\'s proof, and',
+        '`_globalL`\'s initializer). -/',
+        'theorem EtcdGrove.zap.nopLoggerVal_ok (l : Loc) (v : _root_.Perennial.go_uber_org.zap.Logger) (hv : EtcdGrove.zap.nopLoggerVal v) :',
+        '    (l ↦ v : IProp GF) ⊢ |={⊤}=> EtcdGrove.zapLoggerOk l ∗ l.[_root_.Perennial.go_uber_org.zap.Logger, go!"name"] ↦□ go!"" := by',
+        '  iintro Hl',
+        '  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl',
+        '  obtain ⟨hc, hd, ha, hp, hf, hn, c, hclk⟩ := hv',
+        '  iStructNamed Hl',
+        '  rw [hc, hd, ha, hp, hf, hn, hclk]',
+        '  ipersist core',
+        '  ipersist development',
+        '  ipersist addCaller',
+        '  ipersist onPanic',
+        '  ipersist onFatal',
+        '  ipersist name',
+        '  ipersist clock',
+        '  ipersist errorOutput',
+        '  ipersist addStack',
+        '  ipersist callerSkip',
+        '  imodintro',
+        '  iframe name',
+        '  unfold EtcdGrove.zapLoggerOk EtcdGrove.zap.nopLogger EtcdGrove.zap.nopLoggerB',
+        '  isplitr',
+        '  · ipureintro; exact Hnn',
+        '  imodintro',
+        '  iframe #',
+        '  ipureintro; exact ⟨by decide, c, trivial⟩',
         '',
         'end zapinit'],
-    imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure'],
+    imports=['Proof.go_uber_org.zap.internal.pool.New', 'Proof.fmt.SprintfPure', 'Proof.go_uber_org.zap.Logger__Sugar'],
 ), ['errNoEncoderNameSpecified'])
 # (prove-zap3, 2026-11-21) zap's last package variable, `_sinkRegistry` (`newSinkRegistry`: the file sink registered,
 # `normalizeScheme("file")` over `strings.ToLower`'s spec); `opaqueInitsOk` is gone

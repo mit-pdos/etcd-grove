@@ -8,10 +8,10 @@
 # (#81, 2026-12-03, coordinator-E for Upamanyu, 7389882852) the non-fatal methods of `componentData`
 # with their bodies: the grpc model makes them no-ops (`MODEL:`, `grpclog/component.go`), a known
 # limitation (models/README.md); `NewClient` calls `logger.Infof`.
-translate = ["!*", "cache", "Component", "SetLoggerV2",
+translate = ["!*", "cache", "Component", "SetLoggerV2", "NewLoggerV2",
   "componentData.Info", "componentData.Infof", "componentData.Infoln", "componentData.InfoDepth", "componentData.Warning", "componentData.Warningf", "componentData.Warningln", "componentData.WarningDepth", "componentData.Error", "componentData.Errorf", "componentData.Errorln", "componentData.ErrorDepth"]
 # (prove-k8s3, 2026-11-21) `grpclog/internal` (types only): the target of `LoggerV2`
-imports = ["!*", "google.golang.org/grpc/grpclog/internal"]
+imports = ["!*", "google.golang.org/grpc/grpclog/internal", "io"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

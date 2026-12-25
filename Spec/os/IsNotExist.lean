@@ -1,8 +1,7 @@
 /-
 `os.IsNotExist(err)` (`os/error.go:90`: `underlyingErrorIs(err, ErrNotExist)`), of the errors `os`'s models return, as `os.IsExist.spec`:
 `false` of `nil`, and of a `*PathError` of a nonzero errno `e` whether `e` is `ENOENT` (`Errno.Is(ErrNotExist)` answers `e == ENOENT`).
-`Perennial.os` has the function's name only (`Code/os.toml`), so the spec has no proof here yet: `identifyDataDirOrDie`'s proof takes it as a
-hypothesis. (p2-su-main, 2026-12-24) Lean-first.
+Proved in `Proof/os/IsNotExist.lean`. (p2-su-main, p2-su-cfg, 2026-12-24) Lean-first.
 -/
 module
 

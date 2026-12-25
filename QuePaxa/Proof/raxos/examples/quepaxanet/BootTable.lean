@@ -442,11 +442,11 @@ theorem wf_google_golang_org_grpc_backoff {G : GoString → IProp GF} (h : BootG
 
 theorem wf_google_golang_org_grpc_grpclog_internal {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.grpclog.internal G :=
-  And.intro h.e_google_golang_org_grpc_grpclog_internal ⟨wf_fmt h, wf_os h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_grpclog_internal ⟨wf_fmt h, wf_io h, wf_log h, wf_os h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_grpclog {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.grpclog G :=
-  And.intro h.e_google_golang_org_grpc_grpclog ⟨wf_google_golang_org_grpc_grpclog_internal h, True.intro⟩
+  And.intro h.e_google_golang_org_grpc_grpclog ⟨wf_google_golang_org_grpc_grpclog_internal h, wf_io h, True.intro⟩
 
 theorem wf_google_golang_org_grpc_connectivity {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.connectivity G :=
@@ -970,12 +970,12 @@ theorem wfO_google_golang_org_grpc_backoff {G : GoString → IProp GF} (h : Boot
 theorem wfO_google_golang_org_grpc_grpclog_internal {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.grpclog.internal (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.grpclog.internal ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_grpclog_internal) ⟨wfO_fmt h S hS, wfO_os h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_grpclog_internal) ⟨wfO_fmt h S hS, wfO_io h S hS, wfO_log h S hS, wfO_os h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_grpclog {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.grpclog (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.grpclog ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_google_golang_org_grpc_grpclog) ⟨wfO_google_golang_org_grpc_grpclog_internal h S hS, True.intro⟩
+    h.e_google_golang_org_grpc_grpclog) ⟨wfO_google_golang_org_grpc_grpclog_internal h S hS, wfO_io h S hS, True.intro⟩
 
 theorem wfO_google_golang_org_grpc_connectivity {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.connectivity (gOff S G) :=

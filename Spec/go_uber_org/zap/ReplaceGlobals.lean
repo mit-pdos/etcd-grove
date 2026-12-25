@@ -2,9 +2,7 @@
 `zap.ReplaceGlobals(logger)` (`go.uber.org/zap`, `global.go:59`): makes `logger` the global logger (what `zap.L()` and `zap.S()` return), under
 zap's own mutex, and returns the function that restores the previous one. Any goroutine may call it, with any zap logger. The spec says nothing
 of the function returned, which no verified code calls.
-The function is translated by name only, and zap's package fact says nothing of its global loggers (`Code/go_uber_org/zap.toml`,
-`Proof/go_uber_org/zap/PkgInit.lean`), so the spec has no proof here yet: `SetupGlobalLoggers`' proof takes it as a hypothesis.
-(p2-su-main, 2026-12-24) Lean-first.
+Proved in `Proof/go_uber_org/zap/ReplaceGlobals.lean`, from zap's package fact (`zap.globalsInv`). (p2-su-main, p2-su-cfg, 2026-12-24) Lean-first.
 -/
 module
 

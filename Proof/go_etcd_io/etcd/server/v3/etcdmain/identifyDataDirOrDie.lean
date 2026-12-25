@@ -1,7 +1,6 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdmain/identifyDataDirOrDie.lean`: `fileutil.ReadDir`, whose error is `ENOENT` only when the directory is
-absent, and a loop over the names. `os.IsNotExist` is translated by name only: its spec is a hypothesis with no proof yet.
-(p2-su-main, 2026-12-24) Lean-first.
+absent, and a loop over the names. (p2-su-main, 2026-12-24) Lean-first.
 -/
 module
 
