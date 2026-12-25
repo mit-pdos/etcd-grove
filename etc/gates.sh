@@ -201,6 +201,10 @@ else
 fi
 # its selftests (etc/pin-tests/: the rows G-1/G-2 clear, and the negative cases that stay flagged)
 "${cap[@]}" python3 etc/pin-check.py --selftest > "$tmp/pins.log" 2>&1 && echo "pin selftest: $(tail -1 "$tmp/pins.log" | sed 's/^pin-check: selftest: //')" || { echo "pin selftest: FAILED"; grep "FAIL\|error\|exited" "$tmp/pins.log" | head -20; fail=1; }
+# 3d. nothing says what (*http.response).ReadFrom, EnableFullDuplex and SetReadDeadline do: the listener contract does not
+# cover a handler that reaches them (Proof/net/ListenerOk.lean). A walk over the elaborated entries, axioms and classes of every
+# environment, with its self-tests; reads the .lake/tcb.json above (its axioms must all be walked)
+"${pcap[@]}" python3 etc/response-readfrom-check.py || fail=1
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
 # the polarity walk of the axiom reviews (etc/polwalk.py): its self-test only (seconds), on toy axioms; the walk itself is run

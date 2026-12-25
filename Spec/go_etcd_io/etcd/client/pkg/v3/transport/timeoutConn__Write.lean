@@ -32,7 +32,7 @@ abbrev transport.timeoutConn.Write.spec : Prop :=
       @!! transport.timeoutConn.ty @!! go!"Write")) (Val #p))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ w : List w8, sendTok (Gg := hG.goose_globalGS) cn true Q (W ++ w) ∗ p ↦*{dq} xs ∗
-        ⌜w <+: xs ∧ n = W64 w.length ∧ (err = interface.nil → w = xs)⌝ ∗ netErrOrNil err }}
+        ⌜w <+: xs ∧ n = W64 w.length ∧ (err = interface.nil → w = xs)⌝ ∗ connErrOrNil err }}
 
 end spec
 

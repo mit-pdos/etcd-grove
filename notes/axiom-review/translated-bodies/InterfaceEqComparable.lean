@@ -40,11 +40,12 @@ section pre
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
-/-- `Serve`'s listener, the key of its map, is a pointer. -/
+/-- `Serve`'s listener, the key of its map, is a pointer in the first two forms of the right to serve. (Since 2026-12-24 there
+is a third, `grpcServeTokLis`, of a listener of any type: its `lisServe` holds that the listener compares with itself.) -/
 theorem serve_listener_ptr (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) :
-    grpcServeTok (GF := GF) gs lis a Svc ⊢
+    grpcServeTokAt (GF := GF) gs lis a Svc ∨ grpcServeTokOn (GF := GF) gs lis a Svc ⊢
       ⌜∃ t : Loc, lis = interface.mkOk (go.GoType.PointerType _root_.Perennial.net.TCPListener.ty) #t⌝ := by
-  unfold grpcServeTok grpcServeTokAt grpcServeTokOn netListenerOpen netListenerOpenOn
+  unfold grpcServeTokAt grpcServeTokOn netListenerOpen netListenerOpenOn
   iintro (⟨%c, %svcs, -, ⟨%hx, %t, %lv, %x, %h, -⟩, -⟩ | ⟨%c, %svcs, -, ⟨%hx, %t, %lv, %x, %h, -⟩, -⟩)
   · ipureintro; exact ⟨t, h⟩
   · ipureintro; exact ⟨t, h⟩

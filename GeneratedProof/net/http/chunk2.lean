@@ -7,6 +7,7 @@ public import GeneratedProof.container.list
 public import Perennial.GeneratedProof.context
 public import GeneratedProof.crypto.tls
 public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.log
 public import GeneratedProof.mime.multipart
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.textproto
@@ -944,25 +945,6 @@ noncomputable instance redirectHandler_access_store_code (l : Loc) (v : net.http
 
 end def_
 end redirectHandler
-
-namespace Server
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : net.http.Assumptions]
-
-noncomputable instance Server_typed_pointsto :
-    TypedPointsto (GF := GF) net.http.Server :=
-  sorry -- axiomatized type
-
-noncomputable instance Server_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.http.Server net.http.Server.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end Server
 
 namespace timeoutWriter
 section def_

@@ -33,6 +33,9 @@ another `Write` of the end takes no step until it ends (the "split" of overlappi
 calls are out of scope); `"tcp4"` (D23) stays out of the checker's scope, as every network but
 `"tcp"` was (no traced program uses it; the checker and the Lean replay would have to follow each
 socket's network into its errors' `Net`).
+v3.6 (2026-12-24, `notes/net-sticky-read.md`): an expired read deadline (D27): `NetConn.dExp`/`aExp`,
+`NetEnd.rseq`, `ExpiredOk` in `model.py` and `replay.py`; in the search an end (`LEnd`) has `exp` and
+not `rseq`, which no step looks at.
 v3.4 (2026-11-20, `notes/net-tcp.md`, v3.4): **no plan and no hosts**. `NetGlobal` is the
 connections only and `NetLocal` the listeners only (`NetGlobal.init`, `NetLocal.init`: none of
 either). `Listen` of `a` is valid iff `listenOk a` (`addrOk a`, D20: the canonical `a.b.c.d:p` of an
@@ -236,7 +239,8 @@ end):
   - EOF: from (ε, fin), ReadAvail gives (ε, fin), a cut (ε, cut); otherwise only a cut keeping
     nothing, (ε, cut); retro members give (ε, cut). So γ(ε, fin, 0), or γ(ε, cut).
   - sys: a cut keeping any prefix (or, cut already, as it is): γ(B, cut).
-  - timeout (with the read deadline): (B, σ) and its cuts: γ(B, σ, 0).
+  - timeout (with the read deadline): (B, σ) and its cuts: γ(B, σ, 0); the end's read deadline has
+    expired (D27). Once it has, this is the only result (`ExpiredOk`), from every member alike.
   - `closed` at an open end: none. A wait has no record.
 - **Read at a closed end, or of 0 bytes**: ReadOutcome's first two branches: the state as it is, no
   cut (not a cut point: `a` unchanged).
@@ -254,6 +258,9 @@ end):
 - **Close, CloseWrite** of the writer: shut maps open to fin and keeps the others; the retro members
   are cut and stay cut: γ(shut(d)) with `a` kept. CloseWrite's sys: unchanged.
 - **SetDeadline**, and the operations of the other end on the other direction: ends only.
+
+A lazy end leaves out the model's `rseq` (D27: a count of calls, which no relation looks at): it
+stands for the ends with any count.
 
 The ends are determined by the operations (no hidden choice) and equal across γ. **Theorem.** For a
 connection component, the lazy search admits it iff the model does. *Proof.* By the lemma and
@@ -390,7 +397,7 @@ python3 -B check/certify.py [PATH...] [--out DIR] [--json rows.json]          # 
   computed from them and the relation decided on it: `listenOk` and the new listener (`ListenStep`),
   a pending connection the listener takes (`lisAccepts`, `AcceptStep`), `addrOk` and `NewConn`
   (`DialStep`),
-  `ReadOutcome`, `WriteOutcome`, `CloseOutcome`, `CloseWriteOutcome`, `DeadlineOutcome`,
+  `ReadOutcome` and `ExpiredOk`, `WriteOutcome`, `CloseOutcome`, `CloseWriteOutcome`, `DeadlineOutcome`,
   `LisCloseOutcome`, `IsEnd` (`Replay.step`).
 - **(c)** every traced call is linearized: every call is in scope (no `Unmodeled` API, no `nil` or
   `u` socket, network `"tcp"`); every call that returned has its steps (one, or a `Write`'s loop:
@@ -439,6 +446,7 @@ instance the witness gives):
 |---|---|---|
 | `readAvailB` | `ReadAvail st d n r d'` | `∃ k`: the count of the bytes `r` returns |
 | `readOutcomeB` | `ReadOutcome st d n r d'` | the cut's `∃ k`: `cutKeep r d'`, its only candidate (`cut_unique`) |
+| `expiredOkB` | `ExpiredOk st exp n r` (D27) | none |
 | `writeOutcomeB` | `WriteOutcome st d rs k res d'` | none (`k` the step's) |
 | `closeOutcomeB`, `closeWriteOutcomeB`, `deadlineOutcomeB`, `lisCloseOutcomeB`, `isEndB` | `CloseOutcome`, `CloseWriteOutcome`, `DeadlineOutcome`, `LisCloseOutcome`, `IsEnd` | none |
 | `lisAcceptsB la a` | `lisAccepts la a` | `∃ p`: `wildPort la` |
@@ -517,6 +525,7 @@ the v3.4 set has not been run yet).
 | `NetStatus`, `NetDir`, `NetDir.fresh`, `NetEnd`, `NetEnd.fresh`, `NetConn` | `OPEN/FIN/CUT`, `NetDir`, `DIR_FRESH`, `NetEnd`, `END_FRESH`, `NetConn` | side False = 0, the dialer |
 | `NetConn.fresh`, `NetConn.abandoned` | `conn_fresh`, `conn_abandoned` | |
 | `NetConn.endSt`, `.out`, `.setEnd`, `.setOut` | `end_st`, `out`, `set_end`, `set_out` | |
+| `NetConn.exp`, `.setExp`, `ExpiredOk` | `exp`, `set_exp`, `expired_ok` | v3.6, D27 |
 | `NetGlobal`, `NetGlobal.setConn`, `NetLocal`, `NetGlobal.init`, `NetLocal.init` | `NetGlobal`, `.set_conn`, `NetLocal`, `global_init`, `local_init` | dicts, copied on update (v3.4: no plan, no host) |
 | `endId`, `IsEnd` | `end_id`, `is_end`, `decode_end` | |
 | `NetErr`, `NetErr.code`, `errCode` | `CLOSED/TIMEOUT/SYS`, `ERR_CODE`, `err_code` | |
@@ -534,15 +543,16 @@ the v3.4 set has not been run yet).
 | net.lean: `model.kindErr`, `model.connErr`, `model.opError`, `model.errFlag`, each `*.impl`'s Op, Source, Addr, Syscall | `mapping.py`: `err_kind`, `map_call`, `GO_OP`, `SYSCALL`, `SOURCE_NIL` | read backwards: a Go value to the extension's result |
 | net.lean: `model.writeLoop` (`conn.Write.impl`) | `lazy.write`, `replay.py`'s Write steps | count the sum, error the failing step's |
 
-## Tests (`test_check.py`, 88 tests, about 10 s; `go test ./net/conform/check` runs them)
+## Tests (`test_check.py`, 93 tests, about 15 s; `go test ./net/conform/check` runs them)
 
 - **The model**: `read_outcome`'s decision of its `∃ k` against trying every k, on every small
   state; Tests.lean's read examples; Write steps; Close; `addrOk`'s examples (D20); `listenOk`
   and `wildOk` (D21); `lisAccepts`; `ListenStep` (any address, only sys with one open at it);
   `DialStep` (D16, invalid addresses), `AcceptStep` (a wildcard's, another address's).
-- **Lazy against eager**: 3000 random histories of one connection (two ends; Reads, Writes, Closes,
+- **Lazy against eager**: 4500 random histories (a third of them Reads of one end under read deadlines,
+  D27) of one connection (two ends; Reads, Writes, Closes,
   CloseWrites, deadlines; some calls cut short; random intervals; results from a random execution
-  of the model, then some perturbed), half aimed at the corner (Writes, CloseWrites and the peer's
+  of the model, then some perturbed), a third aimed at the corner (Writes, CloseWrites and the peer's
   Reads of one direction). Each is decided by the checker's search over the lazy model and by a brute
   force over every real-time order, every split of every Write into steps and every successor of
   `model.py`'s literal relations; the verdicts must agree (both verdicts are frequent). Run longer

@@ -51,12 +51,12 @@ instance methodFwd_persistent (ii' ii : GoInterfaceOk) (m : GoString) :
     Persistent (methodFwd (GF := GF) ii' ii m) := by
   unfold methodFwd; infer_instance
 
-theorem connReadOk_fwd (ii' ii : GoInterfaceOk) (Rd : List w8 → IProp GF) :
-    methodFwd ii' ii go!"Read" ∗ connReadOk ii Rd ⊢ connReadOk ii' Rd := by
+theorem connReadOk_fwd (ii' ii : GoInterfaceOk) (S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) :
+    methodFwd ii' ii go!"Read" ∗ connReadOk ii S Rd ⊢ connReadOk ii' S Rd := by
   unfold methodFwd connReadOk
-  iintro ⟨#Hf, #H⟩ !> %R %p %xs !> %Φ HP HΦ
+  iintro ⟨#Hf, #H⟩ !> %k %e %R %p %xs !> %Φ HP HΦ
   iapply Hf $$ %_ %_ %(isPanic_intoVal _)
-  iapply H $$ %R %p %xs HP HΦ
+  iapply H $$ %k %e %R %p %xs HP HΦ
 
 theorem connWriteOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (Q : Proto GF) :
     methodFwd ii' ii go!"Write" ∗ connWriteOk ii cn Q ⊢ connWriteOk ii' cn Q := by
@@ -79,6 +79,13 @@ theorem deadlineMethodOk_fwd (ii' ii : GoInterfaceOk) (m : GoString) :
   iapply Hf $$ %_ %_ %(isPanic_intoVal _)
   iapply H $$ %tm HP HΦ
 
+theorem rdlMethodOk_fwd (ii' ii : GoInterfaceOk) (D : Nat → IProp GF) (m : GoString) :
+    methodFwd ii' ii m ∗ rdlMethodOk ii D m ⊢ rdlMethodOk (GF := GF) ii' D m := by
+  unfold methodFwd rdlMethodOk
+  iintro ⟨#Hf, #H⟩ !> %k %tm !> %Φ HP HΦ
+  iapply Hf $$ %_ %_ %(isPanic_intoVal _)
+  iapply H $$ %k %tm HP HΦ
+
 theorem addrMethodOk_fwd (ii' ii : GoInterfaceOk) (m : GoString) :
     methodFwd ii' ii m ∗ addrMethodOk ii m ⊢ addrMethodOk (GF := GF) ii' m := by
   unfold methodFwd addrMethodOk
@@ -88,6 +95,21 @@ theorem addrMethodOk_fwd (ii' ii : GoInterfaceOk) (m : GoString) :
   iintro !> !> %Φ HP HΦ
   iapply Hf $$ %_ %_ %(isPanic_intoVal _)
   iapply H $$ HP HΦ
+
+theorem connAddrsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) :
+    methodFwd ii' ii go!"LocalAddr" ∗ methodFwd ii' ii go!"RemoteAddr" ∗ connAddrsOk ii cn ⊢
+      connAddrsOk (GF := GF) ii' cn := by
+  unfold methodFwd connAddrsOk
+  iintro ⟨#F1, #F2, ⟨%t, %a, %la, %ra, #Hc, #Hl, #Hr, #H1, #H2⟩⟩
+  iexists t, a, la, ra
+  iframe Hc Hl Hr
+  isplit
+  · iintro !> !> %Φ HP HΦ
+    iapply F1 $$ %_ %_ %(isPanic_intoVal _)
+    iapply H1 $$ HP HΦ
+  · iintro !> !> %Φ HP HΦ
+    iapply F2 $$ %_ %_ %(isPanic_intoVal _)
+    iapply H2 $$ HP HΦ
 
 theorem connPromoted_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (m : GoString)
     (h : methodSet ii.ty !! m = none → methodSet ii'.ty !! m = none) :
@@ -106,7 +128,7 @@ theorem connPromoted_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (m : GoString)
 /-- A connection of a type with none of the optional methods. -/
 theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
     (h : ∀ m ∈ [go!"CloseWrite", go!"ReadFrom", go!"WriteTo", go!"SyscallConn", go!"ConnectionState",
-      go!"HandshakeContext"], methodSet ii.ty !! m = none)
+      go!"HandshakeContext", go!"ReadOnReady", go!"PassServerTransport"], methodSet ii.ty !! m = none)
     (ht : ii.ty ≠ go.GoType.PointerType crypto.tls.Conn.ty) :
     ⊢ connOptOk (GF := GF) ii cn := by
   unfold connOptOk connPromoted
@@ -118,33 +140,36 @@ theorem connOptOk_none (ii : GoInterfaceOk) (cn : Nat)
   · ileft; ipureintro; exact h _ (by simp)
   isplit
   · ileft; ipureintro; exact h _ (by simp)
+  isplit
+  · ileft; ipureintro; exact h _ (by simp)
   ipureintro
-  exact ⟨h _ (by simp), h _ (by simp), ht⟩
+  exact ⟨h _ (by simp), h _ (by simp), h _ (by simp), h _ (by simp), ht⟩
 
 /-- What the methods a `net.Conn` wrapper always promotes give: all of the contract but `Read`, `Write`, `Close` and the
 optional methods. -/
-theorem connOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (Rd Rd' : List w8 → IProp GF) :
-    connOk ii cn P Q Rd ∗
+theorem connMethodsOk_fwd (ii' ii : GoInterfaceOk) (cn : Nat) (P Q : Proto GF) (D S : Nat → IProp GF)
+    (Rd Rd' : RdSt → List w8 → IProp GF) :
+    connMethodsOk ii cn P Q D S Rd ∗
       (methodFwd ii' ii go!"SetDeadline" ∗ methodFwd ii' ii go!"SetReadDeadline" ∗ methodFwd ii' ii go!"SetWriteDeadline" ∗
         methodFwd ii' ii go!"LocalAddr" ∗ methodFwd ii' ii go!"RemoteAddr") ∗
-      connReadOk ii' Rd' ∗ connReadLaw cn P Rd' ∗ connWriteOk ii' cn Q ∗
+      connReadOk ii' S Rd' ∗ connReadLaw cn P Rd' ∗ connWriteOk ii' cn Q ∗
       errMethodOk ii' go!"Close" (endClosedLb (Gg := hG.goose_globalGS) cn true) ∗ connOptOk ii' cn ⊢
-      connOk ii' cn P Q Rd' := by
-  unfold connOk
-  iintro ⟨⟨-, -, -, -, #D1, #D2, #D3, #A1, #A2, -⟩, ⟨#F1, #F2, #F3, #F4, #F5⟩, #HR, #HL, #HW, #HC, #HO⟩
-  iframe HR HL HW HC HO
+      connMethodsOk ii' cn P Q D S Rd' := by
+  unfold connMethodsOk
+  iintro ⟨⟨#HD, -, -, -, -, #D1, #D2, #D3, #A, -⟩, ⟨#F1, #F2, #F3, #F4, #F5⟩, #HR, #HL, #HW, #HC, #HO⟩
+  iframe HD HR HL HW HC HO
   isplit
-  · iapply deadlineMethodOk_fwd $$ [$F1 $D1]
+  · iapply rdlMethodOk_fwd $$ [$F1 $D1]
   isplit
-  · iapply deadlineMethodOk_fwd $$ [$F2 $D2]
+  · iapply rdlMethodOk_fwd $$ [$F2 $D2]
   isplit
   · iapply deadlineMethodOk_fwd $$ [$F3 $D3]
-  isplit
-  · iapply addrMethodOk_fwd $$ [$F4 $A1]
-  · iapply addrMethodOk_fwd $$ [$F5 $A2]
+  iapply connAddrsOk_fwd $$ [$F4 $F5 $A]
 
-/-- What a listener wrapper that promotes `Close` and `Addr` has, its value comparable. -/
-theorem lisSharedOk_fwd (ii' ii : GoInterfaceOk) (h : methodSet ii'.ty !! go!"ServeConnFunc" = none) :
+/-- What a listener wrapper that promotes `Close` and `Addr` has, its value comparable. (It embeds a `net.Listener`, so it
+does not promote the wrapped value's `SyscallConn`.) -/
+theorem lisSharedOk_fwd (ii' ii : GoInterfaceOk) (h : methodSet ii'.ty !! go!"ServeConnFunc" = none)
+    (h' : methodSet ii'.ty !! go!"SyscallConn" = none) :
     lisSharedOk ii ∗ methodFwd ii' ii go!"Close" ∗ methodFwd ii' ii go!"Addr" ∗
       (□ ∀ Φ : val → IProp GF, Φ #true -∗
         WP (App (Val (GoInstruction (GoOp GoEquals net.Listener.ty)))
@@ -157,7 +182,7 @@ theorem lisSharedOk_fwd (ii' ii : GoInterfaceOk) (h : methodSet ii'.ty !! go!"Se
   · iapply errMethodOk_fwd $$ [$F1 $HC]
   isplit
   · iapply addrMethodOk_fwd $$ [$F2 $HA]
-  · ipureintro; exact h
+  · ipureintro; exact ⟨h, Or.inl h'⟩
 
 /-- `fmt.Errorf("...%w", inner)`'s error (`fmt.ErrorfWraps.spec`'s post) is an error of a listener or a connection: a
 `*fmt.wrapError`, which has neither `Timeout` nor `Temporary` (so http's and grpc's accept loops do not take it for a

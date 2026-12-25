@@ -10,7 +10,7 @@ invariant, not `Serve`'s own. Two sealed predicates (`@[no_expose]`) stand for i
   `netListenerClosable` too (`netListenerServe_closable`).
 
 **No other thread can `Accept` from a listener that is served, and this relies on the seal** (coordinator-E, #102
-8024460968). `Serve`'s axiom (`Serve_implOk`, `Proof/net/http/AxiomsCore.lean`) is claimed only of such a listener. If
+8024460968). `Serve`'s axiom (`ServerServe_implOk`, `Proof/net/http/AxiomsCore.lean`) is claimed only of such a listener. If
 the bodies were visible, a program could make the invariant itself, keep it (it is persistent), build
 `netListenerServe` from it by hand, and accept through it beside `Serve`. With the seal, `netListenerServe` comes only
 from `netListenerOpen_share`, which takes the listener's exclusive `netLis` and gives nothing that opens it.

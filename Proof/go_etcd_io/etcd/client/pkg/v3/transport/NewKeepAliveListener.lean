@@ -48,6 +48,7 @@ theorem transport.NewKeepAliveListener.wp_proof
   isplit
   · iapply lisSharedOk_fwd _ ii
     · method_set (go.GoType.PointerType transport.keepaliveListener.ty) go!"ServeConnFunc"
+    · method_set (go.GoType.PointerType transport.keepaliveListener.ty) go!"SyscallConn"
     iframe Hsh
     isplit
     · method_fwd (go.GoType.PointerType transport.keepaliveListener.ty)

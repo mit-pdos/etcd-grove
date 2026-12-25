@@ -34,7 +34,7 @@ theorem cmux.newMuxConn.wp_proof : cmux.newMuxConn.spec (GF := GF) (hG := hG) :=
   iapply HΦ
   unfold cmux.isMuxConn cmux.isBufSrc cmux.sniffReady
   iframe Conn source
-  iexists [], W64 0, W64 0, false
+  iexists .live, [], W64 0, W64 0, false
   iframe
   iapply bytes.ownBuffer_new
   iframe

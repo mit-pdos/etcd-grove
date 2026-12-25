@@ -30,13 +30,13 @@ theorem cmux.bufferedReader.Read.wp_proof
     (hCap : bytes.Buffer.Cap.spec (GF := GF) (hG := hG))
     (hWrite : bytes.Buffer.Write.spec (GF := GF) (hG := hG)) :
     cmux.bufferedReader.Read.spec (GF := GF) (hG := hG) := by
-  intro b ii Rd sn R p xs
-  wp_start as ⟨#Hsrc, #HR, %hpos, H, Hp⟩
+  intro b ii S Rd sn j e R p xs
+  wp_start as ⟨#Hsrc, #HR, %hpos, HS, H, Hp⟩
   iunfold cmux.isBufSrc at Hsrc
   iunfold connReadOk at HR
   iunfold cmux.sniffRd at H
-  icases H with ⟨%B, %Bf, %n, %rd, HB, H1, H2, H3, H4, H5, %h⟩
-  obtain ⟨h0, hk, h⟩ := h
+  icases H with ⟨%d, %B, %Bf, %n, %rd, HB, H1, H2, H3, H4, H5, %h⟩
+  obtain ⟨h0, hk, hend, h⟩ := h
   ihave %hpl := ownSlice_len $$ Hp
   wp_auto
   wp_if_destruct
@@ -70,8 +70,14 @@ theorem cmux.bufferedReader.Read.wp_proof
       have : sint.nat rd + sint.nat k ≤ Bf.length := by omega
       word
     wp_auto
+    have he : e = .live := by
+      rcases Decidable.em (e = .live) with h | h
+      · exact h
+      · have := (hend h).2; omega
+    subst he
     iapply HΦ
-    iexists (Bf.drop (sint.nat rd)).take xs.length
+    unfold connReadPost
+    iexists (Bf.drop (sint.nat rd)).take xs.length, .live
     have hd : xs.drop (Bf.drop (sint.nat rd)).length = xs.drop ((Bf.drop (sint.nat rd)).take xs.length).length := by
       rw [hyl, hdl, hkn]
       rcases Nat.le_total (Bf.length - sint.nat rd) xs.length with h | h
@@ -85,10 +91,10 @@ theorem cmux.bufferedReader.Read.wp_proof
       exact ⟨by word, by omega⟩
     isplitl
     · unfold cmux.sniffRd
-      iexists Bf, Bf, s.len, rd + k
+      iexists d, Bf, Bf, s.len, rd + k
       iframe
       ipureintro
-      refine ⟨by word, hk, ?_⟩
+      refine ⟨by word, hk, fun h => absurd rfl h, ?_⟩
       have hR : Bf.take (sint.nat rd) ++ (Bf.drop (sint.nat rd)).take xs.length = Bf.take (sint.nat (rd + k)) := by
         rw [hrd, List.take_add]
         congr 1
@@ -101,8 +107,11 @@ theorem cmux.bufferedReader.Read.wp_proof
       · left; exact ⟨by word, hn, rfl, rfl⟩
       · right; exact ⟨by word, List.take_of_length_le (by omega)⟩
     · ileft
+      isplit
+      rotate_left
+      · iintro %i %h; cases h
       ipureintro
-      refine ⟨rfl, ?_⟩
+      refine ⟨rfl, ?_, nofun, rfl⟩
       intro hnil
       rw [hnil] at hyl
       simp only [List.length_nil] at hyl
@@ -148,12 +157,39 @@ theorem cmux.bufferedReader.Read.wp_proof
     subst hv
     wp_auto
     wp_bind (App (Val #(methods ii.ty go!"Read" ii.v)) (Val #p))
-    iapply HR $$ %R %p %xs [HB Hp]
-    · iframe HB Hp
+    iapply HR $$ %j %d %R %p %xs [HS HB Hp]
+    · iframe HS HB Hp
       ipureintro; exact hpos
-    iintro !> %k %err ⟨%ys, %hk0, Hp, HB, HE⟩
-    icases HE with (%he | ⟨%hy, #He⟩)
-    · obtain ⟨rfl, hy⟩ := he
+    iintro !> %k %err HQ
+    iunfold connReadPost at HQ
+    icases HQ with ⟨%ys, %d', %hk0, Hp, HB, HE⟩
+    ihave HE : ((⌜err = interface.nil ∧ ys ≠ [] ∧ d ≠ .ended ∧ d' = .live⌝ ∗ (∀ i, ⌜d = .failed i⌝ → S (i + 1))) ∨
+        (⌜ys = []⌝ ∗ (⌜(d = .ended → d' = .ended) ∧ (d ≠ .ended → ∃ i, j ≤ i ∧ d' = .failed i)⌝ ∗ connErrOk err ∨
+          ⌜d' = .ended⌝ ∗ connEOF err)) : IProp GF) $$ [HE]
+    · icases HE with (H | ⟨%hy, #He⟩ | ⟨%hy, #He⟩)
+      · ileft; iexact H
+      · iright
+        isplit
+        · ipureintro; exact hy.1
+        · ileft
+          iframe He
+          ipureintro; exact hy.2
+      · iright
+        isplit
+        · ipureintro; exact hy.1
+        · iright
+          iframe He
+          ipureintro; exact hy.2
+    icases HE with (⟨%he, HSj⟩ | ⟨%hy, #He⟩)
+    · obtain ⟨rfl, hy, hdn, rfl⟩ := he
+      have hen : e ≠ .ended ∧ ∀ i, e = .failed i → d = .failed i := by
+        refine ⟨fun h => ?_, fun i h => ?_⟩
+        · rcases (hend (by rw [h]; nofun)).1 with h' | h'
+          · exact hdn (h'.trans h)
+          · exact hdn h'
+        · rcases (hend (by rw [h]; nofun)).1 with h' | h'
+          · exact h'.trans h
+          · exact absurd h' hdn
       have hyl : 0 < ys.length := List.length_pos_iff.mpr hy
       wp_auto
       have hgt : sint.Z (W64 0) < sint.Z k := by word
@@ -164,18 +200,22 @@ theorem cmux.bufferedReader.Read.wp_proof
       · (try simp only [Bool.false_eq_true, ↓reduceIte])
         (try wp_auto)
         iapply HΦ
-        iexists ys
+        unfold connReadPost
+        iexists ys, .live
         iframe Hp
         isplitr
         · ipureintro; exact hk0
-        isplitl
+        isplitl [HB H1 H2 H3 H4 H5]
         · unfold cmux.sniffRd
-          iexists R ++ ys, Bf', n, rd
+          iexists .live, R ++ ys, Bf', n, rd
           iframe
           ipureintro
-          exact ⟨h0, (fun h => absurd h Bool.false_ne_true), Or.inr ⟨hrn, rfl⟩⟩
+          exact ⟨h0, (fun h => absurd h Bool.false_ne_true), (fun h => absurd rfl h), Or.inr ⟨hrn, rfl⟩⟩
         · ileft
-          ipureintro; exact ⟨rfl, hy⟩
+          isplitr
+          · ipureintro; exact ⟨rfl, hy, hen.1, rfl⟩
+          · iintro %i %h
+            iapply HSj $$ %i %(hen.2 i h)
       · (try simp only [↓reduceIte])
         (try wp_auto)
         obtain rfl := hk' rfl
@@ -191,18 +231,22 @@ theorem cmux.bufferedReader.Read.wp_proof
           ⟨by word, by decide, by word, by word⟩ $$ Hp1 Hp2
         ihave Hp := ownSlice_trivial_slice_2 $$ Hp
         iapply HΦ
-        iexists ys
+        unfold connReadPost
+        iexists ys, .live
         iframe Hp
         isplitr
         · ipureintro; exact hk0
-        isplitl
+        isplitl [HB H1 H2 H3 H4 H5]
         · unfold cmux.sniffRd
-          iexists Bf' ++ ys, Bf' ++ ys, n, rd
+          iexists .live, Bf' ++ ys, Bf' ++ ys, n, rd
           iframe
           ipureintro
-          exact ⟨h0, fun _ => rfl, Or.inr ⟨hrn, rfl⟩⟩
+          exact ⟨h0, fun _ => rfl, (fun h => absurd rfl h), Or.inr ⟨hrn, rfl⟩⟩
         · ileft
-          ipureintro; exact ⟨rfl, hy⟩
+          isplitr
+          · ipureintro; exact ⟨rfl, hy, hen.1, rfl⟩
+          · iintro %i %h
+            iapply HSj $$ %i %(hen.2 i h)
     · subst hy
       wp_auto
       have hgt : ¬ sint.Z (W64 0) < sint.Z k := by
@@ -212,20 +256,51 @@ theorem cmux.bufferedReader.Read.wp_proof
       simp only [hgt, _root_.decide_false, Bool.false_eq_true, ↓reduceIte]
       wp_auto
       iapply HΦ
-      iexists []
-      iframe Hp
-      isplitr
-      · ipureintro; exact hk0
-      isplitl
-      · unfold cmux.sniffRd
-        rw [List.append_nil]
-        iexists R, Bf', n, rd
-        iframe
-        ipureintro
-        exact ⟨h0, hk', Or.inr ⟨hrn, rfl⟩⟩
-      · iright
-        iframe He
-        ipureintro; rfl
+      unfold connReadPost
+      icases He with (⟨%hdd, #He⟩ | ⟨%hd', #He⟩)
+      · -- an error of the source: it failed, or had ended before
+        obtain ⟨e', he1, he2, he3⟩ : ∃ e' : RdSt, (e = .ended → e' = .ended) ∧ (e ≠ .ended → ∃ i, j ≤ i ∧ e' = .failed i) ∧
+            (d' = e' ∨ d' = .ended) := by
+          by_cases hde : d = .ended
+          · by_cases hee : e = .ended
+            · exact ⟨.ended, fun _ => rfl, fun h => absurd hee h, .inl (hdd.1 hde)⟩
+            · exact ⟨.failed j, fun h => absurd h hee, fun _ => ⟨j, Nat.le_refl _, rfl⟩, .inr (hdd.1 hde)⟩
+          · obtain ⟨i, hi, hd'⟩ := hdd.2 hde
+            have hee : e ≠ .ended := by
+              intro h
+              rcases (hend (by rw [h]; nofun)).1 with h' | h'
+              · exact hde (h'.trans h)
+              · exact hde h'
+            exact ⟨d', fun h => absurd h hee, fun _ => ⟨i, hi, hd'⟩, .inl rfl⟩
+        iexists [], e'
+        iframe Hp
+        isplitr
+        · ipureintro; exact hk0
+        isplitl
+        · unfold cmux.sniffRd
+          rw [List.append_nil]
+          iexists d', R, Bf', n, rd
+          iframe
+          ipureintro
+          exact ⟨h0, hk', fun _ => ⟨he3, hrn⟩, Or.inr ⟨hrn, rfl⟩⟩
+        · iright; ileft
+          iframe He
+          ipureintro; exact ⟨rfl, he1, he2⟩
+      · -- the source ended, and nothing is left to replay
+        iexists [], .ended
+        iframe Hp
+        isplitr
+        · ipureintro; exact hk0
+        isplitl
+        · unfold cmux.sniffRd
+          rw [List.append_nil]
+          iexists d', R, Bf', n, rd
+          iframe
+          ipureintro
+          exact ⟨h0, hk', fun _ => ⟨.inl hd', hrn⟩, Or.inr ⟨hrn, rfl⟩⟩
+        · iright; iright
+          iframe He
+          ipureintro; exact ⟨rfl, rfl⟩
 
 end proof
 

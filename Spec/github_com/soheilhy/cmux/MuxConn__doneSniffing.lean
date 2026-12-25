@@ -23,10 +23,10 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.MuxConn.doneSniffing.spec : Prop :=
-  ∀ (mc : Loc) (Rd : List w8 → IProp GF),
+  ∀ (mc : Loc) (Rd : RdSt → List w8 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ cmux.sniffReady (mc.[cmux.MuxConn, go!"buf"]) Rd }}
     (App (Val (mc @!! go.GoType.PointerType cmux.MuxConn.ty @!! go!"doneSniffing")) (Val #()))
-  {{ RET #(); cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd false [] }}
+  {{ RET #(); cmux.sniffRd (mc.[cmux.MuxConn, go!"buf"]) Rd false .live [] }}
 
 end spec
 

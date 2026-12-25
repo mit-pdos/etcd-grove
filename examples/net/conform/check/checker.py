@@ -93,7 +93,7 @@ def show_conn_state(st, W):
         return f"{name} {stat} {ln} unread {_show(Z.seg_bytes(Z.seg_take(segs, 16), W), 16)}" + \
             ("" if a is None else f" (a={a})")
     def e(x, name):
-        return f"{name} closed={x.closed} rdl={x.rdl} wdl={x.wdl}"
+        return f"{name} closed={x.closed} rdl={x.rdl} wdl={x.wdl} expired={x.exp}"
     parts = [e(st[0], "dialer end"), e(st[1], "acceptor end"), d(st[2], "up (dialer->acceptor)"),
              d(st[3], "down (acceptor->dialer)")]
     if st[4]:

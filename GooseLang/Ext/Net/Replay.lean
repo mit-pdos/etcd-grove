@@ -303,7 +303,8 @@ def closeWriteAfter (st : NetEnd) (d : NetDir) (res : Option NetErr) : NetDir :=
 def deadlineAfter (st : NetEnd) (kind : w64) (set : Bool) : NetEnd :=
   if st.closed then st
   else { st with rdl := if kind = W64 2 then st.rdl else set,
-                 wdl := if kind = W64 1 then st.wdl else set }
+                 wdl := if kind = W64 1 then st.wdl else set,
+                 rseq := if kind = W64 2 then st.rseq else st.rseq + 1 }
 
 /-- A result code a witness step may have (`errCode`'s: 0 to 3). -/
 def okCode (c : Nat) : Bool := decide (c ≤ 3)
@@ -391,7 +392,11 @@ def step (w : World) (node : String) : WOp → Except String World
           let d := cn.out (!side)
           let r := readResOf code bs
           let d' := readAfter st d (bv n).toNat r keep
-          if readOutcomeB st d (bv n).toNat r d' then .ok (w.setConn conn (cn.setOut (!side) d'))
+          if readOutcomeB st d (bv n).toNat r d' then
+            if expiredOkB st (cn.exp side) (bv n).toNat r then
+              .ok (w.setConn conn ((cn.setOut (!side) d').setExp side
+                (cn.exp side || decide (r = .err .timeout))))
+            else .error s!"Read: not timeout, though the read deadline has expired (D27; code {code})"
           else .error s!"Read: not ReadOutcome (code {code}, {bs.length} bytes, cut {keep})"
         else .error s!"Read: code {code}"
   | .write conn side endv data k code first =>
@@ -431,7 +436,8 @@ def step (w : World) (node : String) : WOp → Except String World
       let set := !timeIsZero (bv wall) (bv ext)
       let st' := deadlineAfter st (bv kind) set
       if okCode code ∧ deadlineOutcomeB st (bv kind) set (errOf code) st' then
-        .ok (w.setConn conn (cn.setEnd side st'))
+        .ok (w.setConn conn ((cn.setEnd side st').setExp side
+          (if errOf code = none ∧ bv kind ≠ W64 2 then false else cn.exp side)))
       else .error s!"SetDeadline: not DeadlineOutcome (code {code})"
 
 /-- A witness step: its index, time, node and operation, and what the call checks read (the
@@ -640,9 +646,12 @@ theorem step_sound {w w' : World} {node : String} {op : WOp} (h : step w node op
     split at h
     case isFalse => cases h
     rename_i hcode ho
+    split at h
+    case isFalse => cases h
+    rename_i hx
     cases h
     refine mstep_same hL (Or.inl ⟨bv endv, bv n, conn, side, rfl, hE, ⟨cn, _, _,
-      lookup_conns hcn, readOutcomeB_iff.mp ho, ?_, World.global_setConn _ _ _⟩, rfl⟩)
+      lookup_conns hcn, readOutcomeB_iff.mp ho, expiredOkB_iff.mp hx, ?_, World.global_setConn _ _ _⟩, rfl⟩)
     simp only [hexBytes_of hbs]
   | write conn side endv data k code first =>
     simp only [step] at h
