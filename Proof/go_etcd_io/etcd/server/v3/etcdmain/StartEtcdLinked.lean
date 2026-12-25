@@ -1,5 +1,13 @@
 /-
-**`startEtcd` and `startEtcdOrProxyV2` linked** (p2-su-start, 2026-12-25; Lean-first, no Rocq counterpart). The hypotheses left:
+**`startEtcd` and `startEtcdOrProxyV2` linked** (p2-su-start, 2026-12-25; Lean-first, no Rocq counterpart).
+
+**WARNING: with today's trusted model of `FDLimit`, `embed.StartEtcd.wp_linked` says nothing.** Its hypothesis `wp_FDLimit`
+(`runtime.FDLimit.lawBound`: a returned limit is below `2 ^ 31`) is false: `FDLimit.impl` (`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`) may return
+any 64-bit number with a nil error. So the hypothesis cannot be proved, and nobody can use the theorem, until the model is bounded (Linux bounds the real
+limit: `notes/real-startup-plan.md`, "StartEtcd's open laws"). An axiom that states the bound beside the present model would be inconsistent. The same
+holds of `embed.configureClientListeners.wp_linked`, and of every theorem built on either.
+
+The hypotheses left:
 
 * pieces of `embed.StartEtcd` not proved: `configurePeerListeners.law` (P3), `Etcd.Close.lawEarly` (P5),
   `Etcd.servePeers.law` (P8), `Etcd.serveClients.law` (P9 to P11);
@@ -73,7 +81,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 
-/-- **`configureClientListeners`**, over the two laws that no proof gives. -/
+/-- **`configureClientListeners`**, over the two laws that no proof gives. **Vacuous today**: `wp_FDLimit` is false of the trusted model of `FDLimit`
+(see the file header). -/
 theorem embed.configureClientListeners.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_SelfCert : embed.Config.ClientSelfCert.law (GF := GF) (hG := hG))
@@ -102,7 +111,8 @@ theorem embed.print.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.se
     flags.zap.wp_String zap.Strings.wp_proof zap.Bool.wp_proof zap.Int'.wp_proof zap.Int64.wp_proof zap.Uint.wp_proof zap.Uint32.wp_proof
     zap.Uint64.wp_proof zap.Duration.wp_proof (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write)
 
-/-- **`embed.StartEtcd`** (see the file header): its client URL is at the address `la`, whose connections have the protocols `P` and `Q`. -/
+/-- **`embed.StartEtcd`** (see the file header). **Vacuous today: the hypothesis `wp_FDLimit` is false of the trusted model of `FDLimit`**, whose limit
+is any 64-bit number; the theorem says nothing until that model is bounded below `2 ^ 31`. Its client URL is at the address `la`, whose connections have the protocols `P` and `Q`. -/
 theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (Ap : List _root_.Perennial.net.url.URL → IProp GF) (la : GoString) (P Q : GoString → Proto GF)

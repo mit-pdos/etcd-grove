@@ -85,8 +85,12 @@ case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
 - **Also** (2026-12-24, p2-su-gate): `Sprintf("feature gates: %v", f.enabled)`, the last log of featuregate's `SetFromMap`
   (`pkg/featuregate/feature_gate.go:246`). `f.enabled` is an `atomic.Value`, a struct holding the map: `printValue` is stuck one step earlier,
   at `reflect.Value.Field` (its model is `Stuck()` for a field in range, `goose/model/overlay/reflect/format_struct.go`), then at `fmtsort.Sort`.
-  No axiom: `SetFromMap.wp_proof` takes the call as a law (`featuregate.sprintfEnabled.law`), and is not linked. A change of etcd's log line to
-  `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
+  No axiom: `SetFromMap.wp_proof` takes the call as a law (`featuregate.sprintfEnabled.law`), a hypothesis of
+  `etcdmain.startEtcdOrProxyV2.wp_linked`. A change of etcd's log line to `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
+  The printer tries no method of the argument first (`atomic.Value` has no `Error`, `String` or `Format` in its value method set), so nothing
+  short of the struct case is reached. Two general models are missing: (1) `reflect.Value.Field`, which needs in `reflectcore` a field's type,
+  offset and whether it is exported or embedded (the read-only flag); (2) `internal/fmtsort.Sort` on a map: its length and its iteration in some
+  order. The call cannot be left out by the choice of arguments: the deployment's command line always sets `--feature-gates` (`mainArgs`).
 - **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
 - **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
   without a spec.

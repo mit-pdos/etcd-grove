@@ -1,6 +1,6 @@
 /-
 **The one call `SetFromMap`'s proof does not have a spec for** (p2-su-gate, 2026-12-24), stated as a law, not
-proved and not assumed by anything linked: `fmt.Sprintf("feature gates: %v", f.enabled)`
+proved, a hypothesis of `etcdmain`'s linked results: `fmt.Sprintf("feature gates: %v", f.enabled)`
 (`pkg/featuregate/feature_gate.go:246`). `f.enabled` is an `atomic.Value` passed by value, a struct whose field holds
 the map of the features set. Go prints it by reflection (`printValue`: the struct's field, the interface, the map
 with its keys sorted), calls no method (the field is unexported) and only reads the map, which nothing writes.
