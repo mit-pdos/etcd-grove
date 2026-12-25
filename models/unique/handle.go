@@ -20,6 +20,7 @@
 //   - whose strings are not made by unsafe from memory that changes: Go's handle keeps the value.
 //
 // net/netip's addrDetail{isV6 bool; zoneV6 string}, the only type a verified program makes a handle of, is such a type.
+// A second type needs a new review of this model.
 package unique
 
 import "sync"
