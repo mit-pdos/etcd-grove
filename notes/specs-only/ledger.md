@@ -67921,6 +67921,15 @@ The two production deployment statements are unchanged.
 - **Other branches**: `p2-su-serve-fix/2026-12-24` (frozen) still has the old text. The two must agree when it lands: this one is meant to win.
 - **Decision**: made, approved by the coordinator; the two specs had no user outside cmux.
 
+### 2026-12-25: `etcdmain.memberStart.law` gets ten later credits
+
+- **Spec**: `etcdmain.memberStart.law` (`etcdmain/StartEtcdDefs.lean`), a hypothesis of `etcdmain.startEtcd.spec`.
+- **Defect**: the member's ghost boot spends ten later credits (`Robust.memberGenL_boot`), and they were a row of `Robust.memberFm` that nothing in etcd's main could give:
+  the deployment's program collects them from the steps of its own literal.
+- **Change**: `£ 10` in the law's premise, so the law is a weaker hypothesis, and the row is gone from `Robust.memberFm`. `startEtcd.wp_proof` gives them: its own first steps,
+  before it calls `embed.StartEtcd`, are at least ten (`wp_auto_lc 10`). No other spec carries them.
+- **Decision**: made; the law's one proof (`MemberDiskI.memberStart_of_lawE`) and its users still prove.
+
 ### 2026-12-25: `NewConfig`'s feature gate is not nil
 
 - **Spec**: `etcdmain.newConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean`), and `etcdmain.gateLaw` (`StartState.lean`), its form in `ownStart`.

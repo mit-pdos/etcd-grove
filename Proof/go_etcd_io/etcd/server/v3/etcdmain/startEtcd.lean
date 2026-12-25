@@ -45,7 +45,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     etcdmain.startEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W := by
   intro _ Fm s d ws R qc D hm hmem g σ0 ec r c
   obtain ⟨I, hI⟩ : ∃ I : Config → IProp GF, I = fun c => iprop(etcdmain.ownStart s ws R qc D g σ0 ec r c ∗
-    Ap (etcdmain.startURLs s).listenPeer ∗ Ac (netutil.peerURLOf s.vals.listenClient) ∗ Fm) := ⟨_, rfl⟩
+    Ap (etcdmain.startURLs s).listenPeer ∗ Ac (netutil.peerURLOf s.vals.listenClient) ∗ £ 10 ∗ Fm) := ⟨_, rfl⟩
   -- the second `Validate`
   have hvalid : ∀ c : Config,
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ I c }}
@@ -53,7 +53,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
       {{ (c' : Config), RET #GoInterface.nil; I c' }} := by
     subst hI
     intro c1
-    iintro %Φ ⟨#Hpkg, Hs, Hap, Hac, HFm⟩ HΦ
+    iintro %Φ ⟨#Hpkg, Hs, Hap, Hac, Hcrd, HFm⟩ HΦ
     iapply wp_Validate s ws R qc D g σ0 ec r c1 $$ [Hs]
     · iframe Hs
       ihave #He := _root_.Perennial.go_etcd_io.etcd.server.v3.embed.embedInit_of_isPkgInit $$ Hpkg
@@ -72,7 +72,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     subst hI
     intro c1
     unfold etcdmain.ownStart etcdmain.ownParsed embed.ownDiscovery flags.ownKeys
-    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hraft, Hdir, Hown⟩, Hap, Hac, HFm⟩
+    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hraft, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
     obtain ⟨hso, r0, hs, hkr⟩ := Hok
     icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Haq, Had, Hep, Hcs, -, -, -, ⟨%M1, Hcors, %hM1⟩, ⟨%M2, Hhosts, %hM2⟩⟩
     have hs1 := keys_one hM1
@@ -118,8 +118,8 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     iunfold etcdmain.gateLaw at HgateLaw1
     icases HgateLaw1 with ⟨-, #HgateLaw1⟩
     icases HgateLaw1 $$ %serverGateKnown %s.gates %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate' with ⟨#Hfg, -⟩
-    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hraft Hdir Hown HFm] with Hask
-    · iframe Hraft Hdir Hown HFm; iframe #
+    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hraft Hdir Hown Hcrd HFm] with Hask
+    · iframe Hraft Hdir Hown Hcrd HFm; iframe #
       rw [hok.gate]; iexact Hfg
     imodintro
     iframe Hec
@@ -134,8 +134,19 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → 
     ipureintro; exact Hcfg
   subst hI
   wp_start as ⟨Hs, #Hpkg, #Hos, Hap, Hac, HFm⟩
-  wp_auto
-  wp_apply wp_StartEtcd ec c _ _ _ hvalid hready $$ [Hs Hap Hac HFm] as %e %err %c' ⟨Hec, ⟨%Hc, #Hrefs, #Hlg⟩, Hres⟩
+  -- ten of the steps before the call give a later credit each, for the member's boot (`memberStart.law`)
+  wp_auto_lc 10
+  ihave Hlc : £ 10 $$ [Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6 Hlc7 Hlc8 Hlc9 Hlc10]
+  · iapply (lc_split (n := 9) (m := 1)).2; iframe Hlc10
+    iapply (lc_split (n := 8) (m := 1)).2; iframe Hlc9
+    iapply (lc_split (n := 7) (m := 1)).2; iframe Hlc8
+    iapply (lc_split (n := 6) (m := 1)).2; iframe Hlc7
+    iapply (lc_split (n := 5) (m := 1)).2; iframe Hlc6
+    iapply (lc_split (n := 4) (m := 1)).2; iframe Hlc5
+    iapply (lc_split (n := 3) (m := 1)).2; iframe Hlc4
+    iapply (lc_split (n := 2) (m := 1)).2; iframe Hlc3
+    iapply (lc_split (n := 1) (m := 1)).2; iframe
+  wp_apply wp_StartEtcd ec c _ _ _ hvalid hready $$ [Hs Hap Hac Hlc HFm] as %e %err %c' ⟨Hec, ⟨%Hc, #Hrefs, #Hlg⟩, Hres⟩
   · iframe
   try wp_auto
   icases Hres with (⟨%hn, ⟨%srv, Hst, HW⟩⟩ | ⟨%hn, Her⟩)

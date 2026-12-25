@@ -133,9 +133,6 @@ theorem clusterEntries_at (ps : List server.Peer) (hnd : (ps.map (·.Name')).Nod
       simp only [hne, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact ih hnd.2 hq
 
-variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-
 /-- No end of `Validate`'s default cluster text is an address of the net extension. -/
 theorem defaultCluster_noAddr : ∀ n < 30, Net.addrOk ((go!"default=http://localhost:2380" : GoString).drop n) = false := by
   decide +kernel
@@ -174,6 +171,9 @@ theorem clusterText_ne_default (ps : List server.Peer) (hpa : ∀ p ∈ ps, Net.
   have h1 := defaultCluster_noAddr _ hl
   rw [← ha, List.drop_left, hpa p (List.mem_append_right _ (List.mem_singleton.2 rfl))] at h1
   cases h1
+
+variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 /-- **The map `PeerURLsMapAndToken` makes of the flag is the member's initial cluster** (`server.srvCfgCluster`). -/
 theorem srvCfgCluster_of_initial (cv : server.Config) (ps : List server.Peer) (im : Bool) (cluster : Loc) (token : GoString)
@@ -260,8 +260,8 @@ def memberFm {I : MemberDiskI etcdDistGF} {C : MemberCl} {Q : Fs.OsState → Fs.
     http.noProxyEnv (hG := hG) ∗
     -- the member's disk, the data directory lent
     Fs.osSharedInv R ∗ memberLentRun l L qc D γb γm ds ∗
-    -- later credits for the boot, the thread's token, and the right to revoke leases
-    £ 10 ∗ threadTok ∗
+    -- the thread's token, and the right to revoke leases
+    threadTok ∗
     (if lm = .revocable then spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) else iprop(True)))
 
 /-- **The built server** (`embed.StartEtcd`'s `G`): the interface's built row, at some logger, with what `Start` takes of the start. -/
@@ -285,7 +285,7 @@ def memberStartedRow (c : ClusterNames) (d : Deployment) (i : Nat) (lm : lease.M
     ∃ τ : SrvTr etcdDistGF, srvNetMember (memberNet c.net (dirD d) c.γ c.γk) srv (memberIdD d i) τ ∗
       srvServeSlots (memberNet c.net (dirD d) c.γ c.γk) τ)
 
-/-- **`etcdmain.memberStart.law` for a deployment's member** (see the file header), at the command line `mainArgs cv ps` of its configuration `cv`,
+/-- **`etcdmain.memberStart.law` for a deployment's member** (see the file header), at the command line `mainArgs` of its configuration `cv`, whatever its metrics address (`hh`),
 over the laws (2) and (4) of its disk. -/
 theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (lm : lease.Mode) (au : Bool) (Addr : IProp etcdDistGF) [Persistent Addr] (withRaft : Bool) (L : GooseLocalGS etcdDistGF)
@@ -295,7 +295,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     (hNS : ∀ ds, MemberDiskI.newServer.lawE I c d boot i lm au Addr withRaft L Er ds)
     (Hd : d.WellFormed) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
-    (cv : server.Config) (m : Member) (hm : d.members[i]? = some m) (hcv : cv = configOf d m cv.Cluster')
+    (cv : server.Config) (m : Member) (hm : d.members[i]? = some m) (hcv : cv = configOf d m cv.Cluster') (hh : GoString)
     (r00 : embed.CfgRefs) (lvl : GoString) (pk : etcdmain.StartPick) (hes : pk.es = clusterEntries (d.members.map peerOf))
     (hret : pk.ret = cv.Retention')
     (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (γb γm : GName) (ds : MemberDur) (high : List EntryModel) :
@@ -303,7 +303,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     EtcdVerifyOff (GF := etcdDistGF) →
     etcdmain.memberStart.law (GF := etcdDistGF) (hG := hG) (memberFm l c d boot i lm au Addr L cv R qc D γb γm ds high)
-      (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs cv (d.members.map peerOf))) pk R qc D Er
+      (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs { cv with Health' := hh } (d.members.map peerOf))) pk R qc D Er
       (memberBuiltRow I c d i lm au withRaft L γm ds high) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -316,7 +316,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
   rw [← hps] at hcl hs he hes ⊢
   -- the configuration `startEtcd` gets is `embedCfg`
   have hkr0 : etcdmain.keepsRefs r00 r := by
-    have h0 := parsedCfg_mainArgs cv ps r00 lvl { r with
+    have h0 := parsedCfg_mainArgs { cv with Health' := hh } ps r00 lvl { r with
       flagsSet := r00.flagsSet, loggerMu := r00.loggerMu, secure := r00.secure, auth := r00.auth, gate := r00.gate } ⟨rfl, rfl, rfl, rfl, rfl⟩
     have g1 := (congrArg (·.FlagsExplicitlySet') h0).symm.trans hs.gate.2.1
     have g2 := (congrArg (·.loggerMu') h0).symm.trans hs.gate.2.2
@@ -327,7 +327,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
       have h := ((interface_mkOk_inj _ _ _ _).1 (show fgOf r00.gate = fgOf r0.gate from g5)).2
       exact go.intoVal_inj h
     exact ⟨hkr.1.trans g1.symm, hkr.2.1.trans g2.symm, hkr.2.2.1.trans g3.symm, hkr.2.2.2.1.trans g4.symm, hkr.2.2.2.2.trans g5'.symm⟩
-  have hsame := mainArgs_startCfg cv ps r00 lvl r hkr0 hcl e he
+  have hsame : embed.sameButLogging (embedCfg cv ps r) e := mainArgs_startCfg { cv with Health' := hh } ps r00 lvl r hkr0 hcl e he
   obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ : e.Dir' = go!"/tmp/etcd-grove-data/" ++ cv.Name' ++ go!".etcd" ∧
       e.WalDir' = go!"/tmp/etcd-grove-wal/" ++ cv.Name' ++ go!".etcd/wal" ∧ e.InitialClusterToken' = cv.Token' ∧
       e.AdvertisePeerUrls' = r.advertisePeer ∧ e.AdvertiseClientUrls' = r.advertiseClient ∧
@@ -347,7 +347,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     unfold server.memberWalDir
     rw [show go!".etcd/wal" = go!".etcd" ++ go!"/wal" from by decide]
     simp only [List.append_assoc]
-  obtain ⟨hvals, -, hgates⟩ := applyArgs_mainArgs cv ps r00 lvl
+  obtain ⟨hvals, -, hgates⟩ := applyArgs_mainArgs { cv with Health' := hh } ps r00 lvl
   have hcor : 0 ≤ sint.Z cv.CorruptCheckTime' := by rw [hcv]; exact Hd.checkPeriods.1
   have hnd : (ps.map (·.Name')).Nodup := by
     rw [hps, List.map_map]; exact Hd.members.2.1
@@ -356,15 +356,15 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
     intro p hp
     obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hp
     exact addrOk_plainPeerURL (Hd.peerAddrs.2 x hx).1
-  iintro ⟨#Hlg, #Hrefs, #Hfg, #Hgate, #Hlaw, -, HD, Hown, HFm⟩
+  iintro ⟨#Hlg, #Hrefs, #Hfg, #Hgate, #Hlaw, -, HD, Hown, Hlc, HFm⟩
   imod (startOver_intro ⊤ g σ0) $$ Hown with #Hover
   iunfold memberFm at HFm
-  icases HFm with ⟨#Hpk, #Hcfg, #Hdf, #Hcf, #Hhigh, #Hcap, #Hpx, #Hsi, Hrun, Hlc, Htok, Hsp⟩
+  icases HFm with ⟨#Hpk, #Hcfg, #Hdf, #Hcf, #Hhigh, #Hcap, #Hpx, #Hsi, Hrun, Htok, Hsp⟩
   rw [hdir]
   -- the feature gate's answers
   iunfold etcdmain.gateLaw at Hlaw
   icases Hlaw with ⟨%hgn, #Hlaw⟩
-  rw [hgates]
+  rw [hgates, show argGates { cv with Health' := hh } = argGates cv from rfl]
   icases Hlaw $$ %serverGateKnown %_ %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate with ⟨#Hfg', #Hfeat⟩
   ihave #Hchk := Hfeat $$ %(go!"CompactHashCheck") %(by simp (config := { decide := true }))
   ihave #Hlchk := Hfeat $$ %(go!"LeaseCheckpoint") %(by simp (config := { decide := true }) [serverFeatureSpecs, featuregate.defaultKnown, GMap.lookup_insert_eq_iff, GMap.lookup_union])
@@ -379,9 +379,9 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
   rw [e4, e5, e6]
   ihave %hep := ownSlice_len _ _ _ $$ Hep
   have hep0 : r.endpoints.len = W64 0 := by have := hep.1; simp only [List.length_nil] at this; word
-  rw [show (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs cv ps))).advertisePeer = [httpURL cv.Peer'] from by
+  rw [show (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs { cv with Health' := hh } ps))).advertisePeer = [httpURL cv.Peer'] from by
       unfold etcdmain.startURLs; rw [hvals]; exact urlsSt_http _,
-    show (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs cv ps))).advertiseClient = [httpURL cv.Client'] from by
+    show (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs { cv with Health' := hh } ps))).advertiseClient = [httpURL cv.Client'] from by
       unfold etcdmain.startURLs; rw [hvals]; exact urlsSt_http _]
   imodintro
   iunfold embed.serverAsk
@@ -396,7 +396,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
       server.newServerAt Er
         (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ e.logger' (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl)
         (fun _ => True) cv e.logger' ps (serveMemberAt c au withRaft) im rb ⊢
-      embed.serverOk (etcdmain.startIn (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs cv ps)) r.gate pk) e Er
+      embed.serverOk (etcdmain.startIn (etcdmain.applyArgs (etcdmain.mainSt0 r00 lvl) (mainArgs { cv with Health' := hh } ps)) r.gate pk) e Er
         (memberBuiltRow I c d i lm au withRaft L γm ds high) rb im := by
     intro im rb
     iintro ⟨⟨⟨#Hhigh, #Hcap⟩, #Hpu, #Hcu, #Hfg, #Hchk, #Hlchk⟩, H⟩

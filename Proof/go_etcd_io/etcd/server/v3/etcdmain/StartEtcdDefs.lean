@@ -184,13 +184,13 @@ abbrev osutil.RegisterInterruptHandler.law : Prop :=
 
 /-- **The member's storage gives `embed.StartEtcd` its two contracts**, from its data directory, the package state and what the deployment has (`Fm`):
 for the deployment's member, `newServer.lawE` (`examples/etcd/dist/crash/robust/EmbedStartServerLaw.lean`), `Fm` with the way back from the data
-directory to the member's crash invariant. -/
+directory to the member's crash invariant. The ten later credits are from `startEtcd`'s first steps; the member's boot spends them. -/
 abbrev etcdmain.memberStart.law (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdmain.StartPick) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
     (Er : GoInterface → IProp GF) (G : Loc → IProp GF) : Prop :=
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r0 : embed.CfgRefs) (ws : List GoString) (r : embed.ParsedRefs) (c : Config),
     etcdmain.stateOk r0 s ws → etcdmain.keepsRefs r0 r → etcdmain.startCfg s r c →
     zapLoggerOk c.logger' ∗ embed.isCfgRefs c (etcdmain.startURLs s) ∗ isFeatureGate c.ServerFeatureGate' ∗
-      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ Fm ⊢
+      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
       |={⊤}=> embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
 
 end laws
