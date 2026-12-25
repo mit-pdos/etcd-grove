@@ -6416,3 +6416,10 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** The spec `Spec/io/MultiWriter.lean` is a hypothesis of `embed.Config.SetupGlobalLoggers.wp_linked` and `etcdmain.startEtcdOrProxyV2.wp_linked`.
 - **Proposed change.** Add `"MultiWriter"` to that list, with the spec; nothing trusted. Tried on a copy of the pinned Perennial: goose translates the body, and the spec
   was proved over it with no axiom of either repository.
+
+## `log.New(io.Discard, ...)` is not known to discard (2026-12-25, real start-up)
+
+- **Where.** etcd's `embed.serveCtx.serve` gives its HTTP server `log.New(io.Discard, "etcdhttp", 0)` as `ErrorLog`. `httpSrvCfgOk` (branch `p2-su-serve-fix`), what the
+  axiom of `(*http.Server).Serve` asks of the configuration, wants that logger's `isDiscard` to be true. `log.ownLogger`, the post of `log.New.spec`, only says that
+  `isDiscard` holds some boolean.
+- **Proposed change.** `ownLogger` takes the boolean, and `Logger.SetOutput` and `New` give `out = io.Discard` for it. Nothing trusted: both bodies are translated.

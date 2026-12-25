@@ -56,3 +56,6 @@ embed_Etcd__startHandler: embed_Etcd__errHandler =_root_.Perennial.sync.WaitGrou
 embed_serveCtx__startHandler: =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
 # (p2-su-start, 2026-12-24) `StartEtcd`'s question whether the member is initialized
 embed_isMemberInitialized: embed_Config__GetLogger
+# (real start-up P11, 2026-12-25) the constructors of the client port's HTTP server
+embed_serveCtx__createMux: =http.NewServeMux_ok =http.Handle_ok
+embed_createAccessController: zap_NewNop

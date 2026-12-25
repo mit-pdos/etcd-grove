@@ -536,6 +536,11 @@ def v3rpc.maintSReg (p : Loc) : GoString × GoFunc × GoInterface :=
 /-- A full name of grpc's health service (`grpc.health.v1.Health`). -/
 def v3rpc.healthName (n : GoString) : Prop := go!"/grpc.health.v1.Health/" <+: n
 
+/-- **The services `v3rpc.Server` registers**, in the order it does. -/
+def v3rpc.serverSvcs : List GoString :=
+  [go!"etcdserverpb.KV", go!"etcdserverpb.Watch", go!"etcdserverpb.Lease", go!"etcdserverpb.Cluster",
+   go!"etcdserverpb.Auth", go!"grpc.health.v1.Health", go!"etcdserverpb.Maintenance"]
+
 /-- **`v3rpc.Server`'s registrations, exactly**: its unary registrations `regs` are the KV, Lease,
 Cluster and Auth services' methods, the health service's `hrs`, then the Maintenance service's,
 and its stream registrations `sregs` the KV, Watch and Lease services' streams, the health

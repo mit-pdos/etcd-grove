@@ -486,3 +486,24 @@ cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is 
 
 Not joined yet: the crash adequacy theorem. It takes a program that starts at `serverProg` and a state `Robust.memberPcViewAt`, which holds
 `memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change, and for `etcdmain`'s initializer.
+
+## What `serveCtx.serve` builds before it serves (2026-12-25, P9 to P11)
+
+Proved and linked (`v3client/Link.lean`, `embed/Link.lean`): `v3client.New` with all it calls, `RegisterElectionServer`, `RegisterLockServer`,
+`serveCtx.createMux` and `createAccessController`. `NewElectionServer` and `NewLockServer` take any client, so they apply to `New`'s.
+
+**The in-process client is described weakly.** `v3client.inProcClient` says what each API object is and what it is built over: the adapter, the server. It does not say what
+a call through it does, so it is not `lockClientOk`, which the lock and election handlers need. That is enough as long as no program of the deployment calls these services.
+
+**grpc's service table needs nothing for the lock and election services.** `grpcServes` asks for a handler's specification only at the names the table has. The deployment's
+table `etcdSvcW` has none of their seven methods, so the right to serve what `v3rpc.Server` registered gives the right to serve all
+(`grpcServes_lockElection`, `dist/LockElectionServices.lean`; in general `grpcServes_append`). `Cluster`, health and, with auth off, `Auth` are already registered with no
+entry. No program of the deployment can call a method that has no entry; the theorem says nothing of a client outside the deployment. The table's own entries are unchanged.
+
+**Missing for the HTTP server:**
+
+- `configureHTTPServer` and `&http.Server{...}`: `http.Server` is an opaque type here, because `Code/net/http.toml` does not import `log` (its field `ErrorLog`).
+  Branch `p2-su-serve-fix` has the line, not approved.
+- `httpSrvCfgOk` asks that the error log discards. Perennial's `log.New.spec` does not say so of `log.New(io.Discard, ...)`: its post hides `isDiscard`.
+
+`serve` has to give `createMux` an empty map of user handlers (`cfg.UserHandlers` empty, no profiler, no debug log level), no gateway, and a handler that is not a nil `HandlerFunc`.

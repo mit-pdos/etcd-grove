@@ -82,7 +82,7 @@ theorem Serve.wp_proofAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid,
       %lcid, %lmid, %R,
       Hextra, Hgsn, %HregsAll, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
-      Hbemu2, Hgo2, #Hics⟩
+      Hbemu2, Hgo2, #Hics, -⟩
   · dsimp only
     iframe; iframe #
     ipureintro; simp [Hwpi]

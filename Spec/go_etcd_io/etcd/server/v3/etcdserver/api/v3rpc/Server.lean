@@ -51,7 +51,9 @@ service values above and the `*ClusterServer` `pc` and the `*authMaintenanceServ
 health service's, nothing else; given the service values' method sets (`ServerMethodSets`, Go's
 type checker's facts). The server's resources come back (J8a-3: the progress interval read-only,
 `NewWatchServer` no longer writes it). (2026-11-24) The unary chain is etcd's by identity
-(`etcdUnaryIcs`: the three constructors' closures). -/
+(`etcdUnaryIcs`: the three constructors' closures). (2026-12-25, real start-up P10) The services
+registered so far are the seven named (`serverSvcs`): `embed.serve` registers two more on the result, which grpc
+allows only under new names. -/
 abbrev v3rpc.Server.specCore
     (pre : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (post : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF → IProp GF) : Prop :=
@@ -88,7 +90,7 @@ abbrev v3rpc.Server.specCore
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
       srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      v3rpc.etcdUnaryIcs s [il, im, iu]) }}
+      v3rpc.etcdUnaryIcs s [il, im, iu] ∗ ⌜svcs = v3rpc.serverSvcs⌝) }}
 
 /-- The usual server contract. -/
 abbrev v3rpc.Server.spec : Prop :=
