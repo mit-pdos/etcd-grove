@@ -1,7 +1,9 @@
 /-
-`(*rwTimeoutListener).Accept` (`timeout_listener.go`): a connection of the wrapped listener, with the same contract (a
-`timeoutConn`, whose `Write` sets a deadline first), or an error. With no read timeout only: with one, the connection's `Read` does not meet
-the contract (`timeoutConn__Read.lean`).
+`(*rwTimeoutListener).Accept` (`timeout_listener.go`): a connection of the wrapped listener, wrapped in a `*timeoutConn`, with the
+same contract; or an error.
+
+**Not proved**: with a read timeout it needs `(*timeoutConn).Read` to meet the contract, which waits for a repair
+(`timeoutConn__Read.lean`).
 -/
 module
 
@@ -24,7 +26,7 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev transport.rwTimeoutListener.Accept.spec : Prop :=
-  ∀ (ln : Loc) (ii : GoInterfaceOk) (A : IProp GF) (la : GoString) (P Q : GoString → Proto GF) (wt rt : w64), sint.Z rt ≤ 0 →
+  ∀ (ln : Loc) (ii : GoInterfaceOk) (A : IProp GF) (la : GoString) (P Q : GoString → Proto GF) (wt rt : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ 
       ln.[transport.rwTimeoutListener, go!"Listener"] ↦□ GoInterface.ok ii ∗
       ln.[transport.rwTimeoutListener, go!"writeTimeout"] ↦□ wt ∗ ln.[transport.rwTimeoutListener, go!"readTimeout"] ↦□ rt ∗

@@ -26,8 +26,12 @@ variable [π : NetProtoGS]
 theorem transport.timeoutConn.Write.wp_proof
     (hNow : time.Now.specLoc (GF := GF) (hG := hG)) :
     transport.timeoutConn.Write.spec (GF := GF) (hG := hG) := by
-  intro cii wt rt cn Q W p dq xs
-  wp_start as ⟨#HR, #HD, HS, Hp, #HQ⟩
+  intro γ c cii wt rt cn P Q D S Rd W p dq xs
+  wp_start as ⟨#Hc, HS, Hp, #HQ⟩
+  iunfold transport.isTimeoutConn at Hc
+  icases Hc with ⟨#HConn, #Hwt, -, #Hm, -⟩
+  iunfold connMethodsOk at Hm
+  icases Hm with ⟨-, -, -, #HR, -, -, -, #HD, -⟩
   iunfold connWriteOk at HR
   iunfold deadlineMethodOk at HD
   wp_auto

@@ -14,7 +14,6 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions__IsT
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions__IsTimeout
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions__applyOpts
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewKeepAliveListener
-public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewListenerWithOpts
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo__Empty
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.WithSkipTLSInfoCheck
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.WithSocketOpts
@@ -30,12 +29,12 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.limitListener__acqui
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.limitListener__release
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.newKeepAliveListener
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.newListenOpts
-public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.newListener
-public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutListener__Accept
-public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn__Read
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn__SetDeadline
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn__SetReadDeadline
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.timeoutConn__Write
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.wrapTLS
 public import Net.Proof.net.Listen
+public import Net.Proof.net.ListenConfig__Listen
 public import Net.Proof.net.TCPConn__SetKeepAlive
 public import Net.Proof.net.TCPConn__SetKeepAlivePeriod
 public import Perennial.Proof.time.Link
@@ -101,26 +100,6 @@ theorem wp_NewKeepAliveListener :
     EtcdGrove.transport.NewKeepAliveListener.spec (GF := GF) (hG := hG) :=
   EtcdGrove.transport.NewKeepAliveListener.wp_proof keepaliveListener.wp_Accept
 
-theorem wp_newListenOpts :
-    EtcdGrove.transport.newListenOpts.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.newListenOpts.wp_proof ListenerOptions.wp_applyOpts
-
-theorem wp_newKeepAliveListener :
-    EtcdGrove.transport.newKeepAliveListener.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.newKeepAliveListener.wp_proof _root_.Perennial.net.Listen.wp_proof wp_NewKeepAliveListener _root_.Perennial.EtcdGrove.netListenerOpenOn_lisServe _root_.Perennial.EtcdGrove.resErr_netErrOrNil
-
-theorem wp_wrapTLS :
-    EtcdGrove.transport.wrapTLS.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.wrapTLS.wp_proof
-
-theorem wp_newListener :
-    EtcdGrove.transport.newListener.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.newListener.wp_proof wp_newListenOpts wp_newKeepAliveListener wp_wrapTLS ListenerOptions.wp_IsTimeout ListenerOptions.wp_IsSocketOpts ListenerOptions.wp_IsTLS
-
-theorem wp_NewListenerWithOpts :
-    EtcdGrove.transport.NewListenerWithOpts.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.NewListenerWithOpts.wp_proof wp_newListener
-
 theorem wp_WithSkipTLSInfoCheck :
     EtcdGrove.transport.WithSkipTLSInfoCheck.spec (GF := GF) (hG := hG) :=
   EtcdGrove.transport.WithSkipTLSInfoCheck.wp_proof
@@ -137,17 +116,29 @@ theorem wp_WithTimeout :
     EtcdGrove.transport.WithTimeout.spec (GF := GF) (hG := hG) :=
   EtcdGrove.transport.WithTimeout.wp_proof
 
-theorem timeoutConn.wp_Read :
-    EtcdGrove.transport.timeoutConn.Read.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.timeoutConn.Read.wp_proof
+theorem wp_newKeepAliveListener :
+    EtcdGrove.transport.newKeepAliveListener.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.transport.newKeepAliveListener.wp_proof _root_.Perennial.net.Listen.wp_proof (_root_.Perennial.net.ListenConfig.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof) wp_NewKeepAliveListener _root_.Perennial.EtcdGrove.netListenerOpenOn_lisServe _root_.Perennial.EtcdGrove.resErr_netErrOrNil
+
+theorem wp_newListenOpts :
+    EtcdGrove.transport.newListenOpts.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.transport.newListenOpts.wp_proof ListenerOptions.wp_applyOpts
+
+theorem timeoutConn.wp_SetDeadline :
+    EtcdGrove.transport.timeoutConn.SetDeadline.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.transport.timeoutConn.SetDeadline.wp_proof
+
+theorem timeoutConn.wp_SetReadDeadline :
+    EtcdGrove.transport.timeoutConn.SetReadDeadline.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.transport.timeoutConn.SetReadDeadline.wp_proof
 
 theorem timeoutConn.wp_Write [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.transport.timeoutConn.Write.spec (GF := GF) (hG := hG) :=
   EtcdGrove.transport.timeoutConn.Write.wp_proof (time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
 
-theorem rwTimeoutListener.wp_Accept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    EtcdGrove.transport.rwTimeoutListener.Accept.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.rwTimeoutListener.Accept.wp_proof timeoutConn.wp_Read timeoutConn.wp_Write
+theorem wp_wrapTLS :
+    EtcdGrove.transport.wrapTLS.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.transport.wrapTLS.wp_proof
 
 end links
 

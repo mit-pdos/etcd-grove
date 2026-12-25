@@ -1,11 +1,9 @@
 /-
 `transport.newListener(addr, scheme, opts...)` (`listener.go`), TLS off (the scheme neither `"https"`, `"unix"` nor
-`"unixs"`), without a timeout and with the socket options off: a listener at `addr`, whose protocols are set
-(`lisAddrProto`), its connections kept alive; or an error and no listener.
-
-With a timeout (`WithTimeout`, `embed`'s peer port) `newListener` listens with `(*net.ListenConfig).Listen`, which the net
-model does not have (`models/net`), so this spec asks that none is set; what the timeout listener itself does is proved
-(`rwTimeoutListener.Accept`).
+`"unixs"`) and the socket options off: a listener at `addr`, whose protocols are set (`lisAddrProto`), its connections kept
+alive; or an error and no listener. With or without a timeout (`WithTimeout`, `embed`'s peer port): with one, it listens with
+`(*net.ListenConfig).Listen`, of the options' `ListenConfig`, which no option sets, and the connections are `*timeoutConn`s.
+(With socket options `newListenConfig` sets a `Control` function, which the net model does not have.)
 -/
 module
 
@@ -33,7 +31,7 @@ abbrev transport.newListener.spec : Prop :=
     (ti : transport.TLSInfo) (la : GoString) (P Q : GoString → Proto GF),
   scheme ≠ go!"unix" → scheme ≠ go!"unixs" → scheme ≠ go!"https" →
   so.ReusePort' = false ∧ so.ReuseAddress' = false →
-  (transport.optsOf us).readTimeout' = W64 0 ∧ (transport.optsOf us).writeTimeout' = W64 0 →
+  (transport.optsOf us).ListenConfig'.Control' = func.nil →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ lisAddrProto la P Q ∗
       sl ↦*{dq} fs ∗ ([∗list] f;u ∈ fs;us, transport.optOk f u) ∗
       transport.soptsAt (transport.optsOf us).socketOpts' ds so ∗ transport.tlsAt (transport.optsOf us).tlsInfo' dt ti }}

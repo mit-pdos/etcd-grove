@@ -1138,7 +1138,7 @@ LEAN_FIRST["--transport"] = ("link-lean-first-transport.txt", "go_etcd_io.etcd.c
 NAMESPACED["--transport"] = "transport"
 EXTS["--transport"] = "[HasExt Net.netExt]"
 PKG_ASMS["--transport"] = "[π : Net.NetProtoGS]"
-EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
+EXTRA_IMPORTS["--transport"] = ["Net.Proof.net.Listen", "Net.Proof.net.ListenConfig__Listen", "Net.Proof.net.TCPConn__SetKeepAlive",
                                 "Net.Proof.net.TCPConn__SetKeepAlivePeriod", "Perennial.Proof.time.Link",
                                 "Proof.fmt.ErrorfWraps", "Proof.net.ListenerTcpLinked", "Proof.time.NowLoc"]
 # (2026-12-24, the etcd program's startup) `github.com/soheilhy/cmux` over the net extension

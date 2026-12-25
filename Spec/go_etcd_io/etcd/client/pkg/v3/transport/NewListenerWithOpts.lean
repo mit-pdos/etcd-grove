@@ -27,7 +27,7 @@ abbrev transport.NewListenerWithOpts.spec : Prop :=
     (ti : transport.TLSInfo) (la : GoString) (P Q : GoString → Proto GF),
   scheme ≠ go!"unix" → scheme ≠ go!"unixs" → scheme ≠ go!"https" →
   so.ReusePort' = false ∧ so.ReuseAddress' = false →
-  (transport.optsOf us).readTimeout' = W64 0 ∧ (transport.optsOf us).writeTimeout' = W64 0 →
+  (transport.optsOf us).ListenConfig'.Control' = func.nil →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ lisAddrProto la P Q ∗
       sl ↦*{dq} fs ∗ ([∗list] f;u ∈ fs;us, transport.optOk f u) ∗
       transport.soptsAt (transport.optsOf us).socketOpts' ds so ∗ transport.tlsAt (transport.optsOf us).tlsInfo' dt ti }}
