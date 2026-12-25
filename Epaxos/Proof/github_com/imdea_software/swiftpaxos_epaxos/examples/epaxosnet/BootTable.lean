@@ -100,6 +100,9 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_encoding_binary : G pkg_id.encoding.binary = isPkgInit (PROP := IProp GF) pkg_id.encoding.binary
   e_math_rand : G pkg_id.math.rand = isPkgInit (PROP := IProp GF) pkg_id.math.rand
+  e_internal_byteorder : G pkg_id.internal.byteorder = isPkgInit (PROP := IProp GF) pkg_id.internal.byteorder
+  e_unique : G pkg_id.unique = isPkgInit (PROP := IProp GF) pkg_id.unique
+  e_net_netip : G pkg_id.net.netip = isPkgInit (PROP := IProp GF) pkg_id.net.netip
   e_time : G pkg_id.time = isPkgInit (PROP := IProp GF) pkg_id.time
   e_context : G pkg_id.context = isPkgInit (PROP := IProp GF) pkg_id.context
   e_internal_filepathlite : G pkg_id.internal.filepathlite = isPkgInit (PROP := IProp GF) pkg_id.internal.filepathlite
@@ -117,7 +120,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_log : G pkg_id.log = isPkgInit (PROP := IProp GF) pkg_id.log
   e_net_http_internal_ascii : G pkg_id.net.http.internal.ascii = isPkgInit (PROP := IProp GF) pkg_id.net.http.internal.ascii
   e_internal_godebug : G pkg_id.internal.godebug = isPkgInit (PROP := IProp GF) pkg_id.internal.godebug
-  e_net_netip : G pkg_id.net.netip = isPkgInit (PROP := IProp GF) pkg_id.net.netip
   e_net_url : G pkg_id.net.url = isPkgInit (PROP := IProp GF) pkg_id.net.url
   e_vendor_golang_org_x_net_http_httpguts : G pkg_id.vendor.golang_org.x.net.http.httpguts = isPkgInit (PROP := IProp GF) pkg_id.vendor.golang_org.x.net.http.httpguts
   e_net_textproto : G pkg_id.net.textproto = isPkgInit (PROP := IProp GF) pkg_id.net.textproto
@@ -274,6 +276,18 @@ theorem wf_math_rand {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.rand G :=
   And.intro h.e_math_rand ⟨wf_sync h, wf_sync_atomic h, True.intro⟩
 
+theorem wf_internal_byteorder {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.byteorder G :=
+  And.intro h.e_internal_byteorder True.intro
+
+theorem wf_unique {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.unique G :=
+  And.intro h.e_unique ⟨wf_sync h, True.intro⟩
+
+theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.net.netip G :=
+  And.intro h.e_net_netip ⟨wf_internal_bytealg h, wf_internal_byteorder h, wf_strconv h, wf_unique h, True.intro⟩
+
 theorem wf_time {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.time G :=
   And.intro h.e_time ⟨wf_errors h, wf_internal_gomodel h, wf_sync_atomic h, True.intro⟩
@@ -316,7 +330,7 @@ theorem wf_os {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_net {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net G :=
-  And.intro h.e_net ⟨wf_context h, wf_errors h, wf_internal_bytealg h, wf_os h, wf_internal_poll h, wf_syscall h, wf_time h, wf_io h, True.intro⟩
+  And.intro h.e_net ⟨wf_net_netip h, wf_context h, wf_errors h, wf_internal_bytealg h, wf_os h, wf_internal_poll h, wf_syscall h, wf_time h, wf_io h, True.intro⟩
 
 theorem wf_crypto_tls {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.crypto.tls G :=
@@ -341,10 +355,6 @@ theorem wf_net_http_internal_ascii {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_internal_godebug {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.godebug G :=
   And.intro h.e_internal_godebug ⟨wf_internal_gomodel h, wf_syscall h, True.intro⟩
-
-theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.net.netip G :=
-  And.intro h.e_net_netip True.intro
 
 theorem wf_net_url {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.url G :=
@@ -636,6 +646,21 @@ theorem wfO_math_rand {G : GoString → IProp GF} (h : BootG G) (S : List GoStri
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.math.rand ∉ ownedPkgs) (hS _ hm))).trans
     h.e_math_rand) ⟨wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
 
+theorem wfO_internal_byteorder {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.byteorder (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.byteorder ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_byteorder) True.intro
+
+theorem wfO_unique {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.unique (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.unique ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_unique) ⟨wfO_sync h S hS, True.intro⟩
+
+theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.netip ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_net_netip) ⟨wfO_internal_bytealg h S hS, wfO_internal_byteorder h S hS, wfO_strconv h S hS, wfO_unique h S hS, True.intro⟩
+
 theorem wfO_time {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.time (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.time ∉ ownedPkgs) (hS _ hm))).trans
@@ -689,7 +714,7 @@ theorem wfO_os {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_net {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net) ⟨wfO_context h S hS, wfO_errors h S hS, wfO_internal_bytealg h S hS, wfO_os h S hS, wfO_internal_poll h S hS, wfO_syscall h S hS, wfO_time h S hS, wfO_io h S hS, True.intro⟩
+    h.e_net) ⟨wfO_net_netip h S hS, wfO_context h S hS, wfO_errors h S hS, wfO_internal_bytealg h S hS, wfO_os h S hS, wfO_internal_poll h S hS, wfO_syscall h S hS, wfO_time h S hS, wfO_io h S hS, True.intro⟩
 
 theorem wfO_crypto_tls {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.tls (gOff S G) :=
@@ -720,11 +745,6 @@ theorem wfO_internal_godebug {G : GoString → IProp GF} (h : BootG G) (S : List
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.godebug (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.godebug ∉ ownedPkgs) (hS _ hm))).trans
     h.e_internal_godebug) ⟨wfO_internal_gomodel h S hS, wfO_syscall h S hS, True.intro⟩
-
-theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.netip ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_netip) True.intro
 
 theorem wfO_net_url {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.url (gOff S G) :=

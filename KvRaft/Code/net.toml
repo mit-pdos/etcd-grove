@@ -45,6 +45,8 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
   # `types.NewURLs`; until then names only. It reads its argument and allocates the error: no
   # package variable, no system call.
   "SplitHostPort", "AddrError",
+  # (real start-up, 2026-12-24) `ParseIP` (ip.go:531), for `embed.checkBindURLs`, over `netip.ParseAddr`
+  "ParseIP", "parseIP",
   # UDP (etcd-grove#58, notes/net-udp.md): Go's `UDPConn` (`struct{ conn }`) and its calls down to
   # the model's `sysListener.listenUDP`, `UDPConn.readFrom`, `UDPConn.writeTo` ([model] below), over
   # the UDP extension's stubs; `conn`'s methods promoted to `*UDPConn` (their `MethodUnfold` facts:
@@ -65,7 +67,7 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
   "sysListener.listenUDP", "UDPConn.readFrom", "UDPConn.writeTo", "UDPAddr.String"]
 imports = ["!*", "io", "time", "errors", "context", "os", "syscall", "internal/poll",
   # (`SplitHostPort`'s `LastIndexByteString`, `IndexByteString`)
-  "internal/bytealg"]
+  "internal/bytealg", "net/netip"]
 # The primitive stubs of the model (models/net/model.go; Net/TrustedCode/net.lean) and `errClosed`'s
 # initializer (it holds `poll.ErrNetClosing`'s value, the only value of its type).
 trusted = ["extListen", "extDial", "extAccept", "extRead", "extWrite", "extClose", "extLisClose",

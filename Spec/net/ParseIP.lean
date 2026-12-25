@@ -2,9 +2,8 @@
 `net.ParseIP(s)` (`net/ip.go:531`, go1.27.3) of a canonical dotted IPv4 address: an address, not nil. (real start-up,
 2026-12-24)
 
-**Not proved, and linked nowhere**: `ParseIP` is not translated (`Net/Code/net.toml` leaves it out), and what it calls,
-`netip.ParseAddr`, is an opaque trusted body (`TrustedCode/net/netip.lean`), of which nothing follows. The proofs that
-need it (`embed.checkBindURLs`, `Config.Validate`) take this spec as a hypothesis.
+Proved in `Net/Proof/net/ParseIP.lean` over the bodies of `parseIP` and `net/netip`'s `ParseAddr` (translated since
+2026-12-24, over the model of `unique` in `models/unique`).
 -/
 module
 

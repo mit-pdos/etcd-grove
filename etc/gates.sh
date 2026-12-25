@@ -521,6 +521,8 @@ models/internal/tpdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/intern
 # the log/slog model (models/log/slog): the same tests against Go's log/slog and the model (an
 # overlay: goroot.py), with equal transcripts
 models/internal/slogdifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/slogdifftest/run.sh'
+# the unique model (models/unique): the same tests against Go's unique and the model (an overlay)
+models/internal/uniquedifftest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'models/internal/uniquedifftest/run.sh'
 # on a failure, also each failing Go test's own message (the indented lines after `--- FAIL`), which
 # the summary grep drops: the 2026-12-04 `jsongenrand` failures were a Go build-cache file deleted
 # mid-build ("cannot open file …-d"), visible only there (/shared/tmp/zeldovich-coordinator/jgr-flake)
