@@ -67922,3 +67922,13 @@ The two production deployment statements are unchanged.
 - **Change**: the fact gains `zap.globalsInv`: `_globalMu` guards the two variables, a `zapLoggerOk` logger and a `zap.sugarOk` one. It is the mutex's write side, for any
   number of goroutines. A reader (`zap.L`, `zap.S`, not translated) would also need a pool of reader slots there.
 - **Decision**: made; every fact it had is kept.
+
+### 2026-12-24: `startEtcdOrProxyV2` takes its package variables from the packages' facts
+
+- **Spec**: `etcdmain.startEtcdOrProxyV2.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean`).
+- **Defect**: it took the values of `etcdmain`'s, `embed`'s and `logutil`'s package variables, and 17 packages' `isPkgInit`, one by one. They are not its caller's to know.
+- **Change**: it takes `isPkgInit etcdmain`. That package's fact (`etcdmainInit`, `Proof/go_etcd_io/etcd/server/v3/etcdmain/PkgInit.lean`) is `varsInit ∗ dirTypesInit`;
+  the rest follows from its imports' facts. `logutil.DefaultLogLevel ↦□ lvl` stays: `logutilInit` does not name it, and adding it would change what the axioms that take
+  `isPkgInit logutil` mean (its initializer does prove it, with `lvl` = `info`).
+- **Not proved**: that `etcdmain`'s initializer gives this fact (`notes/real-startup-plan.md`, "`etcdmain`'s initializer").
+- **Decision**: made; untrusted specs, no axiom changes.

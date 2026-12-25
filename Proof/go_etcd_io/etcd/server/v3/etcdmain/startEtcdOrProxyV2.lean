@@ -52,7 +52,56 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     (wp_Error : zap.Error.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D := by
   intro argsSl prog dir g σ0 hargs hst hver henv hP hproxy
-  wp_start as ⟨#Hev, #Hmv, #Hdt, #Hlvl, #Hfmt, #Hos, #HR, HD, Hraft, Hown, HF, #Hargs⟩
+  wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hraft, Hown, HF, #Hargs⟩
+  -- the package variables, from the packages' facts
+  ihave #Hmi := _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.etcdmainInit_of_isPkgInit $$ Hpkg
+  iunfold _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.etcdmainInit at Hmi
+  icases Hmi with ⟨#Hmv, #Hdt⟩
+  -- the packages it reaches, initialized before `etcdmain`
+  ihave #Hi1 : isPkgInit (PROP := IProp GF) pkg_id.flag $$ []
+  · iPkgInit
+  ihave #Hi2 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags $$ []
+  · iPkgInit
+  ihave #Hi3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate $$ []
+  · iPkgInit
+  ihave #Hlu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil $$ []
+  · iPkgInit
+  ihave #Hi4 : isPkgInit (PROP := IProp GF) pkg_id.internal.testlog $$ []
+  · iPkgInit
+  ihave #Hi5 : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
+  · iPkgInit
+  ihave #Hi6 : isPkgInit (PROP := IProp GF) pkg_id.net.url $$ []
+  · iPkgInit
+  ihave #Hi7 : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  ihave #Hi8 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil $$ []
+  · iPkgInit
+  ihave #Hi9 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil $$ []
+  · iPkgInit
+  ihave #Hi10 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
+  · iPkgInit
+  ihave #Hi11 : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  ihave #Hi12 : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.grpclog $$ []
+  · iPkgInit
+  ihave #Hi13 : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  ihave #Hi14 : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
+  ihave #Hi15 : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
+  · iPkgInit
+  ihave #Hi16 : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
+  · iPkgInit
+  ihave #Hemb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed $$ []
+  · iPkgInit
+  ihave #Hev : embed.varsInit $$ []
+  · ihave #He := _root_.Perennial.go_etcd_io.etcd.server.v3.embed.embedInit_of_isPkgInit $$ Hemb
+    iunfold _root_.Perennial.go_etcd_io.etcd.server.v3.embed.embedInit at He
+    unfold embed.varsInit
+    iexact He
+  ihave #Hli := _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hlu
+  iunfold _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hli
+  icases Hli with ⟨-, #Hfmt⟩
   unfold etcdmain.dirTypesInit
   icases Hdt with ⟨#Hdm, #Hdp, #Hde⟩
   try wp_auto
@@ -61,7 +110,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
   wp_apply wp_storeTracing g σ0 $$ [Hown] as Hown
   · iframe Hown
   try wp_auto
-  wp_apply wp_newConfig lvl $$ [Hraft] as %p %f %l %m %r0 ⟨Hcmd, Hdisc, Hraft, #Hlaw⟩
+  wp_apply wp_newConfig _ $$ [Hraft] as %p %f %l %m %r0 ⟨Hcmd, Hdisc, Hraft, #Hlaw⟩
   · iframe #; iframe Hraft
   obtain ⟨hok, hso, hdir⟩ := hst r0
   unfold etcdmain.ownCmd etcdmain.ownMainSt
@@ -84,7 +133,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
       exact List.take_of_length_le (by simp)]
     iexact H
   try wp_auto
-  wp_apply wp_parse p f l m r0 lvl _ sets hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hraft]
+  wp_apply wp_parse p f l m r0 _ _ sets hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hraft]
     as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, Hrefs, Hgate, Hset, Hraft⟩
   · unfold etcdmain.ownCmd etcdmain.ownMainSt
     simp only [named]
