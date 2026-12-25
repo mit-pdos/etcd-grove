@@ -68149,8 +68149,8 @@ The two production deployment statements are unchanged.
   connection's goroutine. etcd leaves `MaxConnectionAge` zero, which the transport replaces by no maximum. `grpc.KeepaliveParams.spec` proves what the option does (`grpc.keepaliveOpt`).
 - **Proposed change** (corrected the same day; the first text here allowed any parameters whose `MaxConnectionAge` is zero, which lets in negative and tiny durations nobody has checked):
   `srvOptsIs` accepts the default parameters or exactly `{Time: 2h, Timeout: 20s}` with the rest zero, and a new kind of `SrvOptKind` carries only those. The transport replaces a zero `Time`
-  by 2h and a zero `Timeout` by 20s (`internal/transport/http2_server.go:227-243`, `defaults.go:36-39`), so etcd's parameters are the ones it uses by default. The rows it moves are to be
-  measured by a build of this tree.
+  by 2h and a zero `Timeout` by 20s (`internal/transport/http2_server.go:227-243`, `defaults.go:36-39`), so etcd's parameters are the ones it uses by default. Measured by a build
+  of this tree: it changes the meaning of two axioms, `grpc.Server.Serve.wp_proof` and `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`.
 - **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime` (1s), a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). It would be kept in
-  `internalInit`; measured separately.
+  `internalInit`, which changes the meaning of 30 axioms (measured the same way) and assumes nothing: the initializer's proof still proves the fact.
 - **Decision**: none yet; nothing trusted changed.
