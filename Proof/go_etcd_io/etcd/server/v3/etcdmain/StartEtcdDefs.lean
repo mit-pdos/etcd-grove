@@ -51,6 +51,8 @@ structure startMore [GooseExts] [GoGlobalContext] (s : MainSt) (d : StartPick) :
   maxVersion : tlsutil.versionOf s.cfg.TlsMaxVersion' = some d.vx
   noAutoTLS : s.cfg.ClientAutoTLS' = false ∧ s.cfg.PeerAutoTLS' = false
   noPeerTLS : s.cfg.PeerTLSInfo'.CertFile' = go!"" ∧ s.cfg.PeerTLSInfo'.KeyFile' = go!""
+  /-- what `serveClients` needs: no certificate for clients, no gateway, no option, the defaults for keepalive -/
+  clients : embed.clientsCfgOk s.cfg
   noSocketOpts : s.cfg.SocketOpts'.ReusePort' = false ∧ s.cfg.SocketOpts'.ReuseAddress' = false
   noHandlers : s.cfg.UserHandlers' = map.nil ∧ s.cfg.ServiceRegister' = zeroValDef
   noPprof : s.cfg.EnablePprof' = false
@@ -102,7 +104,7 @@ theorem startMore.cfgOk [GooseExts] [GoGlobalContext] {s : MainSt} {ws : List Go
     rw [h0]; rfl
   refine
     { noMetrics := ?_, oneClient := hlc, bindClient := ?_, bindPeers := ?_, fewPeers := ?_, minVersion := ?_, maxVersion := ?_,
-      client := { noCiphers := ?_, noAutoTLS := ?_, noSocketOpts := ?_, noHttpOnly := ?_, noHandlers := ?_, noDebug := ?_ },
+      client := { noCiphers := ?_, noAutoTLS := ?_, noSocketOpts := ?_, noHttpOnly := ?_, noHandlers := ?_, noDebug := ?_ }, clients := ?_,
       noAutoTLS := ?_, noPeerTLS := ?_, metrics := ?_, noTracing := ?_, walDir := ?_, noDiscovery := ?_, cluster := hcl.trans h.cluster, entries := h.entries
       clusterLen := h.clusterLen, clusterFits := h.clusterFits, hasRetention := ?_, retention := ?_, tick := ?_, dirLen := ?_, gate := ?_
       gateLen := h.gateLen, noLocalAddr := ⟨serverGate_localAddr, h.noLocalAddr⟩ }
@@ -119,6 +121,7 @@ theorem startMore.cfgOk [GooseExts] [GoGlobalContext] {s : MainSt} {ws : List Go
   · rw [h0]; exact hh
   · rw [h0]; exact h.noHandlers
   · rw [h0]; exact ⟨h.noPprof, hso.level⟩
+  · rw [h0]; exact ⟨h.clients.1, h.clients.2, h.clients.3, h.clients.4⟩
   · rw [h0]; exact h.noAutoTLS.2
   · rw [h0]; exact h.noPeerTLS
   · rw [h0]; exact h.basicMetrics

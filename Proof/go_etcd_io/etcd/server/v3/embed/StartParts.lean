@@ -1,6 +1,6 @@
 /-
 **The parts of an `embed.Etcd` that `StartEtcd` joins** (`server/embed/etcd.go`, `serve.go`; p2-su-start, 2026-12-25; Lean-first, no Rocq counterpart):
-what the listeners, the serving contexts and the new `Etcd` are between the pieces of `StartEtcd`, and the rules of three of the pieces (`serveClients` has no proof yet).
+what the listeners, the serving contexts and the new `Etcd` are between the pieces of `StartEtcd`, and the rules of three of the pieces (proved: `servePeers.wp_linked`, `serveClients.wp_linked`).
 
 * `isCfgRefs c us` (persistent): what the configuration `c` refers to, once nothing writes it any more: the URL lists `us`, the maps, the records.
 * `ownPeerListener`, `ownPeerListeners`: a `peerListener`, not served yet (`configurePeerListeners`'s, for `servePeers`).
@@ -58,6 +58,14 @@ structure embed.plainClient [GooseExts] (c : Config) : Prop where
   noHttpOnly : c.ListenClientHttpUrls'.len = W64 0
   noHandlers : c.UserHandlers' = map.nil ∧ c.ServiceRegister' = zeroValDef
   noDebug : c.EnablePprof' = false ∧ c.LogLevel' ≠ go!"debug"
+
+/-- **What `serveClients` needs of the configuration's fields**: no certificate for clients, no gRPC gateway, no `grpc.ServerOption` of a program's own,
+and the flags' defaults for keepalive (other values give `grpc.KeepaliveParams` other parameters, `embed.clientOptOk`). -/
+structure embed.clientsCfgOk [GooseExts] (c : Config) : Prop where
+  noTLS : c.ClientTLSInfo'.CertFile' = go!"" ∧ c.ClientTLSInfo'.KeyFile' = go!""
+  noGateway : c.EnableGRPCGateway' = false
+  noOptions : c.GRPCAdditionalServerOptions' = slice.nil
+  keepalive : c.GRPCKeepAliveMinTime' = W64 5000000000 ∧ c.GRPCKeepAliveInterval' = W64 7200000000000 ∧ c.GRPCKeepAliveTimeout' = W64 20000000000
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
@@ -248,10 +256,11 @@ abbrev embed.Etcd.servePeers.law (Lp : GoInterface → IProp GF) (U V : Loc → 
     (App (Val (e @!! go.GoType.PointerType Etcd.ty @!! go!"servePeers")) (Val #()))
   {{ RET #(); embed.ownHandlers e γ ∗ V srv }}
 
-/-- **`e.serveClients()`** (P9, P10 and P11): the client address is served. An open obligation: it rests on the contracts of the gRPC and HTTP servers,
-the handlers of the client port and `serveCtx.serve`. -/
+/-- **`e.serveClients()`** (P9, P10 and P11): the client address is served, for a plain configuration (`clientsCfgOk`). Proved:
+`embed.Etcd.serveClients.wp_linked` (`ServeClientsLinked.lean`), over the hypotheses that its header lists. -/
 abbrev embed.Etcd.serveClients.law (Lc : GoInterface → IProp GF) (V W : Loc → IProp GF) : Prop :=
   ∀ (e : Loc) (c : Config) (us : embed.CfgURLs) (γ : embed.EtcdNames) (srv sctxs sc : Loc) (u : _root_.Perennial.net.url.URL),
+  embed.clientsCfgOk c →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ embed.etcdRunning e c us γ srv ∗ embed.ownHandlers e γ ∗
       (structFieldRef Etcd go!"sctxs" e) ↦□ sctxs ∗ sctxs ↦$□ ({[u.Host' := sc]} : GMap GoString Loc) ∗ embed.ownServeCtx Lc c.logger' u sc ∗ V srv }}
     (App (Val (e @!! go.GoType.PointerType Etcd.ty @!! go!"serveClients")) (Val #()))

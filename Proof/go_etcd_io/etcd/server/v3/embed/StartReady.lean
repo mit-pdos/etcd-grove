@@ -54,6 +54,7 @@ structure embed.startCfgOk [GooseExts] [GoGlobalContext] (d : embed.StartIn) (c 
   minVersion : tlsutil.versionOf c.TlsMinVersion' = some d.vn
   maxVersion : tlsutil.versionOf c.TlsMaxVersion' = some d.vx
   client : embed.plainClient c
+  clients : embed.clientsCfgOk c
   noAutoTLS : c.PeerAutoTLS' = false
   noPeerTLS : c.PeerTLSInfo'.CertFile' = go!"" ∧ c.PeerTLSInfo'.KeyFile' = go!""
   metrics : c.Metrics' ≠ go!"extensive"

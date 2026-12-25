@@ -466,7 +466,7 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     wp_apply wp_servePeers e (embed.startedCfg d c1) d.us γ srv peers $$ [Hh Hpl HU] as ⟨Hh, HV⟩
     · iframe Hh Hpl HU; iframe #
     try wp_auto
-    wp_apply wp_serveClients e (embed.startedCfg d c1) d.us γ srv sm sc d.u $$ [Hh Hsc HV] as ⟨Hh, HW⟩
+    wp_apply wp_serveClients e (embed.startedCfg d c1) d.us γ srv sm sc d.u ⟨Hok.clients.1, Hok.clients.2, Hok.clients.3, Hok.clients.4⟩ $$ [Hh Hsc HV] as ⟨Hh, HW⟩
     · iframe Hh HV
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]
       iframe Hsc; iframe #
