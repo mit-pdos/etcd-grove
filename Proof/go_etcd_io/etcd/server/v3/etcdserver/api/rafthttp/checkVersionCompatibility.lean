@@ -64,7 +64,8 @@ theorem rafthttp.checkVersionCompatibility.wp_proof
         globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
       (∃ v5 : github_com.Masterminds.semver.v3.Version,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
-        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av)) $$ []
+        (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
+        (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -, #HMCV, -⟩
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []

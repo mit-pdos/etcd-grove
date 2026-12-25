@@ -130,8 +130,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   watcherStream_instance : watcherStream.TypeAssumptions
   valCtx_instance : valCtx.TypeAssumptions
   NewAuth_unfold : FuncUnfold NewAuth [] NewAuth.impl
+  NewAuthFromAuthClient_unfold : FuncUnfold NewAuthFromAuthClient [] NewAuthFromAuthClient.impl
   newBlockLogger_unfold : FuncUnfold newBlockLogger [] newBlockLogger.impl
   New_unfold : FuncUnfold New [] New.impl
+  NewCtxClient_unfold : FuncUnfold NewCtxClient [] NewCtxClient.impl
+  WithZapLogger_unfold : FuncUnfold WithZapLogger [] WithZapLogger.impl
   authority_unfold : FuncUnfold authority [] authority.impl
   newClient_unfold : FuncUnfold newClient [] newClient.impl
   isHaltErr_unfold : FuncUnfold isHaltErr [] isHaltErr.impl
@@ -139,6 +142,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ContextError_unfold : FuncUnfold ContextError [] ContextError.impl
   canceledByCaller_unfold : FuncUnfold canceledByCaller [] canceledByCaller.impl
   NewCluster_unfold : FuncUnfold NewCluster [] NewCluster.impl
+  NewClusterFromClusterClient_unfold : FuncUnfold NewClusterFromClusterClient [] NewClusterFromClusterClient.impl
   OpCompact_unfold : FuncUnfold OpCompact [] OpCompact.impl
   WithCompactPhysical_unfold : FuncUnfold WithCompactPhysical [] WithCompactPhysical.impl
   FromCompare_unfold : FuncUnfold FromCompare [] FromCompare.impl
@@ -155,10 +159,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   withVersion_unfold : FuncUnfold withVersion [] withVersion.impl
   GetStreamToGetResponse_unfold : FuncUnfold GetStreamToGetResponse [] GetStreamToGetResponse.impl
   NewKV_unfold : FuncUnfold NewKV [] NewKV.impl
+  NewKVFromKVClient_unfold : FuncUnfold NewKVFromKVClient [] NewKVFromKVClient.impl
   NewLease_unfold : FuncUnfold NewLease [] NewLease.impl
   NewLeaseFromLeaseClient_unfold : FuncUnfold NewLeaseFromLeaseClient [] NewLeaseFromLeaseClient.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   NewMaintenance_unfold : FuncUnfold NewMaintenance [] NewMaintenance.impl
+  NewMaintenanceFromMaintenanceClient_unfold : FuncUnfold NewMaintenanceFromMaintenanceClient [] NewMaintenanceFromMaintenanceClient.impl
   NewOp_unfold : FuncUnfold NewOp [] NewOp.impl
   OpGet_unfold : FuncUnfold OpGet [] OpGet.impl
   OpDelete_unfold : FuncUnfold OpDelete [] OpDelete.impl
@@ -360,8 +366,11 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.watcherStream_instance
   Assumptions.valCtx_instance
   Assumptions.NewAuth_unfold
+  Assumptions.NewAuthFromAuthClient_unfold
   Assumptions.newBlockLogger_unfold
   Assumptions.New_unfold
+  Assumptions.NewCtxClient_unfold
+  Assumptions.WithZapLogger_unfold
   Assumptions.authority_unfold
   Assumptions.newClient_unfold
   Assumptions.isHaltErr_unfold
@@ -369,6 +378,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.ContextError_unfold
   Assumptions.canceledByCaller_unfold
   Assumptions.NewCluster_unfold
+  Assumptions.NewClusterFromClusterClient_unfold
   Assumptions.OpCompact_unfold
   Assumptions.WithCompactPhysical_unfold
   Assumptions.FromCompare_unfold
@@ -385,10 +395,12 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.withVersion_unfold
   Assumptions.GetStreamToGetResponse_unfold
   Assumptions.NewKV_unfold
+  Assumptions.NewKVFromKVClient_unfold
   Assumptions.NewLease_unfold
   Assumptions.NewLeaseFromLeaseClient_unfold
   Assumptions.«init.0_unfold»
   Assumptions.NewMaintenance_unfold
+  Assumptions.NewMaintenanceFromMaintenanceClient_unfold
   Assumptions.NewOp_unfold
   Assumptions.OpGet_unfold
   Assumptions.OpDelete_unfold

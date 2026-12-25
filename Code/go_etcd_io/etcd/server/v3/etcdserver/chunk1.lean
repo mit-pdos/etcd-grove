@@ -172,6 +172,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Stop_unfold : MethodUnfold serverVersionAdapter.ty go!"Stop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  StopNotify_unfold : MethodUnfold serverVersionAdapter.ty go!"StopNotify" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StopNotify"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Stopping_unfold : MethodUnfold serverVersionAdapter.ty go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   StoppingNotify_unfold : MethodUnfold serverVersionAdapter.ty go!"StoppingNotify" (LamV "$r"
@@ -490,6 +492,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Stop_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Stop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_StopNotify_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"StopNotify" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StopNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Stopping_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"StoppingNotify" (LamV "$r"
@@ -739,6 +743,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.RoleRevokePermission_unfold
   serverVersionAdapter.TypeAssumptions.Start_unfold
   serverVersionAdapter.TypeAssumptions.Stop_unfold
+  serverVersionAdapter.TypeAssumptions.StopNotify_unfold
   serverVersionAdapter.TypeAssumptions.Stopping_unfold
   serverVersionAdapter.TypeAssumptions.StoppingNotify_unfold
   serverVersionAdapter.TypeAssumptions.StorageVersion_unfold
@@ -899,6 +904,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_RoleRevokePermission_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Start_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Stop_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_StopNotify_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Stopping_unfold
   serverVersionAdapter.TypeAssumptions.ptr_StoppingNotify_unfold
   serverVersionAdapter.TypeAssumptions.ptr_StorageVersion_unfold
@@ -1419,6 +1425,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Stop_unfold : MethodUnfold hasherAdapter.ty go!"Stop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  StopNotify_unfold : MethodUnfold hasherAdapter.ty go!"StopNotify" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StopNotify"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Stopping_unfold : MethodUnfold hasherAdapter.ty go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   StoppingNotify_unfold : MethodUnfold hasherAdapter.ty go!"StoppingNotify" (LamV "$r"
@@ -1744,6 +1752,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Stop_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Stop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_StopNotify_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"StopNotify" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StopNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Stopping_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"StoppingNotify" (LamV "$r"
@@ -2001,6 +2011,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.RoleRevokePermission_unfold
   hasherAdapter.TypeAssumptions.Start_unfold
   hasherAdapter.TypeAssumptions.Stop_unfold
+  hasherAdapter.TypeAssumptions.StopNotify_unfold
   hasherAdapter.TypeAssumptions.Stopping_unfold
   hasherAdapter.TypeAssumptions.StoppingNotify_unfold
   hasherAdapter.TypeAssumptions.StorageVersion_unfold
@@ -2164,6 +2175,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_RoleRevokePermission_unfold
   hasherAdapter.TypeAssumptions.ptr_Start_unfold
   hasherAdapter.TypeAssumptions.ptr_Stop_unfold
+  hasherAdapter.TypeAssumptions.ptr_StopNotify_unfold
   hasherAdapter.TypeAssumptions.ptr_Stopping_unfold
   hasherAdapter.TypeAssumptions.ptr_StoppingNotify_unfold
   hasherAdapter.TypeAssumptions.ptr_StorageVersion_unfold

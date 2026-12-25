@@ -1,25 +1,18 @@
 /-
 **`startEtcd` and `startEtcdOrProxyV2` linked** (p2-su-start, 2026-12-25; Lean-first, no Rocq counterpart).
 
-**WARNING: with today's trusted model of `FDLimit`, `embed.StartEtcd.wp_linked` says nothing.** Its hypothesis `wp_FDLimit`
-(`runtime.FDLimit.lawBound`: a returned limit is below `2 ^ 31`) is false: `FDLimit.impl` (`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`) may return
-any 64-bit number with a nil error. So the hypothesis cannot be proved, and nobody can use the theorem, until the model is bounded (Linux bounds the real
-limit: `notes/real-startup-plan.md`, "StartEtcd's open laws"). An axiom that states the bound beside the present model would be inconsistent. The same
-holds of `embed.configureClientListeners.wp_linked`, and of every theorem built on either.
-
 The hypotheses left:
 
 * pieces of `embed.StartEtcd` not proved: `configurePeerListeners.law` (P3), `Etcd.Close.lawEarly` (P5),
   `Etcd.servePeers.law` (P8), `Etcd.serveClients.law` (P9 to P11);
-* `configureClientListeners` is proved (P4) over `Config.ClientSelfCert.law` (translated by name only) and `runtime.FDLimit.lawBound` (a limit on file
-  descriptors below `2 ^ 31`: a fact of the kernel that the trusted model of `FDLimit` does not say);
-* `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (translated by name only) and `version.GitSHA.law` (the package's
-  initialization fact does not name `GitSHA`);
+* `configureClientListeners` is proved (P4), with no hypothesis left. That a limit on file descriptors is
+  below `2 ^ 31` (`runtime.FDLimit.lawBound`) is proved from the trusted model of `FDLimit`, which has no run with a larger one: these theorems say
+  nothing of such a run, and Linux has none (`TrustedCode/go_etcd_io/etcd/pkg/v3/runtime.lean`);
+* `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (translated by name only);
 * the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say). For a member of the
   deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
   `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
-* `EtcdServer.StopNotify.law` (P14);
 * functions translated by name only: `time.ParseDuration`, `slices.Compact`;
 * for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law`.
 -/
@@ -39,9 +32,12 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.parseCompactionRetention
 public import Proof.go_etcd_io.etcd.server.v3.embed.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StopNotify
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Proof.strconv.FormatUint
 public import Proof.go_etcd_io.etcd.server.v3.embed.configureClientListeners
+public import Proof.go_etcd_io.etcd.server.v3.embed.Config__ClientSelfCert
+public import Proof.go_etcd_io.etcd.pkg.v3.runtime.FDLimit
 public import Proof.go_etcd_io.etcd.server.v3.embed.newServeCtx
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Link
 public import Proof.context.WithCancelBackground
@@ -77,7 +73,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Net
+open Iris Iris.BI Iris.ProofMode Net
 
 section linked
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
@@ -86,23 +82,31 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 
-/-- **`configureClientListeners`**, over the two laws that no proof gives. **Vacuous today**: `wp_FDLimit` is false of the trusted model of `FDLimit`
-(see the file header). -/
+/-- **A returned limit on file descriptors is below `2 ^ 31`**: `FDLimit`'s trusted model returns no other. -/
+theorem runtime.FDLimit.lawBound_holds [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions] :
+    runtime.FDLimit.lawBound (GF := GF) (hG := hG) := by
+  iintro %Φ #Hp HΦ
+  iapply runtime.FDLimit.wp_proofBounded $$ Hp
+  inext
+  iintro %n %err ⟨%h, #He⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; intro _; exact h.2
+  iexact He
+
+/-- **`configureClientListeners`**. -/
 theorem embed.configureClientListeners.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
-    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (wp_SelfCert : embed.Config.ClientSelfCert.law (GF := GF) (hG := hG))
-    (wp_FDLimit : runtime.FDLimit.lawBound (GF := GF) (hG := hG)) :
+    [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     embed.configureClientListeners.spec (GF := GF) (hG := hG) :=
-  embed.configureClientListeners.wp_proof wp_SelfCert wp_FDLimit embed_config.embed.wp_updateCipherSuites embed_config.embed.wp_updateMinMaxVersions
+  embed.configureClientListeners.wp_proof embed.Config.ClientSelfCert.wp_proof runtime.FDLimit.lawBound_holds embed_config.embed.wp_updateCipherSuites embed_config.embed.wp_updateMinMaxVersions
     embed_config.embed.wp_resolveURL (embed.newServeCtx.wp_proof context.WithCancelBackground.wp_proof) transport.TLSInfo.wp_Empty
     transport.wp_NewListenerWithOpts transport.wp_WithSocketOpts transport.wp_WithSkipTLSInfoCheck transport.wp_LimitListener
     flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal http.URLStringAny_ok flags.zap.wp_String zap.Uint64.wp_proof zap.Int'.wp_proof
 
-/-- **`print`**, over the three laws that no proof gives. -/
+/-- **`print`**, over the two laws that no proof gives. -/
 theorem embed.print.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions] [HasExt reflectExt]
-    (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG))
-    (wp_GitSHA : version.GitSHA.law (GF := GF) (hG := hG)) : embed.print.spec (GF := GF) (hG := hG) :=
-  embed.print.wp_proof wp_GOMAXPROCS wp_NumCPU wp_GitSHA _root_.Perennial.runtime.wp_Version _root_.Perennial.time.Duration.wp_String
+    (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG)) : embed.print.spec (GF := GF) (hG := hG) :=
+  embed.print.wp_proof wp_GOMAXPROCS wp_NumCPU _root_.Perennial.runtime.wp_Version _root_.Perennial.time.Duration.wp_String
     _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join _root_.Perennial.fmt.wp_Sprintf
     embed_config.embed.Config.wp_getAdvertisePeerURLs embed_config.embed.Config.wp_getListenPeerURLs
     embed_config.embed.Config.wp_getAdvertiseClientURLs embed_config.embed.Config.wp_getListenClientURLs embed_config.embed.Config.wp_getMetricsURLs
@@ -116,8 +120,7 @@ theorem embed.print.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.se
     flags.zap.wp_String zap.Strings.wp_proof zap.Bool.wp_proof zap.Int'.wp_proof zap.Int64.wp_proof zap.Uint.wp_proof zap.Uint32.wp_proof
     zap.Uint64.wp_proof zap.Duration.wp_proof (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write)
 
-/-- **`embed.StartEtcd`** (see the file header). **Vacuous today: the hypothesis `wp_FDLimit` is false of the trusted model of `FDLimit`**, whose limit
-is any 64-bit number; the theorem says nothing until that model is bounded below `2 ^ 31`. Its client URL is at the address `la`, whose connections have the protocols `P` and `Q`. -/
+/-- **`embed.StartEtcd`** (see the file header). Its client URL is at the address `la`, whose connections have the protocols `P` and `Q`. -/
 theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Assumptions]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (Ap : List _root_.Perennial.net.url.URL → IProp GF) (la : GoString) (P Q : GoString → Proto GF)
@@ -129,19 +132,16 @@ theorem embed.StartEtcd.wp_linked [package_sem : _root_.Perennial.go_etcd_io.etc
         (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
       {{ RET #(); U srv }})
     (wp_peerListeners : embed.configurePeerListeners.law (GF := GF) (hG := hG) Ap Lp)
-    (wp_SelfCert : embed.Config.ClientSelfCert.law (GF := GF) (hG := hG))
-    (wp_FDLimit : runtime.FDLimit.lawBound (GF := GF) (hG := hG))
     (wp_CloseEarly : embed.Etcd.Close.lawEarly (GF := GF) (hG := hG) Lp)
     (wp_servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V)
     (wp_serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W)
     (wp_GOMAXPROCS : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)) (wp_NumCPU : runtime.NumCPU.law (GF := GF) (hG := hG))
-    (wp_GitSHA : version.GitSHA.law (GF := GF) (hG := hG))
     (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)) :
     embed.StartEtcd.spec (GF := GF) (hG := hG) Ap (fun u => iprop(⌜u.Host' = la⌝ ∗ lisAddrProto la P Q)) Er G W :=
   embed.StartEtcd.wp_proof Ap _ Lp (fun l => lisServe l (netAccepted la P Q)) Er G U V W hEr hW hStart wp_peerListeners
-    (embed.configureClientListeners.wp_linked wp_SelfCert wp_FDLimit la P Q)
+    (embed.configureClientListeners.wp_linked la P Q)
     (embed.startDefer.lawFail_holds Lp _ (embed.serveCtx.close.wp_proof _root_.Perennial.sync.Once.wp_Do) wp_CloseEarly)
-    wp_servePeers wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU wp_GitSHA) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
+    wp_servePeers wp_serveClients (embed.print.wp_linked wp_GOMAXPROCS wp_NumCPU) embed.startServer.law_linked embed.startDefer.lawOk_holds embed.Etcd.serveMetrics.wp_proof
     embed_config.embed.wp_isMemberInitialized embed_config.embed.wp_parseBackendFreelistType
     (embed.parseCompactionRetention.wp_proof _root_.Perennial.strconv.wp_Atoi wp_ParseDuration)
     embed_config.embed.Config.wp_PeerURLsMapAndToken embed_config.embed.Config.wp_InferLocalAddr embed_config.embed.Config.wp_IsNewCluster
@@ -158,11 +158,10 @@ theorem etcdmain.startEtcd.wp_linked (Ap : List _root_.Perennial.net.url.URL →
     (Er : GoInterface → IProp GF) (G W : Loc → IProp GF)
     (hW : ∀ srv, W srv ⊢ W srv ∗ etcdmain.serverRuns srv)
     (wp_StartEtcd : embed.StartEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W)
-    (wp_StopNotify : EtcdServer.StopNotify.law (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcd.spec (GF := GF) (hG := hG) Ap Ac Er G W :=
   etcdmain.startEtcd.wp_proof Ap Ac Er G W hW wp_StartEtcd (etcdmain.ownStart_Validate_linked wp_Compact)
-    (osutil.RegisterInterruptHandler.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock) wp_StopNotify
+    (osutil.RegisterInterruptHandler.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock) EtcdServer.StopNotify.wp_proof
     EtcdServer.ReadyNotify.wp_proof embed_config.embed.Etcd.wp_Err
 
 /-- What `startEtcd` needs at a command line's settings: the rights to listen on its peer URLs `ps` and its client URL `u`, and the member's `Fm`. -/

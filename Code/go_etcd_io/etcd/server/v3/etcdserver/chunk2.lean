@@ -660,6 +660,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_RoleRevokePermission_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RoleRevokePermission" EtcdServer.RoleRevokePermission.impl
   ptr_Start_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Start" EtcdServer.Start.impl
   ptr_Stop_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Stop" EtcdServer.Stop.impl
+  ptr_StopNotify_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"StopNotify" EtcdServer.StopNotify.impl
   ptr_Stopping_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Stopping" EtcdServer.Stopping.impl
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"StoppingNotify" EtcdServer.StoppingNotify.impl
   ptr_StorageVersion_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion" EtcdServer.StorageVersion.impl
@@ -927,6 +928,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_RoleRevokePermission_unfold
   EtcdServer.TypeAssumptions.ptr_Start_unfold
   EtcdServer.TypeAssumptions.ptr_Stop_unfold
+  EtcdServer.TypeAssumptions.ptr_StopNotify_unfold
   EtcdServer.TypeAssumptions.ptr_Stopping_unfold
   EtcdServer.TypeAssumptions.ptr_StoppingNotify_unfold
   EtcdServer.TypeAssumptions.ptr_StorageVersion_unfold

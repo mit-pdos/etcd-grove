@@ -79,6 +79,9 @@ translate = [
   # client/v3/concurrency's Session: the client's context and logger
   "Client.Ctx",
   "Client.GetLogger",
+  # (p2-su-batch, 2026-12-25) the client over the server itself that `v3client.New` builds for the lock and election services
+  "NewCtxClient", "Option", "WithZapLogger", "NewKVFromKVClient", "NewMaintenanceFromMaintenanceClient",
+  "NewClusterFromClusterClient", "NewAuthFromAuthClient",
   "NoLease",
   # the transaction model: comparisons
   "Compare",

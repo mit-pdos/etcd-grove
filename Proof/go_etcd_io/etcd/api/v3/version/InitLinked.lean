@@ -185,6 +185,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   ipersist HV3_8
   ipersist HV3_5
   ipersist HAPIVersion
+  ipersist HGitSHA
   iframe Hown
   imodintro
   isplitr
