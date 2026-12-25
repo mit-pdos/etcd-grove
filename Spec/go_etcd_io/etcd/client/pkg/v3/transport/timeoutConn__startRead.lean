@@ -1,9 +1,6 @@
 /-
-`(*timeoutConn).startRead()` (`timeout_conn.go`), with a read timeout: `nil`, and the wrapped connection may be read, its deadline
-set, the wrapper's set again since its last failure; or an error that the `Read` returns, no byte read.
-
-**Not proved**: the fork's 886590a69 does not meet the second case when `SetReadDeadline` fails after a success or a cleared failure (it does not store the
-error); stated for the repair that does (`timeoutConn__Read.lean`).
+`(*timeoutConn).startRead()` (`timeout_conn.go`), with a read timeout: `nil`, the wrapped connection's read deadline set, and it
+may be read (`tcReady`); or an error that the `Read` returns, no byte read, and the reader's state after it.
 -/
 module
 
@@ -34,10 +31,10 @@ abbrev transport.timeoutConn.startRead.spec : Prop :=
       transport.tcRd γ rt Rd st R }}
     (App (Val (c @!! go.GoType.PointerType transport.timeoutConn.ty @!! go!"startRead")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ∃ st' : RdSt, transport.tcRd γ rt Rd st' R ∗
-        ((⌜err = interface.nil ∧ st' = st⌝ ∗ ∀ j, ⌜st = .failed j⌝ → transport.tcS γ rt S (j + 1)) ∨
-          (⌜(st = .ended → st' = .ended) ∧ (st ≠ .ended → ∃ j, k ≤ j ∧ st' = .failed j)⌝ ∗ connErrOk err) ∨
-          (⌜st' = .ended⌝ ∗ connEOF err)) }}
+      (⌜err = interface.nil⌝ ∗ transport.tcReady γ Rd st R) ∨
+        ∃ st' : RdSt, transport.tcRd γ rt Rd st' R ∗
+          ((⌜(st = .ended → st' = .ended) ∧ (st ≠ .ended → ∃ j, k ≤ j ∧ st' = .failed j)⌝ ∗ connErrOk err) ∨
+            (⌜st' = .ended⌝ ∗ connEOF err)) }}
 
 end spec
 

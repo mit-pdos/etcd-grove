@@ -1,9 +1,6 @@
 /-
 The proof of `transport.newListener`, TLS and socket options off. With a timeout the listener is an `*rwTimeoutListener`, whose
 right to serve is made of the wrapped listener's (`rwTimeoutListener_serve`), so this file sees `lisServe`'s body.
-
-**Waits for `rwTimeoutListener.Accept.spec`**: the hypothesis `hAccept` is not proved (`Spec/.../rwTimeoutListener__Accept.lean`), so `Link` does not have this
-proof yet.
 -/
 module
 
@@ -39,7 +36,7 @@ theorem transport.rwTimeoutListener_serve
     (ln : Loc) (l : GoInterface) (wt rt : w64) (la : GoString) (P Q : GoString → Proto GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗
       ln.[transport.rwTimeoutListener, go!"Listener"] ↦□ l ∗ ln.[transport.rwTimeoutListener, go!"writeTimeout"] ↦□ wt ∗
-      ln.[transport.rwTimeoutListener, go!"readTimeout"] ↦□ rt ∗ lisServe l (netAccepted la P Q) ⊢
+      ln.[transport.rwTimeoutListener, go!"readTimeout"] ↦□ rt ∗ lisServe l (netAcceptedFinal la P Q) ⊢
       lisServe (GF := GF) (interface.mkOk (go.GoType.PointerType transport.rwTimeoutListener.ty) #ln) (netAccepted la P Q) := by
   unfold lisServe
   iintro ⟨#Hi, #Listener, #Hw, #Hr, ⟨%ii, %A, %h, #Hsh, #Ha, A⟩⟩
@@ -110,6 +107,11 @@ theorem transport.newListener.wp_proof
       ileft; ipureintro; rfl
     icases H with (⟨%he, Hs⟩ | ⟨%hl, #He⟩)
     · subst he
+      ihave Hs : lisServe l (netAccepted la P Q) $$ [Hs]
+      · iapply lisServe_mono $$ [$Hs]
+        iintro !> %c H
+        imodintro
+        iapply netAcceptedFinal_plain $$ H
       wp_auto
       cases hsk : v.skipTLSInfoCheck'
       · wp_auto
@@ -147,7 +149,11 @@ theorem transport.newListener.wp_proof
       iright
       iframe He
       ipureintro; rfl
-  · ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hlo
+  · replace hlc : v.ListenConfig'.Control' = func.nil := by
+      rcases hlc with h | h
+      · rw [h.1, h.2] at hb2; cases hb2
+      · exact h
+    ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hlo
     iStructNamed Hlo
     ihave %Hnc := typedPointsto_not_null _ _ _ $$ ListenConfig
     wp_auto

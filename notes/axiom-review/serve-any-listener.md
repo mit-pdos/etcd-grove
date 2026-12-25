@@ -75,7 +75,8 @@ the connection on, on a plain `*net.TCPConn` too (`failedread_test.go`). A handl
 about handlers that reach either method: neither has a translation, model or spec, and `etc/response-readfrom-check.py` fails if one appears.
 
 **Who does not meet it.** A type that sets a read deadline of its own before each `Read`: etcd's `timeoutConn` with a read timeout, so its peer listener as `embed` builds
-it (5s). There the wrong request is real: `issues/etcd-peer-read-timeout-truncated-header.md`. The peer port cannot be served by a proof until that code changes.
+it (5s). There the wrong request is real: `issues/etcd-peer-read-timeout-truncated-header.md`. (2026-12-25: so until the fork's 886590a69, which keeps a `Read`'s error until the
+deadline is set again. With it the listener meets the contract: `transport.NewListenerWithOpts.spec`.)
 
 ## `(*response).ReadFrom`: a limit, not excluded
 

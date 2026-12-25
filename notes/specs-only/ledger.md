@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-25: etcd's timeout listener with timeouts (`p2-su-timeoutconn/2026-12-24`)
+
+- **Specs.** `timeoutConn.{Read,Write}.spec`, `rwTimeoutListener.Accept.spec`, `newKeepAliveListener.spec`, `newListener.spec`,
+  `NewListenerWithOpts.spec`, `keepaliveListener.Accept.spec`, `NewKeepAliveListener.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/`). New:
+  `timeoutConn.{startRead,SetReadDeadline,SetDeadline}.spec`, `NewTimeoutListener.spec`.
+- **Defect.** They asked for no read timeout, or no timeout at all. The peer listener `embed` makes has both (5s).
+- **Evidence.** The fork's 886590a69 keeps a `Read`'s error until the read deadline is set again. It does not keep the error of its own
+  `SetReadDeadline` (`nonissues/etcd-timeoutconn-deadline-error-not-kept.md`), which is harmless over a TCP connection only.
+- **Change.** The timeouts are arbitrary. `rwTimeoutListener.Accept` asks that the wrapped connections be `connDeadlineFinal` (new,
+  `Proof/net/ListenerDeadline.lean`: after a failed `SetReadDeadline` or `SetDeadline` no `Read` returns a byte), proved of a `*net.TCPConn`; the keep-alive
+  listener's two specs take and give it. `newListener`'s and `NewListenerWithOpts`'s premise "no timeout" becomes "no timeout, or the options'
+  `ListenConfig` has no `Control` function", which every option of the package meets. `newKeepAliveListener` takes such a `ListenConfig` or `nil`.
+- **Decision.** Asked for by the start-up proof's lead. No axiom, no contract of `Proof/net/ListenerOk.lean` and nothing of the net extension changes.
+  `SpecPlan/` is not touched.
+
 ## 2026-12-24: `flags.verifyEnv` and `flags.SetFlagsFromEnv` read the machine's environment (`p2-su-flagenv/2026-12-24`)
 
 - **Specs.** `flags.verifyEnv.spec`, `flags.SetFlagsFromEnv.spec` (`Spec/go_etcd_io/etcd/pkg/v3/flags/`).

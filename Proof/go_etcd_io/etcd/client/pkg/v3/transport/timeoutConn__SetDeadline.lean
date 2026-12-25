@@ -26,7 +26,7 @@ theorem transport.timeoutConn.SetDeadline.wp_proof :
   intro γ c ii wt rt cn P Q D S Rd k tm
   wp_start as ⟨#Hc, HD⟩
   iunfold transport.isTimeoutConn at Hc
-  icases Hc with ⟨#HConn, -, -, #Hm, -, %γm, #Hmu⟩
+  icases Hc with ⟨#HConn, -, -, #Hm, -, -, %γm, #Hmu⟩
   iunfold connMethodsOk at Hm
   icases Hm with ⟨-, -, -, -, -, #HM, -⟩
   iunfold rdlMethodOk at HM

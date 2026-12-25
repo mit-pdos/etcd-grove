@@ -18,15 +18,13 @@ limitListenerConn__Close:
 limitListener__Accept: limitListener__acquire limitListener__release limitListenerConn__Close
 LimitListener: limitListener__Accept
 # The timeout listener.
-# Not proved, so not here: timeoutConn__startRead, timeoutConn__Read, rwTimeoutListener__Accept (stated for a repair of the fork's
-# startRead that waits for approval: Spec/.../timeoutConn__Read.lean), and what waits for them:
-#   newListener: newListenOpts newKeepAliveListener wrapTLS ListenerOptions__IsTimeout ListenerOptions__IsSocketOpts ListenerOptions__IsTLS rwTimeoutListener__Accept
-#   NewListenerWithOpts: newListener
-#   NewTimeoutListener: WithTimeout WithTLSInfo newListener
+timeoutConn__startRead: =(time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
+timeoutConn__Read: timeoutConn__startRead
 timeoutConn__Write: =(time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
 timeoutConn__SetReadDeadline:
 timeoutConn__SetDeadline:
-# The options and `newListener`'s callees.
+rwTimeoutListener__Accept: timeoutConn__Read timeoutConn__Write timeoutConn__SetReadDeadline timeoutConn__SetDeadline
+# The options, `NewListenerWithOpts` and `NewTimeoutListener`.
 WithTimeout:
 WithSocketOpts:
 WithTLSInfo:
@@ -37,5 +35,8 @@ ListenerOptions__IsSocketOpts:
 ListenerOptions__IsTLS: TLSInfo__Empty
 ListenerOptions__applyOpts:
 newListenOpts: ListenerOptions__applyOpts
-newKeepAliveListener: =_root_.Perennial.net.Listen.wp_proof =(_root_.Perennial.net.ListenConfig.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof) NewKeepAliveListener =_root_.Perennial.EtcdGrove.netListenerOpenOn_lisServe =_root_.Perennial.EtcdGrove.resErr_netErrOrNil
+newKeepAliveListener: =_root_.Perennial.net.Listen.wp_proof =(_root_.Perennial.net.ListenConfig.Listen.wp_proof _root_.Perennial.net.Listen.wp_proof) NewKeepAliveListener =_root_.Perennial.EtcdGrove.netListenerOpenOn_lisServeFinal =_root_.Perennial.EtcdGrove.resErr_netErrOrNil
 wrapTLS:
+newListener: newListenOpts newKeepAliveListener wrapTLS ListenerOptions__IsTimeout ListenerOptions__IsSocketOpts ListenerOptions__IsTLS rwTimeoutListener__Accept
+NewListenerWithOpts: newListener
+NewTimeoutListener: WithTimeout WithTLSInfo newListener

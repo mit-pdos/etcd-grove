@@ -28,7 +28,7 @@ abbrev transport.newKeepAliveListener.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport ∗ lisAddrProto la P Q ∗ (⌜cfg = null⌝ ∨ cfg ↦{dc} lc) }}
     (App (App (Val (@! transport.newKeepAliveListener)) (Val #cfg)) (Val #la))
   {{ (l : GoInterface) (err : GoInterface), RET (PairV #l #err); (⌜cfg = null⌝ ∨ cfg ↦{dc} lc) ∗
-      ((⌜err = interface.nil⌝ ∗ lisServe l (netAccepted la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err)) }}
+      ((⌜err = interface.nil⌝ ∗ lisServe l (netAcceptedFinal la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err)) }}
 
 end spec
 

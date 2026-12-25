@@ -41,7 +41,7 @@ theorem transport.NewTimeoutListener.wp_proof
   wp_auto
   wp_apply hNew scheme _ (DFrac.own 1) [f1, f2]
     [fun v => { v with writeTimeout' := wt, readTimeout' := rd }, fun v => { v with tlsInfo' := t }] (DFrac.own 1) dt
-    (zero_val transport.SocketOpts) ti la P Q h1 h2 h3 ⟨rfl, rfl⟩ rfl $$ [Hsl Hti] as %l %err ⟨-, -, Hti, H⟩
+    (zero_val transport.SocketOpts) ti la P Q h1 h2 h3 ⟨rfl, rfl⟩ (.inr rfl) $$ [Hsl Hti] as %l %err ⟨-, -, Hti, H⟩
   · iframe Ha Hsl
     isplitr
     · iapply BigSepL2.bigSepL2_cons.2

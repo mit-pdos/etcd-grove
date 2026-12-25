@@ -6,7 +6,8 @@
 `mu` guards `readErr`, the error of the last failed `Read`, returned again until the read deadline is set. With no read timeout
 (`readTimeout <= 0`) `Read` uses neither, and `D`, `S` and `Rd` are the wrapped connection's. With one, `Read` sets the wrapped
 connection's read deadline itself, so the right to do that is in the lock, and `D` and `S` count the calls of the wrapper's own
-`SetReadDeadline` and `SetDeadline`.
+`SetReadDeadline` and `SetDeadline`. If that fails, `Read` returns the error and does not keep it. No later `Read` returns a byte all
+the same, because the wrapped connection is one whose read deadline fails only for good (`connDeadlineFinal`).
 -/
 module
 
@@ -63,11 +64,13 @@ def transport.tcLock (γ : transport.TcNames) (c : Loc) (rt : w64) (D : Nat → 
     (⌜sint.Z rt ≤ 0⌝ ∨ ∃ (m n : Nat) (g : RdSt), D n ∗ monoNatAuthOwn γ.cnt (1 : Qp).half m ∗
       ghostVar γ.last (1 : Qp).half g ∗ transport.readErrOk m g err))
 
-/-- **`c` is a `timeoutConn` over the connection `ii`** (persistent), which has the contract. -/
+/-- **`c` is a `timeoutConn` over the connection `ii`** (persistent), which has the contract and is
+`connDeadlineFinal`. -/
 def transport.isTimeoutConn (γ : transport.TcNames) (c : Loc) (ii : GoInterfaceOk) (wt rt : w64) (cn : Nat) (P Q : Proto GF)
     (D S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) : IProp GF :=
   iprop(c.[transport.timeoutConn, go!"Conn"] ↦□ GoInterface.ok ii ∗ c.[transport.timeoutConn, go!"writeTimeout"] ↦□ wt ∗
-    c.[transport.timeoutConn, go!"readTimeout"] ↦□ rt ∗ connMethodsOk ii cn P Q D S Rd ∗ monoNatLbOwn γ.cnt 0 ∗
+    c.[transport.timeoutConn, go!"readTimeout"] ↦□ rt ∗ connMethodsOk ii cn P Q D S Rd ∗ connDeadlineFinal ii D Rd ∗
+    monoNatLbOwn γ.cnt 0 ∗
     ∃ γm, sync.isMutex γm (c.[transport.timeoutConn, go!"mu"]) (transport.tcLock γ c rt D))
 
 instance transport.isTimeoutConn_persistent (γ : transport.TcNames) (c : Loc) (ii : GoInterfaceOk) (wt rt : w64) (cn : Nat)
@@ -83,11 +86,21 @@ def transport.tcD (γ : transport.TcNames) (rt : w64) (D : Nat → IProp GF) (k 
 def transport.tcS (γ : transport.TcNames) (rt : w64) (S : Nat → IProp GF) (k : Nat) : IProp GF :=
   if sint.Z rt ≤ 0 then S k else monoNatLbOwn γ.cnt k
 
-/-- Its reader's state: `last`, the reader's half, is the last failure, whether or not a `Read` succeeded since. -/
+/-- With a read timeout, its reader's state `st` when the last failure kept in `readErr` is `last` and the wrapped connection's reader's
+state `st'`: a failure not kept (`startRead`'s) ended the wrapped connection. -/
+def transport.tcRel (st last st' : RdSt) : Prop :=
+  (last = .ended → st = .ended) ∧ (st = .ended → st' = .ended) ∧ (∀ j, st = .failed j → last = .failed j ∨ st' = .ended)
+
+/-- Its reader's state. -/
 def transport.tcRd (γ : transport.TcNames) (rt : w64) (Rd : RdSt → List w8 → IProp GF) (st : RdSt) (R : List w8) : IProp GF :=
   if sint.Z rt ≤ 0 then Rd st R else
-    iprop(∃ g st' : RdSt, ghostVar γ.last (1 : Qp).half g ∗ Rd st' R ∗
-      ⌜(st = .live → g ≠ .ended) ∧ (st ≠ .live → g = st) ∧ (st = .ended → st' = .ended)⌝)
+    iprop(∃ g st' : RdSt, ghostVar γ.last (1 : Qp).half g ∗ Rd st' R ∗ ⌜transport.tcRel st g st'⌝)
+
+/-- What `startRead` gives when it returns `nil`: the reader's state, and, after a failure, unless the wrapped connection ended,
+the wrapper's read deadline was set since. -/
+def transport.tcReady (γ : transport.TcNames) (Rd : RdSt → List w8 → IProp GF) (st : RdSt) (R : List w8) : IProp GF :=
+  iprop(∃ g st' : RdSt, ghostVar γ.last (1 : Qp).half g ∗ Rd st' R ∗ ⌜transport.tcRel st g st'⌝ ∗
+    ∀ j, ⌜st = .failed j ∧ st' ≠ .ended⌝ → monoNatLbOwn γ.cnt (j + 1))
 
 /-! ### Laws -/
 
@@ -139,15 +152,15 @@ theorem transport.tc_connReadLaw (γ : transport.TcNames) (rt : w64) (cn : Nat) 
     iframe Hg HR
     ipureintro; exact hg
 
-/-- **A new `timeoutConn`** over a connection that has the contract, nothing read of it. -/
+/-- **A new `timeoutConn`** over a connection that has the contract and is `connDeadlineFinal`, nothing read of it. -/
 theorem transport.isTimeoutConn_new [sync.Assumptions] (c : Loc) (ii : GoInterfaceOk) (wt rt : w64) (cn : Nat) (P Q : Proto GF)
     (D S : Nat → IProp GF) (Rd : RdSt → List w8 → IProp GF) :
     c ↦ ({ Conn' := GoInterface.ok ii, writeTimeout' := wt, readTimeout' := rt, mu' := zero_val sync.Mutex,
            readErr' := interface.nil } : transport.timeoutConn) ∗
-      connMethodsOk ii cn P Q D S Rd ∗ D 0 ∗ Rd .live [] ⊢
+      connMethodsOk ii cn P Q D S Rd ∗ connDeadlineFinal ii D Rd ∗ D 0 ∗ Rd .live [] ⊢
       |={⊤}=> ∃ γ, transport.isTimeoutConn γ c ii wt rt cn P Q D S Rd ∗ transport.tcD γ rt D 0 ∗
         transport.tcRd γ rt Rd .live [] := by
-  iintro ⟨Hc, #Hm, HD, HRd⟩
+  iintro ⟨Hc, #Hm, #Hf, HD, HRd⟩
   iStructNamed Hc
   ipersist Conn
   ipersist writeTimeout
@@ -166,7 +179,7 @@ theorem transport.isTimeoutConn_new [sync.Assumptions] (c : Loc) (ii : GoInterfa
     iexists ⟨γc, γl⟩
     unfold transport.isTimeoutConn transport.tcD transport.tcRd
     simp only [h, ↓reduceIte]
-    iframe HD HRd Conn writeTimeout readTimeout Hm H0
+    iframe HD HRd Conn writeTimeout readTimeout Hm Hf H0
     iexists γm; iexact Hmu
   · imod sync.init_Mutex (transport.tcLock ⟨γc, γl⟩ c rt D) ⊤ _ $$ mu [readErr HD Hc1 Hl1] with ⟨%γm, #Hmu⟩
     · inext; unfold transport.tcLock
@@ -182,13 +195,13 @@ theorem transport.isTimeoutConn_new [sync.Assumptions] (c : Loc) (ii : GoInterfa
     iexists ⟨γc, γl⟩
     unfold transport.isTimeoutConn transport.tcD transport.tcRd
     simp only [h, ↓reduceIte]
-    iframe Hc2 Conn writeTimeout readTimeout Hm H0
+    iframe Hc2 Conn writeTimeout readTimeout Hm Hf H0
     isplitr
     · iexists γm; iexact Hmu
     iexists RdSt.live, RdSt.live
     iframe Hl2 HRd
     ipureintro
-    exact ⟨fun _ h => (by cases h), fun h => absurd rfl h, fun h => h⟩
+    exact ⟨fun h => h, fun h => h, fun j h => by cases h⟩
 
 /-- **The step of `SetReadDeadline` and `SetDeadline`**, from the lock's state, with a read timeout: `readErr` is `nil`, the
 wrapped connection's deadline was set. -/

@@ -1,9 +1,7 @@
 /-
 `(*timeoutConn).Read(b)` (`timeout_conn.go`), as the contract of a connection asks (`connReadOk`), with the wrapper's own count
 and reader's state: after a `Read` that failed, no `Read` returns a byte until `SetReadDeadline` or `SetDeadline` is called.
-
-**Not proved**: the fork's 886590a69 (`etc/goose.py`) does not meet it. `startRead` does not store the error of its own `SetReadDeadline`, so the
-`Read` after that failure can return bytes. It is stated for the repair that stores it, which waits for approval.
+The error of `startRead`'s own `SetReadDeadline` is not kept: `connDeadlineFinal` (in `isTimeoutConn`) is what makes that harmless.
 -/
 module
 

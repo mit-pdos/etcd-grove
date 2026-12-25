@@ -16,6 +16,7 @@ A linking module (`CLAUDE.md`, "Import tiers"): it composes the net package's re
 module
 
 public import Proof.net.ListenerFwd
+public import Proof.net.ListenerDeadline
 import all Proof.net.ListenerOk
 import all Proof.net.ListenerServe
 public import Proof.net.ListenerServe
@@ -129,12 +130,13 @@ theorem rdlD_laws (γn : GName) (m0 cn : Nat) :
     imodintro; iexact H
   · imodintro; iexact H0
 
-/-- The update of `SetReadDeadline` and `SetDeadline`, by who has the right to call them: it counts the call. -/
+/-- The update of `SetReadDeadline` and `SetDeadline`, by who has the right to call them: it counts the call. One that fails found
+the end closed, which reads nothing more. -/
 theorem deadline_counted_au (γn : GName) (m0 cn j : Nat) (kind : w64) (hk : kind ≠ W64 2) (set : Bool) :
     rdlShared (hG := hG) γn m0 cn ∗ rdlD (hG := hG) γn j ⊢
       |={⊤,∅}=> ∃ st, netEnd (NG (Gg := hG.goose_globalGS)) cn true st ∗
         ∀ res st', ⌜DeadlineOutcome st kind set res st'⌝ -∗ netEnd (NG (Gg := hG.goose_globalGS)) cn true st' ={∅,⊤}=∗
-          rdlD (hG := hG) γn (j + 1) := by
+          rdlD (hG := hG) γn (j + 1) ∗ (⌜res = none⌝ ∨ readDead (Gg := hG.goose_globalGS) cn true) := by
   unfold rdlShared rdlD
   iintro ⟨⟨%γ, #He, #Hreg, -, #Hinv⟩, HD⟩
   imod reg_open_full cn γ true true $$ Hreg He
@@ -189,7 +191,19 @@ theorem deadline_counted_au (γn : GName) (m0 cn j : Nat) (kind : w64) (hk : kin
     · exact Hok.2.2 (by simpa [hcl] using h)
   imod Hcl $$ Hend Hdir HwQ Hr Hrd Hx Hcc %hp with -
   imodintro
-  iexact HD
+  iframe HD
+  by_cases hcl : st.closed = true
+  · iright
+    unfold readDead
+    iexists γ
+    iframe He
+    iright
+    iapply monoNatLbOwn_le 1 ?_ $$ Hclb
+    rw [ite_eq_left hcl]; exact Nat.le_max_right _ _
+  · ileft; ipureintro
+    unfold DeadlineOutcome at Hc
+    rw [ite_eq_right hcl] at Hc
+    exact Hc.1
 
 /-- What the last `Read` of an accepted `*net.TCPConn` leaves (persistent): after a failure, the end reads nothing more
 (`readDead`), or its read deadline expired when it had been set `j` times (`netExpired`); once it ended, the end reads nothing more. -/
@@ -558,6 +572,56 @@ theorem eof_connEOF (eof : GoInterface) :
   iframe He
   iapply eof_netErrOk $$ [$Hio $He]
 
+/-- **A `*net.TCPConn` that is the acceptor's end of `cn` is `connDeadlineFinal`**: `SetReadDeadline` and `SetDeadline` fail only
+once it is closed (`DeadlineOutcome`), and a closed end reads nothing. -/
+theorem connAt_connDeadlineFinal (γn : GName) (m0 : Nat) (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) (P : Proto GF) :
+    net.connAt (GF := GF) t cn true a la ra ∗ rdlShared (hG := hG) γn m0 cn ⊢
+      connDeadlineFinal ⟨go.GoType.PointerType net.TCPConn.ty, #t⟩ (rdlD (hG := hG) γn) (tcpRd (hG := hG) m0 cn P) := by
+  iintro ⟨#Hc, #Hrdl⟩
+  ihave #Hsys := net.connAt_errnoOk _ _ _ _ _ _ $$ Hc
+  unfold connDeadlineFinal
+  isplit
+  · unfold rdlFinalOk
+    iintro !> %k %tm !> %Φ HD HΦ
+    iapply net.Conn.SetDeadline.wp_proof t cn true a la ra tm (fun res => iprop(rdlD (hG := hG) γn (k + 1) ∗
+      (⌜res = none⌝ ∨ readDead (Gg := hG.goose_globalGS) cn true))) $$ [HD]
+    · iframe Hc
+      iapply deadline_counted_au γn m0 cn k (W64 0) (by decide) $$ [$Hrdl $HD]
+    iintro !> %err ⟨%res, ⟨HD, #Hd⟩, #HE⟩
+    iapply HΦ
+    iframe HD
+    isplitr
+    · iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+    icases Hd with (%h | #Hd)
+    · subst h
+      ileft; iunfold net.resErr at HE; iexact HE
+    · iright
+      iintro !> %st %R H
+      iunfold tcpRd at H
+      icases H with ⟨H, -⟩
+      unfold tcpRd tcpLast
+      iframe H Hd
+  · unfold rdlFinalOk
+    iintro !> %k %tm !> %Φ HD HΦ
+    iapply net.Conn.SetReadDeadline.wp_proof t cn true a la ra tm (fun res => iprop(rdlD (hG := hG) γn (k + 1) ∗
+      (⌜res = none⌝ ∨ readDead (Gg := hG.goose_globalGS) cn true))) $$ [HD]
+    · iframe Hc
+      iapply deadline_counted_au γn m0 cn k (W64 1) (by decide) $$ [$Hrdl $HD]
+    iintro !> %err ⟨%res, ⟨HD, #Hd⟩, #HE⟩
+    iapply HΦ
+    iframe HD
+    isplitr
+    · iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+    icases Hd with (%h | #Hd)
+    · subst h
+      ileft; iunfold net.resErr at HE; iexact HE
+    · iright
+      iintro !> %st %R H
+      iunfold tcpRd at H
+      icases H with ⟨H, -⟩
+      unfold tcpRd tcpLast
+      iframe H Hd
+
 /-- **A `*net.TCPConn` that is the acceptor's end of `cn` has the methods of a connection**, its reader's state
 `tcpRd`. -/
 theorem connAt_connMethodsOk (γn : GName) (m0 : Nat) (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) (P Q : Proto GF) :
@@ -741,25 +805,17 @@ theorem connAt_connMethodsOk (γn : GName) (m0 : Nat) (t : Loc) (cn : Nat) (a : 
     iframe Hcl
     iapply resErr_netErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
   isplitr
-  · unfold rdlMethodOk
-    iintro !> %k %tm !> %Φ HD HΦ
-    iapply net.Conn.SetDeadline.wp_proof t cn true a la ra tm (fun _ => rdlD (hG := hG) γn (k + 1)) $$ [HD]
-    · iframe Hc
-      iapply deadline_counted_au γn m0 cn k (W64 0) (by decide) $$ [$Hrdl $HD]
-    iintro !> %err ⟨%res, HD, #HE⟩
-    iapply HΦ
-    iframe HD
-    iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+  · iapply rdlFinalOk_methodOk _ _ (tcpRd (hG := hG) m0 cn P)
+    ihave #H := connAt_connDeadlineFinal γn m0 t cn a la ra P $$ [$Hc $Hrdl]
+    iunfold connDeadlineFinal at H
+    icases H with ⟨#H, -⟩
+    iexact H
   isplitr
-  · unfold rdlMethodOk
-    iintro !> %k %tm !> %Φ HD HΦ
-    iapply net.Conn.SetReadDeadline.wp_proof t cn true a la ra tm (fun _ => rdlD (hG := hG) γn (k + 1)) $$ [HD]
-    · iframe Hc
-      iapply deadline_counted_au γn m0 cn k (W64 1) (by decide) $$ [$Hrdl $HD]
-    iintro !> %err ⟨%res, HD, #HE⟩
-    iapply HΦ
-    iframe HD
-    iapply resErr_connErrOrNil _ _ _ _ _ _ _ net.edTyped_none $$ [$Hsys $HE]
+  · iapply rdlFinalOk_methodOk _ _ (tcpRd (hG := hG) m0 cn P)
+    ihave #H := connAt_connDeadlineFinal γn m0 t cn a la ra P $$ [$Hc $Hrdl]
+    iunfold connDeadlineFinal at H
+    icases H with ⟨-, #H⟩
+    iexact H
   isplitr
   · unfold deadlineMethodOk
     iintro !> %tm !> %Φ - HΦ
@@ -836,7 +892,7 @@ theorem connAt_connMethodsOk (γn : GName) (m0 : Nat) (t : Loc) (cn : Nat) (a : 
 `Accept`'s, by who holds `A`, which `Accept` gives back. Wherever the listener's state is kept (an invariant made here,
 `netListenerOpenOn_lisServe`, or the one of #102's `netListenerServe`), these two are all that is needed of it. Private: `A` is the caller's choice, so whoever could use this could take a trivial one
 and accept beside the server (`lisServe`'s docstring). -/
-private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoString) (P Q : GoString → Proto GF) (A : IProp GF) :
+private theorem tcpLis_serveFinal (t : Loc) (lv : w64) (x : GoInterface) (la : GoString) (P Q : GoString → Proto GF) (A : IProp GF) :
     net.lisAt (GF := GF) t lv x ∗ netLisOn (extLocalGS netExt (L := hG.goose_localGS)) lv la ∗
       □ (|={⊤,∅}=> ∃ o, netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la o ∗
           ∀ res, ⌜LisCloseOutcome o res false⌝ -∗
@@ -853,7 +909,7 @@ private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoStri
                   A ∗ connEnd (Gg := hG.goose_globalGS) cn true (Q a) (P a) [] [] ∗
                     connFresh (Gg := hG.goose_globalGS) cn true ∗ rdlTok (Gg := hG.goose_globalGS) cn true false))) ∗
       A ⊢
-      lisServe (interface.mkOk (go.GoType.PointerType net.TCPListener.ty) #t) (tcpAccepted la P Q) ∗
+      lisServe (interface.mkOk (go.GoType.PointerType net.TCPListener.ty) #t) (tcpAcceptedFinal la P Q) ∗
         lisClosable (interface.mkOk (go.GoType.PointerType net.TCPListener.ty) #t) := by
   iintro ⟨#Hla, #Hon, #Hcl, #Hacc, HA⟩
   ihave #Hsys := net.lisAt_errnoOk _ _ _ $$ Hla
@@ -915,20 +971,22 @@ private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoStri
         ileft
         isplitr
         · ipureintro; exact Herr
-        unfold tcpAccepted
+        unfold tcpAcceptedFinal
         iexists a, cn, tc, la', ra
         iframe Hca
         isplitr
         · ipureintro; exact Ha
         isplitr
         · ipureintro; rfl
-        unfold netConnOk
+        unfold netConnFinalOk
         iexists ⟨go.GoType.PointerType net.TCPConn.ty, #tc⟩, rdlD (hG := hG) γn, rdlS (hG := hG) γn, tcpRd (hG := hG) m0 cn (P a)
         iframe Hsend Hfr HD
         isplitr
         · ipureintro; rfl
         isplitr
         · iapply connAt_connMethodsOk $$ [$Hca $His $Hrdl]
+        isplitr
+        · iapply connAt_connDeadlineFinal $$ [$Hca $Hrdl]
         · iapply tcpRd_new
           iapply recvTok_L $$ Hrecv
       · imodintro
@@ -941,19 +999,47 @@ private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoStri
     iframe Hsh
     ipureintro; rfl
 
+/-- `tcpLis_serveFinal`, without `connDeadlineFinal`. Private as it is. -/
+private theorem tcpLis_serve (t : Loc) (lv : w64) (x : GoInterface) (la : GoString) (P Q : GoString → Proto GF) (A : IProp GF) :
+    net.lisAt (GF := GF) t lv x ∗ netLisOn (extLocalGS netExt (L := hG.goose_localGS)) lv la ∗
+      □ (|={⊤,∅}=> ∃ o, netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la o ∗
+          ∀ res, ⌜LisCloseOutcome o res false⌝ -∗
+            netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la false ={∅,⊤}=∗ True) ∗
+      □ (A -∗
+        ((|={⊤,∅}=> ∃ o, netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la o ∗
+            (netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la o ={∅,⊤}=∗ A)) ∧
+          ∀ a, ⌜addrOk a = true ∧ lisAccepts la a⌝ -∗
+            |={⊤,∅}=> ∃ o S, netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la o ∗
+              netPend (extGlobalGS netExt (G := hG.goose_globalGS)) a S ∗
+              (⌜o = true⌝ -∗ ∀ cn, ⌜cn ∈ S⌝ -∗ netLis (extLocalGS netExt (L := hG.goose_localGS)) lv la o -∗
+                netPend (extGlobalGS netExt (G := hG.goose_globalGS)) a (S \ {[cn]}) -∗
+                netConnAt (extGlobalGS netExt (G := hG.goose_globalGS)) cn a ={∅,⊤}=∗
+                  A ∗ connEnd (Gg := hG.goose_globalGS) cn true (Q a) (P a) [] [] ∗
+                    connFresh (Gg := hG.goose_globalGS) cn true ∗ rdlTok (Gg := hG.goose_globalGS) cn true false))) ∗
+      A ⊢
+      lisServe (interface.mkOk (go.GoType.PointerType net.TCPListener.ty) #t) (tcpAccepted la P Q) ∗
+        lisClosable (interface.mkOk (go.GoType.PointerType net.TCPListener.ty) #t) := by
+  iintro H
+  icases tcpLis_serveFinal t lv x la P Q A $$ H with ⟨Hl, #Hc⟩
+  iframe Hc
+  iapply lisServe_mono $$ [$Hl]
+  iintro !> %c Hc'
+  imodintro
+  iapply tcpAcceptedFinal_plain $$ Hc'
+
 /-- **An open listener of the network, shared**: the right to serve it, and the fact any thread closes it with. The
 protocols of the addresses it takes are set (at an address `la`, `la`'s alone). -/
-theorem netListenerOpenOn_lisServe (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF) :
+theorem netListenerOpenOn_lisServeFinal (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF) :
     netListenerOpenOn (hG := hG) l la ∗
         □ (∀ a, ⌜addrOk a = true ∧ lisAccepts la a⌝ → addrProto (Gg := hG.goose_globalGS) a (P a) (Q a)) ⊢
-      |={⊤}=> lisServe l (tcpAccepted la P Q) ∗ lisClosable l := by
+      |={⊤}=> lisServe l (tcpAcceptedFinal la P Q) ∗ lisClosable l := by
   unfold netListenerOpenOn
   iintro ⟨⟨%hX, %t, %lv, %x, %hl, #Hla, Hlis, #Hon⟩, #HP⟩
   subst hl
   imod lisInv_alloc _ _ lv la true $$ Hlis with #Hinv
   imod ghostVar_alloc (GF := GF) () with ⟨%γ, Hγ⟩
   imodintro
-  iapply tcpLis_serve t lv x la P Q (ghostVar γ 1 ())
+  iapply tcpLis_serveFinal t lv x la P Q (ghostVar γ 1 ())
   iframe Hla Hon Hγ
   isplitr
   · iintro !>
@@ -980,6 +1066,20 @@ theorem netListenerOpenOn_lisServe (l : GoInterface) (la : GoString) (P Q : GoSt
     imod Hk $$ %ho %cn %hcn Hl Hp Hat with H
     imodintro
     iframe Hγ H
+
+/-- `netListenerOpenOn_lisServeFinal`, without `connDeadlineFinal`. -/
+theorem netListenerOpenOn_lisServe (l : GoInterface) (la : GoString) (P Q : GoString → Proto GF) :
+    netListenerOpenOn (hG := hG) l la ∗
+        □ (∀ a, ⌜addrOk a = true ∧ lisAccepts la a⌝ → addrProto (Gg := hG.goose_globalGS) a (P a) (Q a)) ⊢
+      |={⊤}=> lisServe l (tcpAccepted la P Q) ∗ lisClosable l := by
+  iintro H
+  imod netListenerOpenOn_lisServeFinal l la P Q $$ H with ⟨Hl, #Hc⟩
+  imodintro
+  iframe Hc
+  iapply lisServe_mono $$ [$Hl]
+  iintro !> %c Hc'
+  imodintro
+  iapply tcpAcceptedFinal_plain $$ Hc'
 
 theorem netServeN_addrN (γ : GName) (a : GoString) : (↑(netServeN γ) : CoPset) ⊆ ⊤ \ ↑(addrN a) := by
   intro p hp

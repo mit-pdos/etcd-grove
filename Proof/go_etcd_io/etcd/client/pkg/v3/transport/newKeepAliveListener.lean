@@ -29,7 +29,7 @@ theorem transport.newKeepAliveListener.wp_proof
     (hListen : _root_.Perennial.net.Listen.spec (GF := GF) (hG := hG))
     (hCfg : _root_.Perennial.net.ListenConfig.Listen.spec (GF := GF) (hG := hG))
     (hNew : transport.NewKeepAliveListener.spec (GF := GF) (hG := hG))
-    (hServe : netListenerOpenOn_lisServe.law (GF := GF) (hG := hG))
+    (hServe : netListenerOpenOn_lisServeFinal.law (GF := GF) (hG := hG))
     (hErr : resErr_netErrOrNil.law (GF := GF) (hG := hG)) :
     transport.newKeepAliveListener.spec (GF := GF) (hG := hG) := by
   intro cfg dc lc la P Q hctl
