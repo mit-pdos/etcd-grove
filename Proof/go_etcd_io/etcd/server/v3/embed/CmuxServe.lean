@@ -8,7 +8,6 @@ module
 public import Proof.github_com.soheilhy.cmux.Defs
 public import Proof.github_com.soheilhy.cmux.PrefaceDefs
 public import Proof.google_golang_org.grpc.InvGrpcRun
-public import Proof.google_golang_org.grpc.InvGrpcDialOk
 
 @[expose] public section
 
@@ -26,16 +25,20 @@ variable [sem : go.Semantics]
 variable [cmux_sem : github_com.soheilhy.cmux.Assumptions]
 variable [π : NetProtoGS]
 
-/-- **What grpc's clients send is a client preface, or the start of one** (`grpcCliPI_first`): the premise `cmux.sentOk` of a `Match` whose
-matchers are only right about such bytes (`cmux.HTTP1.spec`). -/
-theorem embed.sentOk_grpc (la : GoString) (Svc : GrpcSvc GF) :
+/-- **What grpc's clients send is a client preface, or the start of one**: the statement of the axiom `grpcCliPI_first` (`InvGrpcDialOk.lean`),
+a hypothesis of `embed.serveCtx.serve`'s proof until that axiom is linked. (`cmux.preface` is the same bytes as `clientPrefaceBytes`.) -/
+abbrev embed.grpcPreface.law (Svc : GrpcSvc GF) : Prop :=
+  ∀ (cn : Nat) (W : List w8), grpcCliPI Svc cn W ⊢ ⌜W <+: clientPrefaceBytes ∨ clientPrefaceBytes <+: W⌝
+
+/-- The premise `cmux.sentOk` of a `Match` whose matchers are only right about such bytes (`cmux.HTTP1.spec`). -/
+theorem embed.sentOk_grpc (la : GoString) (Svc : GrpcSvc GF) (law : embed.grpcPreface.law Svc) :
     ⊢ cmux.sentOk la (fun _ => grpcCliPI Svc) cmux.prefaceOk := by
   unfold cmux.sentOk
   iintro !> %a %cn %R - H
   iunfold protoPrefix at H
   icases H with (%h | ⟨%ext, %h, H⟩)
   · ipureintro; subst h; exact Or.inl List.nil_prefix
-  · ihave %h2 := grpcCliPI_first Svc cn ext $$ H
+  · ihave %h2 := law cn ext $$ H
     ipureintro
     rcases h2 with h2 | h2
     · exact Or.inl (h.trans h2)

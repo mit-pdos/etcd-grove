@@ -29,7 +29,7 @@ theorem embed.serveCtx.createMux.wp_proof
     (wp_Handle : http.Handle_spec (GF := GF) (hG := hG)) :
     embed.serveCtx.createMux.spec (GF := GF) (hG := hG) := by
   unfold http.NewServeMux_spec at wp_NewServeMux
-  intro sctx mh dq handler
+  intro sctx mh dq dm handler
   wp_start as ⟨Huh, Hmh, %Hh⟩
   (try wp_auto)
   wp_apply wp_NewServeMux as %m Hm
@@ -37,7 +37,7 @@ theorem embed.serveCtx.createMux.wp_proof
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
   iapply wp_map_for_range (fun (_ : List GoString) (_ : Int) => iprop(http.muxOwn m [] ∗ httpmux_ptr ↦ m))
-    _ _ _ mh (∅ : GMap GoString GoInterface) (DFrac.own 1) $$ Hmh
+    _ _ _ mh (∅ : GMap GoString GoInterface) dm $$ Hmh
   iintro %keys %Hkeys
   isplitl [Hm httpmux]
   · iframe

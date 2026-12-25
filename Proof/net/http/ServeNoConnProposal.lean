@@ -1,7 +1,7 @@
 /-
 **PROPOSAL, NOT APPROVED: `(*http.Server).Serve` over a listener that never delivers a connection** (real start-up,
-2026-12-25; `/shared/tmp/ps2/p2-su-lisnone/request.md`). No module imports this file, no result rests on it, and it is in no
-baseline.
+2026-12-25; `/shared/tmp/ps2/p2-su-lisnone/request.md`). No result rests on the axiom, and it is in no baseline. Its
+statement, `ServerServe_noConnSpecOf`, is a hypothesis of `embed.serveCtx.serve`'s proof.
 
 etcd's `embed` serves gRPC and HTTP/1 on one port through cmux (`server/embed/serve.go`): `srv.Serve(m.Match(cmux.HTTP1()))`
 beside `gs.Serve(m.Match(cmux.HTTP2()))`. If every client of the port speaks HTTP/2, no matcher of the first listener ever

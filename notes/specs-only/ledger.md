@@ -1278,6 +1278,16 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-25: `createMux` only reads the user handlers' map; `Stop` cannot have a triple of its own (`p2-su-peers/2026-12-25`)
+
+- **Spec 1.** `embed.serveCtx.createMux.spec`. It asked for the whole map `userHandlers`; `serve` has it read-only (`ownServeCtx`). Any fraction now.
+- **Spec 2.** `(*grpc.Server).Stop` (`embed.grpcServeStop.law`, `embed/ServeParts.lean`; a hypothesis, not proved). `Serve` takes the server for good and returns
+  nothing of it, so nothing is left to tell `Stop` that `NewServer` built it, and a zero `grpc.Server` makes `Stop` panic. The law is `Serve`'s spec with
+  one more conclusion: `Stop` may be called now.
+- **Evidence.** `server/embed/serve.go:190-196` (the deferred `gs.Stop()`); grpc-go v1.84.0 `server.go:1676-1735`.
+- **Proposed.** `grpc.Server.Serve.spec` gains the conclusion. That changes the text of the axiom `grpc.Server.Serve.wp_proof`.
+- **Decision.** 1 ours: a proved spec, weaker premise. 2 open: a change at the trust boundary.
+
 ## 2026-12-25: `rafthttp.addPeerToProber` asks that the peer's address is an HTTP address reached with no proxy (`p2-su-httpproxy/2026-12-24`)
 
 - **Specs.** `rafthttp.addPeerToProber.spec` and its axiom `rafthttp.addPeerToProber.implOk` (`implSpec`).
