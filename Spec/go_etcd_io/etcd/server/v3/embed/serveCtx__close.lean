@@ -4,7 +4,7 @@ Lean-first.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.embed.StartParts
+public import Proof.go_etcd_io.etcd.server.v3.embed.ServersChan
 
 @[expose] public section
 
@@ -30,6 +30,14 @@ abbrev embed.serveCtx.close.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ embed.ownServeCtx Lc lg u sc }}
     (App (Val (sc @!! go.GoType.PointerType serveCtx.ty @!! go!"close")) (Val #()))
   {{ RET #(); embed.isClosedCtx sc }}
+
+/-- **`sctx.close()`** of a context that `serve` serves, by `serve`'s goroutine: any number of times (after `m.Serve` returns, and deferred). The channel is
+closed, what was sent on it stays to be received (`embed.isServers`). -/
+abbrev embed.serveCtx.close.specServed : Prop :=
+  ∀ (lg sc : Loc) (ch : GoChan) (γ : ChanNames) (γt : GName) (S : Loc → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ embed.isServeCtxBase lg sc ch γ ∗ embed.isServers γ γt S ∗ embed.ctxCloser sc γt }}
+    (App (Val (sc @!! go.GoType.PointerType serveCtx.ty @!! go!"close")) (Val #()))
+  {{ RET #(); embed.isCtxClosed sc γt }}
 
 end spec
 end EtcdGrove
