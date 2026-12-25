@@ -146,9 +146,9 @@ which the per-endpoint goroutines wait on), the embedded `Maintenance`, a non-ni
 Read-only (`↦□`): no party can write them afterwards, so a struct copy or an owner that later sets
 `Maintenance` to nil cannot meet the guard (the attack's `maintnil` and `copy` cases, whose
 `CheckClient` crashes). A nil client, a typed-nil one, or a zero `clientv3.Client` does not meet it
-either (`notes/axiom-review/k8s-featureinit.md`). And (#102, 2026-12-25) `c'` dials with no proxy (`clientDialsDirect`):
-each `Status` makes a new gRPC connection to its endpoint (`Client.Dial`), which behind a proxy starts with `CONNECT`
-(`grpcCliPI_first`). Producer: `New`'s client (`isNewClient_ctxOk`). -/
+either (`notes/axiom-review/k8s-featureinit.md`). And (#102, 2026-12-25) `c'` dials with no proxy and no TLS (`clientDialsDirect`):
+each `Status` makes a new gRPC connection to its endpoint (`Client.Dial`), which behind a proxy starts with `CONNECT`, and
+with TLS with a ClientHello (`grpcCliPI_first`). Producer: `New`'s client (`isNewClient_ctxOk`). -/
 def checkClientOk (ctx cl : val) : IProp GF :=
   iprop(∃ (kc c' mp mu : Loc) (h cx : GoInterface),
     ⌜cl = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty) #kc) ∧

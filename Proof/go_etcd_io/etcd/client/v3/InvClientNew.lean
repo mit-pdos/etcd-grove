@@ -209,13 +209,14 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **Every connection the client `cl` dials uses no proxy** (persistent; #102, 2026-12-25): `clientDirect` of its
-configuration's options and its endpoints, all read-only. `Client.Dial` (`Maintenance`'s calls) makes a new connection to the
+/-- **Every connection the client `cl` dials uses no proxy and no TLS** (persistent; #102, 2026-12-25): `clientDirect` of its
+configuration's options and its endpoints, its `creds` nil and its endpoints plain (`https://` and `unixs:` ones use TLS), all read-only. `Client.Dial` (`Maintenance`'s calls) makes a new connection to the
 endpoint it is given with the same options and a target that carries the client's first endpoint (`Client.dial`). -/
 def clientDialsDirect (cl : Loc) : IProp GF :=
   iprop(∃ (cfg : go_etcd_io.etcd.client.v3.Config) (esl : GoSlice) (eps : List GoString) (n : Nat),
     clientF cl go!"cfg" ↦□ cfg ∗ noProxyOptsAt cfg.DialOptions' n ∗
     clientF cl go!"endpoints" ↦□ esl ∗ esl ↦*□ eps ∗
+    clientF cl go!"creds" ↦□ GoInterface.nil ∗ ⌜plainEndpoints eps⌝ ∗
     ⌜0 < n ∨ (∃ ep, eps.head? = some ep ∧ netAddrLit ep = true) ∨ http.NoProxyEnv (hG := hG)⌝)
 
 instance clientDialsDirect_persistent (cl : Loc) : Persistent (clientDialsDirect (GF := GF) cl) := by

@@ -61,7 +61,7 @@ world each way to write there starts with the preface, or writes nothing:
    make a `ClientConn` with a spec, and no option with a spec sets a dialer or a transport credential that writes first.
 2. **clientv3**: it dials through `NewClient` only (`client.go`, `Client.dial`), and passes on the caller's options (`clientDirect`, `InvClientNew.lean`).
    k8s's `CheckClient` (`defaultFeatureSupportChecker.CheckClient.implOk`) dials each endpoint anew through `Client.Dial`: its premise
-   `checkClientOk` has `clientDialsDirect`.
+   `checkClientOk` has `clientDialsDirect` (no proxy and no TLS).
 3. **Raw net code** that holds `ccDialOk a`, or `grpcAddrAt a Svc` through `grpcAddrAt_dialOk`: the protocols are existential there, and
    the one thing known of them is `grpcCliPI_preface`, so it can write only a prefix of the preface. `net.Dial` uses no proxy.
 4. **A bridge** (`third_party/bridge`) copies what its own client writes; that client is a grpc connection, or raw net code

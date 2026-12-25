@@ -471,8 +471,8 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         ihave %Hdirp := clientDirect_pure (GF := GF) nd eps $$ Hdir
         iunfold clientDialsDirect
         iexists cfg, cfg.Endpoints', eps, nd
-        iframe cfg Hdo endpoints Heps
-        ipureintro; exact Hdirp
+        iframe cfg Hdo endpoints Heps creds
+        ipureintro; exact ⟨Hplain, Hdirp⟩
       -- (#101 item 6 D) its `Auth` over its `conn` field
       isplitl []
       · iexists conn, ap

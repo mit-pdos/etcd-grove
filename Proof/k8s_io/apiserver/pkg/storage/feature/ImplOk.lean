@@ -65,7 +65,7 @@ variable [sem : go.Semantics]
 include sem in
 /-- **The trust boundary** of `(*defaultFeatureSupportChecker).CheckClient`
 (`feature_support_checker.go:113`): on the default checker, for a client `checkClientOk` accepts (its
-context, its `Maintenance` and its endpoint mutex, read-only; its dials use no proxy), it returns. For `RequestWatchProgress` it
+context, its `Maintenance` and its endpoint mutex, read-only; its dials use no proxy and no TLS), it returns. For `RequestWatchProgress` it
 runs `checkClient`: under `f.lock`, for each of `c.Endpoints()` not yet checked, a goroutine polling the
 endpoint's `Status` with backoff until the client's context is done; for any other feature
 `runtime.HandleError` (it logs). (Until etcd-grove#94 N9b the post of `DefaultFeatureSupportChecker_init`,
