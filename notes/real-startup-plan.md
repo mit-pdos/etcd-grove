@@ -92,6 +92,20 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `NewServer`, `Start`, `InitialCheck`, `v3rpc.Server` | | R, with finding 5's stronger error post |
 | `MustVerifyIfEnabled` | | P: returns at once, `ETCD_VERIFY` unset |
 
+### `etcdmain`'s initializer (2026-12-24, p2-su-rest)
+
+`startEtcdOrProxyV2` takes `isPkgInit etcdmain`; no proof gives it yet. What stops `etcdmain.wp_initialize'`:
+
+1. `rootCmd = &cobra.Command{...}` (`gateway.go:41`) allocates a struct with the field `FParseErrWhitelist` of type `pflag.ParseErrorsAllowlist`.
+   `Code/github_com/spf13/pflag.toml` has `translate = ["!*"]` and no `translate_types`, so the type is axiomatized and its typed points-to is
+   `sorry -- axiomatized type`. Needed there: `translate_types = true` (with whatever imports pflag's types name). Not tried.
+2. The two `init` functions build the `gateway` and `grpc-proxy` commands with cobra's `Command.Flags` and `Command.AddCommand` and pflag's
+   `FlagSet.{StringVar,BoolVar,StringSliceVar,DurationVar,IntVar,UintVar,Uint32Var}`, all translated by name only. They need their bodies
+   (`translate` in `Code/github_com/spf13/{cobra,pflag}.toml`), or their specs as hypotheses of `wp_initialize'`.
+3. `flagsline` calls `features.NewDefaultServerFeatureGate("", nil).KnownFeatures()`, `strings.Join`, `fmt.Sprintf` and `strconv`. No configuration.
+
+The rest is ordinary: the `varsInit`/`dirTypesInit` stores, and every import but `etcdmain` itself has its package fact.
+
 ## 3. `Etcd.Close` and signals: two options, for a person to choose
 
 `Close` has two callers. They exclude each other: `StartEtcd`'s deferred call runs only when `StartEtcd` fails, and the
