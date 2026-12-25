@@ -54,3 +54,5 @@ embed_Etcd__GetLogger:
 embed_Etcd__errHandler: embed_Etcd__GetLogger zap_Error zap_Logger__Error
 embed_Etcd__startHandler: embed_Etcd__errHandler =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
 embed_serveCtx__startHandler: =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
+# (p2-su-start, 2026-12-24) `StartEtcd`'s question whether the member is initialized
+embed_isMemberInitialized: embed_Config__GetLogger

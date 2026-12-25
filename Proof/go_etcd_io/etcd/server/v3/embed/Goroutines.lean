@@ -400,6 +400,24 @@ theorem embed.ownHandlers_init (e : Loc) (γ : embed.EtcdNames) (Hb : threadBoun
   iintro - H
   iexact H
 
+/-- **The new `Etcd` at `e` is shared**, once `errc` is made and nothing writes its configuration any more. -/
+theorem embed.etcdShared_init (e errc : Loc) (c : go_etcd_io.etcd.server.v3.embed.Config) (γ : embed.EtcdNames) (Hb : threadBound GF ≤ 2 ^ 30) :
+    (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"cfg" e) ↦ c ∗ zapLoggerOk c.logger' ∗ embed.loggerPool c.loggerMu' γ.logger ∗
+      (∃ stopc : Loc, (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"stopc" e) ↦ stopc ∗ embed.isStopc stopc) ∗
+      (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"errc" e) ↦ errc ∗ embed.isErrc errc γ ∗ embed.errSend γ 1 ∗
+      (structFieldRef go_etcd_io.etcd.server.v3.embed.Etcd go!"wg" e) ↦ (zeroValDef : _root_.Perennial.sync.WaitGroup) ⊢
+      |={⊤}=> embed.etcdShared (GF := GF) (hG := hG) e c γ ∗ embed.ownHandlers e γ := by
+  iintro ⟨Hc, #Hlg, #Hpool, ⟨%stopc, Hs, #Hstop⟩, He, #Herr, Hsend, Hwg⟩
+  ipersist Hc
+  ipersist Hs
+  ipersist He
+  imod embed.ownHandlers_init e γ Hb $$ [$Hwg $Hsend] with Hh
+  imodintro
+  iframe Hh
+  unfold embed.etcdShared
+  simp only [named]
+  iframe #
+
 /-- `e.wg.Wait()`: every handler has returned, so the error channel can be closed (`embed.errc_close_au`). -/
 theorem embed.ownHandlers_Wait (wp_Wait : sync.WaitGroup.Wait.spec (GF := GF) (hG := hG)) (e : Loc) (γ : embed.EtcdNames) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ embed.ownHandlers e γ }}

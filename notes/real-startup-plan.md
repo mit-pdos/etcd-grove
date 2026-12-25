@@ -387,3 +387,18 @@ section 14's; `grep -c '^OTHER.*| old |' etc/omitted-inits.txt` counts what is l
 A trusted change that enters the closure of `etcd_robust`, `etcd_robust_nocrash` or `k8s_robust` is shown to Frans before it lands. The logger's model (section 15) does, for all three:
 the statements reach zap's class, which holds its body, and so do 20, 20 and 21 of their axioms. The one call in their programs' code is `clientv3.New`'s, made only when `Logger` is nil and
 `LogConfig` is set; `newClient.spec` requires a `Logger` that is not nil (`clientCfgOk`), so the proofs never use the model.
+
+## The client port (tried in Lean, 2026-12-24)
+
+`StartEtcd` serves gRPC and HTTP on one client address, split by cmux. Tried in scratch with the statements of cmux's `Match`, `Serve` and `HTTP2`,
+`lisServe`, `grpcServeTokLis` and `http.ServerServe_specOfP` of `p2-su-serve-fix`:
+
+- **gRPC's side composes**: the listener of `Match(HTTP2())` gives `grpcServeTok` at the address's gRPC protocol, with no law about the clients.
+- **HTTP's side cannot have an empty protocol.** `ServerServe_specOfP` asks `P.namesOnlyOk`, which makes the protocol admit every plain request that only
+  names a resource, `GET /` among them. So the handlers of the client port do need a proof (`handlerOk`), even where no request can come.
+- **It composes at another address**: a listener that delivers no connection is a listener of any protocol. So the HTTP server can be served at the plain
+  protocol of an unused address, once its handlers are proved to answer every such request.
+- **Missing law**: a gRPC client's first bytes are the HTTP/2 preface, `∀ cn W, grpcCliPI Svc cn W ⊢ ⌜cmux.prefaceOk W⌝`. With it `Match(HTTP1())` gets no
+  connection. The existing `grpcCliPI_preface` is the converse. Also unproved: `cmux.HTTP1`'s spec.
+- An alternative is to change the axiom: a case for a listener that delivers no connection, with no protocol and no handler. It is then a trusted statement
+  about `(*http.Server).Serve` alone, and the handlers need no proof.

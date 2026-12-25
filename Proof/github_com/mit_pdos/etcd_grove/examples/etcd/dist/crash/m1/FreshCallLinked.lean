@@ -437,11 +437,12 @@ theorem fresh_callE [π : NetProtoGS] (a : Inputs) (Er : GoInterface → IProp e
     · ipureintro; exact Henv.disk
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err Hres
-  icases Hres with (⟨-, He, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
+  icases Hres with (⟨%Hn, He, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
     %p, %key, %HE, #Hil, HQo, HQs, Hstk, Hwb, #Hlive, #HreadySnap, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe He Htok
+    ipureintro; exact Hn
   -- (#99 boot6) the corruption checks' resources, from the post's raw materials and serving stock
   -- (`srvCorruptRes_initCheck`, as the restart arm): the running monitors' for the row, and the initial check, which
   -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)

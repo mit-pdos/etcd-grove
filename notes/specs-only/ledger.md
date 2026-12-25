@@ -8,6 +8,15 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
+
+- **Spec.** `server.newServerAt`, the call in `server.nsStepE` and so in `MemberDiskI.newServer.lawE` (`dist/server/NewServerStep.lean`).
+- **Defect.** Its error case said nothing of the first result. `StartEtcd` stores it in `e.Server` before it tests the error, and its deferred `Close`
+  tests `e.Server != nil`: without `srv = null` the proof would have to stop a server that nothing describes.
+- **Evidence.** `server/embed/etcd.go:262`, `:438`, `:469`; every error return of `NewServer` is `return nil, err` (`etcdserver/server.go`).
+- **Change.** `⌜srv = null⌝` added to the error case. The proofs under it had it (`NewServer.specFreshGuardedErr`, `restart`'s, `NewServer.wp_fail`) and dropped
+  it. `nsStepB`, our start code's step, is unchanged and still follows.
+- **Decision.** Ours: a proved law made stronger; no axiom's text changes. `SpecPlan/` has none of these.
 ## 2026-12-24: `setupLogging` and `Validate` can be called again, and `ownStart` says that its state is valid (`p2-su-start/2026-12-24`)
 
 - **Specs.** `embed.Config.{setupLogging,Validate}.spec`, `etcdmain.config.{validate,configFromCmdLine,parse}.spec`; the vocabulary `embed.defaultLogging`
