@@ -1,0 +1,46 @@
+# The functions and variables through which a program can change where Go's standard logger writes, or reach its memory:
+# `log.std`, `os.Stderr` (whose File it writes to), and what etc/stdlog-routes (main.go) finds in the sources: every function that
+# reaches `log.std`, other than to write to it or to set its flags or prefix, through any chain of static calls. Scanned: go1.27.3's
+# standard library, and the packages (with their dependencies) of every Go module under examples/, models/ and third_party/ and of the
+# checkouts in .lake/go-src. `etc/stdlog-check.py --routes DIR...` scans again and compares. Read by etc/stdlog-check.py.
+# A line `- NAME: why` is a function the scan finds that is not looked for (`main` packages and package variables are left out unsaid).
+- github.com/despreston/go-craq/node.New: keeps `log.Default()` in an unexported field, and its package only writes to it
+- github.com/despreston/go-craq/examples/craqnet.runNode: calls node.New
+- github.com/despreston/go-craq/examples/craqnet.Node: calls runNode
+github.com/containerd/log.SetFormat
+go.uber.org/zap.RedirectStdLog
+go.uber.org/zap.RedirectStdLogAt
+go.uber.org/zap.redirectStdLogAt
+k8s.io/cloud-provider/app.NewCloudControllerManagerCommand
+k8s.io/component-base/cli.Run
+k8s.io/component-base/cli.RunNoErrOutput
+k8s.io/component-base/cli.run
+k8s.io/component-base/logs.InitLogs
+k8s.io/component-base/logs/api/v1.ResetForTest
+k8s.io/component-base/logs/api/v1.ValidateAndApply
+k8s.io/component-base/logs/api/v1.ValidateAndApplyAsField
+k8s.io/component-base/logs/api/v1.ValidateAndApplyWithOptions
+k8s.io/component-base/logs/api/v1.apply
+k8s.io/component-base/logs/api/v1.setSlogDefaultLogger
+k8s.io/component-base/logs/api/v1.validateAndApply
+k8s.io/klog/v2.CopyStandardLogTo
+k8s.io/kubernetes/cmd/kube-apiserver/app.NewAPIServerCommand
+k8s.io/kubernetes/cmd/kube-controller-manager/app.NewControllerManagerCommand
+k8s.io/kubernetes/cmd/kube-proxy/app.NewProxyCommand
+k8s.io/kubernetes/cmd/kube-scheduler/app.NewSchedulerCommand
+k8s.io/kubernetes/cmd/kube-scheduler/app.runCommand
+k8s.io/kubernetes/cmd/kubelet/app.NewKubeletCommand
+k8s.io/kubernetes/pkg/controlplane/apiserver/samples/generic/server.NewCommand
+k8s.io/kubernetes/test/e2e.RunE2ETests
+k8s.io/kubernetes/test/e2e/dra/test-driver/app.NewCommand
+k8s.io/kubernetes/test/images/agnhost/podcertificatesigner.run
+k8s.io/kubernetes/test/integration/scheduler_perf.InitTests
+k8s.io/kubernetes/test/integration/scheduler_perf.RunBenchmarkPerfScheduling
+k8s.io/kubernetes/test/integration/scheduler_perf.RunIntegrationPerfScheduling
+k8s.io/kubernetes/test/integration/scheduler_perf.setupTestCase
+log.Default
+log.SetOutput
+log.Writer
+log.std
+log/slog.SetDefault
+os.Stderr

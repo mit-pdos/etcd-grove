@@ -1,0 +1,499 @@
+The text of what mentions Go's standard logger or a logger's memory and is harmless today. etc/stdlog-check.py says why for each,
+compares, and writes this file (--write-pins). PERENNIAL is the pinned Perennial's directory Perennial/.
+
+@@ PERENNIAL/Code/log.toml
+translate = [
+  "Ldate",
+  "Ltime",
+  "LstdFlags",
+  "bufferPool",
+  # `New` and the setters it calls (Proof/log/New.lean); `Logger`'s fields need the imports
+  # `sync/atomic` and `io` below
+  "New",
+  "Logger.SetOutput",
+  "Logger.SetPrefix",
+  "Logger.SetFlags",
+]
+
+# `std` needs `os.Stderr` and `init.0` writes `log/internal`'s variable
+# (TrustedCode/log.lean)
+# `Default` and `Logger`'s `Printf` and `Println`: opaque bodies (etcd-grove#94; Perennial claims
+# nothing about them). `Default` is `return std`, and `std` is trusted with no allocation, so a
+# translated `Default` would be stuck; the methods format with `fmt.Appendf`/`Appendln`
+# and write through `Logger.output`, which needs `time.Now` and `runtime.Caller`.
+trusted = ["Printf", "Println", "std", "init.0", "Default", "Logger.Printf", "Logger.Println"]
+
+imports = ["!*", "sync", "sync/atomic", "io"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+@@ PERENNIAL/TrustedCode/log.lean
+/-
+Trusted definitions of `log`, in namespace `log` like the generated package.
+-/
+module
+
+public import Perennial.Golang.Defn.Pre
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+namespace Perennial
+
+namespace log
+section code
+variable [GooseExts] [GoGlobalContext]
+
+def Printf.impl : val :=
+  λ: "format" "vs", #()
+
+def Println.impl : val :=
+  λ: "vs", #()
+
+/-- The initializer of `std` (`log/log.go`), the standard logger:
+
+```go
+var std = New(os.Stderr, "", LstdFlags)
+```
+
+The model does nothing, and `std` is not allocated (goose emits no allocation for a trusted
+variable: its `init` is its whole initialization), so a load or store of it is stuck, and
+taking its address steps, to the address Go would give. Sound because Go's initializer has no
+effect a proof can observe beyond the variable: `New` allocates a `Logger` and sets its
+output, prefix and flags (`SetOutput` takes the logger's own new mutex): it cannot panic, and it
+has no effect beyond the new logger and the variable. Translating it would need `os.Stderr`,
+whose initializer (`NewFile(uintptr(syscall.Stderr), "/dev/stderr")`) wraps a file
+descriptor; `os` is not translated. The readers of `std` (`Default`, `Print*`, `SetOutput`, ...,
+and the closure that `init` stores) are not translated, and the models of `Printf` and
+`Println` above do not read it; a translated reader could not load the variable (nothing gives
+a points-to for it). -/
+def std.init : val :=
+  λ: <>, #()
+
+/-- `log`'s `init` function (`log/log.go`):
+
+```go
+func init() {
+	internal.DefaultOutput = func(pc uintptr, data []byte) error {
+		return std.output(pc, 0, func(buf []byte) []byte {
+			return append(buf, data...)
+		})
+	}
+}
+```
+
+The model does nothing. Go's `init` stores a closure into `log/internal.DefaultOutput`, the
+output of `log/slog`'s default handler; it cannot panic. `log/slog` and `log/internal` are not
+translated, so no translated code reads that variable. (goose translates this `init`, but
+its proof cannot be done: the variable belongs to `log/internal`, and a package's `isPkgInit`
+is persistent, so no ownership of another package's variable reaches `log`'s initializer.) -/
+def init.«0».impl : val :=
+  λ: <>, #()
+
+/-- `Default() *Logger` (go1.26.11 `log/log.go`): `return std`. Not translated because `std` is trusted with no allocation (`std.init` above): a translated load of it would be stuck. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (etcd-grove#94). Perennial claims nothing about it: a client that calls it states what it relies on as its own trust-boundary assumption. -/
+opaque Default.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `(*Logger).Printf(format string, v ...any)` (`log/log.go`): `l.output(0, 2, func(b []byte) []byte { return fmt.Appendf(b, format, v...) })`; `output` reads `time.Now` and, under `Lshortfile`/`Llongfile`, `runtime.Caller` for the header, takes `l.outMu` and calls the logger's writer. Not translated. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (etcd-grove#94). Perennial claims nothing about it: a client that calls it states what it relies on as its own trust-boundary assumption. -/
+opaque Logger.Printf.impl [GooseExts] [GoGlobalContext] : val
+
+/-- `(*Logger).Println(v ...any)` (`log/log.go`): `l.output(0, 2, func(b []byte) []byte { return fmt.Appendln(b, v...) })`, as `Printf`. Not translated. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function to another body (etcd-grove#94). Perennial claims nothing about it: a client that calls it states what it relies on as its own trust-boundary assumption. -/
+opaque Logger.Println.impl [GooseExts] [GoGlobalContext] : val
+
+end code
+end log
+
+end Perennial
+
+@@ PERENNIAL/Proof/log/Base.lean
+/-
+Shared definitions of the proofs of the Go `log` package: its `isPkgInit`, and `ownLogger`,
+the ownership of a `Logger` (what `New` returns and `SetOutput`, `SetPrefix`, `SetFlags` keep).
+-/
+module
+
+public import Perennial.Proof.ProofPrelude
+public import Perennial.Proof.sync.Base
+public import Perennial.Proof.sync.atomic.Base
+public import Perennial.Proof.io.Base
+public import Perennial.Code.log
+public import Perennial.GeneratedProof.log
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+namespace log
+
+section wps
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.log :=
+  define_is_pkg_init iprop(True)
+instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.log :=
+  build_get_is_pkg_init_wf
+
+/-- The `Logger` at `l`, owned whole by one thread (as `New` returns it): `outMu` guards `out`
+(`SetOutput` and `Writer` take it), and the atomics `prefix`, `flag` and `isDiscard` are owned
+outright. What the logger's fields hold is not tracked: no translated code reads them. -/
+def ownLogger (l : Loc) : IProp GF :=
+  iprop((∃ γm, sync.isMutex (GF := GF) γm (structFieldRef Logger go!"outMu" l)
+      (∃ w : GoInterface, typedPointsto (GF := GF) (structFieldRef Logger go!"out" l) w (DFrac.own 1))) ∗
+    (∃ p : Loc, sync.atomic.ownPointer (T' := GoString) (structFieldRef Logger go!"prefix" l)
+      (DFrac.own 1) p) ∗
+    (∃ f : w32, sync.atomic.ownInt32 (structFieldRef Logger go!"flag" l) (DFrac.own 1) f) ∗
+    (∃ b : Bool, sync.atomic.ownBool (structFieldRef Logger go!"isDiscard" l) (DFrac.own 1) b))
+
+end wps
+
+end log
+
+end Perennial
+
+@@ PERENNIAL/Spec/log/initialize.lean
+/-
+`log.initialize'`'s spec.
+-/
+module
+
+public import Perennial.Proof.log.Base
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+/-- The package's `initialize'`: it establishes `log`'s `isPkgInit`. -/
+abbrev log.initialize'.spec : Prop :=
+  ∀ (get_is_pkg_init : GoString → IProp GF),
+  GetIsPkgInitProp pkg_id.log get_is_pkg_init →
+    {{ ownInitializing get_is_pkg_init }}
+      (App (Val initialize') (Val #()))
+    {{ RET #(); ownInitializing get_is_pkg_init ∗
+        isPkgInit (PROP := IProp GF) pkg_id.log }}
+
+end spec
+
+end Perennial
+
+@@ PERENNIAL/Spec/log/New.lean
+/-
+`log.New`'s spec.
+-/
+module
+
+public import Perennial.Proof.log.Base
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+/-- `log.New(out, prefix, flag)` returns a new `*Logger`, not `nil`, owned by the caller
+(`ownLogger`). It does not fail, whatever `out` is (`SetOutput` compares it with `io.Discard`,
+which never panics: `Discard`'s dynamic type, `io.discard`, is comparable). -/
+abbrev log.New.spec : Prop :=
+  ∀ (out : GoInterface) (pfx : GoString) (flag : w64),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.log }}
+      (App (App (App (Val (@! log.New)) (Val #out)) (Val #pfx)) (Val #flag))
+    {{ (l : Loc), RET #l; ⌜l ≠ null⌝ ∗ log.ownLogger l }}
+
+end spec
+
+end Perennial
+
+@@ PERENNIAL/Spec/log/Logger__SetOutput.lean
+/-
+`log.Logger.SetOutput`'s spec.
+-/
+module
+
+public import Perennial.Proof.log.Base
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+/-- `l.SetOutput(w)` sets the logger's output (under `outMu`) and records whether it is
+`io.Discard`; it does not fail, whatever `w` is. -/
+abbrev log.Logger.SetOutput.spec : Prop :=
+  ∀ (l : Loc) (w : GoInterface),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ log.ownLogger l }}
+      (App (Val (l @!! go.GoType.PointerType log.Logger.ty @!! go!"SetOutput")) (Val #w))
+    {{ RET #(); log.ownLogger l }}
+
+end spec
+
+end Perennial
+
+@@ PERENNIAL/Spec/log/Logger__SetPrefix.lean
+/-
+`log.Logger.SetPrefix`'s spec.
+-/
+module
+
+public import Perennial.Proof.log.Base
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+/-- `l.SetPrefix(prefix)` sets the logger's prefix. -/
+abbrev log.Logger.SetPrefix.spec : Prop :=
+  ∀ (l : Loc) (pfx : GoString),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ log.ownLogger l }}
+      (App (Val (l @!! go.GoType.PointerType log.Logger.ty @!! go!"SetPrefix")) (Val #pfx))
+    {{ RET #(); log.ownLogger l }}
+
+end spec
+
+end Perennial
+
+@@ PERENNIAL/Spec/log/Logger__SetFlags.lean
+/-
+`log.Logger.SetFlags`'s spec.
+-/
+module
+
+public import Perennial.Proof.log.Base
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+/-- `l.SetFlags(flag)` sets the logger's flags. -/
+abbrev log.Logger.SetFlags.spec : Prop :=
+  ∀ (l : Loc) (flag : w64),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ log.ownLogger l }}
+      (App (Val (l @!! go.GoType.PointerType log.Logger.ty @!! go!"SetFlags")) (Val #flag))
+    {{ RET #(); log.ownLogger l }}
+
+end spec
+
+end Perennial
+
+@@ PERENNIAL/Spec/log/Printf.lean
+/-
+`log.Printf`'s spec.
+-/
+module
+
+public import Perennial.Proof.log.Base
+public import Perennial.Proof.fmt.Base
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+/-- `log.Printf(format, args...)` returns; the output is not modelled. The model
+(`TrustedCode/log.lean`) does nothing, while Go formats the arguments as `fmt.Sprintf` does,
+calling the `Error()`/`String()` methods of arguments that have them: so the arguments must be of
+predeclared basic types or named integer types without formatting methods (`fmt.ArgsWf`), for
+which Go calls no method. -/
+abbrev log.Printf.spec : Prop :=
+  ∀ (msg : GoString) (arg : GoSlice) (xs : List GoInterface) (dq : DFrac),
+  fmt.ArgsWf xs →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ arg ↦*{dq} xs }}
+      (App (App (Val (@! Printf)) (Val #msg)) (Val #arg))
+    {{ RET #(); arg ↦*{dq} xs }}
+
+end spec
+
+end Perennial
+
+@@ Net/Spec/log/Println.lean
+/-
+`log.Println(args...)`'s spec, as Perennial's `log.Printf.spec` (`Perennial/Spec/log/Printf.lean`):
+it returns, the output not modelled (Perennial's trusted model, `TrustedCode/log.lean`, does
+nothing), for arguments for which Go calls no formatting method (`fmt.ArgsWf`). Perennial states
+`Printf`'s spec but not `Println`'s (`notes/perennial-changes.md`); proved in
+`Net/Proof/log/Println.lean`.
+-/
+module
+
+public import Perennial.Proof.log.Base
+public import Perennial.Proof.fmt.Base
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : log.Assumptions]
+
+/-- See the file header. -/
+abbrev log.Println.spec : Prop :=
+  ∀ (arg : GoSlice) (xs : List GoInterface) (dq : DFrac),
+  fmt.ArgsWf xs →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ arg ↦*{dq} xs }}
+      (App (Val (@! log.Println)) (Val #arg))
+    {{ RET #(); arg ↦*{dq} xs }}
+
+end spec
+
+end Perennial
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogHyp.lean :: StdLogger
+opaque StdLogger : Loc → Prop
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean :: LogDefault.implSpec
+abbrev LogDefault.implSpec (impl : val) (std : Loc → Prop) : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.log }}
+    (App (Val impl) (Val #()))
+  {{ (l : Loc), RET #l; ⌜l ≠ null ∧ std l⌝ }}
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogHyp.lean :: LogDefault.spec
+abbrev LogDefault.spec : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.log }}
+    (App (Val (@! log.Default)) (Val #()))
+  {{ (l : Loc), RET #l; ⌜l ≠ null ∧ StdLogger l⌝ }}
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean :: LoggerPrintf.implSpec
+abbrev LoggerPrintf.implSpec (impl : val) (std : Loc → Prop) : Prop :=
+  ∀ (l : Loc) (msg : GoString) (arg : GoSlice) (xs : List GoInterface) (dq : DFrac), std l → FmtVerbsOk msg →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+    (App (App (App (Val impl) (Val #l)) (Val #msg)) (Val #arg))
+  {{ RET #(); arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogHyp.lean :: LoggerPrintf.spec
+abbrev LoggerPrintf.spec : Prop :=
+  ∀ (l : Loc) (msg : GoString) (arg : GoSlice) (xs : List GoInterface) (dq : DFrac), StdLogger l → FmtVerbsOk msg →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+    (App (App (Val (l @!! go.GoType.PointerType log.Logger.ty @!! go!"Printf")) (Val #msg))
+      (Val #arg))
+  {{ RET #(); arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean :: LoggerPrintln.implSpec
+abbrev LoggerPrintln.implSpec (impl : val) (std : Loc → Prop) : Prop :=
+  ∀ (l : Loc) (arg : GoSlice) (xs : List GoInterface) (dq : DFrac), std l →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+    (App (App (Val impl) (Val #l)) (Val #arg))
+  {{ RET #(); arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogHyp.lean :: LoggerPrintln.spec
+abbrev LoggerPrintln.spec : Prop :=
+  ∀ (l : Loc) (arg : GoSlice) (xs : List GoInterface) (dq : DFrac), StdLogger l →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.log ∗ arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+    (App (Val (l @!! go.GoType.PointerType log.Logger.ty @!! go!"Println")) (Val #arg))
+  {{ RET #(); arg ↦*{dq} xs ∗ [∗list] x ∈ xs, argOk x }}
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean :: LogDefault.implOk
+axiom LogDefault.implOk :
+  LogDefault.implSpec (GF := GF) _root_.Perennial.log.Default.impl StdLogger
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean :: LoggerPrintf.implOk
+axiom LoggerPrintf.implOk :
+  LoggerPrintf.implSpec (GF := GF) _root_.Perennial.log.Logger.Printf.impl StdLogger
+
+@@ Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean :: LoggerPrintln.implOk
+axiom LoggerPrintln.implOk :
+  LoggerPrintln.implSpec (GF := GF) _root_.Perennial.log.Logger.Println.impl StdLogger
+
+@@ TrustedCode/os.lean :: Stderr.init
+def Stderr.init : val :=
+  λ: <>,
+    go.GlobalAlloc go!"os.Stderr" (go.GoType.PointerType (go.GoType.Named go!"os.File" [])) #() ;;
+    GlobalVarAddr go!"os.Stderr" #() <-[go.GoType.PointerType (go.GoType.Named go!"os.File" [])]
+      (GoPrealloc #())
+
+@@ Proof/os/PkgInit.lean :: conjunct os.Stderr
+(∃ f : Loc, typedPointsto (globalAddr os.Stderr) f DFrac.discard)
+
+@@ Proof/net/http/Preds.lean :: httpSrvCfgOk
+def httpSrvCfgOk (sv : _root_.Perennial.net.http.Server) : IProp GF :=
+  iprop(⌜sv = { (zeroValDef : _root_.Perennial.net.http.Server) with
+      Handler' := sv.Handler', ReadTimeout' := sv.ReadTimeout', ReadHeaderTimeout' := sv.ReadHeaderTimeout',
+      WriteTimeout' := sv.WriteTimeout', IdleTimeout' := sv.IdleTimeout', ErrorLog' := sv.ErrorLog',
+      HTTP2' := sv.HTTP2' }⌝ ∗
+    (⌜sv.ErrorLog' = null⌝ ∨
+      sync.atomic.ownBool (structFieldRef _root_.Perennial.log.Logger go!"isDiscard" sv.ErrorLog') (DFrac.own 1) true) ∗
+    (⌜sv.HTTP2' = null⌝ ∨ ∃ (h2 : _root_.Perennial.net.http.HTTP2Config) (dq : DFrac), sv.HTTP2' ↦{dq} h2))
