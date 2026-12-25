@@ -5,7 +5,8 @@ Lean-first, no Rocq counterpart).
 * `nsStepE_memberAsk`: `isMemberInitialized`'s reads, from the step `server.nsStepE`: when the member is initialized, `NewServer` may be called without
   the initial cluster, else with it.
 * `newServerAt_ok`: `NewServer`'s contract `embed.newServerOk` at a server configuration of the member.
-* `srvCfgIs_embed`: the configuration `StartEtcd` builds (`embedSrvCfg`) is one.
+* `srvCfgIs_embed`: the configuration `StartEtcd` builds (`embedSrvCfg`) is one; `srvCfgIs_serverCfg`: so is it once `StartEtcd`
+  has filled in the TLS versions (`embed.serverCfg`), as `embed.serverOk` has it.
 * `startBAt_start`: `Start`'s, from the start law of the built row.
 Defs tier.
 -/
@@ -14,6 +15,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.NewServerStep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.SrvCfgEmbed
 public import Proof.go_etcd_io.etcd.server.v3.embed.StartServer
+public import Proof.go_etcd_io.etcd.server.v3.embed.StartReady
 
 @[expose] public section
 
@@ -110,6 +112,33 @@ theorem srvCfgIs_embed (c : server.Config) (ps : List server.Peer) (r : ParsedRe
   iframe Hcl Hpu Hcu Hg Hh Hl
   ipureintro
   exact ⟨embedSrvCfg_at c ps r (gateI fgp) e he cluster token freelist, SrvCfgOpts.ofEmbed_ok c ps r (gateI fgp) e he freelist hep, hf, hc⟩
+
+/-- **The configuration of `embed.serverOk` is a server configuration of the member**: `srvCfgIs_embed`'s, with the TLS versions that `StartEtcd` fills
+in, which a member without TLS does not read, and the token of `PeerURLsMapAndToken`, or none. -/
+theorem srvCfgIs_serverCfg (c : server.Config) (ps : List server.Peer) (r : ParsedRefs) (fgp : Loc)
+    (e : go_etcd_io.etcd.server.v3.embed.Config)
+    (he : embed.sameButLogging { embedCfg c ps r with ServerFeatureGate' := gateI fgp } e) (d : embed.StartIn) (hret : d.ret = c.Retention')
+    (cluster : Loc) (im bch : Bool) (hf : fgp ≠ null) (hc : 0 ≤ sint.Z c.CorruptCheckTime') (hep : r.endpoints.len = W64 0) :
+    srvCfgCluster c ps im cluster (if im then e.InitialClusterToken' else go!"") ∗ r.advertisePeer ↦*□ [httpURL c.Peer'] ∗
+      r.advertiseClient ↦*□ [httpURL c.Client'] ∗
+      isFeatureGate (gateI fgp) ∗ featureIs (gateI fgp) go!"CompactHashCheck" bch ∗ featureIs (gateI fgp) go!"LeaseCheckpoint" false ⊢
+    srvCfgIs (GF := GF) c e.logger' ps im (embed.serverCfg d e im cluster) := by
+  iintro ⟨#Hcl, #Hpu, #Hcu, #Hg, #Hh, #Hl⟩
+  iunfold srvCfgIs
+  iexists { SrvCfgOpts.ofEmbed e (if e.BackendFreelistType' = go!"array" then go!"array" else go!"hashmap") with
+      peerTLS := { e.PeerTLSInfo' with LocalAddr' := go!"", MinVersion' := d.vn, MaxVersion' := d.vx } },
+    cluster, (if im then e.InitialClusterToken' else go!""), r.advertisePeer, r.advertiseClient, fgp, bch
+  iframe Hcl Hpu Hcu Hg Hh Hl
+  ipureintro
+  have h1 := embedSrvCfg_at c ps r (gateI fgp) e he cluster (if im then e.InitialClusterToken' else go!"")
+    (if e.BackendFreelistType' = go!"array" then go!"array" else go!"hashmap")
+  have h2 := SrvCfgOpts.ofEmbed_ok c ps r (gateI fgp) e he
+    (if e.BackendFreelistType' = go!"array" then go!"array" else go!"hashmap") hep
+  refine ⟨?_, ⟨h2.noDiscovery, h2.noTLS, h2.mode⟩, hf, hc⟩
+  unfold embed.serverCfg
+  rw [hret]
+  exact congrArg (fun x : go_etcd_io.etcd.server.v3.config.ServerConfig =>
+    { x with PeerTLSInfo' := { x.PeerTLSInfo' with MinVersion' := d.vn, MaxVersion' := d.vx } }) h1
 
 /-- **`e.Server.Start()`**, from the start law at the built row `Bt`: the started member, for `embed.startServer.law`'s `hStart`. -/
 theorem startBAt_start (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc) (γn : NetNames GF) (idm : w64)
