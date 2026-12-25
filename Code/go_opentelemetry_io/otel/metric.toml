@@ -4,7 +4,9 @@
 # (real start-up's initializers, 2026-12-24) the option constructors that the initializers of
 # `semconv/v1.43.0/otelconv` and `sdk/trace/internal/observ` call, with their bodies
 translate = ["!*", "WithDescription", "WithUnit", "WithInstrumentationVersion", "WithSchemaURL"]
-imports = ["!*", "go.opentelemetry.io/otel/metric/embedded"]
+# (2026-12-25) `context`: the type `context.Context` in the methods of the synchronous instruments (`Int64Counter.Add`, ...); without it
+# goose leaves those interfaces axiomatized, their generated instances unproved, and `embed`'s initializer reached four of them
+imports = ["!*", "go.opentelemetry.io/otel/metric/embedded", "context"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

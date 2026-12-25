@@ -1,0 +1,35 @@
+/-
+`newBoolValue(v, p)`: stores `v` in the variable at `p`, which is the value of the flag.
+Lean-first (real start-up, 2026-12-25; no Rocq counterpart).
+-/
+module
+
+public import Proof.github_com.spf13.pflag.Defs
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : _root_.Perennial.github_com.spf13.pflag.Assumptions]
+
+/-- See the file header. -/
+abbrev pflag.newBoolValue.spec : Prop :=
+  ∀ (v : Bool) (p : Loc) (v0 : Bool),
+  {{ (p ↦ v0 : IProp GF) }}
+    (App (App (Val (@! _root_.Perennial.github_com.spf13.pflag.newBoolValue)) (Val #v)) (Val #p))
+  {{ RET #p; p ↦ v }}
+
+end spec
+
+end EtcdGrove
+end Perennial

@@ -3,6 +3,7 @@ module
 
 public import GeneratedProof.go_opentelemetry_io.otel.metric
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.context.Base
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.metric.embedded
 
 @[expose] public section

@@ -7,7 +7,7 @@ around them, at the linked results of what they call, for a deployment's logging
 * `parse`'s six (`ParseLinked.lean`);
 * `etcdmain.storeTracing.law`, and the pieces not proved here, `etcdmain.startEtcd.law` and `etcdmain.afterStart.law`.
 
-Its precondition takes `isPkgInit etcdmain`, which no proof gives yet: `etcdmain`'s initializer is not proved (`PkgInit.lean`).
+Its precondition takes `isPkgInit etcdmain`, which `etcdmain.wp_initialize'` (`InitLinked.lean`) gives.
 -/
 module
 
