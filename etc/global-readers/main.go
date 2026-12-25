@@ -37,6 +37,7 @@
 //
 // -whole: the roots are the program's entry points and are given only data; what the program never makes is then not entered.
 // whole.go says how and under which assumptions, facts.go what -assume and -check state about fields and conditions.
+// -bodies FILE: with -whole, whether code that the proof runs reads, and which trusted code it calls does (frontier.go). -options, -callers: options.go.
 // -cut FUNC or 'CALLER>CALLEE': the roots are not followed there, the controls are. Every cut and assumption is printed.
 package main
 
@@ -98,10 +99,14 @@ func main() {
 	plain := flag.Bool("plain", false, "VTA's edges for calls of func parameters")
 	flag.BoolVar(&wholeProgram, "whole", false, "the roots and controls are entry points of the program (whole.go)")
 	froms := flag.String("from", "", "with -whole and -vars-of: functions (dotted names or suffixes); print which of them reach a mention, along what a root reaches, and how precise the path is")
+	flag.StringVar(&bodiesFile, "bodies", "", "with -whole and -calls or -vars-of: the functions with a translated body (frontier.go); fail only if one of them is among those looked for")
+	opts := flag.String("options", "", "with -whole: pkg/path.Struct.Field=FUNC, every Struct made has a result of FUNC in Field (options.go)")
+	only := flag.String("callers", "", "with -whole: FUNC=CALLER, only CALLER calls FUNC (options.go)")
 	assume := flag.String("assume", "", "with -whole: facts taken for granted by the roots and the controls (facts.go): say why in the script")
 	check := flag.String("check", "", "with -whole: fields that may never be set, checked for each root and then used (facts.go)")
 	flag.StringVar(&why, "why", "", "with -whole: functions; print how the initializers and the roots reach them, and how the initializers reach a function that mentions them")
 	flag.Parse()
+	optionList, callerList = split(*opts), split(*only)
 	assumed, checked = split(*assume), split(*check)
 	from = split(*froms)
 	cfg := &packages.Config{Mode: packages.LoadAllSyntax, Dir: *dir, BuildFlags: []string{"-tags=" + *tags}}
@@ -122,6 +127,8 @@ var wholeProgram bool
 var assumed, checked []string
 var why string
 var from []string
+var bodiesFile string
+var optionList, callerList []string
 
 func split(s string) []string {
 	if s == "" {
@@ -159,6 +166,9 @@ func run(pkgs []*packages.Package, vars, roots, controls []string, plain bool, f
 			}
 		}
 		if !a.parseFacts(byName, assumed, checked) {
+			return 2
+		}
+		if !a.parseOptions(byName, optionList, callerList) {
 			return 2
 		}
 		a.initialize()

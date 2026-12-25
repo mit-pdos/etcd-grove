@@ -533,14 +533,14 @@ func (a *analysis) anyCallee(c *ssa.CallCommon, base, w *world, add func(*ssa.Fu
 	}
 }
 
-// within reports, for each function of from (its name with every other character than letters, digits and _ as a dot, or a suffix
-// of it) that the root reaches, whether it reaches one of hit along the edges that were followed for the root. A path is as good
-// as its least precise call: the path printed is one whose widest call has as few callees as possible, and that number is printed.
-func (a *analysis) within(root string, from []string, hit []*ssa.Function) {
-	type edge struct {
-		to    *ssa.Function
-		width int
-	}
+// edge: a followed edge of the call graph, and how many callees its call has.
+type edge struct {
+	to    *ssa.Function
+	width int
+}
+
+// followed: the edges that the last reachWhole followed, and the widths there are.
+func (a *analysis) followed() (map[*ssa.Function][]edge, []int) {
 	next := map[*ssa.Function][]edge{}
 	followed := a.last.w.next
 	widths := []int{}
@@ -589,6 +589,14 @@ func (a *analysis) within(root string, from []string, hit []*ssa.Function) {
 	}
 	slices.Sort(widths)
 	widths = slices.Compact(widths)
+	return next, widths
+}
+
+// within reports, for each function of from (its name with every other character than letters, digits and _ as a dot, or a suffix
+// of it) that the root reaches, whether it reaches one of hit along the edges that were followed for the root. A path is as good
+// as its least precise call: the path printed is one whose widest call has as few callees as possible, and that number is printed.
+func (a *analysis) within(root string, from []string, hit []*ssa.Function) {
+	next, widths := a.followed()
 	var out []string
 	for f := range a.last.reached {
 		n := dotted(f.String())

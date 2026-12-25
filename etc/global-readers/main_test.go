@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/types"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -210,5 +211,52 @@ func TestLeft(t *testing.T) {
 		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, nil, []string{td + "toywhole/table"}); got != want {
 			t.Error(f, got)
 		}
+	}
+}
+
+// -bodies: whether a function with a translated body reads; -options, -callers: whether each made value has the option.
+func TestBodies(t *testing.T) {
+	toy := td + "toybodies"
+	bodiesFile = t.TempDir() + "/bodies"
+	list := ""
+	for _, f := range []string{"BodyReads", "T.BodyMethod", "BodyClosure", "BodyCalls", "BodyWrapped"} {
+		list += toy + "\t" + f + "\tbody\n"
+	}
+	if err := os.WriteFile(bodiesFile, []byte(list+toy+"\ttrusted\ttrusted\n"+toy+"\tnamed\tnames\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { bodiesFile = "" }()
+	badAndOK(t, toy, 6, []string{td + "toywhole/table"}, nil)
+}
+
+func TestOptions(t *testing.T) {
+	toy := td + "toyoptions"
+	optionList, callerList = []string{toy + ".C.Opts=" + toy + ".With"}, []string{toy + ".dial=" + toy + ".New"}
+	defer func() { optionList, callerList = nil, nil }()
+	badAndOK(t, toy, 13, nil, []string{toy + ".Never"})
+}
+
+func badAndOK(t *testing.T, toy string, want int, of, calls []string) {
+	wholeProgram = true
+	defer func() { wholeProgram = false }()
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		bad := strings.HasPrefix(f, "Bad")
+		if !bad && !strings.HasPrefix(f, "OK") {
+			continue
+		}
+		n++
+		options, callers = nil, nil
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, calls, nil, nil, of); (got == 1) != bad || got > 1 {
+			t.Error(f, got)
+		}
+	}
+	options, callers = nil, nil
+	if n != want {
+		t.Error("functions", n)
 	}
 }

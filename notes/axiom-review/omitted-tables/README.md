@@ -10,33 +10,59 @@ them large tables. The question is whether any code of the deployments that runs
 |---|---|---|---|
 | `golang.org/x/net/idna` | x/net's HTTP/2 client (`authorityAddr`) | not reached | not reached |
 | `golang.org/x/text/unicode/norm` | the package above | not reached | not reached |
-| `vendor/golang.org/x/net/idna` | net/http, for a host name that is not ASCII; its HTTP/2 client, for any | **`NO_PROXY` can reach it** (below); otherwise only behind the conditions 1-5 | the same |
+| `vendor/golang.org/x/net/idna` | net/http, for a host name that is not ASCII; its HTTP/2 client, for any | **read by trusted code only** ("Only trusted functions read the vendored tables"): `NO_PROXY` can reach it; otherwise only behind the conditions 1-5 | the same |
 | `vendor/golang.org/x/text/unicode/norm` | the package above | the same | the same |
 | `crypto/internal/fips140/nistec` | `crypto/tls`, `crypto/x509`, `crypto/ecdsa`, `crypto/ecdh` | only behind the conditions 1-4 and 6 | only behind 1, 3, 4 and 6-10 |
 
-## `NO_PROXY`: reached code reads the vendored tables, and no program or premise excludes it
+## `NO_PROXY`: reached code reads the vendored tables, but only trusted code
 
-net/http asks `ProxyFromEnvironment` about every request, and grpc about every connection (`delegatingresolver.go:91`). The first call parses
+net/http asks `ProxyFromEnvironment` about every request, and grpc about every connection made without `WithNoProxy` (`delegatingresolver.go:91`; these
+programs make none, below). The first call parses
 `NO_PROXY` (or `no_proxy`), whether a proxy is set or not, and converts each entry that is a host name by `idnaASCII`
 (`httpproxy/proxy.go:269`), which reads the vendored tables if the entry is not ASCII. `proxyEnvSet` (`server.go:219`) deliberately ignores
 `NO_PROXY`, the orchestrators and client machines look at no proxy variable at all but for the health workload, and the theorems have no
 premise about it. A real run shows it: with `NO_PROXY=bücher.example`, three members and three workloads run 184 statements of the vendored
 `idna`, and with the same name spelled with a combining accent also 172 of the vendored `norm` ("Measured").
 
-The real program does not misbehave: its tables are initialized. The model is what is wrong. Its `ProxyFromEnvironment` is inside axioms, which
-then describe code that needs variables the model never initializes. The remedies, cheapest first:
+The real program does not misbehave: its tables are initialized. In the model they are not, and that is sound if the model's own code never reads them. The reads are all behind axioms and
+opaque bodies, which describe the library **with its tables initialized**, as in the real binary, whose Go runtime runs these initializers before `main`. The reviewer accepts this on condition that it is
+checked (next section).
 
-1. a premise like the one on `GRPC_BINARY_LOG_FILTER`: on every machine `NO_PROXY` and `no_proxy` are ASCII, or empty. One line in each of the
-   statements that have that premise; no proof uses it. It narrows top-level theorems, so it needs their owner's approval;
-2. the check in the programs: `proxyEnvSet` also returns true for a `NO_PROXY` or `no_proxy` that is not empty, and the orchestrators and
-   client machines call it too. A few lines of Go, and the proofs of the functions that change;
-3. translating the packages: 2.4 MB and 3.5 MB of Lean for the vendored pair, of which the second did not compile in 15 minutes.
+If the check ever fails, the remedy is a change of the Go programs (`proxyEnvSet` returns true for a `NO_PROXY` or `no_proxy` that is not empty, and the orchestrators and client machines call it too) or
+translating the packages: 2.4 MB and 3.5 MB of Lean for the vendored pair, of which the second did not compile in 15 minutes.
 
-A reviewer may also accept the axioms as the model of that code: they describe functions of the real binary, whose Go runtime has run these
-initializers before `main`, and no translated code reads the tables. Then nothing changes but the reason of the two lines, and each axiom marked
-`NO_PROXY` below is trusted to describe the library with its tables initialized. This is an argument, not a check.
+`run-tables.sh` assumes `NO_PROXY` away (condition 5), so its `OK` does not cover it. The next check does not.
 
-`run-tables.sh` assumes this away (condition 5), so its `OK` does not cover it.
+## Only trusted functions read the vendored tables
+
+`etc/global-readers/run-table-readers.sh member|k8s|etcdmain` (2026-12-25; outputs `readers-*.txt`):
+
+1. **No translation names either package** (text search of `Code/`, `TrustedCode/`, `GooseLang/` and Perennial's).
+2. **No function with a translated body mentions a table variable, whoever calls it**, from every entry point, with none of `run-tables.sh`'s cuts or assumptions. `bodies.py` reads the status of every function off the
+   translations: its body is translated; translated from our model of the package (grpc, protobuf); hand-written or opaque in `TrustedCode/`; or only its name is declared. A function that is not translated at all has none. "With a
+   translated body" is wider than "proved", so a proved function is covered. The two controls, which are not translated, do reach the tables.
+3. **The frontier**: the other functions that a translated body calls and that reach a table before any translated body runs again. This is where the proof trusts a description of code that reads the tables.
+
+| module | functions of the frontier | how the proof has them |
+|---|---|---|
+| net/http | `Client.Do`, `Client.Get`, `Transport.RoundTrip`, `Transport.CloseIdleConnections` | opaque, with axioms |
+| rafthttp | `addPeerToProber` | axiom |
+| etcdserver | `monitorClusterVersions` | axiom |
+| etcdserver | `bootstrapExistingClusterNoWAL` | opaque; inside `bootstrap`, which has axioms |
+| etcdserver | `promoteMemberHTTP` | a hypothesis of `PromoteMember`'s spec, which nothing supplies |
+| etcdserver/version | `Monitor.CancelDowngradeIfNeeded` | not run: `monitorDowngrade`'s spec has the check switched off |
+
+The outputs print one path for each, the shortest: for most it is net/http's client comparing the host of a redirect (condition 5, "Peers"); all of these but `CloseIdleConnections`, which can start a queued dial, also call
+`Transport.RoundTrip`, which parses `NO_PROXY`. The frontier lists a path only if each of its calls has at most two callees. Behind wider calls (any `io.Reader`) there are hundreds
+more, which are only counted: `EtcdServer.leaseTimeToLive` and `leasehttp.ClientDo`, both axioms, are readers too (table below). So the list may be incomplete; statement 2 does not depend on the bound.
+
+**grpc is not a reader in these programs.** Without looking at options, the frontier also has `ClientConn.Invoke`, `NewStream`, `Close`, the manual resolver and `Client.Sync`. grpc asks for a proxy only in `delegatingresolver.New`, which
+`resolver_wrapper.go:89` skips for a connection with `WithNoProxy`; and it dials a proxy only for an address that this resolver marked (`http2_client.go:185`). The script's second run checks, for every entry point, that
+`clientv3`'s `dial` is the only caller of `grpc.NewClient`, and that every `clientv3.Config` made has `DialOptions` with `grpc.WithNoProxy()`. The members make no such client at all; the orchestrators and client machines make theirs in
+`etcdstart.NewClients`, `newUserClient`, `RunKube` and `newKubeClient`. Then, without those two calls, no function of grpc is left in the frontier.
+One exception is named: `newClient` makes an empty `Config` for a nil argument, and its one caller passes none.
+By reading: the two guards in grpc; that `dial` hands `DialOptions` on, last (`client/v3/client.go:329`). For `etcdmain`, `Args`' command line: no gateway (`--enable-grpc-gateway=false`), no
+discovery, no tracing, no `grpc-proxy`. A program that makes a client without the option brings grpc back.
 
 ## The check
 
@@ -117,7 +143,7 @@ only because its tables are initialized, or only where the conditions above hold
 
 | axiom | through |
 |---|---|
-| `grpc.ClientConn.Invoke.wp_proof`, `grpc.ClientConn.NewStream.wp_proof`, `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | `ProxyFromEnvironment`: **`NO_PROXY`** |
+| `grpc.ClientConn.Invoke.wp_proof`, `grpc.ClientConn.NewStream.wp_proof`, `storagefeature.defaultFeatureSupportChecker.CheckClient.implOk` | `ProxyFromEnvironment`: `NO_PROXY`, only for a connection without `WithNoProxy`; the deployments make none |
 | `http.ClientGet_implOk`, `leasehttp.ClientDo.implOk`, `EtcdServer.leaseTimeToLive.implOk` and `implOk_peerProto`, `EtcdServer.monitorClusterVersions.implOk`, `rafthttp.addPeerToProber.implOk`, `bootstrap.wp_proof_dist`, `wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved` | `Transport.RoundTrip`: **`NO_PROXY`**, the host's name, a redirect's, `https` |
 | `http.CloseIdleConnections_implOk` | a queued dial it starts: HTTP/2 |
 | `transport.NewTimeoutTransport.implOk` | `nistec`, for a key file |
