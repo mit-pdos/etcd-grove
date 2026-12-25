@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.Defs
 public import Proof.go_etcd_io.etcd.server.v3.features.Defs
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.Defs
 public import Proof.net.ListenerOk
+public import Spec.errors.ErrReadable
 public import Perennial.Proof.context.Base
 public import Proof.go_etcd_io.etcd.server.v3.embed.PkgInit
 public import Spec.go_etcd_io.etcd.client.pkg.v3.tlsutil.GetTLSVersion
@@ -203,7 +204,7 @@ def embed.ownEtcdEarly (Lp : GoInterface → IProp GF) (A : Loc → IProp GF) (e
 /-! ### The rules -/
 
 /-- **`configurePeerListeners(cfg)`** (P3), with no TLS and no socket option: it sets the peers' TLS versions and listens at each URL (`Ap`: the right
-to, and the protocols of the addresses), or returns an error with nothing open. An open obligation: its listeners have timeouts, so they come from
+to, and the protocols of the addresses), or returns an error that can be read (`errReadable`), with nothing open. An open obligation: its listeners have timeouts, so they come from
 `net.ListenConfig.Listen`, which has no model yet, and `Config.PeerSelfCert` is translated by name only. -/
 abbrev embed.configurePeerListeners.law (Ap : List _root_.Perennial.net.url.URL → IProp GF) (Lp : GoInterface → IProp GF) : Prop :=
   ∀ (p : Loc) (c : Config) (vn vx : w16) (lus : List _root_.Perennial.net.url.URL),
@@ -213,7 +214,7 @@ abbrev embed.configurePeerListeners.law (Ap : List _root_.Perennial.net.url.URL 
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ p ↦ c ∗ zapLoggerOk c.logger' ∗ c.ListenPeerUrls' ↦*□ lus ∗ Ap lus }}
     (App (Val (@! go_etcd_io.etcd.server.v3.embed.configurePeerListeners)) (Val #p))
   {{ (peers : GoSlice) (err : GoInterface), RET (PairV #peers #err); p ↦ embed.peerVersions c vn vx ∗
-      ((⌜err = GoInterface.nil⌝ ∗ embed.ownPeerListeners Lp lus.length peers) ∨ (⌜peers = slice.nil⌝ ∗ netErrOk err)) }}
+      ((⌜err = GoInterface.nil⌝ ∗ embed.ownPeerListeners Lp lus.length peers) ∨ (⌜peers = slice.nil⌝ ∗ errReadable err)) }}
 
 /-- **`configureClientListeners(cfg)`** (P4): its spec is `embed.configureClientListeners.spec`, at this shape. -/
 abbrev embed.configureClientListeners.law (Ac : _root_.Perennial.net.url.URL → IProp GF) (Lc : GoInterface → IProp GF) : Prop :=
@@ -223,7 +224,7 @@ abbrev embed.configureClientListeners.law (Ac : _root_.Perennial.net.url.URL →
     (App (Val (@! go_etcd_io.etcd.server.v3.embed.configureClientListeners)) (Val #p))
   {{ (sctxs : Loc) (err : GoInterface), RET (PairV #sctxs #err); p ↦ embed.clientVersions c vn vx ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ sc : Loc, sctxs ↦$ ({[u.Host' := sc]} : GMap GoString Loc) ∗ embed.ownServeCtx Lc c.logger' u sc) ∨
-        (⌜sctxs = map.nil⌝ ∗ netErrOk err)) }}
+        (⌜sctxs = map.nil⌝ ∗ errReadable err)) }}
 
 /-- **What `servePeers` and `serveClients` read of the running `Etcd` at `e`** (persistent): `etcdShared`, its configuration's lists and its server. -/
 def embed.etcdRunning (e : Loc) (c : Config) (us : embed.CfgURLs) (γ : embed.EtcdNames) (srv : Loc) : IProp GF :=

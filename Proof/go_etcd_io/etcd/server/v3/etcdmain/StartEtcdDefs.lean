@@ -144,7 +144,7 @@ def startRet (s : MainSt) (d : StartPick) (Er : GoInterface → IProp GF) (W : L
   iprop(∃ (r : embed.ParsedRefs) (c : Config), ⌜startCfg s r c⌝ ∗ ec ↦ c ∗ embed.isCfgRefs c (startURLs s) ∗ zapLoggerOk c.logger' ∗
     ((⌜err = GoInterface.nil⌝ ∗ srvDoneChan stopped ∗ ∃ (e srv : Loc) (γ : embed.EtcdNames), embed.isErrc errc γ ∗
         embed.etcdRunning e (embed.startedCfg (startIn s r.gate d) c) (startURLs s) γ srv ∗ embed.ownHandlers e γ ∗ W srv) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ (netErrOk err ∨ Er err))))
+      (⌜err ≠ GoInterface.nil⌝ ∗ (errReadable err ∨ Er err))))
 
 /-- **The parts of a started server that `startEtcd` reads**: its ready and done channels, and its member's ID. -/
 def serverRuns (srv : Loc) : IProp GF :=

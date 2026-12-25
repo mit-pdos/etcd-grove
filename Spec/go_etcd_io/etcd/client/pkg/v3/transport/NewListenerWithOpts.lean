@@ -36,7 +36,7 @@ abbrev transport.NewListenerWithOpts.spec : Prop :=
   {{ (l : GoInterface) (err : GoInterface), RET (PairV #l #err);
       sl ↦*{dq} fs ∗
       transport.soptsAt (transport.optsOf us).socketOpts' ds so ∗ transport.tlsAt (transport.optsOf us).tlsInfo' dt ti ∗
-      ((⌜err = interface.nil⌝ ∗ lisServe l (netAccepted la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err)) }}
+      ((⌜err = interface.nil⌝ ∗ lisServe l (netAccepted la P Q)) ∨ (⌜l = interface.nil⌝ ∗ netErrOk err ∗ errReadable err)) }}
 
 end spec
 
