@@ -156,3 +156,59 @@ func TestVarsOf(t *testing.T) {
 		t.Error("a package without variables must be an error")
 	}
 }
+
+// -whole: Bad functions reach a function that mentions a variable of table, OKNew functions do not; without -whole both are reported.
+func TestWhole(t *testing.T) {
+	toy := td + "toywhole"
+	assumed = []string{toy + ".C.Scheme!=https", toy + ".OKNewAssume>" + toy + ".isOK==true"}
+	checked = []string{toy + ".C.Nil==", toy + ".C.Name==", toy + ".C.On==", toy + ".C.Set==", toy + ".C.Addr==", toy + ".P.Name=="}
+	defer func() { assumed, checked = nil, nil }()
+	checkWhole(t, toy, 44, toy+".cutHere>"+toy+".dirty")
+}
+
+func TestOnce(t *testing.T) { checkWhole(t, td+"toyonce", 4) }
+
+func TestHanded(t *testing.T) { checkWhole(t, td+"toyhanded", 6) }
+
+func checkWhole(t *testing.T, toy string, want int, cut ...string) {
+	defer func() { wholeProgram = false }()
+	of := []string{td + "toywhole/table"}
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range pkgs[0].Types.Scope().Names() {
+		bad, isNew := strings.HasPrefix(f, "Bad"), strings.HasPrefix(f, "OKNew")
+		if !bad && !isNew {
+			continue
+		}
+		n++
+		wholeProgram = true
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, cut, of); (got == 1) != bad || got > 1 {
+			t.Error(f, got)
+		}
+		wholeProgram = false
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, nil, of); got != 1 {
+			t.Error("without -whole", f, got)
+		}
+	}
+	if n != want {
+		t.Error("functions", n)
+	}
+}
+
+func TestLeft(t *testing.T) {
+	defer func() { wholeProgram = false }()
+	wholeProgram = true
+	toy := td + "toyleft"
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, toy)
+	if err != nil || packages.PrintErrors(pkgs) > 0 {
+		t.Fatal(err)
+	}
+	for f, want := range map[string]int{"BadSend": 1, "BadNothing": 1, "NotEntry": 2} {
+		if got := run(pkgs, nil, []string{toy + "." + f}, nil, false, "", nil, nil, nil, nil, []string{td + "toywhole/table"}); got != want {
+			t.Error(f, got)
+		}
+	}
+}
