@@ -1,0 +1,45 @@
+== etcd_robust: 53913 -> 53922; enter 9, leave 0, changed 2
+ enter, by module: {'Perennial.Code.slices': 1, 'Code.go_etcd_io.etcd.client.pkg.v3.logutil': 8}
+ leave, by module: {}
+ changed, by module: {'Code.go_etcd_io.etcd.client.pkg.v3.logutil': 2}
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConsoleLogFormat <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat.impl
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.MergeOutputPaths <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.MergeOutputPaths.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.slices.Compact <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths.impl
+  ~ Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
+  ~ Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.initialize' <- Perennial.go_etcd_io.etcd.server.v3.etcdserver.initialize'
+== etcd_robust_nocrash: 53913 -> 53922; enter 9, leave 0, changed 2
+ enter, by module: {'Perennial.Code.slices': 1, 'Code.go_etcd_io.etcd.client.pkg.v3.logutil': 8}
+ leave, by module: {}
+ changed, by module: {'Code.go_etcd_io.etcd.client.pkg.v3.logutil': 2}
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConsoleLogFormat <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat.impl
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.MergeOutputPaths <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.MergeOutputPaths.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.slices.Compact <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths.impl
+  ~ Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
+  ~ Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.initialize' <- Perennial.go_etcd_io.etcd.server.v3.etcdserver.initialize'
+== k8s_robust: 61278 -> 61287; enter 9, leave 0, changed 2
+ enter, by module: {'Perennial.Code.slices': 1, 'Code.go_etcd_io.etcd.client.pkg.v3.logutil': 8}
+ leave, by module: {}
+ changed, by module: {'Code.go_etcd_io.etcd.client.pkg.v3.logutil': 2}
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConsoleLogFormat <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat.impl
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapFormat.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.CreateDefaultZapLogger.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.MergeOutputPaths <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.MergeOutputPaths.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths.impl <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk
+  + Perennial.slices.Compact <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.mergePaths.impl
+  ~ Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions.mk <- Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
+  ~ Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.initialize' <- Perennial.go_etcd_io.etcd.server.v3.etcdserver.initialize'

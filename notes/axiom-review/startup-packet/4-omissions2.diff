@@ -1,0 +1,132 @@
+diff --git a/Code/encoding/csv.toml b/Code/encoding/csv.toml
+new file mode 100644
+index 00000000000..adb748a5a92
+--- /dev/null
++++ b/Code/encoding/csv.toml
+@@ -0,0 +1,4 @@
++# (real start-up, p2-su-omit stage 2) in etcdmain's import closure for its package initializer only: its variables;
++# its functions names only (nothing translated calls them).
++translate = ["!*", "ErrBareQuote", "ErrQuote", "ErrFieldCount", "ErrTrailingComma", "errInvalidDelim"]
++imports = ["!*", "errors"]
+diff --git a/Code/github_com/spf13/pflag.toml b/Code/github_com/spf13/pflag.toml
+index 6f3aa9c7366..e9787a04a08 100644
+--- a/Code/github_com/spf13/pflag.toml
++++ b/Code/github_com/spf13/pflag.toml
+@@ -2,7 +2,7 @@
+ # `MutableFeatureGate.AddFlag` names, so that goose translates featuregate's interfaces (the
+ # driver's noStreaming calls `MutableVersionedFeatureGate.Set`). Types stay axiomatized.
+ translate = ["!*"]
+-imports = ["!*"]
++imports = ["!*", "encoding/csv"]
+ 
+ # --- skipped package variables (mit-pdos/etcd-grove#23) ---
+ # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
+diff --git a/Code/google_golang_org/grpc/internal/buffer.toml b/Code/google_golang_org/grpc/internal/buffer.toml
+new file mode 100644
+index 00000000000..22f3789c0b9
+--- /dev/null
++++ b/Code/google_golang_org/grpc/internal/buffer.toml
+@@ -0,0 +1,4 @@
++# (real start-up, p2-su-omit stage 2) in etcdmain's import closure for its package initializer only: its variables;
++# its functions names only (nothing translated calls them).
++translate = ["!*", "errBufferClosed"]
++imports = ["!*", "errors"]
+diff --git a/Code/google_golang_org/grpc/internal/grpcsync.toml b/Code/google_golang_org/grpc/internal/grpcsync.toml
+index 4b0dc20f9c6..624cbf7e5c5 100644
+--- a/Code/google_golang_org/grpc/internal/grpcsync.toml
++++ b/Code/google_golang_org/grpc/internal/grpcsync.toml
+@@ -4,7 +4,7 @@
+ # (W1, 2026-11-26) `NewEvent` with its body (`&Event{c: make(chan struct{})}`): what `grpc.NewServer` calls
+ # (grpc-s0, 2026-12-03, #81 group S stage 0) `Event.HasFired` and `Event.Done` with their bodies (the server's `Serve`/`handleRawConn`).
+ translate = ["!*", "NewEvent", "Event.HasFired", "Event.Done"]
+-imports = ["!*", "sync/atomic"]
++imports = ["!*", "sync/atomic", "google.golang.org/grpc/internal/buffer"]
+ translate_types = true
+ 
+ # --- skipped package variables (mit-pdos/etcd-grove#23) ---
+diff --git a/Code/mime/multipart.toml b/Code/mime/multipart.toml
+index 6f384862cd0..28202737e82 100644
+--- a/Code/mime/multipart.toml
++++ b/Code/mime/multipart.toml
+@@ -2,7 +2,7 @@
+ # `http.Request`'s field `MultipartForm` (`*multipart.Form`), which net/http must import for goose to translate
+ # `Request`'s struct type (Code/net/http.toml). Nothing calls into it.
+ translate = ["!*"]
+-imports = ["!*"]
++imports = ["!*", "mime/quotedprintable"]
+ 
+ # translate the definitions of all type declarations goose supports
+ translate_types = true
+diff --git a/Code/mime/quotedprintable.toml b/Code/mime/quotedprintable.toml
+new file mode 100644
+index 00000000000..d00881be231
+--- /dev/null
++++ b/Code/mime/quotedprintable.toml
+@@ -0,0 +1,4 @@
++# (real start-up, p2-su-omit stage 2) in etcdmain's import closure for its package initializer only: its variables;
++# its functions names only (nothing translated calls them).
++translate = ["!*", "crlf", "lf", "softSuffix", "lwspChar"]
++imports = ["!*"]
+diff --git a/etc/goose.py b/etc/goose.py
+index b4cd861fc95..5089c34956c 100755
+--- a/etc/goose.py
++++ b/etc/goose.py
+@@ -804,7 +804,7 @@ PROJECTS = [
+         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=", "os/signal=", "github.com/soheilhy/cmux=",
+                     # (real start-up, initializers) p2-su-initmisc's packages
+                     "github.com/google=", "github.com/gorilla=", "github.com/sirupsen=", "go.yaml.in=", "sigs.k8s.io=",
+-                    "golang.org/x/net=", "runtime/trace=", "internal/profile=", "os/user=", "io/ioutil=",
++                    "golang.org/x/net=", "runtime/trace=", "encoding/csv=", "mime/quotedprintable=", "internal/profile=", "os/user=", "io/ioutil=",
+                     "github.com/coreos/go-systemd=", "github.com/tmc=", "github.com/spf13=", "github.com/cenkalti=", "crypto/x509=", "gopkg.in=",
+                     # (#101 item 7) github.com/golang/protobuf's proto, from its model
+                     "github.com/golang/protobuf=",
+@@ -1276,8 +1276,11 @@ PROJECTS = [
+             "golang.org/x/net/context",
+             "internal/profile",
+             "os/user",
++            # (p2-su-omit stage 2) cheap initializers of etc/omitted-inits.txt's old lines
++            "encoding/csv", "mime/quotedprintable", "google.golang.org/grpc/internal/buffer",
+         ],
+-        owned=[os.path.join("go_etcd_io", "etcd"),
++        owned=[os.path.join("encoding", "csv"), os.path.join("mime", "quotedprintable"),
++               os.path.join("go_etcd_io", "etcd"),
+                # (real start-up, 2026-12-24) the initializers' packages
+                os.path.join("github_com", "google", "uuid"), os.path.join("github_com", "gorilla"),
+                os.path.join("github_com", "sirupsen"), "go_yaml_in", "sigs_k8s_io",
+@@ -2740,7 +2743,7 @@ PROJECTS = [
+                     "golang.org/x/time=", "container/heap=", "github.com/go-logr=",
+                     # pflag, names only: `FlagSet`, which featuregate's `MutableFeatureGate.AddFlag`
+                     # names (so that goose translates the interface: the driver's noStreaming)
+-                    "github.com/spf13=",
++                    "encoding/csv=", "github.com/spf13=",
+                     # types only (the context sweep's fixes, 2026-11-13): runtime/trace's context
+                     # key and `Task`, which `k8sctx.k8sCtxOk` names (Code/runtime/trace.toml)
+                     "runtime/trace=",
+diff --git a/etc/omitted-inits.txt b/etc/omitted-inits.txt
+index a535c74cde6..eaa89de3ea8 100644
+--- a/etc/omitted-inits.txt
++++ b/etc/omitted-inits.txt
+@@ -145,7 +145,6 @@ OTHER | package | embed | * | embed.go:240 | old | imported only by packages lef
+ empty | package | encoding | * | - | old | no initialized variable and no `init`
+ OTHER | package | encoding/asn1 | * | asn1.go:134 (1 of 13) | old | imported only by packages left out (`vendor/golang.org/x/crypto/cryptobyte`, `crypto/x509/pkix`, `crypto/x509`); calls into no package left out; goose translates it (13 variables; tried) except the 8 variables that call `reflect.TypeFor`, which Perennial's `reflect` has names only; proposed: translate the rest
+ OTHER | package | encoding/base32 | * | base32.go:87 (1 of 2) | old | imported only by packages left out (`encoding/json/v2`); can call 24 lines; goose translates it (2 variables; tried); fits no accepted reason (goose translates it, but no package the model runs imports it)
+-OTHER | package | encoding/csv | * | reader.go:88 (1 of 5) | old | not imported by the translation of `github.com/spf13/pflag`; calls into no package left out; goose translates it (5 variables; tried); proposed: translate
+ OTHER | package | encoding/json/internal | * | internal.go:22 (1 of 3) | old | `models/encoding/json`, the model used for encoding/json, does not use it; not imported by the translation of `encoding/json`; calls into no package left out; goose translates it (3 variables; tried); fits no accepted reason (goose translates it, but no package the model runs imports it)
+ empty | package | encoding/json/internal/jsonflags | * | - | old | no initialized variable and no `init`
+ OTHER | package | encoding/json/internal/jsonopts | * | options.go:53 (1 of 6) | old | `models/encoding/json`, the model used for encoding/json, does not use it; not imported by the translation of `encoding/json`; calls into no package left out; goose translates it (6 variables; tried); fits no accepted reason (goose translates it, but no package the model runs imports it)
+@@ -229,7 +228,6 @@ large | package | google.golang.org/grpc/binarylog/grpc_binarylog_v1 | * | binar
+ empty | package | google.golang.org/grpc/experimental/balancer/weight | * | - | old | no initialized variable and no `init`
+ OTHER | package | google.golang.org/grpc/internal/balancer/gracefulswitch | * | gracefulswitch.go:33 | old | `models/grpc`, the model used for grpc-go, has no such package; not imported by the translation of `google.golang.org/grpc`; calls into no package left out; goose translates it (1 variable; tried); fits no accepted reason (goose translates it, but no package the model runs imports it)
+ empty | package | google.golang.org/grpc/internal/balancerload | * | - | old | no initialized variable and no `init`
+-OTHER | package | google.golang.org/grpc/internal/buffer | * | unbounded.go:49 | old | not imported by the translation of `google.golang.org/grpc/internal/grpcsync`; calls into no package left out; goose translates it (1 variable; tried); proposed: translate
+ OTHER | package | google.golang.org/grpc/internal/channelz | * | funcs.go:36 (1 of 6) | old | not imported by the translation of `google.golang.org/grpc/channelz`, `google.golang.org/grpc`; can call 9 lines; goose translates it (5 variables, 1 `init`; tried); proposed: translate
+ OTHER | package | google.golang.org/grpc/internal/credentials | * | spiffe.go:32 | old | not imported by the translation of `google.golang.org/grpc/credentials`; calls into no package left out; goose translates it (1 variable; tried); proposed: translate
+ OTHER | package | google.golang.org/grpc/internal/envconfig | * | envconfig.go:32 (1 of 35) | old | not imported by the translation of `google.golang.org/grpc/credentials`, `google.golang.org/grpc/balancer`, `google.golang.org/grpc`; can call 56 lines; goose translates it (35 variables; tried); 35 variables, each read from the environment (`GRPC_*`); needs a body for `strings.SplitSeq`, which goose translates; proposed: translate
+@@ -307,7 +305,6 @@ OTHER | package | log/slog/internal | * | ignorepc.go:9 | old | imported only by
+ OTHER | package | log/slog/internal/buffer | * | buffer.go:17 | old | imported only by packages left out (`log/slog`); calls into no package left out; goose translates it (1 variable; tried); proposed: translate
+ OTHER | package | math/rand/v2 | * | exp.go:48 (1 of 8) | old | not imported by the translation of `net/http`, `google.golang.org/grpc/internal/backoff`, `google.golang.org/grpc` and 2 more; calls into no package left out; goose translates it (8 variables; tried); proposed: translate
+ OTHER | package | mime | * | encodedword.go:29 (1 of 12) | old | not imported by the translation of `mime/multipart`, `net/http`, `github.com/grpc-ecosystem/grpc-gateway/v2/runtime`; calls into no package left out; goose translates it (11 variables, 1 `init`; tried); proposed: translate
+-OTHER | package | mime/quotedprintable | * | reader.go:66 (1 of 4) | old | not imported by the translation of `mime/multipart`; calls into no package left out; goose translates it (4 variables; tried); proposed: translate
+ OTHER | package | net/http/httputil | * | dump.go:195 (1 of 11) | old | imported only by packages left out (`google.golang.org/grpc/internal/transport`); calls into no package left out; goose translates it (11 variables; tried); needs a body for `io.NopCloser`, which goose translates; fits no accepted reason (goose translates it, but no package the model runs imports it)
+ OTHER | package | net/http/internal | * | chunked.go:21 (1 of 9) | old | not imported by the translation of `net/http`; translated names only elsewhere, its initializer not proved; calls into no package left out; goose translates it (9 variables; tried); proposed: translate
+ empty | package | net/http/internal/ascii | * | - | old | no initialized variable and no `init`

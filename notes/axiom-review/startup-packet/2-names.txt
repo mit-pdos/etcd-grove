@@ -1,0 +1,99 @@
+== etcd_robust: 53922 -> 53938; enter 17, leave 1, changed 11
+ enter, by module: {'Code.google_golang_org.grpc.grpclog.internal': 10, 'Code.os': 1, 'Code.google_golang_org.grpc.grpclog': 2, 'Perennial.Code.io': 1, 'Code.go_uber_org.zap': 3}
+ leave, by module: {'Code.google_golang_org.grpc.grpclog.internal': 1}
+ changed, by module: {'Code.google_golang_org.grpc.grpclog.internal': 6, 'Code.go_uber_org.zap': 2, 'Code.os': 1, 'Code.google_golang_org.grpc.grpclog': 2}
+  + Perennial.go_uber_org.zap.ReplaceGlobals <- Perennial.go_uber_org.zap.Assumptions.mk
+  + Perennial.go_uber_org.zap.ReplaceGlobals.impl <- Perennial.go_uber_org.zap.Assumptions.mk
+  + Perennial.go_uber_org.zap._globalMu <- Perennial.go_uber_org.zap.initialize'
+  + Perennial.google_golang_org.grpc.grpclog.NewLoggerV2 <- Perennial.google_golang_org.grpc.grpclog.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.NewLoggerV2.impl <- Perennial.google_golang_org.grpc.grpclog.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.NewLoggerV2 <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.NewLoggerV2.impl <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers.impl <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fields <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.underlying
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fieldsUnsealed <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fields
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.jsonFormat' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.m' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.mk <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.v' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.io.MultiWriter <- Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers.impl
+  + Perennial.os.IsNotExist.impl <- Perennial.os.Assumptions.mk
+  - Perennial.google_golang_org.grpc.grpclog.internal.loggerT.nonempty_type <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT
+  ~ Perennial.go_uber_org.zap.Assumptions.mk <- Perennial.go_uber_org.zap.Assumptions
+  ~ Perennial.go_uber_org.zap.initialize' <- Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readproxy.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.Assumptions.mk <- Perennial.google_golang_org.grpc.grpclog.Assumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.initialize' <- Perennial.google_golang_org.grpc.connectivity.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.initialize' <- Perennial.google_golang_org.grpc.grpclog.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.underlying <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.zero_val <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.os.Assumptions.mk <- Perennial.os.Assumptions
+== etcd_robust_nocrash: 53922 -> 53938; enter 17, leave 1, changed 11
+ enter, by module: {'Code.google_golang_org.grpc.grpclog.internal': 10, 'Code.os': 1, 'Code.google_golang_org.grpc.grpclog': 2, 'Perennial.Code.io': 1, 'Code.go_uber_org.zap': 3}
+ leave, by module: {'Code.google_golang_org.grpc.grpclog.internal': 1}
+ changed, by module: {'Code.google_golang_org.grpc.grpclog.internal': 6, 'Code.go_uber_org.zap': 2, 'Code.os': 1, 'Code.google_golang_org.grpc.grpclog': 2}
+  + Perennial.go_uber_org.zap.ReplaceGlobals <- Perennial.go_uber_org.zap.Assumptions.mk
+  + Perennial.go_uber_org.zap.ReplaceGlobals.impl <- Perennial.go_uber_org.zap.Assumptions.mk
+  + Perennial.go_uber_org.zap._globalMu <- Perennial.go_uber_org.zap.initialize'
+  + Perennial.google_golang_org.grpc.grpclog.NewLoggerV2 <- Perennial.google_golang_org.grpc.grpclog.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.NewLoggerV2.impl <- Perennial.google_golang_org.grpc.grpclog.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.NewLoggerV2 <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.NewLoggerV2.impl <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers.impl <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fields <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.underlying
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fieldsUnsealed <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fields
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.jsonFormat' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.m' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.mk <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.v' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.io.MultiWriter <- Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers.impl
+  + Perennial.os.IsNotExist.impl <- Perennial.os.Assumptions.mk
+  - Perennial.google_golang_org.grpc.grpclog.internal.loggerT.nonempty_type <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT
+  ~ Perennial.go_uber_org.zap.Assumptions.mk <- Perennial.go_uber_org.zap.Assumptions
+  ~ Perennial.go_uber_org.zap.initialize' <- Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readproxy.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.Assumptions.mk <- Perennial.google_golang_org.grpc.grpclog.Assumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.initialize' <- Perennial.google_golang_org.grpc.connectivity.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.initialize' <- Perennial.google_golang_org.grpc.grpclog.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.underlying <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.zero_val <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.os.Assumptions.mk <- Perennial.os.Assumptions
+== k8s_robust: 61287 -> 61303; enter 17, leave 1, changed 11
+ enter, by module: {'Code.google_golang_org.grpc.grpclog.internal': 10, 'Code.os': 1, 'Code.google_golang_org.grpc.grpclog': 2, 'Perennial.Code.io': 1, 'Code.go_uber_org.zap': 3}
+ leave, by module: {'Code.google_golang_org.grpc.grpclog.internal': 1}
+ changed, by module: {'Code.google_golang_org.grpc.grpclog.internal': 6, 'Code.go_uber_org.zap': 2, 'Code.os': 1, 'Code.google_golang_org.grpc.grpclog': 2}
+  + Perennial.go_uber_org.zap.ReplaceGlobals <- Perennial.go_uber_org.zap.Assumptions.mk
+  + Perennial.go_uber_org.zap.ReplaceGlobals.impl <- Perennial.go_uber_org.zap.Assumptions.mk
+  + Perennial.go_uber_org.zap._globalMu <- Perennial.go_uber_org.zap.initialize'
+  + Perennial.google_golang_org.grpc.grpclog.NewLoggerV2 <- Perennial.google_golang_org.grpc.grpclog.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.NewLoggerV2.impl <- Perennial.google_golang_org.grpc.grpclog.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.NewLoggerV2 <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.NewLoggerV2.impl <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers.impl <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fields <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.underlying
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fieldsUnsealed <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.fields
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.jsonFormat' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.m' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.mk <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.google_golang_org.grpc.grpclog.internal.loggerT.v' <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  + Perennial.io.MultiWriter <- Perennial.google_golang_org.grpc.grpclog.internal.combineLoggers.impl
+  + Perennial.os.IsNotExist.impl <- Perennial.os.Assumptions.mk
+  - Perennial.google_golang_org.grpc.grpclog.internal.loggerT.nonempty_type <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT
+  ~ Perennial.go_uber_org.zap.Assumptions.mk <- Perennial.go_uber_org.zap.Assumptions
+  ~ Perennial.go_uber_org.zap.initialize' <- Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.dist.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.Assumptions.mk <- Perennial.google_golang_org.grpc.grpclog.Assumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.initialize' <- Perennial.google_golang_org.grpc.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.Assumptions.mk <- Perennial.google_golang_org.grpc.grpclog.internal.Assumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.initialize' <- Perennial.google_golang_org.grpc.grpclog.initialize'
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.underlying <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.google_golang_org.grpc.grpclog.internal.loggerT.zero_val <- Perennial.google_golang_org.grpc.grpclog.internal.loggerT.TypeAssumptions.mk
+  ~ Perennial.os.Assumptions.mk <- Perennial.os.Assumptions

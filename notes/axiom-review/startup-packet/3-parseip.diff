@@ -1,0 +1,324 @@
+diff --git a/Code/net/netip.toml b/Code/net/netip.toml
+index 99a9972f087..53fbbdde0a6 100644
+--- a/Code/net/netip.toml
++++ b/Code/net/netip.toml
+@@ -1,25 +1,9 @@
+-# Names only (mit-pdos/etcd-grove#81 D5, 2026-12-02): what `net/url.parseHost`'s body names, on the
+-# branches `url.Parse.spec`'s premise excludes (`Proof/net/url/Defs.lean`, `parseOk`).
+-# (etcd-grove#94 pinC boot, 2026-12-16) `net/url` imports it (`Code/net/url.toml`), so that its
+-# `Assumptions` pin the two functions `parseHost` calls, `ParseAddr` (netip.go:114) and `Addr.Is4`
+-# (netip.go:460): `opaque` bodies (TrustedCode/net/netip.lean), the same in every semantics instance;
+-# nothing is claimed about them. Until then names-only, translate-closure rows of every axiom whose classes
+-# pin `parseHost`. Importing it now runs its initializer: the two sentinels below are `[[skip]]`ped.
+-translate = ["!*"]
+-imports = ["!*"]
+-trusted = ["ParseAddr", "Addr.Is4"]
+-
+-# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+-# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a reference to
+-# one from translated code, so no verified code reads them; the reason says why not running the initializer is
+-# unobservable.
+-[[skip]]
+-names = ["z4", "z6noz"]
+-reason = """
+-`z4 = unique.Make(addrDetail{})` and `z6noz = unique.Make(addrDetail{isV6: true})` (netip.go:69-70), the
+-sentinel `Addr.z` values: `unique.Make` of a constant struct interns it in `unique`'s global map and returns its
+-handle. Each terminates and cannot panic; its only effect beyond its variable is the interning, which only a later
+-`unique.Make` of an equal value observes (it returns the same handle), and only netip's own functions make
+-`addrDetail` handles, none of them translated (`ParseAddr`, `Addr.Is4` are `opaque`). Nothing translated reads
+-either variable."""
+-# --- end of skipped package variables ---
++# `ParseAddr` and what it calls, and what `net.parseIP` calls on its result, with their bodies (real start-up,
++# 2026-12-24: `net.ParseIP`, which `embed.checkBindURLs` and `Config.Validate` call). `Addr.z` is a
++# `unique.Handle`: `unique` is translated from its model (models/unique). `net/url`'s `parseHost` calls
++# `ParseAddr` and `Addr.Is4`. The rest names only.
++translate = ["!*", "Addr", "addrDetail", "uint128", "z0", "z4", "z6noz",
++  "ParseAddr", "parseIPv4", "parseIPv4Fields", "parseIPv6", "parseAddrError", "parseAddrError.Error",
++  "AddrFrom4", "AddrFrom16", "IPv6Unspecified",
++  "Addr.Is4", "Addr.Is6", "Addr.Zone", "Addr.WithZone", "Addr.As16"]
++imports = ["!*", "internal/bytealg", "internal/byteorder", "strconv", "unique"]
+diff --git a/Code/net/url.toml b/Code/net/url.toml
+index 6646668f652..368ef0eb2a6 100644
+--- a/Code/net/url.toml
++++ b/Code/net/url.toml
+@@ -25,6 +25,8 @@
+ # rows of every axiom whose classes pin `parseHost`). Their initializers now run: `internal/godebug`'s `init` is a
+ # trusted model that does nothing (TrustedCode/internal/godebug.lean) and `net/netip`'s two `unique.Make` sentinels
+ # are `[[skip]]`ped (Code/net/netip.toml).
++# (real start-up, 2026-12-24) Since `net.ParseIP`, `net/netip` is translated with its bodies: `netip.ParseAddr` and `Addr.Is4` are
++# no longer opaque, and its sentinels are initialized, over the model of `unique` (models/unique).
+ translate = ["!*", "table", "upperhex", "encode*", "hexChar", "ishex", "unhex", "shouldEscape",
+              "unescape", "PathUnescape", "escape", "URL.EscapedPath", "validEncoded",
+              "Parse", "parse", "getScheme", "parseAuthority", "URL.setPath",
+diff --git a/Code/unique.toml b/Code/unique.toml
+new file mode 100644
+index 00000000000..9d37f507849
+--- /dev/null
++++ b/Code/unique.toml
+@@ -0,0 +1,3 @@
++# `unique` from its model (models/unique, etc/goose.py's std_models): one mutex-protected map from a boxed value to
++# its canonical pointer. Everything has its body.
++imports = ["!*", "sync"]
+diff --git a/KvRaft/Code/net.toml b/KvRaft/Code/net.toml
+index 899d9c1bfeb..b142b0c87e4 100644
+--- a/KvRaft/Code/net.toml
++++ b/KvRaft/Code/net.toml
+@@ -45,6 +45,8 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
+   # `types.NewURLs`; until then names only. It reads its argument and allocates the error: no
+   # package variable, no system call.
+   "SplitHostPort", "AddrError",
++  # (real start-up, 2026-12-24) `ParseIP` (ip.go:531), for `embed.checkBindURLs`, over `netip.ParseAddr`
++  "ParseIP", "parseIP",
+   # UDP (etcd-grove#58, notes/net-udp.md): Go's `UDPConn` (`struct{ conn }`) and its calls down to
+   # the model's `sysListener.listenUDP`, `UDPConn.readFrom`, `UDPConn.writeTo` ([model] below), over
+   # the UDP extension's stubs; `conn`'s methods promoted to `*UDPConn` (their `MethodUnfold` facts:
+@@ -65,7 +67,7 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
+   "sysListener.listenUDP", "UDPConn.readFrom", "UDPConn.writeTo", "UDPAddr.String"]
+ imports = ["!*", "io", "time", "errors", "context", "os", "syscall", "internal/poll",
+   # (`SplitHostPort`'s `LastIndexByteString`, `IndexByteString`)
+-  "internal/bytealg"]
++  "internal/bytealg", "net/netip"]
+ # The primitive stubs of the model (models/net/model.go; Net/TrustedCode/net.lean) and `errClosed`'s
+ # initializer (it holds `poll.ErrNetClosing`'s value, the only value of its type).
+ trusted = ["extListen", "extDial", "extAccept", "extRead", "extWrite", "extClose", "extLisClose",
+diff --git a/KvRaft/Code/net/netip.toml b/KvRaft/Code/net/netip.toml
+new file mode 100644
+index 00000000000..40ba0bef3fa
+--- /dev/null
++++ b/KvRaft/Code/net/netip.toml
+@@ -0,0 +1,10 @@
++# The copy for the part `KvRaft/` of `Code/net/netip.toml` (etc/copy-part.py; rerun it, do not edit).
++# `ParseAddr` and what it calls, and what `net.parseIP` calls on its result, with their bodies (real start-up,
++# 2026-12-24: `net.ParseIP`, which `embed.checkBindURLs` and `Config.Validate` call). `Addr.z` is a
++# `unique.Handle`: `unique` is translated from its model (models/unique). `net/url`'s `parseHost` calls
++# `ParseAddr` and `Addr.Is4`. The rest names only.
++translate = ["!*", "Addr", "addrDetail", "uint128", "z0", "z4", "z6noz",
++  "ParseAddr", "parseIPv4", "parseIPv4Fields", "parseIPv6", "parseAddrError", "parseAddrError.Error",
++  "AddrFrom4", "AddrFrom16", "IPv6Unspecified",
++  "Addr.Is4", "Addr.Is6", "Addr.Zone", "Addr.WithZone", "Addr.As16"]
++imports = ["!*", "internal/bytealg", "internal/byteorder", "strconv", "unique"]
+diff --git a/Net/Code/net.toml b/Net/Code/net.toml
+index dcc00935704..bc66de0b04c 100644
+--- a/Net/Code/net.toml
++++ b/Net/Code/net.toml
+@@ -44,6 +44,8 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
+   # `types.NewURLs`; until then names only. It reads its argument and allocates the error: no
+   # package variable, no system call.
+   "SplitHostPort", "AddrError",
++  # (real start-up, 2026-12-24) `ParseIP` (ip.go:531), for `embed.checkBindURLs`, over `netip.ParseAddr`
++  "ParseIP", "parseIP",
+   # UDP (etcd-grove#58, notes/net-udp.md): Go's `UDPConn` (`struct{ conn }`) and its calls down to
+   # the model's `sysListener.listenUDP`, `UDPConn.readFrom`, `UDPConn.writeTo` ([model] below), over
+   # the UDP extension's stubs; `conn`'s methods promoted to `*UDPConn` (their `MethodUnfold` facts:
+@@ -64,7 +66,7 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
+   "sysListener.listenUDP", "UDPConn.readFrom", "UDPConn.writeTo", "UDPAddr.String"]
+ imports = ["!*", "io", "time", "errors", "context", "os", "syscall", "internal/poll",
+   # (`SplitHostPort`'s `LastIndexByteString`, `IndexByteString`)
+-  "internal/bytealg"]
++  "internal/bytealg", "net/netip"]
+ # The primitive stubs of the model (models/net/model.go; Net/TrustedCode/net.lean) and `errClosed`'s
+ # initializer (it holds `poll.ErrNetClosing`'s value, the only value of its type).
+ trusted = ["extListen", "extDial", "extAccept", "extRead", "extWrite", "extClose", "extLisClose",
+diff --git a/TrustedCode/net/netip.lean b/TrustedCode/net/netip.lean
+deleted file mode 100644
+index 35fc1fb94c1..00000000000
+--- a/TrustedCode/net/netip.lean
++++ /dev/null
+@@ -1,37 +0,0 @@
+-/-
+-Trusted code of `net/netip` (namespace of the generated package; project etcd of `etc/goose.py`,
+-`Code/net/netip.toml`): the `opaque` bodies of `ParseAddr` and `Addr.Is4`, which `net/url`'s translated `parseHost`
+-calls (etcd-grove#94 pinC boot, 2026-12-16).
+--/
+-module
+-
+-public import Perennial.Golang.Defn
+-
+-@[expose] public section
+-
+-set_option linter.iris.style.nameCheck false
+-
+-namespace Perennial
+-
+-namespace net.netip
+-section code
+-
+-/-- `ParseAddr(s string) (Addr, error)` (go1.27.3 `net/netip/netip.go:114`): an IPv4 (`parseIPv4`) or IPv6
+-(`parseIPv6`, with a zone) address, by the first `.` or `:` of `s`. `net/url`'s `parseHost` calls it on a bracketed
+-IP literal's text. **An `opaque` body, not a model**: nothing here says what it does. It is an uninterpreted constant
+-of the language, the same in every `go.Semantics` instance (it takes only `[GooseExts] [GoGlobalContext]`), to which
+-the generated `Assumptions` pin the function table (its `_unfold` field), so that no instance can bind the function
+-to another body (pin gate, etcd-grove#94). Nothing is claimed about it: `url.Parse.spec`'s premise excludes the branch
+-of `parseHost` that calls it (`Proof/net/url/Defs.lean`, `parseOk`). Until 2026-12-16 names-only (the entry free). -/
+-opaque ParseAddr.impl [GooseExts] [GoGlobalContext] : val
+-
+-/-- `(Addr).Is4() bool` (go1.27.3 `net/netip/netip.go:460`): `ip.z == z4`, a comparison with the package variable
+-`z4` (`unique.Make(addrDetail{})`, `[[skip]]`ped in `Code/net/netip.toml`, hence not translated). `net/url`'s
+-`parseHost` calls it on `ParseAddr`'s result. **An `opaque` body, not a model**, as `ParseAddr`'s: nothing here says
+-what it does, and nothing is claimed about it. Until 2026-12-16 names-only (the entry free). -/
+-opaque Addr.Is4.impl [GooseExts] [GoGlobalContext] : val
+-
+-end code
+-end net.netip
+-
+-end Perennial
+diff --git a/etc/goose.py b/etc/goose.py
+index b4cd861fc95..2d9df55da38 100755
+--- a/etc/goose.py
++++ b/etc/goose.py
+@@ -814,7 +814,7 @@ PROJECTS = [
+                     "github.com/prometheus/client_model=",
+                     "github.com/jonboulle/clockwork=",
+                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
+-                    "internal/godebug=", "net/netip=",
++                    "internal/godebug=", "net/netip=", "unique=",
+                     "encoding/hex=", "container/heap=", "container/list=",
+                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
+                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
+@@ -1207,6 +1207,8 @@ PROJECTS = [
+             # (`Code/net/url.toml`, `Code/internal/godebug.toml`, `Code/net/netip.toml`)
+             "internal/godebug",
+             "net/netip",
++            # `netip.Addr`'s zone handles, from its model (models/unique), for `netip.ParseAddr`'s body
++            "unique",
+             # (real start-up, 2026-12-24) notes/real-startup-plan.md
+             "go.etcd.io/etcd/pkg/v3/flags",
+             "go.etcd.io/etcd/pkg/v3/osutil",
+@@ -1294,7 +1296,7 @@ PROJECTS = [
+                os.path.join("net", "http"), os.path.join("net", "textproto"), os.path.join("net", "url"),
+                os.path.join("hash", "crc32"), os.path.join("hash", "fnv"), "path",
+                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
+-               os.path.join("internal", "godebug"), os.path.join("net", "netip"),
++               os.path.join("internal", "godebug"), os.path.join("net", "netip"), "unique",
+                os.path.join("crypto", "tls"), os.path.join("mime", "multipart"),
+                os.path.join("container", "heap"), os.path.join("container", "list"),
+                os.path.join("k8s_io", "utils", "lru"),
+@@ -1342,7 +1344,7 @@ PROJECTS = [
+         # (jsonlean, 2026-11-23, mit-pdos/etcd-grove#24) encoding/json from its model
+         # (models/encoding/json): the names the main tree's `Code/encoding/json.lean` declares
+         # (project k8s-apiserver's, names only) are the model's
+-        std_models=["encoding/json"],
++        std_models=["encoding/json", "unique"],
+     ),
+     Project(
+         name="kvreconf",
+@@ -1535,7 +1537,7 @@ PROJECTS = [
+         # (2026-11-24, rpcdriver: net/rpc and net/http are the part's, from their models, as for the
+         # dsverify kits; the main tree's names-only `bufio`, `net/url`, `path`, `crypto/tls`)
+         lean_roots=["github.com/mit-pdos/etcd-grove=Net", "net=Net", "os=", "syscall=",
+-                    "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
++                    "net/netip=", "unique=", "io/fs=", "internal/poll=", "internal/syscall=", "bufio=", "net/url=", "path=",
+                     "crypto/tls=", "golang.org/x/net/http/httpguts=Net", "vendor=Net",
+                     "go/token=Net", "mime/multipart=Net"],
+         packages=["net", "./wire", "./echo", "./framed", "./acceptloop", "./duplex", "./halfclose",
+@@ -1570,9 +1572,10 @@ PROJECTS = [
+         # protocol are over the net extension
+         parts=[Part(
+             root="KvRaft",
+-            lean_roots=["net=KvRaft", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+-            packages=["net"],
+-            owned=["net"])],
++            # (`net/netip`, for `net.ParseIP`: copy-part takes every package below `net` to be the part's)
++            lean_roots=["net=KvRaft", "unique=", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
++            packages=["net", "net/netip"],
++            owned=["net", "net/netip"])],
+     ),
+     Project(
+         name="models",
+diff --git a/models/goroot.py b/models/goroot.py
+index 2aedefdc913..f09a1271c62 100755
+--- a/models/goroot.py
++++ b/models/goroot.py
+@@ -44,6 +44,7 @@ STD_MODELS = {
+     "net/http": "net/http",
+     "encoding/json": "encoding/json",
+     "log/slog": "log/slog",
++    "unique": "unique",
+ }
+ 
+ 
+diff --git a/models/unique/go.mod b/models/unique/go.mod
+new file mode 100644
+index 00000000000..5137eacf00a
+--- /dev/null
++++ b/models/unique/go.mod
+@@ -0,0 +1,5 @@
++// Not a module anything builds: it keeps the model out of `models.lab`'s `./...` (it compiles only as the
++// standard-library package `unique`; models/goroot.py).
++module models.lab/unique
++
++go 1.27.3
+diff --git a/models/unique/handle.go b/models/unique/handle.go
+new file mode 100644
+index 00000000000..1ca1af88252
+--- /dev/null
++++ b/models/unique/handle.go
+@@ -0,0 +1,68 @@
++// Copyright 2024 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++// Package unique: a MODEL of go1.27.3's `unique` (models/README.md). The type Handle, Value and the documentation
++// are Go's; Make keeps its canonical values in one mutex-protected map from the boxed value to its canonical
++// pointer, instead of a weak-pointer hash-trie map per type.
++//
++// Why it behaves as Go's: a value of type T is boxed as a box[T], so two keys of the map[any]any are equal exactly if
++// their types T are identical and their values are ==, which is Go's rule (a map per type, compared with the type's
++// ==); so two handles of a type are equal exactly if the values they were made of are. (Boxing the value itself would
++// not do: any(any(1)) == any(1), so Make[any](1) and Make[int](1) would share an entry.) A NaN equals nothing, in
++// both. Go returns the address of one variable for a zero-size type, whose values are all equal: the model's one entry.
++//
++// Limits: where a program can see a difference (measured: notes/axiom-review/unique-model.md). Go's entries are weak,
++// dropped once no handle refers to them, and Go clones the strings of a value; the model's entries are permanent and
++// keep the value as given. So the model is claimed only for a type T
++//   - whose == is identity: Make(0.0), dropped and collected, then Make(-0.0).Value() is -0 in Go and 0 here;
++//   - that holds no pointer the program watches: a cleanup, finalizer or weak pointer on it fires in Go, never here;
++//   - whose strings are not made by unsafe from memory that changes: Go's handle keeps the value.
++//
++// net/netip's addrDetail{isV6 bool; zoneV6 string}, the only type a verified program makes a handle of, is such a type.
++package unique
++
++import "sync"
++
++// Handle is a globally unique identity for some value of type T.
++//
++// Two handles compare equal exactly if the two values used to create the handles
++// would have also compared equal. The comparison of two handles is trivial and
++// typically much more efficient than comparing the values used to create them.
++type Handle[T comparable] struct {
++	value *T
++}
++
++// Value returns a shallow copy of the T value that produced the Handle.
++// Value is safe for concurrent use by multiple goroutines.
++func (h Handle[T]) Value() T {
++	return *h.value
++}
++
++// MODEL: the canonical pointers, a *T under the box[T] of each value of type T that was made a handle of.
++var (
++	handlesMu sync.Mutex
++	handles   = make(map[any]any)
++)
++
++// box makes the type T part of the key, also if T is an interface type.
++type box[T comparable] struct {
++	v T
++}
++
++// Make returns a globally unique handle for a value of type T. Handles
++// are equal if and only if the values used to produce them are equal.
++// Make is safe for concurrent use by multiple goroutines.
++func Make[T comparable](value T) Handle[T] {
++	// MODEL
++	handlesMu.Lock()
++	defer handlesMu.Unlock() // released too if value has no hash (an interface holding a slice): the lookup panics
++	p, ok := handles[box[T]{value}]
++	if !ok {
++		c := new(T)
++		*c = value
++		p = c
++		handles[box[T]{value}] = p
++	}
++	return Handle[T]{p.(*T)}
++}

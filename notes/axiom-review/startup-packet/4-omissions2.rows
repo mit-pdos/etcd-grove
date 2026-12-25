@@ -1,0 +1,65 @@
+tcb: CHANGED meaning of axiom AlarmMember.String.implOk (its statement or a definition it reaches; fingerprint 15783529964891505652 -> 17993
+tcb: CHANGED meaning of axiom EtcdServer.leaseTimeToLive.implOk (its statement or a definition it reaches; fingerprint 193657149625632810 ->
+tcb: CHANGED meaning of axiom EtcdServer.leaseTimeToLive.implOk_peerProto (its statement or a definition it reaches; fingerprint 12843284939
+tcb: CHANGED meaning of axiom EtcdServer.monitorClusterVersions.implOk (its statement or a definition it reaches; fingerprint 63372680269977
+tcb: CHANGED meaning of axiom EtcdServer.monitorStorageVersion.implOk (its statement or a definition it reaches; fingerprint 474350377116055
+tcb: CHANGED meaning of axiom Perennial.k8s_io.apiserver.pkg.features.init_0_implOk (its statement or a definition it reaches; fingerprint 1
+tcb: CHANGED meaning of axiom Perennial.raxos.msg.pbDecideRequestT_reqReg (its statement or a definition it reaches; fingerprint 85815584073
+tcb: CHANGED meaning of axiom Perennial.raxos.msg.pbDecideResponseT_repReg (its statement or a definition it reaches; fingerprint 2732117272
+tcb: CHANGED meaning of axiom Perennial.raxos.msg.pbDecisionsT_reqReg (its statement or a definition it reaches; fingerprint 828714553846271
+tcb: CHANGED meaning of axiom Perennial.raxos.msg.pbEmptyT_repReg (its statement or a definition it reaches; fingerprint 1357959755053841458
+tcb: CHANGED meaning of axiom Perennial.raxos.msg.pbProposerMessageT_reqReg (its statement or a definition it reaches; fingerprint 191864463
+tcb: CHANGED meaning of axiom Perennial.raxos.msg.pbRecorderResponseT_repReg (its statement or a definition it reaches; fingerprint 15859401
+tcb: CHANGED meaning of axiom RangeRequest.String.implOk (its statement or a definition it reaches; fingerprint 5980989481163292013 -> 16866
+tcb: CHANGED meaning of axiom auth.authStore.AuthInfoFromTLS.implOk (its statement or a definition it reaches; fingerprint 15075413939308232
+tcb: CHANGED meaning of axiom auth.newTokenProviderJWT.implOk (its statement or a definition it reaches; fingerprint 6500512556382501624 -> 
+tcb: CHANGED meaning of axiom auth.redactToken.implOk (its statement or a definition it reaches; fingerprint 9062254670330076454 -> 11305888
+tcb: CHANGED meaning of axiom auth.tokenSimple.genTokenPrefix.implOk (its statement or a definition it reaches; fingerprint 4855310427475553
+tcb: CHANGED meaning of axiom bootstrap.wp_proofOne (its statement or a definition it reaches; fingerprint 6815657082660583030 -> 6864609852
+tcb: CHANGED meaning of axiom bootstrap.wp_proofRestart (its statement or a definition it reaches; fingerprint 10609099238804917318 -> 16195
+tcb: CHANGED meaning of axiom bootstrap.wp_proofUnserved (its statement or a definition it reaches; fingerprint 13224778851197382811 -> 1524
+tcb: CHANGED meaning of axiom bootstrap.wp_proof_dist (its statement or a definition it reaches; fingerprint 5055480188505615090 -> 23768638
+tcb: CHANGED meaning of axiom context.WithCancelValCtx.wp_core (its statement or a definition it reaches; fingerprint 9880620829548288589 ->
+tcb: CHANGED meaning of axiom grpc.ClientConn.Invoke.wp_proof (its statement or a definition it reaches; fingerprint 17541209895740511848 ->
+tcb: CHANGED meaning of axiom grpc.ClientConn.NewStream.wp_proof (its statement or a definition it reaches; fingerprint 6539289316462539267 
+tcb: CHANGED meaning of axiom grpc.Server.Serve.wp_proof (its statement or a definition it reaches; fingerprint 6778123118267202949 -> 17589
+tcb: CHANGED meaning of axiom grpc.WithKeepaliveParams.wp_proof (its statement or a definition it reaches; fingerprint 1286529530176857351 -
+tcb: CHANGED meaning of axiom grpc_prometheus.NewServerMetrics.implOk (its statement or a definition it reaches; fingerprint 388811951424248
+tcb: CHANGED meaning of axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk (its statement or a definition it reaches; fingerprint 
+tcb: CHANGED meaning of axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk (its statement or a definition it reaches; finger
+tcb: CHANGED meaning of axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk (its statement or a definition it reaches; fingerp
+tcb: CHANGED meaning of axiom http.ClientGet_implOk (its statement or a definition it reaches; fingerprint 5814865844614668936 -> 7276616812
+tcb: CHANGED meaning of axiom http.CloseIdleConnections_implOk (its statement or a definition it reaches; fingerprint 16665761717057829270 -
+tcb: CHANGED meaning of axiom http.Error_implOk (its statement or a definition it reaches; fingerprint 6538480867197856083 -> 35165403840482
+tcb: CHANGED meaning of axiom http.Flush_implOk (its statement or a definition it reaches; fingerprint 2652189255432775493 -> 88510709382956
+tcb: CHANGED meaning of axiom http.HandleFunc_implOk (its statement or a definition it reaches; fingerprint 8747592970925101503 -> 102683692
+tcb: CHANGED meaning of axiom http.Handle_implOk (its statement or a definition it reaches; fingerprint 11107775038705978089 -> 546390652108
+tcb: CHANGED meaning of axiom http.NewRequest_implOk (its statement or a definition it reaches; fingerprint 6007277827789028351 -> 120213895
+tcb: CHANGED meaning of axiom http.NewServeMux_implOk (its statement or a definition it reaches; fingerprint 8545020425269532568 -> 14914913
+tcb: CHANGED meaning of axiom http.ReqBodyClose_implOk (its statement or a definition it reaches; fingerprint 1319272778470756329 -> 9542347
+tcb: CHANGED meaning of axiom http.ReqContext_implOk (its statement or a definition it reaches; fingerprint 14380580897089304657 -> 86437545
+tcb: CHANGED meaning of axiom http.RespCloseAny_implOk (its statement or a definition it reaches; fingerprint 8380185000277107222 -> 1483417
+tcb: CHANGED meaning of axiom http.RespClose_implOk (its statement or a definition it reaches; fingerprint 11140614294490959366 -> 600451987
+tcb: CHANGED meaning of axiom http.RespHeader_implOk (its statement or a definition it reaches; fingerprint 9510834049192111688 -> 118671583
+tcb: CHANGED meaning of axiom http.Serve_implOk (its statement or a definition it reaches; fingerprint 522160947059517403 -> 179234961800800
+tcb: CHANGED meaning of axiom http.WithContext_implOk (its statement or a definition it reaches; fingerprint 16070133181882472722 -> 3779367
+tcb: CHANGED meaning of axiom http.bodyRead_implOk (its statement or a definition it reaches; fingerprint 1667472536216908274 -> 80138676574
+tcb: CHANGED meaning of axiom http.bodyStreamRead_implOk (its statement or a definition it reaches; fingerprint 7958119029836722060 -> 13546
+tcb: CHANGED meaning of axiom http.mux_handlerOk_okP (its statement or a definition it reaches; fingerprint 367418803936108946 -> 8286342312
+tcb: CHANGED meaning of axiom http.requestTooLarge_implOk (its statement or a definition it reaches; fingerprint 1555857578431230772 -> 8940
+tcb: CHANGED meaning of axiom http.respRead_implOk (its statement or a definition it reaches; fingerprint 13117594921806382141 -> 8556498510
+tcb: CHANGED meaning of axiom http.respWriteHeader_implOk (its statement or a definition it reaches; fingerprint 10693027761194224699 -> 581
+tcb: CHANGED meaning of axiom http.respWrite_implOk (its statement or a definition it reaches; fingerprint 1928188100908996117 -> 7805939628
+tcb: CHANGED meaning of axiom leasehttp.ClientDo.implOk (its statement or a definition it reaches; fingerprint 13607510879857225727 -> 93079
+tcb: CHANGED meaning of axiom otelgrpc.NewServerHandler.implOk (its statement or a definition it reaches; fingerprint 2851230818501681631 ->
+tcb: CHANGED meaning of axiom pbTxnRequestT_reg (its statement or a definition it reaches; fingerprint 13840729192601575774 -> 1297154329626
+tcb: CHANGED meaning of axiom probing.NewHandler.implOk (its statement or a definition it reaches; fingerprint 18347810541444183883 -> 16531
+tcb: CHANGED meaning of axiom rafthttp.addPeerToProber.implOk (its statement or a definition it reaches; fingerprint 7752045336628765954 -> 
+tcb: CHANGED meaning of axiom storage.NewBackendQuota.wp_proof (its statement or a definition it reaches; fingerprint 11561677301911437554 -
+tcb: CHANGED meaning of axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk (its statement or a definition it reaches; fing
+tcb: CHANGED meaning of axiom streamKeyFromCtx.implOk (its statement or a definition it reaches; fingerprint 1132776832556162526 -> 60572984
+tcb: CHANGED meaning of axiom transport.NewTimeoutTransport.implOk (its statement or a definition it reaches; fingerprint 111378161585780940
+tcb: CHANGED meaning of axiom txn.WarnOfExpensiveRequest.implOk (its statement or a definition it reaches; fingerprint 8761204170492549589 -
+tcb: CHANGED meaning of axiom txn.WarnOfFailedRequest.implOk (its statement or a definition it reaches; fingerprint 15490797020344157899 -> 
+tcb: CHANGED meaning of axiom txnRequestStringer.String.implOk (its statement or a definition it reaches; fingerprint 9699837675424183392 ->
+tcb: CHANGED meaning of axiom v3rpc.logUnaryRequestStats.implOk (its statement or a definition it reaches; fingerprint 17864356087311125203 

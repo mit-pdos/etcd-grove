@@ -1,0 +1,100 @@
+Axioms whose fingerprint moves from 6975292ffc4 to this commit: 81. None added, none removed, no sorry.
+old = value at 6975292ffc4 (for the 16 marked [*] that is itself not the baseline: 6975292ffc4 had already moved them), new = value here.
+Computed from both trees' .lake/tcb.json; the same 81 names as gates.log's tcb rows. Exact changed/new/gone constants per axiom: groups.txt.
+
+Causes:
+  os       `os.Assumptions` now unfolds IsNotExist to its body
+  grpclog  `grpclog.Assumptions` and `grpclog/internal.Assumptions` gain NewLoggerV2/combineLoggers; `loggerT` is a real struct, no longer opaque
+  zap      `zap.Assumptions` gains ReplaceGlobals
+  zapfact  `isPkgInit zap` now holds `zap.globalsInv` (hand-written, Proof/go_uber_org/zap/PkgInit.lean)
+
+Counts by cause:
+   35 os
+   18 os + grpclog
+   15 os + grpclog + zap + zapfact
+    6 os + zap + zapfact
+    3 os + grpclog + zap
+    2 zapfact
+    2 os + zap
+
+http.CloseIdleConnections_implOk  16665761717057829270 -> 11747215395205878878  os
+http.Error_implOk  6538480867197856083 -> 3127192851138129679  os
+http.Flush_implOk  2652189255432775493 -> 7340846227017901633  os
+http.HandleFunc_implOk  8747592970925101503 -> 5453213518506155303  os
+http.Handle_implOk  11107775038705978089 -> 2431153393256280561  os
+http.NewRequest_implOk  6007277827789028351 -> 12794845528467677967  os
+http.NewServeMux_implOk  8545020425269532568 -> 12868590871866923428  os
+http.ReqBodyClose_implOk  1319272778470756329 -> 15196476661694958005  os
+http.ReqContext_implOk  14380580897089304657 -> 8638941155779694601  os
+http.RespCloseAny_implOk  8380185000277107222 -> 11141595627452693426  os
+http.RespClose_implOk  11140614294490959366 -> 14283122183281153778  os
+http.RespHeader_implOk  9510834049192111688 -> 10799879542364433528  os
+http.WithContext_implOk  16070133181882472722 -> 1907425140953944198  os
+http.bodyRead_implOk  1667472536216908274 -> 9761487656527203290  os
+http.bodyStreamRead_implOk  7958119029836722060 -> 17648672430808616984  os
+http.mux_handlerOk_okP  367418803936108946 -> 2727735684310811794  os
+http.requestTooLarge_implOk  1555857578431230772 -> 16346666294705502120  os
+http.respRead_implOk  13117594921806382141 -> 3296300815706316209  os
+http.respWriteHeader_implOk  10693027761194224699 -> 1808840436190819591  os
+http.respWrite_implOk  1928188100908996117 -> 5181799833528354081  os
+os.Getpagesize.implOk  5636875454447865757 -> 5786832145342143509  os
+Perennial.net.http.ReadResponse.wp_proof_resp  1745771760898444178 -> 6452696878733702886  os
+AlarmMember.String.implOk  15783529964891505652 -> 2268510239267836360  os + grpclog
+RangeRequest.String.implOk  5980989481163292013 -> 7251105674729963281  os + grpclog
+grpc.ClientConn.Invoke.wp_proof  17541209895740511848 -> 6921763142797289248  os + grpclog
+grpc.ClientConn.NewStream.wp_proof  6539289316462539267 -> 10952325161961925707  os + grpclog
+grpc.Server.Serve.wp_proof  6778123118267202949 -> 12869259939303964741  os + grpclog
+grpc.WithKeepaliveParams.wp_proof  1286529530176857351 -> 13451310666793789507  os + grpclog
+txnRequestStringer.String.implOk  9699837675424183392 -> 17513331683379819028  os + grpclog
+Perennial.raxos.msg.pbDecideRequestT_reqReg  8581558407322868207 -> 10272406275517749375  os + grpclog
+Perennial.raxos.msg.pbDecideResponseT_repReg  273211727280347317 -> 16191044019513830749  os + grpclog
+Perennial.raxos.msg.pbDecisionsT_reqReg  8287145538462714934 -> 16217863924836826662  os + grpclog
+Perennial.raxos.msg.pbEmptyT_repReg  13579597550538414580 -> 9624006238537779432  os + grpclog
+Perennial.raxos.msg.pbProposerMessageT_reqReg  19186446322707045 -> 10218386139812656301  os + grpclog
+Perennial.raxos.msg.pbRecorderResponseT_repReg  15859401411486753477 -> 1715705877760176917  os + grpclog
+DescribeConfChange.wp_proof  6408005603014363478 -> 17664480768752828996  os
+bridge.New.wp_proof  6414443737178495962 -> 16813550778153122496  os
+bridge.bridge.Blackhole.wp_proof  6369047951511818993 -> 12689898414281406371  os
+bridge.bridge.DropConnections.wp_proof  10451674513830827831 -> 7956354056628567453  os
+bridge.bridge.Unblackhole.wp_proof  1835071583338544369 -> 12275466399624354855  os
+http.ClientGet_implOk  5814865844614668936 -> 13527234324275683834  os
+http.Serve_implOk  522160947059517403 -> 2512170834561858861  os
+leasehttp.ClientDo.implOk  13607510879857225727 -> 6579339373664365865  os
+probing.NewHandler.implOk  18347810541444183883 -> 11641377199081618465  os
+Perennial.net.http.Serve.wp_proof  15945586030356890147 -> 17637787967747906985  os
+Perennial.net.http.ServeMux.ServeHTTP.wp_proof  413614338830422995 -> 15835383622861998721  os
+Perennial.os.signal.Notify.implOkQuietSigs  18298442903110237055 -> 15031936761476073901  os
+Perennial.os.signal.Notify.implOkUsr1Sigs  18158829761680402696 -> 3350816600206183594  os
+EtcdServer.leaseTimeToLive.implOk [*]  8500170457069510489 -> 9457353645139066209  os + grpclog + zap + zapfact
+EtcdServer.leaseTimeToLive.implOk_peerProto [*]  8841974182063859277 -> 7837461902029203333  os + grpclog + zap + zapfact
+EtcdServer.monitorClusterVersions.implOk [*]  15282011009991829583 -> 3826326041301102443  os + grpclog + zap + zapfact
+EtcdServer.monitorStorageVersion.implOk [*]  1958609135481550383 -> 15619919378228787467  os + grpclog + zap + zapfact
+bootstrap.wp_proofOne [*]  3250747039007798801 -> 5019114579710119073  os + grpclog + zap + zapfact
+bootstrap.wp_proofRestart [*]  8491160316761949373 -> 5331545370610687697  os + grpclog + zap + zapfact
+bootstrap.wp_proofUnserved [*]  17953320405858123168 -> 15254313394719289140  os + grpclog + zap + zapfact
+bootstrap.wp_proof_dist [*]  17874805282143502669 -> 15496612682612946481  os + grpclog + zap + zapfact
+storage.NewBackendQuota.wp_proof [*]  14919938756294572513 -> 14863595656471871457  os + grpclog + zap + zapfact
+txn.WarnOfExpensiveRequest.implOk [*]  11178612144857204366 -> 9795086939087265666  os + grpclog + zap + zapfact
+txn.WarnOfFailedRequest.implOk [*]  8673780620910983656 -> 6253867949997250408  os + grpclog + zap + zapfact
+v3rpc.logUnaryRequestStats.implOk [*]  17588929165042713436 -> 10513631669591632800  os + grpclog + zap + zapfact
+grpc_prometheus.NewServerMetrics.implOk  3888119514242489233 -> 13350354659455092806  os + grpclog
+grpc_prometheus.ServerMetrics.InitializeMetrics.implOk  7777361375706003256 -> 9780522461150546451  os + grpclog
+grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk  3997625729784311470 -> 5419588366165546329  os + grpclog
+grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk  7063795926596824752 -> 8424991296690553559  os + grpclog
+otelgrpc.NewServerHandler.implOk  2851230818501681631 -> 453023485003971568  os + grpclog
+membership.RaftCluster.String.implOk  10581507518386852489 -> 7996355005756751401  os + zap + zapfact
+netutil.normalizeHost.implOk  8693670049024468548 -> 3654436938739245468  os + zap + zapfact
+transport.NewTimeoutTransport.implOk  14837089505280429357 -> 8988649470015607133  os + zap + zapfact
+zap.Stack.implOk  2406831462474683193 -> 2962310331837319401  os + zap + zapfact
+pbTxnRequestT_reg [*]  10337166918273790949 -> 11010503562693460058  os + grpclog + zap
+storagefeature.defaultFeatureSupportChecker.CheckClient.implOk [*]  15089253008523348812 -> 4472669595413656371  os + grpclog + zap
+streamKeyFromCtx.implOk [*]  7807364475876294173 -> 6427732553724484922  os + grpclog + zap
+auth.authStore.AuthInfoFromTLS.implOk  8360708611379596077 -> 16226002151305483729  os + grpclog + zap + zapfact
+auth.newTokenProviderJWT.implOk  4649747961339330411 -> 16624891955910264579  os + grpclog + zap + zapfact
+auth.tokenSimple.genTokenPrefix.implOk  4855310427475553430 -> 9618274921941190828  zapfact
+context.WithCancelValCtx.wp_core [*]  13916761334870404203 -> 9364277319306756017  zapfact
+rafthttp.addPeerToProber.implOk  12927598240317337789 -> 16624236658503107315  os + zap + zapfact
+snap.Snapshotter.ReleaseSnapDBs.implOk  6257984541438088556 -> 12593827822508480730  os + zap + zapfact
+snap.NewMessage.implOk  12492996355867527622 -> 6050669960707220166  os + zap
+snap.Snapshotter.SaveDBFrom.implOk  12611580558993408424 -> 13248615654261428020  os + zap
+auth.redactToken.implOk  4616543148524125869 -> 5886119448852840411  os + grpclog + zap + zapfact

@@ -1,0 +1,59 @@
+diff --git a/Code/go_uber_org/zap.toml b/Code/go_uber_org/zap.toml
+index 3310d747fb8..d3519780129 100644
+--- a/Code/go_uber_org/zap.toml
++++ b/Code/go_uber_org/zap.toml
+@@ -12,7 +12,7 @@ translate = ["!*", "DebugLevel", "InfoLevel", "WarnLevel", "ErrorLevel",
+   # (prove-initleft, 2026-11-21) the package variables but `_minTimeInt64`/`_maxTimeInt64` (Perennial's
+   # `time.Unix` is names only) and `_sinkRegistry`, so that their initializers are translated
+   # (`etc/gen-init.py`; until then `opaqueInitsOk`), with what they call: `NewNop`, `Sugar`/`clone`
+-  "errNoEncoderNameSpecified", "_encoderNameToConstructor", "_errArrayElemPool", "_globalL", "_globalS",
++  "errNoEncoderNameSpecified", "_encoderNameToConstructor", "_errArrayElemPool", "_globalL", "_globalS", "_globalMu", "ReplaceGlobals",
+   "_", "NewNop", "Logger.Sugar", "Logger.clone",
+   # (prove-zap3, 2026-11-21) the last package variable, `_sinkRegistry` (`newSinkRegistry`, which registers
+   # the file sink: `RegisterSink`, `normalizeScheme` over `strings.ToLower`)
+diff --git a/Code/google_golang_org/grpc/grpclog.toml b/Code/google_golang_org/grpc/grpclog.toml
+index 45fb7d3b8dd..888864b840a 100644
+--- a/Code/google_golang_org/grpc/grpclog.toml
++++ b/Code/google_golang_org/grpc/grpclog.toml
+@@ -8,10 +8,10 @@
+ # (#81, 2026-12-03, coordinator-E for Upamanyu, 7389882852) the non-fatal methods of `componentData`
+ # with their bodies: the grpc model makes them no-ops (`MODEL:`, `grpclog/component.go`), a known
+ # limitation (models/README.md); `NewClient` calls `logger.Infof`.
+-translate = ["!*", "cache", "Component", "SetLoggerV2",
++translate = ["!*", "cache", "Component", "SetLoggerV2", "NewLoggerV2",
+   "componentData.Info", "componentData.Infof", "componentData.Infoln", "componentData.InfoDepth", "componentData.Warning", "componentData.Warningf", "componentData.Warningln", "componentData.WarningDepth", "componentData.Error", "componentData.Errorf", "componentData.Errorln", "componentData.ErrorDepth"]
+ # (prove-k8s3, 2026-11-21) `grpclog/internal` (types only): the target of `LoggerV2`
+-imports = ["!*", "google.golang.org/grpc/grpclog/internal"]
++imports = ["!*", "google.golang.org/grpc/grpclog/internal", "io"]
+ 
+ # translate the definitions of all type declarations goose supports
+ translate_types = true
+diff --git a/Code/google_golang_org/grpc/grpclog/internal.toml b/Code/google_golang_org/grpc/grpclog/internal.toml
+index f88d0894f43..0ce3cb3afd9 100644
+--- a/Code/google_golang_org/grpc/grpclog/internal.toml
++++ b/Code/google_golang_org/grpc/grpclog/internal.toml
+@@ -5,8 +5,9 @@
+ # `severityName` (a slice literal) and the function values `sprintf`, `sprint`, `sprintln`, `exit`.
+ # (#81 D6, 2026-12-02) And the logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` (no initializers),
+ # which `grpclog.SetLoggerV2` stores in: allocated by the initializer, kept in hook cells (its fact).
+-translate = ["!*", "severityName", "sprintf", "sprint", "sprintln", "exit", "LoggerV2Impl", "DepthLoggerV2Impl"]
+-imports = ["!*", "fmt", "os"]
++translate = ["!*", "severityName", "sprintf", "sprint", "sprintln", "exit", "LoggerV2Impl", "DepthLoggerV2Impl",
++  "NewLoggerV2", "combineLoggers"]
++imports = ["!*", "fmt", "os", "io", "log"]
+ 
+ # translate the definitions of all type declarations goose supports
+ translate_types = true
+diff --git a/Code/os.toml b/Code/os.toml
+index 243020fd1e3..e14e5bfe57e 100644
+--- a/Code/os.toml
++++ b/Code/os.toml
+@@ -89,7 +89,7 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
+   # are Perennial's (internal/strconv, internal/bytealg); `IsExist` (error.go) and its helpers read
+   # the error `OpenFile` returns. `TempDir` and `MkdirTemp` stay names-only.
+   "CreateTemp", "prefixAndSuffix", "nextRandom", "joinPath",
+-  "IsExist", "underlyingErrorIs", "underlyingError"]
++  "IsExist", "IsNotExist", "underlyingErrorIs", "underlyingError"]
+ # what the models use: errors.New, io.EOF, fs.PathError and FileInfo, syscall.Errno
+ imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "sync/atomic", "time",
+   "internal/filepathlite", "internal/gomodel",

@@ -1,0 +1,18 @@
+diff --git a/Code/go_etcd_io/etcd/client/pkg/v3/logutil.toml b/Code/go_etcd_io/etcd/client/pkg/v3/logutil.toml
+index fcdb95b205c..a91db685d5e 100644
+--- a/Code/go_etcd_io/etcd/client/pkg/v3/logutil.toml
++++ b/Code/go_etcd_io/etcd/client/pkg/v3/logutil.toml
+@@ -5,8 +5,11 @@
+ # what `DefaultZapLoggerConfig` calls: `ConvertToZapLevel` (zapcore's `Level.Set`) and zap's
+ # `NewAtomicLevelAt`
+ translate = ["!*", "JSONLogFormat", "ConsoleLogFormat", "JsonLogFormat",
+-  "DefaultLogFormat", "DefaultLogLevel", "DefaultZapLoggerConfig", "ConvertToZapLevel"]
+-imports = ["!*", "go.uber.org/zap", "go.uber.org/zap/zapcore", "time"]
++  "DefaultLogFormat", "DefaultLogLevel", "DefaultZapLoggerConfig", "ConvertToZapLevel",
++  # (real start-up, 2026-12-24) what `flags`' and `embed.Config.setupLogging`'s loggers are built with, over
++  # `zap.Config.Build`'s model (`TrustedCode/go_uber_org/zap.lean`)
++  "CreateDefaultZapLogger", "MergeOutputPaths", "mergePaths", "ConvertToZapFormat"]
++imports = ["!*", "fmt", "slices", "go.uber.org/zap", "go.uber.org/zap/zapcore", "time"]
+ 
+ # translate the definitions of all type declarations goose supports
+ translate_types = true

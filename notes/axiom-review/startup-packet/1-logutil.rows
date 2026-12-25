@@ -1,0 +1,16 @@
+axiom EtcdServer.leaseTimeToLive.implOk: 16342523530487284805 -> 8500170457069510489  # reaches: bodies and initializer fact
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto: 5451367005730344905 -> 8841974182063859277  # reaches: bodies and initializer fact
+axiom EtcdServer.monitorClusterVersions.implOk: 8279597899241410351 -> 15282011009991829583  # reaches: bodies and initializer fact
+axiom EtcdServer.monitorStorageVersion.implOk: 6543508071895408211 -> 1958609135481550383  # reaches: bodies and initializer fact
+axiom bootstrap.wp_proofOne: 4175988071107234017 -> 3250747039007798801  # reaches: bodies and initializer fact
+axiom bootstrap.wp_proofRestart: 12469327374031145293 -> 8491160316761949373  # reaches: bodies and initializer fact
+axiom bootstrap.wp_proofUnserved: 17016896005181276616 -> 17953320405858123168  # reaches: bodies and initializer fact
+axiom bootstrap.wp_proof_dist: 18298984303606464557 -> 17874805282143502669  # reaches: bodies and initializer fact
+axiom context.WithCancelValCtx.wp_core: 9880620829548288589 -> 13916761334870404203  # reaches: initializer fact only
+axiom pbTxnRequestT_reg: 6784036559674392681 -> 10337166918273790949  # reaches: bodies only
+axiom storage.NewBackendQuota.wp_proof: 13416038167667727305 -> 14919938756294572513  # reaches: bodies and initializer fact
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk: 6702387892097129248 -> 15089253008523348812  # reaches: bodies only
+axiom streamKeyFromCtx.implOk: 4484508775383599657 -> 7807364475876294173  # reaches: bodies only
+axiom txn.WarnOfExpensiveRequest.implOk: 16080459701847208694 -> 11178612144857204366  # reaches: bodies and initializer fact
+axiom txn.WarnOfFailedRequest.implOk: 14615864847832345760 -> 8673780620910983656  # reaches: bodies and initializer fact
+axiom v3rpc.logUnaryRequestStats.implOk: 17746291942979097204 -> 17588929165042713436  # reaches: bodies and initializer fact
