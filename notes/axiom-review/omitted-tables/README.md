@@ -32,6 +32,10 @@ then describe code that needs variables the model never initializes. The remedie
    client machines call it too. A few lines of Go, and the proofs of the functions that change;
 3. translating the packages: 2.4 MB and 3.5 MB of Lean for the vendored pair, of which the second did not compile in 15 minutes.
 
+A reviewer may also accept the axioms as the model of that code: they describe functions of the real binary, whose Go runtime has run these
+initializers before `main`, and no translated code reads the tables. Then nothing changes but the reason of the two lines, and each axiom marked
+`NO_PROXY` below is trusted to describe the library with its tables initialized. This is an argument, not a check.
+
 `run-tables.sh` assumes this away (condition 5), so its `OK` does not cover it.
 
 ## The check

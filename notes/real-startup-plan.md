@@ -401,3 +401,5 @@ Missing from the model or the proof:
   converts to `int`.
 - **B13**, the temporary omissions of section 12.
 - **B14**, the coming fields of the deployment, quota and `StopAfter`: section 13.
+- **B15**, the five packages with very large tables (`notes/axiom-review/omitted-tables/README.md`): that etcd's main reaches none of their readers rests on conditions 7-10 there, read in the source and in
+  `Args`, not checked: no certificate, auto-TLS, discovery, config-file or tracing flag, `http://` client URLs, no subcommand. A change of `Args` must be checked against them. `NO_PROXY` is open for every program.
