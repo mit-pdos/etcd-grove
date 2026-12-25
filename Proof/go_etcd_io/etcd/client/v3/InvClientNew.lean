@@ -203,6 +203,26 @@ abbrev clientF (cl : Loc) (f : GoString) : Loc :=
 
 end addrs
 
+section dials
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **Every connection the client `cl` dials uses no proxy** (persistent; #102, 2026-12-25): `clientDirect` of its
+configuration's options and its endpoints, all read-only. `Client.Dial` (`Maintenance`'s calls) makes a new connection to the
+endpoint it is given with the same options and a target that carries the client's first endpoint (`Client.dial`). -/
+def clientDialsDirect (cl : Loc) : IProp GF :=
+  iprop(∃ (cfg : go_etcd_io.etcd.client.v3.Config) (esl : GoSlice) (eps : List GoString) (n : Nat),
+    clientF cl go!"cfg" ↦□ cfg ∗ noProxyOptsAt cfg.DialOptions' n ∗
+    clientF cl go!"endpoints" ↦□ esl ∗ esl ↦*□ eps ∗
+    ⌜0 < n ∨ (∃ ep, eps.head? = some ep ∧ netAddrLit ep = true) ∨ http.NoProxyEnv (hG := hG)⌝)
+
+instance clientDialsDirect_persistent (cl : Loc) : Persistent (clientDialsDirect (GF := GF) cl) := by
+  unfold clientDialsDirect; infer_instance
+
+end dials
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -308,6 +328,16 @@ def clientDirect (n : Nat) (eps : List GoString) : IProp GF :=
 instance clientDirect_persistent (n : Nat) (eps : List GoString) :
     Persistent (clientDirect (GF := GF) n eps) := by
   unfold clientDirect; infer_instance
+
+/-- `clientDirect` is pure. -/
+theorem clientDirect_pure (n : Nat) (eps : List GoString) : clientDirect (GF := GF) n eps ⊢
+    ⌜0 < n ∨ (∃ ep, eps.head? = some ep ∧ netAddrLit ep = true) ∨ http.NoProxyEnv (hG := hG)⌝ := by
+  unfold clientDirect
+  iintro (%h | %h | H)
+  · ipureintro; exact .inl h
+  · ipureintro; exact .inr (.inl h)
+  · ihave %h := http.noProxyEnv_pure $$ H
+    ipureintro; exact .inr (.inr h)
 
 /-- One `WithNoProxy()` is enough. -/
 theorem clientDirect_noProxy (n : Nat) (eps : List GoString) : ⊢ clientDirect (GF := GF) (n + 1) eps := by

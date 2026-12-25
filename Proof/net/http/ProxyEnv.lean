@@ -42,6 +42,12 @@ environment (the Linux extension's, `Fs.fsEnv k = ""`, which must be registered:
 def noProxyEnv : IProp GF :=
   iprop(⌜Fs.EnvIs (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
 
+/-- `noProxyEnv`'s fact, for any `hlc` (what a package's fact can say). -/
+def NoProxyEnv {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] : Prop :=
+  Fs.EnvIs (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")
+
+theorem noProxyEnv_pure : noProxyEnv (hG := hG) ⊢ ⌜NoProxyEnv (hG := hG)⌝ := .rfl
+
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance
 

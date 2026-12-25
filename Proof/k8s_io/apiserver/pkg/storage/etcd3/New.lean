@@ -178,7 +178,7 @@ theorem New.wp_proof
       wp_apply Chk $$ []
       · icases (hK.ctxFields cl) $$ Hkh with ⟨⟨%cx', #Hcx', %Hcxn⟩, #HF⟩
         iunfold EtcdGrove.clientCheckFields at HF
-        icases HF with ⟨⟨%mp, #Hmp, %Hmpn⟩, ⟨%mu, #Hmu, %Hmun⟩⟩
+        icases HF with ⟨⟨%mp, #Hmp, %Hmpn⟩, ⟨%mu, #Hmu, %Hmun⟩, #Hdd⟩
         icombine Hcx Hcx' gives %Hcxe
         iunfold k8s_io.apiserver.pkg.storage.etcd3.checkClientOk
         iexists kc, cl, mp, mu, _, cx

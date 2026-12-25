@@ -435,6 +435,15 @@ def dialOptSets (d : GrpcDialOpt) (o' : google_golang_org.grpc.dialOptions) : Pr
   | .localDNS => o'.enableLocalDNSResolution' = true
   | _ => True
 
+end defs2
+
+-- (#102, 2026-12-25) for any `hlc`: k8s's `checkClientOk`, a package's fact, says them of a client
+section opts
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
 /-- **What the closure `f` of a dial option `d` does to `*dialOptions`** (persistent; phase 7 S1,
 `notes/phase7-plan.md`: grpc is the model's, `models/grpc`): applied to `p ↦ dopt`, it returns with
 `p ↦ dopt'`, where `dopt'` sets what `d` sets (`.unaryInterceptor ic`: `unaryInt` is `ic`; likewise
@@ -487,6 +496,16 @@ def dialOptsAt (sl : GoSlice) (ds : List GrpcDialOpt) : IProp GF :=
 instance dialOptsAt_persistent (sl : GoSlice) (ds : List GrpcDialOpt) :
     Persistent (dialOptsAt (GF := GF) sl ds) := by
   unfold dialOptsAt; infer_instance
+
+end opts
+
+section defs3
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+open google_golang_org.grpc.resolver (Address Endpoint State Target BuildOptions ResolveNowOptions)
 
 /-- **A dial whose one resolver is `rb`** (pure): every `WithResolvers` of the dial gives `rb` alone,
 and one does. (grpc-trusted-T, T7, 2026-11-24) Until then it also required the dial's stream
@@ -1132,6 +1151,14 @@ theorem dialNoErr_dialContextPrefix (ds : List GrpcDialOpt) (target : GoString)
     simpa [dialContextPrefix, List.filterMap_cons, GrpcDialOpt.credsSetOf] using hins
   · rw [credsOfDial_dialContextPrefix, hcreds]
 
+end defs3
+
+section noProxyOpts
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
 /-- **The slice `sl` of `WithNoProxy()`'s options, read-only** (persistent; none or more): the
 dial options a configuration of `clientv3.New` may carry (`clientCfgOk`). -/
 def noProxyOptsAt (sl : GoSlice) (n : Nat) : IProp GF :=
@@ -1151,7 +1178,7 @@ theorem noProxyOptsAt_nil : ⊢ noProxyOptsAt (GF := GF) slice.nil 0 := by
     iapply BigSepL2.bigSepL2_nil.2
     itrivial
 
-end defs2
+end noProxyOpts
 
 end EtcdGrove
 end Perennial
