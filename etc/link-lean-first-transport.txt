@@ -26,6 +26,7 @@ WithTimeout:
 WithSocketOpts:
 WithTLSInfo:
 WithSkipTLSInfoCheck:
+SocketOpts__Empty:
 TLSInfo__Empty:
 ListenerOptions__IsTimeout:
 ListenerOptions__IsSocketOpts:

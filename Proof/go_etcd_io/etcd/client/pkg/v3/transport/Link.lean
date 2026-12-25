@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions__IsT
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.ListenerOptions__applyOpts
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewKeepAliveListener
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewListenerWithOpts
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.SocketOpts__Empty
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo__Empty
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.WithSkipTLSInfoCheck
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.WithSocketOpts
@@ -120,6 +121,10 @@ theorem wp_newListener :
 theorem wp_NewListenerWithOpts :
     EtcdGrove.transport.NewListenerWithOpts.spec (GF := GF) (hG := hG) :=
   EtcdGrove.transport.NewListenerWithOpts.wp_proof wp_newListener
+
+theorem SocketOpts.wp_Empty :
+    EtcdGrove.transport.SocketOpts.Empty.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.transport.SocketOpts.Empty.wp_proof
 
 theorem wp_WithSkipTLSInfoCheck :
     EtcdGrove.transport.WithSkipTLSInfoCheck.spec (GF := GF) (hG := hG) :=

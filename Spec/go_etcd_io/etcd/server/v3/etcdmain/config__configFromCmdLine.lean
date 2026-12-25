@@ -8,7 +8,7 @@ Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.embed.LoggerMu
+public import Proof.go_etcd_io.etcd.server.v3.embed.Logging
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Defs
 public import Spec.go_etcd_io.etcd.server.v3.embed.Config__Validate
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StateOk
@@ -54,7 +54,7 @@ abbrev etcdmain.config.configFromCmdLine.spec (P : _root_.Perennial.go_etcd_io.e
     (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"configFromCmdLine")) (Val #()))
   {{ (r : embed.ParsedRefs) (c' : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
       ⌜etcdmain.keepsRefs r0 r ∧ embed.sameButLogging (etcdmain.parsedCfg s r) c'⌝ ∗
-      (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗ etcdmain.ownParsed r (s).vals ∗
+      (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗ embed.isLogged c' ∗ etcdmain.ownParsed r (s).vals ∗
       featuregate.isGate r0.gate serverGateKnown (s).gates ∗
       (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ ws then some true else none⌝) ∗
       embed.ownRaftTimeouts }}

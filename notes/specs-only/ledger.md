@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-24: `setupLogging` and `Validate` can be called again, and `ownStart` says that its state is valid (`p2-su-start/2026-12-24`)
+
+- **Specs.** `embed.Config.{setupLogging,Validate}.spec`, `etcdmain.config.{validate,configFromCmdLine,parse}.spec`; the vocabulary `embed.defaultLogging`
+  (what `setupLogging`'s proof covers) and `etcdmain.ownStart` (what `startEtcd` is called with).
+- **Defect.** `StartEtcd` validates again the configuration that `parse` validated. `defaultLogging` asked for no logger builder and an unused `loggerMu`,
+  and the posts gave neither the builder's behavior nor the outputs' slice, so no spec applied to the second call. `ownStart` did not say that the flags'
+  state is valid (`stateOk`, `keepsRefs`), so `Validate`'s other premises could not be met either.
+- **Evidence.** `server/embed/etcd.go:111`; `config_logging.go:117` (`if cfg.ZapLoggerBuilder == nil`), `:172` (`cfg.ZapLoggerBuilder(cfg)` in either case).
+- **Change.** The precondition is weaker: any fraction of the outputs, the mutex unused or its owner's (`ownLoggerMu`), no builder or one that sets a good logger
+  (`setsLogger`). The five posts gain the persistent `embed.isLogged c'`, which with the logger and the mutex gives the precondition back
+  (`embed.defaultLogging_of_isLogged`). `ownStart` gains it, `startOk s`, and `∃ r0, stateOk r0 s ws ∧ keepsRefs r0 r`: `startEtcdOrProxyV2` proves them,
+  `startEtcd.law` (a hypothesis) may use them. `embed.ownLoggerMu` also offers a pool for tokens of one level (`ownLoggerMu_poolL`). Nothing is removed from a post,
+  and no premise is added. `Logging.lean` holds the logging's vocabulary, moved out of `Defs.lean`. `etcdmain.ownStart_Validate` is the second call.
+- **Decision.** Ours: proved specs made stronger; no axiom's text changes. `SpecPlan/` has none of these.
 ## 2026-12-24: `embed.NewConfig` gives its discovery fields' ownership (`p2-su-args/2026-12-24`)
 
 - **Spec.** `embed.NewConfig.spec` (`Spec/go_etcd_io/etcd/server/v3/embed/NewConfig.lean`).

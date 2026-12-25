@@ -6,7 +6,7 @@ Proved at `P := embed.defaultLogging` (`Proof/go_etcd_io/etcd/server/v3/embed/Co
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.embed.LoggerMu
+public import Proof.go_etcd_io.etcd.server.v3.embed.Logging
 public import Proof.go_etcd_io.etcd.server.v3.embed.Defs
 public import Proof.go_uber_org.zap.PkgInit
 public import Spec.go_uber_org.zap.Defs
@@ -29,14 +29,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 /-- **`cfg.setupLogging()`** of a configuration whose logging part is as the client `P` says: no error; a logger, and the
 configuration unchanged but for the fields it sets (`embed.sameButLogging`); and the logger's mutex, for the calls of `GetLogger`
-(`embed.ownLoggerMu`). -/
+(`embed.ownLoggerMu`), which with
+`embed.isLogged` is what a second call needs (`embed.defaultLogging_of_isLogged`). -/
 abbrev embed.Config.setupLogging.spec (P : go_etcd_io.etcd.server.v3.embed.Config → IProp GF) : Prop :=
   ∀ (p : Loc) (c : go_etcd_io.etcd.server.v3.embed.Config),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
       P c ∗ p ↦ c }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"setupLogging")) (Val #()))
   {{ (c' : go_etcd_io.etcd.server.v3.embed.Config), RET #interface.nil;
-      ⌜embed.sameButLogging c c'⌝ ∗ p ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' }}
+      ⌜embed.sameButLogging c c'⌝ ∗ p ↦ c' ∗ zapLoggerOk c'.logger' ∗ embed.ownLoggerMu c'.loggerMu' ∗ embed.isLogged c' }}
 
 end spec
 

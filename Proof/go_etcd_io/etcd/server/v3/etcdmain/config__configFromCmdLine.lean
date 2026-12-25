@@ -39,11 +39,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 
-private theorem gate_checkpoint : (serverGateKnown !! go!"LeaseCheckpointPersist").isSome ∧
-    (serverGateKnown !! go!"LeaseCheckpoint").isSome := by
-  constructor <;>
-    simp (config := { decide := true }) [serverFeatureSpecs, featuregate.defaultKnown, GMap.lookup_insert_eq_iff, GMap.lookup_union]
-
 private theorem ptsto_conv (l : Loc) (c c' : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config) :
     (l ↦ c : IProp GF) ⊢ ⌜c = c'⌝ -∗ l ↦ c' := by
   iintro H %h; rw [h]; iexact H
@@ -297,38 +292,13 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
   · subst hr; iframe
   rw [← hc]
   have h2 : ∀ u ∈ (embed.urlsSt s.vals.listenPeer).urls ++ (embed.urlsSt s.vals.listenClient).urls ++
-      (embed.urlsSt s.vals.listenClientHttp).urls ++ (embed.urlsSt s.vals.listenMetrics).urls, embed.bindURLOk u := by
-    have hb : ∀ t ∈ [s.vals.listenPeer, s.vals.listenClient, s.vals.listenClientHttp, s.vals.listenMetrics],
-        ∀ u ∈ (embed.urlsSt t).urls, embed.bindURLOk u := by
-      intro t ht u hu
-      unfold embed.urlsSt at hu
-      split at hu
-      · simp at hu
-      · next h0 => rw [List.mem_singleton.1 hu]; exact hs.bind t ht h0
-    intro u hu
-    simp only [List.mem_append] at hu
-    rcases hu with ((hu | hu) | hu) | hu
-    · exact hb _ (by simp) u hu
-    · exact hb _ (by simp) u hu
-    · exact hb _ (by simp) u hu
-    · exact hb _ (by simp) u hu
+      (embed.urlsSt s.vals.listenClientHttp).urls ++ (embed.urlsSt s.vals.listenMetrics).urls, embed.bindURLOk u := hs.bindAll
   have h3 : ∀ u ∈ (embed.urlsSt s.vals.advertisePeer).urls ++ (embed.urlsSt s.vals.advertiseClient).urls,
-      embed.hostURLOk u := by
-    have hb : ∀ t ∈ [s.vals.advertisePeer, s.vals.advertiseClient],
-        ∀ u ∈ (embed.urlsSt t).urls, embed.hostURLOk u := by
-      intro t ht u hu
-      unfold embed.urlsSt at hu
-      split at hu
-      · simp at hu
-      · rw [List.mem_singleton.1 hu]; exact hs.host t ht
-    intro u hu
-    rcases List.mem_append.1 hu with hu | hu
-    · exact hb _ (by simp) u hu
-    · exact hb _ (by simp) u hu
+      embed.hostURLOk u := hs.hostAll
   wp_apply wp_validate p r0.gate f m.clusterState m.fallback c _ _ _ _ _ _ serverGateKnown s.gates (hc ▸ hvalid) h2 h3 hcg.1
-    gate_checkpoint.1 gate_checkpoint.2 hs.checkpoint
+    etcdmain.serverGate_checkpoint.1 etcdmain.serverGate_checkpoint.2 hs.checkpoint
     $$ [HP Hec Hcf Hfallback PlistenPeer PlistenClient PlistenClientHttp PlistenMetrics PadvertisePeer PadvertiseClient]
-    as %c' ⟨%hsame, Hec, #Hlg', Hmu', PlistenPeer, PlistenClient, PlistenClientHttp, PlistenMetrics, PadvertisePeer, PadvertiseClient⟩
+    as %c' ⟨%hsame, Hec, #Hlg', Hmu', #Hlgd', PlistenPeer, PlistenClient, PlistenClientHttp, PlistenMetrics, PadvertisePeer, PadvertiseClient⟩
   · iframe HP Hec Hcf Hfallback
     iframe #
     subst hc hr
@@ -337,7 +307,7 @@ theorem etcdmain.config.configFromCmdLine.wp_proof
   iapply HΦ $$ %r %c'
   isplitr
   · ipureintro; exact ⟨hk, hc ▸ hsame⟩
-  iframe Hec Hlg' Hmu'
+  iframe Hec Hlg' Hmu' Hlgd'
   isplitl [PlistenPeer PlistenClient PlistenClientHttp PlistenMetrics PadvertisePeer PadvertiseClient Pendpoints PcipherSuites PclientHostnames PpeerCNs PpeerHostnames Pcors Phosts]
   · subst hc hr
     unfold etcdmain.ownParsed named
