@@ -98,8 +98,10 @@ So the axiom says nothing about a handler that reaches this method. It is not fa
   `bufio.Writer.ReadFrom`, `bufio.Reader.WriteTo`: in the method sets, no entry.
 * `Write` and `Flush` go through the buffer: a handler that calls only these gives no response there (same test file).
 
-`etc/response-readfrom-check.py` (in `etc/gates.sh`) fails if an entry of these, or an axiom that names `io.Copy`, appears. It
-reads text: an axiom that reaches them only through a definition is not seen.
+`etc/response-readfrom-check.py` (in `etc/gates.sh`) walks the elaborated constants of every environment and fails on a table entry of one of the
+methods or of a function that passes its response writer to them, and on an axiom, `opaque`, class field or `sorry` that claims something of those, of `io.Copy` and
+its like, or of an unknown method of an unknown type, however it is spelled. The functions it looks for are a list made by hand from go1.27.3: an axiom on another function that
+reaches `ReadFrom` inside its Go body is not seen.
 
 `connOptOk`'s clause that `ReadFrom` comes with the `*net.TCPConn`'s `Write` excludes only a `Write` of the type's own that
 fails by itself. No soundness argument needs it while the limit stands. It is kept because it asks more of a listener, so the

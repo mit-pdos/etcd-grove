@@ -633,7 +633,7 @@ panic ends the process. The old axiom had the same gap.
 
 **None of these limits is a premise**: `handlerOkP` does not exclude the three methods, nor `httpSrvCfgOk` the logger. What keeps them out is
 that no proof can run the calls. For the methods: they have no table entry, model or spec, and `etc/response-readfrom-check.py` fails if
-one appears, or an axiom about a function that calls them. For the logger: `log.SetOutput` is not translated, and nothing gives a
+one appears, or a claim about one of the functions it lists as reaching them (a list made by hand from Go's source). For the logger: `log.SetOutput` is not translated, and nothing gives a
 proof the standard logger's memory; no check watches this one.
 
 Stated over the literal record of the sealed predicates and the opaque body, so that it names each opaque it speaks of (pin
