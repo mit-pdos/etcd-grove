@@ -137,7 +137,8 @@ opaque cbn [GooseExts] [GoGlobalContext] : val
 
 opaque FlagSetByCobraAnnotation [GooseExts] [GoGlobalContext] : val
 
-opaque CommandDisplayNameAnnotation [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def CommandDisplayNameAnnotation [GooseExts] [GoGlobalContext] : val :=
+  #(go!"cobra_annotation_command_display_name")
 
 opaque helpFlagName [GooseExts] [GoGlobalContext] : val
 
@@ -459,6 +460,273 @@ noncomputable def MarkFlagDirname [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def genZshComp [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/spf13/cobra.genZshComp"
+
+/-- AddCommand adds one or more commands to this parent command.
+
+    go: command.go:1342:19 -/
+noncomputable def Command.AddCommand.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "cmds"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (Let "cmds" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (Var "cmds"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (Var "cmds"))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Command.ty)))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType Command.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"Use"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "x"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0")))
+  (Let "usageLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"CommandPath"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "x"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0")))
+  (Let "commandPathLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "x"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0")))
+  (Let "nameLen" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"commands"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "x"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType Command.ty) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType Command.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"commandsAreSorted"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"commands"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty), go.string] false [_root_.Perennial.github_com.spf13.pflag.NormalizedName.ty]))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty), go.string] false [_root_.Perennial.github_com.spf13.pflag.NormalizedName.ty]))))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"globNormFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty), go.string] false [_root_.Perennial.github_com.spf13.pflag.NormalizedName.ty]))))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty), go.string] false [_root_.Perennial.github_com.spf13.pflag.NormalizedName.ty]))))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"globNormFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"SetGlobalNormalizationFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "x"))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "nameLen")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"commandsMaxNameLen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "nameLen"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"commandsMaxNameLen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "nameLen") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "commandPathLen")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"commandsMaxCommandPathLen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "commandPathLen"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"commandsMaxCommandPathLen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "commandPathLen") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "usageLen")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"commandsMaxUseLen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "usageLen"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"commandsMaxUseLen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "usageLen") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Command.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"parent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (Var "cmds")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Command.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Command.ty))))) (Var "cmds")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"Command can't be a child of itself")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Command.ty)))) (Pair (Var "x") (Var "$value"))))))))))))))
+  (Val #()))))
+
+/-- CommandPath returns the full path to this command.
+
+    go: command.go:1465:19 -/
+noncomputable def Command.CommandPath.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"DisplayName"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"HasParent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Val #()))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"CommandPath"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"Parent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Val #()))) (Val #())) (Val #(go!" ")))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Val #()))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- DisplayName returns the name to display in help text. Returns command Name()
+    If CommandDisplayNameAnnoation is not set
+
+    go: command.go:1474:19 -/
+noncomputable def Command.DisplayName.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"Name"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "__p" (App (App (Val (map.lookup2 go.string go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"Annotations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val CommandDisplayNameAnnotation)))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "displayName" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "displayName"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "displayName") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- Name returns the command's name: the first word in the use line.
+
+    go: command.go:1541:19 -/
+noncomputable def Command.Name.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"Use"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$a1" (Val #(go!" "))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Index' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 0)))))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "name") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "name") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- HasParent determines if the command is a child command.
+
+    go: command.go:1677:19 -/
+noncomputable def Command.HasParent.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Command.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"parent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Command.ty)))) (Val UntypedNil)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- Flags returns the complete FlagSet that applies
+    to this command (local and persistent declared here and by all parents).
+
+    go: command.go:1688:19 -/
+noncomputable def Command.Flags.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"flags"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"flags"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Command.ty) go!"DisplayName"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Val #()))
+  (Let "$a1" (Val #(W64 0))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.spf13.pflag.NewFlagSet []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"flagErrorBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty) go!"SetOutput"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"flags"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))) (Var "$a0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"flagErrorBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.bytes.Buffer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.bytes.Buffer.ty))) (Val #())))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"flagErrorBuf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Command.ty go!"flags"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)))) (Var "$res0"))))))
+
+/-- Parent returns a commands parent command.
+
+    go: command.go:1892:19 -/
+noncomputable def Command.Parent.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Command.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Command.ty)))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (App (Val (GoInstruction (StructFieldRef Command.ty go!"parent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "c"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Command.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Command.ty)))) (Var "$res0"))))))
 
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
@@ -1031,6 +1299,13 @@ class Command.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_SuggestionsMinimumDistance : ∀ (x : Command) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Command.underlying go!"SuggestionsMinimumDistance") (PairV #x #y) (Val #(({ x with SuggestionsMinimumDistance' := y } : Command)))
   method_set : go.MethodSetIs Command.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Command.ty) [(go!"AddCommand", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType Command.ty))] true []))), (go!"AddGroup", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType Group.ty))] true []))), (go!"AllChildCommandsHaveGroup", (some (go.signature.Signature [] false [go.bool]))), (go!"ArgsLenAtDash", (some (go.signature.Signature [] false [go.int]))), (go!"CalledAs", (some (go.signature.Signature [] false [go.string]))), (go!"CommandPath", (some (go.signature.Signature [] false [go.string]))), (go!"CommandPathPadding", (some (go.signature.Signature [] false [go.int]))), (go!"Commands", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Command.ty))]))), (go!"ContainsGroup", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"DebugFlags", (some (go.signature.Signature [] false []))), (go!"DisplayName", (some (go.signature.Signature [] false [go.string]))), (go!"ErrOrStderr", (some (go.signature.Signature [] false [_root_.Perennial.io.Writer.ty]))), (go!"ErrPrefix", (some (go.signature.Signature [] false [go.string]))), (go!"Execute", (some (go.signature.Signature [] false [go.error]))), (go!"ExecuteC", (some (go.signature.Signature [] false [(go.GoType.PointerType Command.ty), go.error]))), (go!"ExecuteContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"ExecuteContextC", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Command.ty), go.error]))), (go!"Find", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [(go.GoType.PointerType Command.ty), (go.GoType.SliceType go.string), go.error]))), (go!"Flag", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.Flag.ty)]))), (go!"FlagErrorFunc", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Command.ty), go.error] false [go.error]))]))), (go!"Flags", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)]))), (go!"GenBashCompletion", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"GenBashCompletionFile", (some (go.signature.Signature [go.string] false [go.error]))), (go!"GenBashCompletionFileV2", (some (go.signature.Signature [go.string, go.bool] false [go.error]))), (go!"GenBashCompletionV2", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool] false [go.error]))), (go!"GenFishCompletion", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool] false [go.error]))), (go!"GenFishCompletionFile", (some (go.signature.Signature [go.string, go.bool] false [go.error]))), (go!"GenPowerShellCompletion", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"GenPowerShellCompletionFile", (some (go.signature.Signature [go.string] false [go.error]))), (go!"GenPowerShellCompletionFileWithDesc", (some (go.signature.Signature [go.string] false [go.error]))), (go!"GenPowerShellCompletionWithDesc", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"GenZshCompletion", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"GenZshCompletionFile", (some (go.signature.Signature [go.string] false [go.error]))), (go!"GenZshCompletionFileNoDesc", (some (go.signature.Signature [go.string] false [go.error]))), (go!"GenZshCompletionNoDesc", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"GetFlagCompletionFunc", (some (go.signature.Signature [go.string] false [CompletionFunc.ty, go.bool]))), (go!"GlobalNormalizationFunc", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty), go.string] false [_root_.Perennial.github_com.spf13.pflag.NormalizedName.ty]))]))), (go!"Groups", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Group.ty))]))), (go!"HasAlias", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"HasAvailableFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasAvailableInheritedFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasAvailableLocalFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasAvailablePersistentFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasAvailableSubCommands", (some (go.signature.Signature [] false [go.bool]))), (go!"HasExample", (some (go.signature.Signature [] false [go.bool]))), (go!"HasFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasHelpSubCommands", (some (go.signature.Signature [] false [go.bool]))), (go!"HasInheritedFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasLocalFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasParent", (some (go.signature.Signature [] false [go.bool]))), (go!"HasPersistentFlags", (some (go.signature.Signature [] false [go.bool]))), (go!"HasSubCommands", (some (go.signature.Signature [] false [go.bool]))), (go!"Help", (some (go.signature.Signature [] false [go.error]))), (go!"HelpFunc", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Command.ty), (go.GoType.SliceType go.string)] false []))]))), (go!"HelpTemplate", (some (go.signature.Signature [] false [go.string]))), (go!"InOrStdin", (some (go.signature.Signature [] false [_root_.Perennial.io.Reader.ty]))), (go!"InheritedFlags", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)]))), (go!"InitDefaultCompletionCmd", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true []))), (go!"InitDefaultHelpCmd", (some (go.signature.Signature [] false []))), (go!"InitDefaultHelpFlag", (some (go.signature.Signature [] false []))), (go!"InitDefaultVersionFlag", (some (go.signature.Signature [] false []))), (go!"IsAdditionalHelpTopicCommand", (some (go.signature.Signature [] false [go.bool]))), (go!"IsAvailableCommand", (some (go.signature.Signature [] false [go.bool]))), (go!"LocalFlags", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)]))), (go!"LocalNonPersistentFlags", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)]))), (go!"MarkFlagCustom", (some (go.signature.Signature [go.string, go.string] false [go.error]))), (go!"MarkFlagDirname", (some (go.signature.Signature [go.string] false [go.error]))), (go!"MarkFlagFilename", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.string)] true [go.error]))), (go!"MarkFlagRequired", (some (go.signature.Signature [go.string] false [go.error]))), (go!"MarkFlagsMutuallyExclusive", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true []))), (go!"MarkFlagsOneRequired", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true []))), (go!"MarkFlagsRequiredTogether", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true []))), (go!"MarkPersistentFlagDirname", (some (go.signature.Signature [go.string] false [go.error]))), (go!"MarkPersistentFlagFilename", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.string)] true [go.error]))), (go!"MarkPersistentFlagRequired", (some (go.signature.Signature [go.string] false [go.error]))), (go!"MarkZshCompPositionalArgumentFile", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.string)] true [go.error]))), (go!"MarkZshCompPositionalArgumentWords", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.string)] true [go.error]))), (go!"Name", (some (go.signature.Signature [] false [go.string]))), (go!"NameAndAliases", (some (go.signature.Signature [] false [go.string]))), (go!"NamePadding", (some (go.signature.Signature [] false [go.int]))), (go!"NonInheritedFlags", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)]))), (go!"OutOrStderr", (some (go.signature.Signature [] false [_root_.Perennial.io.Writer.ty]))), (go!"OutOrStdout", (some (go.signature.Signature [] false [_root_.Perennial.io.Writer.ty]))), (go!"Parent", (some (go.signature.Signature [] false [(go.GoType.PointerType Command.ty)]))), (go!"ParseFlags", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.error]))), (go!"PersistentFlags", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty)]))), (go!"Print", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"PrintErr", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"PrintErrf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"PrintErrln", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Printf", (some (go.signature.Signature [go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"Println", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"RegisterFlagCompletionFunc", (some (go.signature.Signature [go.string, CompletionFunc.ty] false [go.error]))), (go!"RemoveCommand", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType Command.ty))] true []))), (go!"ResetCommands", (some (go.signature.Signature [] false []))), (go!"ResetFlags", (some (go.signature.Signature [] false []))), (go!"Root", (some (go.signature.Signature [] false [(go.GoType.PointerType Command.ty)]))), (go!"Runnable", (some (go.signature.Signature [] false [go.bool]))), (go!"SetArgs", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false []))), (go!"SetCompletionCommandGroupID", (some (go.signature.Signature [go.string] false []))), (go!"SetContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false []))), (go!"SetErr", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false []))), (go!"SetErrPrefix", (some (go.signature.Signature [go.string] false []))), (go!"SetFlagErrorFunc", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Command.ty), go.error] false [go.error]))] false []))), (go!"SetGlobalNormalizationFunc", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.FlagSet.ty), go.string] false [_root_.Perennial.github_com.spf13.pflag.NormalizedName.ty]))] false []))), (go!"SetHelpCommand", (some (go.signature.Signature [(go.GoType.PointerType Command.ty)] false []))), (go!"SetHelpCommandGroupID", (some (go.signature.Signature [go.string] false []))), (go!"SetHelpFunc", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Command.ty), (go.GoType.SliceType go.string)] false []))] false []))), (go!"SetHelpTemplate", (some (go.signature.Signature [go.string] false []))), (go!"SetIn", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false []))), (go!"SetOut", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false []))), (go!"SetOutput", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false []))), (go!"SetUsageFunc", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Command.ty)] false [go.error]))] false []))), (go!"SetUsageTemplate", (some (go.signature.Signature [go.string] false []))), (go!"SetVersionTemplate", (some (go.signature.Signature [go.string] false []))), (go!"SuggestionsFor", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"Traverse", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [(go.GoType.PointerType Command.ty), (go.GoType.SliceType go.string), go.error]))), (go!"Usage", (some (go.signature.Signature [] false [go.error]))), (go!"UsageFunc", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Command.ty)] false [go.error]))]))), (go!"UsagePadding", (some (go.signature.Signature [] false [go.int]))), (go!"UsageString", (some (go.signature.Signature [] false [go.string]))), (go!"UsageTemplate", (some (go.signature.Signature [] false [go.string]))), (go!"UseLine", (some (go.signature.Signature [] false [go.string]))), (go!"ValidateArgs", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.error]))), (go!"ValidateFlagGroups", (some (go.signature.Signature [] false [go.error]))), (go!"ValidateRequiredFlags", (some (go.signature.Signature [] false [go.error]))), (go!"VersionTemplate", (some (go.signature.Signature [] false [go.string]))), (go!"VisitParents", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType Command.ty)] false []))] false []))), (go!"github.com/spf13/cobra.argsMinusFirstX", (some (go.signature.Signature [(go.GoType.SliceType go.string), go.string] false [(go.GoType.SliceType go.string)]))), (go!"github.com/spf13/cobra.checkCommandGroups", (some (go.signature.Signature [] false []))), (go!"github.com/spf13/cobra.enforceFlagGroupsForCompletion", (some (go.signature.Signature [] false []))), (go!"github.com/spf13/cobra.execute", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.error]))), (go!"github.com/spf13/cobra.findNext", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType Command.ty)]))), (go!"github.com/spf13/cobra.findSuggestions", (some (go.signature.Signature [go.string] false [go.string]))), (go!"github.com/spf13/cobra.genBashCompletion", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool] false [go.error]))), (go!"github.com/spf13/cobra.genPowerShellCompletion", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool] false [go.error]))), (go!"github.com/spf13/cobra.genPowerShellCompletionFile", (some (go.signature.Signature [go.string, go.bool] false [go.error]))), (go!"github.com/spf13/cobra.genZshCompletion", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool] false [go.error]))), (go!"github.com/spf13/cobra.genZshCompletionFile", (some (go.signature.Signature [go.string, go.bool] false [go.error]))), (go!"github.com/spf13/cobra.getCompletions", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [(go.GoType.PointerType Command.ty), (go.GoType.SliceType Completion.ty), ShellCompDirective.ty, go.error]))), (go!"github.com/spf13/cobra.getErr", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [_root_.Perennial.io.Writer.ty]))), (go!"github.com/spf13/cobra.getHelpTemplateFunc", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.InterfaceType [])] false [go.error]))]))), (go!"github.com/spf13/cobra.getIn", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty] false [_root_.Perennial.io.Reader.ty]))), (go!"github.com/spf13/cobra.getOut", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [_root_.Perennial.io.Writer.ty]))), (go!"github.com/spf13/cobra.getUsageTemplateFunc", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.InterfaceType [])] false [go.error]))]))), (go!"github.com/spf13/cobra.getVersionTemplateFunc", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.io.Writer.ty, (go.GoType.InterfaceType [])] false [go.error]))]))), (go!"github.com/spf13/cobra.hasNameOrAliasPrefix", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"github.com/spf13/cobra.initCompleteCmd", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false []))), (go!"github.com/spf13/cobra.mergePersistentFlags", (some (go.signature.Signature [] false []))), (go!"github.com/spf13/cobra.persistentFlag", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType _root_.Perennial.github_com.spf13.pflag.Flag.ty)]))), (go!"github.com/spf13/cobra.postRun", (some (go.signature.Signature [] false []))), (go!"github.com/spf13/cobra.preRun", (some (go.signature.Signature [] false []))), (go!"github.com/spf13/cobra.updateParentsPflags", (some (go.signature.Signature [] false [])))]
+  ptr_AddCommand_unfold : MethodUnfold (go.GoType.PointerType Command.ty) go!"AddCommand" Command.AddCommand.impl
+  ptr_CommandPath_unfold : MethodUnfold (go.GoType.PointerType Command.ty) go!"CommandPath" Command.CommandPath.impl
+  ptr_DisplayName_unfold : MethodUnfold (go.GoType.PointerType Command.ty) go!"DisplayName" Command.DisplayName.impl
+  ptr_Flags_unfold : MethodUnfold (go.GoType.PointerType Command.ty) go!"Flags" Command.Flags.impl
+  ptr_HasParent_unfold : MethodUnfold (go.GoType.PointerType Command.ty) go!"HasParent" Command.HasParent.impl
+  ptr_Name_unfold : MethodUnfold (go.GoType.PointerType Command.ty) go!"Name" Command.Name.impl
+  ptr_Parent_unfold : MethodUnfold (go.GoType.PointerType Command.ty) go!"Parent" Command.Parent.impl
 
 attribute [instance] Command.TypeAssumptions.type_repr
   Command.TypeAssumptions.underlying
@@ -1168,6 +1443,13 @@ attribute [instance] Command.TypeAssumptions.type_repr
   Command.TypeAssumptions.set_SuggestionsMinimumDistance
   Command.TypeAssumptions.method_set
   Command.TypeAssumptions.ptr_method_set
+  Command.TypeAssumptions.ptr_AddCommand_unfold
+  Command.TypeAssumptions.ptr_CommandPath_unfold
+  Command.TypeAssumptions.ptr_DisplayName_unfold
+  Command.TypeAssumptions.ptr_Flags_unfold
+  Command.TypeAssumptions.ptr_HasParent_unfold
+  Command.TypeAssumptions.ptr_Name_unfold
+  Command.TypeAssumptions.ptr_Parent_unfold
 
 abbrev commandSorterByName [GooseExts] : Type := GoSlice
 

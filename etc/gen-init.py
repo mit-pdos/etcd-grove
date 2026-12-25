@@ -6922,6 +6922,9 @@ of function literals, built and not called) and two `fmt.Errorf` errors without 
     before={x: slice_lit_steps2(x) for x in _PROF_TBL}), ['errMalformed', 'ErrNoData'],
     errorf={'errMalformed': 'malformed profile format', 'ErrNoData': 'empty input file'})
 SPECIAL['internal.profile']['alloc_types'] = _ALLOC_ANY
+# (p2-su-omit stage 2) cheap initializers of etc/omitted-inits.txt's old lines
+SPECIAL['encoding.csv'] = newvars_cfg(dict(doc=_START_DOC + """ (five `errors.New` errors).""", before={}),
+    ['ErrBareQuote', 'ErrQuote', 'ErrFieldCount', 'ErrTrailingComma', 'errInvalidDelim'])
 _WS_ERRS = ['ErrBadHandshake', 'errInvalidCompression', 'errMalformedURL', 'ErrCloseSent', 'ErrReadLimit',
             'errBadWriteOpCode', 'errWriteClosed', 'errInvalidControlFrame']
 SPECIAL['github_com.gorilla.websocket'] = newvars_cfg(dict(
