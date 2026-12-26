@@ -68204,3 +68204,15 @@ The two production deployment statements are unchanged.
 - **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
   premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
 - **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
+
+### 2026-12-26: `grpc.Server.Serve` says nothing of a later `Stop` (proposal, not approved)
+
+- **Spec**: `grpc.Server.Serve.spec` and its axiom `grpc.Server.Serve.wp_proof`; `embed.grpcServeStop.law`.
+- **Defect**: too weak. etcd's `serveCtx.serve` calls `gs.Stop()` once `gs.Serve` has returned and `m.Serve` has failed (`server/embed/serve.go`). `Serve` takes the
+  server and its post is `True`, so the call has no proof; `Stop` has no spec.
+- **Proposed change** (`p2-su-servestop/2026-12-26`): the axiom over `grpc.Server.Serve.specStop`, whose post is one call of `Stop`. `spec` is the theorem
+  `grpc.Server.Serve.wp_proofSpec`, which the `Link`s use. `embed.grpcServeStop.law` gives one call, not any number.
+- **Also**: `Stop` calls `grpcsync.Event.Fire`, which had no translated body: the axiom would have spoken of a method that nothing pins (pin-check). It is now
+  translated, in a commit of its own, which moves 35 fingerprints with no change of text.
+- **Evidence**: `/shared/tmp/ps2/p2-su-peers/serve-stop/request.md` (the source, Go runs, the variants that are false).
+- **Decision**: none yet.

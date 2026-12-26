@@ -1516,6 +1516,11 @@ def result(fn):
     return ".".join(parts[:-1] + [f"wp_{last}{sfx(fn)}"])
 
 
+# functions whose `wp_proof` proves more than `<F>.spec`: the suffix of the theorem that gives `<F>.spec`
+# (`grpc.Server.Serve.wp_proof` is an axiom over `specStop`)
+WEAKER_PROOF = {"grpc_Server__Serve": "Spec"}
+
+
 def specref(fn):
     """The spec's name as the Link refers to it: in a namespaced mode, below `EtcdGrove` (or, for a
     spec declared only below `Perennial`, from the root)."""
@@ -1785,7 +1790,7 @@ variable [sem : go.Semantics]
                     f"    {arg(fn, auth)}")
         else:
             args = " ".join(arg(fn, c) for c in callees[fn])
-        body = f"{specref(fn)}.wp_proof{sfx(fn)}" + (f" {args}" if args else "")
+        body = f"{specref(fn)}.wp_proof{sfx(fn) or WEAKER_PROOF.get(fn, '')}" + (f" {args}" if args else "")
         # the specs with ghost state (the store's) take `[AllG GF]`
         src = open(spec_file(fn)).read()
         if fn in ant_nc:

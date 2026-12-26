@@ -48,6 +48,25 @@ abbrev grpc.Server.Serve.spec : Prop :=
     (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve")) (Val #lis))
   {{ (err : GoInterface), RET #err; True }}
 
+/-- **`gs.Serve(lis)`, and one `gs.Stop()` once it has returned** (proposal, not approved, 2026-12-26):
+`grpc.Server.Serve.spec`, and when `Serve` has returned, with any result, one call of `gs.Stop()` by any thread
+does not panic. It is stated on `Serve` because `Serve` takes the server for good: a triple of `Stop` alone has no
+premise that tells a server `NewServer` built from a zero one, whose `Stop` panics.
+
+Not claimed: a `Stop` before or beside `Serve`; `GracefulStop`; a second `Stop`; that `Stop` returns; that the
+handlers have ended when it does (it does not wait for them without the option `WaitForHandlers`).
+
+What grpc-go v1.84.0 does after `Serve` has returned (`server.go`, `stop`): no listener is left (`Serve` closed its own and
+forgot it); it waits for the connections still in their handshake (`serveWG`), closes every connection, and waits until each
+connection's goroutine has removed it. `models/grpc/server.go` does the same, without channelz and the server workers. -/
+abbrev grpc.Server.Serve.specStop : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpcServeTok (GF := GF) gs lis a Svc }}
+    (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve")) (Val #lis))
+  {{ (err : GoInterface), RET #err;
+      WP (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Stop")) (Val #()))
+        {{ v, ⌜v = #()⌝ }} }}
+
 end spec
 
 end EtcdGrove
