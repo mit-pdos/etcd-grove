@@ -73,7 +73,7 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · iPkgInit
   imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   iunfold premises at Hprem
-  icases Hprem with #Hbps
+  ihave #Hbps := Hprem $$ Htracing
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the
   -- bootstrap log's conf changes, from its trust-boundary spec and the log's bytes (`Hbf.wire`)
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []

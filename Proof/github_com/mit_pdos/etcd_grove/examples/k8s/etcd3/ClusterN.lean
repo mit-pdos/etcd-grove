@@ -88,13 +88,16 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **The cluster's named premises** (persistent; see the file header), at the bound `N` of each
 member's apply thread's write tokens, the member ids (in the members' order), the peers, their
-contexts and the bootstrap log. putgetN's at these members and token. -/
+contexts and the bootstrap log. putgetN's at these members and token. (#102, 2026-12-26) Given `tracingOff`: `bootstrap`'s contract has
+`isPkgInit` of the server in its precondition, which since grpc's `EnableTracing` became a variable set at the start
+(`EtcdGrove.fixCell`) no longer says that nobody writes it. Without this the premise would ask more than before
+(`k8s/all/PremisesTracing.lean`: it follows from the one of then). -/
 def premises (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8))
     (boot : List LogEntry) : IProp GF :=
-  iprop(
+  iprop(□ (tracingOff -∗
     ([∗list] m; id ∈ members k; ids,
       etcdstart.bootPremise N ps (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (members k) ids)
-        token m.Name' (urlsN (members k) m) id))
+        token m.Name' (urlsN (members k) m) id)))
 
 instance premises_persistent (k N : Nat) (ids : List w64) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) :

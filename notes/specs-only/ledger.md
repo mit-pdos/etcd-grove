@@ -67850,3 +67850,6 @@ The two production deployment statements are unchanged.
   with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`); `bootstrap`'s two probes of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`); and the store, or no store, at the package
   state of `dist/server`, up to the end of the start (`examples/etcd/dist/server/MemberStoreLinked.lean`).
 - **Later, with the proof of etcd's start**: the store's law and the specs of `startEtcdOrProxyV2` and `Main` at a table that says that none of `grpcFixers` is initialized, and the same check with `etcdmain`'s initializer.
+- **A top-level theorem's hypothesis (repair, not approved yet).** `k8s_robust_single_process` assumes `bootstrap`'s contract at every member (`k8s_etcd3N.premises`, `k8s_compactorN.premises`), whose precondition has the server's
+  `isPkgInit`. With grpc's weaker fact it would assume more than before. The two `premises` are now under `tracingOff`, which `startCluster` has from the start bundles. `examples/k8s/all/PremisesTracing.lean` (a check, used by no proof)
+  proves that they follow from the ones before, with the server's old package fact built from the packages' own facts.
