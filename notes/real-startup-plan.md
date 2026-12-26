@@ -627,9 +627,14 @@ translated and the whole tree built around it, on top of `d597963b018`. Two theo
 - `InitPromLinked.lean`: the imports run in the order `storage/wal`, `features`, `etcdhttp`, `etcdserver`, `config`, `featuregate`, `types`, `zap`, `primitive`, `net/http`, `net`,
   `etcdstart`, `deployment`, `etcdmain`, `time`, `strings`, `strconv`, `os`. The proof regenerated for this order builds.
 - Trust base: no existing axiom changes or goes. New: `GetDefaultHost` (above) and the opaque `os.signal.Notify.impl`, which etcd's signal handling uses.
-- `etc/omitted-inits.py` takes `dist/server` as the earlier main (`OLD_MAIN`), which then contains etcd's main: 79 lines of its list no longer agree. It needs another fixed reference.
+- `etc/omitted-inits.py` takes `dist/server` as the earlier main (`OLD_MAIN`), which then contains etcd's main: 79 lines of its list no longer agree. Smallest change, tried without keeping it (334 items, 0 problems, the list unchanged): keep `dist/server` as the reference, and leave out its import of
+  `etcdmain` when the closures of the earlier main are computed, on the Go side and on the Lean side.
 
 **The proof, in order.**
+
+Steps 1 to 3 are proved on branch `p2-su-wrapper/2026-12-25`, which has the Go of `p2-realmain` as a proposal: `server.Args.spec` for a member with no health address
+(`Args.specHealth` is the other case, not proved), `etcdEnvSet.spec`, `EtcdMain.spec` over `mainRuns`, and `mainRuns_of_Main` from `etcdmain.Main.spec`. A check of `NOTIFY_SOCKET` would be
+one conjunct of `mainEnvOk` (`dist/server/MainEnv.lean`) and one case in `EtcdMain.wp_proof`. On that branch `MainDeploymentRun` and `BootBad` do not build, nor what imports them.
 
 1. `Args(c)` is the text of `etcdmain.mainArgs c ps`. `time.Duration.String` must be known to return `time.durationText` of a duration that is not negative.
 2. `etcdEnvSet`: a loop over `os.Environ`. When it returns false, every variable `ETCD_*` reads empty (`envOf_mem_envList`).
