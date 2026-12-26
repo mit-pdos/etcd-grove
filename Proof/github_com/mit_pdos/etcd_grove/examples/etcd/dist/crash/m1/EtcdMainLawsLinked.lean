@@ -152,24 +152,6 @@ theorem Stage1.deployed_Compact (L : GooseLocalGS etcdDistGF) (ig : GoString →
   iintro -
   itrivial
 
-/-- `(*http.Server).Serve(l)`, on a listener that gives no connection: no package fact. -/
-theorem Stage1.deployed_httpServe (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (s : Loc) (sv : _root_.Perennial.net.http.Server) (l : GoInterface)
-    (h : letI : GooseLocalGS etcdDistGF := atCtx L
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      http.ServerServe_noConnSpecOf (GF := etcdDistGF) _root_.Perennial.net.http.Server.Serve.impl) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    Stage1.initsGive L ig ∗ (s ↦ sv ∗ http.httpSrvCfgOk sv ∗ ⌜sv.ErrorLog' ≠ null⌝ ∗ lisServe l (fun _ => iprop(False))) ⊢
-      WP (App (App (Val _root_.Perennial.net.http.Server.Serve.impl) (Val #s)) (Val #l)) {{ _v, True }} := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro ⟨⟨Hown, #Hsrv, #Hmain, Hmet⟩, Hobj⟩
-  iapply h s sv l $$ [Hobj]
-  · iframe Hobj
-  inext
-  iintro *
-  itrivial
-
 end member
 
 end Perennial.EtcdGrove.etcd_dist.Skel

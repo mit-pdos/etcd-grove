@@ -1,12 +1,13 @@
 /-
 **`embed.serveCtx.serve` linked** (real start-up P11, 2026-12-25; Lean-first, no Rocq counterpart): the client port of a member, served.
 
-The hypotheses left, none of them proved here:
+The hypothesis left, not proved here:
 
 * `law_Server` (`embed.clientServer.law`): `v3rpc.Server(s, nil, nil, gopts...)` of the member serves its table, with etcd's keepalive options. It
   comes from `v3rpc.Server`'s spec (`ServerOptsLinked.lean`) and from the member (`crash/m1/ClientServerLinked.lean`).
-* `law_httpServe` (`http.ServerServe_noConnSpecOf` of `(*http.Server).Serve`): `Serve` over a listener that never delivers a connection. It is the
-  statement of the proposed axiom `http.ServerServe_noConn_implOk`, which is not used.
+
+`http.ServerServe_noConnSpecOf` of `(*http.Server).Serve`, over a listener that never delivers a connection, is the axiom
+`http.ServerServe_noConn_implOk`: **a proposal, not approved**.
 
 `embed.grpcPreface.law`, that grpc's clients write the HTTP/2 preface first, is the axiom `grpcCliPI_first`.
 
@@ -26,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.NewLockServe
 public import Proof.github_com.soheilhy.cmux.Link
 public import Proof.google_golang_org.grpc.Server__Serve
 public import Proof.google_golang_org.grpc.InvGrpcDialOk
+public import Proof.net.http.ServeNoConnProposal
 public import Proof.github_com.soheilhy.cmux.HTTP1Linked
 public import Perennial.Proof.log.Link
 public import Perennial.Proof.sync.Link
@@ -52,10 +54,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 /-- **`(sctx *serveCtx).serve(...)`** of one plain client address (see the file header). -/
 theorem embed.serveCtx.serve.wp_linked (la : GoString) (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF → IProp GF)
-    (law_Server : embed.clientServer.law (GF := GF) (hG := hG) Svc U)
-    (law_httpServe : http.ServerServe_noConnSpecOf (GF := GF) _root_.Perennial.net.http.Server.Serve.impl) :
+    (law_Server : embed.clientServer.law (GF := GF) (hG := hG) Svc U) :
     embed.serveCtx.serve.spec (GF := GF) (hG := hG) la Svc U :=
-  embed.serveCtx.serve.wp_proof la Svc U law_Server grpc.Server.Serve.wp_proof (fun cn W => grpcCliPI_first Svc cn W) law_httpServe
+  embed.serveCtx.serve.wp_proof la Svc U law_Server grpc.Server.Serve.wp_proof (fun cn W => grpcCliPI_first Svc cn W) http.ServerServe_noConn_implOk
     (embed.serveCtx.close.wp_proofServed _root_.Perennial.sync.Once.wp_Do) embed_config.embed.serveCtx.wp_createMux
     embed_config.embed.serveCtx.wp_startHandler embed_config.embed.wp_createAccessController embed_config.embed.wp_configureHTTPServer
     EtcdServer.StoppingNotify.wp_proof EtcdServer.ReadyNotify.wp_proofAt v3client.wp_New v3election.NewElectionServer.wp_proof

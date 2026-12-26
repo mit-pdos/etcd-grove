@@ -9,7 +9,8 @@ vocabulary of its spec, and the laws its proof takes as hypotheses. (real start-
 * `embed.grpcServeStop.law`: `(*grpc.Server).Serve`, and that `Stop` may be called once, once it has returned. It is the axiom
   `grpc.Server.Serve.wp_proof` (a proposal, not approved), which `ServeLinked.lean` passes.
 * `embed.grpcPreface.law` (`CmuxServe.lean`): the axiom `grpcCliPI_first`, which `ServeLinked.lean` passes.
-* `http.ServerServe_noConnSpecOf` (`Proof/net/http/ServeNoConnProposal.lean`): not linked.
+* `http.ServerServe_noConnSpecOf` (`Proof/net/http/ServeNoConnProposal.lean`): the axiom `http.ServerServe_noConn_implOk` (a proposal, not
+  approved), which `ServeLinked.lean` passes.
 -/
 module
 

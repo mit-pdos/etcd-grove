@@ -6,7 +6,7 @@ theorems.
 * `Stage1.clientHealth_linked`: `embed.clientHealth.law`, with no hypothesis: the health endpoints of the client port, at a protocol that promises
   nothing of the member's state.
 * `Stage1.memberDf`, `Stage1.servedAs_plain`, `_maint`, `_snapshot`: the three service tables of the deployments (`ServedTablesLinked.lean`) at member `i`.
-* `Stage1.serveClients_linked`: at any table that the member serves and any KV floor `g`, over the Go laws of `embed.ServeClientsLaws` and one more, `law_Server`: `v3rpc.Server` with the options that
+* `Stage1.serveClients_linked`: at any table that the member serves and any KV floor `g`, over one Go law, `law_Server`: `v3rpc.Server` with the options that
   `serveClients` passes (`ClientServerLinked.lean`). `MemberClientsKeepaliveLinked.lean` proves that one.
 
 The health endpoints of the client port promise no floor, whatever `g` is.
@@ -179,14 +179,14 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     v3rpc.Server.withMaintenanceOpts (GF := etcdDistGF) (hG := hG) embed.clientOptOk (fun _ _ => iprop(True)) CorruptionCheck.maintenanceAt →
-    net.http.godebugHttpmuxgo121 ≠ go!"1" → embed.ServeClientsLaws (GF := etcdDistGF) (hG := hG) Svc →
+    net.http.godebugHttpmuxgo121 ≠ go!"1" →
     embed.Etcd.serveClients.law (GF := etcdDistGF) (hG := hG)
       (fun l => iprop(lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗
         Stage1.clientFrom c d i g Svc la L high))
       (Robust.memberServedRow c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) wt L high) (etcdmain.serving (fun _ => iprop(True))) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro law_Server hmux laws
+  intro law_Server hmux
   haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
   have hlm : (c.view d.cfg.auth).kv.lm = lm := hs.1.2.2.2.2.2.2.2.2.1
@@ -194,7 +194,7 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
     (Serve_dist.clientRes d.cfg.auth true g c (memberIdD d i) (memberNet c.net (dirD d) c.γ c.γk) (some (Stage1.memberDf c backup L))) (Stage1.healthOk L)
     (Stage1.clientFrom c d i g Svc la L high) _ _ Henv.underQuota Henv.repliesFit ?_
     (clientServer_law_holds d.cfg.auth true g c (memberIdD d i) _ _ Svc hS Henv.underQuota inferInstance law_Server)
-    (Stage1.clientHealth_linked L) hmux laws
+    (Stage1.clientHealth_linked L) hmux
   intro srv
   iintro ⟨#Hpk, HV, HX⟩
   iunfold Robust.memberServedRow at HV

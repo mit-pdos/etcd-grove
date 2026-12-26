@@ -2,16 +2,14 @@
 **`(e *Etcd).serveClients()` linked** (real start-up P9 to P11, 2026-12-25; Lean-first, no Rocq counterpart): the client port of a member with one
 plain client address.
 
-The hypothesis left, `embed.ServeClientsLaws`, not proved here:
-
-* `httpServe` (`http.ServerServe_noConnSpecOf`): `(*http.Server).Serve` over a listener that never delivers a connection. It is the statement of the
-  axiom `http.ServerServe_noConn_implOk`, which is not used.
+No Go law is a hypothesis. **It rests on an axiom that is proposed, not approved**: `http.ServerServe_noConn_implOk`, `(*http.Server).Serve` over a
+listener that never delivers a connection (`ServeLinked.lean`).
 
 That grpc's clients write the HTTP/2 preface first is the axiom `grpcCliPI_first` (`ServeLinked.lean`).
 
 grpc's `Serve` and one `Stop` after it are the axiom `grpc.Server.Serve.wp_proof` (`ServeLinked.lean`): **a proposal, not approved**.
 
-And three that a member gives (`examples/etcd/dist/crash/m1/MemberClientsLinked.lean`): `hV`, `law_Server` (`embed.clientServer.law`), `hHealth`.
+The three hypotheses are what a member gives (`examples/etcd/dist/crash/m1/MemberClientsLinked.lean`): `hV`, `law_Server` (`embed.clientServer.law`), `hHealth`.
 -/
 module
 
@@ -47,10 +45,6 @@ variable [sem : go.Semantics]
 variable [π : NetProtoGS]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
-/-- **The Go laws that `serveClients` still rests on**, for clients that call `Svc` (see the file header). -/
-structure embed.ServeClientsLaws (Svc : GrpcSvc GF) : Prop where
-  httpServe : http.ServerServe_noConnSpecOf (GF := GF) _root_.Perennial.net.http.Server.Serve.impl
-
 /-- **`(e *Etcd).serveClients()`** (see the file header). -/
 theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoString) (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF → IProp GF)
     (Hl : Loc → IProp GF) (X : IProp GF) (V W : Loc → IProp GF) (hbuq : apply.backendUnderQuota) (hfit : grpcRepliesFit)
@@ -59,11 +53,11 @@ theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoSt
         embed.clientMember U srv ∗ W srv)
     (law_Server : embed.clientServer.law (GF := GF) (hG := hG) Svc U)
     (hHealth : embed.clientHealth.law (GF := GF) (hG := hG) Hl)
-    (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (laws : embed.ServeClientsLaws (GF := GF) (hG := hG) Svc) :
+    (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
     embed.Etcd.serveClients.law (GF := GF) (hG := hG)
       (fun l => iprop(lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗ X)) V W :=
   embed.Etcd.serveClients.wp_proof la Svc U Hl X V W hbuq hfit hV
-    (fun σ => embed.serveCtx.serve.wp_linked (σ := σ) la Svc U law_Server laws.httpServe)
+    (fun σ => embed.serveCtx.serve.wp_linked (σ := σ) la Svc U law_Server)
     embed_config.embed.Etcd.wp_startHandler embed_config.embed.Etcd.wp_errHandler embed.Etcd.grpcGatewayDial.wp_proof transport.TLSInfo.wp_Empty
     http.NewServeMux_ok embed_config.grpc.wp_KeepaliveEnforcementPolicy grpc.KeepaliveParams.lawDefaults_holds (etcdhttp.HandleDebug.wp_proof http.HandleFunc_ok hmux)
     (etcdhttp.HandleVersion.wp_proof http.HandleFunc_ok hmux etcdhttp.versionHandler.wp_proofReg) (etcdhttp.HandleMetrics.wp_proof http.Handle_ok promhttp.Handler.wp_proof) hHealth

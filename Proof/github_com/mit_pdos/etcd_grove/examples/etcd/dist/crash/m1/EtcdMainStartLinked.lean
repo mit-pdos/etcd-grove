@@ -14,7 +14,7 @@ before the program's first step) and what the initializers leave (`Stage1.initsG
 together, and `Stage1.deployedMain.wp_of` and `Stage1.deployedStart.wp_of` check `Main.spec` and `startEtcdOrProxyV2.spec` at the same state.
 
 **What it does not say.** The named rows are not derived, and nothing here shows that they can be had with the others.
-And it covers the preconditions only. `Stage1.etcdMain_run` also takes `etcdmain.MainLaws`, six laws of Go functions that have no proof here
+And it covers the preconditions only. `Stage1.etcdMain_run` also takes `etcdmain.MainLaws`, five laws of Go functions that have no proof here
 (`EtcdMainLawsLinked.lean` checks their premises, not their truth).
 
 **`main`'s store to `grpc.EnableTracing`** (#102) needs a package state in which no package that has made the variable read-only is initialized: `pkgInitOff grpcFixers`.
@@ -310,7 +310,7 @@ theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
 /-- **`Stage1.etcdMain_boot`, the two initializers, `Stage1.etcdMain_run`, at a deployed member**: from the crash boot's invariant, the initializers run and
 leave a state in which `etcdmain.Main(args)` is safe, given the named rows.
 
-Still open: the six laws of `etcdmain.MainLaws` (each checked against this state in `EtcdMainLawsLinked.lean`), and the named rows of `Stage1.mainNamed`. -/
+Still open: the five laws of `etcdmain.MainLaws` (each checked against this state in `EtcdMainLawsLinked.lean`), and the named rows of `Stage1.mainNamed`. -/
 theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)

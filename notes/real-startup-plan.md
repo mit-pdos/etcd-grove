@@ -567,7 +567,7 @@ It is an address of its own, not the client address.
 | `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
 | `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: six ("The hypotheses left") |
+| the hypotheses `MainLaws` | missing: five ("The hypotheses left") |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
@@ -667,7 +667,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | six missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`. (`timeoutTransport` is linked to an axiom that is proposed, not approved. `urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
+| `MainLaws` | five missing: `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`. (`timeoutTransport` and `serveClients` are linked to axioms that are proposed, not approved. `urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
 
 **What differs with the choices that are open.**
 
@@ -787,7 +787,7 @@ postcondition.
 | Statement | Precondition | How |
 |---|---|---|
 | `Stage1.etcdMain_boot` | derived | `Stage1.mainRows_of_boot`; no named row |
-| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is six laws; three are about functions with no body in the model ("The hypotheses left", below) |
+| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is five laws; three are about functions with no body in the model ("The hypotheses left", below) |
 | `MainPremises`, `Stage1.mainBooted` | `mainBooted`: derived; `MainPremises`: read only | the premises are those of the landed crash theorems, taken together there |
 | `ServedAs` | derived | `Stage1.servedAs_plain`, `servedAs_maint`, `servedAs_snapshot` |
 | `wrapperGives` | named | the environment row above |
@@ -898,7 +898,7 @@ What is not proved, and does not build on the branch:
 | `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
 | `serveStop` | true | the axiom `grpc.Server.Serve.wp_proof` with one `Stop` (proposed) | **linked**, 2026-12-26; the reviewers |
 | `preface` | true with no proxy and no TLS | the axiom `grpcCliPI_first`, word for word | **linked**, 2026-12-26 (its docstring and `notes/audit.md` record coordinator-E's approval, #102) |
-| `httpServe` | true | the axiom `http.ServerServe_noConn_implOk`, word for word (proposed) | the reviewers |
+| `httpServe` | true | the axiom `http.ServerServe_noConn_implOk`, word for word (proposed) | **linked**, 2026-12-26; the reviewers |
 | `timeoutTransport` | true | the axiom `transport.NewTimeoutTransport.implOk` with an error that can be read (proposed) | **linked**, 2026-12-26; the reviewers |
 | `handleInterrupts` | true if no signal comes | body; `signal.Notify`'s axiom says that none comes | a proof; whether signals come is not decided |
 | `notifySystemd` | true | body, but `net.DialUnix` has none | an empty `NOTIFY_SOCKET`, or a model of the unix socket: not decided |
@@ -910,7 +910,7 @@ the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law ca
 
 Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
 `etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
-`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` still rests on `httpServe`.
+`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` is no field any more: it rests on axioms, two of them not approved (`grpc.Server.Serve.wp_proof`'s new form, `http.ServerServe_noConn_implOk`).
 
 **What each waits for** (2026-12-26, on `p2-su-wrapper` with both merged). No field waits only for a proof that nobody has written.
 
@@ -918,7 +918,6 @@ Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs
 |---|---|
 | `gomaxprocs`, `numCPU` | Perennial: a trusted body for each (`notes/perennial-changes.md`). Then theorems, with no axiom |
 | `compact` | Perennial: goose's guard. Then a theorem |
-| `serveClients.httpServe` | approval of `http.ServerServe_noConn_implOk` |
 | `handleInterrupts` | the choice whether a member gets signals. If none: a proof over the axiom `os.signal.Notify.implOkQuietSigs`, which rabia's theorem has already |
 | `notifySystemd` | the choice about `NOTIFY_SOCKET`. If it is unset: a proof |
 
