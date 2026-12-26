@@ -1,9 +1,9 @@
 /-
-**What the statements after `startEtcd` still take** (p2-su-after, 2026-12-25; Lean-first, no Rocq counterpart): three calls with no proof, each as a law.
+**What the statements after `startEtcd` still take** (p2-su-after, 2026-12-25; Lean-first, no Rocq counterpart): two calls with no proof, each as a law (and `types.URLs.String.law`, proved).
 
 * `osutil.HandleInterrupts.law`: the body calls `signal.Notify`, and its goroutine calls the registered handlers if a signal arrives. What a signal may do is not decided.
 * `etcdmain.notifySystemd.law`: `daemon.SdNotify` reads `NOTIFY_SOCKET` and, if it is set, sends on a unixgram socket. Not decided, and not modelled.
-* `types.URLs.String.law` (its own `Spec` file): the body is translated by name only.
+* `types.URLs.String.law` (its own `Spec` file): proved, `types.URLs.String.wp_proof`.
 
 The first two say only that the call returns, given the logger. Nothing about signals or `NOTIFY_SOCKET` is stated here or used elsewhere.
 -/

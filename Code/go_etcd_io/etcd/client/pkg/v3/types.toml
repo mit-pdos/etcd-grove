@@ -17,7 +17,9 @@ translate = ["!*", "URLs.Len", "URLs.StringSlice", "ID.String", "_", "URLsMap.St
   "NewURLsMap", "parse",
   # (#102 item 12, 2026-12-23) `NewURLs` (urls.go:28), over `strings.TrimSpace`, `url.Parse`, `net.SplitHostPort`
   # and `URLs.Sort`; until then trusted (an `opaque` body with the axiom `types.NewURLs.implOk`)
-  "NewURLs"]
+  "NewURLs",
+  # (real start-up, 2026-12-25) `URLs.String` (urls.go:69), which etcd's `main` compares after a failed start: `strings.Join` of `StringSlice()`
+  "URLs.String"]
 # (unit N4, 2026-10-17: `net/url`, so that `URLs` is translated)
 imports = ["!*", "net/url", "strconv", "fmt", "sort", "strings", "errors", "net"]
 

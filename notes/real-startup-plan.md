@@ -895,7 +895,6 @@ What is not proved, and does not build on the branch:
 |---|---|---|---|
 | `sprintfEnabled` | true | **false**: `printValue` of the `atomic.Value` calls `reflect.Value.Field`, which is stuck in range; then `fmtsort.Sort` is stuck on a map | models of both in Perennial, or another log line in etcd |
 | `gomaxprocs`, `numCPU` | true | no body | a trusted body, or a model in Perennial |
-| `urlsString` | true | no body | translate `URLs.String`; then `StringSlice.specP` and `strings.Join` |
 | `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
 | `handleDebug`, `handleVersion` | true | no body | translate them; then `HandleFunc_spec`, at `Stage1.MainPremises.mux` |
 | `handleMetrics` | true | no body | translate it; `promhttp.Handler` proved or trusted |

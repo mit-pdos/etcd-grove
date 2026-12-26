@@ -71,7 +71,6 @@ structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
   /- functions translated by name only, or facts that a package's initialization does not give -/
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
-  urlsString : types.URLs.String.law (GF := GF) (hG := hG)
   timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
   compact : slices.Compact.spec (GF := GF) (hG := hG)
   sprintfEnabled : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)
@@ -324,7 +323,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
   have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
     (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hstart
-      (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
+      (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd)
       hlaws.sprintfEnabled hlaws.compact)
   iapply hMain argsSl prog _ ig σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
     $$ [HD Hown Hrun Htok Hsp Hstart Hmet]
