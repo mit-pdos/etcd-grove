@@ -1,5 +1,5 @@
 /-
-**The statements after `startEtcd` never return** (`etcdmain.afterStart.law`), from what `startEtcd` returns (`etcdmain.startRet`), over the three laws of
+**The statements after `startEtcd` never return** (`etcdmain.afterStart.law`), from what `startEtcd` returns (`etcdmain.startRet`), over the laws of
 `AfterStartDefs.lean`: an error is printed and the program exits, or a started server is waited for. (p2-su-after, 2026-12-25) Lean-first.
 -/
 module

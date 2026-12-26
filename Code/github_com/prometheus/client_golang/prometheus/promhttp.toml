@@ -1,4 +1,4 @@
-# (real start-up, 2026-12-26; proposal, not approved) client_golang v1.24.1's `promhttp`, for `etcdhttp.HandleMetrics`. Names only, but for the package
+# (real start-up, 2026-12-26; reviewed, approved (#102 8093745918)) client_golang v1.24.1's `promhttp`, for `etcdhttp.HandleMetrics`. Names only, but for the package
 # variable `pickDelegator` (delegator.go) and the package's `init`, which fills it.
 translate = ["!*", "pickDelegator", "init.0", "closeNotifier", "flusher", "hijacker", "readerFrom", "pusher"]
 # `sync`, `time`, `context` and client_model's `dto` for the fields of `coalescingGatherer`, `gatherCycle`, `HandlerOpts` and `LabelValueFromCtx`.

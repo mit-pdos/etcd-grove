@@ -8,14 +8,12 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-25: `URLs.String` reads a URL's `User`, and etcd's main's laws were stated for more than a member (`p2-su-wrapper/2026-12-25`)
+## 2026-12-25: etcd's main's laws were stated for more than a member (`p2-su-wrapper/2026-12-25`)
 
-- **Specs.** `types.URLs.String.law` (`Spec/go_etcd_io/etcd/client/pkg/v3/types/URLs__String.lean`) and `Skel.distMainLaws.law` (`crash/m1/MainBranchHoldsLinked.lean`), hypotheses.
-- **Defect.** The first took any URL. `URL.String` reads `*u.User` if the field is not nil, and the law owned nothing there. The second was for every thread bound,
-  every service and every run, also with `GODEBUG=httpmuxgo121=1`, at which `HandleFunc` has no spec.
-- **Evidence.** Reading (`net/url/url.go`, `Userinfo.String`; `HandleFunc_spec`, `Proof/net/http/Boundary.lean`). The axiom `http.URLStringAny_ok` has the first defect too: known,
-  `notes/axiom-review/translated-bodies.md`.
-- **Change.** The first takes plain URLs (`http.urlRootPlain`), which its one caller has. The second takes what `Stage1.etcdMain_run` has: `Stage1.MainPremises`, the thread bound, `Stage1.ServedAs`.
+- **Specs.** `Skel.distMainLaws.law` (`crash/m1/MainBranchHoldsLinked.lean`), a hypothesis. (`types.URLs.String.law` had a defect of its own: the entry of 2026-12-26.)
+- **Defect.** It was for every thread bound, every service and every run, also with `GODEBUG=httpmuxgo121=1`, at which `HandleFunc` has no spec.
+- **Evidence.** Reading (`HandleFunc_spec`, `Proof/net/http/Boundary.lean`).
+- **Change.** It takes what `Stage1.etcdMain_run` has: `Stage1.MainPremises`, the thread bound, `Stage1.ServedAs`.
 - **Decision.** Made on the proposal branch; no top-level theorem and no axiom changes.
 
 ## 2026-12-26: `featureGate.SetFromMap` and `Set` log a text that must not overflow (`p2-su-gatelog/2026-12-25`)
@@ -26,6 +24,23 @@ One entry per defect, newest first, in this format:
 - **Change.** Both take it, at the features set after the call and only for a map that `setOk` admits. `config.parse` discharges it: the features set are among the server's
   (`etcdmain.gatesKnown_fit`, from `featuregate.gateLines_length_le`).
 - **Decision.** Proposed with the change of etcd's line; not approved.
+
+## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
+
+- **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.
+- **New trust.** The axiom `promhttp.Handler.implOk` over the opaque `promhttp.Handler.impl`, and the opaque `serveVars.body` with no axiom.
+- **Evidence.** `notes/axiom-review/promhttp-handler.md`; Go: `examples/axiomcx/promhttphandler`.
+- **Consequence.** `embed.Etcd.serveClients.wp_linked` asks for a run whose `httpmuxgo121` GODEBUG setting is not `"1"`, as `http.HandleFunc_spec` does; its callers have it
+  (`Stage1.MainPremises.mux`).
+- **Decision.** Approved by coordinator-E after the review (#102, comments 8088818225 and 8093745918).
+
+## 2026-12-26: `URLs.String` reads a URL's `User` (`p2-su-bodies-land/2026-12-26`)
+
+- **Spec.** `types.URLs.String.law` (`Spec/go_etcd_io/etcd/client/pkg/v3/types/URLs__String.lean`), until now a hypothesis (`MainLaws.urlsString`).
+- **Defect.** It took any URL. `URL.String` reads `*u.User` if the field is not nil, and the law owned nothing there.
+- **Evidence.** Reading (`net/url/url.go`, `Userinfo.String`). The axiom `http.URLStringAny_ok` has the same defect: known, `notes/axiom-review/translated-bodies.md`.
+- **Change.** It takes plain URLs (`http.urlRootPlain`), which its one caller has (`etcdmain.afterStart.law_holds`). Proved over the translated body.
+- **Decision.** No axiom's text and no top-level theorem changes. The translated body moves the trust rows of 15 axioms: approved by coordinator-E (#102, comment 8093745918).
 
 ## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
 
@@ -68260,14 +68275,6 @@ The two production deployment statements are unchanged.
 - **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
   premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
 - **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
-
-### 2026-12-26: the start's laws about functions without a body (`p2-su-bodies`; a proposal, two of its four commits not approved)
-
-- **Defect.** `types.URLs.String.law`, `etcdhttp.{HandleVersion,HandleDebug,HandleMetrics}.law` were about functions translated by name only, so nothing could prove them and no axiom could soundly state them.
-- **Change.** The texts are the same; the last three moved to `Spec/…/etcdhttp/`. `URLs.String` and `HandleVersion` are translated and proved. `HandleDebug` is proved over a trusted `serveVars`, of which nothing is
-  claimed but that it is a function. `HandleMetrics` is proved over the axiom `promhttp.Handler.implOk`. The four fields are gone from `MainLaws` and `embed.ServeClientsLaws`.
-- **Statements that changed for it**: `embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked` and `Stage1.serveClients_linkedKeepalive` take `net.http.godebugHttpmuxgo121 ≠ "1"`, which `HandleFunc_spec` needs and the member has.
-- **Decision**: open. The packet is `/shared/tmp/ps2/p2-su-peers/bodies/request.md`.
 
 ### 2026-12-25: `time.Duration.String` returned some string
 

@@ -8,6 +8,7 @@
 - github.com/despreston/go-craq/examples/craqnet.runNode: calls node.New
 - github.com/despreston/go-craq/examples/craqnet.Node: calls runNode
 github.com/containerd/log.SetFormat
+go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.serveVars
 go.uber.org/zap.RedirectStdLog
 go.uber.org/zap.RedirectStdLogAt
 go.uber.org/zap.redirectStdLogAt

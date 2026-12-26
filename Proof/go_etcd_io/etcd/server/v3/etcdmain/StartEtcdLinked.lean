@@ -3,8 +3,7 @@
 
 The hypotheses left:
 
-* `Etcd.serveClients.law` (P9 to P11): proved for a member of the deployment, with no Go law left (it rests on axioms, all approved on #102
-  but `promhttp.Handler.implOk`, approved in shape only)
+* `Etcd.serveClients.law` (P9 to P11): proved for a member of the deployment, with no Go law left (it rests on axioms, all approved on #102)
   (`Stage1.serveClients_linked`, `examples/etcd/dist/crash/m1/MemberClientsLinked.lean`);
 * `configurePeerListeners` (P3) and `Etcd.servePeers` (P8) are proved, for one peer URL. What `servePeers` needs of the member is a
   hypothesis, `embed.NewPeerHandler.law`: for a member of the deployment, `Stage1.newPeerHandler_linked` (`examples/etcd/dist/crash/m1/MemberPeersLinked.lean`);

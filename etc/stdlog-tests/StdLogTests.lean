@@ -8,6 +8,7 @@ import Perennial.Proof.log
 import Code.os
 import Code.go_etcd_io.raft.v3
 import Craq.Proof.github_com.despreston.go_craq.Craq.LogHyp
+import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 
 set_option autoImplicit false
 set_option linter.all false
@@ -66,6 +67,10 @@ axiom caught_stderr_file : ⊢ ∃ (f : Loc) (v : os.File), (globalAddr os.Stder
 axiom caught_StdLogger : ∀ l : Loc, github_com.despreston.go_craq.StdLogger l → ⊢ (∃ x : Loc, l ↦ x : IProp GF)
 /-- a theorem about it says only what the axioms do -/
 theorem pass_StdLogger_theorem (l : Loc) (h : github_com.despreston.go_craq.StdLogger l) : github_com.despreston.go_craq.StdLogger l := h
+
+/-- a claim about the opaque handler of `/debug/vars`, by its body (by its name: ROUTES) -/
+axiom caught_serveVars_body : ∀ (w : GoInterface) (r : Loc),
+  {{ (True : IProp GF) }} (App (App (Val go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body) (Val #w)) (Val #r)) {{ RET #(); True }}
 
 /-- another type's `SetOutput` -/
 axiom pass_raft_logger : ∀ (l : Loc) (w : GoInterface),

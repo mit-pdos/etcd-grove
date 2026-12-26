@@ -505,6 +505,13 @@ axiom LoggerPrintf.implOk :
 axiom LoggerPrintln.implOk :
   LoggerPrintln.implSpec (GF := GF) _root_.Perennial.log.Logger.Println.impl StdLogger
 
+@@ TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp.lean :: serveVars.body
+opaque serveVars.body [GooseExts] [GoGlobalContext] : val
+
+@@ TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp.lean :: serveVars.impl
+def serveVars.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "w" (Lam "r" (App (App (Val serveVars.body) (Var "w")) (Var "r"))))
+
 @@ TrustedCode/os.lean :: Stderr.init
 def Stderr.init : val :=
   λ: <>,

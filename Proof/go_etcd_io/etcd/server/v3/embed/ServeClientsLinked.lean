@@ -3,8 +3,8 @@
 plain client address.
 
 No Go law is a hypothesis. It rests on the axiom `http.ServerServe_noConn_implOk` (approved, #102), `(*http.Server).Serve` over a
-listener that never delivers a connection (`ServeLinked.lean`), and, for `/metrics`, on `promhttp.Handler.implOk` (approved in shape only: it lands after an
-independent review).
+listener that never delivers a connection (`ServeLinked.lean`), and, for `/metrics`, on `promhttp.Handler.implOk` (approved,
+#102 8093745918).
 
 That grpc's clients write the HTTP/2 preface first is the axiom `grpcCliPI_first` (`ServeLinked.lean`).
 

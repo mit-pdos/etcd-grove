@@ -30,8 +30,12 @@ def embed.promhttpNames : List GoString :=
 in it has the ID of one of the two. By the registry's invariant, then none has one of the two names either, with whatever labels.
 
 Why `HandleMetrics` needs it: `promhttp.Handler()` calls `InstrumentMetricHandler(prometheus.DefaultRegisterer, …)`, which registers both and panics at
-any error but `AlreadyRegisteredError`; a collector of another type or with other labels under one of the names gives another error. A program has it from
-its start: the rights are allocated with the registry, one for each ID that prometheus's own `init` does not register. -/
+any error but `AlreadyRegisteredError`; a collector of another type or with other labels under one of the names gives another error. It panics at
+`AlreadyRegisteredError` too, if the registered collector is not a `*CounterVec` or a `Gauge`. A program has it from
+its start: the rights are allocated with the registry, one for each ID that prometheus's own `init` does not register.
+
+A spec of `Unregister` must not give these rights back: the registry keeps the name (`dimHashesByName`), so that `Handler()` still panics after another collector
+of the name is unregistered. -/
 def embed.metricsRights : IProp GF :=
   iprop(∃ γ : GName, promInit γ ∗ prometheus.idToks γ (embed.promhttpNames.map prometheus.descId))
 

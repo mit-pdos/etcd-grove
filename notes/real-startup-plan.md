@@ -79,7 +79,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `flag` (standard library) | about 250, body | P: `Var` and the `…Var` functions, `Parse`, `parseOne`, `Set`, `Lookup`, `Visit`, `VisitAll`; names only today |
 | `pkg/v3/flags` | 116 | P |
 | `pkg/v3/featuregate` | 82 | `New`, `Add`, `Enabled`, `features.NewDefaultServerFeatureGate`: R; `AddFlag`, `Set`, `SetFromMap`, `String`, `KnownFeatures`: P |
-| `net/url`, `client/pkg/v3/types` | | `Parse`, `URL.String`, `NewURLs`, `URLsMap.String`: R; `NewURLsMap`, `URLs.String`, the round trip of `http://addr`: P |
+| `net/url`, `client/pkg/v3/types` | | `Parse`, `URL.String`, `NewURLs`, `URLsMap.String`: R; `NewURLsMap`, the round trip of `http://addr`: P; `URLs.String`: proved |
 | `time.ParseDuration`, `strconv` | | `Duration.String`, `ParseBool`, `ParseInt`, `ParseUint`, `Format…`: R; `ParseDuration` and `ParseDuration (d.String()) = d`: P |
 | `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, a trusted opaque until 2026-12-24, now translated over the model of `unique` |
 | `client/pkg/v3/logutil`, `tlsutil.GetTLSVersion` | 24 | P |
@@ -87,7 +87,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `client/pkg/v3/transport` listeners | about 90 | P; the transports they share with `rafthttp` are R |
 | `cmux` | 30, about 150 body once a connection arrives | P |
 | `v3client.New`, `v3election`, `v3lock`, the `adapter` | 20 | server constructors, `NewLeaseFromLeaseClient`, `NewWatchFromWatchClient`, `NewLockServer`, `NewElectionServer`: R; `NewCtxClient`, two more `New…FromClient`, the registrations: P. Nothing calls the election and lock services in the deployment |
-| `etcdhttp` | 78 | `HandleHealth`, `newPeerHandler`: R; `HandleMetrics`, `HandleDebug`, `HandleVersion`: P for the registration |
+| `etcdhttp` | 78 | `HandleHealth`, `newPeerHandler`: R; `HandleVersion`, `HandleDebug`, `HandleMetrics`: the registration proved, the last over an axiom on `promhttp.Handler` |
 | `osutil` | 9 | `RegisterInterruptHandler`, `HandleInterrupts`, `Exit`: P; `setDflSignal`: U or T6 |
 | `NewServer`, `Start`, `InitialCheck`, `v3rpc.Server` | | R, with finding 5's stronger error post |
 | `MustVerifyIfEnabled` | | P: returns at once, `ETCD_VERIFY` unset |
@@ -419,6 +419,8 @@ Set by a reviewer:
   specification of the mux), or show that no specification or client says anything of that answer.
 - **B3**, `golang.org/x/net/trace`'s initializer (the same comment): it registers two handlers on `http.DefaultServeMux`. etcd's main serves its pages only at log level debug (`embed/etcd.go:741`): show that the level of `Args`
   excludes it, or translate it (1,219 lines).
+- **B3b**, a second call of `promhttp.Handler()` in one process, at a member with a separate metrics address (`embed.serveMetrics`, `embed/etcd.go:873`; coordinator-E, #102 8093745918). The axiom `promhttp.Handler.implOk`
+  uses up `embed.metricsRights`, so it covers the first call only. Go does not panic at the second. Cover it by a reviewed claim, or show that no covered member has such an address (B7's decision).
 - **B4**, the other lines of `etc/omitted-inits.txt` with class `OTHER` and `old` (Frans, #102 8047631011): each translated, or given a reason of an accepted class that was checked.
 
 Waiting for a person's decision:
@@ -668,7 +670,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | five missing: `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`. (`timeoutTransport` and `serveClients` are linked to axioms, approved on #102. `urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
+| `MainLaws` | five missing: `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`. (`timeoutTransport` and `serveClients` are linked to axioms, approved on #102. `urlsString` is proved (approved, #102 8093745918). `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
 
 **What differs with the choices that are open.**
 
@@ -808,14 +810,16 @@ A search of the translations for every store to a package variable outside an in
 |---|---|
 | `etcdmain.storeTracing.law` | **proved** (`etcdmain.storeTracing_law_holds`), with a changed text: the package state says that no package of `grpcFixers` is initialized. As stated at the audit it was false (Lean) |
 | `osutil.HandleInterrupts.law`, `etcdmain.notifySystemd.law` | read only: no store to a package variable, and the post is `True` |
-| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law` | read only: translated by name; the post says that some value is returned. "The hypotheses left", below, says why that is not enough |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | read only: translated by name; the post says that some value is returned. "The hypotheses left", below, says why that is not enough |
 | `featuregate.sprintfEnabled.law` | true of Go, **false of Perennial's `fmt`** (by reading). Gone: `p2-su-gatelog/2026-12-25`, proposed, not approved |
+| `types.URLs.String.law` | **proved** (`types.URLs.String.wp_proof`), with a changed text: for plain URLs. As stated at the audit it owned nothing of a URL's `User`, which `URL.String` reads |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
 | `transport.NewTimeoutTransport.specReadable` | the statement that the axiom `transport.NewTimeoutTransport.implOk` gives (approved, #102 8088818225) |
 | `embed.grpcServeStop.law` | the statement of the axiom `grpc.Server.Serve.wp_proof` (approved, #102 8088818225) |
 | `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
 | `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
-| `HandleDebug`, `HandleVersion`, `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
+| `HandleVersion`, `HandleDebug` | **proved** (`etcdhttp.HandleVersion.wp_proof`, `etcdhttp.HandleDebug.wp_proof`; the second over the trusted `serveVars`, of which nothing is claimed; approved, #102 8093745918) |
+| `HandleMetrics` | **proved** (`etcdhttp.HandleMetrics.wp_proof`) over the axiom `promhttp.Handler.implOk` (reviewed and approved, #102 8093745918): promhttp's panic is excluded by `metricsRights` |
 | `netutil.GetDefaultHost.spec` | the axiom `netutil.GetDefaultHost.implOk` (2026-12-26, `p2-su-gdh`; waits for E on its assumption, the netlink replies are the kernel's); some string and some error |
 
 ### The premises of the laws at a deployed member
@@ -829,10 +833,7 @@ No law has a premise that a package fact of the closure contradicts. This says n
 | `GetDefaultHost` | `netutil` | none |
 | `NewTimeoutTransport` | `transport` | no TLS (pure) |
 | `HandleInterrupts`, `notifySystemd` | `osutil`; `etcdmain` | the logger |
-| `URLs.String` | `types` | the slice, of one URL at most |
 | `Sprintf` of the feature gates | `fmt` | the gates' map, the argument slice |
-| `HandleDebug`, `HandleVersion` | `etcdhttp` | the mux, without the pattern |
-| `HandleMetrics` | `etcdhttp`, and `metricsRights`, both derived | the mux, without the pattern |
 | `(*grpc.Server).Serve`, then `Stop` | `grpc` | the right to serve on the listener |
 | `(*http.Server).Serve` with no connection | none | the server, its listener |
 | `slices.Compact` | none | the slice |
@@ -909,9 +910,9 @@ What is not proved, and does not build on the branch:
 **No body** means that no package's `Assumptions` says what the function runs, and the law is for every `go.Semantics`. One that makes the function panic refutes it (the argument of
 the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law can be had neither as a theorem nor as an axiom before the function has a body, translated or trusted.
 
-Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
-`etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
-`promhttp.Handler.implOk`. **The last two are approved in shape only** (#102 8088818225): they land after an independent review. `serveClients` is no field any more: it rests on axioms, all approved but `promhttp.Handler.implOk`, approved in shape only (it lands after an independent review) (`grpc.Server.Serve.wp_proof`'s new form in 8088818225, `http.ServerServe_noConn_implOk` at step 14 of the landing order).
+Four of them have one since 2026-12-26 (`p2-su-bodies-land`; reviewed and approved, #102 8093745918): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
+`etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the axiom `promhttp.Handler.implOk`. `serveClients` is no field any more:
+it rests on axioms, all approved (`grpc.Server.Serve.wp_proof`'s new form in 8088818225, `http.ServerServe_noConn_implOk` at step 14 of the landing order).
 
 **What each waits for** (2026-12-26, on `p2-su-wrapper`; five fields). No field waits only for a proof that nobody has written.
 
