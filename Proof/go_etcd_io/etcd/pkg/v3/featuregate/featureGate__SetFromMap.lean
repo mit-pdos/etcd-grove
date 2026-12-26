@@ -2,19 +2,19 @@
 `(*featureGate).SetFromMap` (see its spec): under the gate's lock (no invariant: the caller owns the gate), the two
 maps copied, `m` ranged over (`wp_map_for_range`; invariant: `enabled` holds `setGates K E` of the keys taken, all of
 them settable), then both `Store`s and the log. The range over `m` ends early with an error on a key that `setOk`
-forbids. The special features' functions are `setUnset{Alpha,Beta}Gates`' specs. `wp_proofCore` takes the log's `Sprintf`
-(`featuregate.sprintfEnabled.law`) only if `setOk`, so `wp_proofErr` needs nothing of it.
+forbids. The special features' functions are `setUnset{Alpha,Beta}Gates`' specs. The log's text
+is `String`'s, called with the lock held, which `String` does not take.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
+public import Spec.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Spec.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetAlphaGates
 public import Spec.go_etcd_io.etcd.pkg.v3.featuregate.setUnsetBetaGates
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Perennial.Spec.fmt.Sprintf
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.FlagLemmas
-public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.SprintfEnabled
 public import Spec.maps.Copy
 public import Proof.maps.CopyPrefix
 public import Perennial.Proof.sync.atomic.Link
@@ -38,7 +38,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Assumptions]
 
 /-- `SetFromMap.spec`'s postcondition. -/
-def featuregate.setFromMapPost (p mm : Loc) (c : Bool) (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
+abbrev featuregate.setFromMapPost (p mm : Loc) (c : Bool) (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
     (E M : GMap GoString Bool) (dq : DFrac) (err : GoInterface) : IProp GF :=
   iprop(mm ↦${dq} M ∗
     ((⌜featuregate.setOk K M ∧ err = interface.nil⌝ ∗
@@ -46,7 +46,7 @@ def featuregate.setFromMapPost (p mm : Loc) (c : Bool) (K : GMap GoString _root_
       (⌜¬ featuregate.setOk K M⌝ ∗ featuregate.ownGateAt p c K E ∗
         ∃ ei : GoInterfaceOk, ⌜err = interface.ok ei⌝ ∗ errOk ei)))
 
-theorem featuregate.featureGate.SetFromMap.wp_proofCore
+theorem featuregate.featureGate.SetFromMap.wp_proof
     (wp_Copy : maps.Copy.spec (GF := GF) (hG := hG))
     (wp_Alpha : featuregate.setUnsetAlphaGates.spec (GF := GF) (hG := hG))
     (wp_Beta : featuregate.setUnsetBetaGates.spec (GF := GF) (hG := hG))
@@ -54,15 +54,9 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (p mm : Loc) (c : Bool) (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
-    (E M : GMap GoString Bool) (dq : DFrac)
-    (hlaw : featuregate.setOk K M → featuregate.sprintfEnabled.law (GF := GF) (hG := hG)) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-        featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
-        (⌜featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) ∗ mm ↦${dq} M }}
-      (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty
-        @!! go!"SetFromMap")) (Val #mm))
-    {{ (err : GoInterface), RET #err; featuregate.setFromMapPost p mm c K E M dq err }} := by
+    (wp_String : featuregate.featureGate.String.spec (GF := GF) (hG := hG)) :
+    featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG) := by
+  intro p mm c K E M dq hfit
   unfold featuregate.ownGateAt featuregate.gateMaps featuregate.gateEnv
   wp_start
   icases Hpre with ⟨⟨#Hmu, ⟨%km, %em, Hkn, #HK, Hen, #HE⟩, Hcl⟩, ⟨%lg, %sm, %S0, #Hlg, #Hlgok, #Hsp, #Hsm0, %HS0⟩, #Hspec, Hmm⟩
@@ -429,18 +423,22 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
     imod Hclose with -
     imodintro
     try wp_auto
-    have hl := hlaw hsetok
-    rw [sync.atomic.ownValue_unseal]
-    unfold sync.atomic.ownValueDef
+    wp_apply (wp_String p (DFrac.own 1) K (featuregate.setGates K E M) (hfit hsetok)) $$ [Hkn Hen] as %l ⟨Hmaps, -⟩
+    · unfold featuregate.gateMaps
+      iexists nk, ne
+      iframe Hkn Hen
+      isplitr
+      · iexact Hnk
+      · iexact Hne
     try wp_auto
-    wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk sync.atomic.Value.ty
-      #({ v' := interface.mkOk featuregate.enabledTy #ne } : sync.atomic.Value)]
+    wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.string #(go!",".intercalate l)]
     isplitr
     · ipureintro; rfl
     iintro %asl ⟨Hasl, -⟩
     try wp_auto
-    wp_apply (hl ne _ (featuregate.setGates K E M)) $$ [$Hasl] as %msg -
-    · iexact Hne
+    wp_apply (_root_.Perennial.fmt.Sprintf_pure_of wp_Sprintf go!"feature gates: %s"
+      [.lit go!"feature gates: ", .dir none _root_.Perennial.fmt.verb_s] _ _ _ _
+      (by fmt_encode) (by fmt_fits) (.str _ _ _ .nil)) $$ [$Hasl] as %msg -
     try wp_auto
     wp_apply wp_Info $$ []
     · iexact Hlgok
@@ -449,7 +447,7 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
     · itrivial
     try wp_auto
     iapply HΦ
-    unfold featuregate.setFromMapPost featuregate.ownGateAt featuregate.gateMaps
+    unfold featuregate.setFromMapPost featuregate.ownGateAt
     iframe Hmm
     ileft
     isplitr
@@ -457,49 +455,8 @@ theorem featuregate.featureGate.SetFromMap.wp_proofCore
     isplitr
     · iexists _; iexact Hmu
     iframe Hcl
-    iexists nk, ne
-    rw [sync.atomic.ownValue_unseal]
-    unfold sync.atomic.ownValueDef
-    iframe Hkn Hen
-    isplitr
-    · iexact Hnk
-    · iexact Hne
-
-theorem featuregate.featureGate.SetFromMap.wp_proof
-    (wp_Copy : maps.Copy.spec (GF := GF) (hG := hG))
-    (wp_Alpha : featuregate.setUnsetAlphaGates.spec (GF := GF) (hG := hG))
-    (wp_Beta : featuregate.setUnsetBetaGates.spec (GF := GF) (hG := hG))
-    (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
-    (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
-    (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)) :
-    featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG) := fun p mm c K E M dq =>
-  featuregate.featureGate.SetFromMap.wp_proofCore wp_Copy wp_Alpha wp_Beta wp_ErrorfErrs wp_Sprintf wp_Warn wp_Info
-    p mm c K E M dq (fun _ => hlaw)
-
-theorem featuregate.featureGate.SetFromMap.wp_proofErr
-    (wp_Copy : maps.Copy.spec (GF := GF) (hG := hG))
-    (wp_Alpha : featuregate.setUnsetAlphaGates.spec (GF := GF) (hG := hG))
-    (wp_Beta : featuregate.setUnsetBetaGates.spec (GF := GF) (hG := hG))
-    (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
-    (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
-    (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    featuregate.featureGate.SetFromMap.specErr (GF := GF) (hG := hG) := by
-  intro p mm c K E M dq hbad
-  iintro %Φ Hpre HΦ
-  iapply (featuregate.featureGate.SetFromMap.wp_proofCore wp_Copy wp_Alpha wp_Beta wp_ErrorfErrs wp_Sprintf wp_Warn
-    wp_Info p mm c K E M dq (fun h => absurd h hbad)) $$ Hpre
-  inext
-  iintro %err Hpost
-  unfold featuregate.setFromMapPost
-  icases Hpost with ⟨Hmm, (⟨%h, -⟩ | ⟨-, Hg, %ei, %he, #Hei⟩)⟩
-  · exact absurd h.1 hbad
-  subst he
-  iapply HΦ
-  iframe Hmm Hg
-  iexact Hei
+    unfold featuregate.gateMaps
+    iexact Hmaps
 
 end proof
 

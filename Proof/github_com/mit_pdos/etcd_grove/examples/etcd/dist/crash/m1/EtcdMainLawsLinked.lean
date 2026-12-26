@@ -190,25 +190,6 @@ theorem Stage1.deployed_Compact (L : GooseLocalGS etcdDistGF) (ig : GoString →
   iintro -
   itrivial
 
-/-- `fmt.Sprintf("feature gates: %v", enabled)`, on the gates' map. -/
-theorem Stage1.deployed_Sprintf (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (em : Loc) (sl : GoSlice) (E : GMap GoString Bool)
-    (h : letI : GooseLocalGS etcdDistGF := atCtx L
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      featuregate.sprintfEnabled.law (GF := etcdDistGF) (hG := hG)) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    Stage1.initsGive L ig ∗ (em ↦$□ E ∗ sl ↦* [interface.mkOk _root_.Perennial.sync.atomic.Value.ty
-        #({ v' := interface.mkOk featuregate.enabledTy #em } : _root_.Perennial.sync.atomic.Value)]) ⊢
-      WP (App (App (Val (@! _root_.Perennial.fmt.Sprintf)) (Val #(go!"feature gates: %v"))) (Val #sl)) {{ _v, True }} := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro ⟨⟨Hown, #Hsrv, #Hmain, Hmet⟩, Hobj⟩
-  iapply h em sl E $$ [Hobj]
-  · iframe Hobj; try iPkgInit
-  inext
-  iintro *
-  itrivial
-
 /-- `etcdhttp.HandleDebug(mux)`, on a mux without the pattern. -/
 theorem Stage1.deployed_HandleDebug (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (mux : Loc) (regs : List (GoString × GoInterface)) (hp : go!"/debug/vars" ∉ regs.map Prod.fst)
     (h : letI : GooseLocalGS etcdDistGF := atCtx L

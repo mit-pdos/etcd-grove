@@ -292,13 +292,13 @@ theorem featuregate.wp_setUnsetBetaGates :
     EtcdGrove.featuregate.setUnsetBetaGates.spec (GF := GF) (hG := hG) :=
   EtcdGrove.featuregate.setUnsetBetaGates.wp_proof
 
-theorem featuregate.featureGate.wp_SetFromMapErr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    EtcdGrove.featuregate.featureGate.SetFromMap.specErr (GF := GF) (hG := hG) :=
-  EtcdGrove.featuregate.featureGate.SetFromMap.wp_proofErr maps.wp_Copy featuregate.wp_setUnsetAlphaGates featuregate.wp_setUnsetBetaGates fmt.wp_ErrorfErrs _root_.Perennial.fmt.wp_Sprintf zap.Logger.wp_Warn zap.Logger.wp_Info
+theorem featuregate.featureGate.wp_SetFromMap [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.SetFromMap.wp_proof maps.wp_Copy featuregate.wp_setUnsetAlphaGates featuregate.wp_setUnsetBetaGates fmt.wp_ErrorfErrs _root_.Perennial.fmt.wp_Sprintf zap.Logger.wp_Warn zap.Logger.wp_Info featuregate.featureGate.wp_String
 
-theorem featuregate.featureGate.wp_SetErr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    EtcdGrove.featuregate.featureGate.Set.specErr (GF := GF) (hG := hG) :=
-  EtcdGrove.featuregate.featureGate.Set.wp_proofErr _root_.Perennial.strings.wp_Split _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_TrimSpace _root_.Perennial.strconv.wp_ParseBool _root_.Perennial.strconv.NumError.wp_Error fmt.wp_ErrorfErrs featuregate.featureGate.wp_SetFromMapErr
+theorem featuregate.featureGate.wp_Set [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.featuregate.featureGate.Set.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.featuregate.featureGate.Set.wp_proof _root_.Perennial.strings.wp_Split _root_.Perennial.strings.wp_SplitN _root_.Perennial.strings.wp_TrimSpace _root_.Perennial.strconv.wp_ParseBool _root_.Perennial.strconv.NumError.wp_Error fmt.wp_ErrorfErrs featuregate.featureGate.wp_SetFromMap
 
 end links_hasLC
 

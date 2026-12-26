@@ -31,6 +31,9 @@ holding a map. `SetFromMap.wp_proof` and `Set.wp_proof` take the call as a hypot
 `Proof/go_etcd_io/etcd/pkg/v3/featuregate/SprintfEnabled.lean`) and are not linked; their error cases are proved without
 it. What the model lacks is the formatting, not the copy.
 
+A proposed change of the fork logs `f.String()` instead (`p2-su-gatelog/2026-12-25`, not approved). With it `SetFromMap`
+and `Set` are proved and linked, and the law is gone.
+
 ## Notes
 
 `fmt.Sprintf("feature gates: %s", f.String())` would copy nothing (`String` loads the map and takes no lock) and is

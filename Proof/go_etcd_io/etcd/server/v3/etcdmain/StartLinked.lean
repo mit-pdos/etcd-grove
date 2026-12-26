@@ -88,12 +88,11 @@ theorem etcdmain.startEtcdOrProxyV2.wp_linked [HasExt reflectExt] (F : IProp GF)
     (wp_startEtcd : ∀ r0 : embed.CfgRefs, etcdmain.startEtcd.law (GF := GF) (hG := hG) F Q
       (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) (sets.map (·.name)) R qc D)
     (wp_afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Q)
-    (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_Compact : slices.Compact.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) embed.defaultLogging F lvl sets R qc D :=
   etcdmain.startEtcdOrProxyV2.wp_proof embed.defaultLogging F Q lvl sets R qc D etcdmain.storeTracing_law_holds wp_startEtcd wp_afterStart
     etcdmain.newConfig.wp_linked
-    (etcdmain.config.parse.wp_linked hlaw wp_Compact)
+    (etcdmain.config.parse.wp_linked wp_Compact)
     embed.Config.GetLogger.wp_proof embed.Config.SetupGlobalLoggers.wp_linked
     embed.Config.UpdateDefaultClusterFromName.wp_linked etcdmain.identifyDataDirOrDie.wp_linked
     (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write) zap.Strings.wp_proof flags.zap.wp_String

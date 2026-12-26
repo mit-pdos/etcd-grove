@@ -6,6 +6,7 @@ of the setting's text takes the flags' state `s` to `a.apply s`. Generated from 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.Bindings
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.FlagsLine
 public import Proof.flag.ValueLaws
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.ValueLaws
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.FlagValue
@@ -20,6 +21,27 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProofMode
 
 namespace etcdmain
+
+/-- The features set are among the server's. -/
+def gatesKnown [GooseExts] (s : MainSt) : Prop := ∀ k, (s.gates !! k).isSome → (serverGateKnown !! k).isSome
+
+theorem gatesKnown_apply [GooseExts] {s : MainSt} (h : gatesKnown s) (a : MainArg) (ha : a.ok) : gatesKnown (a.apply s) := by
+  cases a
+  case featureGates x M => exact featuregate.setGates_keys ha.2.2.1 h
+  all_goals exact h
+
+theorem gatesKnown_args [GooseExts] (args : List MainArg) {s : MainSt} (h : gatesKnown s) (ha : ∀ a ∈ args, a.ok) :
+    gatesKnown (applyArgs s args) := by
+  induction args generalizing s with
+  | nil => exact h
+  | cons a args ih =>
+    exact ih (gatesKnown_apply h a (ha a List.mem_cons_self)) fun b hb => ha b (List.mem_cons_of_mem _ hb)
+
+/-- So the text of the features set is short. -/
+theorem gatesKnown_fit [GooseExts] {s : MainSt} (h : gatesKnown s) :
+    (go!",".intercalate (featuregate.gateLines s.gates)).length < 2 ^ 61 :=
+  Nat.lt_of_le_of_lt (featuregate.gateLines_length_le s.gates gateNames 100 (fun k hk => gateKnown_keys k (h k hk)) (by decide))
+    (by decide)
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -88,7 +110,7 @@ theorem MainArg_set
     (wp_URLsSet : flags.UniqueURLs.Set.spec (GF := GF) (hG := hG))
     (wp_SelSet : flags.SelectiveStringValue.Set.spec (GF := GF) (hG := hG))
     (wp_GateSet : featuregate.featureGate.Set.spec (GF := GF) (hG := hG))
-    (p : Loc) (r : embed.CfgRefs) (l : embed.FlagLocs) (m : MainLocs) (s : MainSt) (a : MainArg) (ha : a.ok) :
+    (p : Loc) (r : embed.CfgRefs) (l : embed.FlagLocs) (m : MainLocs) (s : MainSt) (hs : gatesKnown s) (a : MainArg) (ha : a.ok) :
     isPkgInit (PROP := IProp GF) pkg_id.flag ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗ featuregate.gateEnv r.gate ⊢
     ∃ v, ⌜(a.name, v) ∈ mainBindings p r l m⌝ ∗
@@ -327,6 +349,7 @@ theorem MainArg_set
     iapply valueSet_mono (Q := ownMainSt p r.gate l m (MainArg.apply s (.featureGates x M))) _ _ ?_
     rotate_left
     · iapply featuregate.flagValue_set wp_GateSet r.gate x true serverGateKnown s.gates M ha.1 ha.2.1 ha.2.2.1 ha.2.2.2
+        (gatesKnown_fit (gatesKnown_apply hs (.featureGates x M) ha))
       iframe Hfg Henv
     · unfold ownMainSt named
       iintro ⟨Hec, Hvals, Hcl, Hg⟩

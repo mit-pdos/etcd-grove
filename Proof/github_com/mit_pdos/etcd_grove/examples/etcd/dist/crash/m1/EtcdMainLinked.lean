@@ -11,7 +11,7 @@ is initialized (`pkgInitOff grpcFixers`; #102, A1). `Stage1.wrapperGives` says t
 them. No program calls it yet: the member's program does not run etcd's `main` in this tree. What is left:
 
 * `etcdmain.MainLaws`: the Go functions with no proof, or with a trust-boundary spec that is not proved, or not linked yet. **They cannot all be proved as the tree
-  is** (by reading): `sprintfEnabled` is false of Perennial's `fmt`, and seven are about functions that no package's `Assumptions` pins (`MainBranchHoldsLinked.lean`);
+  is** (by reading): seven are about functions that no package's `Assumptions` pins (`MainBranchHoldsLinked.lean`);
 * `Stage1.wrapperGives`: what the Go wrapper around `etcdmain.Main` checks or initializes, and nothing in etcd does;
 * the premises that `Stage1.liveLaws` and the crash theorems have already (`WellFormed`, `EtcdEnv`, the names of the start, the bounds of adequacy);
 * the rows of the precondition, each with a comment that says who gives it.
@@ -74,7 +74,6 @@ structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
   urlsString : types.URLs.String.law (GF := GF) (hG := hG)
   timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
   compact : slices.Compact.spec (GF := GF) (hG := hG)
-  sprintfEnabled : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)
 
 end laws
 
@@ -325,7 +324,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
   have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
     (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hstart
       (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
-      hlaws.sprintfEnabled hlaws.compact)
+      hlaws.compact)
   iapply hMain argsSl prog _ ig σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
     $$ [HD Hown Hrun Htok Hsp Hstart Hmet]
   · rw [hdir]

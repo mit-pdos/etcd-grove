@@ -667,7 +667,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | nine missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `urlsString` (moves 15 rows), `timeoutTransport`, `compact`, `sprintfEnabled` |
+| `MainLaws` | eight missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `urlsString` (moves 15 rows), `timeoutTransport`, `compact`. (`sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
 
 **What differs with the choices that are open.**
 
@@ -808,7 +808,7 @@ A search of the translations for every store to a package variable outside an in
 | `etcdmain.storeTracing.law` | **proved** (`etcdmain.storeTracing_law_holds`), with a changed text: the package state says that no package of `grpcFixers` is initialized. As stated at the audit it was false (Lean) |
 | `osutil.HandleInterrupts.law`, `etcdmain.notifySystemd.law` | read only: no store to a package variable, and the post is `True` |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law` | read only: translated by name; the post says that some value is returned. "The hypotheses left", below, says why that is not enough |
-| `featuregate.sprintfEnabled.law` | true of Go, **false of Perennial's `fmt`** (by reading) |
+| `featuregate.sprintfEnabled.law` | true of Go, **false of Perennial's `fmt`** (by reading). Gone: `p2-su-gatelog/2026-12-25`, proposed, not approved |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
 | `transport.NewTimeoutTransport.specReadable` | read only: the axiom there is, with an error that can be read |
 | `embed.grpcServeStop.law` | read only: `Serve`'s axiom, and that a later `Stop` returns |
@@ -893,7 +893,7 @@ What is not proved, and does not build on the branch:
 
 | Law | Of Go | In the model, as the tree is | What a proof needs |
 |---|---|---|---|
-| `sprintfEnabled` | true | **false**: `printValue` of the `atomic.Value` calls `reflect.Value.Field`, which is stuck in range; then `fmtsort.Sort` is stuck on a map | models of both in Perennial, or another log line in etcd |
+| `sprintfEnabled` | true | **false**: `printValue` of the `atomic.Value` calls `reflect.Value.Field`, which is stuck in range; then `fmtsort.Sort` is stuck on a map | models of both in Perennial, or another log line in etcd. **The second is done** (`p2-su-gatelog/2026-12-25`, proposed, not approved): `SetFromMap` logs `f.String()`, and nothing takes the law |
 | `gomaxprocs`, `numCPU` | true | no body | a trusted body, or a model in Perennial |
 | `urlsString` | true | no body | translate `URLs.String`; then `StringSlice.specP` and `strings.Join` |
 | `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
@@ -911,8 +911,8 @@ What is not proved, and does not build on the branch:
 **No body** means that no package's `Assumptions` says what the function runs, and the law is for every `go.Semantics`. One that makes the function panic refutes it (the argument of
 the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law can be had neither as a theorem nor as an axiom before the function has a body, translated or trusted.
 
-**The same holds of the crash theorems themselves**: the program runs these functions, so `etcd_robust.spec` and `k8s_robust.spec` over it cannot be proved until they have bodies, and
-`sprintfEnabled`'s call is on every run of `etcdmain.Main` (the member's command line sets `--feature-gates`).
+**The same holds of the crash theorems themselves**: the program runs these functions, so `etcd_robust.spec` and `k8s_robust.spec` over it cannot be proved until they have bodies.
+(`sprintfEnabled`'s call was on every run of `etcdmain.Main`: the member's command line sets `--feature-gates`.)
 
 For the health branch: `healthProtoOf.req` admits a request for any path, so `/metrics` must be safe to serve, with every collector of the registry. With `req` cut to the health
 paths, which is all that our clients ask for, the handler of `/metrics` would need nothing. Not tried.
