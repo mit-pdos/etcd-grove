@@ -157,6 +157,49 @@ theorem split_field_length (value s : GoString) (h : s ∈ _root_.Perennial.stri
 
 /-! ### `SetFromMap`'s loop -/
 
+/-- **The text `String` returns is short** when the features set are among the names `ks`, each at most `B` bytes. -/
+theorem gateLines_length_le (E : GMap GoString Bool) (ks : List GoString) (B : Nat)
+    (hks : ∀ k, (E !! k).isSome → k ∈ ks) (hB : ∀ k ∈ ks, k.length ≤ B) :
+    (go!",".intercalate (gateLines E)).length ≤ ks.length * (B + 7) := by
+  have hmem : ∀ kv ∈ E.toList, kv.1 ∈ ks := fun kv h =>
+    hks kv.1 (by rw [(GMap.mem_toList _ _ _).1 (show (kv.1, kv.2) ∈ E.toList from h)]; rfl)
+  have hn : E.toList.length ≤ ks.length := by
+    have h := (List.subperm_of_subset (GMap.toList_keys_nodup E) (l₂ := ks) fun k hk => by
+      obtain ⟨kv, h, rfl⟩ := List.mem_map.1 hk
+      exact hmem kv h).length_le
+    rwa [List.length_map] at h
+  have hsum : ∀ l : List GoString, (∀ x ∈ l, x.length ≤ B + 6) →
+      (go!",".intercalate l).length ≤ l.length * (B + 7) := by
+    intro l hl
+    have h1 : ∀ l : List GoString, (∀ x ∈ l, x.length ≤ B + 6) →
+        (l.map fun x => (go!",").length + x.length).sum ≤ l.length * (B + 7) := by
+      intro l
+      induction l with
+      | nil => intro _; simp
+      | cons a l ih =>
+        intro h
+        have := ih fun x hx => h x (List.mem_cons_of_mem _ hx)
+        have := h a List.mem_cons_self
+        simp only [List.map_cons, List.sum_cons, List.length_cons, List.length_nil, Nat.add_mul] at *
+        omega
+    cases l with
+    | nil => simp
+    | cons a l =>
+      have h := h1 (a :: l) hl
+      rw [length_intercalate_cons]
+      simp only [List.map_cons, List.sum_cons] at h
+      omega
+  refine Nat.le_trans (hsum _ ?_) ?_
+  · intro x hx
+    obtain ⟨kv, h, rfl⟩ := List.mem_map.1 hx
+    have := hB _ (hmem kv h)
+    have : (boolStr kv.2).length ≤ 5 := by cases kv.2 <;> decide
+    simp only [gateLine, List.length_append, List.length_cons, List.length_nil]
+    omega
+  · unfold gateLines
+    rw [List.length_map]
+    exact Nat.mul_le_mul_right _ hn
+
 section maps
 variable [GooseExts]
 
@@ -194,6 +237,22 @@ theorem lookup_setGates (K : GMap GoString FeatureSpec) (E M : GMap GoString Boo
     · have h' : ¬ s.PreRelease' = go!"BETA" := by rw [h]; simp
       simp [h]
     · simp [h]
+
+/-- `SetFromMap` sets registered features only. -/
+theorem setGates_keys {K : GMap GoString FeatureSpec} {E M : GMap GoString Bool} (hok : setOk K M)
+    (hE : ∀ k, (E !! k).isSome → (K !! k).isSome) (k : GoString) (h : (setGates K E M !! k).isSome) : (K !! k).isSome := by
+  cases hK : K !! k with
+  | some s => rfl
+  | none =>
+    rw [lookup_setGates, hK] at h
+    cases hM : M !! k with
+    | some v =>
+      obtain ⟨s, hs, -⟩ := hok k v hM
+      rw [hK] at hs; cases hs
+    | none =>
+      cases hE' : E !! k with
+      | some v => have := hE k (by rw [hE']; rfl); rw [hK] at this; cases this
+      | none => rw [hM, hE'] at h; cases h
 
 theorem setGates_empty (K : GMap GoString FeatureSpec) (E : GMap GoString Bool) : setGates K E ∅ = E := by
   apply GMap.map_eq; intro f

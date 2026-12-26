@@ -18,6 +18,15 @@ One entry per defect, newest first, in this format:
 - **Change.** The first takes plain URLs (`http.urlRootPlain`), which its one caller has. The second takes what `Stage1.etcdMain_run` has: `Stage1.MainPremises`, the thread bound, `Stage1.ServedAs`.
 - **Decision.** Made on the proposal branch; no top-level theorem and no axiom changes.
 
+## 2026-12-26: `featureGate.SetFromMap` and `Set` log a text that must not overflow (`p2-su-gatelog/2026-12-25`)
+
+- **Specs.** `featuregate.featureGate.SetFromMap.spec`, `Set.spec` (`Spec/go_etcd_io/etcd/pkg/v3/featuregate/`); their `specErr` are gone, as instances of `spec`.
+- **Defect.** With etcd's log line changed to `f.String()`, `SetFromMap` joins the lines of the features set, and `strings.Join` panics when the length overflows.
+- **Evidence.** The proof: `String.spec` has the premise.
+- **Change.** Both take it, at the features set after the call and only for a map that `setOk` admits. `config.parse` discharges it: the features set are among the server's
+  (`etcdmain.gatesKnown_fit`, from `featuregate.gateLines_length_le`).
+- **Decision.** Proposed with the change of etcd's line; not approved.
+
 ## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
 
 - **Spec.** `defaultFeatureSupportChecker.CheckClient.implOk`'s premise `checkClientOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`).

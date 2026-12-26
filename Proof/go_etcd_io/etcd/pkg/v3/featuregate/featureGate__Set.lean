@@ -1,8 +1,7 @@
 /-
 `(*featureGate).Set` (see its spec): `strings.Split`, then a loop over the pieces (invariant: `parseGatesFrom` of
 the map so far and the pieces left is `parseGates value`), each split by `strings.SplitN` at its first `=`, trimmed,
-its value read by `strconv.ParseBool`, whose error is a `*NumError`; then `SetFromMap`. `wp_proofCore` takes
-`SetFromMap`'s triple only for the map that `value` spells, so `wp_proofErr` needs only `SetFromMap.specErr`.
+its value read by `strconv.ParseBool`, whose error is a `*NumError`; then `SetFromMap`.
 -/
 module
 
@@ -76,34 +75,16 @@ theorem featuregate.errOk_numError
     iapply HΦ
 
 /-- `Set`, for a `value` at which `SetFromMap` meets its spec. -/
-theorem featuregate.featureGate.Set.wp_proofCore
+theorem featuregate.featureGate.Set.wp_proof
     (wp_Split : _root_.Perennial.strings.Split.spec (GF := GF) (hG := hG))
     (wp_SplitN : _root_.Perennial.strings.SplitN.spec (GF := GF) (hG := hG))
     (wp_TrimSpace : _root_.Perennial.strings.TrimSpace.spec (GF := GF) (hG := hG))
     (wp_ParseBool : _root_.Perennial.strconv.ParseBool.spec (GF := GF) (hG := hG))
     (wp_NumError : _root_.Perennial.strconv.NumError.Error.spec (GF := GF) (hG := hG))
     (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
-    (p : Loc) (value : GoString) (c : Bool) (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool)
-    (Hlen : value.length < 2 ^ 63 - 1)
-    (wp_SetFromMap : ∀ (mm : Loc) (M : GMap GoString Bool), featuregate.parseGates value = some M →
-      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-          featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
-          (⌜featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) ∗ mm ↦$ M }}
-        (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty @!! go!"SetFromMap")) (Val #mm))
-      {{ (err : GoInterface), RET #err; mm ↦$ M ∗
-          ((⌜featuregate.setOk K M ∧ err = interface.nil⌝ ∗
-              featuregate.ownGateAt p c K (featuregate.setGates K E M)) ∨
-            (⌜¬ featuregate.setOk K M⌝ ∗ featuregate.ownGateAt p c K E ∗
-              ∃ ei : GoInterfaceOk, ⌜err = interface.ok ei⌝ ∗ errOk ei)) }}) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-        featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
-        (⌜∀ M, featuregate.parseGates value = some M → featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) }}
-      (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty @!! go!"Set")) (Val #value))
-    {{ (err : GoInterface), RET #err;
-        (∃ M, ⌜featuregate.parseGates value = some M ∧ featuregate.setOk K M ∧ err = interface.nil⌝ ∗
-            featuregate.ownGateAt p c K (featuregate.setGates K E M)) ∨
-          (⌜∀ M, featuregate.parseGates value = some M → ¬ featuregate.setOk K M⌝ ∗
-            featuregate.ownGateAt p c K E ∗ ∃ ei : GoInterfaceOk, ⌜err = interface.ok ei⌝ ∗ errOk ei) }} := by
+    (wp_SetFromMap : featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG)) :
+    featuregate.featureGate.Set.spec (GF := GF) (hG := hG) := by
+  intro p value c K E Hlen Hfit
   wp_start as ⟨Hg, #Henv, #Hspec⟩
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
@@ -278,7 +259,7 @@ theorem featuregate.featureGate.Set.wp_proofCore
     rw [List.drop_eq_nil_of_le (by omega)] at Hinv
     have hM : featuregate.parseGates value = some M := Hinv
     try wp_auto
-    wp_apply (wp_SetFromMap mp M hM) $$ [$Hg $Hm] as %err ⟨-, Hpost⟩
+    wp_apply (wp_SetFromMap p mp c K E M (DFrac.own 1) (Hfit M hM)) $$ [$Hg $Hm] as %err ⟨-, Hpost⟩
     · isplitr
       · iexact Henv
       icases Hspec with (%h | #h)
@@ -296,54 +277,6 @@ theorem featuregate.featureGate.Set.wp_proofCore
       ipureintro
       intro M' hM'
       rw [hM] at hM'; cases hM'; exact h
-
-theorem featuregate.featureGate.Set.wp_proof
-    (wp_Split : _root_.Perennial.strings.Split.spec (GF := GF) (hG := hG))
-    (wp_SplitN : _root_.Perennial.strings.SplitN.spec (GF := GF) (hG := hG))
-    (wp_TrimSpace : _root_.Perennial.strings.TrimSpace.spec (GF := GF) (hG := hG))
-    (wp_ParseBool : _root_.Perennial.strconv.ParseBool.spec (GF := GF) (hG := hG))
-    (wp_NumError : _root_.Perennial.strconv.NumError.Error.spec (GF := GF) (hG := hG))
-    (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
-    (wp_SetFromMap : featuregate.featureGate.SetFromMap.spec (GF := GF) (hG := hG)) :
-    featuregate.featureGate.Set.spec (GF := GF) (hG := hG) := fun p value c K E Hlen =>
-  featuregate.featureGate.Set.wp_proofCore wp_Split wp_SplitN wp_TrimSpace wp_ParseBool wp_NumError wp_ErrorfErrs
-    p value c K E Hlen (fun mm M _ => wp_SetFromMap p mm c K E M (DFrac.own 1))
-
-theorem featuregate.featureGate.Set.wp_proofErr
-    (wp_Split : _root_.Perennial.strings.Split.spec (GF := GF) (hG := hG))
-    (wp_SplitN : _root_.Perennial.strings.SplitN.spec (GF := GF) (hG := hG))
-    (wp_TrimSpace : _root_.Perennial.strings.TrimSpace.spec (GF := GF) (hG := hG))
-    (wp_ParseBool : _root_.Perennial.strconv.ParseBool.spec (GF := GF) (hG := hG))
-    (wp_NumError : _root_.Perennial.strconv.NumError.Error.spec (GF := GF) (hG := hG))
-    (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
-    (wp_SetFromMapErr : featuregate.featureGate.SetFromMap.specErr (GF := GF) (hG := hG)) :
-    featuregate.featureGate.Set.specErr (GF := GF) (hG := hG) := by
-  intro p value c K E Hlen hbad
-  iintro %Φ Hpre HΦ
-  iapply (featuregate.featureGate.Set.wp_proofCore wp_Split wp_SplitN wp_TrimSpace wp_ParseBool wp_NumError
-    wp_ErrorfErrs p value c K E Hlen ?_) $$ Hpre
-  · intro mm M hM
-    iintro %Ψ Hpre HΨ
-    iapply (wp_SetFromMapErr p mm c K E M (DFrac.own 1) (hbad M hM)) $$ Hpre
-    inext
-    iintro %ei ⟨Hmm, Hg, He⟩
-    iapply HΨ
-    iframe Hmm
-    iright
-    isplitr
-    · ipureintro; exact hbad M hM
-    iframe Hg
-    iexists ei
-    iframe He
-    ipureintro; rfl
-  inext
-  iintro %err Hpost
-  icases Hpost with (⟨%M, %h, -⟩ | ⟨-, Hg, %ei, %he, #Hei⟩)
-  · exact absurd h.2.1 (hbad M h.1)
-  subst he
-  iapply HΦ
-  iframe Hg
-  iexact Hei
 
 end proof
 

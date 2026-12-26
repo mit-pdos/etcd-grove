@@ -10,10 +10,9 @@ For `AllAlpha` or `AllBeta` in `m` the method calls a function of the gate's `sp
 only the keys: the premise is `gateSpecials`, which no spec gives yet (featuregate's package fact, which `New` reads,
 has only the keys too). A map with neither (`noSpecials`), as the server's command line gives, needs nothing.
 
-`spec` is not linked: on success the method logs `fmt.Sprintf("feature gates: %v", f.enabled)`, a struct (an
-`atomic.Value`) that holds a map, at which Perennial's model of `fmt` is stuck (`reflect.Value.Field`). The proof
-takes that one call as a hypothesis (`featuregate.sprintfEnabled.law`, `Proof/.../featuregate/SprintfEnabled.lean`).
-`specErr`, the half that does not reach it (`setOk` false), is proved with no hypothesis.
+On success it logs the features set, `fmt.Sprintf("feature gates: %s", f.String())`. The premise on the length is
+`String`'s, at the features set after the call: it is `strings.Join`'s, which panics when the length overflows. It
+is only for a map that `setOk` admits; a caller that knows the names registered has it (`gateLines_length_le`).
 -/
 module
 
@@ -39,6 +38,7 @@ variable [sem : go.Semantics]
 abbrev featuregate.featureGate.SetFromMap.spec : Prop :=
   ∀ (p mm : Loc) (c : Bool) (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
     (E M : GMap GoString Bool) (dq : DFrac),
+  (featuregate.setOk K M → (go!",".intercalate (featuregate.gateLines (featuregate.setGates K E M))).length < 2 ^ 61) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
       featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
       (⌜featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) ∗ mm ↦${dq} M }}
@@ -49,19 +49,6 @@ abbrev featuregate.featureGate.SetFromMap.spec : Prop :=
           featuregate.ownGateAt p c K (featuregate.setGates K E M)) ∨
         (⌜¬ featuregate.setOk K M⌝ ∗ featuregate.ownGateAt p c K E ∗
           ∃ ei : GoInterfaceOk, ⌜err = interface.ok ei⌝ ∗ errOk ei)) }}
-
-/-- `spec` for a map that `SetFromMap` refuses: an error, and the gate as before. -/
-abbrev featuregate.featureGate.SetFromMap.specErr : Prop :=
-  ∀ (p mm : Loc) (c : Bool) (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec)
-    (E M : GMap GoString Bool) (dq : DFrac),
-  ¬ featuregate.setOk K M →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.featuregate ∗
-      featuregate.ownGateAt p c K E ∗ featuregate.gateEnv p ∗
-      (⌜featuregate.noSpecials M⌝ ∨ featuregate.gateSpecials p) ∗ mm ↦${dq} M }}
-    (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty
-      @!! go!"SetFromMap")) (Val #mm))
-  {{ (ei : GoInterfaceOk), RET #(interface.ok ei); mm ↦${dq} M ∗
-      featuregate.ownGateAt p c K E ∗ errOk ei }}
 
 end spec
 

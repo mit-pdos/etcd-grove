@@ -89,7 +89,8 @@ theorem etcdmain.config.parse.wp_proof
       rw [List.getElem?_map, Option.map_eq_some_iff] at ha
       obtain ⟨b, hb, rfl⟩ := ha
       ihave ⟨%v, %hv, #Hset⟩ := etcdmain.MainArg_set wp_BoolSet wp_StringSet wp_UintSet wp_Uint64Set wp_DurationSet
-        wp_URLsSet wp_SelSet wp_GateSet p r0 l m (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (args.take i)) b
+        wp_URLsSet wp_SelSet wp_GateSet p r0 l m (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (args.take i))
+        (etcdmain.gatesKnown_args _ (by intro k h; simp [etcdmain.mainSt0] at h) fun a ha => hargs a (List.mem_of_mem_take ha)) b
         (hargs b (List.mem_of_getElem? hb)) $$ []
       · iframe #
       obtain ⟨fl, hfl, hn, hvl⟩ := flag.flagsBound_mem hst.1 hv
