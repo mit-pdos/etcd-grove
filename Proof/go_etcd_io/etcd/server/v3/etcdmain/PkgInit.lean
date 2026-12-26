@@ -79,4 +79,21 @@ theorem etcdmainInit_of_isPkgInit :
   with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain
 
 end go_etcd_io.etcd.server.v3.etcdmain
+
+namespace EtcdGrove
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- `DefaultLogLevel`'s row, from `logutil`'s package fact. -/
+theorem etcdmain.level_row : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ⊢
+    globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ go!"info" := by
+  iintro #Hp
+  ihave #Hlu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil $$ []
+  · iPkgInit
+  ihave #Hli := _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hlu
+  iunfold _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hli
+  icases Hli with ⟨-, -, #H⟩
+  iexact H
+
+end EtcdGrove
 end Perennial

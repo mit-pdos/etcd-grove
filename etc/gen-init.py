@@ -6024,7 +6024,7 @@ SPECIAL[_Z]['before'].update({
 _LU = 'go_etcd_io.etcd.client.pkg.v3.logutil'
 SPECIAL[_LU] = dict(
     doc='''Its fact (`logutilInit`, `logutil/PkgInit.lean`; real start-up, 2026-12-24, `True` until then):
-`DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. Its initializer
+`DefaultZapLoggerConfig` holds some configuration, `DefaultLogFormat` holds `"json"` and `DefaultLogLevel` `"info"`, for good. Its initializer
 initializes its imports (zap, zapcore, time, fmt, slices), allocates its variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
 was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
 `DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal
@@ -6051,8 +6051,8 @@ called).''',
             'try wp_auto',
         ],
     },
-    finish=['ipersist HDefaultZapLoggerConfig', 'ipersist HDefaultLogFormat'] + FIN_PRE[:6] +
-           ['imodintro', 'unfold logutilInit', 'iframe HDefaultLogFormat', 'iexists _', 'iexact HDefaultZapLoggerConfig'],
+    finish=['ipersist HDefaultZapLoggerConfig', 'ipersist HDefaultLogFormat', 'ipersist HDefaultLogLevel'] + FIN_PRE[:6] +
+           ['imodintro', 'unfold logutilInit', 'iframe HDefaultLogFormat HDefaultLogLevel', 'iexists _', 'iexact HDefaultZapLoggerConfig'],
     pre=[
         'section logutilinit',
         'variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]',

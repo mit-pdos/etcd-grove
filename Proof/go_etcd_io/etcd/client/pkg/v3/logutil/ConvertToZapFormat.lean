@@ -26,7 +26,7 @@ theorem logutil.ConvertToZapFormat.wp_proof (wp_Errorf : fmt.ErrorfErrs.spec (GF
   wp_start
   ihave #Hv := go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hpkg
   iunfold go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hv
-  icases Hv with ⟨-, #Hfmt⟩
+  icases Hv with ⟨-, #Hfmt, -⟩
   wp_auto
   by_cases h1 : format = go!"console"
   · rw [decide_eq_true h1]

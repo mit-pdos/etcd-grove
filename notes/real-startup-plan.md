@@ -563,7 +563,7 @@ It is an address of its own, not the client address.
 | `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
-| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows. `etcdmain.initMain.wp_of` was repaired in a3c4d0d4483: the row is a premise after initialization |
+| `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
 | `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
 | the hypotheses `MainLaws` | missing: ten, among them `storeTracing`, which is false (above) |
@@ -657,7 +657,7 @@ Steps 4 to 6 wait for the decision about `EnableTracing`: `dist.server` imports 
 | `isPkgInit etcdmain` | from `isPkgInit server` |
 | `ownInitLb` | there, before `startOver` (step 5) |
 | `threadTok`, `configRepr` (at the client plan's auth mode, `Stage1.memberFlags_auth`) | there |
-| `DefaultLogLevel` read-only | missing: needs a conjunct of `logutil`'s package fact, which moves 13 trust rows; not approved |
+| `DefaultLogLevel` read-only | given: a conjunct of `logutil`'s package fact (approved, #102, comment 8083570616) |
 | `argsSl` | from `Args` (step 1) |
 | `memberDistFacts`, `monoListLbOwn high`, `authExpiryCap`, `spenderRun`, `startBoth g` | there (the row `Rg`) |
 | `lisAddrProto` at grpc's protocols | missing: waits for the listening law |
@@ -771,7 +771,6 @@ They are not full checks, because some rows are named there and not derived:
 
 | Named row | Who would give it | State |
 |---|---|---|
-| `DefaultLogLevel ↦□ lvl` | `logutil`'s initializer, at `"info"` | **no theorem**; one conjunct more in `logutilInit` gives it, which moves trust rows and waits for approval |
 | no proxy variable, no variable `ETCD_*` | the wrapper's check | a program to write; an empty environment meets it |
 | the arguments' slice | the wrapper | a program to write |
 | `configRepr` | `server.ConfigOf`'s spec | proved for today's program |
@@ -791,7 +790,7 @@ postcondition. `storeTracing.law` gives back just its precondition, so what foll
 | `MainPremises`, `Stage1.mainBooted` | `mainBooted`: derived; `MainPremises`: read only | the premises are those of the landed crash theorems, taken together there |
 | `ServedAs` | derived | `Stage1.servedAs_plain`, `servedAs_maint`, `servedAs_snapshot` |
 | `wrapperGives` | named | the environment row above |
-| `Main.spec`, `startEtcdOrProxyV2.spec` | derived but for `DefaultLogLevel` | `initMain.wp_of`, `initStart.wp_of`; the pure premises by `mainArgs_startPremises` |
+| `Main.spec`, `startEtcdOrProxyV2.spec` | derived | `initMain.wp_of`, `initStart.wp_of`; the pure premises by `mainArgs_startPremises` |
 | `newConfig`, `AddFlags`, `configFromCmdLine`, `config.parse`, `SetupGlobalLoggers` | derived | on the path. `raftTimeouts` are two `startCell`s and share the package state |
 | `startEtcd.spec`, `StartEtcd.spec`, `memberStart.law`, `afterStart.law` | derived | on the path. `main` ends the start itself (`startOver`) and gives the package state up for it: no statement has both |
 | `serveClients`, `servePeers`, `configurePeerListeners`, `configureClientListeners`, `serve`, `newServeCtx` | derived | on the path |
@@ -858,7 +857,7 @@ second runs inside the first, and the checks take the one initializer.
 | `ownInitLb (pkgInitOff S g) σ0` with `etcdstart ∈ S`, as `EnableTracing`'s store would need | **cannot hold** (`Stage1.server_not_off`), as long as `dist.server` imports `etcdstart`. The gap is an argument of `Stage1.deployedRun`, `gap_EnableTracing` |
 | `rafthttp`'s two `startCell`s, five seconds | hold: from `rafthttp`'s fact, whoever initializes it first. `etcdserver`'s initializer reads one and gives it back |
 | grpclog's logger (`SetLoggerV2`) | holds: at any table |
-| `DefaultLogLevel` | no theorem. With the conjunct in `logutilInit` it holds at `"info"`, whoever initializes `logutil` first |
+| `DefaultLogLevel` | `logutilInit` has it at `"info"`, whoever initializes `logutil` first |
 | `embed.metricsRights` | holds, at the registry name of the program (`Stage1.wrapperInit_metricsRights`) |
 | `etcd_dist.noProxyEnv` | has `startOver`, so it cannot stand beside the package state. `wrapperGives` takes `http.noProxyEnv`, which has not |
 
