@@ -122,7 +122,7 @@ theorem Stage1.mainBranch_holds (input : Deployment) (c : ClusterNames) (d : Dep
     · iapply hrun
       iframe Hboot
       iunfold Stage1.mainRows
-      iframe Hown Htok Hstart Hmet Hcfg Hdf Hhigh Hcap Hlis Hmain Hac
+      iframe Hown Htok Hstart Hmet Hcfg Hdf Hhigh Hcap Hmain Hac
       isplitr
       · iunfold Stage1.wrapperGives
         iframe Hsrv Hpx

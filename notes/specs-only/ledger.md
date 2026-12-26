@@ -1286,6 +1286,14 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Change.** `ownInitLb g σ0`, for any table `g` and state `σ0`, in place of `startOver`. It gives `startOver` (`startOver_intro`), which the `MainLogger`
   branch does itself. The specs' proof takes the etcd-main branch as a named hypothesis, `EtcdMain.atShare.law`, which nobody has proved.
 - **Decision.** Proposed, not approved.
+## 2026-12-25: `Stage1.etcdMain_run` no longer asks for the right to listen (`p2-su-listenrev/2026-12-25`)
+
+- **Specs.** `Stage1.mainRows`, `Stage1.mainNamed` (`crash/m1/{EtcdMainLinked,EtcdMainStartLinked}.lean`): proved composition, no top-level result.
+- **Defect.** They asked for `lisAddrProto` at grpc's protocols beside `grpcAddrAt`, which implies it: `grpcAddrAt` is sealed, and no law said so.
+- **Evidence.** `grpcAddrAt`'s definition (`InvGrpcWire.lean`).
+- **Change.** The law `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`, a theorem); both lose the row, and `mainNamed` its parameter `Svc`. What
+  the law lets a raw program learn: `notes/axiom-review/grpc-clipi-preface.md`, last section.
+- **Decision.** Proposed, not approved: no trusted text changes, but it names protocols that an earlier review counted on as unnamed.
 
 ## 2026-12-25: `etcdmain.Main` at a member of any deployment: any KV floor and service table (`p2-su-peers/2026-12-25`)
 
@@ -1310,7 +1318,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   one more clause in `server.memberUpAt`; no axiom's statement reaches either. (4) The rows have `zapLoggerOk lg`. (5) The laws return `srvGoRes s`.
 - **Kept open.** `grpc.KeepaliveParams.lawDefaults`: its spec has the premise `grpc.keepaliveMinIs`, which grpc's initializer makes true and its package fact does
   not say (closed the same day: the fact now says it, see the keepalive entry). `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
-  both rows.
+  both rows (closed since by a proposed law, the entry on the right to listen).
 - **Decision.** Ours: proved specs and laws; no trusted text changes. The second open point waits for a decision.
 
 ## 2026-12-25: `createMux` only reads the user handlers' map; `Stop` cannot have a triple of its own (`p2-su-peers/2026-12-25`)
