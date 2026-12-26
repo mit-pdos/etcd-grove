@@ -68204,3 +68204,13 @@ The two production deployment statements are unchanged.
 - **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
   premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
 - **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
+
+### 2026-12-26: the error of `transport.NewTimeoutTransport` cannot be read (proposal, not approved)
+
+- **Spec**: the axiom `transport.NewTimeoutTransport.implOk`, over `implSpecP`.
+- **Defect**: too weak. Of an error it says only that it is not nil. etcd's main searches the error that comes up through `NewServer` for a `*DiscoveryError` and
+  logs it with `zap.Error`, which need `errReadable`. `transport.NewTimeoutTransport.specReadable` is a hypothesis of `etcdmain.MainLaws` for this.
+- **Proposed change** (`p2-su-transporterr/2026-12-26`): the axiom over `implSpecRd`, with `errReadable err` in place of `err ≠ nil`. `implSpecP` is the theorem
+  `transport.NewTimeoutTransport.implOkP`. `bootstrap.rtQ`, a hypothesis of the four interim bootstrap axioms, keeps `implSpecP`.
+- **Evidence**: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` (the source, Go runs, the variants that are false).
+- **Decision**: none yet.
