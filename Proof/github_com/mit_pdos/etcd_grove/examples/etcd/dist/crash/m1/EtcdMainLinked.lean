@@ -35,6 +35,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.M
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.StartMore
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartEtcdLinked
 public import Proof.google_golang_org.grpc.InvGrpcListenOk
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport
 
 @[expose] public section
 
@@ -62,7 +63,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The Go laws that `etcdmain.Main` still rests on**, for a member whose clients call `Svc`. -/
 structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
-  /-- What serving the clients needs: grpc's `Stop`, the preface and `http.Server.Serve` with no connection. -/
+  /-- What serving the clients needs: the preface and `http.Server.Serve` with no connection. -/
   serveClients : embed.ServeClientsLaws (GF := GF) (hG := hG) Svc
   /-- `signal.Notify` and what a signal may do: not decided. -/
   handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
@@ -71,7 +72,6 @@ structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
   /- functions translated by name only, or facts that a package's initialization does not give -/
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
-  timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
   compact : slices.Compact.spec (GF := GF) (hG := hG)
 
 end laws
@@ -303,7 +303,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     · rw [hv]
       exact peerURLOf_http cv.Client'
   have hret : (memberPick d).ret = cv.Retention' := by rw [hcv]; rfl
-  have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L hlaws.timeoutTransport
+  have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L transport.NewTimeoutTransport.wp_proofReadable
     hL ht cv m hm hcv go!"" r0 lvl (memberPick d) rfl hret R qc D γb γm ds high hverify
   rw [← hl'] at hmemS
   have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) (Stage1.peerHttp c d L) m.peer cv.Client'

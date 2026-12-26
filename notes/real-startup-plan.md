@@ -567,7 +567,7 @@ It is an address of its own, not the client address.
 | `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
 | `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: seven ("The hypotheses left") |
+| the hypotheses `MainLaws` | missing: six ("The hypotheses left") |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
@@ -667,7 +667,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | seven missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `timeoutTransport`, `compact`. (`urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
+| `MainLaws` | six missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`. (`timeoutTransport` is linked to an axiom that is proposed, not approved. `urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
 
 **What differs with the choices that are open.**
 
@@ -787,7 +787,7 @@ postcondition.
 | Statement | Precondition | How |
 |---|---|---|
 | `Stage1.etcdMain_boot` | derived | `Stage1.mainRows_of_boot`; no named row |
-| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is seven laws; three are about functions with no body in the model ("The hypotheses left", below) |
+| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is six laws; three are about functions with no body in the model ("The hypotheses left", below) |
 | `MainPremises`, `Stage1.mainBooted` | `mainBooted`: derived; `MainPremises`: read only | the premises are those of the landed crash theorems, taken together there |
 | `ServedAs` | derived | `Stage1.servedAs_plain`, `servedAs_maint`, `servedAs_snapshot` |
 | `wrapperGives` | named | the environment row above |
@@ -810,8 +810,8 @@ A search of the translations for every store to a package variable outside an in
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law` | read only: translated by name; the post says that some value is returned. "The hypotheses left", below, says why that is not enough |
 | `featuregate.sprintfEnabled.law` | true of Go, **false of Perennial's `fmt`** (by reading). Gone: `p2-su-gatelog/2026-12-25`, proposed, not approved |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
-| `transport.NewTimeoutTransport.specReadable` | read only: the axiom there is, with an error that can be read |
-| `embed.grpcServeStop.law` | read only: `Serve`'s axiom, and that a later `Stop` returns |
+| `transport.NewTimeoutTransport.specReadable` | the statement that the axiom `transport.NewTimeoutTransport.implOk` gives (proposed, not approved) |
+| `embed.grpcServeStop.law` | the statement of the axiom `grpc.Server.Serve.wp_proof` (proposed, not approved) |
 | `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
 | `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
 | `HandleDebug`, `HandleVersion`, `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
@@ -819,7 +819,7 @@ A search of the translations for every store to a package variable outside an in
 
 ### The premises of the laws at a deployed member
 
-From the state that the two initializers leave (`Stage1.initsGive`), each call is safe by the law itself, given the object it works on. In Lean, one theorem for each, `Stage1.deployed_*`.
+From the state that the two initializers leave (`Stage1.initsGive`), each call is safe by the law itself, given the object it works on. In Lean, one theorem for each law that is still a hypothesis, `Stage1.deployed_*`.
 No law has a premise that a package fact of the closure contradicts. This says nothing about the truth of the laws, which is the table above.
 
 | Law | Package premise | Premise with a name |
@@ -896,10 +896,10 @@ What is not proved, and does not build on the branch:
 | `sprintfEnabled` | true | **false**: `printValue` of the `atomic.Value` calls `reflect.Value.Field`, which is stuck in range; then `fmtsort.Sort` is stuck on a map | models of both in Perennial, or another log line in etcd. **The second is done** (`p2-su-gatelog/2026-12-25`, proposed, not approved): `SetFromMap` logs `f.String()`, and nothing takes the law |
 | `gomaxprocs`, `numCPU` | true | no body | a trusted body, or a model in Perennial |
 | `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
-| `serveStop` | true | `Stop` has its body; `Serve` is an axiom that keeps the server | a stronger axiom for `Serve`, or a proof of it |
+| `serveStop` | true | the axiom `grpc.Server.Serve.wp_proof` with one `Stop` (proposed) | **linked**, 2026-12-26; the reviewers |
 | `preface` | true with no proxy and no TLS | the axiom `grpcCliPI_first`, word for word | the reviewers |
 | `httpServe` | true | the axiom `http.ServerServe_noConn_implOk`, word for word (proposed) | the reviewers |
-| `timeoutTransport` | true | an opaque body with an axiom that says only `err ≠ nil` | a stronger axiom, or the body |
+| `timeoutTransport` | true | the axiom `transport.NewTimeoutTransport.implOk` with an error that can be read (proposed) | **linked**, 2026-12-26; the reviewers |
 | `handleInterrupts` | true if no signal comes | body; `signal.Notify`'s axiom says that none comes | a proof; whether signals come is not decided |
 | `notifySystemd` | true | body, but `net.DialUnix` has none | an empty `NOTIFY_SOCKET`, or a model of the unix socket: not decided |
 | `distDefaultHost.law` | true if the kernel's messages are well formed | no body | a trusted body, or a model of the netlink call |
@@ -910,7 +910,7 @@ the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law ca
 
 Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
 `etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
-`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` still rests on `serveStop`, `preface` and `httpServe`.
+`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` still rests on `preface` and `httpServe`.
 
 **What each waits for** (2026-12-26, on `p2-su-wrapper` with both merged). No field waits only for a proof that nobody has written.
 
@@ -918,12 +918,14 @@ Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs
 |---|---|
 | `gomaxprocs`, `numCPU` | Perennial: a trusted body for each (`notes/perennial-changes.md`). Then theorems, with no axiom |
 | `compact` | Perennial: goose's guard. Then a theorem |
-| `serveClients.serveStop` | approval of a stronger `grpc.Server.Serve.wp_proof`. No proof can give it now: the clients' protocol `grpcCliPI` is opaque, so nothing says what `Serve` reads, and the axiom gives nothing of the server back. Text requested: `/shared/tmp/ps2/p2-su-peers/serve-stop/request.md`. It gives one call of `Stop`, so `embed.grpcServeStop.law` must then be cut from any number to one (tried in scratch: `serve` and the laws above it build) |
 | `serveClients.preface` | approval of `grpcCliPI_first` |
 | `serveClients.httpServe` | approval of `http.ServerServe_noConn_implOk` |
-| `timeoutTransport` | approval of a stronger `transport.NewTimeoutTransport.implOk` (an error that can be read). No proof can give it now: `transportOk` is opaque, and only that axiom makes it. Text requested: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` |
 | `handleInterrupts` | the choice whether a member gets signals. If none: a proof over the axiom `os.signal.Notify.implOkQuietSigs`, which rabia's theorem has already |
 | `notifySystemd` | the choice about `NOTIFY_SOCKET`. If it is unset: a proof |
+
+`serveStop` and `timeoutTransport` are no fields any more (2026-12-26): each is an axiom in a stronger form, merged here as a **proposal, not approved** (`ede35e8744b`, with
+`grpcsync.Event.Fire` translated by `b56cb0c4dea`; `289b51b42d8`). Requests: `/shared/tmp/ps2/p2-su-peers/{serve-stop,timeout-transport}/request.md`. If the reviewers refuse one, its field
+comes back.
 
 `etc/goose.py --check` fails on this branch for the project `etcd`: `SetFromMap` is translated from a patched local copy, and the fork's commit does not exist yet.
 Regenerating etcd before that must use the copy named in `/shared/tmp/ps2/p2-su-peers/gate-log/request.md`.

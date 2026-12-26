@@ -14,8 +14,8 @@ The hypotheses left:
 * `print` is proved (P2) over `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` (translated by name only);
 * the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say). For a member of the
   deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
-  `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
-  `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
+  `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over
+  `transport.NewTimeoutTransport.specReadable` (from an axiom: proposed, not approved), and the facts of `Robust.memberFm`;
 * `slices.Compact`, which Perennial does not translate;
 * for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law` and `afterStart.law`, which rests on `osutil.HandleInterrupts.law`
   and `etcdmain.notifySystemd.law`.

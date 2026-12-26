@@ -101,8 +101,8 @@ theorem transport.NewTimeoutTransport.wp_proof :
   exact transport.NewTimeoutTransport.implOk_lit
 
 open Iris.ProofMode in
-/-- `transport.NewTimeoutTransport.specReadable`, the hypothesis `timeoutTransport` of `etcdmain.MainLaws`, from the axiom. No result
-uses it yet. -/
+/-- `transport.NewTimeoutTransport.specReadable`, from the axiom. `Stage1.etcdMain_run` (`crash/m1/EtcdMainLinked.lean`)
+passes it to the member's `NewServer`. -/
 theorem transport.NewTimeoutTransport.wp_proofReadable :
     transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG) := by
   unfold transport.NewTimeoutTransport.specReadable transport.NewTimeoutTransport.specErr

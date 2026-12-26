@@ -6,8 +6,9 @@ vocabulary of its spec, and the laws its proof takes as hypotheses. (real start-
 * `embed.clientOptOk v`: the `grpc.ServerOption`s that `serveClients` passes.
 * `embed.clientServer.law`: `v3rpc.Server(s, nil, nil, gopts...)` gives a server of the table `Svc`. Proved for a member from `v3rpc.Server`'s
   spec (`crash/m1/ClientServerLinked.lean`).
-* `embed.grpcServeStop.law`: `(*grpc.Server).Serve`, and that `Stop` may be called once it has returned. **Not proved**: `Stop` has no spec.
-* `embed.grpcPreface.law` (`CmuxServe.lean`) and `http.ServerServe_noConnSpecOf` (`Proof/net/http/ServeNoConnProposal.lean`) are the other two.
+* `embed.grpcServeStop.law`: `(*grpc.Server).Serve`, and that `Stop` may be called once, once it has returned. It is the axiom
+  `grpc.Server.Serve.wp_proof` (a proposal, not approved), which `ServeLinked.lean` passes.
+* `embed.grpcPreface.law` (`CmuxServe.lean`) and `http.ServerServe_noConnSpecOf` (`Proof/net/http/ServeNoConnProposal.lean`) are the other two, not linked.
 -/
 module
 
@@ -103,8 +104,8 @@ theorem embed.grpcStopOk_run (gs : Loc) : embed.grpcStopOk (GF := GF) (hG := hG)
   subst hv
   iexact HΦ
 
-/-- **`gs.Serve(lis)`, and once it has returned, `gs.Stop()`**. An open obligation: grpc's `Stop` has no spec, and to write one is a change at the
-trust boundary. It is `grpc.Server.Serve.specStop` (a proposal, not approved).
+/-- **`gs.Serve(lis)`, and once it has returned, `gs.Stop()`**. It is `grpc.Server.Serve.specStop`, the axiom
+`grpc.Server.Serve.wp_proof` (a proposal, not approved).
 
 Why it is stated on `Serve`: `Serve` takes the server for good and returns nothing of it, so a triple of `Stop` alone has no premise that tells a server that
 `NewServer` built (a zero `grpc.Server` makes `Stop` panic, on its nil `quit`). Nor can it be said of a server not served yet: whoever has
