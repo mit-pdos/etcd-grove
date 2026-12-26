@@ -1278,6 +1278,15 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-25: `MainDeployment` and `MainDeploymentLogger` keep the package state (`p2-su-wrapper/2026-12-25`, proposal)
+
+- **Specs.** `server.MainDeployment.spec`, `server.MainDeploymentLogger.spec` (`examples/etcd/dist/server`).
+- **Defect.** They take `startOver`: the program's start is over before the call. With the proposed Go of `p2-realmain` the call may run etcd's own main,
+  which still writes package variables, so the package state must reach it.
+- **Change.** `ownInitLb g σ0`, for any table `g` and state `σ0`, in place of `startOver`. It gives `startOver` (`startOver_intro`), which the `MainLogger`
+  branch does itself. The specs' proof takes the etcd-main branch as a named hypothesis, `EtcdMain.atShare.law`, which nobody has proved.
+- **Decision.** Proposed, not approved.
+
 ## 2026-12-25: `etcdmain.Main` at a member of any deployment: any KV floor and service table (`p2-su-peers/2026-12-25`)
 
 - **Specs.** `Stage1.etcdMain_linked`, `Stage1.serveClients_linked`, `clientServer_law_holds`; `Serve_dist.servesOff_maintenanceOn`; the field `etcdmain.MainLaws.v3rpcServer`.

@@ -2,9 +2,13 @@
 `MainDeploymentLogger`'s and `MainDeployment`'s runs, generic in what member `i`'s `MainLogger` call is given (P4-12):
 the start's resources an abstract `R`, available once the deployment is well formed, and the `MainLogger` call a
 hypothesis at every configuration `cv`. `MainDeploymentLogger.wp_proof` and `MainDeployment.wp_proof` are their
-instances at the start's share; the member's crash boot (P4, `crash/MemberCrashBoot.lean`) their instances at a
-generation's resources, the call by `MainLogger.wp_proofRunC` at `K = true`. A defs module (no `wp_proof`), so that the
+instances at the start's share; the member's crash boot (P4, `crash/robust/ThmA.lean`) their instances at a
+generation's resources, the call by `MainLogger.wp_proofRunB`. A defs module (no `wp_proof`), so that the
 defs-tier crash boot can use them.
+
+**The random choice** (proposal, `p2-realmain`): the member's program draws a number at every boot and runs `MainLogger` or etcd's own main (`EtcdMain`).
+The proof is a case split on the number drawn; `R` goes whole to the branch that runs. The package state is kept until the choice (`ownInitLb g σ0`, any
+table `g`), because etcd's main still writes package variables; the `MainLogger` branch ends the start itself.
 -/
 module
 
@@ -14,6 +18,8 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Main
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ConfigOf
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormed
 public import Spec.go_uber_org.zap.NewNop
+public import Proof.runtime.StartCell
+public import Perennial.Proof.github_com.goose_lang.primitive.Link
 
 @[expose] public section
 
@@ -41,26 +47,31 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`MainDeploymentLogger(d, i, lg)`, generic in the `MainLogger` call** (P4-12): as
-`MainDeploymentLogger.wp_proof`, the start's resources `R` (given once `d` is well formed) handed to the call
-`hML`. -/
+/-- **`MainDeploymentLogger(d, i, lg)`, generic in the two calls it chooses from** (P4-12; the choice, see the file header): the start's resources `R` (given
+once `d` is well formed) are handed to the call that runs, `hML` with the start over or `hEM` with the package state. -/
 theorem MainDeploymentLogger.wp_proofRunR
     (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (wp_ConfigOf : ConfigOf.spec (GF := GF) (hG := hG))
-    (R : IProp GF) (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member) (lg : Loc)
+    (R : IProp GF) (g : GoString → IProp GF) (σ0 : GMap GoString Bool)
+    (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member) (lg : Loc)
     (Hm : d.members[i]? = some m) (Hfips : crypto.fips140.GodebugFips140Off)
     (hML : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed →
       {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-          zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ R }}
+          zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗ startOver ∗ R }}
         (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
           (Val #lg))
+      {{ RET #(); True }})
+    (hEM : ∀ cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config, d.WellFormed →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+          threadTok ∗ configRepr cv d i ∗ ownInitLb g σ0 ∗ R }}
+        (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain)) (Val #cv))
       {{ RET #(); True }}) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-        zapLoggerOk lg ∗ threadTok ∗ deploymentRepr (GF := GF) v d ∗ (⌜d.WellFormed⌝ -∗ R) }}
+        zapLoggerOk lg ∗ threadTok ∗ deploymentRepr (GF := GF) v d ∗ ownInitLb g σ0 ∗ (⌜d.WellFormed⌝ -∗ R) }}
       (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLogger))
         (Val #v)) (Val #(W64 i))) (Val #lg))
     {{ RET #(); True }} := by
-  wp_start as ⟨#Hzlg, Htok, #Hrepr, HR⟩
+  wp_start as ⟨#Hzlg, Htok, #Hrepr, Hown, HR⟩
   ihave #Pdep : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment $$ []
   · iPkgInit
@@ -91,7 +102,7 @@ theorem MainDeploymentLogger.wp_proofRunR
   -- `i < 0` and `i >= len(d.Members)` are false: `i` is a member's index, below `typed.maxMembers`
   · exfalso; word
   · exfalso; word
-  -- `MainLogger(ConfigOf(d, i), lg)`
+  -- `c := ConfigOf(d, i)`
   wp_apply (wp_ConfigOf v d i m Hm hlen64) $$ [] as %cv #Hcv
   · iunfold deploymentRepr
     isplitr; · iexact Hmem
@@ -103,37 +114,65 @@ theorem MainDeploymentLogger.wp_proofRunR
     iexact Hns
   (try wp_auto)
   ihave HR' := HR $$ %Hd
-  wp_apply (hML cv Hd) $$ [Htok HR']
-  · iframe; iframe #
+  -- the draw
+  wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %x _
   (try wp_auto)
-  iapply HΦ; itrivial
+  wp_if_destruct
+  · -- `MainLogger(c, lg)`: the start is over
+    imod (startOver_intro ⊤ g σ0) $$ Hown with #Hover
+    wp_apply (hML cv Hd) $$ [Htok HR']
+    · iframe; iframe #
+    (try wp_auto)
+    iapply HΦ; itrivial
+  · -- `EtcdMain(c)`
+    wp_apply (hEM cv Hd) $$ [Htok HR' Hown]
+    · iframe; iframe #
+    (try wp_auto)
+    iapply HΦ; itrivial
 
 /-- **`MainDeployment(d, i)`, generic in the `MainDeploymentLogger` call** (P4-12): as `MainDeployment.wp_proof`,
-the resources `R` handed to the call `hMDL` at `zap.NewNop()`'s logger. -/
+the package state and the resources `R` handed to the call `hMDL` at `zap.NewNop()`'s logger. -/
 theorem MainDeployment.wp_proofRunR
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
-    (R : IProp GF) (v : deployment.Deployment) (d : Deployment) (i : Nat)
+    (R : IProp GF) (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (v : deployment.Deployment) (d : Deployment) (i : Nat)
     (hMDL : ∀ lg : Loc,
       {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-          zapLoggerOk lg ∗ threadTok ∗ deploymentRepr (GF := GF) v d ∗ R }}
+          zapLoggerOk lg ∗ threadTok ∗ deploymentRepr (GF := GF) v d ∗ ownInitLb g σ0 ∗ R }}
         (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLogger))
           (Val #v)) (Val #(W64 i))) (Val #lg))
       {{ RET #(); True }}) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
-        threadTok ∗ deploymentRepr (GF := GF) v d ∗ R }}
+        threadTok ∗ deploymentRepr (GF := GF) v d ∗ ownInitLb g σ0 ∗ R }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeployment)) (Val #v))
         (Val #(W64 i)))
     {{ RET #(); True }} := by
-  wp_start as ⟨Htok, #Hrepr, HR⟩
+  wp_start as ⟨Htok, #Hrepr, Hown, HR⟩
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   (try wp_auto)
   wp_apply wp_NewNop as %lg #Hlgz
   (try wp_auto)
-  wp_apply (hMDL lg) $$ [Htok HR]
+  wp_apply (hMDL lg) $$ [Htok Hown HR]
   · iframe; iframe #
   (try wp_auto)
   iapply HΦ; itrivial
+
+/-- **The etcd-main branch from the start's share, with no crash.** What `MainDeploymentLogger.spec` needs of `EtcdMain`. **Nobody has proved it**: the crash
+form of the branch is the one that is proved (`crash/`), and this one is a named hypothesis of `MainDeploymentLogger.wp_proof` and `member_boot_dist`.
+As it stands a proof would also need the right to register promhttp's two metrics (`embed.metricsRights`), which these specs do not carry. -/
+abbrev EtcdMain.atShare.law : Prop :=
+  ∀ [go_etcd_io.etcd.cache.v3.Assumptions] [π : NetProtoGS] [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (d : Deployment) (i : Nat) (m : Member)
+    (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode) (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
+  d.WellFormed → d.members[i]? = some m → crypto.fips140.GodebugFips140Off → net.http.godebugHttpmuxgo121 ≠ go!"1" →
+  BootCore ps ctxs boot → BootGoD d ps ctxs → lease.runCfg (GF := GF) lm lm → srvLevels (GF := GF) →
+  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk → v3rpc.ServerMethodSets →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+      threadTok ∗ configRepr cv d i ∗ ownInitLb g σ0 ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+      ∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i }}
+    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.EtcdMain)) (Val #cv))
+  {{ RET #(); True }}
 
 end proof
 
