@@ -8,6 +8,15 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
+
+- **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.
+- **New trust.** The axiom `promhttp.Handler.implOk` over the opaque `promhttp.Handler.impl`, and the opaque `serveVars.body` with no axiom.
+- **Evidence.** `notes/axiom-review/promhttp-handler.md`; Go: `examples/axiomcx/promhttphandler`.
+- **Consequence.** `embed.Etcd.serveClients.wp_linked` asks for a run whose `httpmuxgo121` GODEBUG setting is not `"1"`, as `http.HandleFunc_spec` does; its callers have it
+  (`Stage1.MainPremises.mux`).
+- **Decision.** Approved in shape by coordinator-E (#102, comment 8088818225), landing after the review.
+
 ## 2026-12-26: `URLs.String` reads a URL's `User` (`p2-su-bodies-land/2026-12-26`)
 
 - **Spec.** `types.URLs.String.law` (`Spec/go_etcd_io/etcd/client/pkg/v3/types/URLs__String.lean`), until now a hypothesis (`MainLaws.urlsString`).

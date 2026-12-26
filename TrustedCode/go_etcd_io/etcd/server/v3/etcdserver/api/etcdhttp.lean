@@ -19,7 +19,10 @@ section code
 variable [GooseExts] [GoGlobalContext]
 
 /-- What `serveVars` runs once it has its two arguments (`debug.go:31`): `allowMethod`, a header, then `expvar.Do`, which prints every published variable with
-`fmt.Fprintf`. **`opaque`, not a model: nothing here says what it does, and no axiom says it either.** So no proof can run the handler. -/
+`fmt.Fprintf`. **`opaque`, not a model: nothing here says what it does, and no axiom says it either.** So no proof can run the handler, **and none may need to**: this is
+acceptable only while no proved program serves `/debug/vars` (coordinator-E, #102 8088818225). A proof that must run it needs the real body, with `expvar` and its `init`
+translated, or a reviewed axiom; not a claim added here. `etc/stdlog-check.py` pins both definitions and fails on any new declaration that states something of `serveVars` or
+of `serveVars.body`. -/
 opaque serveVars.body [GooseExts] [GoGlobalContext] : val
 
 /-- `server/etcdserver/api/etcdhttp/debug.go:31` `func serveVars(w http.ResponseWriter, r *http.Request)`: a function of two arguments. All that this says of it is

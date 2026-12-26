@@ -33,9 +33,10 @@ abbrev promhttp.Handler.implSpec (impl : val) : Prop :=
 
 /-- **Trust boundary** (approved in shape, reviewed (#102 8088818225)): `promhttp.Handler()` (client_golang v1.24.1) returns a handler that is not `nil`, given that no collector of the
 default registry has the ID of one of its two metrics (`embed.metricsRights`). By reading: `InstrumentMetricHandler` returns
-`InstrumentHandlerCounter(…)`, a func literal converted to `http.HandlerFunc` and then to `http.Handler`. Its panics are after `Register`, at an error but
-`AlreadyRegisteredError`, which the rights exclude, and in `checkLabels`, for a vector with a label other than `code` and `method`; its vector has the one label
-`code`. -/
+`InstrumentHandlerCounter(…)`, a func literal converted to `http.HandlerFunc` and then to `http.Handler`. Its panics are after `Register`: at an error but
+`AlreadyRegisteredError`, and at `AlreadyRegisteredError` when the registered collector is not a `*CounterVec` (`http.go:445`) or not a `Gauge` (`:458`), as the
+type assertion fails. The rights exclude both: no registered collector has either ID or name. `checkLabels` panics for a vector with a label other than `code` and
+`method`; its vector has the one label `code`. -/
 axiom promhttp.Handler.implOk : promhttp.Handler.implSpec (GF := GF) (hG := hG) github_com.prometheus.client_golang.prometheus.promhttp.Handler.impl
 
 /-- `promhttp.Handler.spec` from the axiom on the body the `Assumptions` pin the entry to. -/
@@ -48,6 +49,7 @@ theorem promhttp.Handler.wp_proof : promhttp.Handler.spec (GF := GF) (hG := hG) 
 def promhttp.handlerModel [GooseExts] [GoGlobalContext] : val :=
   LamV BAnon (Val #(interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #(func.mk BAnon (BNamed "w") (Lam "r" (Val #())))))
 
+omit package_sem in
 /-- **The witness of `promhttp.Handler.implOk`**: the model satisfies its statement. -/
 theorem promhttp.Handler.implOk_witness : promhttp.Handler.implSpec (GF := GF) (hG := hG) promhttp.handlerModel := by
   wp_start as -

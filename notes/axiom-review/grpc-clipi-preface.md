@@ -166,4 +166,4 @@ on this branch (the grpc lead's decision).
 What a raw program can write is unchanged: a dialer a prefix of the preface, an acceptor nothing.
 Attacks on the law, by another agent of the same team: no counterexample. The best was a client that follows a redirect to a gRPC address. No
 sender with a spec does (`notes/axiom-review/http-reqat-no-query.md`), and none may without `httpProtoAt` of the target.
-The approval asks for a gate that checks this, in a branch of its own: not written yet (2026-12-26).
+The approval asks for a gate that checks this: `etc/redirect-check.py`, in `etc/gates.sh` (2026-12-26).
