@@ -5,8 +5,6 @@ theorems.
 * `Stage1.clientFrom`: what comes with the member's client listener.
 * `Stage1.clientHealth_linked`: `embed.clientHealth.law`, with no hypothesis: the health endpoints of the client port, at a protocol that promises
   nothing of the member's state.
-* `Stage1.metricsRights_of_reg`, `Stage1.regQsOk_promhttp`: a program can have the rights to promhttp's two metrics beside those of the packages of
-  the deployment's server: no ID is asked for twice, and none is one of prometheus's own.
 * `Stage1.memberDf`, `Stage1.servedAs_plain`, `_maint`, `_snapshot`: the three service tables of the deployments (`ServedTablesLinked.lean`) at member `i`.
 * `Stage1.serveClients_linked`: at any table that the member serves and any KV floor `g`, over the Go laws of `embed.ServeClientsLaws` and one more, `law_Server`: `v3rpc.Server` with the options that
   `serveClients` passes (`ClientServerLinked.lean`). `MemberClientsKeepaliveLinked.lean` proves that one.
@@ -24,6 +22,7 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.ServeClientsLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.runtime.PkgInitRes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MetricsRightsReg
 
 @[expose] public section
 
@@ -131,50 +130,6 @@ def Stage1.clientFrom (g : Option GName) (Svc : GrpcSvc etcdDistGF) (la : GoStri
   iprop((∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗
     startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
     kvWlIsM d.cfg.auth (c.view d.cfg.auth).kv none ∗ embed.metricsRights (hG := hG))
-
-/-- **promhttp's rights, from the run's registration rights** (`Stage1.regKeys_allocPromhttp`), once prometheus is initialized **at the run's registry name**.
-The fact of a package that imports prometheus, `etcdmain`'s say, has prometheus's only at some name (`isPkgInitSome`). The first run of the program's
-initializer returns it at the run's (`dist.server.wp_initialize'_first`; `Stage1.wrapperInit_metricsRights`, `MetricsRightsLinked.lean`). -/
-theorem Stage1.metricsRights_of_reg [prometheus.PromRegGS etcdDistGF] (L : GooseLocalGS etcdDistGF) (q : GoString) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      prometheus.regRes (hG := hG) (q, embed.promhttpNames, []) ⊢ embed.metricsRights (GF := etcdDistGF) (hG := hG) := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro ⟨#Hp, H⟩
-  ihave #Hp' := github_com.prometheus.client_golang.prometheus.promInit_of_isPkgInit $$ Hp
-  iunfold prometheus.regRes at H
-  simp only [List.append_nil]
-  iunfold embed.metricsRights
-  iexists _
-  iframe Hp' H
-
-/-- **They can be allocated with the rights of the server's packages.** -/
-theorem Stage1.regQsOk_promhttp : prometheus.regQsOk (server.regQs ++ [(go!"promhttp", embed.promhttpNames, [])]) :=
-  prometheus.regQsOk_of_keys _ _ rfl (by decide +kernel) (by decide +kernel)
-
-/-- **The run's registration rights with promhttp's**, at the program's start: the rights of the packages `qs` (for the package initializers) and, apart, promhttp's
-two, which `Stage1.metricsRights_of_reg` turns into `embed.metricsRights` with prometheus's fact at the name `_γreg`. In place of `prometheus.regKeys_alloc` at `qs`;
-at `server.regQs`, `h` is `Stage1.regQsOk_promhttp`. -/
-theorem Stage1.regKeys_allocPromhttp (qs : List (GoString × List GoString × List w64)) (h : prometheus.regQsOk (qs ++ [(go!"promhttp", embed.promhttpNames, [])]))
-    (L : GooseLocalGS etcdDistGF) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    (⊢ |==> ∃ _γreg : prometheus.PromRegGS etcdDistGF,
-      prometheus.regsFree (GF := etcdDistGF) qs ∗ prometheus.regRes (hG := hG) (go!"promhttp", embed.promhttpNames, [])) := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  imod (prometheus.regKeys_alloc (GF := etcdDistGF) _ h) with ⟨%γreg, Hregs⟩
-  letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
-  ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) _ $$ Hregs
-  imodintro
-  iexists ⟨γreg⟩
-  iunfold prometheus.regsFree at Hns
-  iunfold prometheus.regsFree
-  icases BigSepL.bigSepL_append.1 $$ Hns with ⟨H1, H2⟩
-  iframe H1
-  iapply BigSepL.bigSepL_singleton.1 $$ H2
 
 /-- **A server whose health endpoints can answer.** -/
 def Stage1.healthOk (L : GooseLocalGS etcdDistGF) (srv : Loc) : IProp etcdDistGF :=

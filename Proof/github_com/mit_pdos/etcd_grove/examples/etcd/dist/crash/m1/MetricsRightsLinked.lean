@@ -16,7 +16,7 @@ Linking tier.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MetricsRightsReg
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.InitPromLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.InitLinked
 
