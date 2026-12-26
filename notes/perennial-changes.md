@@ -6393,3 +6393,13 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   (`Perennial/Code/bytes.toml`), and `Cap` is not one, so the call is stuck.
 - **Proposed change.** Add `"Buffer.Cap"` to that list, with a spec: under `bytes.ownBuffer l bs`, it returns some
   `n` with `bs.length <= n`, and gives the buffer back. The body is `return cap(b.buf)`; nothing trusted.
+
+## `time.Duration.String` is only known to return some string (2026-12-25, real start-up)
+
+- **Where.** `mainArgs` (`examples/etcd/dist/server/MainArgs.lean`), the command line for a member run by etcd's own `main`, has the text of a period (`--corrupt-check-time`), which etcd
+  reads back with `time.ParseDuration`. A Go program builds that text with `Duration.String`. Perennial translates `String`, `format`, `fmtInt` and `fmtFrac` with their bodies, but its
+  specs say how many bytes are written, not which.
+- **Workaround here (proved, no axiom).** `Spec/time/{fmtInt,fmtFrac,Duration__format,Duration__String}.lean`, with their proofs and `Proof/time/DurationLinked.lean`: `String` returns
+  `time.durationString`, the text of any duration, `-` included. `time.durationText` was here already (`Spec/time/ParseDuration.lean`).
+- **Proposed change.** These four specs in place of Perennial's, with the definitions of the text and `Proof/time/{DurationTextFacts,DurationFormat}.lean`. General facts of the standard
+  library: they belong there. A caller that names the result of `String` and drops the postcondition (`as %s -`) has to be adapted. Nothing trusted.

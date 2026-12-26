@@ -1093,6 +1093,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
+public import Proof.time.DurationLinked
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendMetaSnap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
@@ -1621,7 +1622,7 @@ theorem prometheus.GaugeVec.wp_WithLabelValues :
 
 theorem time.Duration.wp_String :
     time.Duration.String.spec (GF := GF) (hG := hG) :=
-  time.Duration.String.wp_proof
+  time.Duration.String.wp_proof time.Duration.format.linked
 
 theorem types.URLs.wp_Len :
     types.URLs.Len.spec (GF := GF) (hG := hG) :=

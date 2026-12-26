@@ -158,7 +158,7 @@ public import Proof.go_etcd_io.etcd.cache.v3.validateRevisions
 public import Proof.go_etcd_io.etcd.cache.v3.watcher__Compact
 public import Proof.go_etcd_io.etcd.cache.v3.watcher__Stop
 public import Proof.go_etcd_io.etcd.cache.v3.watcher__enqueueResponse
-public import Proof.time.Duration__String
+public import Proof.time.DurationLinked
 public import Proof.context.Link
 public import Proof.fmt.Link
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Link
@@ -706,7 +706,7 @@ theorem wp_defaultConfig :
 
 theorem Cache.wp_getWatchLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     Cache.getWatchLoop.spec (GF := GF) (hG := hG) :=
-  Cache.getWatchLoop.wp_proof wp_defaultConfig Cache.wp_getWatch fmt.wp_Printf EtcdGrove.time.Duration.String.wp_proof
+  Cache.getWatchLoop.wp_proof wp_defaultConfig Cache.wp_getWatch fmt.wp_Printf EtcdGrove.time.Duration.String.linked
 
 theorem wp_newNotifier :
     newNotifier.spec (GF := GF) (hG := hG) :=
