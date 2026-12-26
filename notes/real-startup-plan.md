@@ -690,14 +690,17 @@ member that served, with the fork fix.
 
 ## Can the start's statements be met? (2026-12-25, p2-su-audit)
 
-After `ownRaftTimeouts` (a precondition of `Main` that contradicted `rafthttp`'s package fact), an audit of every statement of the start-up work, at 1dd150d2332. Two questions:
+After `ownRaftTimeouts` (a precondition of `Main` that contradicted `rafthttp`'s package fact), an audit of every statement of the start-up work, at 1dd150d2332 and then with p2-su-peers. Two questions:
 can the premises of a statement hold together, and is a law that is taken as a hypothesis true? Found: **one false law, `etcdmain.storeTracing.law`, and one false hypothesis,
 of `etcdmain.initMain.wp_of`** (repaired). No other empty statement.
 
 **Checks that run with the build** (a row added to a precondition breaks them until it is derived, or named with its reason; with `ownRaftTimeouts` put back, each fails):
 - `etcdmain.initStart.wp_of` and `etcdmain.initMain.wp_of` (`etcdmain/MainStartLinked.lean`): after `etcdmain`'s initializer, `startEtcdOrProxyV2(args)` and `Main(args)`, by their own specs.
 - `Stage1.mainRows_of_boot` (`crash/m1/EtcdMainStartLinked.lean`): the preconditions of `Stage1.etcdMain_boot` and `Stage1.etcdMain_run`, one derivation from the crash boot's invariant and
-  what the initializers leave. `Stage1.initsGive_of_inits`: the initializers leave that.
+  what the initializers leave. `Stage1.initsGive_of_inits`: the initializers leave that, at a deployed member's state.
+- `Stage1.deployedRun` (same file): these together, the crash boot, `dist.server`'s initializer, `etcdmain`'s, then `Main`. `Stage1.deployedMain.wp_of` and `Stage1.deployedStart.wp_of`:
+  `Main.spec` and `startEtcdOrProxyV2.spec` at the same state.
+- `crash/m1/EtcdMainLawsLinked.lean`: the premises of each law, at the same state (below). With an ownership of `grpc.EnableTracing` added to a law, its check fails.
 
 They are not full checks, because some rows are named there and not derived:
 
@@ -708,7 +711,6 @@ They are not full checks, because some rows are named there and not derived:
 | the arguments' slice | the wrapper | a program to write |
 | `configRepr` | `server.ConfigOf`'s spec | proved for today's program |
 | `lisAddrProto` at grpc's protocols | the client address (`grpcAddrAt`) | true by definition, but `grpcAddrAt` is sealed: needs a law from grpc's modules |
-| `embed.metricsRights` | the registry's name, chosen with promhttp's names free | proved on p2-su-peers (`Stage1.wrapperInit_metricsRights`), not merged here |
 | `netutil.GetDefaultHost.spec` | premise of the initializers' theorems | not proved, true of the function (below) |
 
 ### The statements
@@ -739,7 +741,6 @@ A search of the translations for every store to a package variable outside an in
 | Law | Verdict |
 |---|---|
 | `etcdmain.storeTracing.law` | **false** (Lean). It stores to `grpc.EnableTracing`, read-only in grpc's package fact, so it proves any postcondition. The value stored does not matter |
-| `v3rpcServer`, `keepaliveParams` | not audited: both leave the laws on p2-su-peers |
 | `osutil.HandleInterrupts.law`, `etcdmain.notifySystemd.law` | read only: no store to a package variable, and the post is `True` |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law`, `featuregate.sprintfEnabled.law` | read only: translated by name; the post says that some value is returned |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
@@ -750,18 +751,50 @@ A search of the translations for every store to a package variable outside an in
 | `HandleDebug`, `HandleVersion`, `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
 | `netutil.GetDefaultHost.spec` | read only: translated by name; some string and some error |
 
-### At a deployed member
+### The premises of the laws at a deployed member
 
-There `dist.server` imports `etcdstart`, so more packages are initialized when `main` starts than after `etcdmain`'s initializer alone.
+From the state that the two initializers leave (`Stage1.initsGive`), each call is safe by the law itself, given the object it works on. In Lean, one theorem for each, `Stage1.deployed_*`.
+No law has a premise that a package fact of the closure contradicts. This says nothing about the truth of the laws, which is the table above.
+
+| Law | Package premise | Premise with a name |
+|---|---|---|
+| `GOMAXPROCS`, `NumCPU` | `runtime` | none |
+| `GetDefaultHost` | `netutil` | none |
+| `NewTimeoutTransport` | `transport` | no TLS (pure) |
+| `HandleInterrupts`, `notifySystemd` | `osutil`; `etcdmain` | the logger |
+| `URLs.String` | `types` | the slice, of one URL at most |
+| `Sprintf` of the feature gates | `fmt` | the gates' map, the argument slice |
+| `HandleDebug`, `HandleVersion` | `etcdhttp` | the mux, without the pattern |
+| `HandleMetrics` | `etcdhttp`, and `metricsRights`, both derived | the mux, without the pattern |
+| `(*grpc.Server).Serve`, then `Stop` | `grpc` | the right to serve on the listener |
+| `(*http.Server).Serve` with no connection | none | the server, its listener |
+| `slices.Compact` | none | the slice |
+| grpc's preface | none, and no call | none: it is the axiom `grpcCliPI_first` |
+
+### What the closure of `dist.server` adds
+
+Four packages that are not among `etcdmain`'s 329. **None fixes a variable or a row of the package table today**, for the fact of each is `True`:
+
+| Package | Its fact | Fixes |
+|---|---|---|
+| `examples/lib/etcdstart` | `True` | nothing today. **With the proposed rule for `EnableTracing` it fixes that variable at `false`**; today grpc's own fact does |
+| `examples/etcd/dist/server` | `True` | nothing |
+| `examples/etcd/dist/deployment` | `True` | nothing |
+| `github.com/goose-lang/primitive` | `True` | nothing |
+
+### The package state at a deployed member
+
+`dist.server` imports `etcdstart`, so it is initialized when `main` starts. It does not import `etcdmain` on this branch; the checks run its initializer and then `etcdmain`'s. When the Go change lands, the
+second runs inside the first, and the checks take the one initializer.
 
 | Premise on the package state | After `dist.server`'s initializer |
 |---|---|
 | `ownInitLb g σ0` at a table with all the facts | holds (`Stage1.initsGive_of_inits`), if the program keeps the package state for `main`. Today's program ends its start (`startOver`) before `MainLogger`; one that calls `main` must not |
-| `ownInitLb (pkgInitOff S g) σ0` with `etcdstart ∈ S`, as `EnableTracing`'s store would need | **cannot hold** (`Stage1.server_not_off`), as long as `dist.server` imports `etcdstart` |
+| `ownInitLb (pkgInitOff S g) σ0` with `etcdstart ∈ S`, as `EnableTracing`'s store would need | **cannot hold** (`Stage1.server_not_off`), as long as `dist.server` imports `etcdstart`. The gap is an argument of `Stage1.deployedRun`, `gap_EnableTracing` |
 | `rafthttp`'s two `startCell`s, five seconds | hold: from `rafthttp`'s fact, whoever initializes it first. `etcdserver`'s initializer reads one and gives it back |
 | grpclog's logger (`SetLoggerV2`) | holds: at any table |
 | `DefaultLogLevel` | no theorem. With the conjunct in `logutilInit` it holds at `"info"`, whoever initializes `logutil` first |
-| `embed.metricsRights` | holds, at the registry name of the program (p2-su-peers) |
+| `embed.metricsRights` | holds, at the registry name of the program (`Stage1.wrapperInit_metricsRights`) |
 | `etcd_dist.noProxyEnv` | has `startOver`, so it cannot stand beside the package state. `wrapperGives` takes `http.noProxyEnv`, which has not |
 
 No other variable has `EnableTracing`'s problem.
