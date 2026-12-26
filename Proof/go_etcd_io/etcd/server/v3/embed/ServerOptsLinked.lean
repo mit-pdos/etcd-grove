@@ -1,8 +1,9 @@
 /-
-`v3rpc.Server` with the options that etcd's `serveClients` passes. (real start-up P11, 2026-12-25; lean-first, no Rocq counterpart)
+`v3rpc.Server` with the options that etcd's `serveClients` passes, and the option for keepalive at the flags' defaults
+(`grpc.KeepaliveParams.lawDefaults_holds`). (real start-up P11, 2026-12-25; lean-first, no Rocq counterpart)
 -/
 module
-public import Proof.go_etcd_io.etcd.server.v3.embed.ServeParts
+public import Proof.go_etcd_io.etcd.server.v3.embed.ServeClientsLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
 public import Proof.google_golang_org.grpc.KeepaliveParams
 
@@ -27,6 +28,14 @@ theorem embed.clientOptOk_quiet (v : GoInterface) :
     have h : embed.keepaliveDefaults = srvKeepalive2h := rfl
     rw [h]
     iapply grpcSrvOpt_keepalive $$ H
+
+/-- **`grpc.KeepaliveParams.lawDefaults`**: grpc's package fact has the least ping time (`grpc.keepaliveMinIs_of_init`). -/
+theorem grpc.KeepaliveParams.lawDefaults_holds :
+    grpc.KeepaliveParams.lawDefaults (GF := GF) (hG := hG) := by
+  refine grpc.KeepaliveParams.lawDefaults_of grpc.KeepaliveParams.wp_proof ?_
+  iintro #Hp
+  iapply grpc.keepaliveMinIs_of_init
+  iPkgInit
 
 /-- `v3rpc.Server`'s contract at the options of `serveClients`. -/
 theorem embed.wp_Server_clientOpts [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]

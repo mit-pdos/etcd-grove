@@ -8,8 +8,8 @@ HTTP side, and the option for keepalive. (real start-up P9, 2026-12-25; lean-fir
   (`Proof/net/http/ServeNoConnProposal.lean`).
 * `embed.metricsRights`: what the caller of `HandleMetrics` must have, as a panic is possible without it.
 * `embed.clientHealth.law`: `etcdhttp.HandleHealth` is proved; this is what `serveClients` needs of it.
-* `grpc.KeepaliveParams.lawDefaults`: `grpc.KeepaliveParams` is proved, but for a reader of a package variable that grpc's initialization facts do not
-  give (`grpc.keepaliveMinIs`).
+* `grpc.KeepaliveParams.lawDefaults`: what `serveClients` needs of `grpc.KeepaliveParams`. **Proved** (`grpc.KeepaliveParams.lawDefaults_holds`,
+  `ServerOptsLinked.lean`).
 -/
 module
 
@@ -80,15 +80,14 @@ abbrev embed.clientHealth.law (Hl : Loc → IProp GF) : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #s)))
   {{ RET #(); True }}
 
-/-- **`grpc.KeepaliveParams(kp)` at the flags' defaults**: an option that sets just these. An open obligation, by one fact:
-`internal.KeepaliveMinServerPingTime`, below which a ping time is raised, is one second. Grpc's initializer sets it and nothing writes it, but the
-initializer's proof drops the cell (`grpc.KeepaliveParams.spec` has it as a premise, `grpc.keepaliveMinIs`). -/
+/-- **`grpc.KeepaliveParams(kp)` at the flags' defaults**: an option that sets just these. A ping time below
+`internal.KeepaliveMinServerPingTime` is raised to it; it is one second (`grpc.keepaliveMinIs_of_init`), so 2 hours stays. -/
 abbrev grpc.KeepaliveParams.lawDefaults : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc }}
     (App (Val (@! google_golang_org.grpc.KeepaliveParams)) (Val #embed.keepaliveDefaults))
   {{ (o : GoInterface), RET #o; grpc.keepaliveOpt o embed.keepaliveDefaults }}
 
-/-- `grpc.KeepaliveParams.lawDefaults` from its spec and the fact it lacks: the law is no more than that. -/
+/-- `grpc.KeepaliveParams.lawDefaults` from its spec and the value of the least ping time. -/
 theorem grpc.KeepaliveParams.lawDefaults_of
     (h : ∀ (kp : google_golang_org.grpc.keepalive.ServerParameters) (v : _root_.Perennial.time.Duration),
       {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpc.keepaliveMinIs v }}

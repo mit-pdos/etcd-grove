@@ -9,7 +9,7 @@ theorems.
   the deployment's server: no ID is asked for twice, and none is one of prometheus's own.
 * `Stage1.memberDf`, `Stage1.servedAs_plain`, `_maint`, `_snapshot`: the three service tables of the deployments (`ServedTablesLinked.lean`) at member `i`.
 * `Stage1.serveClients_linked`: at any table that the member serves and any KV floor `g`, over the Go laws of `embed.ServeClientsLaws` and one more, `law_Server`: `v3rpc.Server` with the options that
-  `serveClients` passes (`ClientServerLinked.lean`).
+  `serveClients` passes (`ClientServerLinked.lean`). `MemberClientsKeepaliveLinked.lean` proves that one.
 
 The health endpoints of the client port promise no floor, whatever `g` is.
 Linking tier.

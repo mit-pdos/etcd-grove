@@ -3,8 +3,8 @@
 
 The hypotheses left, none of them proved here:
 
-* `law_Server` (`embed.clientServer.law`): `v3rpc.Server(s, nil, nil, gopts...)` of the member serves its table, with etcd's keepalive options. It is to
-  come from `v3rpc.Server`'s spec, once that takes the option `grpc.KeepaliveParams`, and from the member.
+* `law_Server` (`embed.clientServer.law`): `v3rpc.Server(s, nil, nil, gopts...)` of the member serves its table, with etcd's keepalive options. It
+  comes from `v3rpc.Server`'s spec (`ServerOptsLinked.lean`) and from the member (`crash/m1/ClientServerLinked.lean`).
 * `law_grpcServe` (`embed.grpcServeStop.law`): grpc's `Serve`, and its `Stop` after it. `Stop` has no spec.
 * `law_httpServe` (`http.ServerServe_noConnSpecOf` of `(*http.Server).Serve`): `Serve` over a listener that never delivers a connection. It is the
   statement of the proposed axiom `http.ServerServe_noConn_implOk`, which is not used.

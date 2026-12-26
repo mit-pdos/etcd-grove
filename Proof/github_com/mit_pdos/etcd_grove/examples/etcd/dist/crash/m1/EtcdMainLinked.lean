@@ -28,7 +28,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberStartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberPeersLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsKeepaliveLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.StartMore
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartEtcdLinked
 
@@ -58,9 +58,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The Go laws that `etcdmain.Main` still rests on**, for a member whose clients call `Svc`. -/
 structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
-  /-- `v3rpc.Server` with the options that `serveClients` passes: waits for `grpc.NewServer`'s trusted spec to take `KeepaliveParams`. -/
-  v3rpcServer : v3rpc.Server.withMaintenanceOpts (GF := GF) (hG := hG) embed.clientOptOk (fun _ _ => iprop(True)) CorruptionCheck.maintenanceAt
-  /-- What else serving the clients needs: `KeepaliveParams`, grpc's `Stop`, the preface, `http.Server.Serve` with no connection, and three handlers. -/
+  /-- What serving the clients needs: grpc's `Stop`, the preface, `http.Server.Serve` with no connection, and three handlers. -/
   serveClients : embed.ServeClientsLaws (GF := GF) (hG := hG) Svc
   /-- `signal.Notify` and what a signal may do: not decided. -/
   handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
@@ -308,7 +306,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     errReadable_ne_nil (etcdmain.serving_memberID _) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Robust.memberServedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
-    (Stage1.serveClients_linked c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.v3rpcServer hlaws.serveClients)
+    (Stage1.serveClients_linkedKeepalive c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.serveClients)
     hlaws.gomaxprocs hlaws.numCPU
   have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
     (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs _) hStartEtcd hlaws.compact)

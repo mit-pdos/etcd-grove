@@ -474,7 +474,7 @@ Missing from the model or the proof:
 |---|---|
 | `configurePeerListeners.law` | proved, for one peer URL (`embed.configurePeerListeners.wp_linked`) |
 | `Etcd.servePeers.law` | P8: proved, for one peer URL (`embed.Etcd.servePeers.wp_linked`, `Stage1.newPeerHandler_linked`); its post says nothing of the new `close` |
-| `Etcd.serveClients.law` | P9 to P11: proved at a member (`embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked`) over `embed.ServeClientsLaws` and `v3rpc.Server` with the keepalive option |
+| `Etcd.serveClients.law` | P9 to P11: proved at a member (`embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked`) over `embed.ServeClientsLaws`; the keepalive option is proved (`Stage1.serveClients_linkedKeepalive`) |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
 | `time.ParseDuration.spec` | Perennial has the name only |
 | `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
@@ -564,7 +564,7 @@ It is an address of its own, not the client address.
 | `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows |
 | `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: eleven, among them `storeTracing`, which cannot be proved today |
+| the hypotheses `MainLaws` | missing: ten, among them `storeTracing`, which cannot be proved today |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
