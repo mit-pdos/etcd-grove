@@ -1,0 +1,19 @@
+# The Go functions and variables that make or use an HTTP client that follows redirects, by name (etc/redirect-check.py). A claim about one is a
+# finding: it takes no client whose `CheckRedirect` could be checked. `- NAME: why` is one that `--routes` finds and that is not looked for.
+net/http.DefaultClient
+net/http.Get
+net/http.Head
+net/http.Post
+net/http.PostForm
+go.etcd.io/etcd/server/v3/etcdmain.mustNewHTTPClient
+go.etcd.io/etcd/server/v3/etcdmain.newGRPCProxyStartCommand
+go.etcd.io/etcd/server/v3/etcdmain.startGRPCProxy
+- go.etcd.io/etcd/server/v3/etcdmain.newGRPCProxyCommand: makes the command `grpc-proxy`, runs nothing of it
+- go.etcd.io/etcd/server/v3/etcdmain.init: adds that command to the root command
+- (*net/http/httptest.Server).Client: a test server, of no translated program
+- (*net/http/httptest.Server).Start: the same
+- (*net/http/httptest.Server).StartTLS: the same
+- (*net/http/httptest.Server).startFakeNet: the same
+- net/http/httptest.NewServer: the same
+- net/http/httptest.NewTLSServer: the same
+- github.com/mit-pdos/etcd-grove/examples/axiomcx/maxbytes.Main: the counterexample of an old axiom, not translated

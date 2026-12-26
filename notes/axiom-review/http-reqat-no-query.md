@@ -15,7 +15,9 @@ same commit whenever a sender is added.
 
 **A second claim rests on this list** (2026-12-25): the axiom `grpcCliPI_first` (`InvGrpcDialOk.lean`) says that whatever is written to a gRPC
 address starts with the client preface. A client that follows a redirect to such an address writes `GET /…` there. So a sender that follows
-redirects needs, besides the query's record, `http.httpProtoAt` of every target it follows.
+redirects needs, besides the query's record, `http.httpProtoAt` of every target it follows. `etc/redirect-check.py` (in `etc/gates.sh`, 2026-12-26) fails
+if a specification or a model of `*http.Client`'s `Do`, `Get`, `Head`, `Post` or `PostForm`, or of a function that makes a client with Go's default
+`CheckRedirect` (`etc/redirect-names.txt`), appears without `redirLastOk`.
 
 ## The senders
 
