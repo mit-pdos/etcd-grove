@@ -12,6 +12,9 @@ Until A1 that fact said that grpc's `EnableTracing` is `false` for good; since t
 * `etcd3_premises_of_old`, `compactor_premises_of_old`: **the premises of before A1 give today's.** So the theorem does not assume more than before.
 * `premisesAt_old_of`: the converse, given the variable's `fixCell` (which today's grpc fact has) and `tracingOff`. Without the cell it has no proof: a read-only `EnableTracing` does not say that
   the start is over or that a package of `grpcFixers` is initialized. So today's premises are not stronger.
+
+**Keep this file** (coordinator-E, #102 8093172683): no module imports it, and every full build compiles it (`lakefile.toml`, the glob `Proof.+`), so that the entailment is
+checked again each time.
 -/
 module
 
