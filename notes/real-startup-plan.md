@@ -918,10 +918,10 @@ Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs
 |---|---|
 | `gomaxprocs`, `numCPU` | Perennial: a trusted body for each (`notes/perennial-changes.md`). Then theorems, with no axiom |
 | `compact` | Perennial: goose's guard. Then a theorem |
-| `serveClients.serveStop` | approval of a stronger `grpc.Server.Serve.wp_proof`. No proof can give it now: the clients' protocol `grpcCliPI` is opaque, so nothing says what `Serve` reads, and the axiom gives nothing of the server back |
+| `serveClients.serveStop` | approval of a stronger `grpc.Server.Serve.wp_proof`. No proof can give it now: the clients' protocol `grpcCliPI` is opaque, so nothing says what `Serve` reads, and the axiom gives nothing of the server back. Text requested: `/shared/tmp/ps2/p2-su-peers/serve-stop/request.md`. It gives one call of `Stop`, so `embed.grpcServeStop.law` must then be cut from any number to one (tried in scratch: `serve` and the laws above it build) |
 | `serveClients.preface` | approval of `grpcCliPI_first` |
 | `serveClients.httpServe` | approval of `http.ServerServe_noConn_implOk` |
-| `timeoutTransport` | approval of a stronger `transport.NewTimeoutTransport.implOk` (an error that can be read). No proof can give it now: `transportOk` is opaque, and only that axiom makes it |
+| `timeoutTransport` | approval of a stronger `transport.NewTimeoutTransport.implOk` (an error that can be read). No proof can give it now: `transportOk` is opaque, and only that axiom makes it. Text requested: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` |
 | `handleInterrupts` | the choice whether a member gets signals. If none: a proof over the axiom `os.signal.Notify.implOkQuietSigs`, which rabia's theorem has already |
 | `notifySystemd` | the choice about `NOTIFY_SOCKET`. If it is unset: a proof |
 
