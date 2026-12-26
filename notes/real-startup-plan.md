@@ -79,7 +79,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `flag` (standard library) | about 250, body | P: `Var` and the `…Var` functions, `Parse`, `parseOne`, `Set`, `Lookup`, `Visit`, `VisitAll`; names only today |
 | `pkg/v3/flags` | 116 | P |
 | `pkg/v3/featuregate` | 82 | `New`, `Add`, `Enabled`, `features.NewDefaultServerFeatureGate`: R; `AddFlag`, `Set`, `SetFromMap`, `String`, `KnownFeatures`: P |
-| `net/url`, `client/pkg/v3/types` | | `Parse`, `URL.String`, `NewURLs`, `URLsMap.String`: R; `NewURLsMap`, `URLs.String`, the round trip of `http://addr`: P |
+| `net/url`, `client/pkg/v3/types` | | `Parse`, `URL.String`, `NewURLs`, `URLsMap.String`: R; `NewURLsMap`, the round trip of `http://addr`: P; `URLs.String`: proved |
 | `time.ParseDuration`, `strconv` | | `Duration.String`, `ParseBool`, `ParseInt`, `ParseUint`, `Format…`: R; `ParseDuration` and `ParseDuration (d.String()) = d`: P |
 | `net.ParseIP` | about 150, body | P: over `netip.ParseAddr`, a trusted opaque until 2026-12-24, now translated over the model of `unique` |
 | `client/pkg/v3/logutil`, `tlsutil.GetTLSVersion` | 24 | P |
@@ -662,7 +662,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | eight missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `urlsString` (moves 15 rows), `compact`, `sprintfEnabled`. (`timeoutTransport` is linked: it is the axiom `transport.NewTimeoutTransport.implOk`) |
+| `MainLaws` | seven missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`, `sprintfEnabled`. (`timeoutTransport` is linked: it is the axiom `transport.NewTimeoutTransport.implOk`) |
 
 **What differs with the choices that are open.**
 
@@ -802,7 +802,8 @@ A search of the translations for every store to a package variable outside an in
 |---|---|
 | `etcdmain.storeTracing.law` | **proved** (`etcdmain.storeTracing_law_holds`), with a changed text: the package state says that no package of `grpcFixers` is initialized. As stated at the audit it was false (Lean) |
 | `osutil.HandleInterrupts.law`, `etcdmain.notifySystemd.law` | read only: no store to a package variable, and the post is `True` |
-| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law`, `featuregate.sprintfEnabled.law` | read only: translated by name; the post says that some value is returned |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `featuregate.sprintfEnabled.law` | read only: translated by name; the post says that some value is returned |
+| `types.URLs.String.law` | **proved** (`types.URLs.String.wp_proof`), with a changed text: for plain URLs. As stated at the audit it owned nothing of a URL's `User`, which `URL.String` reads |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
 | `transport.NewTimeoutTransport.specReadable` | the statement that the axiom `transport.NewTimeoutTransport.implOk` gives (approved, #102 8088818225) |
 | `embed.grpcServeStop.law` | the statement of the axiom `grpc.Server.Serve.wp_proof` (approved, #102 8088818225) |
@@ -822,7 +823,6 @@ No law has a premise that a package fact of the closure contradicts. This says n
 | `GetDefaultHost` | `netutil` | none |
 | `NewTimeoutTransport` | `transport` | no TLS (pure) |
 | `HandleInterrupts`, `notifySystemd` | `osutil`; `etcdmain` | the logger |
-| `URLs.String` | `types` | the slice, of one URL at most |
 | `Sprintf` of the feature gates | `fmt` | the gates' map, the argument slice |
 | `HandleDebug`, `HandleVersion` | `etcdhttp` | the mux, without the pattern |
 | `HandleMetrics` | `etcdhttp`, and `metricsRights`, both derived | the mux, without the pattern |

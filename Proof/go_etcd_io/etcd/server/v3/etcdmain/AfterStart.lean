@@ -1,5 +1,5 @@
 /-
-**The statements after `startEtcd` never return** (`etcdmain.afterStart.law`), from what `startEtcd` returns (`etcdmain.startRet`), over the three laws of
+**The statements after `startEtcd` never return** (`etcdmain.afterStart.law`), from what `startEtcd` returns (`etcdmain.startRet`), over the laws of
 `AfterStartDefs.lean`: an error is printed and the program exits, or a started server is waited for. (p2-su-after, 2026-12-25) Lean-first.
 -/
 module
@@ -208,7 +208,7 @@ theorem etcdmain.afterStart.law_holds (S : embed.CfgRefs → etcdmain.MainSt) (d
           wp_apply wp_Warn lg _ _ $$ []
           · iframe #
           try wp_auto
-        wp_apply wp_URLsString _ _ hlen $$ [] as %us -
+        wp_apply wp_URLsString _ _ hlen hplain $$ [] as %us -
         · iframe #
         try wp_auto
         wp_if_destruct

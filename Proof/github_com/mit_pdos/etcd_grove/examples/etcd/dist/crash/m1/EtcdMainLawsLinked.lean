@@ -133,24 +133,6 @@ theorem Stage1.deployed_notifySystemd (L : GooseLocalGS etcdDistGF) (ig : GoStri
   iintro *
   itrivial
 
-/-- `URLs.String()`, on at most one URL. -/
-theorem Stage1.deployed_URLsString (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL) (hus : us.length ≤ 1)
-    (h : letI : GooseLocalGS etcdDistGF := atCtx L
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      types.URLs.String.law (GF := etcdDistGF) (hG := hG)) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    Stage1.initsGive L ig ∗ sl ↦*□ us ⊢
-      WP (App (Val (sl @!! _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty @!! go!"String")) (Val #())) {{ _v, True }} := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro ⟨⟨Hown, #Hsrv, #Hmain, Hmet⟩, Hobj⟩
-  iapply h sl us hus $$ [Hobj]
-  · iframe Hobj; try iPkgInit
-  inext
-  iintro *
-  itrivial
-
 /-- `slices.Compact(s)`, on strings: no package fact. -/
 theorem Stage1.deployed_Compact (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (s : GoSlice) (xs : List GoString)
     (h : letI : GooseLocalGS etcdDistGF := atCtx L
