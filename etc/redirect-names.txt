@@ -6,9 +6,9 @@ net/http.Head
 net/http.Post
 net/http.PostForm
 go.etcd.io/etcd/server/v3/etcdmain.mustNewHTTPClient
-go.etcd.io/etcd/server/v3/etcdmain.newGRPCProxyStartCommand
 go.etcd.io/etcd/server/v3/etcdmain.startGRPCProxy
 - go.etcd.io/etcd/server/v3/etcdmain.newGRPCProxyCommand: makes the command `grpc-proxy`, runs nothing of it
+- go.etcd.io/etcd/server/v3/etcdmain.newGRPCProxyStartCommand: makes the command `start`, runs nothing of it
 - go.etcd.io/etcd/server/v3/etcdmain.init: adds that command to the root command
 - (*net/http/httptest.Server).Client: a test server, of no translated program
 - (*net/http/httptest.Server).Start: the same
