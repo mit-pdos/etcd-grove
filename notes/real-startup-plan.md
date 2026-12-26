@@ -563,7 +563,7 @@ It is an address of its own, not the client address.
 | `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
-| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows. `etcdmain.initMain.wp_of` says nothing: its hypothesis `hlvl` is false; being replaced by a premise on the state after initialization |
+| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows. `etcdmain.initMain.wp_of` was repaired in a3c4d0d4483: the row is a premise after initialization |
 | `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
 | the hypotheses `MainLaws` | missing: ten, among them `storeTracing`, which is false (above) |
