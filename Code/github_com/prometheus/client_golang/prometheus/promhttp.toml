@@ -1,0 +1,29 @@
+# (real start-up, 2026-12-26; reviewed, approved (#102 8093745918)) client_golang v1.24.1's `promhttp`, for `etcdhttp.HandleMetrics`. Names only, but for the package
+# variable `pickDelegator` (delegator.go) and the package's `init`, which fills it.
+translate = ["!*", "pickDelegator", "init.0", "closeNotifier", "flusher", "hijacker", "readerFrom", "pusher"]
+# `sync`, `time`, `context` and client_model's `dto` for the fields of `coalescingGatherer`, `gatherCycle`, `HandlerOpts` and `LabelValueFromCtx`.
+imports = ["!*", "net/http", "io", "sync", "time", "context", "github.com/prometheus/client_golang/prometheus", "github.com/prometheus/client_model/go"]
+
+# `Handler()` (http.go): an `opaque` body (TrustedCode/github_com/prometheus/client_golang/prometheus/promhttp.lean), with the trust-boundary axiom
+# `promhttp.Handler.implOk`.
+trusted = ["Handler"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+[[skip]]
+names = ["gzipPool"]
+reason = """
+`sync.Pool{New: func() any { return gzip.NewWriter(nil) }}` (http.go): a composite literal of a function value, built and not called, so the initializer
+terminates, cannot panic and has no effect beyond its variable. Read only by the untranslated `negotiateEncodingWriter`."""
+
+[[skip]]
+names = ["errGatherPanicked"]
+reason = """
+`errors.New` of a constant (http.go) allocates an `*errorString`, so the initializer terminates, cannot panic and has no effect beyond its variable. Read
+only by the untranslated `coalescingGatherer.Gather`."""
+
+[[skip]]
+names = ["_@http.go:106"]
+reason = """
+An interface check (http.go): `(*coalescingGatherer)(nil)` converted to `TransactionalGatherer`. No call, no panic, no effect."""

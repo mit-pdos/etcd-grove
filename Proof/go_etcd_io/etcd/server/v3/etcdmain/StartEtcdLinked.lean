@@ -17,8 +17,8 @@ The hypotheses left:
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over
   `transport.NewTimeoutTransport.specReadable` (from an axiom: approved, #102 8088818225), and the facts of `Robust.memberFm`;
 * `slices.Compact`, which Perennial does not translate;
-* for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law` and `afterStart.law`, which rests on `osutil.HandleInterrupts.law`,
-  `etcdmain.notifySystemd.law` and `types.URLs.String.law`.
+* for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law` and `afterStart.law`, which rests on `osutil.HandleInterrupts.law`
+  and `etcdmain.notifySystemd.law`.
 -/
 module
 
@@ -69,6 +69,8 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.print
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToMemberDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLsMap__String
+public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs__String
+public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs__StringSlice
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLsMap__StringNil
 public import Proof.path.filepath.Join
 public import Proof.path.filepath.join
@@ -275,14 +277,14 @@ theorem etcdmain.startEtcd.wp_atArgs (Ap : List _root_.Perennial.net.url.URL →
   iexact HQ
 
 /-- **The statements after `startEtcd`**, at a command line's settings: `etcdmain.startEtcdOrProxyV2.wp_linked`'s hypothesis `wp_afterStart`, at the `Q` of
-`etcdmain.startEtcd.wp_atArgs` for errors that can be read. The three laws left are `AfterStartDefs.lean`'s and `types.URLs.String`'s. -/
+`etcdmain.startEtcd.wp_atArgs` for errors that can be read. The two laws left are `AfterStartDefs.lean`'s. -/
 theorem etcdmain.afterStart.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (W : Loc → IProp GF) (lvl : GoString) (sets : List etcdmain.MainArg) (d : etcdmain.StartPick)
     (hstart : ∀ r0 : embed.CfgRefs, etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets))
-    (wp_HandleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)) (wp_notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG))
-    (wp_URLsString : types.URLs.String.law (GF := GF) (hG := hG)) :
+    (wp_HandleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)) (wp_notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG)) :
     etcdmain.afterStart.law (GF := GF) (hG := hG) (fun ec stopped errc err => iprop(∃ r0 : embed.CfgRefs,
       etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d (errReadable (hG := hG)) W ec stopped errc err)) :=
-  etcdmain.afterStart.law_holds (fun r0 => etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d W hstart wp_HandleInterrupts wp_notifySystemd wp_URLsString
+  etcdmain.afterStart.law_holds (fun r0 => etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d W hstart wp_HandleInterrupts wp_notifySystemd
+    (types.URLs.String.wp_proof (types.URLs.StringSlice.wp_proofP http.URLStringAny_ok))
     (osutil.Exit.wp_proof _root_.Perennial.sync.Mutex.wp_Lock flags.os.wp_Exit) flags.os.wp_Exit strings.Contains.wp_proof
     embed_config.embed.Config.wp_InitialClusterFromName flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal flags.zap.wp_String zap.Strings.wp_proof
     zap.Error.wp_proof

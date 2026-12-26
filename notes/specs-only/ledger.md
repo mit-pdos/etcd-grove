@@ -8,6 +8,23 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-26: `promhttp.Handler()` is an axiom, and `serveVars` a trusted body of which nothing is claimed (`p2-su-bodies-land/2026-12-26`)
+
+- **Specs.** `etcdhttp.HandleVersion.law`, `HandleDebug.law` and `HandleMetrics.law`: until now hypotheses (`embed.ServeClientsLaws`), texts unchanged. Proved.
+- **New trust.** The axiom `promhttp.Handler.implOk` over the opaque `promhttp.Handler.impl`, and the opaque `serveVars.body` with no axiom.
+- **Evidence.** `notes/axiom-review/promhttp-handler.md`; Go: `examples/axiomcx/promhttphandler`.
+- **Consequence.** `embed.Etcd.serveClients.wp_linked` asks for a run whose `httpmuxgo121` GODEBUG setting is not `"1"`, as `http.HandleFunc_spec` does; its callers have it
+  (`Stage1.MainPremises.mux`).
+- **Decision.** Approved by coordinator-E after the review (#102, comments 8088818225 and 8093745918).
+
+## 2026-12-26: `URLs.String` reads a URL's `User` (`p2-su-bodies-land/2026-12-26`)
+
+- **Spec.** `types.URLs.String.law` (`Spec/go_etcd_io/etcd/client/pkg/v3/types/URLs__String.lean`), until now a hypothesis (`MainLaws.urlsString`).
+- **Defect.** It took any URL. `URL.String` reads `*u.User` if the field is not nil, and the law owned nothing there.
+- **Evidence.** Reading (`net/url/url.go`, `Userinfo.String`). The axiom `http.URLStringAny_ok` has the same defect: known, `notes/axiom-review/translated-bodies.md`.
+- **Change.** It takes plain URLs (`http.urlRootPlain`), which its one caller has (`etcdmain.afterStart.law_holds`). Proved over the translated body.
+- **Decision.** No axiom's text and no top-level theorem changes. The translated body moves the trust rows of 15 axioms: not yet approved (#102).
+
 ## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
 
 - **Spec.** `defaultFeatureSupportChecker.CheckClient.implOk`'s premise `checkClientOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`).

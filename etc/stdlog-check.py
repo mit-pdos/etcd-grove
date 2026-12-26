@@ -69,6 +69,8 @@ CRAQ = P + "github_com.despreston.go_craq."
 FIX = ("the fix is a premise, not an entry of ALLOW: ServerServe_implOk (Proof/net/http/AxiomsCore.lean) must ask that a nil ErrorLog comes with "
        "a standard logger whose writer does not panic")
 
+EH = P + "go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp."
+SV, SVB = "go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.serveVars", "etcdhttp.serveVars's body"
 OWN, CELL, SETOUT = "ownLogger", "a log.Logger or a field of one", "(*log.Logger).SetOutput"
 OUT, OUTMU, STD = "log.Logger's out", "log.Logger's outMu", "StdLogger"
 
@@ -92,6 +94,12 @@ ALLOW = {
     (STD, CRAQ + "LoggerPrintln.implOk"): CRAQSPEC,
     (STD, CRAQ + "LoggerPrintln.spec"): CRAQSPEC,
     (STD, CRAQ + "NodeP.nodeFields"): "go-craq's node keeps the logger it was given: a pure fact in its invariant",
+    # not a logger: the opaque handler of `/debug/vars`, of which nothing is claimed. A finding here is a new claim about it: review it, no premise of `Serve`
+    (SV, EH + "serveVars.impl"): "the trusted body: a function of two arguments that runs `serveVars.body` (pinned)",
+    (SVB, EH + "serveVars.impl"): "the trusted body: a function of two arguments that runs `serveVars.body` (pinned)",
+    (SV, EH + "Assumptions"): "the table entry of that body",
+    # No result imports `HandleDebug`'s proof yet, so the check does not read it. Once one does (etcd's own `main` in the deployment), three more findings appear, to be
+    # added here: (SV, P + "EtcdGrove.etcdhttp.serveVars_ne_nil"), all that `HandleFunc` needs, and (SV and SVB, EH + "serveVars.impl.eq_1"), the equation Lean makes for it
     (OWN, P + "log.New.spec"): "the memory of the logger that `New` allocates, another one than `log.std` (pinned)",
     (OWN, P + "log.Logger.SetOutput.spec"): SETTER,
     (OWN, P + "log.Logger.SetPrefix.spec"): SETTER,
@@ -138,6 +146,8 @@ PINS = {
     ("Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean", "LogDefault.implOk"): CRAQSPEC,
     ("Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean", "LoggerPrintf.implOk"): CRAQSPEC,
     ("Craq/Proof/github_com/despreston/go_craq/Craq/LogAx.lean", "LoggerPrintln.implOk"): CRAQSPEC,
+    ("TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp.lean", "serveVars.body"): "`opaque`, and no axiom: no proof can run the handler",
+    ("TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp.lean", "serveVars.impl"): "a function of two arguments, and nothing else is said of it",
     ("TrustedCode/os.lean", "Stderr.init"): "an address from `GoPrealloc`: an access through it has no proof",
     ("Proof/os/PkgInit.lean", "conjunct os.Stderr"): "the variable, read-only; the `File`'s address is bound in the conjunct",
     ("Proof/net/http/Preds.lean", "httpSrvCfgOk"): "a premise of the axiom itself: a nil `ErrorLog`, or a logger that discards",
@@ -149,7 +159,7 @@ CAUGHT = {
     "caught_std_pointsto": "log.std", "caught_std_literal": "log.std", "caught_std_fact": "log.std", "caught_std_alias": "log.std",
     "caught_std_theorem": "log.std", "caught_ownLogger": OWN, "caught_ownLoggerDiscard": OWN, "caught_logger_cell": CELL, "caught_out": OUT, "caught_outMu": OUTMU,
     "caught_SetOutput_spec": SETOUT, "caught_SetOutput_body": SETOUT, "caught_Default_opaque": "log.Default",
-    "caught_stderr_file": "os.Stderr", "caught_StdLogger": STD, "caught_flag": CELL,
+    "caught_stderr_file": "os.Stderr", "caught_serveVars_body": SVB, "caught_StdLogger": STD, "caught_flag": CELL,
 }
 LIMITS = {
     "limit_every_variable": "a claim about every variable",
