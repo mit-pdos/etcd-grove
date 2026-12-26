@@ -68291,4 +68291,12 @@ The two production deployment statements are unchanged.
 - **Also**: `Stop` calls `grpcsync.Event.Fire`, which had no translated body: the axiom would have spoken of a method that nothing pins (pin-check). It is now
   translated, in a commit of its own, which moves 35 fingerprints with no change of text.
 - **Evidence**: `/shared/tmp/ps2/p2-su-peers/serve-stop/request.md` (the source, Go runs, the variants that are false).
+### 2026-12-26: the error of `transport.NewTimeoutTransport` cannot be read (proposal, not approved)
+
+- **Spec**: the axiom `transport.NewTimeoutTransport.implOk`, over `implSpecP`.
+- **Defect**: too weak. Of an error it says only that it is not nil. etcd's main searches the error that comes up through `NewServer` for a `*DiscoveryError` and
+  logs it with `zap.Error`, which need `errReadable`. `transport.NewTimeoutTransport.specReadable` is a hypothesis of `etcdmain.MainLaws` for this.
+- **Proposed change** (`p2-su-transporterr/2026-12-26`): the axiom over `implSpecRd`, with `errReadable err` in place of `err ≠ nil`. `implSpecP` is the theorem
+  `transport.NewTimeoutTransport.implOkP`. `bootstrap.rtQ`, a hypothesis of the four interim bootstrap axioms, keeps `implSpecP`.
+- **Evidence**: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` (the source, Go runs, the variants that are false).
 - **Decision**: none yet.
