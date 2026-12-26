@@ -488,7 +488,10 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Htok⟩
     wp_apply (wp_kNew _ (bridges k) V (fun _ => iprop(True))) $$ [$Hlt]
       as %kc %cerr ⟨Hlt, Hcl⟩
-    · iframe #
+    · ihave #Htracing : tracingOff (GF := GF) $$ []
+      · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
+        iPkgInit
+      iframe #
       iunfold clientCfgOk
       simp only
       iframe #

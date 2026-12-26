@@ -64,7 +64,7 @@ theorem etcdmain.initMain.wp_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
     (hproxy : D.hasProxy = false) :
     {{ -- the start of the program
-        ownInitializing g ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
+        ownInitializing (pkgInitOff grpcFixers g) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
         -- about no package
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
       (App (Rec BAnon BAnon (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)))
@@ -72,11 +72,12 @@ theorem etcdmain.initMain.wp_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     {{ (v : val), RET v; False }} := by
   iintro %Φ ⟨Hown, Hreg, Hos, HR, HD, HF, Hargs⟩ HΦ
   wp_bind (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') _)
-  iapply _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize' hfips hbinlog hhost g Hinit $$ [Hown Hreg]
+  iapply _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize' hfips hbinlog hhost (pkgInitOff grpcFixers g)
+    (by unfold grpcFixers; solve_pkg_init_off Hinit) $$ [Hown Hreg]
   · iframe Hown Hreg
   inext
   iintro ⟨Hown, #Hpkg⟩
-  icases etcdmain.initialized_rows g $$ [$Hown $Hpkg] with ⟨-, Hown⟩
+  icases etcdmain.initialized_rows (pkgInitOff grpcFixers g) $$ [$Hown $Hpkg] with ⟨-, Hown⟩
   ihave #Hlvl : globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl $$ []
   · iapply hlvl
     iPkgInit

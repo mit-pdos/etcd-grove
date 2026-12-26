@@ -74,7 +74,10 @@ private theorem NewClients.wp_proofAt
   -- `clientv3.New(Config{Endpoints: eps, DialTimeout: ..., DialKeepAliveTime: ..., Logger: lg})`
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
   wp_apply wp_New $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
-  · iframe #
+  · ihave #Htracing : tracingOff (GF := GF) $$ []
+    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
+      iPkgInit
+    iframe #
     iunfold clientCfgOk
     simp only
     iframe #

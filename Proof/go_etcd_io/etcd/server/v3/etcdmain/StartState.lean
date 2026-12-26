@@ -87,14 +87,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`grpc.EnableTracing = false`**, by the holder of the program's package state. An open obligation, with no proof planned in this form: grpc's package
-fact (`grpcInit`) says that the variable is read-only for good, so nothing gives the right to store. A rule for the store must exclude a goroutine
-already inside grpc (`notes/specs-only/ledger.md`, "grpc, no change"; `startFlag` was withdrawn for want of that). -/
+/-- **`grpc.EnableTracing = false`**, by the holder of the program's package state, at a table that says that no package of `grpcFixers` is
+initialized. Proved: `etcdmain.storeTracing_law_holds` (`storeTracing.lean`). A goroutine inside grpc has `tracingOff`, from the start being over or from
+one of `grpcFixers` being initialized; the precondition contradicts both, so there is none (`notes/specs-only/ledger.md`, "grpc's `EnableTracing`"). -/
 abbrev etcdmain.storeTracing.law : Prop :=
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ ownInitLb g σ0 }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 }}
     (App (Val (GoInstruction (GoStore go.bool))) (Val (PairV #(globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) #false)))
-  {{ RET #(); ownInitLb g σ0 }}
+  {{ RET #(); ownInitLb (pkgInitOff grpcFixers g) σ0 }}
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 

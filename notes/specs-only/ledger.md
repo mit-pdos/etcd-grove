@@ -68190,3 +68190,16 @@ The two production deployment statements are unchanged.
 - **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime` (1s), a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). It would be kept in
   `internalInit`, which changes the meaning of 30 axioms (measured the same way) and assumes nothing: the initializer's proof still proves the fact.
 - **Decision**: none yet; nothing trusted changed.
+
+### 2026-12-25: grpc's `EnableTracing`, a variable set at the start (`p2-su-tracingoff`; proposal, not landed)
+
+- **Defect.** grpc's package fact said `EnableTracing ↦□ false`, so `etcdmain.storeTracing.law` (`main`'s first statement stores `false` there) was false, and every theorem with it among its hypotheses
+  (`etcdmain.MainLaws`) said nothing.
+- **Change** (the shape of #102, comment 8061829508; approval withdrawn, see the decision). `fixCell S a v` (`Proof/runtime/FixCell.lean`) is `startCell` with a second way to become read-only: a package of `S` is initialized. `grpcInit` has it for
+  `EnableTracing` at `grpcFixers` (`etcdstart`, `grpcdriver`, `etcdutl/v3/snapshot`, QuePaxa's `raxos/replica/src`). `tracingOff` is the read-only fact (`Proof/google_golang_org/grpc/TracingOff.lean`). It is a premise of
+  `grpc.{NewClient,Dial,DialContext,NewServer}.spec`, a clause of `grpcConnCore`, `grpcSrvNew`, `clientCfgOk`, `retryClientOk`, `clientCoreAt` and `v3rpc.grpcCfgOk`, and in the four packages' facts.
+- **The store** is proved (`etcdmain.storeTracing_law_holds`), at a table of the package state that says that none of `grpcFixers` is initialized (`pkgInitOff grpcFixers g`). `MainLaws.storeTracing` is gone.
+- **Statements that changed beyond the approved list**, each because a callee's or a carrier's did: `etcdmain.Main.spec`, `etcdmain.initMain.wp_of`, `Stage1.etcdMain.law` and `Stage1.etcdMain_run` (the table);
+  `client.grpcCfgOk_of_startedM` and its `.law` (a fancy update in place of a basic one: a started server's rafthttp transport has `startOver`, which gives `tracingOff`); `grpcproxy.wp_NewServer` (`tracingOff`).
+- **Open: the deployed member.** `examples/etcd/dist/server` imports `etcdstart`, so once it is initialized the store has no proof, and the rows of `Stage1.etcdMain.law` contradict each other.
+- **Decision.** The approval was withdrawn on 2026-12-25, because of the deployed member. The candidate takes `etcdstart` out of the list, which then names programs of clients; it is counted and not converted.

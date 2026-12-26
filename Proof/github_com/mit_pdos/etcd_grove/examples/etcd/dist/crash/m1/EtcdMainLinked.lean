@@ -5,8 +5,10 @@
 `etcdmain.Main(args)` is safe and never returns, and a crash at any time leaves the crash invariant of the next generation. `args` is the program's name
 and the member's flags (`mainArgs`, the text of `server.Args`) without a metrics address.
 
-**What it is worth today: nothing can use it yet.** One of its Go hypotheses, `etcdmain.MainLaws.storeTracing`, has no proof while grpc's package fact keeps `grpc.EnableTracing` read-only: `startEtcdOrProxyV2` stores to that variable, and a store needs its
-full points-to. What the theorem shows is that the pieces proved so far fit together, and it lists what is left:
+**What it is worth today: nothing can use it yet**, because its rows contradict each other. `startEtcdOrProxyV2` stores to `grpc.EnableTracing`, so the
+package state it starts with says that no package of `grpcFixers` is initialized (`pkgInitOff grpcFixers`), and `Stage1.wrapperGives` says that
+`examples/etcd/dist/server` is, which imports one of them, `examples/lib/etcdstart` (#102, 2026-12-25). What the theorem shows is that the pieces proved so
+far fit together, and it lists what is left:
 
 * `etcdmain.MainLaws`: the Go functions with no proof, or with a trust-boundary spec that is not proved, or not linked yet;
 * `Stage1.wrapperGives`: what the Go wrapper around `etcdmain.Main` checks or initializes, and nothing in etcd does;
@@ -66,8 +68,6 @@ structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
   handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
   /-- `daemon.SdNotify`, by `NOTIFY_SOCKET`: not decided. -/
   notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG)
-  /-- **Not provable today**: it stores to a variable that grpc's package fact keeps read-only (see the file header). -/
-  storeTracing : etcdmain.storeTracing.law (GF := GF) (hG := hG)
   /- functions translated by name only, or facts that a package's initialization does not give -/
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
@@ -124,7 +124,7 @@ structure Stage1.MainPremises (lm : lease.Mode) : Prop where
   mux : net.http.godebugHttpmuxgo121 ≠ go!"1"
 
 /-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine**, with the KV floor `g` and the service table
-`Svc` (see the file header; **no use today**, because `etcdmain.MainLaws.storeTracing` has no proof). After an update, two parts: the call is safe and never
+`Svc` (see the file header; **no use today**, because the package state's row contradicts `Stage1.wrapperGives`). After an update, two parts: the call is safe and never
 returns; and, whenever the machine crashes, the next generation `L'` has the member's crash invariant again. -/
 abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
@@ -134,7 +134,7 @@ abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Opti
     (-- the member's crash invariant, and what the wrapper gives
      Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.wrapperGives L ∗
      -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and a package variable
-     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb ig σ0 ∗ threadTok ∗
+     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb (pkgInitOff grpcFixers ig) σ0 ∗ threadTok ∗
      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
      -- the arguments
      argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
@@ -234,7 +234,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     -- the rows are those of `Stage1.etcdMain.law`, in its order, `Robust.memberGenR` replaced
     Stage1.mainBooted hp L ∗ Stage1.wrapperGives L ∗
-     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb ig σ0 ∗ threadTok ∗
+     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb (pkgInitOff grpcFixers ig) σ0 ∗ threadTok ∗
      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
      argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
      configRepr cv d i ∗ memberDistFacts c d bl i Addr ∗ monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗
@@ -315,7 +315,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
     (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
   have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
-    (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart
+    (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hstart
       (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
       hlaws.sprintfEnabled hlaws.compact)
   iapply hMain argsSl prog _ ig σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD

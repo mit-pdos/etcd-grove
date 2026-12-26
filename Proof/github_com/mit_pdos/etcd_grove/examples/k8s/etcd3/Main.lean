@@ -199,7 +199,10 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   icases etcdstart.srvGoRes_level0 srv $$ Hgo with ⟨Hlt, -⟩
   haveI : ThreadBoundLe GF (2 ^ 28) := ⟨Htb⟩
   wp_apply (wp_kNew _ [go!"127.0.0.1:23896"] V (fun _ => iprop(True))) $$ [$Hlt] as %kc %cerr ⟨Hlt, Hcl⟩
-  · iframe #
+  · ihave #Htracing : tracingOff (GF := GF) $$ []
+    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
+      iPkgInit
+    iframe #
     iunfold clientCfgOk
     simp only
     iframe #

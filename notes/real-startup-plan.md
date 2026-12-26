@@ -232,7 +232,7 @@ few error returns; `bootstrapBackend.lean` (4,108) and `bootstrapRestartBranch.l
 **To keep it small**: state the new posts as variants beside the old ones, the old ones following by dropping the fact, so that MainLogger's path
 does not change.
 
-## 9. Finding 7: ownership of the variables main writes (landed 2026-12-24 for rafthttp's two timeouts; `grpc.EnableTracing` open)
+## 9. Finding 7: ownership of the variables main writes (landed 2026-12-24 for rafthttp's two timeouts; `grpc.EnableTracing` converted 2026-12-25, not landed)
 
 The text up to "It covers only stores" describes the prototype; `Proof/runtime/StartCell.lean` is what landed.
 
@@ -252,13 +252,15 @@ It covers only stores of the value the variable already has. That is what main d
 **What carries `startOver`**: `netHttpOk` (persistent; `Transport.Start` and every `NewServer` variant already took it), so that `NewServer`'s specs
 kept their text. The adequacy proofs supply it, where they dropped the package state before, so no adequacy theorem gained a hypothesis.
 
-**`grpc.EnableTracing`, open.** `etcdmain` stores `false` (`etcdmain/etcd.go:44`), the value it has; `embed` stores `true` only at log level debug, which
-`Args` does not set. `grpcInit` says that the variable is read-only and false for good, so the store has no proof. Two rules do not do:
+**`grpc.EnableTracing`.** `etcdmain` stores `false` (`etcdmain/etcd.go:44`), the value it has; `embed` stores `true` only at log level debug, which
+`Args` does not set. `grpcInit` said that the variable is read-only and false for good, so the store had no proof. Two rules do not do:
 - `startCell` alone lends the holder of the package state the whole variable: a program could store `true`, never end the start, and still call
   `ClientConn.Invoke`, whose axiom holds only while the variable is `false`.
 - `startFlag` (only the value already there may be stored) was withdrawn: a goroutine already inside `Invoke`, `NewStream` or `Serve` may read the
   variable during the store, a data race in Go, and those axioms asked only for `isPkgInit` (`notes/specs-only/ledger.md`).
-What is being prepared is `startCell` with `startOver` required to enter grpc: about 98 statements if each caller takes it as a premise; a cheaper carrier is being looked for.
+What replaced it: `fixCell`, a `startCell` that also becomes read-only once one of four packages is initialized, which etcd's `main` does not import, and `tracingOff` required to enter grpc
+(`notes/specs-only/ledger.md`, "grpc's `EnableTracing`"). The store is proved. **Open**: the deployed member's package `examples/etcd/dist/server` imports one of the four, `etcdstart`, so at the member the store
+still has no proof.
 
 `grpclog`'s logger already has this form (`hookCell`), and `SetLoggerV2` is proved with it.
 
@@ -431,7 +433,7 @@ Missing from the model or the proof:
 
 - **B9**, HTTP/1 clients of the client port: `cmux.HTTP1`'s spec has no proof and covers clients that send the HTTP/2 preface only, and an address has one protocol. A theorem about etcd's main must say that its client
   addresses serve gRPC clients only, or the protocol must cover both.
-- **B10**, `grpc.EnableTracing`'s store: section 9.
+- **B10**, `grpc.EnableTracing`'s store at the deployed member, whose package imports `etcdstart`: section 9.
 - **B11**, `transport.NewTimeoutTransport`'s error must be readable: section 8.
 - **B12**, trusted changes not asked for yet: the client's HTTP/2 preface (section 4, T2c), `GOMAXPROCS` and `NumCPU` (T8), and a bound on `runtime.FDLimit`'s result, which `configureClientListeners` subtracts from and
   converts to `int`.
@@ -528,8 +530,8 @@ at any time leaves the next generation's crash invariant. `args` is the program'
 (`Stage1.memberFlags`). `Main`'s own body is proved (`etcdmain.Main.spec`): on amd64 `checkSupportArch` only makes a logger, and an argument `--name=value` is no subcommand, so
 cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is proved from `WellFormed` (`memberArgs_startMore`, `dist/crash/robust/StartMore.lean`).
 
-**`MainLaws.storeTracing` has no proof** while grpc's package fact keeps
-`EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
+**Its rows contradict each other today**: the package state says that no package of `grpcFixers` is initialized, for the store `grpc.EnableTracing = false`, and `Stage1.wrapperGives` says that
+`examples/etcd/dist/server` is, which imports `etcdstart` (section 9). The Go hypotheses left are the fields of `etcdmain.MainLaws`.
 
 The theorem is for any KV floor `g` of the member and any service table that the member serves (`Stage1.ServedAs`, `ServedTablesLinked.lean`).
 `Stage1.etcdMain_plain`, `_maint` and `_snapshot` are its instances at the classes of deployment below. Not joined yet to the crash boot: next section.
@@ -556,7 +558,7 @@ It is an address of its own, not the client address.
 | `memberDistFacts`, `monoListLbOwn high`, `authExpiryCap`, `spenderRun`, `startBoth g` | yes (the row `Rg`) |
 | the client address at the table (`grpcAddrAt`) | yes, from `memberDistFacts`' address fact, in all four classes |
 | `configRepr`, `threadTok` | yes |
-| `ownInitLb` | yes, but `ThmA` turns it into `startOver` first; `etcdMain` needs it before that |
+| `ownInitLb` | yes, but `ThmA` turns it into `startOver` first; `etcdMain` needs it before that. Its table must say that no package of `grpcFixers` is initialized, which is false at the member (section 9) |
 | `embed.metricsRights` | the rights are allocated at the start (`Stage1.regKeys_allocPromhttp`), but prometheus's fact at their registry name is missing (below). `server.regQs` grows once the program imports `etcdmain`; the check of distinct names is then redone |
 | `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
@@ -564,7 +566,7 @@ It is an address of its own, not the client address.
 | `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows |
 | `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: eleven, among them `storeTracing`, which cannot be proved today |
+| the hypotheses `MainLaws` | missing: ten |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
