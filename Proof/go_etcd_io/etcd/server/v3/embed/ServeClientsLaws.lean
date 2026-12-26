@@ -2,8 +2,8 @@
 What `(e *Etcd).serveClients()` (`server/embed/etcd.go:759`) needs of its callees: the four functions that register the handlers of the client port's
 HTTP side, and the option for keepalive. (real start-up P9, 2026-12-25; lean-first, no Rocq counterpart)
 
-* `etcdhttp.HandleDebug.law`, `etcdhttp.HandleMetrics.law`: **not proved**. The two functions are translated by name
-  only. `etcdhttp.HandleVersion.law` (its own `Spec` file) is proved. Each law says what the call does to the mux: one more pattern, with a handler that `ServeMux` accepts. None says that serving the handler is
+* `etcdhttp.HandleMetrics.law`: **not proved**. The function is translated by name only. `etcdhttp.HandleDebug.law` and
+  `etcdhttp.HandleVersion.law` (their own `Spec` files) are proved. Each law says what the call does to the mux: one more pattern, with a handler that `ServeMux` accepts. None says that serving the handler is
   safe, or what it answers. Nothing here needs it: `serve` gives this mux only to the HTTP/1 listener, which never gets a connection
   (`Proof/net/http/ServeNoConnProposal.lean`).
 * `embed.metricsRights`: what the caller of `HandleMetrics` must have, as a panic is possible without it.
@@ -15,6 +15,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.embed.ServeParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleDebug
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleVersion
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
 public import Proof.net.http.Boundary
@@ -35,11 +36,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
-
-/-- `etcdhttp.HandleDebug(mux)` (`etcdhttp/debug.go`): `mux.HandleFunc("/debug/vars", serveVars)`. An open obligation (see the file header). -/
-abbrev etcdhttp.HandleDebug.law : Prop :=
-  ∀ mux : Loc, etcdhttp.registers (GF := GF) (hG := hG) go!"/debug/vars" iprop(True) mux
-    (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleDebug)) (Val #mux))
 
 /-- The two metrics that `promhttp.Handler()` registers (client_golang v1.24.1, `promhttp/http.go`, `InstrumentMetricHandler`). -/
 def embed.promhttpNames : List GoString :=
