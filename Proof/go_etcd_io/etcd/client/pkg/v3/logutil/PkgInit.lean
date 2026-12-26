@@ -29,7 +29,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Se
 
 namespace go_etcd_io.etcd.client.pkg.v3.logutil
 
-/-- `DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. -/
+/-- `DefaultZapLoggerConfig` holds some configuration, `DefaultLogFormat` holds `"json"` and `DefaultLogLevel` `"info"`, for good. -/
 def logutilInit : IProp GF :=
   iprop((∃ c : _root_.Perennial.go_uber_org.zap.Config, globalAddr DefaultZapLoggerConfig ↦□ c) ∗
     globalAddr DefaultLogFormat ↦□ go!"json" ∗ globalAddr DefaultLogLevel ↦□ go!"info")

@@ -68196,3 +68196,11 @@ The two production deployment statements are unchanged.
   `v3rpc.Server` with `serveClients`' options (`embed.wp_Server_clientOpts`) and `grpc.KeepaliveParams.lawDefaults` are proved, and `etcdmain.MainLaws` and `embed.ServeClientsLaws` lose a field each.
 - **Decision**: approved by coordinator-E (issue #102, comment 8081060973). The condition, a list of every read of the parameters in grpc-go v1.84.0, is met: each goes through the transport's
   defaulting, so zero and etcd's values are the same to it.
+
+### 2026-12-25: `logutil`'s package fact has `DefaultLogLevel`
+
+- **Spec**: `logutilInit` (`Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean`); `Stage1.mainRows`, `Stage1.mainNamed`, `etcdmain.initStart.wp_of`, `etcdmain.initMain.wp_of`.
+- **Defect**: `startEtcdOrProxyV2` reads `logutil.DefaultLogLevel`, and no theorem gave its row: `logutil`'s initializer dropped it. The start's checks and `Stage1.etcdMain_run` took it as a premise.
+- **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
+  premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
+- **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
