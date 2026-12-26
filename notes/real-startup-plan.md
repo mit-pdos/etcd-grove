@@ -897,7 +897,7 @@ What is not proved, and does not build on the branch:
 | `gomaxprocs`, `numCPU` | true | no body | a trusted body, or a model in Perennial |
 | `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
 | `serveStop` | true | the axiom `grpc.Server.Serve.wp_proof` with one `Stop` (proposed) | **linked**, 2026-12-26; the reviewers |
-| `preface` | true with no proxy and no TLS | the axiom `grpcCliPI_first`, word for word | the reviewers |
+| `preface` | true with no proxy and no TLS | the axiom `grpcCliPI_first`, word for word | **linked**, 2026-12-26 (its docstring and `notes/audit.md` record coordinator-E's approval, #102) |
 | `httpServe` | true | the axiom `http.ServerServe_noConn_implOk`, word for word (proposed) | the reviewers |
 | `timeoutTransport` | true | the axiom `transport.NewTimeoutTransport.implOk` with an error that can be read (proposed) | **linked**, 2026-12-26; the reviewers |
 | `handleInterrupts` | true if no signal comes | body; `signal.Notify`'s axiom says that none comes | a proof; whether signals come is not decided |
@@ -910,7 +910,7 @@ the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law ca
 
 Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
 `etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
-`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` still rests on `preface` and `httpServe`.
+`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` still rests on `httpServe`.
 
 **What each waits for** (2026-12-26, on `p2-su-wrapper` with both merged). No field waits only for a proof that nobody has written.
 
@@ -918,7 +918,6 @@ Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs
 |---|---|
 | `gomaxprocs`, `numCPU` | Perennial: a trusted body for each (`notes/perennial-changes.md`). Then theorems, with no axiom |
 | `compact` | Perennial: goose's guard. Then a theorem |
-| `serveClients.preface` | approval of `grpcCliPI_first` |
 | `serveClients.httpServe` | approval of `http.ServerServe_noConn_implOk` |
 | `handleInterrupts` | the choice whether a member gets signals. If none: a proof over the axiom `os.signal.Notify.implOkQuietSigs`, which rabia's theorem has already |
 | `notifySystemd` | the choice about `NOTIFY_SOCKET`. If it is unset: a proof |

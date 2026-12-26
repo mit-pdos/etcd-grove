@@ -170,11 +170,6 @@ theorem Stage1.deployed_httpServe (L : GooseLocalGS etcdDistGF) (ig : GoString â
   iintro *
   itrivial
 
-/-- The client's preface: a statement about grpc's protocol, with no package fact and no call, so no package state can contradict it. It is the axiom
-`grpcCliPI_first` word for word (`InvGrpcDialOk.lean`). -/
-theorem Stage1.deployed_grpcPreface (Svc : GrpcSvc etcdDistGF) : embed.grpcPreface.law Svc :=
-  fun cn W => grpcCliPI_first Svc cn W
-
 end member
 
 end Perennial.EtcdGrove.etcd_dist.Skel
