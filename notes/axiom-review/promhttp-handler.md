@@ -30,7 +30,8 @@ The IDs that a running registry gets from `Handler()` are `descId` of the two na
 ## What callers use
 
 Only "not nil": `ServeMux.Handle` needs no more. No proof can serve `/metrics` or `/debug/vars`: `mux_handlerOk_spec` asks for `handlerFor` of every registered handler, and
-nothing gives it for these two. **No proof may need to run `serveVars`**: `etc/stdlog-check.py` pins its two definitions and fails on a new declaration about it.
+nothing gives it for these two. **No proof may need to run `serveVars`**: `etc/stdlog-check.py` pins its two definitions and fails on a new declaration about it in a module that a result
+imports. No result imports the proofs of these two handlers yet (2026-12-26): until the deployment runs etcd's own `main`, `promhttp.Handler.implOk` is in no trust report either.
 
 ## Not tried
 

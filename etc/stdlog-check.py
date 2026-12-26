@@ -97,10 +97,9 @@ ALLOW = {
     # not a logger: the opaque handler of `/debug/vars`, of which nothing is claimed. A finding here is a new claim about it: review it, no premise of `Serve`
     (SV, EH + "serveVars.impl"): "the trusted body: a function of two arguments that runs `serveVars.body` (pinned)",
     (SVB, EH + "serveVars.impl"): "the trusted body: a function of two arguments that runs `serveVars.body` (pinned)",
-    (SV, EH + "serveVars.impl.eq_1"): "that definition's equation (Lean makes it for a proof that unfolds it)",
-    (SVB, EH + "serveVars.impl.eq_1"): "that definition's equation (Lean makes it for a proof that unfolds it)",
     (SV, EH + "Assumptions"): "the table entry of that body",
-    (SV, P + "EtcdGrove.etcdhttp.serveVars_ne_nil"): "it is not a nil function: all that `HandleFunc` needs",
+    # No result imports `HandleDebug`'s proof yet, so the check does not read it. Once one does (etcd's own `main` in the deployment), three more findings appear, to be
+    # added here: (SV, P + "EtcdGrove.etcdhttp.serveVars_ne_nil"), all that `HandleFunc` needs, and (SV and SVB, EH + "serveVars.impl.eq_1"), the equation Lean makes for it
     (OWN, P + "log.New.spec"): "the memory of the logger that `New` allocates, another one than `log.std` (pinned)",
     (OWN, P + "log.Logger.SetOutput.spec"): SETTER,
     (OWN, P + "log.Logger.SetPrefix.spec"): SETTER,
