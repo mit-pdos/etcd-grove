@@ -23,7 +23,7 @@ One entry per defect, newest first, in this format:
 - **Defect.** It took any URL. `URL.String` reads `*u.User` if the field is not nil, and the law owned nothing there.
 - **Evidence.** Reading (`net/url/url.go`, `Userinfo.String`). The axiom `http.URLStringAny_ok` has the same defect: known, `notes/axiom-review/translated-bodies.md`.
 - **Change.** It takes plain URLs (`http.urlRootPlain`), which its one caller has (`etcdmain.afterStart.law_holds`). Proved over the translated body.
-- **Decision.** No axiom's text and no top-level theorem changes. The translated body moves the trust rows of 15 axioms: not yet approved (#102).
+- **Decision.** No axiom's text and no top-level theorem changes. The translated body moves the trust rows of 15 axioms: approved by coordinator-E (#102, comment 8093745918).
 
 ## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
 
