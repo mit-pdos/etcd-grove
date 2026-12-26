@@ -151,3 +151,18 @@ Consequence: no panic either way, so no counterexample to the axioms. `GracefulS
 or a claim that the model has every grpc-go behaviour of `GracefulStop`, must account for it (the model's
 `GracefulStop` returning needs the client, or the network, to close such a connection). Not fixed in the model
 on this branch (the grpc lead's decision).
+
+## After the listening law (2026-12-25; proposed, not approved)
+
+`grpcAddrAt_lisAddrProto` (`Proof/google_golang_org/grpc/InvGrpcListenOk.lean`, a theorem) names the protocols of an address that serves gRPC, and
+`grpcCliPI` has a second law, the axiom `grpcCliPI_first`: what it admits is a prefix of the preface or starts with it. This changes three passages above.
+
+- "It is the only law about the opaque `grpcCliPI`" and "the existentials cannot be identified with `grpcCliPI`/`grpcSrvPI`" no longer hold.
+- **Attack C.** "A Go check such as `if got != X { panic }` on the bytes read cannot be discharged, so no proved program panics on a false belief
+  about the wire" no longer holds for an acceptor and `X` "agrees with the preface". The reason is now: the one belief about the wire that a proof can
+  have there is `grpcCliPI_first`'s, and it is true. A dialer still learns nothing (`grpcSrvPI` has no law).
+- **Attack D.** An acceptor sees a named protocol. What it learns is again `grpcCliPI_first`'s.
+
+What a raw program can write is unchanged: a dialer a prefix of the preface, an acceptor nothing.
+Attacks on the law, by another agent of the same team: no counterexample. The best was a client that follows a redirect to a gRPC address. No
+sender with a spec does (`notes/axiom-review/http-reqat-no-query.md`), and none may without `httpProtoAt` of the target.

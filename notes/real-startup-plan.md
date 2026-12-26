@@ -565,7 +565,7 @@ It is an address of its own, not the client address.
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
 | `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
-| `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
+| `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
 | the hypotheses `MainLaws` | missing: ten |
 
@@ -656,7 +656,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `DefaultLogLevel` read-only | given: a conjunct of `logutil`'s package fact (approved, #102, comment 8083570616) |
 | `argsSl` | from `Args` (step 1) |
 | `memberDistFacts`, `monoListLbOwn high`, `authExpiryCap`, `spenderRun`, `startBoth g` | there (the row `Rg`) |
-| `lisAddrProto` at grpc's protocols | missing: waits for the listening law |
+| `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | `grpcAddrAt` at the client address | from `memberDistFacts` |
 | `embed.metricsRights` | `Stage1.regKeys_allocPromhttp` and `server.wp_initialize'_first`, in place of `regKeys_alloc` and `wp_initialize'` |
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
@@ -770,7 +770,7 @@ They are not full checks, because some rows are named there and not derived:
 | no proxy variable, no variable `ETCD_*` | the wrapper's check | a program to write; an empty environment meets it |
 | the arguments' slice | the wrapper | a program to write |
 | `configRepr` | `server.ConfigOf`'s spec | proved for today's program |
-| `lisAddrProto` at grpc's protocols | the client address (`grpcAddrAt`) | true by definition, but `grpcAddrAt` is sealed: needs a law from grpc's modules |
+| `lisAddrProto` at grpc's protocols | the client address (`grpcAddrAt`) | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | `netutil.GetDefaultHost.spec` | premise of the initializers' theorems | not proved, true of the function (below) |
 
 ### The statements

@@ -13,6 +13,10 @@ the claim.
 must record the query in `HReq` and state `reqAt` with it. It must not leave `RawQuery = ""`. Update this list in the
 same commit whenever a sender is added.
 
+**A second claim rests on this list** (2026-12-25): the axiom `grpcCliPI_first` (`InvGrpcDialOk.lean`) says that whatever is written to a gRPC
+address starts with the client preface. A client that follows a redirect to such an address writes `GET /…` there. So a sender that follows
+redirects needs, besides the query's record, `http.httpProtoAt` of every target it follows.
+
 ## The senders
 
 From a search of `Proof/`, `Spec/` and `etc/tcb-baseline.txt` for `NewRequest`, `Get`, `Do`, `RoundTrip` and trusted

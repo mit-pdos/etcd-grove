@@ -46,9 +46,10 @@ error) and the connection is closed, with no handler run; so `Server.Serve`'s ax
 model). -/
 axiom grpcCliPI_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcCliPI Svc cn clientPrefaceBytes
 
-/-- **Whatever is sent to a gRPC address starts with the client preface** (trust boundary, PROPOSAL, not approved: #102,
-2026-12-25; design (c)). The converse of `grpcCliPI_preface`: bytes `W` that `grpcCliPI Svc` admits on a connection are a
-prefix of HTTP/2's 24-byte client preface, or start with it. It is what lets a port that serves gRPC and HTTP/1 through
+/-- **Whatever is sent to a gRPC address starts with the client preface** (trust boundary; #102, 2026-12-25, design (c);
+approved by coordinator-E, #102 8069835182: "yes to 1–3 and the 78 rows", where 1 is "The `grpcConnCore` no-proxy condition,
+with no escape, and `grpcCliPI_first`: this closes the model gap rather than parking it"). The converse of
+`grpcCliPI_preface`: bytes `W` that `grpcCliPI Svc` admits on a connection are a prefix of HTTP/2's 24-byte client preface, or start with it. It is what lets a port that serves gRPC and HTTP/1 through
 `cmux` conclude that `Match(HTTP1())` gets no connection (`cmux.sentOk`, `cmux.prefaceOk`).
 Why it is true: `grpcCliPI` stands for what is written on connections to addresses that serve gRPC, and in the closed
 world each way to write there starts with the preface, or writes nothing:
@@ -62,17 +63,21 @@ world each way to write there starts with the preface, or writes nothing:
 2. **clientv3**: it dials through `NewClient` only (`client.go`, `Client.dial`), and passes on the caller's options (`clientDirect`, `InvClientNew.lean`).
    k8s's `CheckClient` (`defaultFeatureSupportChecker.CheckClient.implOk`) dials each endpoint anew through `Client.Dial`: its premise
    `checkClientOk` has `clientDialsDirect` (no proxy and no TLS).
-3. **Raw net code** that holds `ccDialOk a`, or `grpcAddrAt a Svc` through `grpcAddrAt_dialOk`: the protocols are existential there, and
-   the one thing known of them is `grpcCliPI_preface`, so it can write only a prefix of the preface. `net.Dial` uses no proxy.
+3. **Raw net code** that holds `ccDialOk a`, or `grpcAddrAt a Svc` through `grpcAddrAt_dialOk` or `grpcAddrAt_lisAddrProto`
+   (which names the protocols): the only law that permits a write is `grpcCliPI_preface`, so it can write only a prefix of the preface. `net.Dial` uses no proxy.
 4. **A bridge** (`third_party/bridge`) copies what its own client writes; that client is a grpc connection, or raw net code
    (point 3), which writes a prefix of the preface.
 5. **net/http's clients**, for which this law rests on their own specs: a client whose proxy is `a` would write `GET http://…` or
    `CONNECT` to `a`, and one sent to `a` itself `GET /…`. Each spec or axiom that sends a request asks for `httpProtoAt` of the address,
    or for its two parts (its protocol is HTTP, and this process uses no proxy for it), itself or inside a server's predicates. That excludes both.
    (The contract `promoteHTTPOk` does not ask for it; nothing supplies that contract.)
-   A new spec that sends an HTTP request must take `httpProtoAt`, and one that makes a gRPC connection `grpcDialDirect`.
-So it rests on two things: `Fs.EnvIs` in `http.noProxyEnv` (the environment is there and names no proxy; it cannot be had for free), and
-`httpProtoAt`, or its parts, in every spec that sends an HTTP request, the prober's included (`rafthttp.addPeerToProber`).
+   And none follows a redirect: a followed `Location` can name a gRPC address, where the client would write `GET /…`, with no `httpProtoAt` of it.
+   So **a new spec that sends an HTTP request must take `httpProtoAt` and must not follow redirects** (`http.redirLastOk`, or `RoundTrip`), unless
+   it has `httpProtoAt` of every target it follows; the senders are listed in `notes/axiom-review/http-reqat-no-query.md`. etcd has one client that
+   follows them, `server/etcdmain/grpc_proxy.go:630`; it has no spec. One that makes a gRPC connection must take `grpcDialDirect`.
+So it rests on three things: `Fs.EnvIs` in `http.noProxyEnv` (the environment is there and names no proxy; it cannot be had for free);
+`httpProtoAt`, or its parts, in every spec that sends an HTTP request, the prober's included (`rafthttp.addPeerToProber`); and no such spec
+following a redirect.
 The environment: `noProxyEnv` speaks of the initial one; `os.Setenv`, `Unsetenv` and `Clearenv` have neither model nor spec.
 It is true of the intended reading `grpcCliP Svc` (`grpcCliP_first`, `InvGrpcCallLib.lean`), which also meets
 `grpcCliPI_preface` (`grpcCliP_preface`), so the two laws are consistent. -/
@@ -128,12 +133,11 @@ trusted law `grpcCliPI_preface`. **W5 must re-prove it** when the opaques `grpcC
 replaced by `grpcCliP`/`grpcSrvP` (from `grpcCliP_preface` then; listed in W5's plan §6).
 What it exposes (r21, `notes/axiom-review/grpc-clipi-preface.md`, caveat 2): `ccDialOk a` holds the address's
 `addrProto` (its protocols existential), so a raw program may now also **dial** a gRPC address and **read**
-from it (learning nothing of the bytes: `Ps` is existential) and **accept** connections there as an acceptor
-that can write nothing (no fact about `grpcSrvPI`), as well as write a prefix of the preface. Sound for the
-same reason as the HTTP exposure reviewed in `notes/axiom-review/http-reserve-addrproto.md`
-(`httpAddrNet`): the existential protocols cannot be identified with grpc's (no `addrProto` agreement law,
-`grpcAddrAt` stays sealed), so a raw dialer is grpc's client cut short and a silent acceptor a server that
-stopped. -/
+from it (learning nothing of the bytes: `grpcSrvPI` has no law) and **accept** connections there as an acceptor
+that can write nothing (the same reason), as well as write a prefix of the preface. `grpcAddrAt_lisAddrProto`
+(`InvGrpcListenOk.lean`) names the protocols. No law of `grpcCliPI` permits more than a prefix of the preface, so a
+raw dialer is grpc's client cut short and a silent acceptor a server that stopped. An acceptor learns of the bytes
+it reads what `grpcCliPI_first` says. -/
 theorem grpcAddrAt_dialOk (a : GoString) (Svc : GrpcSvc GF) :
     grpcAddrAt (Gg := hG.goose_globalGS) a Svc ⊢ ccDialOk a := by
   unfold grpcAddrAt ccDialOk
