@@ -62,7 +62,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The Go laws that `etcdmain.Main` still rests on**, for a member whose clients call `Svc`. -/
 structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
-  /-- What serving the clients needs: grpc's `Stop`, the preface, `http.Server.Serve` with no connection, and three handlers. -/
+  /-- What serving the clients needs: grpc's `Stop`, the preface and `http.Server.Serve` with no connection. -/
   serveClients : embed.ServeClientsLaws (GF := GF) (hG := hG) Svc
   /-- `signal.Notify` and what a signal may do: not decided. -/
   handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)

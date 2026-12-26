@@ -7261,6 +7261,16 @@ SPECIAL[_EH]['finish'] = ([f'ipersist H{x}' for x in ['healthSuccess', 'healthFa
                                                       'healthCheckCounter']] +
                           FIN_PRE[:6] + ['imodintro', 'unfold etcdhttpInit', 'iframe #'])
 
+# (real start-up, 2026-12-26) promhttp's one translated variable, `pickDelegator`, and its `init`, which fills it.
+SPECIAL['github_com.prometheus.client_golang.prometheus.promhttp'] = dict(
+    doc='''Its fact is `True` (`PkgInit.lean`). Its initializer initializes its imports, makes `pickDelegator` (a slice of 32 functions, `delegator.go`) and
+runs its translated `init`, which stores functions in it.''',
+    alloc_types={'pickDelegator': 'GoSlice'},
+    before={'pickDelegator': ['try wp_auto', 'wp_apply wp_slice_make2 (V := GoFunc) (W64 32) $$ [] as %pd ⟨Hpd, -⟩', '· ipureintro; decide', 'try wp_auto'],
+            '$end': ['ihave %Hlen := ownSlice_len _ _ _ $$ Hpd', 'have Hl : sint.Z pd.len = 32 := by simp only [List.length_replicate] at Hlen; word',
+                     'repeat (rw [ite_eq_left_of_eq_true _ _ (eq_true (by rw [Hl]; decide))]; wp_auto; wp_apply wp_store_slice_index (V := GoFunc) pd _ _ _ $$ [Hpd] as Hpd; '
+                     '(iframe Hpd; ipureintro; simp only [List.length_set, List.length_replicate]; decide); try wp_auto)']})
+
 
 # The forwarding proxy (#102 item 1). The cache reads rpctypes.ErrGRPCCompacted and sets the
 # constructor's default capacity. The proxy registers all five metrics in metrics.go order.

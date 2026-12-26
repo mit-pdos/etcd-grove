@@ -10,6 +10,7 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
+public import Proof.github_com.prometheus.client_golang.prometheus.promhttp.PkgInit
 -- (#85, 2026-12-04) the packages the translated peer mux imports
 public import Perennial.Proof.fmt.Base
 public import Proof.encoding.json.Base

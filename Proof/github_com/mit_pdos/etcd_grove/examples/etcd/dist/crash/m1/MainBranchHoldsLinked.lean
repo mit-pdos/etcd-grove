@@ -5,7 +5,7 @@
 * `distMainBranch_of`: `distMainBranch.law`, which the crash theorems take, from two hypotheses, neither of them proved:
   * `distMainLaws.law`: `etcdmain.MainLaws` at every member. It **cannot be proved as the tree is**, so `distMainBranch_of` says nothing of a program yet:
     * `sprintfEnabled` is false of Perennial's `fmt`: `Sprintf("%v")` of a struct is stuck at `reflect.Value.Field` (by reading). The Go is safe;
-    * `gomaxprocs`, `numCPU`, `compact` and `serveClients`' three handlers are about functions translated by name only. No package's
+    * `gomaxprocs`, `numCPU` and `compact` are about functions translated by name only. No package's
       `Assumptions` says what these run, and the law is for every `go.Semantics`. Each needs a translated body, or a trusted one;
   * `distMainBranchHealth.law`: the same branch at a member with a health address (`--listen-metrics-urls` starts a listener that `embed.StartEtcd`'s proof
     does not cover). It runs the same functions, so the same holds of it;
