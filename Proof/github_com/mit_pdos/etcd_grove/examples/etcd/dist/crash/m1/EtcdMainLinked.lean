@@ -33,6 +33,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.M
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsKeepaliveLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.StartMore
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartEtcdLinked
+public import Proof.google_golang_org.grpc.InvGrpcListenOk
 
 @[expose] public section
 
@@ -140,10 +141,8 @@ abbrev Stage1.mainRows (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option G
      -- the member's place in the deployment, and what the clients have seen (as in the crash theorems)
      configRepr cv d i ∗ memberDistFacts c d bl i Addr ∗ monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗
      (if lm = .revocable then spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) else iprop(True)) ∗
-     -- the right to listen on its client address (`memberDistFacts` has the peer address's protocol). The next row implies it, but only grpc's own
-     -- modules can prove that: `grpcAddrAt` is sealed, and its law `grpcAddrAt_proto` does not name the protocols
-     lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) ∗
-     -- its client address is the one its clients call
+     -- its client address is the one its clients call; it gives the right to listen there (`grpcAddrAt_lisAddrProto`). `memberDistFacts` has the
+     -- peer address's protocol
      (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) cv.Client' Svc) ∗
      -- its generation's start of what the clients have seen (`memberBoth_alloc`, from the invariant of `etcd_dist`'s boot)
      startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
@@ -253,7 +252,12 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30 - 1) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
-  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, #Hlis, #Hac, Hstart, Hmet⟩
+  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, #Hac, Hstart, Hmet⟩
+  -- the right to listen on the client address, from the address
+  ihave #Hlis : lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) $$ []
+  · icases Hac with ⟨%σ, #Ha⟩
+    iapply grpcAddrAt_lisAddrProto cv.Client' Svc
+    iexact Ha
   -- the log level, from `logutil`'s package fact
   obtain ⟨lvl, hlvl⟩ : ∃ l : GoString, l = go!"info" := ⟨_, rfl⟩
   ihave #Hlvl := etcdmain.level_row $$ Hmain

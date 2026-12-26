@@ -72,16 +72,14 @@ with the others is an argument for each of them, not a theorem. Who gives each:
 * the environment: the wrapper, which returns at once if a proxy variable or a variable that starts with `ETCD_` is set. A machine whose environment is empty
   meets it (`fsRoots_env_unset`, `PremiseWitness.lean`);
 * the arguments: the program, which builds the slice;
-* the configuration: the program's literal of the deployment (`server.ConfigOf`'s spec);
-* the right to listen with grpc's protocols: it follows from the client address in `Addr` (`grpcAddrAt`), but `grpcAddrAt` is sealed and exports no such law. -/
-abbrev Stage1.mainNamed (Svc : GrpcSvc etcdDistGF) (L : GooseLocalGS etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice) :
+* the configuration: the program's literal of the deployment (`server.ConfigOf`'s spec). -/
+abbrev Stage1.mainNamed (L : GooseLocalGS etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice) :
     IProp etcdDistGF :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop((http.noProxyEnv (hG := hG) ∗ ⌜∀ n : GoString, go!"ETCD_" <+: n → Fs.fsEnv (L := atCtx L) n = []⌝) ∗
     argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
-    configRepr cv d i ∗
-    lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc))
+    configRepr cv d i)
 
 /-- **`Stage1.initsGive` at a deployed member's program**, from the initializers' theorems: `dist.server`'s and then `etcdmain`'s, from the empty package state
 (what the crash boot has, `Stage1.mainRows_of_boot`). This is the state before the program ends its start: today's program gives the package state up right after
@@ -151,7 +149,7 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
       ownGoState (∅ : GMap GoString Bool) ∗
       -- from the initializers, and the named rows: the run's precondition
       (∀ (ig : GoString → IProp etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice),
-        Stage1.initsGive L ig -∗ Stage1.mainNamed d i Svc L cv prog argsSl -∗
+        Stage1.initsGive L ig -∗ Stage1.mainNamed d i L cv prog argsSl -∗
           Stage1.mainBooted hp L ∗ Stage1.mainRows c d bl i Addr lm g Svc L cv prog argsSl ig ∅ high) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -178,7 +176,7 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
   iframe Hcrash
   isplitl [Hgs]
   · iexact Hgs
-  iintro %ig %cv %prog %argsSl ⟨Hown, #Hsrv, #Hmain, Hmet⟩ ⟨⟨#Hpx, %henv⟩, #Hargs, #Hcfg, #Hlis⟩
+  iintro %ig %cv %prog %argsSl ⟨Hown, #Hsrv, #Hmain, Hmet⟩ ⟨⟨#Hpx, %henv⟩, #Hargs, #Hcfg⟩
   ihave %hcl : ⌜cv.Client' = (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client⌝ $$ []
   · iunfold configRepr at Hcfg
     icases Hcfg with ⟨%m, %h, -⟩
@@ -187,7 +185,7 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
   ihave Hown := (ownInitializing_lb ig) $$ Hown
   iframe Hb
   iunfold Stage1.mainRows
-  iframe Hown Htok Hstart Hmet Hargs Hcfg Hdf Hhigh Hcap Hlis Hmain
+  iframe Hown Htok Hstart Hmet Hargs Hcfg Hdf Hhigh Hcap Hmain
   isplitr
   · iunfold Stage1.wrapperGives
     iframe Hsrv Hpx
@@ -316,7 +314,7 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
     Robust.memberPcViewAt (GF := etcdDistGF) (Stage1.memberI c d bl i) c d bl i g Addr L ∗ threadTok ⊢ |={⊤}=>
       Stage1.mainCrash c d bl i L ∗
       WP (Seq (App (Val server.initialize') (Val #())) (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #())))
-        {{ v, ⌜v = #()⌝ ∗ ∀ (cv : server.Config) (prog : GoString) (argsSl : GoSlice), Stage1.mainNamed d i Svc L cv prog argsSl -∗
+        {{ v, ⌜v = #()⌝ ∗ ∀ (cv : server.Config) (prog : GoString) (argsSl : GoSlice), Stage1.mainNamed d i L cv prog argsSl -∗
           WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
