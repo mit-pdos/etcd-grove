@@ -68162,10 +68162,13 @@ The two production deployment statements are unchanged.
 - **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
   their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
 - **Decision**: made; no axiom.
-- **What the preconditions rest on now** (`Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean`): `etcdmain.initMain.wp_of` runs `etcdmain`'s initializer and then
-  `Main(args)`, and takes `isPkgInit etcdmain` and the package state together from what the initializer leaves (`etcdmain.initialized_rows`). Not derived: `DefaultLogLevel ↦□ lvl`.
-  `logutil`'s initializer proves it (`"info"`) and drops it. A third conjunct of `logutilInit` gives it, and was tried, but it moves the fingerprints of the axioms whose
-  statements reach that package fact, so it waits for approval.
+- **What the preconditions rest on now** (`Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean`, corrected 2026-12-25): `etcdmain.initMain.wp_of` runs `etcdmain`'s
+  initializer and takes `isPkgInit etcdmain` and the package state together from what it leaves (`etcdmain.initialized_rows`). Then `Main(args)` is safe by `Main.spec`, given
+  `DefaultLogLevel ↦□ lvl` as a premise about the state after initialization. No theorem gives that row today, so this is not a full check of the precondition.
+  Until this correction the theorem had the hypothesis `isPkgInit logutil ⊢ DefaultLogLevel ↦□ lvl`. It is false for every `lvl`: `logutil`'s initializer establishes the package
+  fact while it still owns the variable in full, so with the hypothesis its first run proves `False` (checked in Lean, not kept). The theorem said nothing.
+  A third conjunct of `logutilInit` gives the row at `"info"`, and was tried, but it moves the fingerprints of the axioms whose statements reach that package fact, so it
+  waits for approval.
 
 ### 2026-12-25: `etcdmain.afterStart.law` proved over three laws
 
