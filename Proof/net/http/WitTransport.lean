@@ -80,7 +80,7 @@ the dial's error). -/
 theorem transport.NewTimeoutTransport.implOk_witness
     [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
     [_root_.Perennial.net.http.Assumptions] :
-    transport.NewTimeoutTransport.implSpecP (GF := GF) (hG := hG)
+    transport.NewTimeoutTransport.implSpecRd (GF := GF) (hG := hG)
       transport.NewTimeoutTransport.model http.rtModel (httpPredsInterp : http.HttpPreds GF) := by
   intro info dt rd wr _
   wp_start

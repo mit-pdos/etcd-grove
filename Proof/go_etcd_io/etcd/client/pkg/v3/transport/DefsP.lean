@@ -72,6 +72,40 @@ abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.Htt
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
 
+/-- **`transport.NewTimeoutTransport.implSpecP` whose error can be read** (proposal, not approved, 2026-12-26): `errReadable err` in place of
+`err ≠ nil`; the premise and the success are the same. etcd's main searches the error for a `*DiscoveryError` and logs it with `zap.Error`.
+
+True of Go: with no certificate and no key, `NewTransport` (`transport/transport.go:27`) fails with an error of `os.ReadFile` (`*fs.PathError`), of
+`x509.ParseCertificate` (`*errors.errorString`), or of `net.ResolveTCPAddr` (`*net.AddrError`, `*net.DNSError`, whose chain can hold a context's error).
+This assumes that the program leaves `net.DefaultResolver` alone (the axiom's docstring). None has `Format` or
+`Errors`, each unwraps to at most one error, and `Error()` returns. -/
+abbrev transport.NewTimeoutTransport.implSpecRd (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
+  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
+  transport.tlsEmpty info →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
+    (App (App (App (App (Val impl) (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
+  {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
+      errReadable err ∨ ⌜err = GoInterface.nil⌝ ∗
+        (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
+
+open Iris.ProofMode in
+/-- `implSpecP` from `implSpecRd`: an error that can be read is not `nil`. -/
+theorem transport.NewTimeoutTransport.implSpecP_of_rd (impl rtImpl : val) (Q : http.HttpPreds GF)
+    (h : transport.NewTimeoutTransport.implSpecRd (hG := hG) impl rtImpl Q) :
+    transport.NewTimeoutTransport.implSpecP (hG := hG) impl rtImpl Q := by
+  intro info dt rd wr hinfo
+  iintro %Φ Hp HΦ
+  iapply h info dt rd wr hinfo $$ Hp
+  inext
+  iintro %tr %err Hpost
+  iapply HΦ
+  icases Hpost with (Hr | H)
+  · ileft
+    cases err with
+    | nil => iunfold errReadable at Hr; iexfalso; iexact Hr
+    | ok ii => ipureintro; intro hc; cases hc
+  · iright; iexact H
+
 end peerRtP
 
 end EtcdGrove
