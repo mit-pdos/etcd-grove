@@ -15,7 +15,7 @@
 translate = ["!*", "healthSuccess", "healthFailed", "healthCheckGauge", "healthCheckCounter", "init.0",
   "peerMembersPath", "peerMemberPromotePrefix", "versionPath", "NewPeerHandler", "newPeerHandler",
   "newPeerMembersHandler", "peerMembersHandler.ServeHTTP", "newPeerMemberPromoteHandler",
-  "allowMethod", "versionHandler", "serveVersion",
+  "allowMethod", "versionHandler", "serveVersion", "HandleVersion",
   "checkAlarms", "checkLeader", "checkAPI", "CheckRegistry.Register", "CheckRegistry.RootPath",
   "CheckRegistry.runHealthChecks", "filterCheckList", "formatQuoted", "StringSet.List", "listToStringSet",
   "recordMetrics", "activeAlarmCheck", "readCheck", "learnerCheck",

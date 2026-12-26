@@ -3688,6 +3688,21 @@ noncomputable def allowMethod.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
+/-- go: version.go:30:6 -/
+noncomputable def HandleVersion.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "mux"
+  (Lam "server"
+  (Seq (App (Val exceptionDo)
+  (Let "server" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Server.ty))) (Var "server"))
+  (Let "mux" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val versionPath))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Server.ty))) (Var "server"))
+  (Let "$a1" (App (Val (GoInstruction (FuncResolve serveVersion []))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve versionHandler []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty) go!"HandleFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))) (Var "$a0")) (Var "$a1"))))))))
+  (Val #()))))
+
 /-- go: version.go:34:6 -/
 noncomputable def versionHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "server"
@@ -4269,6 +4284,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newPeerMembersHandler_unfold : FuncUnfold newPeerMembersHandler [] newPeerMembersHandler.impl
   newPeerMemberPromoteHandler_unfold : FuncUnfold newPeerMemberPromoteHandler [] newPeerMemberPromoteHandler.impl
   allowMethod_unfold : FuncUnfold allowMethod [] allowMethod.impl
+  HandleVersion_unfold : FuncUnfold HandleVersion [] HandleVersion.impl
   versionHandler_unfold : FuncUnfold versionHandler [] versionHandler.impl
   serveVersion_unfold : FuncUnfold serveVersion [] serveVersion.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
@@ -4343,6 +4359,7 @@ attribute [instance] Assumptions.ServerHealth_instance
   Assumptions.newPeerMembersHandler_unfold
   Assumptions.newPeerMemberPromoteHandler_unfold
   Assumptions.allowMethod_unfold
+  Assumptions.HandleVersion_unfold
   Assumptions.versionHandler_unfold
   Assumptions.serveVersion_unfold
   Assumptions.import_fmt_Assumption

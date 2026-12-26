@@ -46,18 +46,18 @@ theorem Stage1.serveClients_linkedKeepalive (Henv : EtcdEnv d) {lm : lease.Mode}
     (hS : Stage1.ServedAs c d i g backup Svc L) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    embed.ServeClientsLaws (GF := etcdDistGF) (hG := hG) Svc →
+    net.http.godebugHttpmuxgo121 ≠ go!"1" → embed.ServeClientsLaws (GF := etcdDistGF) (hG := hG) Svc →
     embed.Etcd.serveClients.law (GF := etcdDistGF) (hG := hG)
       (fun l => iprop(lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗
         Stage1.clientFrom c d i g Svc la L high))
       (Robust.memberServedRow c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) wt L high) (etcdmain.serving (fun _ => iprop(True))) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro laws
+  intro hmux laws
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
   exact Stage1.serveClients_linked c d bl i Henv hs g backup wt Svc L ht hrb la high hS
     (embed.wp_Server_clientOpts _ _ (CorruptionCheck.constructMaintenance_of_hash v3rpc.wp_NewMaintenanceServer_hash))
-    laws
+    hmux laws
 
 end member
 end etcd_dist.Skel
