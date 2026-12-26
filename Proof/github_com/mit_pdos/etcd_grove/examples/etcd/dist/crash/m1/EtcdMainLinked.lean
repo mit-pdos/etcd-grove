@@ -62,7 +62,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The Go laws that `etcdmain.Main` still rests on**, for a member whose clients call `Svc`. -/
 structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
-  /-- What serving the clients needs: grpc's `Stop`, the preface, `http.Server.Serve` with no connection, and three handlers. -/
+  /-- What serving the clients needs: grpc's `Stop`, the preface and `http.Server.Serve` with no connection. -/
   serveClients : embed.ServeClientsLaws (GF := GF) (hG := hG) Svc
   /-- `signal.Notify` and what a signal may do: not decided. -/
   handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
@@ -71,7 +71,6 @@ structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
   /- functions translated by name only, or facts that a package's initialization does not give -/
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
-  urlsString : types.URLs.String.law (GF := GF) (hG := hG)
   timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
   compact : slices.Compact.spec (GF := GF) (hG := hG)
 
@@ -315,7 +314,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     errReadable_ne_nil (etcdmain.serving_memberID _) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Robust.memberServedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
-    (Stage1.serveClients_linkedKeepalive c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.serveClients)
+    (Stage1.serveClients_linkedKeepalive c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS Hmux hlaws.serveClients)
     hlaws.gomaxprocs hlaws.numCPU
   have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
     (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs _) hStartEtcd hlaws.compact)
@@ -323,7 +322,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
   have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
     (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hstart
-      (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
+      (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd)
       hlaws.compact)
   iapply hMain argsSl prog _ ig σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
     $$ [HD Hown Hrun Htok Hsp Hstart Hmet]

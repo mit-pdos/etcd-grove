@@ -68266,3 +68266,11 @@ The two production deployment statements are unchanged.
 - **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
   premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
 - **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
+
+### 2026-12-26: the start's laws about functions without a body (`p2-su-bodies`; a proposal, two of its four commits not approved)
+
+- **Defect.** `types.URLs.String.law`, `etcdhttp.{HandleVersion,HandleDebug,HandleMetrics}.law` were about functions translated by name only, so nothing could prove them and no axiom could soundly state them.
+- **Change.** The texts are the same; the last three moved to `Spec/…/etcdhttp/`. `URLs.String` and `HandleVersion` are translated and proved. `HandleDebug` is proved over a trusted `serveVars`, of which nothing is
+  claimed but that it is a function. `HandleMetrics` is proved over the axiom `promhttp.Handler.implOk`. The four fields are gone from `MainLaws` and `embed.ServeClientsLaws`.
+- **Statements that changed for it**: `embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked` and `Stage1.serveClients_linkedKeepalive` take `net.http.godebugHttpmuxgo121 ≠ "1"`, which `HandleFunc_spec` needs and the member has.
+- **Decision**: open. The packet is `/shared/tmp/ps2/p2-su-peers/bodies/request.md`.

@@ -667,7 +667,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | eight missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `urlsString` (moves 15 rows), `timeoutTransport`, `compact`. (`sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
+| `MainLaws` | seven missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `timeoutTransport`, `compact`. (`urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
 
 **What differs with the choices that are open.**
 
@@ -895,10 +895,7 @@ What is not proved, and does not build on the branch:
 |---|---|---|---|
 | `sprintfEnabled` | true | **false**: `printValue` of the `atomic.Value` calls `reflect.Value.Field`, which is stuck in range; then `fmtsort.Sort` is stuck on a map | models of both in Perennial, or another log line in etcd. **The second is done** (`p2-su-gatelog/2026-12-25`, proposed, not approved): `SetFromMap` logs `f.String()`, and nothing takes the law |
 | `gomaxprocs`, `numCPU` | true | no body | a trusted body, or a model in Perennial |
-| `urlsString` | true | no body | translate `URLs.String`; then `StringSlice.specP` and `strings.Join` |
 | `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
-| `handleDebug`, `handleVersion` | true | no body | translate them; then `HandleFunc_spec`, at `Stage1.MainPremises.mux` |
-| `handleMetrics` | true | no body | translate it; `promhttp.Handler` proved or trusted |
 | `serveStop` | true | `Stop` has its body; `Serve` is an axiom that keeps the server | a stronger axiom for `Serve`, or a proof of it |
 | `preface` | true with no proxy and no TLS | the axiom `grpcCliPI_first`, word for word | the reviewers |
 | `httpServe` | true | the axiom `http.ServerServe_noConn_implOk`, word for word (proposed) | the reviewers |
@@ -910,6 +907,10 @@ What is not proved, and does not build on the branch:
 
 **No body** means that no package's `Assumptions` says what the function runs, and the law is for every `go.Semantics`. One that makes the function panic refutes it (the argument of
 the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law can be had neither as a theorem nor as an axiom before the function has a body, translated or trusted.
+
+Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
+`etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
+`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` still rests on `serveStop`, `preface` and `httpServe`.
 
 **The same holds of the crash theorems themselves**: the program runs these functions, so `etcd_robust.spec` and `k8s_robust.spec` over it cannot be proved until they have bodies.
 (`sprintfEnabled`'s call was on every run of `etcdmain.Main`: the member's command line sets `--feature-gates`.)

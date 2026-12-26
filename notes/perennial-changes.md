@@ -32,6 +32,14 @@ whole multiples of the element's size, so they coincide or are disjoint, and gc'
 `CompactFunc` (the same statement) then translate as they are; their specs are to be proved for any comparable element type. The guard is trusted, so this needs review. Not enough:
 "both sides are elements of slices of the same type" (proposed here on 2026-12-24) is unsound, because two `unsafe.Slice`s of a pointer-free struct can partially overlap.
 The other way, a source overlay that copies through a local variable, needs no change to goose but keeps an edited copy of the function.
+Tried 2026-12-26 in a private copy of goose with that one statement let through: the whole body translates, and `slices.Compact.spec`'s triple is proved of it for `[]string`, with no
+axiom (`/shared/tmp/ps2/p2-su-peers/bodies/lean/CompactScratch.lean`, not in the tree).
+
+### `runtime.GOMAXPROCS` and `runtime.NumCPU` have no body (2026-12-26, real start-up)
+
+`embed.print` logs both (`server/embed/etcd.go:330`). Perennial translates them by name only, so `runtime.GOMAXPROCS.law` and `runtime.NumCPU.law` ("some integer") can be neither
+proved nor soundly assumed; `etcdmain.MainLaws` has them as fields. Proposed: list both as `trusted` beside `Gosched`, with defined bodies in `TrustedCode/runtime.lean`,
+`λ: "n", ArbitraryInt` and `λ: <>, ArbitraryInt`. The laws are then theorems with no axiom (proved of these bodies in `ProcsScratch.lean`, same directory). Workaround: none here.
 
 ### fmt: `%q` of a `[]string` (2026-12-24, real start-up; proved here, upstreamable)
 

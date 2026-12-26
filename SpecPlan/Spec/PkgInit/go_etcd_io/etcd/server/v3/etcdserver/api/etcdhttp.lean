@@ -18,6 +18,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.auth
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.config
 public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3
 public import SpecPlan.Spec.PkgInit.models_lab.jsoncodec
+public import SpecPlan.Spec.PkgInit.github_com.prometheus.client_golang.prometheus.promhttp
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
