@@ -5,7 +5,7 @@
 module
 public import Proof.go_etcd_io.etcd.server.v3.embed.ServeClientsLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
-public import Proof.google_golang_org.grpc.KeepaliveParams
+public import Proof.go_etcd_io.etcd.server.v3.embed.Link
 
 @[expose] public section
 namespace Perennial.EtcdGrove
@@ -17,7 +17,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 /-- **`grpc.KeepaliveParams.lawDefaults`**: grpc's package fact has the least ping time (`grpc.keepaliveMinIs_of_init`). -/
 theorem grpc.KeepaliveParams.lawDefaults_holds [HasExt Net.netExt] [go_etcd_io.etcd.server.v3.embed.Assumptions] :
     grpc.KeepaliveParams.lawDefaults (GF := GF) (hG := hG) := by
-  refine grpc.KeepaliveParams.lawDefaults_of grpc.KeepaliveParams.wp_proof ?_
+  refine grpc.KeepaliveParams.lawDefaults_of embed_config.grpc.wp_KeepaliveParams ?_
   iintro #Hp
   iapply grpc.keepaliveMinIs_of_init
   iPkgInit
