@@ -23,6 +23,7 @@ theorem A's conclusion, the same statement as `etcdBootCOff_realOf`'s, over `∀
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ThmARealLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ThmAImageBootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FreshSelHandoverLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartWalkSelLinked
 

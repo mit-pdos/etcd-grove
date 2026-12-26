@@ -1,7 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
 **#92 stage 1: theorem A closed over the real member, with X04's open holes as named hypotheses** (the packaging of
-`notes/x04/RealCheck.lean`, zeldovich-4's landing lead, 2026-12-12). `etcdBootCOff_realOf` is `etcdBootCOff_real`
+`notes/x04/RealCheck.lean`, zeldovich-4's landing lead, 2026-12-12). `etcdBootCOff_realOf` (moved to
+`ThmARealBootLinked.lean`, 2026-12-25) is `etcdBootCOff_real`
 (RealCheck) with its `sorry` holes replaced by one hypothesis `H : ∀ [G], Stage1.Holes`, whose fields are
 exactly those holes, stated as RealCheck states them:
 
@@ -163,43 +164,6 @@ theorem Stage1.hServe [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semant
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   exact Serve_dist.specCanonOffNone_of_kvNR (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
     Serve_dist.kvNRim_law_of
-
-/-- **Stage 1's closed theorem A, over X04's open holes** (`Stage1.Holes`, one hypothesis): theorem A's conclusion
-(`etcdBootCOff_img` less its realization `Rf`, its hypotheses `hH` and the canonical `Serve`), with `Rf :=
-Stage1.realR Stage1.seamsX`, `hH := Stage1.realR_hyps H` and X03 (`Serve_dist.specCanonOffNone_of_kvNR`) proved. -/
-theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
-    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (H : ∀ [G : GooseGlobalGS .hasLC etcdDistGF], Stage1.Holes)
-    (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
-    (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
-    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
-    letI := etcdNetExtsCrashInterpD4b
-    ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
-    -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
-    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
-      ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
-        ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
-          ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
-            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-              m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
-          ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
-            Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
-          ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,
-            ⌜L.goose_go_local_context = lctx⌝ -∗
-            ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
-            Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
-            ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
-          [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb hCL
-  have he : EtcdEnv d := by
-    obtain ⟨_, _, h, _⟩ := Hp
-    exact h
-  exact etcdBootCOff_img d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (Stage1.seamsX (G := G)) d)
-    (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he Hfips) (fun L => Stage1.hServe L) hCL
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 

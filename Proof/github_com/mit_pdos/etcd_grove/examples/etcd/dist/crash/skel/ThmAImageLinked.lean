@@ -5,9 +5,10 @@
 the disk at rest over K1's node), its laws (2), (3), (5) are proved there (`imgR_boot`, `imgR_crash`,
 `imgR_restCrash`) from the components' K3 obligations (`ImgR.Specs`) and K1's lemmas; (1), (2) at a fresh disk and
 (3) of a fresh-booted generation from the fresh path's (`FreshSpecs`, `FacadeFresh.lean`); (4) `newServer` and the
-relation of the facade's image to K1's (`RecRel`) are the hypotheses left. `laws_imgR` assembles `MemberDiskI.Laws`; `etcdBootCOff_img` is A's body for the first class over it.
+relation of the facade's image to K1's (`RecRel`) are the hypotheses left. `laws_imgR` assembles `MemberDiskI.Laws`; `etcdBootCOff_img`
+(`ThmAImageBootLinked.lean`) is A's body for the first class over it.
 
-Linking (a `*Linked` module): it applies `ThmA`'s linking theorem `etcdBootCOff_R`. -/
+Linking (a `*Linked` module). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeFresh
@@ -83,43 +84,6 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     restCrash := imgR_restCrash R h.specs (memberClD c d bl) etcdCQ (fun _ _ h => h.2)
     newServer := h.newServer
     start := h.start }
-
-/-- **Theorem A's first class over the K1-based realization** (`etcdBootCOff_R` at `ImgR.I`): A's body for every
-family of realizations whose hypotheses hold, with the canonical dist `Serve`. -/
-theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
-    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
-    (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
-    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
-    letI := etcdNetExtsCrashInterpD4b
-    ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
-    ∀ (Rf : NetProtoGS → List LogEntry → ClusterNames → Nat → ImgR etcdDistGF),
-    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      ImgR.Hyps (Rf π boot c i) c d boot i) →
-    (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-      Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
-    -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
-    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
-      ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
-        ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
-          ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
-            Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-              m.1 (extLocal Fs.fsExt m.2.world).env (Pc i)⌝ ∗
-          ⌜∀ (j : Nat) (m : Expr × state), (clients d σc ++ nodeMachines d σn)[j]? = some m →
-            Net.DistBootWpSLT etcdThreads 0 etcdSteps m.1 m.2 (Ps j)⌝ ∗
-          ([∗list] i ↦ m ∈ servers d σs, ∀ L : GooseLocalGS etcdDistGF,
-            ⌜L.goose_go_local_context = lctx⌝ -∗
-            ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
-            Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
-            ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
-          [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb Rf hH hServe hCL
-  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb (fun π boot c i => ImgR.IB (Rf π boot c i))
-    (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) hServe hCL
 
 end thm
 
