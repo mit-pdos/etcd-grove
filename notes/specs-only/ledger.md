@@ -68215,3 +68215,11 @@ The two production deployment statements are unchanged.
   (`…/providers/prometheus/InitializeMetricsTracing.lean`), each of QuePaxa's six message predicates from its new form and one registry with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`), `bootstrap`'s two probes
   of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`), and `memberStart.member_both` (`examples/etcd/dist/server/MemberStartLinked.lean`), both branches at the member.
 - **Open.** `MainDeployment.spec` and `MainDeploymentLogger.spec` still take `startOver`: the member's program does not run etcd's `main` in this tree, and to join it they must take the package state.
+
+### 2026-12-25: `logutil`'s package fact has `DefaultLogLevel`
+
+- **Spec**: `logutilInit` (`Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean`); `Stage1.mainRows`, `Stage1.mainNamed`, `etcdmain.initStart.wp_of`, `etcdmain.initMain.wp_of`.
+- **Defect**: `startEtcdOrProxyV2` reads `logutil.DefaultLogLevel`, and no theorem gave its row: `logutil`'s initializer dropped it. The start's checks and `Stage1.etcdMain_run` took it as a premise.
+- **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
+  premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
+- **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.

@@ -13,7 +13,7 @@ before the program's first step) and what the initializers leave (`Stage1.initsG
 `Stage1.initsGive_of_inits` gives what the initializers leave, by their own theorems, at the state of a deployed member's program. `Stage1.deployedRun` puts the three
 together, and `Stage1.deployedMain.wp_of` and `Stage1.deployedStart.wp_of` check `Main.spec` and `startEtcdOrProxyV2.spec` at the same state.
 
-**What it does not say.** The named rows are not derived, and nothing here shows that they can be had with the others; `DefaultLogLevel`'s has no theorem today.
+**What it does not say.** The named rows are not derived, and nothing here shows that they can be had with the others.
 And it covers the preconditions only. `Stage1.etcdMain_run` also takes `etcdmain.MainLaws`, nine laws of Go functions that have no proof here
 (`EtcdMainLawsLinked.lean` checks their premises, not their truth).
 
@@ -75,17 +75,14 @@ with the others is an argument for each of them, not a theorem. Who gives each:
 
 * the environment: the wrapper, which returns at once if a proxy variable or a variable that starts with `ETCD_` is set. A machine whose environment is empty
   meets it (`fsRoots_env_unset`, `PremiseWitness.lean`);
-* `DefaultLogLevel`: **no theorem gives it today**. `logutil`'s initializer allocates the variable with `"info"` and drops it, and nothing writes it again, but
-  `logutil`'s package fact does not name it, so it is lost there (`etcdmain/MainStartLinked.lean`);
 * the arguments: the program, which builds the slice;
 * the configuration: the program's literal of the deployment (`server.ConfigOf`'s spec);
 * the right to listen with grpc's protocols: it follows from the client address in `Addr` (`grpcAddrAt`), but `grpcAddrAt` is sealed and exports no such law. -/
-abbrev Stage1.mainNamed (Svc : GrpcSvc etcdDistGF) (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) :
+abbrev Stage1.mainNamed (Svc : GrpcSvc etcdDistGF) (L : GooseLocalGS etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice) :
     IProp etcdDistGF :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop((http.noProxyEnv (hG := hG) ∗ ⌜∀ n : GoString, go!"ETCD_" <+: n → Fs.fsEnv (L := atCtx L) n = []⌝) ∗
-    globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
     argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
     configRepr cv d i ∗
     lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc))
@@ -171,9 +168,9 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
       -- to the initializers
       ownGoState (∅ : GMap GoString Bool) ∗
       -- from the initializers, and the named rows: the run's precondition
-      (∀ (ig : GoString → IProp etcdDistGF) (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice),
-        Stage1.initsGive L ig -∗ Stage1.mainNamed d i Svc L cv lvl prog argsSl -∗
-          Stage1.mainBooted hp L ∗ Stage1.mainRows c d bl i Addr lm g Svc L cv lvl prog argsSl ig ∅ high) := by
+      (∀ (ig : GoString → IProp etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice),
+        Stage1.initsGive L ig -∗ Stage1.mainNamed d i Svc L cv prog argsSl -∗
+          Stage1.mainBooted hp L ∗ Stage1.mainRows c d bl i Addr lm g Svc L cv prog argsSl ig ∅ high) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro ⟨HP, Htok⟩
@@ -199,7 +196,7 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
   iframe Hcrash
   isplitl [Hgs]
   · iexact Hgs
-  iintro %ig %cv %lvl %prog %argsSl ⟨Hown, #Hsrv, #Hmain, Hmet⟩ ⟨⟨#Hpx, %henv⟩, #Hlvl, #Hargs, #Hcfg, #Hlis⟩
+  iintro %ig %cv %prog %argsSl ⟨Hown, #Hsrv, #Hmain, Hmet⟩ ⟨⟨#Hpx, %henv⟩, #Hargs, #Hcfg, #Hlis⟩
   ihave %hcl : ⌜cv.Client' = (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client⌝ $$ []
   · iunfold configRepr at Hcfg
     icases Hcfg with ⟨%m, %h, -⟩
@@ -208,7 +205,7 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
   ihave Hown := (ownInitializing_lb (pkgInitOff grpcFixers ig)) $$ Hown
   iframe Hb
   iunfold Stage1.mainRows
-  iframe Hown Htok Hstart Hmet Hlvl Hargs Hcfg Hdf Hhigh Hcap Hlis Hmain
+  iframe Hown Htok Hstart Hmet Hargs Hcfg Hdf Hhigh Hcap Hlis Hmain
   isplitr
   · iunfold Stage1.wrapperGives
     iframe Hsrv Hpx
@@ -226,25 +223,25 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
 /-! ## `startEtcdOrProxyV2` and `Main` at a deployed member's state -/
 
 /-- **`Main.spec`'s precondition at a deployed member**: the two initializers, then `Main(args)`, by its own spec (as `etcdmain.initMain.wp_of`, which runs
-`etcdmain`'s initializer alone). Named: `DefaultLogLevel`'s row. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
+`etcdmain`'s initializer alone). No row is named. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
 theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
       netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp etcdDistGF) (F : IProp etcdDistGF)
-    (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
+    (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
     (wp_Main : letI : GooseLocalGS etcdDistGF := atCtx L
-      etcdmain.Main.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) P F lvl sets R qc D)
+      etcdmain.Main.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) P F go!"info" sets R qc D)
     (hargs : ∀ a ∈ sets, a.ok)
-    (hst : ∀ r0 : embed.CfgRefs, etcdmain.stateOk r0 (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) (sets.map (·.name)) ∧
-      etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) ∧ (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets).cfg.Dir' = dir)
+    (hst : ∀ r0 : embed.CfgRefs, etcdmain.stateOk r0 (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets) (sets.map (·.name)) ∧
+      etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets) ∧ (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets).cfg.Dir' = dir)
     (hver : Fs.fsEnv (L := atCtx L) go!"ETCD_VERSION" = [])
     (henv : ∀ n ∈ etcdmain.mainNames, n ∉ sets.map (·.name) → Fs.fsEnv (L := atCtx L) (flags.envName go!"ETCD" n) = [])
     (hP : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       ∀ (r0 : embed.CfgRefs) (r : embed.ParsedRefs), etcdmain.keepsRefs r0 r → (r.logOutputs ↦* [go!"default"] ∗
         r.loggerMu ↦ (zeroValDef : _root_.Perennial.sync.RWMutex) : IProp etcdDistGF) ⊢
-          P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
+          P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets) r))
     (hproxy : D.hasProxy = false) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -253,8 +250,6 @@ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
       (server.initialize' #() ;; _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize' #())
     {{ RET #();
-        -- the named row
-        globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl -∗
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -264,32 +259,32 @@ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
   iintro %ig ⟨Hown, #Hsrv, #Hmain, -⟩
   ihave Hown := (ownInitializing_lb (pkgInitOff grpcFixers ig)) $$ Hown
   iapply HΦ
-  iintro #Hlvl
+  ihave #Hlvl := etcdmain.level_row $$ Hmain
   iapply wp_Main argsSl prog dir ig ∅ hargs hst hver henv hP hproxy $$ [Hown Hos HR HD HF Hargs]
   · iframe Hown Hos HR HD HF Hargs; iframe #
   inext
   iintro %v Hv
   iexact Hv
 
-/-- **`startEtcdOrProxyV2.spec`'s precondition at a deployed member**, in the same way. Named: `DefaultLogLevel`'s row. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
+/-- **`startEtcdOrProxyV2.spec`'s precondition at a deployed member**, in the same way. No row is named. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
 theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
       netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp etcdDistGF) (F : IProp etcdDistGF)
-    (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
+    (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
     (wp_startEtcdOrProxyV2 : letI : GooseLocalGS etcdDistGF := atCtx L
-      etcdmain.startEtcdOrProxyV2.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) P F lvl sets R qc D)
+      etcdmain.startEtcdOrProxyV2.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) P F go!"info" sets R qc D)
     (hargs : ∀ a ∈ sets, a.ok)
-    (hst : ∀ r0 : embed.CfgRefs, etcdmain.stateOk r0 (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) (sets.map (·.name)) ∧
-      etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) ∧ (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets).cfg.Dir' = dir)
+    (hst : ∀ r0 : embed.CfgRefs, etcdmain.stateOk r0 (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets) (sets.map (·.name)) ∧
+      etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets) ∧ (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets).cfg.Dir' = dir)
     (hver : Fs.fsEnv (L := atCtx L) go!"ETCD_VERSION" = [])
     (henv : ∀ n ∈ etcdmain.mainNames, n ∉ sets.map (·.name) → Fs.fsEnv (L := atCtx L) (flags.envName go!"ETCD" n) = [])
     (hP : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       ∀ (r0 : embed.CfgRefs) (r : embed.ParsedRefs), etcdmain.keepsRefs r0 r → (r.logOutputs ↦* [go!"default"] ∗
         r.loggerMu ↦ (zeroValDef : _root_.Perennial.sync.RWMutex) : IProp etcdDistGF) ⊢
-          P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) r))
+          P (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 go!"info") sets) r))
     (hproxy : D.hasProxy = false) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -298,8 +293,6 @@ theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
       (server.initialize' #() ;; _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize' #())
     {{ RET #();
-        -- the named row
-        globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl -∗
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2)) (Val #argsSl)) {{ _v, False }} }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -309,7 +302,7 @@ theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
   iintro %ig ⟨Hown, #Hsrv, #Hmain, -⟩
   ihave Hown := (ownInitializing_lb (pkgInitOff grpcFixers ig)) $$ Hown
   iapply HΦ
-  iintro #Hlvl
+  ihave #Hlvl := etcdmain.level_row $$ Hmain
   iapply wp_startEtcdOrProxyV2 argsSl prog dir ig ∅ hargs hst hver henv hP hproxy $$ [Hown Hos HR HD HF Hargs]
   · iframe Hown Hos HR HD HF Hargs; iframe #
   inext
@@ -337,7 +330,7 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
     Robust.memberPcViewAt (GF := etcdDistGF) (Stage1.memberI c d bl i) c d bl i g Addr L ∗ threadTok ⊢ |={⊤}=>
       Stage1.mainCrash c d bl i L ∗
       WP (Seq (App (Val server.initialize') (Val #())) (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #())))
-        {{ v, ⌜v = #()⌝ ∗ ∀ (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice), Stage1.mainNamed d i Svc L cv lvl prog argsSl -∗
+        {{ v, ⌜v = #()⌝ ∗ ∀ (cv : server.Config) (prog : GoString) (argsSl : GoSlice), Stage1.mainNamed d i Svc L cv prog argsSl -∗
           WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -350,8 +343,8 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
   iintro %ig Hinit
   isplitr
   · itrivial
-  iintro %cv %lvl %prog %argsSl Hnamed
-  iapply Stage1.etcdMain_run c d bl i Addr hp L hL ht g backup Svc hS cv lvl prog argsSl ig ∅ high laws
+  iintro %cv %prog %argsSl Hnamed
+  iapply Stage1.etcdMain_run c d bl i Addr hp L hL ht g backup Svc hS cv prog argsSl ig ∅ high laws
   iapply Hrows $$ Hinit Hnamed
 
 /-! ## `hAddr`, in each class of deployment -/
