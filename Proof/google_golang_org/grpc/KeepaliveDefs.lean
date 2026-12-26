@@ -36,8 +36,8 @@ def grpc.keepaliveSet (v : _root_.Perennial.time.Duration) (kp : google_golang_o
 
 /-- **The `grpc.ServerOption` `o` sets the server's keepalive parameters to `kp`**, and nothing else (persistent): the shape of `grpcSrvOpt`.
 
-It is not one of `grpcSrvOpt`'s kinds, and not `.neutral`: `srvOptsSameBut` fixes the keepalive parameters, as some of their values make a connection's
-goroutine panic (a `MaxConnectionAge` that is negative or 1 to 9 ns). So `grpc.NewServer.spec` does not take this option. -/
+`grpc.NewServer.spec` takes it for `srvKeepalive2h` only (`grpcSrvOpt_keepalive`): some values make a connection's goroutine panic
+(a `MaxConnectionAge` that is negative or 1 to 9 ns). -/
 def grpc.keepaliveOpt (o : GoInterface) (kp : google_golang_org.grpc.keepalive.ServerParameters) : IProp GF :=
   iprop(∃ (l : Loc) (f : GoFunc),
     ⌜o = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.funcServerOption.ty) #l⌝ ∗
@@ -48,6 +48,19 @@ def grpc.keepaliveOpt (o : GoInterface) (kp : google_golang_org.grpc.keepalive.S
 instance grpc.keepaliveOpt_persistent (o : GoInterface) (kp : google_golang_org.grpc.keepalive.ServerParameters) :
     Persistent (grpc.keepaliveOpt (GF := GF) (hG := hG) o kp) := by
   unfold grpc.keepaliveOpt; infer_instance
+
+/-- At 2 hours and 20 seconds it is an option `grpc.NewServer` takes. -/
+theorem grpcSrvOpt_keepalive (o : GoInterface) :
+    grpc.keepaliveOpt (GF := GF) (hG := hG) o srvKeepalive2h ⊢ grpcSrvOpt o .keepalive := by
+  unfold grpc.keepaliveOpt grpcSrvOpt srvOptFnOk
+  exact .rfl
+
+/-- etcd's parameters are above the minimum ping time, so `grpc.KeepaliveParams` keeps them. -/
+theorem grpc.keepaliveSet_2h : grpc.keepaliveSet (W64 1000000000) srvKeepalive2h = srvKeepalive2h := by
+  unfold grpc.keepaliveSet
+  rw [ite_eq_right]
+  intro h
+  exact absurd h.2 (show ¬ sint.Z (W64 7200000000000) < sint.Z (W64 1000000000) by decide)
 
 end defs
 
