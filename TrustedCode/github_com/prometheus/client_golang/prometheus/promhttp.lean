@@ -1,6 +1,6 @@
 /-
 Trusted code for `github.com/prometheus/client_golang/prometheus/promhttp`, in namespace `github_com.prometheus.client_golang.prometheus.promhttp` like the
-generated package (`Code/github_com/prometheus/client_golang/prometheus/promhttp.toml`). Approved in shape, reviewed (#102 8088818225; real start-up, 2026-12-26).
+generated package (`Code/github_com/prometheus/client_golang/prometheus/promhttp.toml`). Reviewed, approved (#102 8093745918; real start-up, 2026-12-26).
 -/
 module
 

@@ -15,7 +15,7 @@ One entry per defect, newest first, in this format:
 - **Evidence.** `notes/axiom-review/promhttp-handler.md`; Go: `examples/axiomcx/promhttphandler`.
 - **Consequence.** `embed.Etcd.serveClients.wp_linked` asks for a run whose `httpmuxgo121` GODEBUG setting is not `"1"`, as `http.HandleFunc_spec` does; its callers have it
   (`Stage1.MainPremises.mux`).
-- **Decision.** Approved in shape by coordinator-E (#102, comment 8088818225), landing after the review.
+- **Decision.** Approved by coordinator-E after the review (#102, comments 8088818225 and 8093745918).
 
 ## 2026-12-26: `URLs.String` reads a URL's `User` (`p2-su-bodies-land/2026-12-26`)
 

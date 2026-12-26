@@ -1,7 +1,7 @@
 /-
 The trust boundary: `promhttp.Handler`, an `opaque` body (`TrustedCode/`, goose `trusted`) to which the package's `Assumptions` pin the table entry. The axiom is
 `promhttp.Handler.implOk`, of that body; `promhttp.Handler.wp_proof` is a theorem from it; `promhttp.Handler.implOk_witness` satisfies its statement.
-Approved in shape, reviewed (#102 8088818225; real start-up, 2026-12-26).
+Reviewed, approved (#102 8093745918; real start-up, 2026-12-26).
 -/
 module
 
@@ -31,7 +31,7 @@ abbrev promhttp.Handler.implSpec (impl : val) : Prop :=
     (App (Val impl) (Val #()))
   {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ }}
 
-/-- **Trust boundary** (approved in shape, reviewed (#102 8088818225)): `promhttp.Handler()` (client_golang v1.24.1) returns a handler that is not `nil`, given that no collector of the
+/-- **Trust boundary** (reviewed, approved (#102 8093745918)): `promhttp.Handler()` (client_golang v1.24.1) returns a handler that is not `nil`, given that no collector of the
 default registry has the ID of one of its two metrics (`embed.metricsRights`). By reading: `InstrumentMetricHandler` returns
 `InstrumentHandlerCounter(…)`, a func literal converted to `http.HandlerFunc` and then to `http.Handler`. Its panics are after `Register`: at an error but
 `AlreadyRegisteredError`, and at `AlreadyRegisteredError` when the registered collector is not a `*CounterVec` (`http.go:445`) or not a `Gauge` (`:458`), as the

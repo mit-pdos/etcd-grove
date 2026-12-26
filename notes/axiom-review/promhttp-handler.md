@@ -1,6 +1,6 @@
 # `promhttp.Handler` (axiom `promhttp.Handler.implOk`) and the trusted `serveVars` (2026-12-26)
 
-**Survives.** Approved in shape by coordinator-E (#102, comment 8088818225). The reviewer had used `embed.metricsRights` in an earlier audit and wrote neither text.
+**Survives.** Approved by coordinator-E (#102, comments 8088818225 and 8093745918). The reviewer had used `embed.metricsRights` in an earlier audit and wrote neither text.
 Go: `examples/axiomcx/promhttphandler` (go1.27.3, client_golang v1.24.1).
 
 ## What is claimed

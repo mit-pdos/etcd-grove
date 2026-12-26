@@ -1,6 +1,6 @@
 /-
 `promhttp.Handler()` (client_golang v1.24.1, `prometheus/promhttp/http.go`): the handler of `/metrics` for the default registry. What `etcdhttp.HandleMetrics` needs of
-it: it returns a handler that `ServeMux.Handle` accepts. Approved in shape, reviewed (#102 8088818225; real start-up, 2026-12-26; Lean-first).
+it: it returns a handler that `ServeMux.Handle` accepts. Reviewed, approved (#102 8093745918; real start-up, 2026-12-26; Lean-first).
 -/
 module
 

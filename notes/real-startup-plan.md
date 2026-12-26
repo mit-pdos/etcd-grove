@@ -419,6 +419,8 @@ Set by a reviewer:
   specification of the mux), or show that no specification or client says anything of that answer.
 - **B3**, `golang.org/x/net/trace`'s initializer (the same comment): it registers two handlers on `http.DefaultServeMux`. etcd's main serves its pages only at log level debug (`embed/etcd.go:741`): show that the level of `Args`
   excludes it, or translate it (1,219 lines).
+- **B3b**, a second call of `promhttp.Handler()` in one process, at a member with a separate metrics address (`embed.serveMetrics`, `embed/etcd.go:873`; coordinator-E, #102 8093745918). The axiom `promhttp.Handler.implOk`
+  uses up `embed.metricsRights`, so it covers the first call only. Go does not panic at the second. Cover it by a reviewed claim, or show that no covered member has such an address (B7's decision).
 - **B4**, the other lines of `etc/omitted-inits.txt` with class `OTHER` and `old` (Frans, #102 8047631011): each translated, or given a reason of an accepted class that was checked.
 
 Waiting for a person's decision:
@@ -809,7 +811,7 @@ A search of the translations for every store to a package variable outside an in
 | `embed.grpcServeStop.law` | the statement of the axiom `grpc.Server.Serve.wp_proof` (approved, #102 8088818225) |
 | `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
 | `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
-| `HandleVersion`, `HandleDebug` | **proved** (`etcdhttp.HandleVersion.wp_proof`, `etcdhttp.HandleDebug.wp_proof`; the second over the trusted `serveVars`, of which nothing is claimed; approved in shape, #102 8088818225) |
+| `HandleVersion`, `HandleDebug` | **proved** (`etcdhttp.HandleVersion.wp_proof`, `etcdhttp.HandleDebug.wp_proof`; the second over the trusted `serveVars`, of which nothing is claimed; approved, #102 8093745918) |
 | `HandleMetrics` | **proved** (`etcdhttp.HandleMetrics.wp_proof`) over the axiom `promhttp.Handler.implOk` (approved in shape, reviewed, #102 8088818225): promhttp's panic is excluded by `metricsRights` |
 | `netutil.GetDefaultHost.spec` | read only: translated by name; some string and some error |
 
