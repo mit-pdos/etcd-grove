@@ -32,7 +32,12 @@ abbrev netutil.GetDefaultHost.implSpec (impl : val) : Prop :=
   {{ (h : GoString) (e : GoInterface), RET (PairV #h #e); True }}
 
 include sem in
-/-- **Trust boundary**: `GetDefaultHost()`, if it returns, returns some string and some error, and it does not panic. Nothing is said of the two values. -/
+/-- **Trust boundary**: `GetDefaultHost()`, if it returns, returns some string and some error, and it does not panic. Nothing is said of the two values.
+
+**Assumes** Linux (configuration C, `notes/axiom-review/fs-config/`), and that every datagram on the call's `NETLINK_ROUTE` socket is the kernel's. The Go code
+slices the replies without checking them (`routes_linux.go:112`, `:147`, `:239`; `syscall.ParseNetlinkRouteAttr`): the kernel's messages always have a whole
+header, padded attributes and a 4-byte `RTA_OIF`, but `syscall.NetlinkRIB` does not check the sender, and another process with `CAP_NET_ADMIN` in the same network
+namespace can send a reply that makes the call panic (`nonissues/etcd-netutil-netlink-reply-unchecked.md`; review: `notes/axiom-review/getdefaulthost/README.md`). -/
 axiom netutil.GetDefaultHost.implOk [_root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.Assumptions] :
     netutil.GetDefaultHost.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost.impl
 

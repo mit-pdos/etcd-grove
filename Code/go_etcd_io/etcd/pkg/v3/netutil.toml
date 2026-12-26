@@ -32,5 +32,5 @@ translate_types = true
 names = ["resolveTCPAddr", "errNoDefaultRoute", "errNoDefaultHost", "errNoDefaultInterface"]
 reason = """
 `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
-`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
-only, never called by the translated functions."""
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`
+(trusted) and others that are names only."""

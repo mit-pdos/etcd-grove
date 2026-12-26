@@ -645,23 +645,23 @@ them. Trusted: not running each one's Go initializer is unobservable (it termina
 panic, and has no effect beyond the variable), for the reason given.
 
 - `resolveTCPAddr` (`var resolveTCPAddr = resolveTCPAddrDefault`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
-`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
-only, never called by the translated functions.
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`
+(trusted) and others that are names only.
 - `errNoDefaultRoute` (`var errNoDefaultRoute = fmt.Errorf("could not find default route")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
-`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
-only, never called by the translated functions.
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`
+(trusted) and others that are names only.
 - `errNoDefaultHost` (`var errNoDefaultHost = fmt.Errorf("could not find default host")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
-`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
-only, never called by the translated functions.
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`
+(trusted) and others that are names only.
 - `errNoDefaultInterface` (`var errNoDefaultInterface = fmt.Errorf("could not find default interface")`): `resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the
-`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
-only, never called by the translated functions.
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`
+(trusted) and others that are names only.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.resolveTCPAddr", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var resolveTCPAddr = resolveTCPAddrDefault"⟩,
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultRoute", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultRoute = fmt.Errorf(\"could not find default route\")"⟩,
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultHost", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultHost = fmt.Errorf(\"could not find default host\")"⟩,
-  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultInterface", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names\nonly, never called by the translated functions.", "var errNoDefaultInterface = fmt.Errorf(\"could not find default interface\")"⟩]
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.resolveTCPAddr", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`\n(trusted) and others that are names only.", "var resolveTCPAddr = resolveTCPAddrDefault"⟩,
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultRoute", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`\n(trusted) and others that are names only.", "var errNoDefaultRoute = fmt.Errorf(\"could not find default route\")"⟩,
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultHost", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`\n(trusted) and others that are names only.", "var errNoDefaultHost = fmt.Errorf(\"could not find default host\")"⟩,
+  ⟨"go.etcd.io/etcd/pkg/v3/netutil.errNoDefaultInterface", "`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL` (trusted), and the\n`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: `GetDefaultHost`\n(trusted) and others that are names only.", "var errNoDefaultInterface = fmt.Errorf(\"could not find default interface\")"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.pkg.v3.netutil where
   pkgImportedPkgs := [pkg_id.net.url, pkg_id.context, pkg_id.fmt, pkg_id.sort, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.pkg.v3.types]
