@@ -41,7 +41,8 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     · rw [h6] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
     · rw [h12] at h; rcases he with he | he | he <;> (rw [he] at h; exact absurd h (by decide))
 
-theorem etcdBootC_maint :
+-- (proposal, 2026-12-25) not proved: `hhost`, `embed`'s `init()`; `hEM`, the branch of the program that runs etcd's own main
+theorem etcdBootC_maint (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
     EtcdBootCAt (fun d => ¬ d.NoMaint) := by
   intro _ _ _ _ _ _ _ _ _ d Hd hm σs σc σn Hp Hfips Hmux G hb
   have ha := Deployment.authOff_of_maint Hd hm
@@ -53,7 +54,7 @@ theorem etcdBootC_maint :
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
-  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L))
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
     $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf

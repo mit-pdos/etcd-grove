@@ -862,3 +862,24 @@ second runs inside the first, and the checks take the one initializer.
 | `etcd_dist.noProxyEnv` | has `startOver`, so it cannot stand beside the package state. `wrapperGives` takes `http.noProxyEnv`, which has not |
 
 No other variable has `EnableTracing`'s problem.
+
+## The join (2026-12-25, `p2-su-wrapper/2026-12-25`, proposal)
+
+The crash theorems over the program whose member may run etcd's own `main`. All paths are below `Proof/github_com/mit_pdos/etcd_grove/examples/`.
+
+What is proved, from hypotheses:
+
+- `etcd_safe_of` (`etcd/dist/crash/m1/EtcdSafeOfLinked.lean`) and `k8s_robust_of` (`k8s/dist/crash/RobustOfLinked.lean`): the two crash theorems, from
+  `distDefaultHost.law` (`embed`'s `init()`) and `Skel.distMainBranch.law` (the branch that runs `server.EtcdMain`).
+- `distMainBranch_of` (`etcd/dist/crash/m1/MainBranchHoldsLinked.lean`): the second law, from
+  - `distMainLaws.law`: `etcdmain.MainLaws`. Its field `storeTracing` is false until the start's package state leaves `grpc.EnableTracing` writable (A1 of #102),
+    so the theorem says nothing of a program yet;
+  - `grpcListen.law`: an address that serves gRPC may be listened at by grpc's protocols;
+  - `distMainBranchHealth.law`: the branch at a member with a health address.
+
+What is not proved, and does not build on the branch:
+
+- `etcd_safe` and `k8s_robust`: their proofs name proofs of the two laws, which do not exist.
+- The no-crash theorems (`etcd_kv_safe_nocrash`, `k8s_safe_nocrash`, `etcd_safe_nocrash`). Their own boots need `EtcdMain.atShare.law`; or they follow from the
+  crash theorems. Not decided.
+- The scaffold theorems `etcdBootCOff_viaSlot`, `_comp` and `_img`, and what imports them: theorem A now takes the branch.

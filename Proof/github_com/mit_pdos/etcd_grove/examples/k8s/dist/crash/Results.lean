@@ -8,12 +8,13 @@ etcd-dist's crash cluster start at the lease mode `.none` (`CrashBootLinked.lean
 `etcd_dist.clusterStartDCC_none` (`etcd/dist/crash/m1/ClusterStartNoneLinked.lean`). Its own module (a root of
 `etc/proof_roots.py`, collection `etc/tcb-collections/k8s-robust.txt`), apart from `k8s_safe_nocrash`'s
 (`../TopLevelRobustness.lean`, collection `k8s-dist.txt`), as `etcd_safe` is apart from `etcd_safe_nocrash`.
+
+**On this branch `k8s_robust` is not proved, and this file does not build** (proposal, 2026-12-25). Its proof is `k8s_robust_of` (`RobustOfLinked.lean`), at two
+laws that nobody has proved: `distDefaultHost.law` and `Skel.distMainBranch.law`. The names below for their proofs do not exist.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CrashBootLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.ClusterStartNoneLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.crash.RobustOfLinked
 
 @[expose] public section
 
@@ -25,9 +26,7 @@ namespace k8s_dist
 
 /-- **`k8s_robust`** (see the file header). -/
 theorem k8s_robust : k8s_robust.spec :=
-  k8s_robust_of_law (fun d Hd boot Hbf Henv Hfips Hmux _ _ Hrb =>
-    -- (#99 gate (C)) the #99 premises, proved
-    etcd_dist.clusterStartDCC_none d Hd boot Hbf Henv Hfips Hmux Hrb etcd_dist.Skel.corruptLinksAtD)
+  k8s_robust_of etcd_dist.distDefaultHost_law_holds etcd_dist.Skel.distMainBranch_law_holds
 
 #print axioms k8s_robust
 

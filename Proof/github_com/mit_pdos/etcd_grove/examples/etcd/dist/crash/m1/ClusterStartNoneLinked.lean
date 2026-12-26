@@ -5,6 +5,7 @@ protocol per auth mode (off: the canonical `Serve`; on: `Serve_dist.specAtOn_liv
 `etcdMembersBootNC_none`, for a deployment whose cluster is well formed but whose workloads need not be
 (issue #92, `k8s_robust`). No axiom, no `sorry`. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MainBranchLawLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshLawGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServerLinked
 
@@ -39,7 +40,9 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
+    (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : ClusterNames) (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
@@ -77,7 +80,8 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       exact Skel.X04.hypsGuarded_lx c d boot i a Hd hcret Hrb Henv (Or.inl rfl) hprefix hs hCL
         (hf := Skel.X04.newServerFresh_law_guarded_lx c d boot i a (fun _ _ _ _ => rfl)
           (fun _ _ _ _ => rfl) Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips hCL))
-    hServe hCL
+    hServe hCL hhost
+    (fun c i m hm hcret hprefix hs _ => hEM d d c boot i m .none none _ Hd hm hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips Hmux (Or.inl ⟨rfl, rfl⟩))
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro

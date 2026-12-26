@@ -83,14 +83,12 @@ abbrev Stage1.mainNamed (Svc : GrpcSvc etcdDistGF) (L : GooseLocalGS etcdDistGF)
     configRepr cv d i ∗
     lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc))
 
-/-- **`Stage1.initsGive` at a deployed member's program**, from the initializers' theorems: `dist.server`'s and then `etcdmain`'s, from the empty package state
+/-- **`Stage1.initsGive` at a deployed member's program**, from the initializers' theorem: `dist.server`'s, which runs `etcdmain`'s, from the empty package state
 (what the crash boot has, `Stage1.mainRows_of_boot`). This is the state before the program ends its start: today's program gives the package state up right after
 the initializers (`startOver`, `robust/ThmA.lean`), and one that calls `etcdmain.Main` must keep it.
 
 The table is the program's (`server.withMain.getIsPkgInit`): every package of the two closures with its fact. `dist.server`'s closure has four packages more than `etcdmain`'s:
-`dist.server`, `dist.deployment`, `etcdstart` and `primitive`. The fact of each is `True` today, so they fix no variable.
-
-**It becomes one initializer when the Go change lands**: `dist.server` will import `etcdmain`, whose initializer then runs inside `dist.server`'s. -/
+`dist.server`, `dist.deployment`, `etcdstart` and `primitive`. The fact of each is `True` today, so they fix no variable. -/
 theorem Stage1.initsGive_of_inits (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
@@ -98,7 +96,7 @@ theorem Stage1.initsGive_of_inits (L : GooseLocalGS etcdDistGF)
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     {{ ownGoState (∅ : GMap GoString Bool) }}
-      (server.initialize' #() ;; _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize' #())
+      (server.initialize' #())
     {{ (ig : GoString → IProp etcdDistGF), RET #(); Stage1.initsGive L ig }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -127,7 +125,7 @@ theorem Stage1.server_not_off (L : GooseLocalGS etcdDistGF) (S : List GoString) 
     isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ⊢ False := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  have he : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart (pkgInitOff S ig) := hsrv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have he : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart (pkgInitOff S ig) := hsrv.2.2.2.2.2.2.2.1
   have h1 := he.1
   have h2 := pkgInitOff_mem S ig _ hS
   iintro #Hp
@@ -230,7 +228,7 @@ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
     {{ ownGoState (∅ : GMap GoString Bool) ∗
         -- about no package
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
-      (server.initialize' #() ;; _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize' #())
+      (server.initialize' #())
     {{ RET #();
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -273,7 +271,7 @@ theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
     {{ ownGoState (∅ : GMap GoString Bool) ∗
         -- about no package
         Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R dir qc ∗ F ∗ argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
-      (server.initialize' #() ;; _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize' #())
+      (server.initialize' #())
     {{ RET #();
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2)) (Val #argsSl)) {{ _v, False }} }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -315,7 +313,7 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     Robust.memberPcViewAt (GF := etcdDistGF) (Stage1.memberI c d bl i) c d bl i g Addr L ∗ threadTok ⊢ |={⊤}=>
       Stage1.mainCrash c d bl i L ∗
-      WP (Seq (App (Val server.initialize') (Val #())) (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #())))
+      WP (App (Val server.initialize') (Val #()))
         {{ v, ⌜v = #()⌝ ∗ ∀ (cv : server.Config) (prog : GoString) (argsSl : GoSlice), Stage1.mainNamed d i Svc L cv prog argsSl -∗
           WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
