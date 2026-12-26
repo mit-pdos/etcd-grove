@@ -3,7 +3,7 @@
 # `dist/kvremote`: the orchestrator's and the client machines' boots (M1, `notes/etcd-dist-plan.md` §21.1, step 4)
 
 The two client-side machine kinds of a well-formed `kv`-only deployment (`KvOnly`), safe from their boot shares at
-`EtcdKvBootNC`'s bounds (`Net.DistBootWpSLT etcdThreads 0 etcdSteps`):
+the adequacy theorem's bounds (`Net.DistBootWpSLT etcdThreads 0 etcdSteps`):
 - `kvOrchBoot`: workload `j`'s orchestrator machine (`clientProg d j`), from `kvOrchPreNs eps ns w.ops`, the
   orchestrator's share at the namespaced store (etcd-grove#100; `kvremote/Start.lean`'s `kv_start_deployment` at
   `kvSysNs`, at the remote names `ρ` it allocated), `eps` the members' client addresses; `kvOrchRunPre`'s level token
@@ -16,7 +16,7 @@ Each is the machine's initialization (the registration rights, `client`'s packag
 `clientBadWp`/`nodeBadWp`), the deployment's literal, then N7-kv's dispatch (`wp_OrchestratorKv`,
 `wp_NodeDeploymentKv`, `client/KvLinked.lean`) at the linked `kvremote.wp_OrchS` and `kvremote.wp_NodeNS`.
 
-No axiom, no `sorry`, no hypothesis beyond `EtcdKvBootNC`'s.
+No axiom, no `sorry`, no hypothesis beyond the deployment's and the environment's.
 -/
 module
 

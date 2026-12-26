@@ -2,17 +2,18 @@
 
 # `k8s/dist`: every machine's boot on a malformed deployment (K12 S8, D7, `notes/k8s-dist-k12-scope.md`)
 
-The k8s machines' boots, and what `k8sBootNCBad_holds` (`K8sBootNCBad`, `BootSkel.lean`; proved in `BootBadNCLinked.lean`) is proved from. On a deployment `dist.WellFormed` refuses:
+The k8s machines' boots, for the crash theorem (`CrashBootLinked.lean`). (Until 2026-12-26 a no-crash boot, `k8sBootNCBad_holds`, used them too;
+the no-crash theorem now comes from the crash one, `crash/NoCrashOfLinked.lean`.) On a deployment `dist.WellFormed` refuses:
 * the orchestrator and client machines (`orchProg`, `nodeProg`) initialize `dist` (the machine's prometheus
   registration rights and its compactor registry allocated here: `dist`'s `isPkgInit` takes a
   `CompactorRegistry`), evaluate the deployment's literal, and their entry point (`Orchestrator`, through
   `MainDeployment`, and `NodeDeployment`) calls `WellFormed` first and returns on its non-nil error
   (`orchBootBad`, `nodeBootBad`, from `True`);
 * the members run etcd-dist's member program on the cluster: when the cluster is well-formed, the members
-  alone boot at the lease mode `.none` (`etcdMembersBootNC_none`: the cluster's start at `d.cluster` from the
-  members' addresses of `badAddrs d`, each member's `member_boot_dist` at `.none`), since only they run (no
+  alone boot at the lease mode `.none` (the cluster's start at `d.cluster` from the
+  members' addresses of `badAddrs d`), since only they run (no
   etcd client grants a lease). The alternative is
-  etcd-dist's malformed boot (`etcdBootNCBad_holds`), from `True`.
+  etcd-dist's malformed boot, from `True`.
 
 No hypothesis, no axiom of its own. A linking module: it applies `dist`'s `wp_initialize'` and etcd-dist's
 linked boots.

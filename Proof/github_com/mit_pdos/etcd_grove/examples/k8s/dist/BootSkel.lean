@@ -2,7 +2,7 @@
 
 # `k8s/dist`: the proof skeleton of `k8s_safe_nocrash` (K12 S8, `notes/k8s-dist-k12-scope.md`, remaining item 1)
 
-Not closed: `k8s_safe_nocrash_of_boot` proves `k8s_robust_nocrash.spec` from two named hypotheses,
+**Not used by `k8s_safe_nocrash`** since 2026-12-26 (a proposal: it comes from the crash theorem, `crash/NoCrashOfLinked.lean`). `k8s_safe_nocrash_of_boot` proves `k8s_robust_nocrash.spec` from two named hypotheses,
 `K8sBootNC` (a well-formed deployment: the start update from its addresses unset to a share per machine,
 each machine's boot program safe from its share) and `K8sBootNCBad` (a malformed one: each machine's boot
 program safe from nothing), by the all-stable bridge over `etcdNetExts` with `Robust`'s thread bound

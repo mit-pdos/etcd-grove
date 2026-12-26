@@ -2,13 +2,13 @@
 
 # `k8s/dist`: every machine's boot on a well-formed deployment (K12 S8, K12b-34, `notes/k8s-dist-k12-scope.md`)
 
-The k8s machines' boots, and what `k8sBootNC_holds : K8sBootNC` (`BootSkel.lean`; proved in `BootNCLinked.lean`) is proved from: it uses the start `k8s_startG` (`Start.lean`):
+The k8s machines' boots, for the crash theorem (`CrashBootLinked.lean`), from the start's shares (`Start.lean`). (Until 2026-12-26 a no-crash boot,
+`k8sBootNC_holds`, used them too; the no-crash theorem now comes from the crash one, `crash/NoCrashOfLinked.lean`.)
 * an orchestrator machine (`orchBootK`) fixes its own local ghost state `L` and allocates its compactor registry
   (`regAuth_alloc`, the authority dropped), specializes its share there and runs `dist`'s initialization, the
   deployment's literal and `Orchestrator` (`DispatchLinked.wp_Orchestrator`);
 * a client machine (`nodeBootK`) does the same, but passes its registry's `regAuth ∅` to its share's update (a
-  compactor machine claims its endpoints there), then `NodeDeployment` (`DispatchLinked.wp_NodeDeployment`);
-* a member runs etcd-dist's member boot (`member_boot_dist`, lease mode `.none`).
+  compactor machine claims its endpoints there), then `NodeDeployment` (`DispatchLinked.wp_NodeDeployment`).
 
 No hypothesis, no axiom of its own. A linking module (`*Linked`).
 -/
