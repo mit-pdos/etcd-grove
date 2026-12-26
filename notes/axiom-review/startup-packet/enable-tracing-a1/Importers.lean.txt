@@ -1,0 +1,316 @@
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readproxy.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.auth3.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authN.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.auth.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.compacted.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.compactwatch.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putget3.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.cache.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putget.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putgetN.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.lease.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.StartRes
+import all Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.StartRes
+public import Proof.runtime.PkgInitExt
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [EtcdGrove.k8s.CompactorRegistry]
+
+/-! ## 1. The package's own fact: it is, or imports, a package of A1's list -/
+
+theorem etcd_dist_kvremote_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ⊢ tracingOff :=
+  github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init
+
+theorem etcd_dist_putget_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget ⊢ tracingOff :=
+  github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.tracingOff_of_init
+
+theorem etcd_auth_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth ⊢ tracingOff :=
+  github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
+
+theorem etcd_leaseN_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN ⊢ tracingOff :=
+  github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.tracingOff_of_init
+
+theorem etcd_dist_client_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init $$ Hk
+
+theorem k8s_dist_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init $$ Hk
+
+theorem etcd_dist_putgetk_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.tracingOff_of_init $$ Hk
+
+theorem etcd_dist_readlaunch_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init $$ Hk
+
+theorem etcd_dist_readproxy_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readproxy ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init $$ Hk
+
+theorem etcd_auth3_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth3 ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init $$ Hk
+
+theorem etcd_authN_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authN ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init $$ Hk
+
+theorem etcd_authlease_tracingOff :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease ⊢ tracingOff := by
+  iintro #Hp
+  ihave #Hk : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth $$ []
+  · iPkgInit
+  iapply github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init $$ Hk
+
+/-! ## 2. The start is over: from the start bundle its spec takes -/
+
+theorem startRes3_over (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) :
+    cluster3.startRes (GF := GF) cfg ⊢ startOver ∗ cluster3.startRes cfg := by
+  unfold cluster3.startRes
+  iintro ⟨H1, Hr⟩
+  icases etcdstart.memberStartRes_over _ _ $$ H1 with ⟨#Ho, H1⟩
+  iframe; iframe #
+
+theorem etcd_compacted_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.compacted -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_compactwatch_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.compactwatch -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_txnlin_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_putget3_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.putget3 -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_watch_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.watch -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_cache_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.cache -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_putget_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.putget -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_putgetN_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.putgetN -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_lease_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.lease -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_leaseexpiry_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_txnlinfaultsN_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem k8s_compactor_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.compactor -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem k8s_etcd3_tracingOff (n : GoString) (a : etcdstart.MemberAddrs) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 -∗ etcdstart.memberStartRes (GF := GF) n a ={⊤}=∗ tracingOff ∗ etcdstart.memberStartRes (GF := GF) n a := by
+  iintro #Hp Hs
+  icases etcdstart.memberStartRes_over _ _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_partition_tracingOff (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.partition -∗ cluster3.startRes (GF := GF) cfg ={⊤}=∗ tracingOff ∗ cluster3.startRes (GF := GF) cfg := by
+  iintro #Hp Hs
+  icases startRes3_over _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+theorem etcd_leasecatchup_tracingOff (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup -∗ cluster3.startRes (GF := GF) cfg ={⊤}=∗ tracingOff ∗ cluster3.startRes (GF := GF) cfg := by
+  iintro #Hp Hs
+  icases startRes3_over _ $$ Hs with ⟨#Ho, Hs⟩
+  ihave #Hg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hg Ho with #Ht
+  imodintro
+  iframe; iframe #
+
+end
+
+#print axioms etcd_dist_kvremote_tracingOff
+#print axioms etcd_dist_putget_tracingOff
+#print axioms etcd_auth_tracingOff
+#print axioms etcd_leaseN_tracingOff
+#print axioms etcd_dist_client_tracingOff
+#print axioms k8s_dist_tracingOff
+#print axioms etcd_dist_putgetk_tracingOff
+#print axioms etcd_dist_readlaunch_tracingOff
+#print axioms etcd_dist_readproxy_tracingOff
+#print axioms etcd_auth3_tracingOff
+#print axioms etcd_authN_tracingOff
+#print axioms etcd_authlease_tracingOff
+#print axioms etcd_compacted_tracingOff
+#print axioms etcd_compactwatch_tracingOff
+#print axioms etcd_txnlin_tracingOff
+#print axioms etcd_putget3_tracingOff
+#print axioms etcd_watch_tracingOff
+#print axioms etcd_cache_tracingOff
+#print axioms etcd_putget_tracingOff
+#print axioms etcd_putgetN_tracingOff
+#print axioms etcd_lease_tracingOff
+#print axioms etcd_leaseexpiry_tracingOff
+#print axioms etcd_txnlinfaultsN_tracingOff
+#print axioms k8s_compactor_tracingOff
+#print axioms k8s_etcd3_tracingOff
+#print axioms etcd_partition_tracingOff
+#print axioms etcd_leasecatchup_tracingOff
+
+end EtcdGrove
+end Perennial

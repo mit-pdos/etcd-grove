@@ -1,0 +1,107 @@
+diff --git a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/ConvertToZapFormat.lean b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/ConvertToZapFormat.lean
+index a5148290ef7..274cfaa05b0 100644
+--- a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/ConvertToZapFormat.lean
++++ b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/ConvertToZapFormat.lean
+@@ -26,7 +26,7 @@ theorem logutil.ConvertToZapFormat.wp_proof (wp_Errorf : fmt.ErrorfErrs.spec (GF
+   wp_start
+   ihave #Hv := go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hpkg
+   iunfold go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hv
+-  icases Hv with ⟨-, #Hfmt⟩
++  icases Hv with ⟨-, #Hfmt, -⟩
+   wp_auto
+   by_cases h1 : format = go!"console"
+   · rw [decide_eq_true h1]
+diff --git a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/Init.lean b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/Init.lean
+index 7e46223c969..09787f19b80 100644
+--- a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/Init.lean
++++ b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/Init.lean
+@@ -5,7 +5,7 @@ Package initialization of `go_etcd_io.etcd.client.pkg.v3.logutil`
+ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
+ 
+ Its fact (`logutilInit`, `logutil/PkgInit.lean`; real start-up, 2026-12-24, `True` until then):
+-`DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. Its initializer
++`DefaultZapLoggerConfig` holds some configuration, `DefaultLogFormat` holds `"json"` and `DefaultLogLevel` `"info"`, for good. Its initializer
+ initializes its imports (zap, zapcore, time, fmt, slices), allocates its variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
+ was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
+ `DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal
+diff --git a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/InitLinked.lean b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/InitLinked.lean
+index f2768e92812..f54801aaa3f 100644
+--- a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/InitLinked.lean
++++ b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/InitLinked.lean
+@@ -85,6 +85,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+   -- translated initializer of DefaultLogLevel))
+   ipersist HDefaultZapLoggerConfig
+   ipersist HDefaultLogFormat
++  ipersist HDefaultLogLevel
+   iframe Hown
+   imodintro
+   isplitr
+@@ -93,7 +94,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+   is_pkg_init_finish
+   imodintro
+   unfold logutilInit
+-  iframe HDefaultLogFormat
++  iframe HDefaultLogFormat HDefaultLogLevel
+   iexists _
+   iexact HDefaultZapLoggerConfig
+ 
+diff --git a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean
+index fa343af5d28..fef513a8f3f 100644
+--- a/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean
++++ b/Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean
+@@ -1,7 +1,7 @@
+ /-
+ The package fact of `go.etcd.io/etcd/client/pkg/v3/logutil` (`logutilInit`; real start-up, 2026-12-24, `True` until then,
+-in `cache/v3/Base.lean`): its two variables that its functions and `embed`'s `setupLogging` read are never written again
+-(no translated code stores to them), `DefaultLogFormat` holding `"json"`. What `DefaultZapLoggerConfig` holds is not
++in `cache/v3/Base.lean`): its three variables, which its functions and `embed`'s configuration read, are never written again
++(no translated code stores to them), `DefaultLogFormat` holding `"json"` and `DefaultLogLevel` `"info"`. What `DefaultZapLoggerConfig` holds is not
+ said: its readers overwrite the fields that matter and hand it to `zap.Config.Build`.
+ Its initializer's proof is `InitLinked.lean` (`etc/gen-init.py`). Lean-first.
+ -/
+@@ -32,7 +32,7 @@ namespace go_etcd_io.etcd.client.pkg.v3.logutil
+ /-- `DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. -/
+ def logutilInit : IProp GF :=
+   iprop((∃ c : _root_.Perennial.go_uber_org.zap.Config, globalAddr DefaultZapLoggerConfig ↦□ c) ∗
+-    globalAddr DefaultLogFormat ↦□ go!"json")
++    globalAddr DefaultLogFormat ↦□ go!"json" ∗ globalAddr DefaultLogLevel ↦□ go!"info")
+ 
+ instance logutilInit_persistent : Persistent (logutilInit (GF := GF)) := by
+   unfold logutilInit; infer_instance
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean
+index 869707d6202..ac1103df1f5 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean
+@@ -101,7 +101,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
+     iexact He
+   ihave #Hli := _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit_of_isPkgInit $$ Hlu
+   iunfold _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.logutilInit at Hli
+-  icases Hli with ⟨-, #Hfmt⟩
++  icases Hli with ⟨-, #Hfmt, -⟩
+   ihave #Hraft : embed.raftTimeouts $$ []
+   · ihave #Hrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
+     · iPkgInit
+diff --git a/etc/gen-init.py b/etc/gen-init.py
+index f4ed2c78ffb..8d7ed489969 100755
+--- a/etc/gen-init.py
++++ b/etc/gen-init.py
+@@ -6019,7 +6019,7 @@ SPECIAL[_Z]['before'].update({
+ _LU = 'go_etcd_io.etcd.client.pkg.v3.logutil'
+ SPECIAL[_LU] = dict(
+     doc='''Its fact (`logutilInit`, `logutil/PkgInit.lean`; real start-up, 2026-12-24, `True` until then):
+-`DefaultZapLoggerConfig` holds some configuration and `DefaultLogFormat` holds `"json"`, for good. Its initializer
++`DefaultZapLoggerConfig` holds some configuration, `DefaultLogFormat` holds `"json"` and `DefaultLogLevel` `"info"`, for good. Its initializer
+ initializes its imports (zap, zapcore, time, fmt, slices), allocates its variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
+ was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
+ `DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal
+@@ -6046,8 +6046,8 @@ called).''',
+             'try wp_auto',
+         ],
+     },
+-    finish=['ipersist HDefaultZapLoggerConfig', 'ipersist HDefaultLogFormat'] + FIN_PRE[:6] +
+-           ['imodintro', 'unfold logutilInit', 'iframe HDefaultLogFormat', 'iexists _', 'iexact HDefaultZapLoggerConfig'],
++    finish=['ipersist HDefaultZapLoggerConfig', 'ipersist HDefaultLogFormat', 'ipersist HDefaultLogLevel'] + FIN_PRE[:6] +
++           ['imodintro', 'unfold logutilInit', 'iframe HDefaultLogFormat HDefaultLogLevel', 'iexists _', 'iexact HDefaultZapLoggerConfig'],
+     pre=[
+         'section logutilinit',
+         'variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]',

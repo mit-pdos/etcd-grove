@@ -1,0 +1,147 @@
+diff --git a/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeployment.lean b/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeployment.lean
+index 120abe5d825..0314caa82e6 100644
+--- a/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeployment.lean
++++ b/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeployment.lean
+@@ -6,6 +6,7 @@ well-formed `d`, from member `i`'s share of the cluster's start, it never gets s
+ (`BootBad.lean`).
+ -/
+ module
++public import Proof.google_golang_org.grpc.TracingOff
+ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
+ 
+ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberDefs
+@@ -44,7 +45,8 @@ abbrev MainDeployment.spec : Prop :=
+   ∀ [go_etcd_io.etcd.cache.v3.Assumptions] [π : NetProtoGS]
+     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+     (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member)
+-    (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode),
++    (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode)
++    (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
+   d.members[i]? = some m →
+   crypto.fips140.GodebugFips140Off →
+   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, 7436961410; `NewPeerHandler_dist`'s mux)
+@@ -58,8 +60,8 @@ abbrev MainDeployment.spec : Prop :=
+   v3rpc.ServerMethodSets →
+   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+       threadTok ∗ deploymentRepr (GF := GF) v d ∗
+-      -- the machine's start, its package state given up (`startOver`, 2026-12-24)
+-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ startOver ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
++      -- the machine's package state, no package of `grpcFixers` initialized: the start is not over yet (etcd's own `main` still sets variables)
++      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+       -- its share of the cluster's start, if the deployment is well formed
+       (⌜d.WellFormed⌝ -∗ ∃ c : ClusterNames,
+         authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i) }}
+diff --git a/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeploymentLogger.lean b/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeploymentLogger.lean
+index 85d65cab1f2..841225b05b4 100644
+--- a/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeploymentLogger.lean
++++ b/Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MainDeploymentLogger.lean
+@@ -6,6 +6,7 @@ applies and the machine runs `MainLogger` of member `i`'s configuration (`Config
+ otherwise it returns at once (`BootBad.lean` covers that case at `serverProg`).
+ -/
+ module
++public import Proof.google_golang_org.grpc.TracingOff
+ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
+ 
+ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberDefs
+@@ -44,7 +45,8 @@ abbrev MainDeploymentLogger.spec : Prop :=
+   ∀ [go_etcd_io.etcd.cache.v3.Assumptions] [π : NetProtoGS]
+     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+     (v : deployment.Deployment) (d : Deployment) (i : Nat) (m : Member) (lg : Loc)
+-    (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode),
++    (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (lm : lease.Mode)
++    (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
+   d.members[i]? = some m →
+   crypto.fips140.GodebugFips140Off →
+   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, 7436961410; `NewPeerHandler_dist`'s mux)
+@@ -58,8 +60,8 @@ abbrev MainDeploymentLogger.spec : Prop :=
+   v3rpc.ServerMethodSets →
+   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+       zapLoggerOk lg ∗ threadTok ∗ deploymentRepr (GF := GF) v d ∗
+-      -- the machine's start, its package state given up (`startOver`, 2026-12-24)
+-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ startOver ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
++      -- the machine's package state, no package of `grpcFixers` initialized: the start is not over yet (etcd's own `main` still sets variables)
++      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+       -- its share of the cluster's start, if the deployment is well formed
+       (⌜d.WellFormed⌝ -∗ ∃ c : ClusterNames,
+         authExpiryCap d.cfg.auth c.γk ∗ memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i) }}
+diff --git a/Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/NewClient.lean b/Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/NewClient.lean
+index 8a03b8a1f5d..005ac792b20 100644
+--- a/Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/NewClient.lean
++++ b/Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/NewClient.lean
+@@ -14,6 +14,7 @@ dials lazily.
+ -/
+ module
+ 
++public import Proof.google_golang_org.grpc.TracingOff
+ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Defs
+ 
+ @[expose] public section
+@@ -38,7 +39,7 @@ abbrev NewClient.spec : Prop :=
+   ∀ (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) (lg : Loc)
+     (V : client.WEnv GF),
+   cfgOk cfg → threadBound GF ≤ 2 ^ 30 →
+-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3 ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
++  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3 ∗ tracingOff ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
+       zapLoggerOk lg) }}
+     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.cluster3.NewClient)) (Val #cfg))
+       (Val #lg))
+diff --git a/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClient.lean b/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClient.lean
+index 1c268fc55a2..45b7d51c9eb 100644
+--- a/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClient.lean
++++ b/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClient.lean
+@@ -10,6 +10,7 @@ with no proxy (`clientNoProxy`, since 2026-11-24), or an error and `nil`.
+ -/
+ module
+ 
++public import Proof.google_golang_org.grpc.TracingOff
+ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients
+ 
+ @[expose] public section
+@@ -33,7 +34,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
+ abbrev NewClient.spec : Prop :=
+   ∀ (addr : GoString) (lg : Loc) (V : client.WEnv GF),
+   plainEndpoint addr → threadBound GF ≤ 2 ^ 30 →
+-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
++  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
+       zapLoggerOk lg) }}
+     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClient))
+       (Val #addr)) (Val #lg))
+diff --git a/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients.lean b/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients.lean
+index bc4325f2761..34ad5ba5783 100644
+--- a/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients.lean
++++ b/Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients.lean
+@@ -19,6 +19,7 @@ refusal-free (`clientWriteOnce`, D29), which the caller establishes. The timeout
+ -/
+ module
+ 
++public import Proof.google_golang_org.grpc.TracingOff
+ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Base
+ public import Spec.go_etcd_io.etcd.client.v3.New
+ public import Spec.google_golang_org.grpc.WithNoProxy
+@@ -44,7 +45,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
+ abbrev NewClients.spec : Prop :=
+   ∀ (eps : GoSlice) (addrs : List GoString) (lg : Loc) (V : client.WEnv GF),
+   threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
+-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
++  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
+       zapLoggerOk lg ∗
+       eps ↦*□ addrs) }}
+     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))
+@@ -62,7 +63,7 @@ gives once the field is made read-only, so that the caller may first replace it
+ abbrev NewClients.specO : Prop :=
+   ∀ (eps : GoSlice) (addrs : List GoString) (lg : Loc) (V : client.WEnv GF),
+   threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
+-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ levelTok 0 ∗ (zapLoggerOk lg ∗
++  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗ levelTok 0 ∗ (zapLoggerOk lg ∗
+       eps ↦*□ addrs) }}
+     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))
+       (Val #lg))
+@@ -78,7 +79,7 @@ provides access to the maintenance API at that member. -/
+ abbrev NewClients.maintSpec : Prop :=
+   ∀ [ThreadBoundLe GF (2 ^ 30)] (eps : GoSlice) (ep : GoString) (lg : Loc) (V : client.WEnv GF),
+   plainEndpoint ep → (∀ b ∈ ep, passthroughByteOk b) →
+-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
++  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗
+       levelTok 0 ∗ (zapLoggerOk lg ∗ eps ↦*□ [ep]) }}
+     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))
+       (Val #lg))

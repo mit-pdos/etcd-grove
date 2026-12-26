@@ -1,0 +1,22 @@
+module
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLogger
+public import Proof.go_etcd_io.etcd.cache.v3.Base
+@[expose] public section
+noncomputable section
+namespace Perennial.EtcdGrove
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+/-- The new precondition's part gives the old one's (whatever else the two share). -/
+theorem newPre_gives_old (R : IProp GF) (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ∗ R ⊢ |={⊤}=> (⌜EtcdVerifyOff (GF := GF)⌝ ∗ startOver ∗ R) := by
+  iintro ⟨#Hv, Hown, HR⟩
+  imod (startOver_intro ⊤ _ σ0) $$ Hown with #Ho
+  imodintro
+  iframe; iframe #
+end
+#print axioms newPre_gives_old
+end Perennial.EtcdGrove

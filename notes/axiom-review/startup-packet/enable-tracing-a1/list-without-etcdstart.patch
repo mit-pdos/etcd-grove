@@ -1,0 +1,75 @@
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Base.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Base.lean
+index 711eaddb159..e5f82534cb8 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Base.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Base.lean
+@@ -30,16 +30,11 @@ variable [sem : go.Semantics]
+ 
+ instance isPkgInit_inst :
+     IsPkgInit (IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart :=
+-  define_is_pkg_init EtcdGrove.tracingOff
++  define_is_pkg_init iprop(True)
+ instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] :
+     GetIsPkgInitWf (IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart :=
+   build_get_is_pkg_init_wf
+ 
+-/-- grpc's `EnableTracing` is `false` for good, from the package's fact. -/
+-theorem tracingOff_of_init :
+-    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ⊢ EtcdGrove.tracingOff := by
+-  with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
+-
+ end init
+ 
+ end github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/InitLinked.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/InitLinked.lean
+index 26ed8d539fa..49487cbfcbb 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/InitLinked.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/InitLinked.lean
+@@ -65,7 +65,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
+     {{ RET #(); EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) ∗
+         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart }} := by
+   wp_start as Hown
+-  iapply EtcdGrove.wp_package_init_resL_tracing (hS := by unfold EtcdGrove.grpcFixers; mem_tac) (heq := Hinit.1) $$ [Hown] HΦ
++  iapply EtcdGrove.wp_package_init_resL (heq := Hinit.1) $$ [Hown] HΦ
+   iframe Hown
+   iintro Hown
+   wp_auto
+@@ -115,12 +115,6 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
+   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.net.wp_initialize'_lb _ Hinit.2.1))
+     $$ Hown as ⟨Hown, #Hd1⟩
+   iframe Hown
+-  ihave #Hcell := EtcdGrove.tracing_cell $$ Hd9
+-  iframe Hcell
+-  try (isplitr; · ipureintro; exact isPanic_intoVal _)
+-  imodintro
+-  try imodintro
+-  iintro #Htracing
+   is_pkg_init_finish
+ 
+ /-- Perennial's form with the rights to register the closure's metric names (decision D16),
+diff --git a/Proof/google_golang_org/grpc/TracingOff.lean b/Proof/google_golang_org/grpc/TracingOff.lean
+index c33083a95ef..d84adc3664a 100644
+--- a/Proof/google_golang_org/grpc/TracingOff.lean
++++ b/Proof/google_golang_org/grpc/TracingOff.lean
+@@ -28,7 +28,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+ 
+ /-- The packages whose initializer makes grpc's `EnableTracing` read-only for good. etcd's `main` must import none of them. -/
+ def grpcFixers : List GoString :=
+-  [go!"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart", go!"github.com/mit-pdos/etcd-grove/examples/lib/grpcdriver",
++  [go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/kvremote", go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/putget", go!"github.com/mit-pdos/etcd-grove/examples/etcd/auth", go!"github.com/mit-pdos/etcd-grove/examples/etcd/leaseN",
++   go!"github.com/mit-pdos/etcd-grove/examples/lib/grpcdriver",
+    go!"go.etcd.io/etcd/etcdutl/v3/snapshot", go!"raxos/replica/src"]
+ 
+ section defs
+diff --git a/etc/gen-init.py b/etc/gen-init.py
+index 5b302bfe002..f4b030e1bb7 100755
+--- a/etc/gen-init.py
++++ b/etc/gen-init.py
+@@ -7681,7 +7681,7 @@ def gen(p, cfg=None):
+ 
+ # (#102, 2026-12-25) the packages whose initializer makes grpc's `EnableTracing` read-only for good, and whose fact says so (`tracingOff`):
+ # Lean's `EtcdGrove.grpcFixers` (`Proof/google_golang_org/grpc/TracingOff.lean`). None may be among the imports of etcd's `main`.
+-TRACING = ('github_com.mit_pdos.etcd_grove.examples.lib.etcdstart', 'github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver',
++TRACING = ('github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver',
+            'go_etcd_io.etcd.etcdutl.v3.snapshot', 'raxos.replica.src')
+ 
+ 

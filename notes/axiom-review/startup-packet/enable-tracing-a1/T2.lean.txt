@@ -1,0 +1,45 @@
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Base
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartState
+@[expose] public section
+noncomputable section
+namespace Perennial.EtcdGrove
+open Iris Iris.BI Iris.ProofMode
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- `tracingOff` contradicts the store's precondition. -/
+theorem tracingOff_no_store (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc -∗ tracingOff -∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ={⊤}=∗ False := by
+  iintro #Hp #Ht Hown
+  ihave #Hc := tracing_cell $$ Hp
+  unfold ownInitLb
+  icases Hown with ⟨%σ, Hg, #Hok, -⟩
+  imod (fixCell_acc ⊤ CoPset.subseteq_top grpcFixers _ false g σ) $$ Hc Hok Hg with ⟨Hcell, -⟩
+  unfold tracingOff
+  rw [typedPointsto_unseal_eq, typedPointsto_unseal_eq]
+  icases Hcell with ⟨H1, -⟩
+  icases Ht with ⟨H2, -⟩
+  ihave H1 : heapPointsto (globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) (DFrac.own 1) #false $$ [H1]
+  · iExactEq H1; rfl
+  ihave H2 : heapPointsto (globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) DFrac.discard #false $$ [H2]
+  · iExactEq H2; rfl
+  icombine H1 H2 gives %Hc
+  exact absurd (DFrac.valid_own_op Hc.1) (by simp)
+
+/-- The member's package fact gives `tracingOff`. -/
+theorem server_tracingOff [prometheus.PromRegGS GF] :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ⊢ tracingOff := by
+  iintro #H
+  iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
+  iPkgInit
+
+/-- **After the member's package is initialized, the store has no proof**: its precondition is false. -/
+theorem server_no_store [prometheus.PromRegGS GF] (g : GoString → IProp GF) (σ0 : GMap GoString Bool) :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
+      isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ⊢ |={⊤}=> False := by
+  iintro ⟨#Hs, #Hg, Hown⟩
+  iapply tracingOff_no_store g σ0 $$ Hg [] Hown
+  iapply server_tracingOff $$ Hs
+end Perennial.EtcdGrove
+#print axioms Perennial.EtcdGrove.server_no_store
