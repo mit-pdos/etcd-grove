@@ -46,6 +46,6 @@ theorem wp_Serve [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt 
       (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve"))
         (Val #lis))
     {{ (err : GoInterface), RET #err; True }} :=
-  grpc.Server.Serve.wp_proof gs lis addr svc
+  grpc.Server.Serve.wp_proofSpec gs lis addr svc
 
 end Perennial.EtcdGrove.grpcproxy

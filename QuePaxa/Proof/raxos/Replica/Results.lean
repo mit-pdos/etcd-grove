@@ -103,7 +103,7 @@ theorem grpcSpecs_linked [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk
       EtcdGrove.grpc.Server.RegisterService.wp_proof
         (EtcdGrove.grpc.Server.register.wp_proof EtcdGrove.grpc.Server.printf.wp_proof
           EtcdGrove.grpc.Server.wrapUnaryHandler.wp_proof),
-      EtcdGrove.grpc.Server.Serve.wp_proof⟩
+      EtcdGrove.grpc.Server.Serve.wp_proofSpec⟩
 
 end results
 

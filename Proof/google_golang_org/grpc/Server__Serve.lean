@@ -68,9 +68,28 @@ day. (Real start-up, T2b, 2026-12-24, the contract form `grpcServeTokLis`: `lis`
 `lisServe`. grpc uses it only as `Proof/net/ListenerOk.lean`'s header lists. An `Accept` error that is temporary is retried,
 another returned; a close by another thread makes `Accept` fail, and `Serve` return. Case by case:
 `notes/axiom-review/serve-any-listener.md`. **Not covered: a client address that also serves HTTP/1 clients** (etcd's client port
-behind cmux, `embed/serve.go:207,213`): an address has one protocol, so the claim is of an address whose clients are all gRPC's.) -/
+behind cmux, `embed/serve.go:207,213`): an address has one protocol, so the claim is of an address whose clients are all gRPC's.)
+**(Proposal, not approved, 2026-12-26)** Stated over `grpc.Server.Serve.specStop`: once `Serve` has returned, `gs.Stop()` may be called once. The
+statement until then, `grpc.Server.Serve.spec`, is the theorem `grpc.Server.Serve.wp_proofSpec`.
+`Stop` runs the connections' `Close` on its caller's goroutine, holding the server's lock. The listener contract allows it (`connMethodsOk`: any
+thread, any number of times). Handlers and stats handlers may still run after `Stop` returns; they see what a lost connection gives.
+Partial correctness: `Stop` waits for every connection's goroutine, and does not return if one never ends (a handler that calls `Stop` under
+`WaitForHandlers`; a call that arrives through `ServeHTTP` meanwhile). -/
 axiom grpc.Server.Serve.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.spec (GF := GF) (hG := hG)
+    [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.Server.Serve.specStop (GF := GF) (hG := hG)
+
+open Iris.ProofMode in
+/-- `grpc.Server.Serve.spec` from the axiom: the call of `Stop` is dropped. -/
+theorem grpc.Server.Serve.wp_proofSpec [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] :
+    grpc.Server.Serve.spec (GF := GF) (hG := hG) := by
+  intro _ gs lis a Svc
+  iintro %Φ Hp HΦ
+  iapply grpc.Server.Serve.wp_proof gs lis a Svc $$ Hp
+  inext
+  iintro %err -
+  iapply HΦ
+  itrivial
 
 end proof
 
