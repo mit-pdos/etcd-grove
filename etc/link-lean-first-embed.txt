@@ -64,3 +64,5 @@ embed_configureHTTPServer:
 embed_Etcd__grpcGatewayDial:
 grpc_KeepaliveParams:
 grpc_KeepaliveEnforcementPolicy:
+# an axiom; `ServeLinked.lean` takes its form with `Stop` (`grpc.Server.Serve.wp_proof`) through this Link
+grpc_Server__Serve:

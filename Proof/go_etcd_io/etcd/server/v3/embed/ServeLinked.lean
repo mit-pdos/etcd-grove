@@ -25,7 +25,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3client.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.NewElectionServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.NewLockServer
 public import Proof.github_com.soheilhy.cmux.Link
-public import Proof.google_golang_org.grpc.Server__Serve
 public import Proof.google_golang_org.grpc.InvGrpcDialOk
 public import Proof.net.http.ServeNoConnProposal
 public import Proof.github_com.soheilhy.cmux.HTTP1Linked
