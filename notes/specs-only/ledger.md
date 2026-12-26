@@ -1300,9 +1300,9 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Change.** (1) `embed.clientMember`: the facts come at the receive. (2) The thread's token is lent, by level. (3) One more cell in `srvServeCfg` and
   one more clause in `server.memberUpAt`; no axiom's statement reaches either. (4) The rows have `zapLoggerOk lg`. (5) The laws return `srvGoRes s`.
 - **Kept open.** `grpc.KeepaliveParams.lawDefaults`: its spec has the premise `grpc.keepaliveMinIs`, which grpc's initializer makes true and its package fact does
-  not say. `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
+  not say (closed the same day: the fact now says it, see the keepalive entry). `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
   both rows.
-- **Decision.** Ours: proved specs and laws; no trusted text changes. The two open points wait for a decision.
+- **Decision.** Ours: proved specs and laws; no trusted text changes. The second open point waits for a decision.
 
 ## 2026-12-25: `createMux` only reads the user handlers' map; `Stop` cannot have a triple of its own (`p2-su-peers/2026-12-25`)
 
@@ -68179,7 +68179,7 @@ The two production deployment statements are unchanged.
   `types.URLs.String()` of at most one URL returns. The first two wait for a decision about signals and `NOTIFY_SOCKET`; the third is translated by name only.
 - **Decision**: made; no axiom.
 
-### 2026-12-25: a gRPC server with `grpc.KeepaliveParams` has no spec (open)
+### 2026-12-25: a gRPC server with `grpc.KeepaliveParams` has no spec (fixed)
 
 - **Specs**: `grpc.NewServer.spec` and what `grpc.Server.Serve.wp_proof` (an axiom) says of the server (`srvOptsIs`, `srvConnOptsAs`).
 - **Defect**: too narrow. They require the default keepalive parameters. etcd's `Etcd.serveClients` passes `grpc.KeepaliveParams({Time: 2h, Timeout: 20s})` unless
@@ -68192,4 +68192,7 @@ The two production deployment statements are unchanged.
   of this tree: it changes the meaning of two axioms, `grpc.Server.Serve.wp_proof` and `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`.
 - **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime` (1s), a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). It would be kept in
   `internalInit`, which changes the meaning of 30 axioms (measured the same way) and assumes nothing: the initializer's proof still proves the fact.
-- **Decision**: none yet; nothing trusted changed.
+- **Change** (`p2-su-peers/2026-12-25`): both, as proposed: `srvKeepalive2h` and the kind `.keepalive` (`InvGrpcServer.lean`), and `KeepaliveMinServerPingTime` in `internalInit`. With them
+  `v3rpc.Server` with `serveClients`' options (`embed.wp_Server_clientOpts`) and `grpc.KeepaliveParams.lawDefaults` are proved, and `etcdmain.MainLaws` and `embed.ServeClientsLaws` lose a field each.
+- **Decision**: approved by coordinator-E (issue #102, comment 8081060973). The condition, a list of every read of the parameters in grpc-go v1.84.0, is met: each goes through the transport's
+  defaulting, so zero and etcd's values are the same to it.

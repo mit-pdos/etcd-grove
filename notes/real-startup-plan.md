@@ -94,7 +94,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 
 ### `etcdmain`'s initializer (2026-12-25, p2-su-maininit)
 
-`etcdmain.wp_initialize'` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean`) gives `isPkgInit etcdmain`, which `startEtcdOrProxyV2` takes. Its hypotheses are those of
+`etcdmain.wp_initialize'` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean`) gives `isPkgInit etcdmain`, which `startEtcdOrProxyV2` takes (its linked theorem is not yet meaningful: `storeTracing.law` is false). Its hypotheses are those of
 `embed.wp_initialize'`: two environment settings (`GODEBUG`'s `fips140`, `GRPC_BINARY_LOG_FILTER`) and `GetDefaultHost.spec`. It needs two configuration changes that a person has to approve, each in a
 commit of its own ("proposal, not approved"):
 
@@ -253,7 +253,7 @@ It covers only stores of the value the variable already has. That is what main d
 kept their text. The adequacy proofs supply it, where they dropped the package state before, so no adequacy theorem gained a hypothesis.
 
 **`grpc.EnableTracing`, open.** `etcdmain` stores `false` (`etcdmain/etcd.go:44`), the value it has; `embed` stores `true` only at log level debug, which
-`Args` does not set. `grpcInit` says that the variable is read-only and false for good, so the store has no proof. Two rules do not do:
+`Args` does not set. `grpcInit` says that the variable is read-only and false for good, so the store has no proof, and the law that assumes one (`etcdmain.storeTracing.law`) is false. Two rules do not do:
 - `startCell` alone lends the holder of the package state the whole variable: a program could store `true`, never end the start, and still call
   `ClientConn.Invoke`, whose axiom holds only while the variable is `false`.
 - `startFlag` (only the value already there may be stored) was withdrawn: a goroutine already inside `Invoke`, `NewStream` or `Serve` may read the
@@ -474,7 +474,7 @@ Missing from the model or the proof:
 |---|---|
 | `configurePeerListeners.law` | proved, for one peer URL (`embed.configurePeerListeners.wp_linked`) |
 | `Etcd.servePeers.law` | P8: proved, for one peer URL (`embed.Etcd.servePeers.wp_linked`, `Stage1.newPeerHandler_linked`); its post says nothing of the new `close` |
-| `Etcd.serveClients.law` | P9 to P11: proved at a member (`embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked`) over `embed.ServeClientsLaws` and `v3rpc.Server` with the keepalive option |
+| `Etcd.serveClients.law` | P9 to P11: proved at a member (`embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked`) over `embed.ServeClientsLaws`; the keepalive option is proved (`Stage1.serveClients_linkedKeepalive`) |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
 | `time.ParseDuration.spec` | Perennial has the name only |
 | `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
@@ -528,8 +528,10 @@ at any time leaves the next generation's crash invariant. `args` is the program'
 (`Stage1.memberFlags`). `Main`'s own body is proved (`etcdmain.Main.spec`): on amd64 `checkSupportArch` only makes a logger, and an argument `--name=value` is no subcommand, so
 cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is proved from `WellFormed` (`memberArgs_startMore`, `dist/crash/robust/StartMore.lean`).
 
-**`MainLaws.storeTracing` has no proof** while grpc's package fact keeps
-`EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
+**`MainLaws.storeTracing` is false, so no theorem that takes it says anything today.** Grpc's package fact keeps `EnableTracing` read-only for good, and with that fact the law gives
+the store any postcondition: every program is then safe after it, one that gets stuck too (proved in the audit of 2026-12-25, `storeTracing_unsound`; not in the repository). This holds for every
+theorem that takes `etcdmain.MainLaws` or `wp_storeTracing`, up to `Stage1.etcdMain_linked` and its instances, until the change of `EnableTracing` to a start cell (section 9) replaces the
+law. The other Go hypotheses are the other fields of `etcdmain.MainLaws`.
 
 The theorem is for any KV floor `g` of the member and any service table that the member serves (`Stage1.ServedAs`, `ServedTablesLinked.lean`).
 `Stage1.etcdMain_plain`, `_maint` and `_snapshot` are its instances at the classes of deployment below. Not joined yet to the crash boot: next section.
@@ -557,14 +559,14 @@ It is an address of its own, not the client address.
 | the client address at the table (`grpcAddrAt`) | yes, from `memberDistFacts`' address fact, in all four classes |
 | `configRepr`, `threadTok` | yes |
 | `ownInitLb` | yes, but `ThmA` turns it into `startOver` first; `etcdMain` needs it before that |
-| `embed.metricsRights` | the rights are allocated at the start (`Stage1.regKeys_allocPromhttp`), but prometheus's fact at their registry name is missing (below). `server.regQs` grows once the program imports `etcdmain`; the check of distinct names is then redone |
+| `embed.metricsRights` | yes, once the program imports `etcdmain`: `Stage1.wrapperInit_metricsRights` (`MetricsRightsLinked.lean`) gives it from the program's start (below). `Stage1.mainRegQsOk_promhttp` is the check of distinct names for `etcdmain`'s packages |
 | `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
-| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows |
+| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows. `etcdmain.initMain.wp_of` was repaired in a3c4d0d4483: the row is a premise after initialization |
 | `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: eleven, among them `storeTracing`, which cannot be proved today |
+| the hypotheses `MainLaws` | missing: ten, among them `storeTracing`, which is false (above) |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
@@ -576,10 +578,12 @@ and the arguments exist only later.
 - `Stage1.etcdMain_run`: `mainBooted` and the other rows give the run.
 - `Stage1.etcdMain_linked` is the composition, its statement unchanged.
 
+The run part, the composition and its three instances are **not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (above). The boot part takes no such law.
+
 **What moves in `ThmA`'s proof** (`member_crash_boot_R_any_at_input`), for the join:
 
 1. The allocation of the generation's slot (`inv_alloc Robust.memberRobustN`) is replaced by `Stage1.etcdMain_boot`. `mainCrash` goes to the crash handler, `mainBooted` into the row `Rg`.
-2. `regKeys_alloc server.regQs` is replaced by `Stage1.regKeys_allocPromhttp`.
+2. `regKeys_alloc server.regQs` is replaced by `Stage1.regKeys_allocPromhttp`, and `server.wp_initialize'` by its `_first` form, from the empty package state.
 3. `startOver_intro`, after `server.wp_initialize'`, goes away. `Rg` has `ownInitLb server.getIsPkgInit ∅` in place of `startOver`. `main` needs the package state: it sets grpc's
    logger and borrows `rafthttp`'s two timeouts, both by the holder of the state only. It ends the start itself. Nothing between that step and `MainLogger`'s call uses `startOver`.
 4. The configuration at the call has the client plan's auth mode. `ThmA` already has `configRepr` for the one with `d`'s, and the flags are the same (`Stage1.memberFlags_auth`).
@@ -587,10 +591,13 @@ and the arguments exist only later.
 The theorem's statement does not need to change for these. But it is over any interface `I`, and the two parts are at `Stage1.memberI`. So the join is a theorem at `memberI` beside it, or
 `ThmA` gets the lent directory and the run as hypotheses. The conclusions of the theorems above it (`clusterStartDCC_*`) stay.
 
-**A gap in `metricsRights`.** `regKeys_allocPromhttp` gives the rights at the run's registry name. `metricsRights_of_reg` also needs prometheus's fact at that name. After the
-initializers run, `isPkgInit etcdmain` gives it only at some name (`isPkgInitSome`), and `wp_initialize'` returns nothing more. Two ways out: the generated initializer of the
-program also returns prometheus's fact at the run's name (`etc/gen-init.py`, nothing trusted), or the package that registers the two metrics keeps the rights in its package fact, which moves
-fingerprints.
+**Where `metricsRights` comes from** (a gap until 2026-12-25). `regKeys_allocPromhttp` gives the rights at the run's registry name, and `metricsRights_of_reg` also needs
+prometheus's fact at that name. `isPkgInit etcdmain` has it only at some name (`isPkgInitSome`), and `wp_initialize'` promises no more, because it also covers a package that was
+initialized before. At the program's start nothing is initialized, so a theorem beside it can say more: `dist.server.wp_initialize'_first` (`dist/server/InitPromLinked.lean`) returns
+prometheus's fact at the run's name. It follows the imports that run first: `dist.server`, `etcdstart`, `v3rpc`, which imports prometheus. `v3rpc`'s step is the generated
+`wp_initialize'_ran`. No statement of a `wp_initialize'` or of a package fact changed. `Stage1.wrapperInit_metricsRights` then gives `embed.metricsRights` for `dist.server`'s initializer
+followed by `etcdmain`'s. In the real program `etcdmain`'s runs inside `dist.server`'s, after `etcdstart`'s: `wp_initialize'_first` gets one line for that import. A later change of the
+two packages' imports has to be made in `InitPromLinked.lean` by hand.
 
 **On the crash side** nothing is missing: `ThmA` keeps the floors' stop rights and `spenderRest`'s outside, and gives the handler what `memberGenL_crash` takes.
 
@@ -599,6 +606,10 @@ lacks: `embed`'s `serveMetrics` with an address, whose mux also has `/metrics`; 
 claim of the KV floor **before** the member is ready, because its health answers promise the floor (`memberHealth_floor`). `clientMember_of_memberUp` claims
 it only at readiness, so `Stage1.clientFrom` would take `startClaimed` in place of `startBoth`. The health endpoints of the client port promise no floor. So a health deployment is
 in the second class, but `etcdMain_maint` does not cover a member started with that flag.
+
+One way around is a wrapper that does not pass the flag. `etcdMain_maint` then covers the member (once it is meaningful, see above), and the health client's specifications allow it to get no answer. What is lost is any
+check of the health address on the boots that run etcd's `main`. The wrapper chooses at random at every boot between `MainLogger` and etcd's `main` (`MainDeploymentLogger` on branch
+`p2-realmain`), and a member that boots by `MainLogger` still serves the address and is still checked. Whether that is acceptable is a person's decision.
 
 ## What `serveCtx.serve` builds before it serves (2026-12-25, P9 to P11)
 

@@ -4,8 +4,8 @@ vocabulary of its spec, and the laws its proof takes as hypotheses. (real start-
 
 * `embed.clientMember U s`: what `serve` reads of the server `s`, and `U`, what the member gives to have its services served.
 * `embed.clientOptOk v`: the `grpc.ServerOption`s that `serveClients` passes.
-* `embed.clientServer.law`: `v3rpc.Server(s, nil, nil, gopts...)` gives a server of the table `Svc`. To be proved from `v3rpc.Server`'s spec and the
-  member.
+* `embed.clientServer.law`: `v3rpc.Server(s, nil, nil, gopts...)` gives a server of the table `Svc`. Proved for a member from `v3rpc.Server`'s
+  spec (`crash/m1/ClientServerLinked.lean`).
 * `embed.grpcServeStop.law`: `(*grpc.Server).Serve`, and that `Stop` may be called once it has returned. **Not proved**: `Stop` has no spec.
 * `embed.grpcPreface.law` (`CmuxServe.lean`) and `http.ServerServe_noConnSpecOf` (`Proof/net/http/ServeNoConnProposal.lean`) are the other two.
 -/
@@ -45,8 +45,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 /-- **An option `serveClients` passes** (persistent): one that changes nothing a server does (`KeepaliveEnforcementPolicy`), or
-`KeepaliveParams` at etcd's defaults. `grpc.NewServer.spec` takes only the first kind today
-(`notes/specs-only/ledger.md`, the keepalive entry of 2026-12-25). -/
+`KeepaliveParams` at etcd's defaults. `grpc.NewServer.spec` takes both (`embed.clientOptOk_quiet`,
+`ServerOptsLinked.lean`). -/
 def embed.clientOptOk (v : GoInterface) : IProp GF :=
   iprop(grpcSrvOpt v .neutral ∨ grpc.keepaliveOpt v embed.keepaliveDefaults)
 

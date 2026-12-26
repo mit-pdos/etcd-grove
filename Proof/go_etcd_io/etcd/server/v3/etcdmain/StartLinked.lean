@@ -3,7 +3,8 @@
 around them, at the linked results of what they call, for a deployment's logging. The hypotheses left are
 
 * `parse`'s two (`ParseLinked.lean`);
-* `etcdmain.storeTracing.law`, and `etcdmain.startEtcd.law` and `etcdmain.afterStart.law` (`StartEtcdLinked.lean`).
+* `etcdmain.storeTracing.law`, which is false (`StartState.lean`): `startEtcdOrProxyV2.wp_linked` says nothing until another rule for that store replaces it;
+* `etcdmain.startEtcd.law` and `etcdmain.afterStart.law` (`StartEtcdLinked.lean`).
 
 Its precondition takes `isPkgInit etcdmain`, which `etcdmain.wp_initialize'` (`InitLinked.lean`) gives.
 -/
@@ -78,7 +79,10 @@ theorem etcdmain.identifyDataDirOrDie.wp_linked :
     walfs.fileutil.wp_ReadDirErrno walfs.fileutil.wp_ReadDirAbsentErr
     os.IsNotExist.wp_proof flags.zap.Logger.wp_Fatal flags.zap.Logger.wp_Warn flags.zap.wp_String zap.Error.wp_proof
 
-/-- **`startEtcdOrProxyV2`**, for a deployment's logging (see the file header). -/
+/-- **`startEtcdOrProxyV2`**, for a deployment's logging (see the file header).
+
+**Not yet meaningful**: `wp_storeTracing`, a field of `MainLaws`, is `storeTracing.law`, which is false (it stores to a variable whose package fact makes it
+read-only), so the hypotheses cannot be met until the `EnableTracing` conversion. -/
 theorem etcdmain.startEtcdOrProxyV2.wp_linked [HasExt reflectExt] (F : IProp GF) (Q : Loc → Loc → Loc → GoInterface → IProp GF)
     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
     (wp_storeTracing : etcdmain.storeTracing.law (GF := GF) (hG := hG))

@@ -5,7 +5,7 @@
 * `ownStart`: what the function holds when it calls `startEtcd(&cfg.ec)`.
 * `startEtcd.law F Q`, `afterStart.law Q`: `startEtcd` and the statements after it (`startEtcd.lean`, `AfterStart.lean`), joined by any `Q`. `F` is what
   `startEtcd` needs besides `ownStart` (the WAL's directory, the network, ...), which this function only passes on.
-* `storeTracing.law`: the function's first statement, `grpc.EnableTracing = false`.
+* `storeTracing.law`: the function's first statement, `grpc.EnableTracing = false`. **False as it stands** (its docstring).
 -/
 module
 
@@ -87,8 +87,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`grpc.EnableTracing = false`**, by the holder of the program's package state. An open obligation, with no proof planned in this form: grpc's package
-fact (`grpcInit`) says that the variable is read-only for good, so nothing gives the right to store. A rule for the store must exclude a goroutine
+/-- **`grpc.EnableTracing = false`**, by the holder of the program's package state. **The law is false**: grpc's package fact (`grpcInit`), which it takes, says that
+the variable is read-only for good, and a store to such a variable has a triple only with any postcondition at all. So a theorem that takes this law
+is not yet meaningful: its hypotheses cannot be met until the `EnableTracing` conversion, the change of the variable to a start cell (`notes/real-startup-plan.md`, section 9). A rule for the store must exclude a goroutine
 already inside grpc (`notes/specs-only/ledger.md`, "grpc, no change"; `startFlag` was withdrawn for want of that). -/
 abbrev etcdmain.storeTracing.law : Prop :=
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
