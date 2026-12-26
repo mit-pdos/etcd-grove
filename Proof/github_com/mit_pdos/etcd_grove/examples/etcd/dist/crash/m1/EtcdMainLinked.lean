@@ -123,16 +123,16 @@ structure Stage1.MainPremises (lm : lease.Mode) : Prop where
   fips : crypto.fips140.GodebugFips140Off
   mux : net.http.godebugHttpmuxgo121 ≠ go!"1"
 
-/-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine**, with the KV floor `g` and the service table
-`Svc` (see the file header; **the theorem that proves it says nothing today**, because `etcdmain.MainLaws.storeTracing` is false). After an update, two parts: the call is safe and never
-returns; and, whenever the machine crashes, the next generation `L'` has the member's crash invariant again. -/
-abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
+/-- **The rows of `Stage1.etcdMain.law`'s precondition but the first**, the member's crash invariant: what the call needs that exists only once the program
+runs. One definition, for `Stage1.etcdMain.law`, `Stage1.etcdMain_run` and the check that they can all be had together
+(`Stage1.mainRows_of_boot`, `EtcdMainStartLinked.lean`). -/
+abbrev Stage1.mainRows (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
-    (σ0 : GMap GoString Bool) (high : List EntryModel) : Prop :=
+    (σ0 : GMap GoString Bool) (high : List EntryModel) : IProp etcdDistGF :=
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    (-- the member's crash invariant, and what the wrapper gives
-     Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.wrapperGives L ∗
+    iprop(-- what the wrapper gives
+     Stage1.wrapperGives L ∗
      -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and a package variable
      isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb ig σ0 ∗ threadTok ∗
      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
@@ -149,7 +149,17 @@ abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Opti
      -- its generation's start of what the clients have seen (`memberBoth_alloc`, from the invariant of `etcd_dist`'s boot)
      startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
      -- the program's rights to register promhttp's two metrics (`Stage1.wrapperInit_metricsRights`)
-     embed.metricsRights (hG := hG)
+     embed.metricsRights (hG := hG))
+
+/-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine**, with the KV floor `g` and the service table
+`Svc` (see the file header; **the theorem that proves it says nothing today**, because `etcdmain.MainLaws.storeTracing` is false). After an update, two parts: the call is safe and never
+returns; and, whenever the machine crashes, the next generation `L'` has the member's crash invariant again. -/
+abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
+    (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
+    (σ0 : GMap GoString Bool) (high : List EntryModel) : Prop :=
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    (Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.mainRows c d bl i Addr lm g Svc L cv lvl prog argsSl ig σ0 high
      ⊢ |={⊤}=>
       WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} ∗
       (∀ (L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist), ⌜L'.goose_go_local_context = lctx⌝ -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
@@ -235,17 +245,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
       etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) Svc) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    -- the rows are those of `Stage1.etcdMain.law`, in its order, `Robust.memberGenR` replaced
-    Stage1.mainBooted hp L ∗ Stage1.wrapperGives L ∗
-     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb ig σ0 ∗ threadTok ∗
-     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
-     argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
-     configRepr cv d i ∗ memberDistFacts c d bl i Addr ∗ monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗
-     (if lm = .revocable then spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) else iprop(True)) ∗
-     lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) ∗
-     (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) cv.Client' Svc) ∗
-     startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
-     embed.metricsRights (hG := hG)
+    Stage1.mainBooted hp L ∗ Stage1.mainRows c d bl i Addr lm g Svc L cv lvl prog argsSl ig σ0 high
      ⊢ WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} := by
   obtain ⟨l, hl⟩ : ∃ l, l = Stage1.mainLend hp := ⟨_, rfl⟩
   obtain ⟨Hd, hcret, hb, Henv, hlx, hprefix, hs, Hfips, Hmux⟩ := hp
