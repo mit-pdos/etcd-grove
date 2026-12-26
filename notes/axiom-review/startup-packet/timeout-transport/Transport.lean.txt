@@ -1,0 +1,114 @@
+module
+
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport
+public import Proof.net.http.WitTransport
+public import Proof.errors.ErrReadable
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+noncomputable section
+namespace Perennial
+namespace EtcdGrove
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Iris.Std
+open go_etcd_io.etcd.client.pkg.v3
+open scoped http
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- NEW TEXT: `implSpecP` with `errReadable err` in place of `⌜err ≠ nil⌝` -/
+abbrev transport.NewTimeoutTransport.implSpecRd (impl rtImpl : val) (Q : http.HttpPreds GF) : Prop :=
+  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
+  transport.tlsEmpty info →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
+    (App (App (App (App (Val impl) (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
+  {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
+      errReadable err ∨ ⌜err = GoInterface.nil⌝ ∗
+        (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
+
+theorem tr_old_of_new (impl rtImpl : val) (Q : http.HttpPreds GF)
+    (h : transport.NewTimeoutTransport.implSpecRd (hG := hG) impl rtImpl Q) :
+    transport.NewTimeoutTransport.implSpecP (hG := hG) impl rtImpl Q := by
+  intro info dt rd wr hinfo
+  iintro %Φ Hp HΦ
+  iapply h info dt rd wr hinfo $$ Hp
+  inext
+  iintro %tr %err Hpost
+  iapply HΦ
+  icases Hpost with (Hr | H)
+  · ileft
+    cases err with
+    | nil => iunfold errReadable at Hr; iexfalso; iexact Hr
+    | ok ii => ipureintro; intro hc; cases hc
+  · iright; iexact H
+
+section link
+variable [package_sem : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
+variable [http_sem : _root_.Perennial.net.http.Assumptions]
+
+/-- our law from the new text -/
+theorem specReadable_of_new
+    (hnew : transport.NewTimeoutTransport.implSpecRd (GF := GF) (hG := hG)
+      _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
+      _root_.Perennial.net.http.Transport.RoundTrip.impl (httpPredsLit : http.HttpPreds GF)) :
+    transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG) := by
+  unfold transport.NewTimeoutTransport.specReadable transport.NewTimeoutTransport.specErr
+  simp only [func_unfold]
+  intro info dt rd wr hinfo
+  wp_start
+  wp_apply (hnew info dt rd wr hinfo) as %tr %err Hpost
+  iapply HΦ
+  icases Hpost with (H | ⟨%h, #Ht, #Htok⟩)
+  · ileft; iexact H
+  · iright
+    isplitr
+    · ipureintro; exact h
+    imodintro
+    iintro %H
+    iapply http.roundTripperOk_of_transportRtOk
+    isplitr
+    · iapply Ht
+    · rw [← http.transportOkP_lit]
+      iexact Htok
+end link
+
+section wit
+variable [ctx_sem : _root_.Perennial.context.Assumptions]
+variable [_root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
+variable [_root_.Perennial.net.http.Assumptions]
+
+/-- the success branch: the existing model -/
+theorem tr_witness : transport.NewTimeoutTransport.implSpecRd (GF := GF) (hG := hG)
+      transport.NewTimeoutTransport.model http.rtModel (httpPredsInterp : http.HttpPreds GF) := by
+  intro info dt rd wr _
+  wp_start
+  iapply HΦ
+  iright
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iintro !> %H
+    iapply http.transportRtOkP_interp_rtModel
+  · dsimp only [http.transportOkP, http.transportOkRaw.interp]
+    iintro !>
+    itrivial
+end wit
+
+/-- the error branch: a body that returns a readable error -/
+theorem tr_err_witness (err : GoInterface) (Q : http.HttpPreds GF) (rtImpl : val) (hr : ⊢ errReadable (GF := GF) err) :
+    transport.NewTimeoutTransport.implSpecRd (GF := GF) (hG := hG)
+      (LamV "i" (Lam "dt" (Lam "rd" (Lam "wr" (Val (PairV #null #err)))))) rtImpl Q := by
+  intro info dt rd wr _
+  wp_start
+  iapply HΦ
+  ileft
+  iapply hr
+end spec
+
+#print axioms tr_old_of_new
+#print axioms specReadable_of_new
+#print axioms tr_witness
+#print axioms tr_err_witness
+end EtcdGrove
+end Perennial

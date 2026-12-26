@@ -1,0 +1,32 @@
+=== RUN   TestHandlerAfterStop
+600 Recv *status.Error rpc error: code = Canceled desc = context canceled
+600 Send *status.Error rpc error: code = Unavailable desc = transport is closing
+600 ctx context canceled
+--- PASS: TestHandlerAfterStop (0.98s)
+=== RUN   TestStopOptions
+--- PASS: TestStopOptions (1.54s)
+=== RUN   TestStopAfterServe
+--- PASS: TestStopAfterServe (3.57s)
+=== RUN   TestFailedServe
+--- PASS: TestFailedServe (0.06s)
+=== RUN   TestStopBesideServe
+--- PASS: TestStopBesideServe (0.04s)
+=== RUN   TestEmbed
+--- PASS: TestEmbed (1.12s)
+=== RUN   TestV1HandlersEnded
+TestV1HandlersEnded: panic: claim: no handler runs once Stop has returned
+--- PASS: TestV1HandlersEnded (0.01s)
+=== RUN   TestV2AnyServer
+TestV2AnyServer: panic: runtime error: invalid memory address or nil pointer dereference
+--- PASS: TestV2AnyServer (0.00s)
+=== RUN   TestV3ServeAgain
+TestV3ServeAgain: panic: claim: the server can serve again: grpc: the server has been stopped
+--- PASS: TestV3ServeAgain (0.01s)
+=== RUN   TestV4CallsAnswered
+TestV4CallsAnswered: panic: claim: Stop waits for the calls: rpc error: code = Unavailable desc = error reading from server: EOF
+--- PASS: TestV4CallsAnswered (0.01s)
+=== RUN   TestV5ServeErr
+TestV5ServeErr: panic: claim: Serve returns an error
+--- PASS: TestV5ServeErr (0.01s)
+PASS
+ok  	github.com/mit-pdos/etcd-grove/examples/stdlib/axservestop	8.435s

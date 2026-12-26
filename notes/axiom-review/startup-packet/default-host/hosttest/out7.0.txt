@@ -1,0 +1,53 @@
+kernel 7.0.0-1021-gcp
+--- host namespace
+host="<host address>" err=<nil> (<nil>) in 64.366µs
+map["<host address>" <nil>:12800] 104.444164ms
+--- no route at all
+host="" err=could not find default route (*errors.errorString) in 62.955µs
+map["" could not find default route:12800] 65.454118ms
+exit 0
+--- address, no default route
+host="" err=could not find default route (*errors.errorString) in 41.472µs
+map["" could not find default route:12800] 88.096907ms
+exit 0
+--- v4 default, no prefsrc
+host="10.1.2.3" err=<nil> (<nil>) in 55.703µs
+map["10.1.2.3" <nil>:12800] 145.856344ms
+exit 0
+--- v4 default with src
+host="10.1.2.3" err=<nil> (<nil>) in 47.822µs
+map["10.1.2.3" <nil>:12800] 109.967378ms
+exit 0
+--- v4 default on a device with no address
+host="" err=could not find address for interface index 2 (*errors.errorString) in 51.897µs
+map["" could not find address for interface index 2:12800] 135.602515ms
+exit 0
+--- v4 blackhole default (no OIF)
+host="" err=could not find default route (*errors.errorString) in 40.08µs
+map["" could not find default route:12800] 75.403139ms
+exit 0
+--- v6 default only
+host="fd00::5" err=<nil> (<nil>) in 57.807µs
+map["fd00::5" <nil>:12800] 136.42569ms
+exit 0
+--- v4 multipath default
+host="" err=could not find default route (*errors.errorString) in 47.16µs
+map["" could not find default route:12800] 103.32773ms
+exit 0
+--- v4 multipath default, 250 next hops
+host="" err=could not find default route (*errors.errorString) in 23.255µs
+map["" could not find default route:12800] 83.35151ms
+exit 0
+--- v4 default through a nexthop object
+host="10.1.2.3" err=<nil> (<nil>) in 54.161µs
+map["10.1.2.3" <nil>:12800] 150.351676ms
+exit 0
+--- v4 default via a v6 gateway
+host="fd00::5" err=<nil> (<nil>) in 51.638µs
+map["fd00::5" <nil>:12800] 139.33925ms
+exit 0
+--- 50000 routes, one of them changing all the time
+50178
+host="10.1.2.3" err=<nil> (<nil>) in 29.80365ms
+map["10.1.2.3" <nil>:40] 465.253554ms
+exit 0

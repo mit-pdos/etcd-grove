@@ -1,0 +1,99 @@
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainLinked
+public import Proof.google_golang_org.grpc.InvGrpcListenOk
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberStartLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberPeersLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsKeepaliveLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.StartMore
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartEtcdLinked
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxRecDepth 100000
+
+noncomputable section
+
+namespace Perennial.EtcdGrove
+
+open Iris Iris.BI Net
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [π : NetProtoGS]
+variable [package_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+
+end laws
+
+namespace etcd_dist.Skel
+open Iris.ProofMode Iris.ProgramLogic Robustness go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur)
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+section member
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics] [go.BasicIntoValInj]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [main_sem : go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+variable [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+
+
+abbrev Stage1.mainRowsL (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
+    (L : GooseLocalGS etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
+    (σ0 : GMap GoString Bool) (high : List EntryModel) : IProp etcdDistGF :=
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    iprop(-- what the wrapper gives
+     Stage1.wrapperGives L ∗
+     -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and a package variable
+     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb ig σ0 ∗ threadTok ∗
+     -- the arguments
+     argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
+     -- the member's place in the deployment, and what the clients have seen (as in the crash theorems)
+     configRepr cv d i ∗ memberDistFacts c d bl i Addr ∗ monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗
+     (if lm = .revocable then spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) else iprop(True)) ∗
+     -- its client address is the one its clients call
+     (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) cv.Client' Svc) ∗
+     -- its generation's start of what the clients have seen (`memberBoth_alloc`, from the invariant of `etcd_dist`'s boot)
+     startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
+     -- the program's rights to register promhttp's two metrics (`Stage1.wrapperInit_metricsRights`)
+     embed.metricsRights (hG := hG))
+
+
+/-- `Stage1.mainRows` without the row `lisAddrProto` gives it with the row, by the listening law. -/
+theorem Stage1.mainRows_of_L (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
+    (L : GooseLocalGS etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
+    (σ0 : GMap GoString Bool) (high : List EntryModel) :
+    Stage1.mainRowsL c d bl i Addr lm g Svc L cv prog argsSl ig σ0 high ⊢
+      Stage1.mainRows c d bl i Addr lm g Svc L cv prog argsSl ig σ0 high := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold Stage1.mainRows Stage1.mainRowsL
+  iintro ⟨H1, H2, H3, H4, H5, H7, H8, H9, H10, H11, ⟨%σ, #Ha⟩, H13, H14⟩
+  iframe H1 H2 H3 H4 H5 H7 H8 H9 H10 H11 H13 H14
+  isplitl []
+  · iapply grpcAddrAt_lisAddrProto cv.Client' Svc
+    iexact Ha
+  iexists σ
+  iexact Ha
+#print axioms Stage1.mainRows_of_L
+
+end member
+end etcd_dist.Skel
+end Perennial.EtcdGrove

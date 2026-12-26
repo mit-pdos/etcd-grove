@@ -1,0 +1,451 @@
+diff --git a/Code/go_etcd_io/etcd/pkg/v3/netutil.lean b/Code/go_etcd_io/etcd/pkg/v3/netutil.lean
+index 64029e055bb..bc4058f9377 100644
+--- a/Code/go_etcd_io/etcd/pkg/v3/netutil.lean
++++ b/Code/go_etcd_io/etcd/pkg/v3/netutil.lean
+@@ -699,6 +699,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
+   URLStringsEqual_unfold : FuncUnfold URLStringsEqual [] URLStringsEqual.impl
+   urlsToStrings_unfold : FuncUnfold urlsToStrings [] urlsToStrings.impl
+   stringsToURLs_unfold : FuncUnfold stringsToURLs [] stringsToURLs.impl
++  GetDefaultHost_unfold : FuncUnfold GetDefaultHost [] GetDefaultHost.impl
+   import_url_Assumption : _root_.Perennial.net.url.Assumptions
+   import_context_Assumption : _root_.Perennial.context.Assumptions
+   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+@@ -714,6 +715,7 @@ attribute [instance] Assumptions.urlsHostNormalizedEqual_unfold
+   Assumptions.URLStringsEqual_unfold
+   Assumptions.urlsToStrings_unfold
+   Assumptions.stringsToURLs_unfold
++  Assumptions.GetDefaultHost_unfold
+   Assumptions.import_url_Assumption
+   Assumptions.import_context_Assumption
+   Assumptions.import_fmt_Assumption
+diff --git a/Code/go_etcd_io/etcd/pkg/v3/netutil.toml b/Code/go_etcd_io/etcd/pkg/v3/netutil.toml
+index 33546d89e2e..568ed294168 100644
+--- a/Code/go_etcd_io/etcd/pkg/v3/netutil.toml
++++ b/Code/go_etcd_io/etcd/pkg/v3/netutil.toml
+@@ -19,7 +19,9 @@ imports = ["!*", "context", "fmt", "net/url", "sort", "go.uber.org/zap", "go.etc
+ # (etcd-grove#94 pinC boot, 2026-12-16) `resolveURL` trusted the same way, with no axiom of its own: nothing is
+ # claimed about it (no proof passes `urlsEqual`'s unequal-URL branch); its body reads the `[[skip]]`ped
+ # `resolveTCPAddr` (a DNS lookup), so it cannot be translated.
+-trusted = ["normalizeHost", "resolveURL"]
++# `GetDefaultHost` (routes_linux.go:38), called once by `embed`'s `init()`: it reads the kernel's routes over a netlink socket, which nothing
++# models. Trusted the same way; the one claim about it is `netutil.GetDefaultHost.implOk`: it returns some string and some error.
++trusted = ["normalizeHost", "resolveURL", "GetDefaultHost"]
+ # translate the definitions of all type declarations goose supports
+ translate_types = true
+ 
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainStartLinked.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainStartLinked.lean
+index aeb1b7fd496..2c728e21428 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainStartLinked.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainStartLinked.lean
+@@ -95,9 +95,7 @@ The table is the program's (`server.withMain.getIsPkgInit`): every package of th
+ 
+ **It becomes one initializer when the Go change lands**: `dist.server` will import `etcdmain`, whose initializer then runs inside `dist.server`'s. -/
+ theorem Stage1.initsGive_of_inits (L : GooseLocalGS etcdDistGF)
+-    (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
+-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
++    (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
+     letI : GooseLocalGS etcdDistGF := atCtx L
+     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+     {{ ownGoState (∅ : GMap GoString Bool) }}
+@@ -106,7 +104,7 @@ theorem Stage1.initsGive_of_inits (L : GooseLocalGS etcdDistGF)
+   letI : GooseLocalGS etcdDistGF := atCtx L
+   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   iintro %Φ Hgs HΦ
+-  iapply Stage1.wrapperInit_metricsRights L hfips hbinlog hhost
++  iapply Stage1.wrapperInit_metricsRights L hfips hbinlog
+     (fun x => server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x))
+     (fun x => (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).1)
+     (fun x => (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).2) $$ Hgs
+@@ -211,8 +209,6 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm
+ `etcdmain`'s initializer alone). Named: `DefaultLogLevel`'s row. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
+ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
+     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
+-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp etcdDistGF) (F : IProp etcdDistGF)
+     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
+     (wp_Main : letI : GooseLocalGS etcdDistGF := atCtx L
+@@ -241,7 +237,7 @@ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
+   letI : GooseLocalGS etcdDistGF := atCtx L
+   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   iintro %Φ ⟨Hgs, Hos, HR, HD, HF, Hargs⟩ HΦ
+-  iapply Stage1.initsGive_of_inits L hfips hbinlog hhost $$ Hgs
++  iapply Stage1.initsGive_of_inits L hfips hbinlog $$ Hgs
+   inext
+   iintro %ig ⟨Hown, #Hsrv, #Hmain, -⟩
+   ihave Hown := (ownInitializing_lb ig) $$ Hown
+@@ -256,8 +252,6 @@ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
+ /-- **`startEtcdOrProxyV2.spec`'s precondition at a deployed member**, in the same way. Named: `DefaultLogLevel`'s row. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
+ theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
+     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
+-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp etcdDistGF) (F : IProp etcdDistGF)
+     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
+     (wp_startEtcdOrProxyV2 : letI : GooseLocalGS etcdDistGF := atCtx L
+@@ -286,7 +280,7 @@ theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
+   letI : GooseLocalGS etcdDistGF := atCtx L
+   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   iintro %Φ ⟨Hgs, Hos, HR, HD, HF, Hargs⟩ HΦ
+-  iapply Stage1.initsGive_of_inits L hfips hbinlog hhost $$ Hgs
++  iapply Stage1.initsGive_of_inits L hfips hbinlog $$ Hgs
+   inext
+   iintro %ig ⟨Hown, #Hsrv, #Hmain, -⟩
+   ihave Hown := (ownInitializing_lb ig) $$ Hown
+@@ -312,8 +306,6 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
+     (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF) (hS : Stage1.ServedAs c d i g backup Svc L)
+     (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client Svc)
+     (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
+-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+     (gap_EnableTracing : letI : GooseLocalGS etcdDistGF := atCtx L
+       etcdmain.storeTracing.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+     (laws : letI : GooseLocalGS etcdDistGF := atCtx L
+@@ -331,7 +323,7 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
+   imod Stage1.mainRows_of_boot c d bl i Addr hp L hL g Svc hAddr $$ H with ⟨%high, Hcrash, Hgs, Hrows⟩
+   imodintro
+   iframe Hcrash
+-  iapply Stage1.initsGive_of_inits L hp.fips hbinlog hhost $$ Hgs
++  iapply Stage1.initsGive_of_inits L hp.fips hbinlog $$ Hgs
+   inext
+   iintro %ig Hinit
+   isplitr
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/MetricsRightsLinked.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/MetricsRightsLinked.lean
+index bdfb6c2bfac..27ca083c9c8 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/MetricsRightsLinked.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/MetricsRightsLinked.lean
+@@ -61,11 +61,9 @@ theorem Stage1.serverRegQs_sub : server.regQs.Sublist _root_.Perennial.go_etcd_i
+   .cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ .slnil)))))))))))))))
+ 
+ /-- **The initializers of `dist.server` and `etcdmain`, from the empty package state** (see the file header). `tbl` is the program's package table, at the
+-registry name that the proof chooses; `hhost` is `etcdmain`'s own premise (`wp_initialize'`). -/
++registry name that the proof chooses. -/
+ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
+     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
+-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+     (tbl : prometheus.PromRegGS etcdDistGF → GoString → IProp etcdDistGF)
+     (hsrv : letI : GooseLocalGS etcdDistGF := atCtx L
+       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+@@ -94,7 +92,7 @@ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
+   wp_apply (initResL_sub_off _ (tbl γreg) (regResL (GF := etcdDistGF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs) (regResL (GF := etcdDistGF) server.regQs)
+     (List.Sublist.map _ Stage1.serverRegQs_sub) _ _
+     (server.wp_initialize'_first hfips hbinlog (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩
+-  wp_apply (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize'_res hfips hbinlog hhost (tbl γreg) (hmain γreg))
++  wp_apply (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize'_res hfips hbinlog (tbl γreg) (hmain γreg))
+     $$ Hown as ⟨Hown, #Hmain⟩
+   iapply HΦ
+   iframe Hsrv Hmain
+diff --git a/Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean b/Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean
+new file mode 100644
+index 00000000000..71efc40f720
+--- /dev/null
++++ b/Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean
+@@ -0,0 +1,64 @@
++/-
++The trust boundary: `netutil.GetDefaultHost` (`pkg/netutil/routes_linux.go:38`; its body reads the kernel's routes over netlink, which nothing models;
++`Code/go_etcd_io/etcd/pkg/v3/netutil.toml`). Lean-first.
++
++The table entry is pinned by the package's `Assumptions` to an `opaque` body (`TrustedCode/`, goose `trusted`): the axiom is
++`netutil.GetDefaultHost.implOk`, of that body, with the model witness `netutil.GetDefaultHost.implOk_witness`, and `netutil.GetDefaultHost.wp_proof` is a
++theorem from it.
++-/
++module
++
++public import Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost
++
++@[expose] public section
++
++noncomputable section
++
++namespace Perennial
++namespace EtcdGrove
++
++open Iris Iris.BI Iris.ProofMode
++
++section proof
++variable [GooseExts] [GooseSemantics] [GooseInterp]
++variable [go_gctx : GoGlobalContext]
++variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
++variable [sem : go.Semantics]
++
++/-- `netutil.GetDefaultHost.spec` of a body `impl` in place of the table entry. -/
++abbrev netutil.GetDefaultHost.implSpec (impl : val) : Prop :=
++  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.netutil }}
++    (App (Val impl) (Val #()))
++  {{ (h : GoString) (e : GoInterface), RET (PairV #h #e); True }}
++
++include sem in
++/-- **Trust boundary**: `GetDefaultHost()`, if it returns, returns some string and some error, and it does not panic. Nothing is said of the two values. -/
++axiom netutil.GetDefaultHost.implOk [_root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.Assumptions] :
++    netutil.GetDefaultHost.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost.impl
++
++/-- **A model of `GetDefaultHost.impl`**: the body that returns `""` and no error, in every semantics instance. -/
++theorem netutil.GetDefaultHost.implOk_witness :
++    netutil.GetDefaultHost.implSpec (GF := GF) (hG := hG) (λ: <>, (#(go!"" : GoString), #GoInterface.nil) : val) := by
++  wp_start
++  iapply HΦ
++  itrivial
++
++end proof
++
++section link
++variable [GooseExts] [GooseSemantics] [GooseInterp]
++variable [go_gctx : GoGlobalContext]
++variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
++variable [sem : go.Semantics]
++variable [package_sem : go_etcd_io.etcd.pkg.v3.netutil.Assumptions]
++
++/-- `netutil.GetDefaultHost.spec` from the axiom on the body the `Assumptions` pin the entry to. -/
++theorem netutil.GetDefaultHost.wp_proof : netutil.GetDefaultHost.spec (GF := GF) (hG := hG) := by
++  unfold netutil.GetDefaultHost.spec
++  simp only [func_unfold]
++  exact netutil.GetDefaultHost.implOk
++
++end link
++
++end EtcdGrove
++end Perennial
+diff --git a/Proof/go_etcd_io/etcd/server/v3/embed/Init.lean b/Proof/go_etcd_io/etcd/server/v3/embed/Init.lean
+index a02a6002709..552d27e177e 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/embed/Init.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/embed/Init.lean
+@@ -7,8 +7,8 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
+ Its fact (`embedInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised URLs and the
+ machine's default host hold their values for good. Its initializer initializes its imports, runs its variables'
+ translated initializers (`config.go`) and its `init()`, `defaultHostname, defaultHostStatus =
+-netutil.GetDefaultHost()`, whose spec is a hypothesis nobody has proved (`hhost`,
+-`Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
++netutil.GetDefaultHost()`, whose spec rests on a trust-boundary axiom
++(`Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
+ -/
+ module
+ 
+@@ -91,7 +91,6 @@ public import Proof.os.Init
+ public import Proof.path.filepath.Init
+ public import Proof.runtime.Init
+ public import Proof.sigs_k8s_io.yaml.Init
+-public import Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost
+ public import Perennial.Proof.errors.NewVar
+ public import Proof.fmt.OutLemmas
+ public import Proof.github_com.prometheus.client_golang.prometheus.Registry
+diff --git a/Proof/go_etcd_io/etcd/server/v3/embed/InitLinked.lean b/Proof/go_etcd_io/etcd/server/v3/embed/InitLinked.lean
+index c644caab583..8ae0c873575 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/embed/InitLinked.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/embed/InitLinked.lean
+@@ -85,6 +85,7 @@ public import Proof.os.Init
+ public import Proof.path.filepath.Init
+ public import Proof.runtime.Init
+ public import Proof.sigs_k8s_io.yaml.InitLinked
++public import Proof.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost
+ public import Proof.runtime.PkgInitExt
+ 
+ @[expose] public section
+@@ -120,7 +121,6 @@ set_option maxHeartbeats 8000000 in
+ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
+     (get_is_pkg_init : GoString → IProp GF)
+     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.embed get_is_pkg_init) :
+     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
+@@ -366,7 +366,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
+   wp_func_call
+   wp_call
+   try wp_auto
+-  wp_apply hhost $$ Hd28 as %hHost %eHost -
++  wp_apply EtcdGrove.netutil.GetDefaultHost.wp_proof $$ Hd28 as %hHost %eHost -
+   try wp_auto
+   ipersist HCompactorModePeriodic
+   ipersist HCompactorModeRevision
+@@ -395,14 +395,13 @@ from `wp_initialize'_res`. -/
+ theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
+     (get_is_pkg_init : GoString → IProp GF)
+     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.embed get_is_pkg_init) :
+     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}
+       (App (Val initialize') (Val #()))
+     {{ RET #(); ownInitializing get_is_pkg_init ∗
+         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed }} :=
+-  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips hbinlog hhost get_is_pkg_init Hinit)
++  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips hbinlog get_is_pkg_init Hinit)
+ 
+ 
+ end go_etcd_io.etcd.server.v3.embed
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean
+index e568d44405b..1c4e689a5fe 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean
+@@ -82,7 +82,6 @@ set_option maxRecDepth 100000 in
+ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
+     (get_is_pkg_init : GoString → IProp GF)
+     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain get_is_pkg_init) :
+     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
+@@ -211,7 +210,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
+   wp_apply (EtcdGrove.initResL_sub _ (EtcdGrove.regResL (GF := GF) regQs)
+       (EtcdGrove.regResL (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.embed.regQs)
+       (List.Sublist.map _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.cons₂ _ (List.Sublist.slnil))))))))))))))))))
+-      _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.embed.wp_initialize'_res hfips hbinlog hhost _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1))
++      _ _ (_root_.Perennial.go_etcd_io.etcd.server.v3.embed.wp_initialize'_res hfips hbinlog _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1))
+     $$ Hown as ⟨Hown, #Hd11⟩
+   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.go_etcd_io.etcd.pkg.v3.flags.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.1))
+     $$ Hown as ⟨Hown, #Hd10⟩
+@@ -422,14 +421,13 @@ from `wp_initialize'_res`. -/
+ theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
+     (get_is_pkg_init : GoString → IProp GF)
+     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain get_is_pkg_init) :
+     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}
+       (App (Val initialize') (Val #()))
+     {{ RET #(); ownInitializing get_is_pkg_init ∗
+         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain }} :=
+-  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips hbinlog hhost get_is_pkg_init Hinit)
++  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips hbinlog get_is_pkg_init Hinit)
+ 
+ 
+ end go_etcd_io.etcd.server.v3.etcdmain
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean
+index ec5bb9725d8..fd59296f3e1 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean
+@@ -138,16 +138,14 @@ variable [promreg_gs : prometheus.PromRegGS GF]
+ theorem etcdmain.initializer_law_holds [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
+     (g : GoString → IProp GF) (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain g) :
+     etcdmain.initializer.law (GF := GF) (hG := hG) g (prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs) :=
+-  _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize' hfips hbinlog hhost g Hinit
++  _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize' hfips hbinlog g Hinit
+ 
+ /-- `etcdmain.initStart.wp_of_init` with the initializer's theorem: what is left to give before the call is the named row. -/
+ theorem etcdmain.initStart.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
+     (g : GoString → IProp GF) (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain g)
+     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
+     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
+@@ -170,13 +168,12 @@ theorem etcdmain.initStart.wp_of [_root_.Perennial.errors.Assumptions] [ExtSeman
+         -- the named row
+         globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl -∗
+         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2)) (Val #argsSl)) {{ _v, False }} }} :=
+-  etcdmain.initStart.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost g Hinit) P F lvl sets R qc D argsSl prog dir wp_startEtcdOrProxyV2 hargs hst hver henv hP hproxy
++  etcdmain.initStart.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog g Hinit) P F lvl sets R qc D argsSl prog dir wp_startEtcdOrProxyV2 hargs hst hver henv hP hproxy
+ 
+ /-- `etcdmain.initMain.wp_of_init` with the initializer's theorem: what is left to give before the call is the named row. -/
+ theorem etcdmain.initMain.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
+     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
+-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
+     (g : GoString → IProp GF) (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain g)
+     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
+     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
+@@ -199,7 +196,7 @@ theorem etcdmain.initMain.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemant
+         -- the named row
+         globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl -∗
+         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} :=
+-  etcdmain.initMain.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost g Hinit) P F lvl sets R qc D argsSl prog dir wp_Main hargs hst hver henv hP hproxy
++  etcdmain.initMain.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog g Hinit) P F lvl sets R qc D argsSl prog dir wp_Main hargs hst hver henv hP hproxy
+ 
+ end linked
+ 
+diff --git a/Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean b/Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean
+index 2b78143dfcc..c8c1a94d815 100644
+--- a/Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean
++++ b/Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean
+@@ -23,10 +23,8 @@ variable [sem : go.Semantics]
+ 
+ /-- **`GetDefaultHost()` returns some string and some error.**
+ 
+-**Nobody has proved this.** The function is translated names-only: its body reads the kernel's routing table over a
+-netlink socket (`syscall.NetlinkRIB`), of which this repository has no model. It is not an axiom either: the
+-initialization theorems of `embed` (whose `init()` calls it) and of the packages that import `embed` take it as an
+-explicit hypothesis, `hhost`. -/
++The function is not translated: its body reads the kernel's routing table over a netlink socket (`syscall.NetlinkRIB`), of which this repository has no
++model. The spec rests on the trust-boundary axiom `netutil.GetDefaultHost.implOk` (`Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`). -/
+ abbrev netutil.GetDefaultHost.spec : Prop :=
+   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.netutil }}
+     (App (Val (@! netutil.GetDefaultHost)) (Val #()))
+diff --git a/TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean b/TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean
+index 83124518065..e3c641f5e0c 100644
+--- a/TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean
++++ b/TrustedCode/go_etcd_io/etcd/pkg/v3/netutil.lean
+@@ -39,6 +39,14 @@ The translated `resolveTCPAddrs` calls it (etcd-grove#94 pinC boot, 2026-12-16).
+ the branch of `urlsEqual` that reaches it (two URL lists that differ). -/
+ opaque resolveURL.impl [GooseExts] [GoGlobalContext] : val
+ 
++/-- `pkg/netutil/routes_linux.go:38` (the fork's pin) `func GetDefaultHost() (string, error)`: the preferred source address of the main table's default
++route, else the first address of its device, IPv4 before IPv6; `""` and an error when there is none. It asks the kernel over a `NETLINK_ROUTE` socket
++(`syscall.NetlinkRIB`) and parses the answer. Not translated: nothing models netlink. `embed`'s `init()` calls it, once.
++
++**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the trust-boundary axiom `netutil.GetDefaultHost.implOk`,
++which has a model witness `netutil.GetDefaultHost.implOk_witness` (in the axiom's file). -/
++opaque GetDefaultHost.impl [GooseExts] [GoGlobalContext] : val
++
+ end code
+ end
+ 
+diff --git a/etc/gen-init.py b/etc/gen-init.py
+index 2a057bd53c0..c844f2913fc 100755
+--- a/etc/gen-init.py
++++ b/etc/gen-init.py
+@@ -7007,10 +7007,10 @@ SPECIAL['go_etcd_io.etcd.server.v3.embed'] = newvars_cfg(dict(
+     doc="""Its fact (`embedInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised URLs and the
+ machine's default host hold their values for good. Its initializer initializes its imports, runs its variables'
+ translated initializers (`config.go`) and its `init()`, `defaultHostname, defaultHostStatus =
+-netutil.GetDefaultHost()`, whose spec is a hypothesis nobody has proved (`hhost`,
+-`Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).""",
+-    imports=['Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost'],
+-    after={'init.«0»': ['wp_apply hhost $$ {Hd:go_etcd_io.etcd.pkg.v3.netutil} as %hHost %eHost -', 'try wp_auto']},
++netutil.GetDefaultHost()`, whose spec rests on a trust-boundary axiom
++(`Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).""",
++    imports=['Proof.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost'],
++    after={'init.«0»': ['wp_apply EtcdGrove.netutil.GetDefaultHost.wp_proof $$ {Hd:go_etcd_io.etcd.pkg.v3.netutil} as %hHost %eHost -', 'try wp_auto']},
+     finish=[f'ipersist H{x}' for x in _EMB_VARS] + FIN_PRE[:6] + [
+         'imodintro', 'unfold embedInit'] + [f'iframe H{x}' for x in _EMB_VARS[:4]] + [
+         'isplitl []', '· iexists _; iexact HdefaultHostname', '· iexists _; iexact HdefaultHostStatus']),
+@@ -7635,34 +7635,11 @@ def binlog_fix(p, txt):
+     return txt
+ 
+ 
+-# (real start-up, 2026-12-24) `embed`'s `init()` calls `netutil.GetDefaultHost`, whose body reads the kernel's routes
+-# over netlink (not modelled): nobody has proved its spec, and it is no axiom. The initialization theorems of `embed`
+-# and of every package whose closure holds it take the spec as the explicit hypothesis `hhost` (after `hfips` and
+-# `hbinlog`) and pass it on, as `binlog_fix` does `hbinlog`.
+-HOST_PKG = 'go_etcd_io.etcd.server.v3.embed'
+-HOST_COND = 'EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG)'
+-
+-
+-def host_fix(p, txt):
+-    """`txt` (a generated file of `p`) with the hypothesis `hhost` when `p`'s closure holds `embed` (`HOST_PKG`)."""
+-    if p not in inv or HOST_PKG not in closure(p):
+-        return txt
+-    txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res|_ran)?(?: \[[^\]]*\])*(?:\n    \(h(?:fips|binlog) : [^\n]*\))*)(\n    | )(?=\(get_is_pkg_init)",
+-                     lambda m: m.group(1) + f'\n    (hhost : {HOST_COND})\n    ', txt)
+-    if not k:
+-        return txt
+-    txt = re.sub(r"_root_\.Perennial\.([\w.«»]+)\.wp_initialize'(_lb|_res|) ((?:hfips )?(?:hbinlog )?)_ ",
+-                 lambda m: m.group(0) if m.group(1) not in inv or HOST_PKG not in closure(m.group(1))
+-                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} {m.group(3)}hhost _ ", txt)
+-    return re.sub(r"\((wp_initialize'(?:_res|_lb|_ran)?) ((?:hfips )?(?:hbinlog )?)get_is_pkg_init",
+-                  r"(\1 \2hhost get_is_pkg_init", txt)
+-
+-
+ def gen(p, cfg=None):
+     """`_gen`'s files, each that names a non-Perennial external initializer importing the tree's
+     registrations (`EXT_LOCAL_MOD`) beside the shared ones."""
+     _EXT_CALL.clear()
+-    outs = [(path, host_fix(p, binlog_fix(p, rand_fips_fix(p, txt)))) for path, txt in _gen(p, cfg)]
++    outs = [(path, binlog_fix(p, rand_fips_fix(p, txt))) for path, txt in _gen(p, cfg)]
+     base = 'public import Proof.runtime.PkgInitExt\n'
+     res = []
+     for path, txt in outs:

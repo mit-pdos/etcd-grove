@@ -1,0 +1,79 @@
+module
+
+public import Proof.google_golang_org.grpc.Server__Serve
+public import Proof.go_etcd_io.etcd.server.v3.embed.ServeParts
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+noncomputable section
+namespace Perennial
+namespace EtcdGrove
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Iris.Std
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- the one call of `Stop` -/
+def grpc.stopOnce (stop : val) : IProp GF := iprop(WP (App stop (Val #())) {{ v, ⌜v = #()⌝ }})
+
+/-- NEW TEXT -/
+abbrev grpc.Server.Serve.specStop : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpcServeTok (GF := GF) gs lis a Svc }}
+    (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve")) (Val #lis))
+  {{ (err : GoInterface), RET #err;
+      WP (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Stop")) (Val #())) {{ v, ⌜v = #()⌝ }} }}
+
+/-- the old text from the new -/
+theorem old_of_new (h : grpc.Server.Serve.specStop (GF := GF) (hG := hG)) : grpc.Server.Serve.spec (GF := GF) (hG := hG) := by
+  intro _ gs lis a Svc
+  iintro %Φ Hp HΦ
+  iapply h gs lis a Svc $$ Hp
+  inext
+  iintro %err -
+  iapply HΦ
+  itrivial
+
+/-- our law from the new text -/
+theorem law_of_new (h : grpc.Server.Serve.specStop (GF := GF) (hG := hG)) : embed.grpcServeStop.law (GF := GF) (hG := hG) := h
+
+/-- the text over any two bodies -/
+abbrev specStopOf (serve stop : val) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpcServeTok (GF := GF) gs lis a Svc }}
+    (App (App (Val serve) (Val #gs)) (Val #lis))
+  {{ (err : GoInterface), RET #err; WP (App (App (Val stop) (Val #gs)) (Val #())) {{ v, ⌜v = #()⌝ }} }}
+
+def serveModel : val := LamV "s" (Lam "lis" (Val #GoInterface.nil))
+def stopModel : val := LamV "s" (Lam BAnon (Val #()))
+
+theorem witness : specStopOf (GF := GF) (hG := hG) serveModel stopModel := by
+  intro _ gs lis a Svc
+  wp_start as -
+  iapply HΦ
+  unfold stopModel
+  wp_auto
+  itrivial
+
+/-- the old text says nothing of `Stop`: it holds beside any `Stop`, one that panics too -/
+abbrev specOldOf (serve : val) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ grpcServeTok (GF := GF) gs lis a Svc }}
+    (App (App (Val serve) (Val #gs)) (Val #lis))
+  {{ (err : GoInterface), RET #err; True }}
+
+theorem old_witness : specOldOf (GF := GF) (hG := hG) serveModel := by
+  intro _ gs lis a Svc
+  wp_start as -
+  iapply HΦ
+  itrivial
+
+end spec
+
+#print axioms old_of_new
+#print axioms law_of_new
+#print axioms witness
+#print axioms old_witness
+end EtcdGrove
+end Perennial

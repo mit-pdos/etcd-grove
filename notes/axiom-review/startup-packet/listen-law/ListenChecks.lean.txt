@@ -1,0 +1,102 @@
+/- NOT ON ANY BRANCH. What the listening law gives and does not give. No `import all`: this file sees what any client sees. -/
+module
+public import Proof.google_golang_org.grpc.InvGrpcDialOk
+public import Proof.google_golang_org.grpc.InvGrpcCallLib
+public import Proof.net.ListenerOk
+public import Proof.net.InvNet
+@[expose] public section
+set_option linter.unusedSectionVars false
+namespace Perennial.EtcdGrove
+open Iris Iris.BI Iris.ProofMode Net
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [hn : HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [σ : NetSlotGS]
+local instance : InvGS_gen HasLC.hasLC GF := hG.goose_globalGS.gooseInvGS
+
+/-- 1. Its content is the address's protocols, named: dialing too, not only listening. -/
+theorem chk_content (a : GoString) (h : addrOk a = true) (P Q : Proto GF) :
+    lisAddrProto a (fun _ => P) (fun _ => Q) ⊢ addrProto (Gg := hG.goose_globalGS) a P Q := by
+  unfold lisAddrProto
+  iintro ⟨-, -, #H⟩
+  iapply H
+  ipureintro
+  exact ⟨h, (lisAccepts_addrOk h).mpr rfl⟩
+
+/-- 2. Without the law: whoever sets a fresh address's protocols may name grpc's (the two opaques are public). -/
+theorem chk_named_before (a : GoString) (Svc : GrpcSvc GF) :
+    regCtx (Gg := hG.goose_globalGS) ∗ addrUnset (Gg := hG.goose_globalGS) a ⊢
+      |={⊤}=> lisAddrProto a (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) := by
+  iintro ⟨#Hr, Hu⟩
+  imod addr_set_proto ⊤ a (grpcCliPI Svc) (grpcSrvPI Svc) $$ Hr Hu with #Hp
+  imodintro
+  iapply lisAddrProto_of_addrProto
+  iexact Hp
+
+/-- 3. An address whose protocols are set cannot be set again, to these or others. -/
+theorem chk_set_once (a : GoString) (P Q : Proto GF) :
+    addrProto (Gg := hG.goose_globalGS) a P Q ∗ addrUnset (Gg := hG.goose_globalGS) a ⊢ |={⊤}=> False := by
+  unfold addrUnset
+  iintro ⟨#Hp, -, -, Ht⟩
+  imod listen_au a P Q $$ Hp with ⟨Ht2, -⟩
+  iexfalso
+  iapply netLisTok_excl _ a $$ [$Ht $Ht2]
+
+/-- 3'. Nor from what `net.Listen` leaves of a fresh address (`netAddrLeft`: the empty pending set). -/
+theorem chk_set_once_left (a : GoString) (P Q : Proto GF) :
+    addrProto (Gg := hG.goose_globalGS) a P Q ∗ netAddrLeft (hG := hG) a ⊢ |={⊤}=> False := by
+  unfold netAddrLeft addrProto
+  iintro ⟨⟨%γa, #Hi, -⟩, ⟨%hx, Hp, -⟩⟩
+  have e : hx = hn := Subsingleton.elim _ _
+  subst e
+  iinv Hi with H Hcl
+  unfold addrInvP
+  icases H with ⟨%S, %cmA, >Hp2, -⟩
+  iexfalso
+  unfold netPend
+  letI := (NG (Gg := hG.goose_globalGS)).allG
+  icases ghostMapElem_valid_2 a _ (.own 1) (.own 1) _ _ $$ Hp Hp2 with ⟨%H, -⟩
+  exact absurd H (Iris.ORA.not_valid_excl_op_left (x := DFrac.own (1 : Qp)))
+
+/-- 4. What a reader at a gRPC address learns of its bytes, from the law and the axiom `grpcCliPI_first`. -/
+theorem chk_reader (Svc : GrpcSvc GF) (cn : Nat) (R : List w8) :
+    protoPrefix (grpcCliPI Svc) cn R ⊢ ⌜R <+: clientPrefaceBytes ∨ clientPrefaceBytes <+: R⌝ := by
+  unfold protoPrefix
+  iintro (%h | ⟨%ext, %h, #H⟩)
+  · ipureintro; subst h; exact .inl (List.nil_prefix)
+  ihave %h2 := grpcCliPI_first Svc cn ext $$ H
+  ipureintro
+  rcases h2 with h2 | h2
+  · exact .inl (h.trans h2)
+  · exact List.prefix_or_prefix_of_prefix h h2
+
+/-- The narrowest protocols: dialers write a prefix of the preface, acceptors nothing. -/
+def Pc0 : Proto GF := fun _ W => iprop(⌜W <+: clientPrefaceBytes⌝)
+def Ps0 : Proto GF := fun _ W => iprop(⌜W = []⌝)
+/-- 5. They meet both laws of `grpcCliPI`, and with them a dialer may write only a prefix of the preface and an acceptor nothing. -/
+theorem chk_narrow_preface (cn : Nat) : ⊢ (Pc0 : Proto GF) cn clientPrefaceBytes := by
+  unfold Pc0; ipureintro; exact List.prefix_refl _
+theorem chk_narrow_first (cn : Nat) (W : List w8) :
+    (Pc0 : Proto GF) cn W ⊢ ⌜W <+: clientPrefaceBytes ∨ clientPrefaceBytes <+: W⌝ := by
+  unfold Pc0; iintro %h; ipureintro; exact .inl h
+theorem chk_narrow_dialer (cn : Nat) (W : List w8) : protoPrefix (Pc0 : Proto GF) cn W ⊢ ⌜W <+: clientPrefaceBytes⌝ := by
+  unfold protoPrefix Pc0
+  iintro (%h | ⟨%e, %h, %h2⟩)
+  · ipureintro; subst h; exact List.nil_prefix
+  · ipureintro; exact h.trans h2
+theorem chk_narrow_acceptor (cn : Nat) (W : List w8) : protoPrefix (Ps0 : Proto GF) cn W ⊢ ⌜W = []⌝ := by
+  unfold protoPrefix Ps0
+  iintro (%h | ⟨%e, %h, %h2⟩)
+  · ipureintro; exact h
+  · ipureintro; subst h2; exact List.prefix_nil.mp h
+end
+#print axioms chk_content
+#print axioms chk_named_before
+#print axioms chk_set_once
+#print axioms chk_set_once_left
+#print axioms chk_reader
+#print axioms chk_narrow_preface
+#print axioms chk_narrow_first
+#print axioms chk_narrow_dialer
+#print axioms chk_narrow_acceptor
+end Perennial.EtcdGrove
+end

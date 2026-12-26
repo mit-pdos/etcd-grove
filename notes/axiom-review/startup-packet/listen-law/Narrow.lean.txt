@@ -1,0 +1,44 @@
+module
+public import Proof.google_golang_org.grpc.InvGrpcWire
+public import Proof.net.ListenerOk
+public import Proof.google_golang_org.grpc.InvGrpcDialOk
+import all Proof.google_golang_org.grpc.InvGrpcWire
+@[expose] public section
+set_option linter.unusedSectionVars false
+namespace Perennial.EtcdGrove
+open Iris Iris.BI Iris.ProofMode Net
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [hn : HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS] [σ : NetSlotGS]
+local instance : InvGS_gen HasLC.hasLC GF := hG.goose_globalGS.gooseInvGS
+
+/-- Narrower 1: the names go to whoever sets the address, at the start, and to nobody else. -/
+theorem grpc_addr_set_lis (E : CoPset) (a : GoString) (Svc : GrpcSvc GF) :
+    regCtx (Gg := hG.goose_globalGS) ∗ depSlotsCtx (Gg := hG.goose_globalGS) ∗ addrUnset (Gg := hG.goose_globalGS) a ⊢ |={E}=>
+      grpcAddrAt (Gg := hG.goose_globalGS) a Svc ∗ lisAddrProto a (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) := by
+  iintro ⟨#Hreg, #Hs, Hu⟩
+  imod addr_set_proto E a (grpcCliPI Svc) (grpcSrvPI Svc) $$ Hreg Hu with #Hp
+  imodintro
+  isplitl []
+  · unfold grpcAddrAt; iframe Hp Hs
+  · iapply lisAddrProto_of_addrProto; iexact Hp
+
+/-- Narrower 2: the protocols unnamed, with what `cmux` needs of them and the way into `Serve`'s form of the listener. -/
+theorem grpcAddrAt_lisEx (a : GoString) (Svc : GrpcSvc GF) :
+    grpcAddrAt (Gg := hG.goose_globalGS) a Svc ⊢ ∃ P Q : Proto GF, lisAddrProto a (fun _ => P) (fun _ => Q) ∗
+      (□ ∀ cn W, P cn W -∗ ⌜W <+: clientPrefaceBytes ∨ clientPrefaceBytes <+: W⌝) ∗
+      □ (∀ l, lisServe l (netAccepted a (fun _ => P) (fun _ => Q)) -∗
+        lisServe l (netAccepted a (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc))) := by
+  unfold grpcAddrAt
+  iintro ⟨#Hp, -⟩
+  iexists grpcCliPI Svc, grpcSrvPI Svc
+  isplitl []
+  · iapply lisAddrProto_of_addrProto; iexact Hp
+  isplitl []
+  · iintro !> %cn %W H; iapply grpcCliPI_first Svc cn W $$ H
+  · iintro !> %l H; iexact H
+end
+#print axioms grpc_addr_set_lis
+#print axioms grpcAddrAt_lisEx
+end Perennial.EtcdGrove
+end

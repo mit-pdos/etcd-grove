@@ -1,0 +1,13 @@
+diff --git a/pkg/featuregate/feature_gate.go b/pkg/featuregate/feature_gate.go
+index 2f3eaf5..ea2da22 100644
+--- a/pkg/featuregate/feature_gate.go
++++ b/pkg/featuregate/feature_gate.go
+@@ -243,7 +243,7 @@ func (f *featureGate) SetFromMap(m map[string]bool) error {
+ 	f.known.Store(known)
+ 	f.enabled.Store(enabled)
+ 
+-	f.lg.Info(fmt.Sprintf("feature gates: %v", f.enabled))
++	f.lg.Info(fmt.Sprintf("feature gates: %s", f.String()))
+ 	return nil
+ }
+ 
