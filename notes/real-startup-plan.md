@@ -94,7 +94,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 
 ### `etcdmain`'s initializer (2026-12-25, p2-su-maininit)
 
-`etcdmain.wp_initialize'` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean`) gives `isPkgInit etcdmain`, which `startEtcdOrProxyV2` takes. Its hypotheses are those of
+`etcdmain.wp_initialize'` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean`) gives `isPkgInit etcdmain`, which `startEtcdOrProxyV2` takes (its linked theorem is not yet meaningful: `storeTracing.law` is false). Its hypotheses are those of
 `embed.wp_initialize'`: two environment settings (`GODEBUG`'s `fips140`, `GRPC_BINARY_LOG_FILTER`) and `GetDefaultHost.spec`. It needs two configuration changes that a person has to approve, each in a
 commit of its own ("proposal, not approved"):
 
@@ -253,7 +253,7 @@ It covers only stores of the value the variable already has. That is what main d
 kept their text. The adequacy proofs supply it, where they dropped the package state before, so no adequacy theorem gained a hypothesis.
 
 **`grpc.EnableTracing`, open.** `etcdmain` stores `false` (`etcdmain/etcd.go:44`), the value it has; `embed` stores `true` only at log level debug, which
-`Args` does not set. `grpcInit` says that the variable is read-only and false for good, so the store has no proof. Two rules do not do:
+`Args` does not set. `grpcInit` says that the variable is read-only and false for good, so the store has no proof, and the law that assumes one (`etcdmain.storeTracing.law`) is false. Two rules do not do:
 - `startCell` alone lends the holder of the package state the whole variable: a program could store `true`, never end the start, and still call
   `ClientConn.Invoke`, whose axiom holds only while the variable is `false`.
 - `startFlag` (only the value already there may be stored) was withdrawn: a goroutine already inside `Invoke`, `NewStream` or `Serve` may read the
@@ -528,8 +528,10 @@ at any time leaves the next generation's crash invariant. `args` is the program'
 (`Stage1.memberFlags`). `Main`'s own body is proved (`etcdmain.Main.spec`): on amd64 `checkSupportArch` only makes a logger, and an argument `--name=value` is no subcommand, so
 cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is proved from `WellFormed` (`memberArgs_startMore`, `dist/crash/robust/StartMore.lean`).
 
-**`MainLaws.storeTracing` has no proof** while grpc's package fact keeps
-`EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
+**`MainLaws.storeTracing` is false, so no theorem that takes it says anything today.** Grpc's package fact keeps `EnableTracing` read-only for good, and with that fact the law gives
+the store any postcondition: every program is then safe after it, one that gets stuck too (proved in the audit of 2026-12-25, `storeTracing_unsound`; not in the repository). This holds for every
+theorem that takes `etcdmain.MainLaws` or `wp_storeTracing`, up to `Stage1.etcdMain_linked` and its instances, until the change of `EnableTracing` to a start cell (section 9) replaces the
+law. The other Go hypotheses are the other fields of `etcdmain.MainLaws`.
 
 The theorem is for any KV floor `g` of the member and any service table that the member serves (`Stage1.ServedAs`, `ServedTablesLinked.lean`).
 `Stage1.etcdMain_plain`, `_maint` and `_snapshot` are its instances at the classes of deployment below. Not joined yet to the crash boot: next section.
@@ -561,10 +563,10 @@ It is an address of its own, not the client address.
 | `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
-| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows |
+| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows. `etcdmain.initMain.wp_of` says nothing: its hypothesis `hlvl` is false; being replaced by a premise on the state after initialization |
 | `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: ten, among them `storeTracing`, which cannot be proved today |
+| the hypotheses `MainLaws` | missing: ten, among them `storeTracing`, which is false (above) |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
@@ -575,6 +577,8 @@ and the arguments exist only later.
 - `Stage1.etcdMain_boot`: `memberGenR` alone gives, after an update, `Stage1.mainBooted` (what the run needs of it) and `Stage1.mainCrash` (the crash part).
 - `Stage1.etcdMain_run`: `mainBooted` and the other rows give the run.
 - `Stage1.etcdMain_linked` is the composition, its statement unchanged.
+
+The run part, the composition and its three instances are **not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (above). The boot part takes no such law.
 
 **What moves in `ThmA`'s proof** (`member_crash_boot_R_any_at_input`), for the join:
 
@@ -603,7 +607,7 @@ claim of the KV floor **before** the member is ready, because its health answers
 it only at readiness, so `Stage1.clientFrom` would take `startClaimed` in place of `startBoth`. The health endpoints of the client port promise no floor. So a health deployment is
 in the second class, but `etcdMain_maint` does not cover a member started with that flag.
 
-One way around is a wrapper that does not pass the flag. `etcdMain_maint` then covers the member, and the health client's specifications allow it to get no answer. What is lost is any
+One way around is a wrapper that does not pass the flag. `etcdMain_maint` then covers the member (once it is meaningful, see above), and the health client's specifications allow it to get no answer. What is lost is any
 check of the health address on the boots that run etcd's `main`. The wrapper chooses at random at every boot between `MainLogger` and etcd's `main` (`MainDeploymentLogger` on branch
 `p2-realmain`), and a member that boots by `MainLogger` still serves the address and is still checked. Whether that is acceptable is a person's decision.
 
