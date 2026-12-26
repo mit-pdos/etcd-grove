@@ -30,12 +30,12 @@ variable [sem : go.Semantics]
 variable [main_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Assumptions]
 
 /-- **What etcd's `main` needs beyond what the wrapper gives it**: `etcdmain` initialized, the default log level, the machine's directories with the
-member's data directory, the lower bound on package state, and `F`. -/
+member's data directory, the lower bound on package state (no package that fixes `grpc.EnableTracing` is initialized), and `F`. -/
 def mainRunRows (F : IProp GF) (lvl : GoString) (R : Roots) (qc : Qp) (D : etcdmain.DataDir) (dir : GoString)
     (g : GoString → IProp GF) (σ0 : GMap GoString Bool) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗
     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
-    osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ ownInitLb g σ0 ∗ F)
+    osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ∗ F)
 
 /-- The frame of `Main.spec` is `mainEnvOk ∗ F`: its proof reads the environment too (grpc's proxy variables). -/
 theorem mainRuns_of_Main {c : server.Config} (ps : List server.Peer) (h : cfgArgsOk c) (F : IProp GF) (lvl : GoString) (R : Roots)
