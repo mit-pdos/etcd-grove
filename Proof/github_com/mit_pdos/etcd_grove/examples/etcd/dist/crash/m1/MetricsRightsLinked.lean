@@ -4,15 +4,13 @@
 to register promhttp's two metrics on the default registry.
 
 * `Stage1.mainRegQsOk_promhttp`: promhttp's two names collide with no metric that `etcdmain`'s packages register, the deployment server's among them.
-* `Stage1.wrapperInit_metricsRights`: from the empty package state alone, the initializers of `dist.server` and of `etcdmain`, in this order, leave the
+* `Stage1.wrapperInit_metricsRights`: from the empty package state alone, the initializer of `dist.server`, which runs `etcdmain`'s, leaves both
   packages' facts, the package state and `embed.metricsRights`.
 
 The rights are at the registry name that the program chose (`Stage1.regKeys_allocPromhttp`), and prometheus's fact at that name comes from the first run
-of `dist.server`'s initializer (`dist.server.wp_initialize'_first`). `etcdmain`'s initializer finds prometheus initialized and adds nothing to it.
+of `dist.server`'s initializer (`dist.server.wp_initialize'_first`).
 
-**The order.** In the program to come `dist.server` imports `etcdmain`, so `etcdmain`'s initializer runs inside `dist.server`'s and not after it. Goose runs
-the imports from the last, and there `etcdstart`'s is not the first any more: eleven run before it, `storage/wal`'s first. `InitPromLinked.lean` has to be redone
-for that order (`notes/real-startup-plan.md`, "The program with etcd's `main` in it").
+**The order.** Goose runs the imports from the last. Eleven run before `etcdstart`'s, `storage/wal`'s first, and `etcdmain`'s runs after it (`InitPromLinked.lean`).
 
 Linking tier.
 -/
@@ -57,10 +55,9 @@ theorem Stage1.mainRegQsOk_promhttp :
   prometheus.regQsOk_of_keys _ _ rfl (by decide +kernel) (by decide +kernel)
 
 /-- The packages of the deployment server that register metrics are among `etcdmain`'s. -/
-theorem Stage1.serverRegQs_sub : server.regQs.Sublist _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs :=
-  .cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ .slnil)))))))))))))))
+theorem Stage1.serverRegQs_sub : server.regQs.Sublist _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs := List.Sublist.refl _
 
-/-- **The initializers of `dist.server` and `etcdmain`, from the empty package state** (see the file header). `tbl` is the program's package table, at the
+/-- **The initializer of `dist.server`, which runs `etcdmain`'s, from the empty package state** (see the file header). `tbl` is the program's package table, at the
 registry name that the proof chooses; `hhost` is `etcdmain`'s own premise (`wp_initialize'`). -/
 theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -76,7 +73,7 @@ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     {{ ownGoState (∅ : GMap GoString Bool) }}
-      (server.initialize' #() ;; _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize' #())
+      (server.initialize' #())
     {{ RET #(); (∃ x : prometheus.PromRegGS etcdDistGF, ownInitializing (tbl x)) ∗
         isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗
@@ -93,9 +90,9 @@ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc] (tbl γreg)) _) $$ [$Hgs $HL]
   wp_apply (initResL_sub_off _ (tbl γreg) (regResL (GF := etcdDistGF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs) (regResL (GF := etcdDistGF) server.regQs)
     (List.Sublist.map _ Stage1.serverRegQs_sub) _ _
-    (server.wp_initialize'_first hfips hbinlog (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩
-  wp_apply (_root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize'_res hfips hbinlog hhost (tbl γreg) (hmain γreg))
-    $$ Hown as ⟨Hown, #Hmain⟩
+    (server.wp_initialize'_first hfips hbinlog hhost (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩
+  ihave #Hmain : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain $$ []
+  · iPkgInit
   iapply HΦ
   iframe Hsrv Hmain
   isplitl [Hown]

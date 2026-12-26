@@ -13,6 +13,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Base
 public import Proof.go_etcd_io.etcd.server.v3.features.PkgInit
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.PkgInit
+public import Perennial.Proof.strconv.Base
+public import Perennial.Proof.strings.Base
+public import Perennial.Proof.github_com.goose_lang.primitive.Base
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_uber_org.zap.PkgInit
 public import Net.Proof.net.Base
@@ -30,7 +34,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 instance isPkgInit_inst :
