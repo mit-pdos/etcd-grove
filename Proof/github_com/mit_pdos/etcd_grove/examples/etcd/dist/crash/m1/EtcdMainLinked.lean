@@ -17,7 +17,10 @@ full points-to. What the theorem shows is that the pieces proved so far fit toge
 are the three classes of deployment of the crash theorems (`robust/ThmA.lean`): `Stage1.etcdMain_plain` (no maintenance client, auth on or off, no floor:
 `memberAddrD`), `Stage1.etcdMain_maint` (`clusterStartDCC_maint`) and `Stage1.etcdMain_snapshot` (`clusterStartDCC_maint_snapshot`).
 
-**Not covered: a member with a health address** (`Member.health`, `--listen-metrics-urls`), which `memberFlags` leaves out.
+It is the composition of two parts, which the crash theorems' boot needs apart: `Stage1.etcdMain_boot`, before the program's first step, takes the crash
+invariant alone and gives the crash part; `Stage1.etcdMain_run` takes what it leaves (`Stage1.mainBooted`) and the rows that exist only later.
+
+**Not covered: a member started with `--listen-metrics-urls`** (its `Member.health`), which `memberFlags` leaves out.
 
 Linking tier.
 -/
@@ -154,8 +157,71 @@ abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Opti
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L'))
 
-/-- `Stage1.etcdMain.law` at any table that the member serves. -/
-theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
+variable {c d bl i} in
+/-- The member's data directory as the boot part lends it (`Stage1.dirLend`), from the premises. -/
+abbrev Stage1.mainLend {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm) :=
+  Stage1.dirLend c d bl i (Stage1.memberSpecs c d bl i hp.wf hp.cret hp.steps hp.env hp.mode hp.leasePrefix hp.start hp.fips) hp.wf
+
+variable {c d bl i} in
+/-- **What the boot part leaves for the run** (exclusive), in the generation `L`: the cluster's facts, the file system's invariant, the member's data directory
+with what goes back with it when `NewServer` starts (`Robust.memberLentRun`: the generation's slot and the run's token). It names no package state, so it can be
+had before the program's first step and kept while the packages are initialized. -/
+def Stage1.mainBooted {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm) (L : GooseLocalGS etcdDistGF) : IProp etcdDistGF :=
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued (memberClD c d bl).cnt (memberClD c d bl).wn
+      (memberClD c d bl).fs (memberClD c d bl).gen ∗
+    ∃ (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (γb γm : GName) (ds : Robust.MemberDur),
+      ⌜D.hasProxy = false⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ D.own R (memberDataDir (memberNameD d i)) qc ∗
+      Robust.memberLentRun (Stage1.mainLend hp) L qc D γb γm ds)
+
+/-- **What the boot part leaves for a crash**: whenever the generation `L` crashes, the next generation `L'` has the member's crash invariant again. Its
+premises are what the crash handler of the crash theorems has (`robust/ThmA.lean`). -/
+abbrev Stage1.mainCrash (L : GooseLocalGS etcdDistGF) : IProp etcdDistGF :=
+  iprop(∀ (L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist), ⌜L'.goose_go_local_context = lctx⌝ -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
+    Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+    idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
+    Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L')
+
+/-- **The boot part of `Stage1.etcdMain_linked`**: from the member's crash invariant alone, before the program's first step, what the run needs of it and the
+crash part. It is where the crash theorems put the invariant in the generation's slot. -/
+theorem Stage1.etcdMain_boot {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
+    (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) :
+    Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ⊢ |={⊤}=> Stage1.mainBooted hp L ∗ Stage1.mainCrash c d bl i L := by
+  have hcrash := (Stage1.liveLaws c d bl i iprop(True) hp.wf hp.cret hp.steps hp.env hp.mode hp.leasePrefix hp.start hp.fips
+    (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)) (server.needPub lm none) false).crash
+  obtain ⟨l, hl⟩ : ∃ l, l = Stage1.mainLend hp := ⟨_, rfl⟩
+  iintro Hgen
+  imod Robust.memberGenL_start l L $$ Hgen with
+    ⟨#Hcf, %γh, %γb, %γm, %ds, %x, %R, %qc, %D, %hD, #Hos, #Hsi, HD, Hrun, #Hslot, Htkh⟩
+  imodintro
+  isplitr [Htkh]
+  · iunfold Stage1.mainBooted
+    rw [← hl]
+    isplitr
+    · iexact Hcf
+    iexists R, qc, D, γb, γm, ds
+    iframe HD Hrun
+    isplitr
+    · ipureintro; exact hD
+    isplitr
+    · iExactEq Hos; rfl
+    iExactEq Hsi; rfl
+  · iintro %L' %V' %hL' Hlc Hcr Hrest Hic Hosi
+    obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+    simp only at hL
+    subst hL
+    iapply Robust.memberGenL_crash l hcrash ⟨fl, lc, nh, gs, th, cr⟩ L' V' rfl hL' γh γb γm x ds $$ Hcf Hslot Htkh Hlc Hcr Hrest Hic Hosi
+
+omit [ExtSemantics clockExt] [ClockSemOk] in
+/-- The flags do not have the deployment's auth mode: at the call of `MainLogger`, the crash theorems have the member's configuration with the client plan's
+(`Deployment.withClientPlan`), and `configRepr` at `d` for the one with `d`'s. -/
+theorem Stage1.memberFlags_auth (cv : server.Config) (b : Bool) : Stage1.memberFlags d { cv with Auth' := b } = Stage1.memberFlags d cv := rfl
+
+/-- **The run part of `Stage1.etcdMain_linked`**: from what the boot part leaves (`Stage1.mainBooted`) and the other rows of `Stage1.etcdMain.law`, the call is
+safe and never returns. It takes the package state (`ownInitLb`) and not `startOver`: `main` still writes at the program's start (`grpclog.SetLoggerV2`) and
+borrows `rafthttp`'s two timeouts, both by the holder of the package state. It ends the start itself, before `StartEtcd`. -/
+theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF) (hS : Stage1.ServedAs c d i g backup Svc L)
@@ -164,12 +230,24 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm :
     (hlaws : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) Svc) :
-    Stage1.etcdMain.law c d bl i Addr lm g Svc L cv lvl prog argsSl ig σ0 high := by
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    -- the rows are those of `Stage1.etcdMain.law`, in its order, `Robust.memberGenR` replaced
+    Stage1.mainBooted hp L ∗ Stage1.wrapperGives L ∗
+     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb ig σ0 ∗ threadTok ∗
+     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
+     argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
+     configRepr cv d i ∗ memberDistFacts c d bl i Addr ∗ monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗
+     (if lm = .revocable then spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) else iprop(True)) ∗
+     lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) ∗
+     (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) cv.Client' Svc) ∗
+     startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
+     embed.metricsRights (hG := hG)
+     ⊢ WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} := by
+  obtain ⟨l, hl⟩ : ∃ l, l = Stage1.mainLend hp := ⟨_, rfl⟩
   obtain ⟨Hd, hcret, hb, Henv, hlx, hprefix, hs, Hfips, Hmux⟩ := hp
-  have hcrash := (Stage1.liveLaws c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips
-    (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)) (server.needPub lm g) backup).crash
+  have hl' : l = Stage1.dirLend c d bl i (Stage1.memberSpecs c d bl i Hd hcret hb Henv hlx hprefix hs Hfips) Hd := hl
   have hStart := fun γm ds => Stage1.serverStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips (server.needPub lm g) backup L hL γm ds high
-  obtain ⟨l, hl⟩ : ∃ l, l = Stage1.dirLend c d bl i (Stage1.memberSpecs c d bl i Hd hcret hb Henv hlx hprefix hs Hfips) Hd := ⟨_, rfl⟩
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30 - 1) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
@@ -194,95 +272,106 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm :
     · ipureintro; exact ⟨_, rfl, hpeer⟩
     ihave #Hp := peerFactAt c.net c.γ c.γk d (memberIdD d i) m.peer hdirm $$ Hpaf
     iExactEq Hp; rfl
-  imod Robust.memberGenL_start l L $$ Hgen with
-    ⟨#Hcf, %γh, %γb, %γm, %ds, %x, %R, %qc, %D, %hD, #Hos, #Hsi, HD, Hrun, #Hslot, Htkh⟩
-  imodintro
-  isplitr [Htkh]
-  · -- the call
-    have hok : cfgArgsOk (memberArgCfg cv) := by rw [hcv]; exact (configOf_argsOk Hd hmem cv.Cluster').1
-    obtain ⟨hargs, hst, hP⟩ := mainArgs_startPremises (GF := etcdDistGF) (hG := hG) (d.members.map peerOf) hok lvl
-    have hdir : go!"/tmp/etcd-grove-data/" ++ cv.Name' ++ go!".etcd" = memberDataDir (memberNameD d i) := by
-      have hn : cv.Name' = memberNameD d i := by
-        rw [hcv]; unfold memberNameD; rw [List.getD_eq_getElem?_getD, hm]; rfl
-      rw [hn]; rfl
-    have hverify : EtcdVerifyOff (GF := etcdDistGF) := etcdVerifyOff_of_env (henv _ ⟨go!"VERIFY", rfl⟩)
-    have hmore : ∀ r0 : embed.CfgRefs,
-        etcdmain.startMore (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv)) (memberPick d) ∧
-        (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv))).listenPeer = [httpURL cv.Peer'] ∧
-        netutil.peerURLOf (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv)).vals.listenClient = httpURL cv.Client' := by
-      intro r0
-      have h1 := memberArgs_startMore Hd hmem cv.Cluster' r0 lvl
-      rw [← hcv] at h1
-      obtain ⟨hv, -, -⟩ := applyArgs_mainArgs (memberArgCfg cv) (d.members.map peerOf) r0 lvl
-      refine ⟨h1, ?_, ?_⟩
-      · unfold etcdmain.startURLs
-        rw [hv]
-        exact urlsSt_http cv.Peer'
-      · rw [hv]
-        exact peerURLOf_http cv.Client'
-    have hret : (memberPick d).ret = cv.Retention' := by rw [hcv]; rfl
-    have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L hlaws.timeoutTransport
-      hL ht cv m hm hcv go!"" r0 lvl (memberPick d) rfl hret R qc D γb γm ds high hverify
-    rw [← hl] at hmemS
-    have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) (Stage1.peerHttp c d L) m.peer cv.Client'
-      (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) (Stage1.clientFrom c d i g Svc cv.Client' L high) (errReadable (hG := hG))
-      (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high)
-      (Robust.memberStartedRow c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) false L high)
-      (Robust.memberServedRow c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) false L high) (etcdmain.serving (fun _ => iprop(True)))
-      errReadable_ne_nil (etcdmain.serving_memberID _) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
-      (Robust.memberServedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
-      (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
-      (Stage1.serveClients_linked c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.v3rpcServer hlaws.serveClients)
-      hlaws.gomaxprocs hlaws.numCPU
-    have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
-      (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs _) hStartEtcd hlaws.compact)
-      _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
-      (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
-    have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
-      (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart
-        (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
-        hlaws.sprintfEnabled hlaws.compact)
-    iapply hMain argsSl prog _ ig σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
-      $$ [HD Hown Hrun Htok Hsp Hstart Hmet]
-    · rw [hdir]
-      iframe Hmain Hlvl
-      isplitr
-      · iExactEq Hos; rfl
-      isplitr
-      · iExactEq Hsi; rfl
-      iframe HD Hown Hargs
-      iunfold etcdmain.startNeeds
-      isplitr
-      · iPkgInit
-      isplitr
-      · iPkgInit
-      iframe Hap
-      isplitl [Hstart Hmet]
+  iunfold Stage1.mainBooted at Hgen
+  rw [← hl]
+  icases Hgen with ⟨#Hcf, %R, %qc, %D, %γb, %γm, %ds, %hD, #Hos, #Hsi, HD, Hrun⟩
+  have hok : cfgArgsOk (memberArgCfg cv) := by rw [hcv]; exact (configOf_argsOk Hd hmem cv.Cluster').1
+  obtain ⟨hargs, hst, hP⟩ := mainArgs_startPremises (GF := etcdDistGF) (hG := hG) (d.members.map peerOf) hok lvl
+  have hdir : go!"/tmp/etcd-grove-data/" ++ cv.Name' ++ go!".etcd" = memberDataDir (memberNameD d i) := by
+    have hn : cv.Name' = memberNameD d i := by
+      rw [hcv]; unfold memberNameD; rw [List.getD_eq_getElem?_getD, hm]; rfl
+    rw [hn]; rfl
+  have hverify : EtcdVerifyOff (GF := etcdDistGF) := etcdVerifyOff_of_env (henv _ ⟨go!"VERIFY", rfl⟩)
+  have hmore : ∀ r0 : embed.CfgRefs,
+      etcdmain.startMore (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv)) (memberPick d) ∧
+      (etcdmain.startURLs (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv))).listenPeer = [httpURL cv.Peer'] ∧
+      netutil.peerURLOf (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv)).vals.listenClient = httpURL cv.Client' := by
+    intro r0
+    have h1 := memberArgs_startMore Hd hmem cv.Cluster' r0 lvl
+    rw [← hcv] at h1
+    obtain ⟨hv, -, -⟩ := applyArgs_mainArgs (memberArgCfg cv) (d.members.map peerOf) r0 lvl
+    refine ⟨h1, ?_, ?_⟩
+    · unfold etcdmain.startURLs
+      rw [hv]
+      exact urlsSt_http cv.Peer'
+    · rw [hv]
+      exact peerURLOf_http cv.Client'
+  have hret : (memberPick d).ret = cv.Retention' := by rw [hcv]; rfl
+  have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L hlaws.timeoutTransport
+    hL ht cv m hm hcv go!"" r0 lvl (memberPick d) rfl hret R qc D γb γm ds high hverify
+  rw [← hl'] at hmemS
+  have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) (Stage1.peerHttp c d L) m.peer cv.Client'
+    (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) (Stage1.clientFrom c d i g Svc cv.Client' L high) (errReadable (hG := hG))
+    (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high)
+    (Robust.memberStartedRow c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) false L high)
+    (Robust.memberServedRow c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) false L high) (etcdmain.serving (fun _ => iprop(True)))
+    errReadable_ne_nil (etcdmain.serving_memberID _) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
+    (Robust.memberServedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
+    (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
+    (Stage1.serveClients_linked c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.v3rpcServer hlaws.serveClients)
+    hlaws.gomaxprocs hlaws.numCPU
+  have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
+    (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs _) hStartEtcd hlaws.compact)
+    _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
+    (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
+  have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
+    (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart
+      (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
+      hlaws.sprintfEnabled hlaws.compact)
+  iapply hMain argsSl prog _ ig σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
+    $$ [HD Hown Hrun Htok Hsp Hstart Hmet]
+  · rw [hdir]
+    iframe Hmain Hlvl
+    isplitr
+    · iExactEq Hos; rfl
+    isplitr
+    · iExactEq Hsi; rfl
+    iframe HD Hown Hargs
+    iunfold etcdmain.startNeeds
+    isplitr
+    · iPkgInit
+    isplitr
+    · iPkgInit
+    iframe Hap
+    isplitl [Hstart Hmet]
+    · isplitr
       · isplitr
-        · isplitr
-          · ipureintro; rfl
-          iexact Hlis
-        iunfold Stage1.clientFrom
-        iframe Hac Hstart Hmet
-        iapply kvWlIsM_none
-        rw [show (c.view d.cfg.auth).kv = (memberClD c d bl).γk from rfl, ← kvWlIsM_false]
-        iapply etcdstart.clusterFacts_pin
-        iexact Hcf
-      iunfold Robust.memberFm
-      iframe Hpk Hcfg Hdf Hcf Hhigh Hcap Hpx
-      isplitr
-      · iExactEq Hsi; rfl
-      iframe Hrun Htok Hsp
-    inext
-    iintro %v Hf
-    iexact Hf
-  · -- the crash
-    iintro %L' %V' %hL' Hlc Hcr Hrest Hic Hosi
-    clear hlaws hStart
-    obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-    simp only at hL
-    subst hL
-    iapply Robust.memberGenL_crash l hcrash ⟨fl, lc, nh, gs, th, cr⟩ L' V' rfl hL' γh γb γm x ds $$ Hcf Hslot Htkh Hlc Hcr Hrest Hic Hosi
+        · ipureintro; rfl
+        iexact Hlis
+      iunfold Stage1.clientFrom
+      iframe Hac Hstart Hmet
+      iapply kvWlIsM_none
+      rw [show (c.view d.cfg.auth).kv = (memberClD c d bl).γk from rfl, ← kvWlIsM_false]
+      iapply etcdstart.clusterFacts_pin
+      iexact Hcf
+    iunfold Robust.memberFm
+    iframe Hpk Hcfg Hdf Hcf Hhigh Hcap Hpx
+    isplitr
+    · iExactEq Hsi; rfl
+    iframe Hrun Htok Hsp
+  inext
+  iintro %v Hf
+  iexact Hf
+
+/-- `Stage1.etcdMain.law` at any table that the member serves: the boot part, then the run part. -/
+theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
+    (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF) (hS : Stage1.ServedAs c d i g backup Svc L)
+    (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF) (σ0 : GMap GoString Bool)
+    (high : List EntryModel)
+    (hlaws : letI : GooseLocalGS etcdDistGF := atCtx L
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) Svc) :
+    Stage1.etcdMain.law c d bl i Addr lm g Svc L cv lvl prog argsSl ig σ0 high := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro ⟨Hgen, Hrows⟩
+  imod Stage1.etcdMain_boot c d bl i hp L hL $$ Hgen with ⟨Hb, Hcrash⟩
+  imodintro
+  isplitr [Hcrash]
+  · iapply Stage1.etcdMain_run c d bl i Addr hp L hL ht g backup Svc hS cv lvl prog argsSl ig σ0 high hlaws $$ [$Hb $Hrows]
+  iexact Hcrash
 
 /-- **A deployment with no maintenance client**, auth on or off: no KV floor, and the table of `memberAddrD`. -/
 theorem Stage1.etcdMain_plain (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)

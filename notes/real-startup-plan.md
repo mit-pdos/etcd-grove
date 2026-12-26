@@ -557,7 +557,7 @@ It is an address of its own, not the client address.
 | the client address at the table (`grpcAddrAt`) | yes, from `memberDistFacts`' address fact, in all four classes |
 | `configRepr`, `threadTok` | yes |
 | `ownInitLb` | yes, but `ThmA` turns it into `startOver` first; `etcdMain` needs it before that |
-| `embed.metricsRights` | needs an allocation at the start: `regKeys_alloc` at `server.regQs` and promhttp's two names (`Stage1.regQsOk_promhttp`). `server.regQs` grows once the program imports `etcdmain`; the check of distinct names is then redone |
+| `embed.metricsRights` | the rights are allocated at the start (`Stage1.regKeys_allocPromhttp`), but prometheus's fact at their registry name is missing (below). `server.regQs` grows once the program imports `etcdmain`; the check of distinct names is then redone |
 | `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
@@ -569,9 +569,28 @@ It is an address of its own, not the client address.
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
 
-**The theorem's shape has to change for the join.** It is one update that takes all rows, then gives the run and the crash part. The crash boot wants the crash part before the
-program's first step, but the package facts and the arguments exist only later. So it must be cut in two: at the boot, `memberGenL_start` takes `memberGenR` alone
-and gives the crash part; later, the run takes what that gave and the other rows. The proof is already in these two parts (its first `imod` uses `memberGenR` only).
+**The theorem is cut in two for the join** (`EtcdMainLinked.lean`). The crash boot wants the crash part before the program's first step, but the package facts
+and the arguments exist only later.
+
+- `Stage1.etcdMain_boot`: `memberGenR` alone gives, after an update, `Stage1.mainBooted` (what the run needs of it) and `Stage1.mainCrash` (the crash part).
+- `Stage1.etcdMain_run`: `mainBooted` and the other rows give the run.
+- `Stage1.etcdMain_linked` is the composition, its statement unchanged.
+
+**What moves in `ThmA`'s proof** (`member_crash_boot_R_any_at_input`), for the join:
+
+1. The allocation of the generation's slot (`inv_alloc Robust.memberRobustN`) is replaced by `Stage1.etcdMain_boot`. `mainCrash` goes to the crash handler, `mainBooted` into the row `Rg`.
+2. `regKeys_alloc server.regQs` is replaced by `Stage1.regKeys_allocPromhttp`.
+3. `startOver_intro`, after `server.wp_initialize'`, goes away. `Rg` has `ownInitLb server.getIsPkgInit ∅` in place of `startOver`. `main` needs the package state: it sets grpc's
+   logger and borrows `rafthttp`'s two timeouts, both by the holder of the state only. It ends the start itself. Nothing between that step and `MainLogger`'s call uses `startOver`.
+4. The configuration at the call has the client plan's auth mode. `ThmA` already has `configRepr` for the one with `d`'s, and the flags are the same (`Stage1.memberFlags_auth`).
+
+The theorem's statement does not need to change for these. But it is over any interface `I`, and the two parts are at `Stage1.memberI`. So the join is a theorem at `memberI` beside it, or
+`ThmA` gets the lent directory and the run as hypotheses. The conclusions of the theorems above it (`clusterStartDCC_*`) stay.
+
+**A gap in `metricsRights`.** `regKeys_allocPromhttp` gives the rights at the run's registry name. `metricsRights_of_reg` also needs prometheus's fact at that name. After the
+initializers run, `isPkgInit etcdmain` gives it only at some name (`isPkgInitSome`), and `wp_initialize'` returns nothing more. Two ways out: the generated initializer of the
+program also returns prometheus's fact at the run's name (`etc/gen-init.py`, nothing trusted), or the package that registers the two metrics keeps the rights in its package fact, which moves
+fingerprints.
 
 **On the crash side** nothing is missing: `ThmA` keeps the floors' stop rights and `spenderRest`'s outside, and gives the handler what `memberGenL_crash` takes.
 
@@ -579,7 +598,7 @@ and gives the crash part; later, the run takes what that gave and the other rows
 lacks: `embed`'s `serveMetrics` with an address, whose mux also has `/metrics`; the right to listen there (`healthAddrAt`); and the
 claim of the KV floor **before** the member is ready, because its health answers promise the floor (`memberHealth_floor`). `clientMember_of_memberUp` claims
 it only at readiness, so `Stage1.clientFrom` would take `startClaimed` in place of `startBoth`. The health endpoints of the client port promise no floor. So a health deployment is
-in the second class, but `etcdMain_maint` does not cover its members.
+in the second class, but `etcdMain_maint` does not cover a member started with that flag.
 
 ## What `serveCtx.serve` builds before it serves (2026-12-25, P9 to P11)
 
