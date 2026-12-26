@@ -4610,6 +4610,10 @@ promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc'], 'streamFailur
 # inserted under `v3rpc.errMapInv` (`ErrMapInit.lean`), whose end gives the fact's map (`errMap_done`).
 _V = SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc']
 del _V['custom']['toGRPCErrorMap']
+# (metricsRights, 2026-12-25) `wp_initialize'_ran`: a run of its body also gives prometheus's fact at the
+# run's registry name (`Proof/runtime/PkgInitRan.lean`); `wp_initialize'_res`, unchanged, follows from it
+_V['ran_dep'] = 'github_com.prometheus.client_golang.prometheus'
+_V['imports'] = _V['imports'] + ['Proof.runtime.PkgInitRan']
 _V['alloc_types']['toGRPCErrorMap'] = 'Loc'
 _V['imports'] = _V['imports'] + ['Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ErrMapInit']
 _V['doc'] = _V['doc'].replace("""(the map untranslated: the trust-boundary axiom
@@ -5158,7 +5162,8 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
         # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
-        + ['ipersist HUserSetDefaultScheme']
+        # and `KeepaliveMinServerPingTime` one second (`KeepaliveParams` reads it)
+        + ['ipersist HUserSetDefaultScheme', 'ipersist HKeepaliveMinServerPingTime']
         + FIN_PRE[:6] + ['try imodintro',
                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],
@@ -7590,7 +7595,7 @@ def rand_fips_fix(p, txt):
         return txt
     if 'variable (hfips :' not in txt:
         # the initialization theorems only (not the section's other lemmas and definitions)
-        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*) (?=\(get_is_pkg_init)",
+        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res|_ran)?(?: \[[^\]]*\])*) (?=\(get_is_pkg_init)",
                          lambda m: m.group(1) + f'\n    (hfips : {RAND_FIPS_COND})\n    ', txt)
         if not k:
             return txt
@@ -7600,7 +7605,7 @@ def rand_fips_fix(p, txt):
                  lambda m: m.group(0) if m.group(1) in RAND_FIPS_THMS or m.group(1) not in inv
                  or RAND_PKG not in closure(m.group(1))
                  else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} hfips _ ", txt)
-    txt = re.sub(r"\((wp_initialize'(?:_res|_lb)?) get_is_pkg_init", r"(\1 hfips get_is_pkg_init", txt)
+    txt = re.sub(r"\((wp_initialize'(?:_res|_lb|_ran)?) get_is_pkg_init", r"(\1 hfips get_is_pkg_init", txt)
     return txt
 
 
@@ -7623,7 +7628,7 @@ def binlog_fix(p, txt):
     if p not in inv or BINLOG_PKG not in closure(p):
         return txt
     if 'variable (hbinlog :' not in txt and '(hbinlog :' not in txt:
-        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*(?:\n    \(hfips : [^\n]*\))?)(\n    | )(?=\(get_is_pkg_init)",
+        txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res|_ran)?(?: \[[^\]]*\])*(?:\n    \(hfips : [^\n]*\))?)(\n    | )(?=\(get_is_pkg_init)",
                          lambda m: m.group(1) + f'\n    (hbinlog : {BINLOG_COND})\n    ', txt)
         if not k:
             return txt
@@ -7637,7 +7642,7 @@ def binlog_fix(p, txt):
     txt = re.sub(r"\((_root_\.Perennial\.([\w.«»]+)\.wp_initialize'(?:_lb|_res|)) hfips\) _ ",
                  lambda m: m.group(0) if (m.group(2) not in BINLOG_THMS and (m.group(2) not in inv or BINLOG_PKG not in closure(m.group(2))))
                  else f"({m.group(1)} hfips hbinlog) _ ", txt)
-    txt = re.sub(r"\((wp_initialize'(?:_res|_lb)?) (hfips )?get_is_pkg_init", lambda m: f"({m.group(1)} {m.group(2) or ''}hbinlog get_is_pkg_init", txt)
+    txt = re.sub(r"\((wp_initialize'(?:_res|_lb|_ran)?) (hfips )?get_is_pkg_init", lambda m: f"({m.group(1)} {m.group(2) or ''}hbinlog get_is_pkg_init", txt)
     return txt
 
 
@@ -7653,14 +7658,14 @@ def host_fix(p, txt):
     """`txt` (a generated file of `p`) with the hypothesis `hhost` when `p`'s closure holds `embed` (`HOST_PKG`)."""
     if p not in inv or HOST_PKG not in closure(p):
         return txt
-    txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res)?(?: \[[^\]]*\])*(?:\n    \(h(?:fips|binlog) : [^\n]*\))*)(\n    | )(?=\(get_is_pkg_init)",
+    txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res|_ran)?(?: \[[^\]]*\])*(?:\n    \(h(?:fips|binlog) : [^\n]*\))*)(\n    | )(?=\(get_is_pkg_init)",
                      lambda m: m.group(1) + f'\n    (hhost : {HOST_COND})\n    ', txt)
     if not k:
         return txt
     txt = re.sub(r"_root_\.Perennial\.([\w.«»]+)\.wp_initialize'(_lb|_res|) ((?:hfips )?(?:hbinlog )?)_ ",
                  lambda m: m.group(0) if m.group(1) not in inv or HOST_PKG not in closure(m.group(1))
                  else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} {m.group(3)}hhost _ ", txt)
-    return re.sub(r"\((wp_initialize'(?:_res|_lb)?) ((?:hfips )?(?:hbinlog )?)get_is_pkg_init",
+    return re.sub(r"\((wp_initialize'(?:_res|_lb|_ran)?) ((?:hfips )?(?:hbinlog )?)get_is_pkg_init",
                   r"(\1 \2hhost get_is_pkg_init", txt)
 
 
@@ -8006,6 +8011,7 @@ def _gen(p, cfg=None):
         'EtcdGrove.regResL (GF := GF) regQs'
     st = f'pkg_id.{p}'
     self_off = cfg.get('self_off', False)
+    ran_dep = cfg.get('ran_dep')
     if form == 'lb' and self_off:
         # (#81 grpc registry, 2026-12-03) the body knows its own package is not initialized (its
         # imports called at `pkgInitOff [p] g`), and the caller learns it is initialized
@@ -8035,16 +8041,28 @@ def _gen(p, cfg=None):
         A('  iintro Hown')
     else:
         rres = 'EtcdGrove.regResL (GF := GF) regQs'
-        A('theorem wp_initialize\'_res (get_is_pkg_init : GoString → IProp GF)')
-        A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) :')
-        A(f'    {{{{ EtcdGrove.ownInitResL get_is_pkg_init ({rres}) }}}}')
-        A(f'      (App (Val initialize\') (Val #()))')
-        A(f'    {{{{ RET #(); EtcdGrove.ownInitResL get_is_pkg_init ({rres}) ∗')
-        A(f'        isPkgInit (PROP := IProp GF) {st} }}}} := by')
+        if ran_dep:
+            # (metricsRights, 2026-12-25) from a known package state `σ`: if `p` is not initialized in it,
+            # its body runs and the fact of the import `ran_dep` comes back too
+            assert form == 'self', p
+            A('theorem wp_initialize\'_ran (get_is_pkg_init : GoString → IProp GF)')
+            A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) (σ : GMap GoString Bool) :')
+            A(f'    {{{{ EtcdGrove.ownInitResAt get_is_pkg_init ({rres}) σ }}}}')
+            A(f'      (App (Val initialize\') (Val #()))')
+            A(f'    {{{{ RET #(); EtcdGrove.ownInitResL get_is_pkg_init ({rres}) ∗')
+            A(f'        isPkgInit (PROP := IProp GF) {st} ∗')
+            A(f'        (isPkgInit (PROP := IProp GF) pkg_id.{ran_dep} ∨ ⌜σ !! {st} = some true⌝) }}}} := by')
+        else:
+            A('theorem wp_initialize\'_res (get_is_pkg_init : GoString → IProp GF)')
+            A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) :')
+            A(f'    {{{{ EtcdGrove.ownInitResL get_is_pkg_init ({rres}) }}}}')
+            A(f'      (App (Val initialize\') (Val #()))')
+            A(f'    {{{{ RET #(); EtcdGrove.ownInitResL get_is_pkg_init ({rres}) ∗')
+            A(f'        isPkgInit (PROP := IProp GF) {st} }}}} := by')
         A('  wp_start as Hown')
         if form == 'self':
             i = rl.index(p)
-            A('  iapply EtcdGrove.wp_package_init_resL_self (heq := Hinit.1) (L := EtcdGrove.regResL (GF := GF) regQs)')
+            A(f'  iapply EtcdGrove.wp_package_init_resL_self{"_ran" if ran_dep else ""} (heq := Hinit.1) (L := EtcdGrove.regResL (GF := GF) regQs)')
             A(f'    (L1 := EtcdGrove.regResL (GF := GF) {qs_lit(rl[:i])})')
             A(f'    (L2 := EtcdGrove.regResL (GF := GF) {qs_lit(rl[i + 1:])})')
             A(f'    (L\' := {body_L})')
@@ -8173,11 +8191,23 @@ def _gen(p, cfg=None):
         A('  icases (EtcdGrove.prometheus.idToks_names_nil (GF := GF) _ _).1 $$ HR with HRK' if p in REG_KEYS
           else '  iclear HR')
     assert not before, (p, 'steps keyed by no initializer of the package (re-key them to the next item)', before)
+    if ran_dep:
+        A(f'  iframe Hd{pk.index(ran_dep) + 1}')
     fin = cfg.get('finish', ['iframe Hown', '@tracing', 'is_pkg_init_finish'] if p in TRACING else ['iframe Hown', 'is_pkg_init_finish'])
     assert ('@tracing' in fin) == (p in TRACING), (p, 'a `TRACING` package has the steps `@tracing` in its `finish`')
     for l in [s for l in fin for s in (tracing_steps(imps) if l == '@tracing' else [l])]:
         A('  ' + hdsub(l))
     A('')
+    if ran_dep:
+        A('/-- The `_res` form, from `wp_initialize\'_ran`. -/')
+        A('theorem wp_initialize\'_res (get_is_pkg_init : GoString → IProp GF)')
+        A(f'    (Hinit : GetIsPkgInitProp {st} get_is_pkg_init) :')
+        A(f'    {{{{ EtcdGrove.ownInitResL get_is_pkg_init ({rres}) }}}}')
+        A(f'      (App (Val initialize\') (Val #()))')
+        A(f'    {{{{ RET #(); EtcdGrove.ownInitResL get_is_pkg_init ({rres}) ∗')
+        A(f'        isPkgInit (PROP := IProp GF) {st} }}}} :=')
+        A('  EtcdGrove.initResL_of_ran _ _ _ _ _ _ (wp_initialize\'_ran get_is_pkg_init Hinit)')
+        A('')
     if form == 'lb' and self_off:
         A('/-- The `_lb` form, from `wp_initialize\'_done`. -/')
         A('theorem wp_initialize\'_lb (get_is_pkg_init : GoString → IProp GF)')
@@ -8449,6 +8479,11 @@ for _ex in ['crashlog', 'walfs', 'bboltfs']:
     PROGRAMS[f'github_com.mit_pdos.etcd_grove.examples.osfs.{_ex}'] = \
         f'Proof/github_com/mit_pdos/etcd_grove/examples/osfs/{_ex}/PkgTable.lean'
 
+# (2026-12-25) the deployment server with etcd's own `main`: until `dist.server` imports `etcdmain`, a table of both
+DIST_SERVER = 'github_com.mit_pdos.etcd_grove.examples.etcd.dist.server'
+WITH_MAIN_DOC = """**With `go_etcd_io.etcd.server.v3.etcdmain`'s closure too**, which the server's package does not import yet: the table of a deployed member's program
+that runs etcd's own `main`. When the server imports `etcdmain`, its own table is this one, and this file goes."""
+
 TABLE_DOC = """/-
 The package table of the program of `{p}`
 (item 9, D19r, 2026-10-18): `getIsPkgInit`, each package of its import closure mapped to its
@@ -8470,8 +8505,9 @@ def table_vars(cl):
     return vs
 
 
-def gen_table(p, path):
-    cl = closure(p)
+def gen_table(p, path, also=None):
+    """`also`: (package, namespace, sentence for the header), a second program root whose closure the table has too."""
+    cl = closure(p) | (closure(also[0]) if also else set())
     order, seen = [], set()
 
     def visit(q):
@@ -8482,12 +8518,18 @@ def gen_table(p, path):
             visit(d)
         order.append(q)
     visit(p)
+    if also:
+        visit(also[0])
     assert seen == cl, (p, seen ^ cl)
-    L = [TABLE_DOC.replace('{p}', plain(p)), 'module', '',
-         f'public import Proof.{plain(p)}.Init', '',
+    ns = also[1] if also else p
+    doc = TABLE_DOC.replace('{p}', plain(p))
+    if also:
+        doc = doc.replace('Generated by `etc/gen-init.py`;\ndo not edit.', 'Generated by `etc/gen-init.py`;\ndo not edit.\n\n' + also[2])
+    L = [doc, 'module', '',
+         f'public import Proof.{plain(p)}.Init'] + ([f'public import Proof.{plain(also[0])}.Init'] if also else []) + ['',
          '@[expose] public section', '', 'set_option linter.unusedSectionVars false',
          'set_option maxRecDepth 100000', '',
-         'noncomputable section', '', 'namespace Perennial', f'namespace {p}', '',
+         'noncomputable section', '', 'namespace Perennial', f'namespace {ns}', '',
          'open Iris Iris.BI Iris.ProgramLogic Iris.Std', '',
          'section table',
          'variable [GooseExts] [GooseSemantics] [GooseInterp]',
@@ -8495,6 +8537,7 @@ def gen_table(p, path):
          'variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]',
          'variable [sem : go.Semantics]',
          f'variable [package_sem : _root_.Perennial.{p}.Assumptions]'] + \
+        ([f'variable [_root_.Perennial.{also[0]}.Assumptions]'] if also else []) + \
         [f'variable {v}' for v in table_vars(cl)] + ['',
          '/-- Every package of the program\'s import closure, with its `isPkgInit`. -/',
          'def pkgInitTable : List (GoString × IProp GF) :=']
@@ -8509,7 +8552,10 @@ def gen_table(p, path):
     # `encoding/proto` imports `protoadapt`) did not
     if len(order) > 250:
         L.append('set_option maxHeartbeats 1000000 in')
-    L += [f'theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF)) := by']
+    goal = f'GetIsPkgInitProp pkg_id.{p} (getIsPkgInit (GF := GF))'
+    if also:
+        goal += f' ∧\n    GetIsPkgInitProp pkg_id.{also[0]} (getIsPkgInit (GF := GF))'
+    L += [f'theorem getIsPkgInit_wf : {goal} := by']
     names = {q: f'h{i}' for i, q in enumerate(order)}
     for q in order:
         deps = pkginfo_imports(q)
@@ -8518,8 +8564,8 @@ def gen_table(p, path):
         L.append('    · rfl')
         L.append('    exact ' + ('⟨' + ', '.join([names[d] for d in deps] + ['True.intro']) + '⟩'
                                    if deps else 'True.intro'))
-    L.append(f'  exact {names[p]}')
-    L += ['', 'end table', '', f'end {p}', 'end Perennial']
+    L.append(f'  exact ⟨{names[p]}, {names[also[0]]}⟩' if also else f'  exact {names[p]}')
+    L += ['', 'end table', '', f'end {ns}', 'end Perennial']
     return path, '\n'.join(L) + '\n'
 
 
@@ -10742,6 +10788,8 @@ def main(argv):
     stale = []
     if full:
         outs += [gen_table(p, path) for p, path in PROGRAMS.items()]
+        outs.append(gen_table(DIST_SERVER, f'Proof/{dirof(DIST_SERVER)}/MainPkgTable.lean',
+                              also=('go_etcd_io.etcd.server.v3.etcdmain', DIST_SERVER + '.withMain', WITH_MAIN_DOC)))
         outs += [dag_closures()] + dag_init() + [
                  gen_closures('', TC_PKG, TC_CLOSURES, 'etcdraftInit', 'TC_CLOSURES')]
         outs += tla_outs()

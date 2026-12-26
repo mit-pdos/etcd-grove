@@ -6,8 +6,8 @@
 * `clientMember_of_memberUp`: a started member gives `embed.clientMember` at this `U`, and the thread's token of level 1 beside it. This is also the
   proof that the premises of `embed.clientServer.law` hold together: they are what `serve` gets from it at a receive from `ReadyNotify`.
 * `clientServer_law_holds`: `embed.clientServer.law` at this `U`, for **any table that such a member serves** (`Serve_dist.ServedAs`; the three tables of
-  the deployments are in `ServedTablesLinked.lean`), over **one hypothesis**, `v3rpc.Server`'s contract for the options that `serveClients` passes. The
-  branch has no proof of it: `grpc.NewServer.spec` does not take `KeepaliveParams` (`notes/specs-only/ledger.md`, the keepalive entry of 2026-12-25).
+  the deployments are in `ServedTablesLinked.lean`), over **one hypothesis**, `v3rpc.Server`'s contract for the options that `serveClients` passes. It is
+  proved: `embed.wp_Server_clientOpts` (`embed/ServerOptsLinked.lean`).
 
 Linking tier: the tables' proofs are linked results.
 -/

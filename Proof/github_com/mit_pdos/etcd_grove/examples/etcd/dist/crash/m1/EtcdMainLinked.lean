@@ -30,7 +30,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberStartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberPeersLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberClientsKeepaliveLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.StartMore
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartEtcdLinked
 
@@ -60,9 +60,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The Go laws that `etcdmain.Main` still rests on**, for a member whose clients call `Svc`. -/
 structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
-  /-- `v3rpc.Server` with the options that `serveClients` passes: waits for `grpc.NewServer`'s trusted spec to take `KeepaliveParams`. -/
-  v3rpcServer : v3rpc.Server.withMaintenanceOpts (GF := GF) (hG := hG) embed.clientOptOk (fun _ _ => iprop(True)) CorruptionCheck.maintenanceAt
-  /-- What else serving the clients needs: `KeepaliveParams`, grpc's `Stop`, the preface, `http.Server.Serve` with no connection, and three handlers. -/
+  /-- What serving the clients needs: grpc's `Stop`, the preface, `http.Server.Serve` with no connection, and three handlers. -/
   serveClients : embed.ServeClientsLaws (GF := GF) (hG := hG) Svc
   /-- `signal.Notify` and what a signal may do: not decided. -/
   handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
@@ -123,16 +121,16 @@ structure Stage1.MainPremises (lm : lease.Mode) : Prop where
   fips : crypto.fips140.GodebugFips140Off
   mux : net.http.godebugHttpmuxgo121 ≠ go!"1"
 
-/-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine**, with the KV floor `g` and the service table
-`Svc` (see the file header; **no use today**, because the package state's row contradicts `Stage1.wrapperGives`). After an update, two parts: the call is safe and never
-returns; and, whenever the machine crashes, the next generation `L'` has the member's crash invariant again. -/
-abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
+/-- **The rows of `Stage1.etcdMain.law`'s precondition but the first**, the member's crash invariant: what the call needs that exists only once the program
+runs. One definition, for `Stage1.etcdMain.law`, `Stage1.etcdMain_run` and the check that they can all be had together
+(`Stage1.mainRows_of_boot`, `EtcdMainStartLinked.lean`). -/
+abbrev Stage1.mainRows (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
-    (σ0 : GMap GoString Bool) (high : List EntryModel) : Prop :=
+    (σ0 : GMap GoString Bool) (high : List EntryModel) : IProp etcdDistGF :=
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    (-- the member's crash invariant, and what the wrapper gives
-     Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.wrapperGives L ∗
+    iprop(-- what the wrapper gives
+     Stage1.wrapperGives L ∗
      -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and a package variable
      isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb (pkgInitOff grpcFixers ig) σ0 ∗ threadTok ∗
      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
@@ -148,8 +146,18 @@ abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Opti
      (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) cv.Client' Svc) ∗
      -- its generation's start of what the clients have seen (`memberBoth_alloc`, from the invariant of `etcd_dist`'s boot)
      startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
-     -- the program's rights to register promhttp's two metrics (`Stage1.metricsRights_of_reg`, `Stage1.regQsOk_promhttp`)
-     embed.metricsRights (hG := hG)
+     -- the program's rights to register promhttp's two metrics (`Stage1.wrapperInit_metricsRights`)
+     embed.metricsRights (hG := hG))
+
+/-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine**, with the KV floor `g` and the service table
+`Svc` (see the file header; **the theorem that proves it says nothing today**, because `etcdmain.MainLaws.storeTracing` is false). After an update, two parts: the call is safe and never
+returns; and, whenever the machine crashes, the next generation `L'` has the member's crash invariant again. -/
+abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
+    (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
+    (σ0 : GMap GoString Bool) (high : List EntryModel) : Prop :=
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    (Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.mainRows c d bl i Addr lm g Svc L cv lvl prog argsSl ig σ0 high
      ⊢ |={⊤}=>
       WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} ∗
       (∀ (L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist), ⌜L'.goose_go_local_context = lctx⌝ -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
@@ -220,7 +228,10 @@ theorem Stage1.memberFlags_auth (cv : server.Config) (b : Bool) : Stage1.memberF
 
 /-- **The run part of `Stage1.etcdMain_linked`**: from what the boot part leaves (`Stage1.mainBooted`) and the other rows of `Stage1.etcdMain.law`, the call is
 safe and never returns. It takes the package state (`ownInitLb`) and not `startOver`: `main` still writes at the program's start (`grpclog.SetLoggerV2`) and
-borrows `rafthttp`'s two timeouts, both by the holder of the package state. It ends the start itself, before `StartEtcd`. -/
+borrows `rafthttp`'s two timeouts, both by the holder of the package state. It ends the start itself, before `StartEtcd`.
+
+**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
+hypotheses cannot be met until the `EnableTracing` conversion. -/
 theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -232,17 +243,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
       etcdmain.MainLaws (GF := etcdDistGF) (hG := hG) Svc) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    -- the rows are those of `Stage1.etcdMain.law`, in its order, `Robust.memberGenR` replaced
-    Stage1.mainBooted hp L ∗ Stage1.wrapperGives L ∗
-     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb (pkgInitOff grpcFixers ig) σ0 ∗ threadTok ∗
-     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
-     argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
-     configRepr cv d i ∗ memberDistFacts c d bl i Addr ∗ monoListLbOwn (c.view d.cfg.auth).kv.rlog high ∗ authExpiryCap d.cfg.auth c.γk ∗
-     (if lm = .revocable then spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) else iprop(True)) ∗
-     lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) ∗
-     (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) cv.Client' Svc) ∗
-     startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
-     embed.metricsRights (hG := hG)
+    Stage1.mainBooted hp L ∗ Stage1.mainRows c d bl i Addr lm g Svc L cv lvl prog argsSl ig σ0 high
      ⊢ WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} := by
   obtain ⟨l, hl⟩ : ∃ l, l = Stage1.mainLend hp := ⟨_, rfl⟩
   obtain ⟨Hd, hcret, hb, Henv, hlx, hprefix, hs, Hfips, Hmux⟩ := hp
@@ -308,7 +309,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     errReadable_ne_nil (etcdmain.serving_memberID _) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Robust.memberServedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
-    (Stage1.serveClients_linked c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.v3rpcServer hlaws.serveClients)
+    (Stage1.serveClients_linkedKeepalive c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.serveClients)
     hlaws.gomaxprocs hlaws.numCPU
   have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
     (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs _) hStartEtcd hlaws.compact)
@@ -353,7 +354,10 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
   iintro %v Hf
   iexact Hf
 
-/-- `Stage1.etcdMain.law` at any table that the member serves: the boot part, then the run part. -/
+/-- `Stage1.etcdMain.law` at any table that the member serves: the boot part, then the run part.
+
+**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
+hypotheses cannot be met until the `EnableTracing` conversion. -/
 theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -373,7 +377,10 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm :
   · iapply Stage1.etcdMain_run c d bl i Addr hp L hL ht g backup Svc hS cv lvl prog argsSl ig σ0 high hlaws $$ [$Hb $Hrows]
   iexact Hcrash
 
-/-- **A deployment with no maintenance client**, auth on or off: no KV floor, and the table of `memberAddrD`. -/
+/-- **A deployment with no maintenance client**, auth on or off: no KV floor, and the table of `memberAddrD`.
+
+**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
+hypotheses cannot be met until the `EnableTracing` conversion. -/
 theorem Stage1.etcdMain_plain (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -386,7 +393,10 @@ theorem Stage1.etcdMain_plain (Addr : IProp etcdDistGF) [Persistent Addr] {lm : 
   Stage1.etcdMain_linked c d bl i Addr hp L hL ht none false _
     (Stage1.servedAs_plain c d i hp.env L ht (by have := hp.steps; unfold etcdSteps at this; omega) none false) cv lvl prog argsSl ig σ0 high hlaws
 
-/-- **A deployment with a maintenance client** (auth off), at the members' KV floors `kf`: the table of `maintAddrAt`. -/
+/-- **A deployment with a maintenance client** (auth off), at the members' KV floors `kf`: the table of `maintAddrAt`.
+
+**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
+hypotheses cannot be met until the `EnableTracing` conversion. -/
 theorem Stage1.etcdMain_maint (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (ha : d.cfg.auth = false) (kf : w64 → Option GName)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
@@ -400,7 +410,10 @@ theorem Stage1.etcdMain_maint (Addr : IProp etcdDistGF) [Persistent Addr] {lm : 
   Stage1.etcdMain_linked c d bl i Addr hp L hL ht _ false _
     (Stage1.servedAs_maint c d bl i hp.env hp.start L ht (by have := hp.steps; unfold etcdSteps at this; omega) ha kf) cv lvl prog argsSl ig σ0 high hlaws
 
-/-- **A deployment with one voter `id` and a backup client** (auth off), at the members' KV floors `kf`: the table of `snapshotAddrAt`. -/
+/-- **A deployment with one voter `id` and a backup client** (auth off), at the members' KV floors `kf`: the table of `snapshotAddrAt`.
+
+**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
+hypotheses cannot be met until the `EnableTracing` conversion. -/
 theorem Stage1.etcdMain_snapshot (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (ha : d.cfg.auth = false) (kf : w64 → Option GName) (h : backend.SnapshotPipe.eligible c.γ)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)

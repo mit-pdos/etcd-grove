@@ -45,7 +45,7 @@ theorem grpc.ClientConn.initParsedTargetAndResolverBuilder.wp_proof
     ihave #Hint : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hint0
     iunfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit at Hint
-    icases Hint with ⟨-, -, -, #Hus⟩
+    icases Hint with ⟨-, -, -, #Hus, -⟩
     wp_auto
     wp_apply (wp_slice_literal (l := _))
     isplitr
@@ -128,7 +128,7 @@ theorem grpc.ClientConn.initParsedTargetAndResolverBuilder.wp_proof
     ihave #Hint : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hint0
     iunfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit at Hint
-    icases Hint with ⟨-, -, -, #Hus⟩
+    icases Hint with ⟨-, -, -, #Hus, -⟩
     wp_auto
     wp_apply (wp_slice_literal (l := _))
     isplitr

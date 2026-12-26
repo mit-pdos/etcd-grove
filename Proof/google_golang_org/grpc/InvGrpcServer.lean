@@ -92,6 +92,7 @@ inductive SrvOptKind [GooseExts] : Type where
   | chainUnary (ics : List GoFunc)
   | chainStream (ics : List GoFunc)
   | stats (h : GoInterface)
+  | keepalive
   | neutral
 
 /-- The unary interceptors an option adds to the chain. -/
@@ -298,6 +299,13 @@ def srvOptsSameBut (so so' : google_golang_org.grpc.serverOptions) : Prop :=
     numServerWorkers' := so'.numServerWorkers', waitForHandlers' := so'.waitForHandlers',
     staticWindowSize' := so'.staticWindowSize' }
 
+/-- **The keepalive parameters `{Time: 2h, Timeout: 20s}`**, the others zero: grpc's own defaults, written out. The transport replaces a zero
+`Time` by 2 hours and a zero `Timeout` by 20 seconds (grpc-go v1.84.0, `internal/transport/http2_server.go:238-243`, `defaults.go:38-39`), so a
+connection runs with the same parameters as when they are all zero. They are what etcd's flags default to (`embed/config.go:68-69`). -/
+def srvKeepalive2h : google_golang_org.grpc.keepalive.ServerParameters :=
+  { MaxConnectionIdle' := W64 0, MaxConnectionAge' := W64 0, MaxConnectionAgeGrace' := W64 0,
+    Time' := W64 7200000000000, Timeout' := W64 20000000000 }
+
 /-- **The codec of `so'` is `so`'s, or a protobuf codec's**: `CustomCodec(c)` of a codec with
 `grpcProtoCodec c` stores `newCodecV0Bridge(c)`, the value `codecV0Bridge{codec: c}` (as `any`),
 whose `Marshal`/`Unmarshal` are `c`'s (`models/grpc/codec.go`). -/
@@ -319,10 +327,14 @@ def srvCodecOk (so so' : google_golang_org.grpc.serverOptions) : Prop :=
   its `TagRPC` on every call, so the kind is only of a handler that lets them run, not of every
   closure that appends to `statsHandlers`), and the stats handlers, whose elements `hs` and capacity
   it is given, are `hs ++ [h]` if `h` is not nil, `hs` if it is (grpc logs and ignores a nil
-  handler), the chains and the codec are `so`'s.
+  handler), the chains and the codec are `so`'s;
+* `.keepalive`: it sets the keepalive parameters to `srvKeepalive2h`, and nothing else.
 The ownership each kind is given is what its closure reads and writes, so that `NewServer`, which
 applies the options in order to one `serverOptions`, can hold it. -/
 def srvOptFnOk (f : GoFunc) : SrvOptKind → IProp GF
+  | .keepalive => iprop(□ ∀ (p : Loc) (so : google_golang_org.grpc.serverOptions) (Φ : val → IProp GF),
+      p ↦ so -∗ ▷ (p ↦ { so with keepaliveParams' := srvKeepalive2h } -∗ Φ #()) -∗
+      WP (App (Val #f) (Val #p)) {{ Φ }})
   | .neutral => iprop(□ ∀ (p : Loc) (so : google_golang_org.grpc.serverOptions)
       (Φ : val → IProp GF),
       p ↦ so -∗ ▷ (∀ so' : google_golang_org.grpc.serverOptions, p ↦ so' -∗
@@ -472,10 +484,10 @@ def srvRegIs (gs : Loc) (r : GrpcSrvReg) (il : Loc) : IProp GF :=
         cm ↦□ sliceIndexRef google_golang_org.grpc.MethodDesc (j : Int) msl ∗
         ml ↦□ google_golang_org.grpc.StreamDesc.mk d.MethodName' (wrapUnaryClosure cs cm) false false)
 
-/-- **`so` has `dso`'s keepalive parameters and buffer sizes**: the three settings some of whose values
-panic on a connection's goroutine (`srvOptsSameBut`). -/
+/-- **`so` has `dso`'s buffer sizes, and its keepalive parameters or `srvKeepalive2h`**: the three settings some of
+whose values panic on a connection's goroutine (`srvOptsSameBut`). -/
 def srvConnOptsAs (so dso : google_golang_org.grpc.serverOptions) : Prop :=
-  so.keepaliveParams' = dso.keepaliveParams' ∧ so.writeBufferSize' = dso.writeBufferSize' ∧
+  (so.keepaliveParams' = dso.keepaliveParams' ∨ so.keepaliveParams' = srvKeepalive2h) ∧ so.writeBufferSize' = dso.writeBufferSize' ∧
     so.readBufferSize' = dso.readBufferSize'
 
 /-- **The `serverOptions` of a server built with the chains `ics`, `sics`** (`NewServer`, after
@@ -484,7 +496,7 @@ interceptors theirs (`srvChainIs`), the stats handlers `hs` (`srvStatsIs`, with 
 `statsHandler` `sh`), no credentials, compressor, decompressor, unknown-stream handler or stream
 wrapper, and the codec nil or a protobuf codec's (`srvCodecOk`'s form).
 
-The keepalive parameters and the buffer sizes are those of `defaultServerOptions` (d4-deccx, 2026-12-22;
+The keepalive parameters (or the same ones written out, `srvKeepalive2h`) and the buffer sizes are those of `defaultServerOptions` (d4-deccx, 2026-12-22;
 until then unstated, so that `Serve`'s statement covered servers whose connections panic). `NewServer` copies
 that variable. grpc's initializer sets both buffer sizes to 32768 and leaves the keepalive parameters zero,
 which the proof of the translated initializer checks (`InitLinked.lean`, its last lines). The variable is

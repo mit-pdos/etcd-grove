@@ -57,32 +57,38 @@ def grpcNS_hooksOk (so : google_golang_org.grpc.serverOptions) : Prop :=
     so.codec' = interface.mkOk google_golang_org.grpc.codecV0Bridge.ty
       #(google_golang_org.grpc.codecV0Bridge.mk c))
 
+/-- What an option of any kind does to the fields its kind does not name. -/
+def grpcNS_step (so so' : google_golang_org.grpc.serverOptions) : Prop :=
+  srvOptsSameBut so so' ∨ so' = { so with keepaliveParams' := srvKeepalive2h }
+
 theorem grpcNS_hooks_step {so so' : google_golang_org.grpc.serverOptions}
-    (h : srvOptsSameBut so so') (hc : srvCodecOk so so') (H : grpcNS_hooksOk so) :
+    (h : grpcNS_step so so') (hc : srvCodecOk so so') (H : grpcNS_hooksOk so) :
     grpcNS_hooksOk so' := by
-  unfold srvOptsSameBut at h
+  unfold grpcNS_step srvOptsSameBut at h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [h]; exact h1
-  · rw [h]; exact h2
-  · rw [h]; exact h3
-  · rw [h]; exact h4
-  · rw [h]; exact h5
-  · rw [h]; exact h6
-  · rw [h]; exact h7
+  · rcases h with h | h <;> rw [h] <;> exact h1
+  · rcases h with h | h <;> rw [h] <;> exact h2
+  · rcases h with h | h <;> rw [h] <;> exact h3
+  · rcases h with h | h <;> rw [h] <;> exact h4
+  · rcases h with h | h <;> rw [h] <;> exact h5
+  · rcases h with h | h <;> rw [h] <;> exact h6
+  · rcases h with h | h <;> rw [h] <;> exact h7
   · rcases hc with hc | hc
     · rw [hc]; exact h8
     · exact Or.inr hc
 
-/-- **An option keeps the keepalive parameters and the buffer sizes** (`srvOptsSameBut`). -/
+/-- **An option keeps the buffer sizes, and the keepalive parameters or sets `srvKeepalive2h`.** -/
 theorem grpcNS_connOpts_step {so so' dso : google_golang_org.grpc.serverOptions}
-    (h : srvOptsSameBut so so') (H : srvConnOptsAs so dso) : srvConnOptsAs so' dso := by
-  unfold srvOptsSameBut at h
+    (h : grpcNS_step so so') (H : srvConnOptsAs so dso) : srvConnOptsAs so' dso := by
+  unfold grpcNS_step srvOptsSameBut at h
   obtain ⟨h1, h2, h3⟩ := H
   refine ⟨?_, ?_, ?_⟩
-  · rw [h]; exact h1
-  · rw [h]; exact h2
-  · rw [h]; exact h3
+  · rcases h with h | h
+    · rw [h]; exact h1
+    · rw [h]; exact Or.inr rfl
+  · rcases h with h | h <;> rw [h] <;> exact h2
+  · rcases h with h | h <;> rw [h] <;> exact h3
 
 theorem grpcNS_unary_snoc (l : List SrvOptKind) (k : SrvOptKind) :
     srvOptsUnary (l ++ [k]) = srvOptsUnary l ++ k.unary := by
@@ -109,9 +115,26 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
       (App (Val #f) (Val #p))
     {{ (so' : google_golang_org.grpc.serverOptions), RET #();
         p ↦ so' ∗ grpcNS_optsOwn so' (us ++ k.unary) (ss ++ k.stream) (hs ++ grpcNS_statsOf k) ∗
-        ⌜srvOptsSameBut so so' ∧ srvCodecOk so so'⌝ ∗
+        ⌜grpcNS_step so so' ∧ srvCodecOk so so'⌝ ∗
         [∗list] h ∈ grpcNS_statsOf k, grpcStatsHandlerOk h }} := by
   cases k with
+  | keepalive =>
+    wp_start_folded as ⟨#Hf, Hp, Hown⟩
+    iunfold srvOptFnOk at Hf
+    iapply Hf $$ %p %so %Φ Hp
+    inext
+    iintro Hp'
+    iapply HΦ $$ %{ so with keepaliveParams' := srvKeepalive2h }
+    isplitl [Hp']
+    · iexact Hp'
+    isplitl [Hown]
+    · simp only [grpcNS_optsOwn, SrvOptKind.unary, SrvOptKind.stream, grpcNS_statsOf, List.append_nil]
+      iexact Hown
+    isplitl []
+    · ipureintro; exact ⟨Or.inr rfl, Or.inl rfl⟩
+    simp only [grpcNS_statsOf]
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
   | neutral =>
     wp_start_folded as ⟨#Hf, Hp, Hu, Huc, Hs, Hsc, Hh, Hhc⟩
     iunfold srvOptFnOk at Hf
@@ -128,7 +151,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
       rw [hcu, hcs, hch]
       iframe
     isplitl []
-    · ipureintro; exact ⟨hsb, hcod⟩
+    · ipureintro; exact ⟨Or.inl hsb, hcod⟩
     simp only [grpcNS_statsOf]
     iapply BigSepL.bigSepL_nil.2
     itrivial
@@ -148,7 +171,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
       rw [hcs, hch]
       iframe
     isplitl []
-    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
+    · ipureintro; exact ⟨Or.inl hsb, Or.inl hcod⟩
     simp only [grpcNS_statsOf]
     iapply BigSepL.bigSepL_nil.2
     itrivial
@@ -168,7 +191,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
       rw [hcu, hch]
       iframe
     isplitl []
-    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
+    · ipureintro; exact ⟨Or.inl hsb, Or.inl hcod⟩
     simp only [grpcNS_statsOf]
     iapply BigSepL.bigSepL_nil.2
     itrivial
@@ -190,7 +213,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
       rw [hcu, hcs]
       iframe
     isplitl []
-    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
+    · ipureintro; exact ⟨Or.inl hsb, Or.inl hcod⟩
     simp only [grpcNS_statsOf]
     split
     · iapply BigSepL.bigSepL_nil.2
@@ -268,7 +291,7 @@ theorem grpc.NewServer.wp_proof
       iapply BigSepL.bigSepL_nil.2
       itrivial
     ipureintro
-    exact ⟨by decide, by word, ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩, ⟨rfl, rfl, rfl⟩⟩
+    exact ⟨by decide, by word, ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩, ⟨Or.inl rfl, rfl, rfl⟩⟩
   wp_for IH
   wp_if_destruct
   · -- an iteration: `o.apply(&opts)`

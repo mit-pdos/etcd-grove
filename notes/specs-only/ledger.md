@@ -1300,9 +1300,9 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Change.** (1) `embed.clientMember`: the facts come at the receive. (2) The thread's token is lent, by level. (3) One more cell in `srvServeCfg` and
   one more clause in `server.memberUpAt`; no axiom's statement reaches either. (4) The rows have `zapLoggerOk lg`. (5) The laws return `srvGoRes s`.
 - **Kept open.** `grpc.KeepaliveParams.lawDefaults`: its spec has the premise `grpc.keepaliveMinIs`, which grpc's initializer makes true and its package fact does
-  not say. `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
+  not say (closed the same day: the fact now says it, see the keepalive entry). `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
   both rows.
-- **Decision.** Ours: proved specs and laws; no trusted text changes. The two open points wait for a decision.
+- **Decision.** Ours: proved specs and laws; no trusted text changes. The second open point waits for a decision.
 
 ## 2026-12-25: `createMux` only reads the user handlers' map; `Stop` cannot have a triple of its own (`p2-su-peers/2026-12-25`)
 
@@ -68162,10 +68162,13 @@ The two production deployment statements are unchanged.
 - **What it does not cover**: a command line that sets `--raft-read-timeout` or `--raft-write-timeout`. `flag`'s set keeps the variables' addresses and says nothing of
   their ownership, and the settings of `etcdmain.MainArg` have neither flag. A `startCell` has one value for good, so other values need another rule.
 - **Decision**: made; no axiom.
-- **What the preconditions rest on now** (`Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean`): `etcdmain.initMain.wp_of` runs `etcdmain`'s initializer and then
-  `Main(args)`, and takes `isPkgInit etcdmain` and the package state together from what the initializer leaves (`etcdmain.initialized_rows`). Not derived: `DefaultLogLevel ↦□ lvl`.
-  `logutil`'s initializer proves it (`"info"`) and drops it. A third conjunct of `logutilInit` gives it, and was tried, but it moves the fingerprints of the axioms whose
-  statements reach that package fact, so it waits for approval.
+- **What the preconditions rest on now** (`Proof/go_etcd_io/etcd/server/v3/etcdmain/MainStartLinked.lean`, corrected 2026-12-25): `etcdmain.initMain.wp_of` runs `etcdmain`'s
+  initializer and takes `isPkgInit etcdmain` and the package state together from what it leaves (`etcdmain.initialized_rows`). Then `Main(args)` is safe by `Main.spec`, given
+  `DefaultLogLevel ↦□ lvl` as a premise about the state after initialization. No theorem gives that row today, so this is not a full check of the precondition.
+  Until this correction the theorem had the hypothesis `isPkgInit logutil ⊢ DefaultLogLevel ↦□ lvl`. It is false for every `lvl`: `logutil`'s initializer establishes the package
+  fact while it still owns the variable in full, so with the hypothesis its first run proves `False` (checked in Lean, not kept). The theorem said nothing.
+  A third conjunct of `logutilInit` gives the row at `"info"`, and was tried, but it moves the fingerprints of the axioms whose statements reach that package fact, so it
+  waits for approval.
 
 ### 2026-12-25: `etcdmain.afterStart.law` proved over three laws
 
@@ -68176,7 +68179,7 @@ The two production deployment statements are unchanged.
   `types.URLs.String()` of at most one URL returns. The first two wait for a decision about signals and `NOTIFY_SOCKET`; the third is translated by name only.
 - **Decision**: made; no axiom.
 
-### 2026-12-25: a gRPC server with `grpc.KeepaliveParams` has no spec (open)
+### 2026-12-25: a gRPC server with `grpc.KeepaliveParams` has no spec (fixed)
 
 - **Specs**: `grpc.NewServer.spec` and what `grpc.Server.Serve.wp_proof` (an axiom) says of the server (`srvOptsIs`, `srvConnOptsAs`).
 - **Defect**: too narrow. They require the default keepalive parameters. etcd's `Etcd.serveClients` passes `grpc.KeepaliveParams({Time: 2h, Timeout: 20s})` unless
@@ -68189,7 +68192,10 @@ The two production deployment statements are unchanged.
   of this tree: it changes the meaning of two axioms, `grpc.Server.Serve.wp_proof` and `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`.
 - **Also**: `KeepaliveParams` reads `internal.KeepaliveMinServerPingTime` (1s), a cell that `grpc/internal`'s initializer drops (`grpc.keepaliveMinIs` is a premise). It would be kept in
   `internalInit`, which changes the meaning of 30 axioms (measured the same way) and assumes nothing: the initializer's proof still proves the fact.
-- **Decision**: none yet; nothing trusted changed.
+- **Change** (`p2-su-peers/2026-12-25`): both, as proposed: `srvKeepalive2h` and the kind `.keepalive` (`InvGrpcServer.lean`), and `KeepaliveMinServerPingTime` in `internalInit`. With them
+  `v3rpc.Server` with `serveClients`' options (`embed.wp_Server_clientOpts`) and `grpc.KeepaliveParams.lawDefaults` are proved, and `etcdmain.MainLaws` and `embed.ServeClientsLaws` lose a field each.
+- **Decision**: approved by coordinator-E (issue #102, comment 8081060973). The condition, a list of every read of the parameters in grpc-go v1.84.0, is met: each goes through the transport's
+  defaulting, so zero and etcd's values are the same to it.
 
 ### 2026-12-25: grpc's `EnableTracing`, a variable set at the start (`p2-su-tracingoff`; proposal, not landed)
 
