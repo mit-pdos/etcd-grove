@@ -89,7 +89,7 @@ theorem ofResL (g : GoString → IProp GF) (L : List (GoString × IProp GF)) :
 theorem boot_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG)) (e : Expr) (Φ : val → IProp GF) :
+    (e : Expr) (Φ : val → IProp GF) :
     ownGoState (∅ : GMap GoString Bool) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ∗
       (booted -∗ WP e {{ Φ }}) ⊢ WP (bootThen e) {{ Φ }} := by
   have Hs := server_off _ (getIsPkgInit_wf (GF := GF)).1
@@ -100,7 +100,7 @@ theorem boot_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt r
   ihave Hown := toResL _ _ $$ [$Hown $Hreg]
   unfold bootThen
   wp_bind (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.initialize') _)
-  iapply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.wp_initialize'_res hfips hbinlog hhost _ Hs) $$ Hown
+  iapply (_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.wp_initialize'_res hfips hbinlog _ Hs) $$ Hown
   inext
   iintro ⟨Hown, #Hps⟩
   wp_pures
@@ -146,13 +146,13 @@ which ends the start here) or etcd's `main`'s store. Either way the start is ove
 theorem member_both [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG)) (logger : Bool) :
+    (logger : Bool) :
     ownGoState (∅ : GMap GoString Bool) ∗ prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs ⊢
       WP (bootThen (if logger then Val #() else
         App (Val (GoInstruction (GoStore go.bool))) (Val (PairV #(globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) #false))))
         {{ v, ⌜v = #()⌝ ∗ startOver ∗ tracingOff ∗ isPkgInit (PROP := IProp GF) serverPkg }} := by
   iintro ⟨Hgs, Hreg⟩
-  iapply boot_ok hfips hbinlog hhost
+  iapply boot_ok hfips hbinlog
   iframe Hgs Hreg
   iintro Hb
   cases logger

@@ -18,7 +18,7 @@ The deployment check is `deployment`'s linked `wp_WellFormed` (`deployment/Link.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DefaultHostLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootSkel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootSkel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentLit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.InitLinked
@@ -86,7 +86,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 /-- The WP of `serverBootBad`, from no package initialized and the main thread's token, under any ghost state over
 the statement's local context (no file or network resource: the program returns before using one). -/
-theorem serverBadWp [srv_sem : server.Assumptions] (hhost : distDefaultHost.law)
+theorem serverBadWp [srv_sem : server.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (k : Nat)
     [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
@@ -106,7 +106,7 @@ theorem serverBadWp [srv_sem : server.Assumptions] (hhost : distDefaultHost.law)
   ihave Hown := ownInitializing_of_empty (server.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold serverProg
-  wp_apply (server.wp_initialize' Hfips hE (hhost ⟨fl, lc, nh, gs, th, cr⟩) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (server.wp_initialize' Hfips hE _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -130,7 +130,7 @@ theorem serverBadWp [srv_sem : server.Assumptions] (hhost : distDefaultHost.law)
     bad_finish hne
 
 /-- **A member's machine on a malformed deployment** (see the file header). -/
-theorem serverBootBad [srv_sem : server.Assumptions] (hhost : distDefaultHost.law)
+theorem serverBootBad [srv_sem : server.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (k : Nat)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d k) σ (iprop(True) : IProp etcdDistGF) := by
@@ -140,7 +140,7 @@ theorem serverBootBad [srv_sem : server.Assumptions] (hhost : distDefaultHost.la
   subst hGG
   iintro - Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
-  iapply serverBadWp hhost d Hd Hfips k L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
+  iapply serverBadWp d Hd Hfips k L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- The WP of `clientBootBad`, from no package initialized and the main thread's token, under any ghost state over
 the statement's local context (no file or network resource: the program returns before using one). -/
@@ -255,12 +255,12 @@ end boot
 
 /-- **`EtcdBootNCBad`**: on a malformed deployment every machine's boot program is safe from `True`
 (`serverBootBad`, `clientBootBad`, `nodeBootBad`). -/
-theorem etcdBootNCBad_holds (hhost : distDefaultHost.law) :
+theorem etcdBootNCBad_holds :
     EtcdBootNCBad := by
   intro _ lctx _ _ _ d Hd σs σc σn Hfips Hbl _ hb i m hm
   have hbl := Hbl m.2 (machines_env (List.mem_of_getElem? hm))
   rcases machines_prog hm with ⟨k, σ, rfl⟩ | ⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩
-  · exact serverBootBad hhost d Hd Hfips k σ hbl
+  · exact serverBootBad d Hd Hfips k σ hbl
   · exact clientBootBad d Hd Hfips j σ hbl
   · exact nodeBootBad d Hd Hfips n σ hbl
 
@@ -293,14 +293,14 @@ theorem crashBootBad_of_wp [GoGlobalContext] [lctx : GoLocalContext] [go.Semanti
 /-- **`EtcdBootCBad`**: on a malformed deployment every member's program, in every generation, and every
 stable machine's program checks the deployment and returns (`serverBadWp`, `clientBadWp`, `nodeBadWp`;
 the stable machines by `etcdBootNCBad_holds`'s lemmas). -/
-theorem etcdBootCBad_holds (hhost : distDefaultHost.law) :
+theorem etcdBootCBad_holds :
     EtcdBootCBad := by
   intro _ lctx _ _ _ _ _ _ _ d Hd σs σc σn Hfips Hbl _ hb
   refine ⟨fun i m hm => ?_, fun j m hm => ?_⟩
   · simp only [servers, List.getElem?_mapIdx] at hm
     obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.mp hm
     have hbl := Hbl σ (List.mem_append_left _ (List.mem_append_left _ (List.mem_of_getElem? hσ)))
-    exact crashBootBad_of_wp _ _ (fun L hL hE => serverBadWp hhost d Hd Hfips i L hL ((congrFun hE _).trans hbl))
+    exact crashBootBad_of_wp _ _ (fun L hL hE => serverBadWp d Hd Hfips i L hL ((congrFun hE _).trans hbl))
   · have hm' : m ∈ clients d σc ++ nodeMachines d σn := List.mem_of_getElem? hm
     have hbl := Hbl m.2 (machines_env (by
       simp only [machines, List.append_assoc, List.mem_append] at hm' ⊢; exact Or.inr hm'))
@@ -317,9 +317,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 /-- **`etcd_safe` from the well-formed deployment's boot WPs alone**: the skeleton `etcd_safe_of_boot`
 with its malformed-deployment hypothesis discharged by `etcdBootCBad_holds`. Left: `EtcdBootC`. -/
-theorem etcd_safe_of_bootWF (hhost : distDefaultHost.law)
+theorem etcd_safe_of_bootWF
     (HS : EtcdBootC) : etcd_robust.direct :=
-  etcd_safe_of_boot HS (etcdBootCBad_holds hhost)
+  etcd_safe_of_boot HS etcdBootCBad_holds
 
 end today
 
@@ -330,9 +330,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **`etcd_safe_nocrash` from the well-formed deployment's boot WPs alone**: the skeleton
 `etcd_safe_nocrash_of_boot` with its malformed-deployment hypothesis discharged by
 `etcdBootNCBad_holds`. Left: `EtcdBootNC`. -/
-theorem etcd_safe_nocrash_of_bootWF (hhost : distDefaultHost.law)
+theorem etcd_safe_nocrash_of_bootWF
     (HS : EtcdBootNC) : etcd_robust_nocrash.direct :=
-  etcd_safe_nocrash_of_boot HS (etcdBootNCBad_holds hhost)
+  etcd_safe_nocrash_of_boot HS etcdBootNCBad_holds
 
 end today
 

@@ -68298,3 +68298,13 @@ The two production deployment statements are unchanged.
   `transport.NewTimeoutTransport.implOkP`. `bootstrap.rtQ`, a hypothesis of the four interim bootstrap axioms, keeps `implSpecP`.
 - **Evidence**: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` (the source, Go runs, the variants that are false).
 - **Decision**: approved by coordinator-E (#102, comment 8088818225). Linked: `etcdmain.MainLaws` has no field for it.
+
+### 2026-12-26: `netutil.GetDefaultHost.spec` was a hypothesis of every boot
+
+- **Spec**: `netutil.GetDefaultHost.spec` (its statement does not change), and the initializers' theorems of `embed`, `etcdmain` and `dist.server`.
+- **Defect**: nobody could prove the spec, because the function had no body in the translation. So each initializer took it as `hhost`, and the boot theorems of the deployment as
+  `distDefaultHost.law`.
+- **Change** (`p2-su-gdh`, `6fab2d7f9cc`): the function is `trusted`, with the axiom `netutil.GetDefaultHost.implOk`: it returns some string and some error. `hhost` and
+  `distDefaultHost.law` are gone. No top-level statement changes.
+- **Evidence**: `notes/axiom-review/getdefaulthost/README.md`, `nonissues/etcd-netutil-netlink-reply-unchecked.md`.
+- **Decision**: none yet. The axiom assumes that the netlink replies are the kernel's; coordinator-E has to accept that.

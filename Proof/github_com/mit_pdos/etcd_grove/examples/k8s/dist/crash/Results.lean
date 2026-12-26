@@ -9,8 +9,8 @@ etcd-dist's crash cluster start at the lease mode `.none` (`CrashBootLinked.lean
 `etc/proof_roots.py`, collection `etc/tcb-collections/k8s-robust.txt`), apart from `k8s_safe_nocrash`'s
 (`../TopLevelRobustness.lean`, collection `k8s-dist.txt`), as `etcd_safe` is apart from `etcd_safe_nocrash`.
 
-**On this branch `k8s_robust` is not proved, and this file does not build** (proposal, 2026-12-25). Its proof is `k8s_robust_of` (`RobustOfLinked.lean`), at two
-laws that nobody has proved: `distDefaultHost.law` and `Skel.distMainBranch.law`. The names below for their proofs do not exist.
+**On this branch `k8s_robust` is not proved, and this file does not build** (proposal, 2026-12-25). Its proof is `k8s_robust_of` (`RobustOfLinked.lean`), at one
+law that nobody has proved: `Skel.distMainBranch.law`. The name below for its proof does not exist.
 -/
 module
 
@@ -26,7 +26,7 @@ namespace k8s_dist
 
 /-- **`k8s_robust`** (see the file header). -/
 theorem k8s_robust : k8s_robust.spec :=
-  k8s_robust_of etcd_dist.distDefaultHost_law_holds etcd_dist.Skel.distMainBranch_law_holds
+  k8s_robust_of etcd_dist.Skel.distMainBranch_law_holds
 
 #print axioms k8s_robust
 

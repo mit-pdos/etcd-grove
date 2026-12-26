@@ -1,0 +1,222 @@
+package fuzz
+
+import (
+	"encoding/binary"
+	"fmt"
+	"math/rand"
+	"runtime"
+	"sort"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+func at(typ uint16, l int, val []byte, pad bool) []byte {
+	b := binary.NativeEndian.AppendUint16(nil, uint16(l))
+	b = binary.NativeEndian.AppendUint16(b, typ)
+	b = append(b, val...)
+	for pad && len(b)%4 != 0 {
+		b = append(b, 0)
+	}
+	return b
+}
+func good(typ uint16, val []byte) []byte { return at(typ, 4+len(val), val, true) }
+func msg(typ uint16, body []byte) []byte {
+	b := binary.NativeEndian.AppendUint32(nil, uint32(16+len(body)))
+	b = binary.NativeEndian.AppendUint16(b, typ)
+	b = append(b, 2, 0, 1, 0, 0, 0, 9, 0, 0, 0)
+	return append(b, body...)
+}
+func rnd(r *rand.Rand, n int) []byte { b := make([]byte, n); r.Read(b); return b }
+
+// call runs GetDefaultHost and names the site of its panic, if any.
+func call() (site string) {
+	defer func() {
+		if p := recover(); p != nil {
+			pc := make([]uintptr, 30)
+			fr := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+			for {
+				f, more := fr.Next()
+				if strings.Contains(f.File, "routes_copy") || strings.Contains(f.File, "netlink_linux.go") {
+					site = fmt.Sprintf("%s:%d: %v", f.File[strings.LastIndex(f.File, "/")+1:], f.Line, p)
+					if i := strings.Index(site, "["); i > 0 {
+						site = site[:i]
+					}
+					return
+				}
+				if !more {
+					site = fmt.Sprint(p)
+					return
+				}
+			}
+		}
+	}()
+	_, err := GetDefaultHost()
+	if err != nil {
+		_ = err.Error()
+	}
+	return ""
+}
+
+func report(t *testing.T, n int, sites map[string]int) {
+	var k []string
+	for s, c := range sites {
+		k = append(k, fmt.Sprintf("%s (%d)", s, c))
+	}
+	sort.Strings(k)
+	t.Logf("%d replies; panics at %d sites\n%s", n, len(sites), strings.Join(k, "\n"))
+}
+
+// message is a message of the shape every kernel dumper builds: a whole header, then attributes
+// written with nla_put (padded), RTA_OIF always a u32, every other attribute of any type and length.
+func message(r *rand.Rand, route bool) []byte {
+	var body []byte
+	typ := uint16(syscall.RTM_NEWADDR)
+	if route {
+		typ = syscall.RTM_NEWROUTE
+		body = rnd(r, 12)
+		body[0] = []byte{2, 10, 28, 29, 35, 45, 128, 129, body[0]}[r.Intn(9)]
+		if r.Intn(4) > 0 {
+			body[1], body[4] = 0, syscall.RT_TABLE_MAIN
+		}
+	} else {
+		body = append(rnd(r, 4), byte(r.Intn(3)), 0, 0, 0)
+	}
+	for range r.Intn(6) {
+		a := uint16(r.Intn(12))
+		if r.Intn(8) == 0 {
+			a = uint16(r.Uint32())
+		}
+		if route && a == syscall.RTA_OIF {
+			body = append(body, good(a, []byte{byte(r.Intn(3)), 0, 0, 0})...)
+			continue
+		}
+		body = append(body, good(a, rnd(r, r.Intn(20)))...)
+	}
+	switch r.Intn(30) {
+	case 0: // can-gw: a 4-byte header, byte 1 = CGW_TYPE_CAN_CAN, then at least two u32 attributes
+		if route {
+			body = append([]byte{29, 1, 0, 0}, append(good(9, rnd(r, 4)), good(10, rnd(r, 4))...)...)
+		}
+	case 1:
+		typ = uint16(r.Intn(120))
+		if typ == syscall.RTM_NEWROUTE || typ == syscall.RTM_NEWADDR {
+			typ = 99
+		}
+	}
+	return msg(typ, body)
+}
+
+func dump(r *rand.Rand, route bool) []byte {
+	var b []byte
+	for range r.Intn(5) {
+		b = append(b, message(r, route)...)
+	}
+	return append(b, msg(syscall.NLMSG_DONE, rnd(r, 4))...)
+}
+
+// Replies the kernel's writers can build: no panic.
+func TestKernelShaped(t *testing.T) {
+	sites, n := map[string]int{}, 3000000
+	r := rand.New(rand.NewSource(1))
+	for range n {
+		rib = func(proto, family int) ([]byte, error) { return dump(r, proto == syscall.RTM_GETROUTE), nil }
+		if s := call(); s != "" {
+			sites[s]++
+		}
+	}
+	report(t, n, sites)
+	if len(sites) != 0 {
+		t.Fail()
+	}
+}
+
+// The same with bytes changed, lengths shortened, the reply cut: which sites can panic.
+func TestMutated(t *testing.T) {
+	sites, n := map[string]int{}, 3000000
+	r := rand.New(rand.NewSource(2))
+	for range n {
+		rib = func(proto, family int) ([]byte, error) {
+			b := dump(r, proto == syscall.RTM_GETROUTE)
+			for range 1 + r.Intn(3) {
+				b[r.Intn(len(b))] = byte(r.Intn(40))
+			}
+			if r.Intn(4) == 0 {
+				b = b[:r.Intn(len(b)+1)]
+			}
+			return b[:len(b):len(b)], nil
+		}
+		if s := call(); s != "" {
+			sites[s]++
+		}
+	}
+	report(t, n, sites)
+}
+
+// The smallest reply for each kind of malformation.
+func TestMinimal(t *testing.T) {
+	def := []byte{2, 0, 0, 0, 254, 0, 0, 1, 0, 0, 0, 0}
+	for _, c := range []struct {
+		name string
+		b    []byte
+	}{
+		{"empty reply", nil},
+		{"only NLMSG_DONE", msg(3, make([]byte, 4))},
+		{"4-byte rtmsg", msg(24, def[:4])},
+		{"8-byte rtmsg that reads as a default route, more bytes behind it", append(msg(24, def[:8]), msg(3, make([]byte, 4))...)},
+		{"default route, no attribute", msg(24, def)},
+		{"RTA_OIF of 1 byte", msg(24, append(append([]byte{}, def...), good(4, []byte{1})...))},
+		{"RTA_OIF of 0 bytes", msg(24, append(append([]byte{}, def...), good(4, nil)...))},
+		{"last attribute not padded, header length unaligned", append(msg(24, append(append([]byte{}, def...), at(9, 5, []byte{1}, false)...)), 0, 0, 0)},
+		{"attribute length past the message", msg(24, append(append([]byte{}, def...), at(4, 200, []byte{1, 0, 0, 0}, true)...))},
+		{"RTA_PREFSRC of 3 bytes and an RTA_OIF", msg(24, append(append(append([]byte{}, def...), good(7, []byte{1, 2, 3})...), good(4, []byte{1, 0, 0, 0})...))},
+	} {
+		rib = func(int, int) ([]byte, error) { return c.b[:len(c.b):len(c.b)], nil }
+		s := call()
+		if s == "" {
+			h, err := GetDefaultHost()
+			s = fmt.Sprintf("returns %q, %v", h, err)
+		}
+		t.Logf("%-66s %s", c.name, s)
+	}
+}
+
+// Datagrams larger than the receive buffer: NetlinkRIB's loop does not see the cut when it falls
+// within 16 bytes after a message, and its caller then parses the joined bytes out of step.
+func TestCutDatagrams(t *testing.T) {
+	r := rand.New(rand.NewSource(3))
+	sites, n, einval, passed, wrong := map[string]int{}, 2000000, 0, 0, 0
+	for range n {
+		var first []byte
+		for range 1 + r.Intn(4) {
+			first = append(first, message(r, true)...)
+		}
+		second := append(message(r, true), msg(3, make([]byte, 4))...)
+		buf := 16 + r.Intn(len(first))
+		tab, err, ok := recvLoop([][]byte{first, second}, max(buf, 16))
+		if !ok {
+			continue
+		}
+		if err != nil {
+			einval++
+			continue
+		}
+		if buf < len(first) {
+			passed++
+			if len(tab)%4 != 0 || buf%4 != 0 {
+				wrong++
+			}
+		}
+		rib = func(proto, family int) ([]byte, error) {
+			if proto == syscall.RTM_GETROUTE {
+				return tab, nil
+			}
+			return dump(r, false), nil
+		}
+		if s := call(); s != "" {
+			sites[s]++
+		}
+	}
+	t.Logf("EINVAL %d; cut but accepted %d (out of step %d)", einval, passed, wrong)
+	report(t, n, sites)
+}

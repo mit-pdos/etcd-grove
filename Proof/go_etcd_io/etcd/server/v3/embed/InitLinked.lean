@@ -85,6 +85,7 @@ public import Proof.os.Init
 public import Proof.path.filepath.Init
 public import Proof.runtime.Init
 public import Proof.sigs_k8s_io.yaml.InitLinked
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -120,7 +121,6 @@ set_option maxHeartbeats 8000000 in
 theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.embed get_is_pkg_init) :
     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
@@ -366,7 +366,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_func_call
   wp_call
   try wp_auto
-  wp_apply hhost $$ Hd28 as %hHost %eHost -
+  wp_apply EtcdGrove.netutil.GetDefaultHost.wp_proof $$ Hd28 as %hHost %eHost -
   try wp_auto
   ipersist HCompactorModePeriodic
   ipersist HCompactorModeRevision
@@ -395,14 +395,13 @@ from `wp_initialize'_res`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.embed get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing get_is_pkg_init ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed }} :=
-  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips hbinlog hhost get_is_pkg_init Hinit)
+  EtcdGrove.wp_init_of_regResL _ _ _ _ (wp_initialize'_res hfips hbinlog get_is_pkg_init Hinit)
 
 
 end go_etcd_io.etcd.server.v3.embed

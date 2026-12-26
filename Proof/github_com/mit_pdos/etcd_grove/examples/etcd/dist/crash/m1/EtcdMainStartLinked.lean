@@ -107,9 +107,7 @@ The table is the program's (`server.withMain.getIsPkgInit`): every package of th
 `dist.server`, `dist.deployment`, `etcdstart` and `primitive`. The fact of each is `True` today, so they fix no variable. None of `grpcFixers` is in the
 program's closure, so the state can say so. -/
 theorem Stage1.initsGive_of_inits (L : GooseLocalGS etcdDistGF)
-    (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     {{ ownGoState (∅ : GMap GoString Bool) }}
@@ -118,7 +116,7 @@ theorem Stage1.initsGive_of_inits (L : GooseLocalGS etcdDistGF)
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro %Φ Hgs HΦ
-  iapply Stage1.wrapperInit_metricsRights L hfips hbinlog hhost
+  iapply Stage1.wrapperInit_metricsRights L hfips hbinlog
     (fun x => pkgInitOff grpcFixers (server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x)))
     (fun x => Stage1.server_pkgInit_off (promreg_gs := x) L _ (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).1)
     (fun x => etcdmain.pkgInit_off (hG := hG) (promreg_gs := x) _ (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).2) $$ Hgs
@@ -222,8 +220,6 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
 `etcdmain`'s initializer alone). No row is named. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
 theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp etcdDistGF) (F : IProp etcdDistGF)
     (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
     (wp_Main : letI : GooseLocalGS etcdDistGF := atCtx L
@@ -250,7 +246,7 @@ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro %Φ ⟨Hgs, Hos, HR, HD, HF, Hargs⟩ HΦ
-  iapply Stage1.initsGive_of_inits L hfips hbinlog hhost $$ Hgs
+  iapply Stage1.initsGive_of_inits L hfips hbinlog $$ Hgs
   inext
   iintro %ig ⟨Hown, #Hsrv, #Hmain, -⟩
   ihave Hown := (ownInitializing_lb (pkgInitOff grpcFixers ig)) $$ Hown
@@ -265,8 +261,6 @@ theorem Stage1.deployedMain.wp_of (L : GooseLocalGS etcdDistGF)
 /-- **`startEtcdOrProxyV2.spec`'s precondition at a deployed member**, in the same way. No row is named. The pure premises are those of the spec; `Stage1.etcdMain_run` has them of a member's flags. -/
 theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp etcdDistGF) (F : IProp etcdDistGF)
     (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
     (wp_startEtcdOrProxyV2 : letI : GooseLocalGS etcdDistGF := atCtx L
@@ -293,7 +287,7 @@ theorem Stage1.deployedStart.wp_of (L : GooseLocalGS etcdDistGF)
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro %Φ ⟨Hgs, Hos, HR, HD, HF, Hargs⟩ HΦ
-  iapply Stage1.initsGive_of_inits L hfips hbinlog hhost $$ Hgs
+  iapply Stage1.initsGive_of_inits L hfips hbinlog $$ Hgs
   inext
   iintro %ig ⟨Hown, #Hsrv, #Hmain, -⟩
   ihave Hown := (ownInitializing_lb (pkgInitOff grpcFixers ig)) $$ Hown
@@ -317,8 +311,6 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
     (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF) (hS : Stage1.ServedAs c d i g backup Svc L)
     (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client Svc)
     (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (laws : letI : GooseLocalGS etcdDistGF := atCtx L
       etcdmain.MainLaws (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) Svc) :
     letI : GooseLocalGS etcdDistGF := atCtx L
@@ -334,7 +326,7 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
   imod Stage1.mainRows_of_boot c d bl i Addr hp L hL g Svc hAddr $$ H with ⟨%high, Hcrash, Hgs, Hrows⟩
   imodintro
   iframe Hcrash
-  iapply Stage1.initsGive_of_inits L hp.fips hbinlog hhost $$ Hgs
+  iapply Stage1.initsGive_of_inits L hp.fips hbinlog $$ Hgs
   inext
   iintro %ig Hinit
   isplitr

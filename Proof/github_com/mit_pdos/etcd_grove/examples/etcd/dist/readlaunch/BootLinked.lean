@@ -40,8 +40,8 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (σs σc σn : List state)
     (Hp : BootPremises d σs σc σn)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
-    -- (proposal, 2026-12-25) not proved: `hhost`, `embed`'s `init()`; `hEM`, the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: `hEM`, the branch of the program that runs etcd's own main
+    (hEM : Skel.distMainBranch.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ⊢ ([∗list] a ∈ p :: d.addrs, Net.addrUnset a) ={⊤}=∗
@@ -67,7 +67,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod kvFloorsFresh_alloc (GF := etcdDistGF) d.ids Hd.idsNodup.1 with ⟨%kf, %hkf, Hkf⟩
-  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM)
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb kf (fun L => Skel.distCorruptLinks_law_holds L) hEM)
     $$ Hreg [Hkf] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_idx d.members d.ids (by simp [Deployment.ids]) kf
     iexact Hkf

@@ -42,8 +42,8 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : Skel.distMainBranch.law) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : ClusterNames) (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
@@ -82,7 +82,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
       exact Serve_dist.specAtMember_maint (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 server.srvLiveDf
         (fun {_ _} s E => maintDefrag_callee EtcdServer.wp_Defragment s E)
-        (fun s E ρ hau _ _ => alarmListGet reqPropOk_alarmGet0 s E ρ hau)) hCL hhost
+        (fun s E ρ hau _ _ => alarmListGet reqPropOk_alarmGet0 s E ρ hau)) hCL
     (fun c i m hm hcret hprefix hs _ => hEM input d c boot i m lm (kf (memberIdD d i)) _ Hd hm hcret Hrb Henv hlx hprefix hs Hfips Hmux
       (Or.inr (Or.inl ⟨ha, kf, rfl, rfl⟩)))
   iintro #Hreg Hkvf Hs

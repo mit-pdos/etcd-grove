@@ -1,11 +1,11 @@
 /- Lean-first (no Rocq counterpart).
 
-# `etcd/dist/kvremote`: M1, `etcd_kv_safe_nocrash`, from the crash proof and the two laws that are still open (proposal, 2026-12-26)
+# `etcd/dist/kvremote`: M1, `etcd_kv_safe_nocrash`, from the crash proof and the law that is still open (proposal, 2026-12-26)
 
 **A proposal, not approved: it changes the proof of a top-level theorem.** `etcd_kv_safe_nocrash_of` proves `etcd_kv_safe_nocrash.spec`, whose statement
 does not change, from the crash cluster start (`crash/m1/ClusterStartNoneLinked.lean`) and the KV clients' own boots (`AdequacyClient.lean`). Until then the members
-were booted by a proof of their own, with no crash. `hhost` is `embed`'s `init()`; `hEM` is the branch of the member's program that runs etcd's own main. Nobody
-has proved them, so this proves no deployment safe. A linking module.
+were booted by a proof of their own, with no crash. `hEM` is the branch of the member's program that runs etcd's own main. Nobody
+has proved it, so this proves no deployment safe. A linking module.
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.KvShape
@@ -58,10 +58,10 @@ def kvMembersC (d : Deployment) (Γ : DistView) : IProp etcdDistGF :=
 theorem kvMembersC_law (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (ha : d.cfg.auth = false)
-    (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+    (hEM : Skel.distMainBranch.law) :
     member_boot_dist.law (GF := etcdDistGF) (Gg := G) (fun γk => kvSysNs0 γk gstOfNs) d (kvMembersC d) := by
   have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
-  have hcs := clusterStartDCC_none d Hd boot Hbf Henv Hfips Hmux Hrb Skel.corruptLinksAtD hhost hEM
+  have hcs := clusterStartDCC_none d Hd boot Hbf Henv Hfips Hmux Hrb Skel.corruptLinksAtD hEM
   simp only [ha, Bool.false_eq_true, ↓reduceIte] at hcs
   unfold member_boot_dist.law
   iintro #Hreg Hs
@@ -157,7 +157,7 @@ theorem kvStableShare_node [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
 
 /-- **The crash boot of a deployment of M1's scope**: the members from the crash cluster start, the orchestrator and the client machines from
 their own boots (`AdequacyClient.lean`). -/
-theorem kvBootC_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+theorem kvBootC_of (hEM : Skel.distMainBranch.law) :
     EtcdBootCAt (fun d => KvOnly d ∧ d.cfg.auth = false) := by
   intro _ _ _ _ _ _ _ _ _ d Hd Hscope σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
@@ -165,7 +165,7 @@ theorem kvBootC_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law)
     fun σ h => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ h))
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
-  have hlaw := kvMembersC_law d Hd boot Hbf Henv Hfips Hmux hb Hscope.2 hhost hEM
+  have hlaw := kvMembersC_law d Hd boot Hbf Henv Hfips Hmux hb Hscope.2 hEM
   rcases kvOnly_shape Hd Hscope.1 with ⟨hw0, hn0⟩ | ⟨w, ns, hw1, hn1, hb1, hb2, hb3⟩
   · have hc0 : σc = [] := by
       have := Hσc.1; rw [hw0] at this; exact List.eq_nil_of_length_eq_zero (by simpa using this)
@@ -282,9 +282,9 @@ theorem kvBootC_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law)
         · imodintro
           iexact Ha
 
-/-- **`etcd_kv_safe_nocrash.spec` from the two open laws** (see the file header): the crash theorem of M1's scope, at the executions in which every machine
+/-- **`etcd_kv_safe_nocrash.spec` from the open law** (see the file header): the crash theorem of M1's scope, at the executions in which every machine
 stays up (`RobustWithAssumption.all_stable`). A malformed deployment stops at its check. -/
-theorem etcd_kv_safe_nocrash_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) : etcd_kv_safe_nocrash.spec := by
+theorem etcd_kv_safe_nocrash_of (hEM : Skel.distMainBranch.law) : etcd_kv_safe_nocrash.spec := by
   intro _ _ _ _ _ d Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   rw [show machines d σs σc σn = servers d σs ++ (clients d σc ++ nodeMachines d σn) by
     simp only [machines, List.append_assoc]]
@@ -297,11 +297,11 @@ theorem etcd_kv_safe_nocrash_of (hhost : distDefaultHost.law) (hEM : Skel.distMa
   · exact robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       Hd.addrs.1 Hd.addrs.2 Hfs
-      (fun _ hb => kvBootC_of hhost hEM d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
+      (fun _ hb => kvBootC_of hEM d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
   · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       List.nodup_nil (by simp) Hfs (fun _ hb => ?_)
-    obtain ⟨Hc, Hst⟩ := etcdBootCBad_holds hhost d Hd σs σc σn Hfips Hbinlog hb
+    obtain ⟨Hc, Hst⟩ := etcdBootCBad_holds d Hd σs σc σn Hfips Hbinlog hb
     iintro -
     imodintro
     iexists (fun _ (L : GooseLocalGS etcdDistGF) => ownGoState (hG := L.goose_go_stateGS) ∅),

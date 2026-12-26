@@ -43,8 +43,8 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs ++ (xs.map Prod.snd), (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
-    -- (proposal, 2026-12-25) not proved: `hhost`, `embed`'s `init()`; `hEM`, the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: `hEM`, the branch of the program that runs etcd's own main
+    (hEM : Skel.distMainBranch.law) :
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
       (servers d σs) (mixedClientList d xs) g
       etcdThreads etcdSteps := by
@@ -65,7 +65,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
   have hcs := clusterStartDCC_maint (lm := .none) d d.directPlan
-    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb noFloor (fun L => Skel.distCorruptLinks_law_holds L) hhost hEM
+    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb noFloor (fun L => Skel.distCorruptLinks_law_holds L) hEM
   rw [Deployment.directPlan_input] at hcs
   simp only [show d.directPlan.members = d.members from rfl, show cmsD d.directPlan = cmsD d from rfl,
     show d.directPlan.cfg.auth = false from rfl, Bool.false_eq_true, ↓reduceIte] at hcs
@@ -135,13 +135,13 @@ theorem etcd_robust_mixed [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs ++ [σm, σp, σd], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
-    -- (proposal, 2026-12-25) not proved: `hhost`, `embed`'s `init()`; `hEM`, the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: `hEM`, the branch of the program that runs etcd's own main
+    (hEM : Skel.distMainBranch.law) :
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
       (servers d σs) (mixedClients d loops rounds n σm σp σd) g
       etcdThreads etcdSteps := by
   refine etcd_robust_clientList d Hd boot Hbf Henv
-    [(.maint loops rounds, σm), (.putget, σp), (.durable n, σd)] ?_ ?_ σs g Hσs Hσc HEnv Hbinlog Hfips Hmux hhost hEM
+    [(.maint loops rounds, σm), (.putget, σp), (.durable n, σd)] ?_ ?_ σs g Hσs Hσc HEnv Hbinlog Hfips Hmux hEM
   · change [etcd_dist_client.putgetPfx, etcd_dist_client.durablePfx].Nodup; decide
   intro n' σ h
   simp at h

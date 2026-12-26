@@ -183,8 +183,8 @@ server proof for the deployment's auth mode. -/
 theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     -- (#99 boot6) the #99 premises, bundled (`CorruptLaws.lean`; the landing gate)
     (hCL : distCorruptLinks.law)
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : distMainBranch.law)
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : distMainBranch.law)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -201,7 +201,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     exact h
   refine etcdBootCMode_R_retention (wt := false) d Hd hlegacy Hcls.2 σs σc σn Hp Hfips Hmux hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
-    ?_ ?_ (hCL (G := G)) hhost
+    ?_ ?_ (hCL (G := G))
     (fun boot c i m hm hcret hprefix hs _ => hEM d d c boot i m lm none _ Hd hm hcret hb he (Or.inr Hcls.2) hprefix hs Hfips Hmux (Or.inl ⟨rfl, rfl⟩))
   · intro π bl c i hcret hprefix hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
@@ -216,8 +216,8 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
 
 theorem etcdBootCNone_of_serve (au : Bool)
     (hCL : distCorruptLinks.law)
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : distMainBranch.law)
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : distMainBranch.law)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -227,17 +227,17 @@ theorem etcdBootCNone_of_serve (au : Bool)
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
         Serve_dist.specAtNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au) :
     EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = au ∧ lmOf d = .none) := by
-  exact etcdBootCMode_of_serve au .none hCL hhost hEM hServe
+  exact etcdBootCMode_of_serve au .none hCL hEM hServe
 
 /-- Both startup paths accept the deployment's configured compactor. -/
 theorem etcdBootCOff_retention
     -- (#99 boot6, 2026-12-19; the lead's ruling) the #99 premises, bundled (`CorruptLaws.lean`): a hypothesis on the
     -- #99 branches only, until `corruptLinks_law_holds` discharges it (THE LANDING GATE)
     (hCL : distCorruptLinks.law)
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : distMainBranch.law) :
     EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .none) := by
-  apply etcdBootCNone_of_serve false hCL hhost hEM
+  apply etcdBootCNone_of_serve false hCL hEM
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.offNone_of_canon (hG := ⟨G, atCtx L⟩) (Stage1.hServe L)
 
@@ -252,8 +252,8 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (hCL : distCorruptLinks.law)
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : distMainBranch.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
@@ -269,7 +269,7 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  exact etcdBootCOff_retention hCL hhost hEM d Hd ⟨hlegacy, Hcls.1, Hcls.2.1⟩ σs σc σn Hp Hfips Hmux
+  exact etcdBootCOff_retention hCL hEM d Hd ⟨hlegacy, Hcls.1, Hcls.2.1⟩ σs σc σn Hp Hfips Hmux
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 end

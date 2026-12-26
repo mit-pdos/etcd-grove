@@ -225,7 +225,7 @@ theorem k8sBootC_holds (hCS : ClusterStartNoneLaw) : K8sBootC := by
         rw [ite_eq_right (by omega), Nat.add_sub_cancel])) $$ HN
 
 /-- **`K8sBootCBad`** (see the file header). -/
-theorem k8sBootCBad_holds (hhost : etcd_dist.distDefaultHost.law) (hCS : ClusterStartNoneLaw) : K8sBootCBad := by
+theorem k8sBootCBad_holds (hCS : ClusterStartNoneLaw) : K8sBootCBad := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have Hk : ∀ (j : Nat) (m : Expr × state), (orchMachines d σo ++ clientMachines d σn)[j]? = some m →
@@ -274,7 +274,7 @@ theorem k8sBootCBad_holds (hhost : etcd_dist.distDefaultHost.law) (hCS : Cluster
       obtain ⟨hi, rfl⟩ := memberMachines_get hm
       have hbl := Hbinlog σs[i] (List.mem_append_left _ (List.mem_append_left _ (List.getElem_mem _)))
       exact etcd_dist.crashBootBad_of_wp _ _
-        (fun L hL hE => etcd_dist.serverBadWp hhost d.cluster Hc Hfips i L hL ((congrFun hE _).trans hbl))
+        (fun L hL hE => etcd_dist.serverBadWp d.cluster Hc Hfips i L hL ((congrFun hE _).trans hbl))
     isplitr
     · ipureintro
       exact Hk
@@ -288,8 +288,8 @@ theorem k8sBootCBad_holds (hhost : etcd_dist.distDefaultHost.law) (hCS : Cluster
 
 /-- **`k8s_robust` from etcd-dist's crash cluster start at `.none`** (`ClusterStartNoneLaw`, N3): the skeleton
 `k8s_robust_of_boot` with both boots. -/
-theorem k8s_robust_of_law (hhost : etcd_dist.distDefaultHost.law) (hCS : ClusterStartNoneLaw) : k8s_robust.spec :=
-  k8s_robust_of_boot (k8sBootC_holds hCS) (k8sBootCBad_holds hhost hCS)
+theorem k8s_robust_of_law (hCS : ClusterStartNoneLaw) : k8s_robust.spec :=
+  k8s_robust_of_boot (k8sBootC_holds hCS) (k8sBootCBad_holds hCS)
 
 end k8s_dist
 end EtcdGrove

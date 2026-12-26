@@ -93,8 +93,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     -- #99 branches until `corruptLinks_law_holds` discharges it (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()` and the etcd-main branch of the program
-    (hhost : distDefaultHost.law)
+    -- (proposal, 2026-12-25) not proved: the etcd-main branch of the program
     (hEM : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       EtcdMain.atShare.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
@@ -146,7 +145,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
   -- `server.initialize' #()`
   unfold serverProg
-  wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) (hhost hG.goose_localGS) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
+  wp_apply (server.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ server.getIsPkgInit_wf) $$ [Hown Hns] as ⟨Hown, #Hpkg⟩
   · iframe
   -- the package state is kept: the program may run etcd's own main
   ihave Hown := (ownInitializing_lb server.getIsPkgInit) $$ Hown
@@ -191,15 +190,14 @@ theorem member_boot_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()` and the etcd-main branch of the program
-    (hhost : distDefaultHost.law)
+    -- (proposal, 2026-12-25) not proved: the etcd-main branch of the program
     (hEM : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       EtcdMain.atShare.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
   refine .trans ?_ (member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (by decide)
-    i m hm σ Hσ HEnv Hbl hCL hhost hEM hG hGG hL hlo hrb hT)
+    i m hm σ Hσ HEnv Hbl hCL hEM hG hGG hL hlo hrb hT)
   iintro ⟨%c, Hshare⟩
   iunfold memberShareD at Hshare
   icases Hshare with ⟨%cret, %hs, Hrest⟩

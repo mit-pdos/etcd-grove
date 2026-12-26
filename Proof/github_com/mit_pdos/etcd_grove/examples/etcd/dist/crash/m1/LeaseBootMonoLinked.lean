@@ -26,19 +26,19 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 
 -- (#99 boot6) `hCL`: the #99 premises (`distCorruptLinks.law`), on the #99 branches only: THE LANDING GATE
 theorem etcdBootCOff_mono (hCL : distCorruptLinks.law)
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : distMainBranch.law) :
     EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .mono) := by
-  apply etcdBootCMode_of_serve false .mono hCL hhost hEM
+  apply etcdBootCMode_of_serve false .mono hCL hEM
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.specAtOffMono_holds (hG := ⟨G, atCtx L⟩)
 
 -- (#99 boot6) `hCL`: the #99 premises (`distCorruptLinks.law`), on the #99 branches only: THE LANDING GATE
 theorem etcdBootCOff_revocable (hCL : distCorruptLinks.law)
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : distMainBranch.law) :
     EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .revocable) := by
-  apply etcdBootCMode_of_serve false .revocable hCL hhost hEM
+  apply etcdBootCMode_of_serve false .revocable hCL hEM
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.specAtOffRevocable_holds (hG := ⟨G, atCtx L⟩)
 

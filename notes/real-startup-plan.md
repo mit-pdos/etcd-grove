@@ -95,7 +95,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 ### `etcdmain`'s initializer (2026-12-25, p2-su-maininit)
 
 `etcdmain.wp_initialize'` (`Proof/go_etcd_io/etcd/server/v3/etcdmain/InitLinked.lean`) gives `isPkgInit etcdmain`, which `startEtcdOrProxyV2` takes. Its hypotheses are those of
-`embed.wp_initialize'`: two environment settings (`GODEBUG`'s `fips140`, `GRPC_BINARY_LOG_FILTER`) and `GetDefaultHost.spec`. It needs two configuration changes that a person has to approve, each in a
+`embed.wp_initialize'`: two environment settings (`GODEBUG`'s `fips140`, `GRPC_BINARY_LOG_FILTER`) and, until 2026-12-26, `GetDefaultHost.spec` (now from an axiom, proposed). It needs two configuration changes that a person has to approve, each in a
 commit of its own ("proposal, not approved"):
 
 1. Bodies: `Code/github_com/spf13/pflag.toml` (the seven `...Var` methods the two commands use and what they run), `Code/github_com/spf13/cobra.toml` (`Command.{Flags,AddCommand}` and what they
@@ -561,7 +561,7 @@ It is an address of its own, not the client address.
 | `configRepr`, `threadTok` | yes |
 | `ownInitLb` | yes, but `ThmA` turns it into `startOver` first; `etcdMain` needs it before that. Its table must say that no package of `grpcFixers` is initialized, which is false at the member (section 9) |
 | `embed.metricsRights` | the rights are allocated at the start (`Stage1.regKeys_allocPromhttp`), but prometheus's fact at their registry name is missing (below). `server.regQs` grows once the program imports `etcdmain`; the check of distinct names is then redone |
-| `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
+| `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof had the hypothesis `netutil.GetDefaultHost.spec` until 2026-12-26 |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
 | `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
@@ -624,6 +624,7 @@ translated and the whole tree built around it, on top of `d597963b018`. Two theo
 - No other package's fact changes. `dist.server`'s stays `True` and its imports, but is stated at `HasLC.hasLC` only, as `etcdmain`'s is.
 - `PkgTable`: 245 packages become 333, none goes. `server.regQs`: 15 entries become 16, equal to `etcdmain`'s; `server_regQsOk` still holds.
 - `server.wp_initialize'` and its two variants get the premise `netutil.GetDefaultHost.spec` (`embed`'s `init` calls it). It must not reach a top-level statement: T4, an axiom (+1) or a Go model (0).
+  Since 2026-12-26 it is no premise: the axiom `netutil.GetDefaultHost.implOk` (2026-12-26, `p2-su-gdh`; waits for E on its assumption, the netlink replies are the kernel's).
   Its users are `AdequacyMember`, `BootBad`, `bootonly/BootOnlyRobust` (twice) and `ThmA`.
 - `InitPromLinked.lean`: the imports run in the order `storage/wal`, `features`, `etcdhttp`, `etcdserver`, `config`, `featuregate`, `types`, `zap`, `primitive`, `net/http`, `net`,
   `etcdstart`, `deployment`, `etcdmain`, `time`, `strings`, `strconv`, `os`. The proof regenerated for this order builds.
@@ -776,7 +777,7 @@ They are not full checks, because some rows are named there and not derived:
 | the arguments' slice | the wrapper | a program to write |
 | `configRepr` | `server.ConfigOf`'s spec | proved for today's program |
 | `lisAddrProto` at grpc's protocols | the client address (`grpcAddrAt`) | given since `p2-su-listenrev/2026-12-25` (approved, #102 8088818225): the client address gives it (`grpcAddrAt_lisAddrProto`) |
-| `netutil.GetDefaultHost.spec` | premise of the initializers' theorems | not proved, true of the function (below) |
+| `netutil.GetDefaultHost.spec` | the axiom `netutil.GetDefaultHost.implOk` (2026-12-26, `p2-su-gdh`; waits for E on its assumption, the netlink replies are the kernel's) | no premise any more |
 
 ### The statements
 
@@ -815,7 +816,7 @@ A search of the translations for every store to a package variable outside an in
 | `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
 | `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
 | `HandleDebug`, `HandleVersion`, `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
-| `netutil.GetDefaultHost.spec` | read only: translated by name; some string and some error |
+| `netutil.GetDefaultHost.spec` | the axiom `netutil.GetDefaultHost.implOk` (2026-12-26, `p2-su-gdh`; waits for E on its assumption, the netlink replies are the kernel's); some string and some error |
 
 ### The premises of the laws at a deployed member
 
@@ -872,8 +873,8 @@ The crash theorems over the program whose member may run etcd's own `main`. All 
 What is proved, from hypotheses:
 
 - `etcd_safe_of` (`etcd/dist/crash/m1/EtcdSafeOfLinked.lean`) and `k8s_robust_of` (`k8s/dist/crash/RobustOfLinked.lean`): the two crash theorems, from
-  `distDefaultHost.law` (`embed`'s `init()`) and `Skel.distMainBranch.law` (the branch that runs `server.EtcdMain`).
-- `distMainBranch_of` (`etcd/dist/crash/m1/MainBranchHoldsLinked.lean`): the second law, from
+  `Skel.distMainBranch.law` (the branch that runs `server.EtcdMain`). Until 2026-12-26 also from `distDefaultHost.law` (`embed`'s `init()`), which the axiom `netutil.GetDefaultHost.implOk` replaced.
+- `distMainBranch_of` (`etcd/dist/crash/m1/MainBranchHoldsLinked.lean`): that law, from
   - `distMainLaws.law`: `etcdmain.MainLaws` at every member;
   - `distMainBranchHealth.law`: the branch at a member with a health address.
 
@@ -902,7 +903,7 @@ What is not proved, and does not build on the branch:
 | `timeoutTransport` | true | the axiom `transport.NewTimeoutTransport.implOk` with an error that can be read (proposed) | **linked**, 2026-12-26; the reviewers |
 | `handleInterrupts` | true if no signal comes | body; `signal.Notify`'s axiom says that none comes | a proof; whether signals come is not decided |
 | `notifySystemd` | true | body, but `net.DialUnix` has none | an empty `NOTIFY_SOCKET`, or a model of the unix socket: not decided |
-| `distDefaultHost.law` | true if the kernel's messages are well formed | no body | a trusted body, or a model of the netlink call |
+| `distDefaultHost.law` | true if the kernel's messages are well formed | the axiom `netutil.GetDefaultHost.implOk` (2026-12-26, `p2-su-gdh`; waits for E on its assumption, the netlink replies are the kernel's), over a trusted body | **gone**, 2026-12-26; E |
 | `distMainBranchHealth.law` | true | not provable: it runs all of the above | the rows above; `serveMetrics`; the second `HandleMetrics`, which finds the two metrics registered; requests for `/metrics` |
 
 **No body** means that no package's `Assumptions` says what the function runs, and the law is for every `go.Semantics`. One that makes the function panic refutes it (the argument of
@@ -925,7 +926,7 @@ Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs
 `grpcsync.Event.Fire` translated by `b56cb0c4dea`; `289b51b42d8`). Requests: `/shared/tmp/ps2/p2-su-peers/{serve-stop,timeout-transport}/request.md`. None has landed
 on `lean`.
 
-Outside `MainLaws`: `distDefaultHost.law` (no body yet: a trusted body, or a model of the netlink call) and `distMainBranchHealth.law` (all of the above, the choice
+Outside `MainLaws`: `distMainBranchHealth.law` (all of the above, the choice
 about `--listen-metrics-urls`, and proofs that nobody has written).
 
 `etc/goose.py --check` fails on this branch for the project `etcd`: `SetFromMap` is translated from a patched local copy, and the fork's commit does not exist yet.

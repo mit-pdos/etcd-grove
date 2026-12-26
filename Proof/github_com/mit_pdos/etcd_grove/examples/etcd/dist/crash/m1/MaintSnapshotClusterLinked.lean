@@ -45,8 +45,8 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
     (hdigest : ∀ bs, (digest bs).length = 32)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
-    -- (proposal, 2026-12-25) not proved: `embed`'s `init()`, and the branch of the program that runs etcd's own main
-    (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+    -- (proposal, 2026-12-25) not proved: the branch of the program that runs etcd's own main
+    (hEM : Skel.distMainBranch.law) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : ClusterNames) (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
@@ -86,7 +86,7 @@ theorem clusterStartDCC_maint_snapshot [GoGlobalContext] [lctx : GoLocalContext]
       exact Serve_dist.specAtMember_snapshot (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 (snapshotEligible_of_start d Hd c.γ id hids hid)
         digest (hashState L) (hNew L) hdigest
-        (fun s E ρ hau _ _ => alarmListGet reqPropOk_alarmGet0 s E ρ hau)) hCL hhost
+        (fun s E ρ hau _ _ => alarmListGet reqPropOk_alarmGet0 s E ρ hau)) hCL
     (fun c i m hm hcret hprefix hs hids => hEM input d c boot i m lm (kf (memberIdD d i)) _ Hd hm hcret Hrb Henv hlx hprefix hs Hfips Hmux
       (Or.inr (Or.inr ⟨ha, snapshotEligible_of_start d Hd c.γ id hids hid, kf, digest, hashState, hNew, hdigest, rfl, rfl⟩)))
   iintro #Hreg Hkvf Hs

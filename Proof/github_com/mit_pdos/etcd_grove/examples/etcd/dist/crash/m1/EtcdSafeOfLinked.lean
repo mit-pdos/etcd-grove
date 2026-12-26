@@ -1,9 +1,9 @@
 /-
-**Distributed etcd crash safety from the two laws that are still open** (proposal, 2026-12-25): `etcd_safe_of`, the proof of `etcd_safe` (`Results.lean`), including
+**Distributed etcd crash safety from the law that is still open** (proposal, 2026-12-25): `etcd_safe_of`, the proof of `etcd_safe` (`Results.lean`), including
 authenticated workloads and revocable leases.
 
-`hhost` is `embed`'s `init()`; `hEM` is the branch of the member's program that runs etcd's own main (`MainBranchHoldsLinked.lean` says what it still rests on).
-Nobody has proved them, so `etcd_safe_of` proves no deployment safe. Linking tier.
+`hEM` is the branch of the member's program that runs etcd's own main (`MainBranchHoldsLinked.lean` says what it still rests on).
+Nobody has proved it, so `etcd_safe_of` proves no deployment safe. Linking tier.
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.BadLinked
@@ -26,7 +26,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 /-- The same crash boot rule applies to every deployment mode. Malformed deployments
 stop during validation, before a member starts serving requests. -/
-theorem directSafe_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+theorem directSafe_of (hEM : Skel.distMainBranch.law) :
     etcd_robust.direct := by
   intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust_stall ?_
@@ -37,10 +37,10 @@ theorem directSafe_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.l
   · have hBoot : EtcdBootCAt (fun d' => d'.NoMaint ∧ d'.cfg.auth = d.cfg.auth ∧ lmOf d' = lmOf d) := by
       cases ha : d.cfg.auth
       · cases hm : lmOf d with
-        | none => exact Skel.etcdBootCOff_retention Skel.distCorruptLinks_law_holds hhost hEM
-        | mono => exact Skel.etcdBootCOff_mono Skel.distCorruptLinks_law_holds hhost hEM
-        | revocable => exact Skel.etcdBootCOff_revocable Skel.distCorruptLinks_law_holds hhost hEM
-      · apply Skel.etcdBootCMode_of_serve true (lmOf d) Skel.distCorruptLinks_law_holds hhost hEM
+        | none => exact Skel.etcdBootCOff_retention Skel.distCorruptLinks_law_holds hEM
+        | mono => exact Skel.etcdBootCOff_mono Skel.distCorruptLinks_law_holds hEM
+        | revocable => exact Skel.etcdBootCOff_revocable Skel.distCorruptLinks_law_holds hEM
+      · apply Skel.etcdBootCMode_of_serve true (lmOf d) Skel.distCorruptLinks_law_holds hEM
         intro _ _ _ _ _ _ _ _ _ G π L
         exact Serve_dist.specAtOn_live (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (lmOf d)
     refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
@@ -51,11 +51,11 @@ theorem directSafe_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.l
       ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩
     by_cases hm : d.NoMaint
     · exact hBoot d Hd ⟨hm, rfl, rfl⟩ σs σc σn hp Hfips Hmux hb
-    · exact etcdBootC_maint hhost hEM d Hd hm σs σc σn hp Hfips Hmux hb
+    · exact etcdBootC_maint hEM d Hd hm σs σc σn hp Hfips Hmux hb
   · refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) []
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       List.nodup_nil (by simp) Hfs (fun _ hb => ?_)
-    obtain ⟨Hc, Hst⟩ := etcdBootCBad_holds hhost d Hd σs σc σn Hfips Hbinlog hb
+    obtain ⟨Hc, Hst⟩ := etcdBootCBad_holds d Hd σs σc σn Hfips Hbinlog hb
     iintro -
     imodintro
     iexists (fun _ (L : GooseLocalGS etcdDistGF) => ownGoState (hG := L.goose_go_stateGS) ∅),
@@ -77,10 +77,10 @@ theorem directSafe_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.l
 
 /-- Optional routing only changes the stable machines. Each selected
     client still serves its slot in the same checked KV history. -/
-theorem etcd_safe_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.law) :
+theorem etcd_safe_of (hEM : Skel.distMainBranch.law) :
     etcd_robust.spec := by
   intro _ _ _ _ _ _ d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  have hd := directSafe_of hhost hEM d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  have hd := directSafe_of hEM d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   cases plan with
   | none => exact hd
   | some r =>
@@ -111,11 +111,11 @@ theorem etcd_safe_of (hhost : distDefaultHost.law) (hEM : Skel.distMainBranch.la
           · exact hok
           · exact Hd.addrs.2 _ h
         exact bootWithReadProxy d Hd ha r.addr r.count (addrOk_plainEndpoint hok)
-          r.initial hbp σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hhost hEM hb
+          r.initial hbp σs σc σn ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hEM hb
       refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF)
         [] (servers d σs) (readlaunch.stable d r.addr r.count σc σn r.initial)
         g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) hfs (fun _ hb => ?_)
-      obtain ⟨Hc, -⟩ := etcdBootCBad_holds hhost d Hd σs σc σn Hfips Hbinlog hb
+      obtain ⟨Hc, -⟩ := etcdBootCBad_holds d Hd σs σc σn Hfips Hbinlog hb
       have Hst := readlaunch.stableBootBad d Hd r.addr r.count σc σn r.initial Hfips
         (fun σ h => Hbinlog σ (by rw [List.append_assoc]; exact List.mem_append_right _ h)) hbp
       iintro -

@@ -7,8 +7,8 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 Its fact (`embedInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised URLs and the
 machine's default host hold their values for good. Its initializer initializes its imports, runs its variables'
 translated initializers (`config.go`) and its `init()`, `defaultHostname, defaultHostStatus =
-netutil.GetDefaultHost()`, whose spec is a hypothesis nobody has proved (`hhost`,
-`Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
+netutil.GetDefaultHost()`, whose spec rests on a trust-boundary axiom
+(`Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
 -/
 module
 
@@ -91,7 +91,6 @@ public import Proof.os.Init
 public import Proof.path.filepath.Init
 public import Proof.runtime.Init
 public import Proof.sigs_k8s_io.yaml.Init
-public import Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost
 public import Perennial.Proof.errors.NewVar
 public import Proof.fmt.OutLemmas
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry

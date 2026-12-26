@@ -58,11 +58,9 @@ theorem Stage1.mainRegQsOk_promhttp :
 theorem Stage1.serverRegQs_sub : server.regQs.Sublist _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs := List.Sublist.refl _
 
 /-- **The initializer of `dist.server`, which runs `etcdmain`'s, from the empty package state** (see the file header). `tbl` is the program's package table, at the
-registry name that the proof chooses; `hhost` is `etcdmain`'s own premise (`wp_initialize'`). -/
+registry name that the proof chooses. -/
 theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     (hfips : crypto.fips140.GodebugFips140Off) (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
-      netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (tbl : prometheus.PromRegGS etcdDistGF → GoString → IProp etcdDistGF)
     (hsrv : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -90,7 +88,7 @@ theorem Stage1.wrapperInit_metricsRights (L : GooseLocalGS etcdDistGF)
     pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc] (tbl γreg)) _) $$ [$Hgs $HL]
   wp_apply (initResL_sub_off _ (tbl γreg) (regResL (GF := etcdDistGF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs) (regResL (GF := etcdDistGF) server.regQs)
     (List.Sublist.map _ Stage1.serverRegQs_sub) _ _
-    (server.wp_initialize'_first hfips hbinlog hhost (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩
+    (server.wp_initialize'_first hfips hbinlog (tbl γreg) (hsrv γreg))) $$ Hown as ⟨Hown, #Hsrv, #Hp⟩
   ihave #Hmain : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain $$ []
   · iPkgInit
   iapply HΦ

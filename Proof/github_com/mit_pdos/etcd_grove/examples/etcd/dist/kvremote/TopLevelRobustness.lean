@@ -7,8 +7,8 @@
 - `etcd_kv_safe_nocrash`: M1, from the crash proof (`KvSafeOfLinked.lean`). **A proposal, not approved** (2026-12-26): until then it had a proof with no crash,
   `etcdKvBootNC_holds`, whose members' boot covers no branch that runs etcd's own main.
 
-**On this branch `etcd_kv_safe_nocrash` is not proved, and this file does not build.** Its proof is `etcd_kv_safe_nocrash_of`, at two laws that nobody has
-proved: `distDefaultHost.law` and `Skel.distMainBranch.law`. The names below for their proofs do not exist.
+**On this branch `etcd_kv_safe_nocrash` is not proved, and this file does not build.** Its proof is `etcd_kv_safe_nocrash_of`, at one law that nobody has proved:
+`Skel.distMainBranch.law`. The name below for its proof does not exist.
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DirectStatements
@@ -34,7 +34,7 @@ theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.direct) : etcd_kv_
 
 /-- **M1: `etcd_kv_safe_nocrash`** (`notes/etcd-dist-plan.md` §11.3, §21). -/
 theorem etcd_kv_safe_nocrash : etcd_kv_safe_nocrash.spec :=
-  etcd_kv_safe_nocrash_of distDefaultHost_law_holds Skel.distMainBranch_law_holds
+  etcd_kv_safe_nocrash_of Skel.distMainBranch_law_holds
 
 #print axioms etcd_kv_safe_nocrash
 

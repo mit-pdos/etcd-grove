@@ -2,8 +2,9 @@
 **The laws `etcdmain.Main` rests on, against the package state of a deployed member** (2026-12-25; Lean-first, no Rocq counterpart): a check, by the build, that the
 premises of each law can be met there. A law whose premises contradict a package fact would hold of nothing in the program, and what rests on it would say nothing.
 
-One theorem for each law of `etcdmain.MainLaws` (`main`'s store to `grpc.EnableTracing` is no law any more: it is proved), and for the premise of `etcdmain`'s
-initializer, `netutil.GetDefaultHost.spec`: from what the two initializers leave (`Stage1.initsGive`, `Stage1.initsGive_of_inits`), the call is safe **by the law itself**. What the call takes besides, the
+One theorem for each law of `etcdmain.MainLaws` (`main`'s store to `grpc.EnableTracing` is no law any more: it is proved), and for
+`netutil.GetDefaultHost.spec`, which the initializer of `embed` uses and which is no premise any more (`netutil.GetDefaultHost.wp_proof`, from the axiom
+`netutil.GetDefaultHost.implOk`, a proposal): from what the two initializers leave (`Stage1.initsGive`, `Stage1.initsGive_of_inits`), the call is safe **by the law itself**. What the call takes besides, the
 object it works on, is a premise with a name: the mux, the logger, the slice, the server. Each is made after the initialization, so no package fact speaks of it.
 
 **What it does not say**: that a law is true. Only reading the Go code says so today (`notes/real-startup-plan.md`, "Can the start's statements be met?").
@@ -79,7 +80,7 @@ theorem Stage1.deployed_NumCPU (L : GooseLocalGS etcdDistGF) (ig : GoString → 
   iintro *
   itrivial
 
-/-- `netutil.GetDefaultHost()`, which `embed`'s initializer calls: its premise is a package fact of this state too. -/
+/-- `netutil.GetDefaultHost()`, which `embed`'s initializer calls: what its spec asks for is a package fact of this state too. -/
 theorem Stage1.deployed_GetDefaultHost (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF)
     (h : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
