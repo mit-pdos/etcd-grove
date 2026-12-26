@@ -101,7 +101,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- Use the constructor and interceptor evidence from the very registration
 that supplied the ordinary entries. The client and server use one protocol
 indexed by the cluster's committed history. `Range` is served at any floor `fl` the member's reads keep
-(`client.rangeFloorOk`, #102 item 9). -/
+(`client.rangeFloorOk`, #102 item 9). The serving thread's tokens (`srvGoRes`) come back. -/
 theorem Serve_dist.servesOff_maintenanceOn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [HasExt reflectExt] [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [ErrorStringLeaf]
@@ -127,7 +127,7 @@ theorem Serve_dist.servesOff_maintenanceOn [ExtSemantics clockExt] [ClockSemOk] 
       etcdstart.grpcUpMOn ρ.kv.au s E ρ ρ.rd wl gs LP cid mid' R maintenanceAt ∗
       srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
-      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ LP svcs ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ LP svcs ∗ srvGoRes s ∗ ⌜grpcSrvNodup c⌝ ∗
       registrationAt maintenanceAt s E ρ wl c ∗
       grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) c.ics c.sics c.regs c.sregs) := by
   iintro ⟨#Pv3, #Psrv, #Hpin, #Hreq, #Hread, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc,
@@ -136,7 +136,7 @@ theorem Serve_dist.servesOff_maintenanceOn [ExtSemantics clockExt] [ClockSemOk] 
   ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   imod Serve_dist.servesOff_registeredOn h_kvNR Hms maintenanceAt s ρ E cfg mid Γ wl γn
       gs LP cid mid' R hauth hau hk HL L leaseEntries kaReady $$ [Hrr Hpc Hup] with
-      ⟨%c, %svcs, Hnew, Hlis, -, %Hnd, Hreg, #Hold, #Hrange⟩
+      ⟨%c, %svcs, Hnew, Hlis, Hgo, %Hnd, Hreg, #Hold, #Hrange⟩
   · iframe Hrr Hpc Hup; iframe #
   iunfold registrationAt at Hreg
   ihave #Hall := Hreg
@@ -145,7 +145,7 @@ theorem Serve_dist.servesOff_maintenanceOn [ExtSemantics clockExt] [ClockSemOk] 
     ⟨%hA, %hE, %hregs, %hics⟩, #Hil, #Him, #Hiu, -, #Hm⟩
   imodintro
   iexists c, svcs
-  iframe Hnew Hlis
+  iframe Hnew Hlis Hgo
   isplitr
   · ipureintro; exact Hnd
   ihave #Hrange := Hrange $$ %fl Hfl
@@ -184,7 +184,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R maintenanceAt ∗
       srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
-      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ srvGoRes s ∗ ⌜grpcSrvNodup c⌝ ∗
       registrationAt maintenanceAt s E ρ wl c ∗
       grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) c.ics c.sics c.regs c.sregs) :=
   Serve_dist.servesOff_maintenanceOn h_kvNR Hms s ρ E cfg mid Γ wl γn gs (fun _ => netListenerOpen lis a) cid mid' R hauth hau hk HL

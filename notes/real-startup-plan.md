@@ -531,8 +531,55 @@ cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is 
 **`MainLaws.storeTracing` has no proof** while grpc's package fact keeps
 `EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
 
-Not joined yet: the crash adequacy theorem. It takes a program that starts at `serverProg` and a state `Robust.memberPcViewAt`, which holds
-`memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change.
+The theorem is for any KV floor `g` of the member and any service table that the member serves (`Stage1.ServedAs`, `ServedTablesLinked.lean`).
+`Stage1.etcdMain_plain`, `_maint` and `_snapshot` are its instances at the classes of deployment below. Not joined yet to the crash boot: next section.
+
+## Joining etcd's `main` to the crash boot: the classes and the rows (2026-12-25)
+
+**What each class gives the member.** `c` is the cluster's names, `mid` the member's id, `kf` the members' KV floors. In all, the client address is `m.client`.
+
+| Class (who builds it) | Auth | Floor `g` | Table at the client address | Beside (`df`) |
+|---|---|---|---|---|
+| no maintenance, moveLeader or health client (`clusterStartDCC_R_lx`; `etcd_robust` with `NoMaint`, k8s) | on or off | `none` | `etcdSvcW (c.view auth) none mid` | none |
+| with one of them (`etcdBootC_maint`), or with the read proxy (`bootWithReadProxy`) | off | `kf mid`, made by `kvFloorsFresh_alloc` | `etcdSvcMaintW c.view none mid (hashAnswerOk ..) (kvFloorSeen (kf mid))` | `liveDfAt` |
+| direct maintenance clients (`etcd_robust_clientList`) | off | `none` (`noFloor`) | the same, at a floor nobody has seen | `liveDfAt` |
+| backup client (`clusterStartDCC_maint_snapshot`; no theorem about a whole run uses it yet) | off, one voter | `kf mid` | `snapshotSvc kf c mid digest`: the same and `Maintenance/Snapshot` | `backupAt` |
+
+Every class also has the fact of the member's health address (`withHealth`, `healthAddrAt`): a plain HTTP protocol with no floor, and one that promises the floor with one.
+It is an address of its own, not the client address.
+
+**The rows of `Stage1.etcdMain.law`, at the place where `ThmA` runs `MainLogger`** (`member_crash_boot_R_any_at_input`):
+
+| Row | There? |
+|---|---|
+| `memberGenR` | **at the boot only**: `ThmA` puts it in the generation's invariant before the program's first step (see below) |
+| `memberDistFacts`, `monoListLbOwn high`, `authExpiryCap`, `spenderRun`, `startBoth g` | yes (the row `Rg`) |
+| the client address at the table (`grpcAddrAt`) | yes, from `memberDistFacts`' address fact, in all four classes |
+| `configRepr`, `threadTok` | yes |
+| `ownInitLb` | yes, but `ThmA` turns it into `startOver` first; `etcdMain` needs it before that |
+| `embed.metricsRights` | needs an allocation at the start: `regKeys_alloc` at `server.regQs` and promhttp's two names (`Stage1.regQsOk_promhttp`). `server.regQs` grows once the program imports `etcdmain`; the check of distinct names is then redone |
+| `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
+| `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
+| `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
+| `DefaultLogLevel` read-only, at some value | missing: `logutil`'s initializer proves it and drops it; naming it in the package's fact moves trust rows |
+| `lisAddrProto` at grpc's protocols | missing: `grpcAddrAt` gives it, but only grpc's own modules can prove that; a law waits for the reviewers |
+| the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
+| the hypotheses `MainLaws` | missing: eleven, among them `storeTracing`, which cannot be proved today |
+
+That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
+class (a scratch file, not in the repository).
+
+**The theorem's shape has to change for the join.** It is one update that takes all rows, then gives the run and the crash part. The crash boot wants the crash part before the
+program's first step, but the package facts and the arguments exist only later. So it must be cut in two: at the boot, `memberGenL_start` takes `memberGenR` alone
+and gives the crash part; later, the run takes what that gave and the other rows. The proof is already in these two parts (its first `imod` uses `memberGenR` only).
+
+**On the crash side** nothing is missing: `ThmA` keeps the floors' stop rights and `spenderRest`'s outside, and gives the handler what `memberGenL_crash` takes.
+
+**Health addresses.** `Member.health` becomes `--listen-metrics-urls`, which `Stage1.memberFlags` leaves out (`startMore.metrics`). A deployment with health clients
+lacks: `embed`'s `serveMetrics` with an address, whose mux also has `/metrics`; the right to listen there (`healthAddrAt`); and the
+claim of the KV floor **before** the member is ready, because its health answers promise the floor (`memberHealth_floor`). `clientMember_of_memberUp` claims
+it only at readiness, so `Stage1.clientFrom` would take `startClaimed` in place of `startBoth`. The health endpoints of the client port promise no floor. So a health deployment is
+in the second class, but `etcdMain_maint` does not cover its members.
 
 ## What `serveCtx.serve` builds before it serves (2026-12-25, P9 to P11)
 

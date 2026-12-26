@@ -1278,6 +1278,17 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-25: `etcdmain.Main` at a member of any deployment: any KV floor and service table (`p2-su-peers/2026-12-25`)
+
+- **Specs.** `Stage1.etcdMain_linked`, `Stage1.serveClients_linked`, `clientServer_law_holds`; `Serve_dist.servesOff_maintenanceOn`; the field `etcdmain.MainLaws.v3rpcServer`.
+- **Defect.** They were for a member with no KV floor and the table without Maintenance. `etcd_robust` gives a member a floor and the Maintenance table when the
+  deployment has a maintenance, moveLeader or health client, so the theorem could not be used there. `servesOff_maintenanceOn` dropped the thread's resources.
+- **Evidence.** `crash/m1/MaintBootLinked.lean` (`kvFloorsFresh_alloc`), `crash/robust/ThmA.lean` (`startBoth .. g ..`).
+- **Change.** The theorems take a floor `g` and a table that the member serves (`Serve_dist.ServedAs`, proved for the three tables in `ServedTablesLinked.lean`). The old statement is
+  `Stage1.etcdMain_plain`; its address row is `etcdAddrAtW` unfolded. `servesOff_maintenanceOn` returns `srvGoRes s`. `v3rpcServer` now also says
+  what the Maintenance server it registers is (`maintenanceAt`), as `Server.withMaintenance` already does for `etcdstart.Serve`.
+- **Decision.** Ours: proved specs and laws, and a stronger hypothesis that the same proof gives; no trusted text changes.
+
 ## 2026-12-25: `serveClients` at the member: what the start's specs had to carry (`p2-su-peers/2026-12-25`)
 
 - **Specs.** `embed.serveCtx.serve.spec` and `embed.clientServer.law`; `srvServeCfg` (`InvServe.lean`); the member's rows `memberBuiltRow`,

@@ -98,7 +98,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance_with
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOff_maintenance Serve_dist.kvNRim_law_of Hms s a ρ E cfg mid Γ wl γn
         gs lis cid mid' R hauth hau hk HL L leaseEntries kaReady γ hm hc hprop happly fl $$ [Hrr Hpc Hup]
-      with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hreg, Hsv⟩
+      with ⟨%c, %svcs, Hnew, Hlis, -, %Hnd, Hreg, Hsv⟩
     · iframe Hrr Hpc Hup; iframe #
     imod Hext $$ %c Hreg Hsv with Hsv
     imodintro

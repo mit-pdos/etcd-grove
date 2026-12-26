@@ -7,15 +7,17 @@ theorems.
   nothing of the member's state.
 * `Stage1.metricsRights_of_reg`, `Stage1.regQsOk_promhttp`: a program can have the rights to promhttp's two metrics beside those of the packages of
   the deployment's server: no ID is asked for twice, and none is one of prometheus's own.
-* `Stage1.serveClients_linked`: over the Go laws of `embed.ServeClientsLaws` and one more, `law_Server`: `v3rpc.Server` with the options that
+* `Stage1.memberDf`, `Stage1.servedAs_plain`, `_maint`, `_snapshot`: the three service tables of the deployments (`ServedTablesLinked.lean`) at member `i`.
+* `Stage1.serveClients_linked`: at any table that the member serves and any KV floor `g`, over the Go laws of `embed.ServeClientsLaws` and one more, `law_Server`: `v3rpc.Server` with the options that
   `serveClients` passes (`ClientServerLinked.lean`).
 
-Members with no KV floor (`startBoth`'s `none`): a deployment whose clients keep a floor (`examples/etcd/dist`'s maintenance clients) is not covered.
+The health endpoints of the client port promise no floor, whatever `g` is.
 Linking tier.
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.MemberServed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.ClientServerLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintSnapshotClusterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberHealth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HealthProto
 public import Proof.go_etcd_io.etcd.server.v3.embed.ServeClientsLinked
@@ -53,17 +55,81 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 variable [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
-/-- **The service of member `i`**, as its clients call it. -/
+/-- **The service of member `i`** in a deployment with no maintenance client, as its clients call it. -/
 abbrev Stage1.memberSvc : GrpcSvc etcdDistGF := etcdSvcW (c.view d.cfg.auth) none (memberIdD d i)
 
-/-- **What comes with the member's client listener** (exclusive), at the client address `la` and the generation `L`: the address is the member's gRPC
-address, no other start of the member's clients' links has happened in this generation, the cluster's facts (from which the pinned workload), and
-promhttp's two metrics are not registered. -/
-def Stage1.clientFrom (la : GoString) (L : GooseLocalGS etcdDistGF) (high : List EntryModel) : IProp etcdDistGF :=
+/-- **Its service in a deployment with a maintenance client**, at the members' KV floors `kf` (the table of `maintAddrAt`). -/
+abbrev Stage1.maintSvc (kf : w64 → Option GName) : GrpcSvc etcdDistGF :=
+  etcdSvcMaintW c.view none (memberIdD d i) (CorruptionCheck.hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk) (kvFloorSeen (kf (memberIdD d i)))
+
+/-- **What `NewServer` gives the member for its Maintenance service** in the generation `L` (`Stage1.liveLaws`): the right to defragment, and with `backup` the
+slots of the running backups. -/
+abbrev Stage1.memberDf (backup : Bool) (L : GooseLocalGS etcdDistGF) : Loc → apply.AEnv etcdDistGF → IProp etcdDistGF :=
+  (if backup then X04.backupAt c else etcd_dist.server.liveDfAt) L
+
+/-- **The table `Svc` is one that member `i` serves** in the generation `L`, with the KV floor `g`. -/
+abbrev Stage1.ServedAs (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(etcdAddrAtW (Gg := hG.goose_globalGS) la (c.view d.cfg.auth) none (memberIdD d i) ∗
-    startBoth d.cfg.auth none (c.view d.cfg.auth) (memberIdD d i) high ∗
+  Serve_dist.ServedAs (GF := etcdDistGF) (hG := hG) d.cfg.auth true g c (memberIdD d i) (memberNet c.net (dirD d) c.γ c.γk)
+    (some (Stage1.memberDf c backup L)) Svc
+
+section tables
+variable (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (L : GooseLocalGS etcdDistGF)
+  (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads) (hrb : receiptBound etcdDistGF ≤ 2 ^ 48)
+include Henv ht hrb
+
+/-- A deployment with no maintenance client, auth on or off. -/
+theorem Stage1.servedAs_plain (g : Option GName) (backup : Bool) : Stage1.ServedAs c d i g backup (Stage1.memberSvc c d i) L := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
+  haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨hrb⟩
+  exact Serve_dist.servedAs_plain (GF := etcdDistGF) (hG := hG) _ true g c _ _ _ Henv.leasePeers
+    (by unfold srvLevels; rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads srvLevelK srvRevokeK; omega) inferInstance
+
+include hs in
+/-- A deployment with a maintenance client (`clusterStartDCC_maint`), each member at its own floor `kf mid`. -/
+theorem Stage1.servedAs_maint (ha : d.cfg.auth = false) (kf : w64 → Option GName) :
+    Stage1.ServedAs c d i (kf (memberIdD d i)) false (Stage1.maintSvc c d i kf) L := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
+  haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨hrb⟩
+  unfold Stage1.ServedAs
+  rw [ha]
+  exact Serve_dist.servedAs_maint (GF := etcdDistGF) (hG := hG) true _ c _ _ server.srvLiveDf Henv.leasePeers
+    (by unfold srvLevels; rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads srvLevelK srvRevokeK; omega) inferInstance
+    hs.1.2.2.2.2.2.1 (fun s E => maintDefrag_callee EtcdServer.wp_Defragment s E) (fun s E ρ hau _ _ => CorruptionCheck.alarmListGet reqPropOk_alarmGet0 s E ρ hau)
+
+include hs in
+/-- A deployment with one voter and a backup client (`clusterStartDCC_maint_snapshot`; the table of `snapshotAddrAt`). -/
+theorem Stage1.servedAs_snapshot (ha : d.cfg.auth = false) (kf : w64 → Option GName) (h : backend.SnapshotPipe.eligible c.γ)
+    (digest : List w8 → List w8) (hashState : GoInterfaceOk → List w8 → IProp etcdDistGF)
+    (hNew : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; backend.SnapshotPipe.hashFactory hashState digest)
+    (hdigest : ∀ bs, (digest bs).length = 32) :
+    Stage1.ServedAs c d i (kf (memberIdD d i)) true (snapshotSvc kf c (memberIdD d i) digest) L := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
+  haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨hrb⟩
+  unfold Stage1.ServedAs
+  rw [ha]
+  exact Serve_dist.servedAs_snapshot (GF := etcdDistGF) (hG := hG) true _ c _ _ Henv.leasePeers
+    (by unfold srvLevels; rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads srvLevelK srvRevokeK; omega) inferInstance
+    hs.1.2.2.2.2.2.1 h digest hashState hNew hdigest (fun s E => maintDefrag_callee EtcdServer.wp_Defragment s E)
+    (fun s E ρ hau _ _ => CorruptionCheck.alarmListGet reqPropOk_alarmGet0 s E ρ hau)
+
+end tables
+
+/-- **What comes with the member's client listener** (exclusive), at the client address `la` and the generation `L`: the address is the member's gRPC
+address, at the table `Svc`, no other start of the member's clients' links has happened in this generation, the cluster's facts (from which the pinned workload), and
+promhttp's two metrics are not registered. -/
+def Stage1.clientFrom (g : Option GName) (Svc : GrpcSvc etcdDistGF) (la : GoString) (L : GooseLocalGS etcdDistGF) (high : List EntryModel) : IProp etcdDistGF :=
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop((∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗
+    startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
     kvWlIsM d.cfg.auth (c.view d.cfg.auth).kv none ∗ embed.metricsRights (hG := hG))
 
 /-- **promhttp's rights, from the run's registration rights** (`prometheus.regKeys_alloc`), once prometheus is initialized. -/
@@ -127,30 +193,28 @@ theorem Stage1.clientHealth_linked (L : GooseLocalGS etcdDistGF) :
 
 /-- **`(e *Etcd).serveClients()` at member `i`** (see the file header). -/
 theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (df : Option (Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)) (wt : Bool)
+    (g : Option GName) (backup wt : Bool) (Svc : GrpcSvc etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
-    (hrb : receiptBound etcdDistGF ≤ 2 ^ 48) (la : GoString) (high : List EntryModel) :
+    (hrb : receiptBound etcdDistGF ≤ 2 ^ 48) (la : GoString) (high : List EntryModel)
+    (hS : Stage1.ServedAs c d i g backup Svc L) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    v3rpc.Server.withMaintenanceOpts (GF := etcdDistGF) (hG := hG) embed.clientOptOk (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True)) →
-    embed.ServeClientsLaws (GF := etcdDistGF) (hG := hG) (Stage1.memberSvc c d i) →
+    v3rpc.Server.withMaintenanceOpts (GF := etcdDistGF) (hG := hG) embed.clientOptOk (fun _ _ => iprop(True)) CorruptionCheck.maintenanceAt →
+    embed.ServeClientsLaws (GF := etcdDistGF) (hG := hG) Svc →
     embed.Etcd.serveClients.law (GF := etcdDistGF) (hG := hG)
-      (fun l => iprop(lisServe l (netAccepted la (fun _ => grpcCliPI (Stage1.memberSvc c d i)) (fun _ => grpcSrvPI (Stage1.memberSvc c d i))) ∗
-        Stage1.clientFrom c d i la L high))
-      (Robust.memberServedRow c d i lm d.cfg.auth true df (server.needPub lm none) wt L high) (etcdmain.serving (fun _ => iprop(True))) := by
+      (fun l => iprop(lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗
+        Stage1.clientFrom c d i g Svc la L high))
+      (Robust.memberServedRow c d i lm d.cfg.auth true (some (Stage1.memberDf c backup L)) (server.needPub lm g) wt L high) (etcdmain.serving (fun _ => iprop(True))) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro law_Server laws
   haveI : ThreadBoundLe etcdDistGF (2 ^ 28) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
-  haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨hrb⟩
-  have HLv : srvLevels (GF := etcdDistGF) := by
-    unfold srvLevels; rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads srvLevelK srvRevokeK; omega
   have hlm : (c.view d.cfg.auth).kv.lm = lm := hs.1.2.2.2.2.2.2.2.2.1
-  refine embed.Etcd.serveClients.wp_linked (GF := etcdDistGF) (hG := hG) la (Stage1.memberSvc c d i)
-    (Serve_dist.clientRes d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) (memberNet c.net (dirD d) c.γ c.γk)) (Stage1.healthOk L)
-    (Stage1.clientFrom c d i la L high) _ _ Henv.underQuota Henv.repliesFit ?_
-    (clientServer_law_holds d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) _ rfl Henv.leasePeers Henv.underQuota HLv inferInstance law_Server)
+  refine embed.Etcd.serveClients.wp_linked (GF := etcdDistGF) (hG := hG) la Svc
+    (Serve_dist.clientRes d.cfg.auth true g c (memberIdD d i) (memberNet c.net (dirD d) c.γ c.γk) (some (Stage1.memberDf c backup L))) (Stage1.healthOk L)
+    (Stage1.clientFrom c d i g Svc la L high) _ _ Henv.underQuota Henv.repliesFit ?_
+    (clientServer_law_holds d.cfg.auth true g c (memberIdD d i) _ _ Svc hS Henv.underQuota inferInstance law_Server)
     (Stage1.clientHealth_linked L) laws
   intro srv
   iintro ⟨#Hpk, HV, HX⟩
@@ -177,8 +241,8 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
       iexact Hdc
     iexists v.memberID
     iexact Hmid
-  ihave ⟨Ht, Hmem⟩ := clientMember_of_memberUp d.cfg.auth true srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl
-    (c.view d.cfg.auth) high (Robust.serveCongrAt.basic hc.1) hlm df wt $$ [Hup Hstart]
+  ihave ⟨Ht, Hmem⟩ := clientMember_of_memberUp d.cfg.auth true true g c srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl
+    high hc hlm _ wt $$ [Hup Hstart]
   · iframe Hup Hstart Hrb Hzl Hpin
     isplitr
     · iPkgInit
@@ -188,8 +252,7 @@ theorem Stage1.serveClients_linked (Henv : EtcdEnv d) {lm : lease.Mode} (hs : Ro
     iPkgInit
   imodintro
   isplitr
-  · iunfold etcdAddrAtW at Ha
-    iexact Ha
+  · iexact Ha
   iframe Ht Hm Hmem
   isplitr
   · iunfold Stage1.healthOk
