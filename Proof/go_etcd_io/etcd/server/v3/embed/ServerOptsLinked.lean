@@ -13,6 +13,15 @@ open Iris Iris.BI Iris.ProofMode
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- **`grpc.KeepaliveParams.lawDefaults`**: grpc's package fact has the least ping time (`grpc.keepaliveMinIs_of_init`). -/
+theorem grpc.KeepaliveParams.lawDefaults_holds [HasExt Net.netExt] [go_etcd_io.etcd.server.v3.embed.Assumptions] :
+    grpc.KeepaliveParams.lawDefaults (GF := GF) (hG := hG) := by
+  refine grpc.KeepaliveParams.lawDefaults_of grpc.KeepaliveParams.wp_proof ?_
+  iintro #Hp
+  iapply grpc.keepaliveMinIs_of_init
+  iPkgInit
+
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- An option `serveClients` passes adds no interceptor. -/
@@ -28,14 +37,6 @@ theorem embed.clientOptOk_quiet (v : GoInterface) :
     have h : embed.keepaliveDefaults = srvKeepalive2h := rfl
     rw [h]
     iapply grpcSrvOpt_keepalive $$ H
-
-/-- **`grpc.KeepaliveParams.lawDefaults`**: grpc's package fact has the least ping time (`grpc.keepaliveMinIs_of_init`). -/
-theorem grpc.KeepaliveParams.lawDefaults_holds :
-    grpc.KeepaliveParams.lawDefaults (GF := GF) (hG := hG) := by
-  refine grpc.KeepaliveParams.lawDefaults_of grpc.KeepaliveParams.wp_proof ?_
-  iintro #Hp
-  iapply grpc.keepaliveMinIs_of_init
-  iPkgInit
 
 /-- `v3rpc.Server`'s contract at the options of `serveClients`. -/
 theorem embed.wp_Server_clientOpts [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
