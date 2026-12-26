@@ -13,6 +13,8 @@ What it rests on besides:
 
 * the right to listen at the client address is `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`), a theorem, **proposed: it waits for the reviewers' approval**;
 * `main`'s store to `grpc.EnableTracing` is proved, by the proposed rule A1 of #102;
+* `SetFromMap` is the text of a **proposed** change of our fork (it logs `f.String()`), which the fork does not have yet;
+* `etcdhttp.HandleDebug` is over a trusted `serveVars`, `etcdhttp.HandleMetrics` over the axiom `promhttp.Handler.implOk`: **both proposed, not approved**.
 
 `Stage1.mainBranch_holds` is the proof at a member without a health address.
 
@@ -47,7 +49,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 
 /-- **`etcdmain.MainLaws` at every member of the deployment's program**, in every generation of its machine: with what `Stage1.etcdMain_run` knows there, the
 premises on the deployment (`Stage1.MainPremises`), the thread bound, and that the clients' service is one that the member serves (`Stage1.ServedAs`). Not
-proved. Two kinds of field cannot be proved as the tree is (see the file header). -/
+proved. Three fields cannot be proved as the tree is (see the file header). -/
 abbrev distMainLaws.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]

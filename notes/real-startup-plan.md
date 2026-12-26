@@ -532,7 +532,7 @@ cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is 
 
 **Its rows can be had together at a deployed member, but for the rows that `Stage1.mainNamed` names** (`EtcdMainStartLinked.lean`; "Can the start's statements be met?", below). The package state says
 that no package of `grpcFixers` is initialized, for the store `grpc.EnableTracing = false`, and none is imported by `examples/etcd/dist/server` or `etcdmain` (section 9).
-The Go hypotheses left are the nine fields of `etcdmain.MainLaws`.
+The Go hypotheses left are the fields of `etcdmain.MainLaws`.
 
 The theorem is for any KV floor `g` of the member and any service table that the member serves (`Stage1.ServedAs`, `ServedTablesLinked.lean`).
 `Stage1.etcdMain_plain`, `_maint` and `_snapshot` are its instances at the classes of deployment below. Not joined yet to the crash boot: next section.
@@ -567,7 +567,7 @@ It is an address of its own, not the client address.
 | `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
 | `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: nine |
+| the hypotheses `MainLaws` | missing: seven ("The hypotheses left") |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
@@ -579,7 +579,7 @@ and the arguments exist only later.
 - `Stage1.etcdMain_run`: `mainBooted` and the other rows give the run.
 - `Stage1.etcdMain_linked` is the composition, its statement unchanged.
 
-The run part, the composition and its three instances take `MainLaws`, nine laws with no proof. The boot part takes none.
+The run part, the composition and its three instances take `MainLaws`, laws with no proof. The boot part takes none.
 
 **What moves in `ThmA`'s proof** (`member_crash_boot_R_any_at_input`), for the join:
 
@@ -787,7 +787,7 @@ postcondition.
 | Statement | Precondition | How |
 |---|---|---|
 | `Stage1.etcdMain_boot` | derived | `Stage1.mainRows_of_boot`; no named row |
-| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is nine laws; one is false of Perennial's `fmt`, and others are about functions with no body in the model ("The hypotheses left", below) |
+| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is seven laws; three are about functions with no body in the model ("The hypotheses left", below) |
 | `MainPremises`, `Stage1.mainBooted` | `mainBooted`: derived; `MainPremises`: read only | the premises are those of the landed crash theorems, taken together there |
 | `ServedAs` | derived | `Stage1.servedAs_plain`, `servedAs_maint`, `servedAs_snapshot` |
 | `wrapperGives` | named | the environment row above |
@@ -911,6 +911,22 @@ the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law ca
 Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
 `etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
 `promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` still rests on `serveStop`, `preface` and `httpServe`.
+
+**What each waits for** (2026-12-26, on `p2-su-wrapper` with both merged). No field waits only for a proof that nobody has written.
+
+| Law | Waits for |
+|---|---|
+| `gomaxprocs`, `numCPU` | Perennial: a trusted body for each (`notes/perennial-changes.md`). Then theorems, with no axiom |
+| `compact` | Perennial: goose's guard. Then a theorem |
+| `serveClients.serveStop` | approval of a stronger `grpc.Server.Serve.wp_proof`. No proof can give it now: the clients' protocol `grpcCliPI` is opaque, so nothing says what `Serve` reads, and the axiom gives nothing of the server back |
+| `serveClients.preface` | approval of `grpcCliPI_first` |
+| `serveClients.httpServe` | approval of `http.ServerServe_noConn_implOk` |
+| `timeoutTransport` | approval of a stronger `transport.NewTimeoutTransport.implOk` (an error that can be read). No proof can give it now: `transportOk` is opaque, and only that axiom makes it |
+| `handleInterrupts` | the choice whether a member gets signals. If none: a proof over the axiom `os.signal.Notify.implOkQuietSigs`, which rabia's theorem has already |
+| `notifySystemd` | the choice about `NOTIFY_SOCKET`. If it is unset: a proof |
+
+`etc/goose.py --check` fails on this branch for the project `etcd`: `SetFromMap` is translated from a patched local copy, and the fork's commit does not exist yet.
+Regenerating etcd before that must use the copy named in `/shared/tmp/ps2/p2-su-peers/gate-log/request.md`.
 
 **The same holds of the crash theorems themselves**: the program runs these functions, so `etcd_robust.spec` and `k8s_robust.spec` over it cannot be proved until they have bodies.
 (`sprintfEnabled`'s call was on every run of `etcdmain.Main`: the member's command line sets `--feature-gates`.)

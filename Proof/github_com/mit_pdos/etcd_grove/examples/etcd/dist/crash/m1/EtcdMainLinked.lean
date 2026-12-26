@@ -8,10 +8,10 @@ and the member's flags (`mainArgs`, the text of `server.Args`) without a metrics
 **What it is worth today**: it shows that the pieces proved so far fit together, and its rows can be had together at a deployed member, but for the rows named
 there (`EtcdMainStartLinked.lean`). `startEtcdOrProxyV2` stores to `grpc.EnableTracing`, so the package state it starts with says that no package of `grpcFixers`
 is initialized (`pkgInitOff grpcFixers`; #102, A1). `Stage1.wrapperGives` says that `examples/etcd/dist/server` is, which imports none of
-them. No program calls it yet: the member's program does not run etcd's `main` in this tree. What is left:
+them. `server.EtcdMain` calls it (`Stage1.mainBranch_holds`). What is left:
 
 * `etcdmain.MainLaws`: the Go functions with no proof, or with a trust-boundary spec that is not proved, or not linked yet. **They cannot all be proved as the tree
-  is** (by reading): seven are about functions that no package's `Assumptions` pins (`MainBranchHoldsLinked.lean`);
+  is** (by reading): `gomaxprocs`, `numCPU` and `compact` are about functions that no package's `Assumptions` pins (`MainBranchHoldsLinked.lean`);
 * `Stage1.wrapperGives`: what the Go wrapper around `etcdmain.Main` checks or initializes, and nothing in etcd does;
 * the premises that `Stage1.liveLaws` and the crash theorems have already (`WellFormed`, `EtcdEnv`, the names of the start, the bounds of adequacy);
 * the rows of the precondition, each with a comment that says who gives it.
@@ -227,7 +227,7 @@ theorem Stage1.memberFlags_auth (cv : server.Config) (b : Bool) : Stage1.memberF
 safe and never returns. It takes the package state (`ownInitLb`) and not `startOver`: `main` still writes at the program's start (`grpclog.SetLoggerV2`) and
 borrows `rafthttp`'s two timeouts, both by the holder of the package state. It ends the start itself, before `StartEtcd`.
 
-**Still open**: the nine laws of `MainLaws` (the file header). -/
+**Still open**: the laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -361,7 +361,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
 
 /-- `Stage1.etcdMain.law` at any table that the member serves: the boot part, then the run part.
 
-**Still open**: the nine laws of `MainLaws` (the file header). -/
+**Still open**: the laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -383,7 +383,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm :
 
 /-- **A deployment with no maintenance client**, auth on or off: no KV floor, and the table of `memberAddrD`.
 
-**Still open**: the nine laws of `MainLaws` (the file header). -/
+**Still open**: the laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_plain (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -398,7 +398,7 @@ theorem Stage1.etcdMain_plain (Addr : IProp etcdDistGF) [Persistent Addr] {lm : 
 
 /-- **A deployment with a maintenance client** (auth off), at the members' KV floors `kf`: the table of `maintAddrAt`.
 
-**Still open**: the nine laws of `MainLaws` (the file header). -/
+**Still open**: the laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_maint (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (ha : d.cfg.auth = false) (kf : w64 → Option GName)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
@@ -414,7 +414,7 @@ theorem Stage1.etcdMain_maint (Addr : IProp etcdDistGF) [Persistent Addr] {lm : 
 
 /-- **A deployment with one voter `id` and a backup client** (auth off), at the members' KV floors `kf`: the table of `snapshotAddrAt`.
 
-**Still open**: the nine laws of `MainLaws` (the file header). -/
+**Still open**: the laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_snapshot (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (ha : d.cfg.auth = false) (kf : w64 → Option GName) (h : backend.SnapshotPipe.eligible c.γ)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
