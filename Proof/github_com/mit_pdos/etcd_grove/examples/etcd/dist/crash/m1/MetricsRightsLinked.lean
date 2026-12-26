@@ -10,8 +10,9 @@ to register promhttp's two metrics on the default registry.
 The rights are at the registry name that the program chose (`Stage1.regKeys_allocPromhttp`), and prometheus's fact at that name comes from the first run
 of `dist.server`'s initializer (`dist.server.wp_initialize'_first`). `etcdmain`'s initializer finds prometheus initialized and adds nothing to it.
 
-**The order.** In the program to come `dist.server` imports `etcdmain`, so `etcdmain`'s initializer runs inside `dist.server`'s and not after it. What the
-proof uses is that `etcdstart`'s runs first, and it still does (Goose runs the imports from the last). `wp_initialize'_first` then needs one line more.
+**The order.** In the program to come `dist.server` imports `etcdmain`, so `etcdmain`'s initializer runs inside `dist.server`'s and not after it. Goose runs
+the imports from the last, and there `etcdstart`'s is not the first any more: eleven run before it, `storage/wal`'s first. `InitPromLinked.lean` has to be redone
+for that order (`notes/real-startup-plan.md`, "The program with etcd's `main` in it").
 
 Linking tier.
 -/

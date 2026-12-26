@@ -596,8 +596,8 @@ prometheus's fact at that name. `isPkgInit etcdmain` has it only at some name (`
 initialized before. At the program's start nothing is initialized, so a theorem beside it can say more: `dist.server.wp_initialize'_first` (`dist/server/InitPromLinked.lean`) returns
 prometheus's fact at the run's name. It follows the imports that run first: `dist.server`, `etcdstart`, `v3rpc`, which imports prometheus. `v3rpc`'s step is the generated
 `wp_initialize'_ran`. No statement of a `wp_initialize'` or of a package fact changed. `Stage1.wrapperInit_metricsRights` then gives `embed.metricsRights` for `dist.server`'s initializer
-followed by `etcdmain`'s. In the real program `etcdmain`'s runs inside `dist.server`'s, after `etcdstart`'s: `wp_initialize'_first` gets one line for that import. A later change of the
-two packages' imports has to be made in `InitPromLinked.lean` by hand.
+followed by `etcdmain`'s. In the real program `etcdmain`'s runs inside `dist.server`'s, and `etcdstart`'s is no longer the first import to run: `InitPromLinked.lean` has to be redone for the
+new order (next section). A later change of the two packages' imports has to be made there by hand too.
 
 **On the crash side** nothing is missing: `ThmA` keeps the floors' stop rights and `spenderRest`'s outside, and gives the handler what `memberGenL_crash` takes.
 
@@ -610,6 +610,66 @@ in the second class, but `etcdMain_maint` does not cover a member started with t
 One way around is a wrapper that does not pass the flag. `etcdMain_maint` then covers the member (once it is meaningful, see above), and the health client's specifications allow it to get no answer. What is lost is any
 check of the health address on the boots that run etcd's `main`. The wrapper chooses at random at every boot between `MainLogger` and etcd's `main` (`MainDeploymentLogger` on branch
 `p2-realmain`), and a member that boots by `MainLogger` still serves the address and is still checked. Whether that is acceptable is a person's decision.
+
+## The program with etcd's `main` in it: measured, and the plan (2026-12-25)
+
+The wrapper of branch `p2-realmain` (`2a6decb1ea2`, not approved: `Args`, `etcdEnvSet`, `EtcdMain`, and `MainDeploymentLogger`'s random choice between `MainLogger` and `EtcdMain`) was
+translated and the whole tree built around it, on top of `d597963b018`. Two theorems were replaced by temporary axioms to measure the rest, `netutil.GetDefaultHost.spec` and the proof of
+`MainDeploymentLogger`, whose body changed. Nothing of the measurement is committed.
+
+**What the import of `etcdmain` changes.**
+
+- Configuration: nothing. No new TOML line, no `sorry` in the translation; only `dist/server`'s two files change.
+- No other package's fact changes. `dist.server`'s stays `True` and its imports, but is stated at `HasLC.hasLC` only, as `etcdmain`'s is.
+- `PkgTable`: 245 packages become 333, none goes. `server.regQs`: 15 entries become 16, equal to `etcdmain`'s; `server_regQsOk` still holds.
+- `server.wp_initialize'` and its two variants get the premise `netutil.GetDefaultHost.spec` (`embed`'s `init` calls it). It must not reach a top-level statement: T4, an axiom (+1) or a Go model (0).
+  Its users are `AdequacyMember`, `BootBad`, `bootonly/BootOnlyRobust` (twice) and `ThmA`.
+- `InitPromLinked.lean`: the imports run in the order `storage/wal`, `features`, `etcdhttp`, `etcdserver`, `config`, `featuregate`, `types`, `zap`, `primitive`, `net/http`, `net`,
+  `etcdstart`, `deployment`, `etcdmain`, `time`, `strings`, `strconv`, `os`. The proof regenerated for this order builds.
+- Trust base: no existing axiom changes or goes. New: `GetDefaultHost` (above) and the opaque `os.signal.Notify.impl`, which etcd's signal handling uses.
+- `etc/omitted-inits.py` takes `dist/server` as the earlier main (`OLD_MAIN`), which then contains etcd's main: 79 lines of its list no longer agree. It needs another fixed reference.
+
+**The proof, in order.**
+
+1. `Args(c)` is the text of `etcdmain.mainArgs c ps`. `time.Duration.String` must be known to return `time.durationText` of a duration that is not negative.
+2. `etcdEnvSet`: a loop over `os.Environ`. When it returns false, every variable `ETCD_*` reads empty (`envOf_mem_envList`).
+3. `EtcdMain`: returns only when one of the three checks fails, because `etcdmain.Main` does not return.
+4. The random choice in `MainDeploymentLogger`: a case split, with a hypothesis for the call of `EtcdMain` beside the one for `MainLogger`.
+5. The package state: `EtcdMain` needs `ownInitLb`, which `ThmA` gives up (`startOver`) before the call. The specs of `MainDeployment` and `MainDeploymentLogger` take it, and the branch of
+   `MainLogger` gives it up itself.
+6. The crash invariant: a member may crash under one path and recover under the other, so both are at `Stage1.memberI`. `ThmA` is over any interface, so the join is a theorem at `memberI`,
+   or `ThmA` takes the boot and the run as hypotheses.
+
+Steps 4 to 6 wait for the decision about `EnableTracing`: `dist.server` imports `etcdstart`, whose initializer has fixed tracing off before `etcdmain.Main` runs. The program needs an
+`etcdstart` that does not fix it, and its users (the branch of `MainLogger` among them) must know that tracing is off in another way.
+
+**The premises of `Stage1.etcdMain_run`, and what `ThmA` has at the call.**
+
+| Premise | At that point |
+|---|---|
+| `mainBooted` | from `Stage1.etcdMain_boot`, in place of the slot's `inv_alloc`; `mainCrash` goes to the crash handler |
+| `wrapperGives` | from the wrapper's checks (`proxyEnvSet`, `etcdEnvSet`) |
+| `isPkgInit etcdmain` | from `isPkgInit server` |
+| `ownInitLb` | there, before `startOver` (step 5) |
+| `threadTok`, `configRepr` (at the client plan's auth mode, `Stage1.memberFlags_auth`) | there |
+| `DefaultLogLevel` read-only | missing: needs a conjunct of `logutil`'s package fact, which moves 13 trust rows; not approved |
+| `argsSl` | from `Args` (step 1) |
+| `memberDistFacts`, `monoListLbOwn high`, `authExpiryCap`, `spenderRun`, `startBoth g` | there (the row `Rg`) |
+| `lisAddrProto` at grpc's protocols | missing: waits for the listening law |
+| `grpcAddrAt` at the client address | from `memberDistFacts` |
+| `embed.metricsRights` | `Stage1.regKeys_allocPromhttp` and `server.wp_initialize'_first`, in place of `regKeys_alloc` and `wp_initialize'` |
+| `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
+| `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
+| `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
+| `MainLaws` | ten missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `storeTracing` (false as stated), `gomaxprocs`, `numCPU`, `urlsString` (moves 15 rows), `timeoutTransport`, `compact`, `sprintfEnabled` |
+
+**What differs with the choices that are open.**
+
+| Choice | If yes | If no |
+|---|---|---|
+| `Args` passes `--listen-metrics-urls` (the Go does when `Health` is set) | a health deployment needs `serveMetrics`, the right to listen at the health address, the floor claimed before readiness, and the full `Etcd.Close`. Until then only `Health = ""` is covered | `etcdMain_maint` covers it, with no check of the health address on the boots that run etcd's `main` |
+| the wrapper returns when `NOTIFY_SOCKET` is set | one check more in `EtcdMain`, one conjunct more in `wrapperGives`; `notifySystemd` can be proved | a trusted model of the send (+1) |
+| signals may arrive | an extension, and the full `Etcd.Close` with `EtcdServer.Stop` | a small proof of `HandleInterrupts`; the assumption is written down |
 
 ## What `serveCtx.serve` builds before it serves (2026-12-25, P9 to P11)
 
