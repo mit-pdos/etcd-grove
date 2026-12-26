@@ -96,6 +96,11 @@ interpretation keyed by incarnation, D4b, and idutil's clock assumption, that th
 back across a restart, `nonissues/etcd-request-id-restart-reuse.md`, spans a member's restarts); the feature
 gates' environment assumption (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
 
+**Netlink replies come from the kernel** (a closed-world assumption, as that only the deployment's programs listen at its addresses): `netutil.GetDefaultHost`, which the
+initializer of etcd's `server/embed` calls (a member imports it once it runs etcd's own `main`), reads the machine's routes over a netlink socket, and its axiom assumes that every reply on that socket comes from the kernel. No
+reply of the kernel makes the Go code panic. A forged one can: a process with `CAP_NET_ADMIN` in etcd's network namespace could send it, and the deployments run no such process
+(coordinator-E, #102 8093172683; `Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
+
 **Lease mode.** Kubernetes workloads grant no leases. In a well-formed deployment
 `d.Cluster.Workloads` is empty, auth is off and there is no compactor. Both Kubernetes
 proofs start members of a well-formed cluster at mode `.none`, even when the enclosing

@@ -85,6 +85,11 @@ only fail, not after); no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); a cras
 is not torn (bbolt's `BoltCrashDb`), and every frame a fresh WAL reader accepts in a `.wal` file has its core
 but its `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a torn frame).
 
+**Netlink replies come from the kernel** (a closed-world assumption, as that only the deployment's programs listen at its addresses): `netutil.GetDefaultHost`, which the
+initializer of etcd's `server/embed` calls (a member imports it once it runs etcd's own `main`), reads the machine's routes over a netlink socket, and its axiom assumes that every reply on that socket comes from the kernel. No
+reply of the kernel makes the Go code panic. A forged one can: a process with `CAP_NET_ADMIN` in etcd's network namespace could send it, and the deployments run no such process
+(coordinator-E, #102 8093172683; `Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
+
 **Request IDs and token prefixes**
 - The request ID issue record survives a crash. `idIssue_crash_interp` distinguishes
   incarnations of a restarted generator. The clock assumption spans restarts

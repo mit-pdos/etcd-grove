@@ -68212,3 +68212,11 @@ The two production deployment statements are unchanged.
   `time.ParseDuration` reads back.
 - **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
 - **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+
+### 2026-12-26: `netutil.GetDefaultHost`, an axiom in place of a premise (coordinator-E, #102 8088818225 and 8093172683)
+
+- **Defect.** The initializers of `embed` and `etcdmain`, and with them every theorem about etcd's `main`, took `GetDefaultHost`'s spec as a premise (`hhost`), which nobody can prove: its body reads the kernel's routes.
+- **Change.** The axiom `netutil.GetDefaultHost.implOk`, of the opaque body: the call returns some string and some error, without a panic. The premise is gone.
+- **Assumption.** Every reply on the call's netlink socket is the kernel's. A process with `CAP_NET_ADMIN` in the same network namespace could forge one that panics the call (`nonissues/etcd-netutil-netlink-reply-unchecked.md`).
+  The deployments are a closed world without such a process: the headers of the files that state `etcd_robust`, `etcd_robust_nocrash` and `k8s_robust` say so. Only comments of those files change.
+- **Rows.** One new opaque body, `GetDefaultHost.impl`; 11 axioms change meaning.
