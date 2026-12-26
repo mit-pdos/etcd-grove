@@ -6455,3 +6455,10 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   `time.durationString`, the text of any duration, `-` included. `time.durationText` was here already (`Spec/time/ParseDuration.lean`).
 - **Proposed change.** These four specs in place of Perennial's (they imply them), with the definitions of the text and `Proof/time/DurationFormat.lean`. General facts of the
   standard library: they belong there. Perennial's own callers use its weaker `String` spec with the pattern `as %s -`, which would have to be adapted. Nothing trusted.
+- **Where.** `mainArgs` (`examples/etcd/dist/server/MainArgs.lean`), the command line for a member run by etcd's own `main`, has the text of a period (`--corrupt-check-time`), which etcd
+  reads back with `time.ParseDuration`. A Go program builds that text with `Duration.String`. Perennial translates `String`, `format`, `fmtInt` and `fmtFrac` with their bodies, but its
+  specs say how many bytes are written, not which.
+- **Workaround here (proved, no axiom).** `Spec/time/{fmtInt,fmtFrac,Duration__format,Duration__String}.lean`, with their proofs and `Proof/time/DurationLinked.lean`: `String` returns
+  `time.durationString`, the text of any duration, `-` included. `time.durationText` was here already (`Spec/time/ParseDuration.lean`).
+- **Proposed change.** These four specs in place of Perennial's, with the definitions of the text and `Proof/time/{DurationTextFacts,DurationFormat}.lean`. General facts of the standard
+  library: they belong there. A caller that names the result of `String` and drops the postcondition (`as %s -`) has to be adapted. Nothing trusted.

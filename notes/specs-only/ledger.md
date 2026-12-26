@@ -68274,3 +68274,10 @@ The two production deployment statements are unchanged.
   claimed but that it is a function. `HandleMetrics` is proved over the axiom `promhttp.Handler.implOk`. The four fields are gone from `MainLaws` and `embed.ServeClientsLaws`.
 - **Statements that changed for it**: `embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked` and `Stage1.serveClients_linkedKeepalive` take `net.http.godebugHttpmuxgo121 ≠ "1"`, which `HandleFunc_spec` needs and the member has.
 - **Decision**: open. The packet is `/shared/tmp/ps2/p2-su-peers/bodies/request.md`.
+### 2026-12-25: `time.Duration.String` returned some string
+
+- **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
+- **Defect**: too weak. They said how many bytes are written, not which. A program that passes a period on a command line (`mainArgs`: `--corrupt-check-time`) needs the text that
+  `time.ParseDuration` reads back.
+- **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
+- **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
