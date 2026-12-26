@@ -557,7 +557,7 @@ It is an address of its own, not the client address.
 | the client address at the table (`grpcAddrAt`) | yes, from `memberDistFacts`' address fact, in all four classes |
 | `configRepr`, `threadTok` | yes |
 | `ownInitLb` | yes, but `ThmA` turns it into `startOver` first; `etcdMain` needs it before that |
-| `embed.metricsRights` | the rights are allocated at the start (`Stage1.regKeys_allocPromhttp`), but prometheus's fact at their registry name is missing (below). `server.regQs` grows once the program imports `etcdmain`; the check of distinct names is then redone |
+| `embed.metricsRights` | yes, once the program imports `etcdmain`: `Stage1.wrapperInit_metricsRights` (`MetricsRightsLinked.lean`) gives it from the program's start (below). `Stage1.mainRegQsOk_promhttp` is the check of distinct names for `etcdmain`'s packages |
 | `isPkgInit etcdmain` | missing until the program imports `etcdmain`. Its initializer's proof has the hypothesis `netutil.GetDefaultHost.spec` |
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
@@ -579,7 +579,7 @@ and the arguments exist only later.
 **What moves in `ThmA`'s proof** (`member_crash_boot_R_any_at_input`), for the join:
 
 1. The allocation of the generation's slot (`inv_alloc Robust.memberRobustN`) is replaced by `Stage1.etcdMain_boot`. `mainCrash` goes to the crash handler, `mainBooted` into the row `Rg`.
-2. `regKeys_alloc server.regQs` is replaced by `Stage1.regKeys_allocPromhttp`.
+2. `regKeys_alloc server.regQs` is replaced by `Stage1.regKeys_allocPromhttp`, and `server.wp_initialize'` by its `_first` form, from the empty package state.
 3. `startOver_intro`, after `server.wp_initialize'`, goes away. `Rg` has `ownInitLb server.getIsPkgInit ∅` in place of `startOver`. `main` needs the package state: it sets grpc's
    logger and borrows `rafthttp`'s two timeouts, both by the holder of the state only. It ends the start itself. Nothing between that step and `MainLogger`'s call uses `startOver`.
 4. The configuration at the call has the client plan's auth mode. `ThmA` already has `configRepr` for the one with `d`'s, and the flags are the same (`Stage1.memberFlags_auth`).
@@ -587,10 +587,13 @@ and the arguments exist only later.
 The theorem's statement does not need to change for these. But it is over any interface `I`, and the two parts are at `Stage1.memberI`. So the join is a theorem at `memberI` beside it, or
 `ThmA` gets the lent directory and the run as hypotheses. The conclusions of the theorems above it (`clusterStartDCC_*`) stay.
 
-**A gap in `metricsRights`.** `regKeys_allocPromhttp` gives the rights at the run's registry name. `metricsRights_of_reg` also needs prometheus's fact at that name. After the
-initializers run, `isPkgInit etcdmain` gives it only at some name (`isPkgInitSome`), and `wp_initialize'` returns nothing more. Two ways out: the generated initializer of the
-program also returns prometheus's fact at the run's name (`etc/gen-init.py`, nothing trusted), or the package that registers the two metrics keeps the rights in its package fact, which moves
-fingerprints.
+**Where `metricsRights` comes from** (a gap until 2026-12-25). `regKeys_allocPromhttp` gives the rights at the run's registry name, and `metricsRights_of_reg` also needs
+prometheus's fact at that name. `isPkgInit etcdmain` has it only at some name (`isPkgInitSome`), and `wp_initialize'` promises no more, because it also covers a package that was
+initialized before. At the program's start nothing is initialized, so a theorem beside it can say more: `dist.server.wp_initialize'_first` (`dist/server/InitPromLinked.lean`) returns
+prometheus's fact at the run's name. It follows the imports that run first: `dist.server`, `etcdstart`, `v3rpc`, which imports prometheus. `v3rpc`'s step is the generated
+`wp_initialize'_ran`. No statement of a `wp_initialize'` or of a package fact changed. `Stage1.wrapperInit_metricsRights` then gives `embed.metricsRights` for `dist.server`'s initializer
+followed by `etcdmain`'s. In the real program `etcdmain`'s runs inside `dist.server`'s, after `etcdstart`'s: `wp_initialize'_first` gets one line for that import. A later change of the
+two packages' imports has to be made in `InitPromLinked.lean` by hand.
 
 **On the crash side** nothing is missing: `ThmA` keeps the floors' stop rights and `spenderRest`'s outside, and gives the handler what `memberGenL_crash` takes.
 
@@ -599,6 +602,10 @@ lacks: `embed`'s `serveMetrics` with an address, whose mux also has `/metrics`; 
 claim of the KV floor **before** the member is ready, because its health answers promise the floor (`memberHealth_floor`). `clientMember_of_memberUp` claims
 it only at readiness, so `Stage1.clientFrom` would take `startClaimed` in place of `startBoth`. The health endpoints of the client port promise no floor. So a health deployment is
 in the second class, but `etcdMain_maint` does not cover a member started with that flag.
+
+One way around is a wrapper that does not pass the flag. `etcdMain_maint` then covers the member, and the health client's specifications allow it to get no answer. What is lost is any
+check of the health address on the boots that run etcd's `main`. The wrapper chooses at random at every boot between `MainLogger` and etcd's `main` (`MainDeploymentLogger` on branch
+`p2-realmain`), and a member that boots by `MainLogger` still serves the address and is still checked. Whether that is acceptable is a person's decision.
 
 ## What `serveCtx.serve` builds before it serves (2026-12-25, P9 to P11)
 

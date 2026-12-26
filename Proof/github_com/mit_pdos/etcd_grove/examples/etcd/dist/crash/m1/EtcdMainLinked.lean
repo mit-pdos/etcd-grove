@@ -148,7 +148,7 @@ abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Opti
      (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) cv.Client' Svc) ∗
      -- its generation's start of what the clients have seen (`memberBoth_alloc`, from the invariant of `etcd_dist`'s boot)
      startBoth d.cfg.auth g (c.view d.cfg.auth) (memberIdD d i) high ∗
-     -- the program's rights to register promhttp's two metrics (`Stage1.metricsRights_of_reg`, `Stage1.regQsOk_promhttp`)
+     -- the program's rights to register promhttp's two metrics (`Stage1.wrapperInit_metricsRights`)
      embed.metricsRights (hG := hG)
      ⊢ |={⊤}=>
       WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} ∗

@@ -133,8 +133,8 @@ def Stage1.clientFrom (g : Option GName) (Svc : GrpcSvc etcdDistGF) (la : GoStri
     kvWlIsM d.cfg.auth (c.view d.cfg.auth).kv none ∗ embed.metricsRights (hG := hG))
 
 /-- **promhttp's rights, from the run's registration rights** (`Stage1.regKeys_allocPromhttp`), once prometheus is initialized **at the run's registry name**.
-The fact of a package that imports prometheus, `etcdmain`'s say, has prometheus's only at some name (`isPkgInitSome`), and no `wp_initialize'` of a program
-returns it at the run's: whoever joins `main` to the crash boot has to get it from the initializer's proof. -/
+The fact of a package that imports prometheus, `etcdmain`'s say, has prometheus's only at some name (`isPkgInitSome`). The first run of the program's
+initializer returns it at the run's (`dist.server.wp_initialize'_first`; `Stage1.wrapperInit_metricsRights`, `MetricsRightsLinked.lean`). -/
 theorem Stage1.metricsRights_of_reg [prometheus.PromRegGS etcdDistGF] (L : GooseLocalGS etcdDistGF) (q : GoString) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
