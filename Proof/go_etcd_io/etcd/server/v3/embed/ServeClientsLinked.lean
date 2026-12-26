@@ -10,7 +10,7 @@ The hypotheses left, `embed.ServeClientsLaws`, none of them proved here:
   axiom `http.ServerServe_noConn_implOk`, which is not used;
 * `handleDebug`, `handleVersion`, `handleMetrics`: the three functions are translated by name only.
 
-grpc's `Serve` and one `Stop` after it are the axiom `grpc.Server.Serve.wp_proof` (`ServeLinked.lean`): **a proposal, not approved**.
+grpc's `Serve` and one `Stop` after it are the axiom `grpc.Server.Serve.wp_proof` (`ServeLinked.lean`; approved, #102 8088818225).
 
 And three that a member gives (`examples/etcd/dist/crash/m1/MemberClientsLinked.lean`): `hV`, `law_Server` (`embed.clientServer.law`), `hHealth`.
 -/

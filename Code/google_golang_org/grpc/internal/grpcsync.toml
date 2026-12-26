@@ -3,7 +3,7 @@
 # translates `Server`; `NewEvent`'s name.
 # (W1, 2026-11-26) `NewEvent` with its body (`&Event{c: make(chan struct{})}`): what `grpc.NewServer` calls
 # (grpc-s0, 2026-12-03, #81 group S stage 0) `Event.HasFired` and `Event.Done` with their bodies (the server's `Serve`/`handleRawConn`).
-# (2026-12-26, proposal, not approved) `Event.Fire` with its body: what `Server.Stop` calls.
+# (2026-12-26, approved, #102 8088818225) `Event.Fire` with its body: what `Server.Stop` calls.
 translate = ["!*", "NewEvent", "Event.HasFired", "Event.Done", "Event.Fire"]
 imports = ["!*", "sync/atomic", "google.golang.org/grpc/internal/buffer"]
 translate_types = true

@@ -10,8 +10,8 @@ The hypotheses left, none of them proved here:
 * `law_preface` (`embed.grpcPreface.law`): grpc's clients write the HTTP/2 preface first. It is the statement of the axiom `grpcCliPI_first`, which
   is not used.
 
-`embed.grpcServeStop.law`, grpc's `Serve` and one `Stop` after it, is the axiom `grpc.Server.Serve.wp_proof` in its form with `Stop`: **a proposal, not
-approved** (2026-12-26).
+`embed.grpcServeStop.law`, grpc's `Serve` and one `Stop` after it, is the axiom `grpc.Server.Serve.wp_proof` in its form with `Stop`
+(approved, #102 8088818225).
 -/
 module
 

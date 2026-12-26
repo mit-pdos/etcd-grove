@@ -152,7 +152,7 @@ or a claim that the model has every grpc-go behaviour of `GracefulStop`, must ac
 `GracefulStop` returning needs the client, or the network, to close such a connection). Not fixed in the model
 on this branch (the grpc lead's decision).
 
-## After the listening law (2026-12-25; proposed, not approved)
+## After the listening law (2026-12-25; approved, #102 8088818225)
 
 `grpcAddrAt_lisAddrProto` (`Proof/google_golang_org/grpc/InvGrpcListenOk.lean`, a theorem) names the protocols of an address that serves gRPC, and
 `grpcCliPI` has a second law, the axiom `grpcCliPI_first`: what it admits is a prefix of the preface or starts with it. This changes three passages above.
@@ -166,3 +166,4 @@ on this branch (the grpc lead's decision).
 What a raw program can write is unchanged: a dialer a prefix of the preface, an acceptor nothing.
 Attacks on the law, by another agent of the same team: no counterexample. The best was a client that follows a redirect to a gRPC address. No
 sender with a spec does (`notes/axiom-review/http-reqat-no-query.md`), and none may without `httpProtoAt` of the target.
+The approval asks for a gate that checks this, in a branch of its own: not written yet (2026-12-26).

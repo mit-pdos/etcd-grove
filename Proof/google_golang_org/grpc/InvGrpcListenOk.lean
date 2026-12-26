@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS] [σ : NetSlotGS]
 
-/-- (PROPOSAL, not approved, 2026-12-25; a theorem, no new trust; review `notes/axiom-review/grpc-clipi-preface.md`, last section)
+/-- (2026-12-25, approved, #102 8088818225; a theorem, no new trust; review `notes/axiom-review/grpc-clipi-preface.md`, last section)
 **An address that serves `Svc` may be listened at, by grpc's own protocols for `Svc`** (`lisAddrProto`, what
 `transport.NewListenerWithOpts` and the contract of its listener take). `grpc.Server.Serve` asks of a listener that is not `net.Listen`'s own that
 its connections follow `grpcCliPI Svc` and `grpcSrvPI Svc` (`grpcServeTokLis`), so the names are needed; `grpcAddrAt_proto` hides them.

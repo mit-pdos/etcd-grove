@@ -15,7 +15,7 @@ The hypotheses left:
 * the member: `memberStart.law` (its storage), `hStart` (`EtcdServer.Start`), `hEr` and `hW` (what `Er` and `W` say). For a member of the
   deployment these are proved: `Stage1.memberStart_linked`, `Stage1.serverStart_linked` (`examples/etcd/dist/crash/m1/MemberStartLinked.lean`),
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over
-  `transport.NewTimeoutTransport.specReadable` (from an axiom: proposed, not approved), and the facts of `Robust.memberFm`;
+  `transport.NewTimeoutTransport.specReadable` (from an axiom: approved, #102 8088818225), and the facts of `Robust.memberFm`;
 * `slices.Compact`, which Perennial does not translate;
 * for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law` and `afterStart.law`, which rests on `osutil.HandleInterrupts.law`,
   `etcdmain.notifySystemd.law` and `types.URLs.String.law`.

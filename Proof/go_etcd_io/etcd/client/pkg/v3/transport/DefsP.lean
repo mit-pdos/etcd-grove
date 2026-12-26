@@ -72,7 +72,7 @@ abbrev transport.NewTimeoutTransport.implSpecP (impl rtImpl : val) (Q : http.Htt
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         (□ ∀ H : http.HttpNet GF, http.transportRtOkP Q H rtImpl tr) ∗ http.transportOkP Q tr }}
 
-/-- **`transport.NewTimeoutTransport.implSpecP` whose error can be read** (proposal, not approved, 2026-12-26): `errReadable err` in place of
+/-- **`transport.NewTimeoutTransport.implSpecP` whose error can be read** (2026-12-26, approved, #102 8088818225): `errReadable err` in place of
 `err ≠ nil`; the premise and the success are the same. etcd's main searches the error for a `*DiscoveryError` and logs it with `zap.Error`.
 
 True of Go: with no certificate and no key, `NewTransport` (`transport/transport.go:27`) fails with an error of `os.ReadFile` (`*fs.PathError`), of

@@ -28,7 +28,7 @@ Both by reading. A program that embeds etcd and calls `SetupGlobalLoggers` at de
 
 # The other axioms that state the package fact
 
-grpc's package fact `grpcInit` says that `EnableTracing` is read-only and `false` from initialization on. The proposal gives this up until the end of the program's start.
+grpc's package fact `grpcInit` says that `EnableTracing` is read-only and `false` from initialization on. The conversion (A1, approved, #102 8088818225) gives this up until the end of the program's start.
 Three axioms whose Go function reads the variable then gain a premise: `ClientConn.Invoke`, `ClientConn.NewStream`, `Server.Serve`. In 21 others the fact is a premise, so they
 get stronger. **Does one of the 21 read the variable, so that it needs the premise too? No**: neither check below reaches a read (2026-12-25; grpc v1.84.0, go1.27.3, the pins of the repository).
 
