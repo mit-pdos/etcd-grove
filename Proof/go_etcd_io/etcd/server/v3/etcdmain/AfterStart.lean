@@ -208,7 +208,7 @@ theorem etcdmain.afterStart.law_holds (S : embed.CfgRefs → etcdmain.MainSt) (d
           wp_apply wp_Warn lg _ _ $$ []
           · iframe #
           try wp_auto
-        wp_apply wp_URLsString _ _ hlen $$ [] as %us -
+        wp_apply wp_URLsString _ _ hlen hplain $$ [] as %us -
         · iframe #
         try wp_auto
         wp_if_destruct

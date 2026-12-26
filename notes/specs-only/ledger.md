@@ -8,6 +8,16 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-25: `URLs.String` reads a URL's `User`, and etcd's main's laws were stated for more than a member (`p2-su-wrapper/2026-12-25`)
+
+- **Specs.** `types.URLs.String.law` (`Spec/go_etcd_io/etcd/client/pkg/v3/types/URLs__String.lean`) and `Skel.distMainLaws.law` (`crash/m1/MainBranchHoldsLinked.lean`), hypotheses.
+- **Defect.** The first took any URL. `URL.String` reads `*u.User` if the field is not nil, and the law owned nothing there. The second was for every thread bound,
+  every service and every run, also with `GODEBUG=httpmuxgo121=1`, at which `HandleFunc` has no spec.
+- **Evidence.** Reading (`net/url/url.go`, `Userinfo.String`; `HandleFunc_spec`, `Proof/net/http/Boundary.lean`). The axiom `http.URLStringAny_ok` has the first defect too: known,
+  `notes/axiom-review/translated-bodies.md`.
+- **Change.** The first takes plain URLs (`http.urlRootPlain`), which its one caller has. The second takes what `Stage1.etcdMain_run` has: `Stage1.MainPremises`, the thread bound, `Stage1.ServedAs`.
+- **Decision.** Made on the proposal branch; no top-level theorem and no axiom changes.
+
 ## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
 
 - **Spec.** `defaultFeatureSupportChecker.CheckClient.implOk`'s premise `checkClientOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`).

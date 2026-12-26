@@ -10,7 +10,8 @@ there (`EtcdMainStartLinked.lean`). `startEtcdOrProxyV2` stores to `grpc.EnableT
 is initialized (`pkgInitOff grpcFixers`; #102, A1). `Stage1.wrapperGives` says that `examples/etcd/dist/server` is, which imports none of
 them. No program calls it yet: the member's program does not run etcd's `main` in this tree. What is left:
 
-* `etcdmain.MainLaws`: the Go functions with no proof, or with a trust-boundary spec that is not proved, or not linked yet;
+* `etcdmain.MainLaws`: the Go functions with no proof, or with a trust-boundary spec that is not proved, or not linked yet. **They cannot all be proved as the tree
+  is** (by reading): `sprintfEnabled` is false of Perennial's `fmt`, and seven are about functions that no package's `Assumptions` pins (`MainBranchHoldsLinked.lean`);
 * `Stage1.wrapperGives`: what the Go wrapper around `etcdmain.Main` checks or initializes, and nothing in etcd does;
 * the premises that `Stage1.liveLaws` and the crash theorems have already (`WellFormed`, `EtcdEnv`, the names of the start, the bounds of adequacy);
 * the rows of the precondition, each with a comment that says who gives it.

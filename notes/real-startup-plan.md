@@ -787,7 +787,7 @@ postcondition.
 | Statement | Precondition | How |
 |---|---|---|
 | `Stage1.etcdMain_boot` | derived | `Stage1.mainRows_of_boot`; no named row |
-| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is nine laws, none known to be false |
+| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is nine laws; one is false of Perennial's `fmt`, and others are about functions with no body in the model ("The hypotheses left", below) |
 | `MainPremises`, `Stage1.mainBooted` | `mainBooted`: derived; `MainPremises`: read only | the premises are those of the landed crash theorems, taken together there |
 | `ServedAs` | derived | `Stage1.servedAs_plain`, `servedAs_maint`, `servedAs_snapshot` |
 | `wrapperGives` | named | the environment row above |
@@ -807,7 +807,8 @@ A search of the translations for every store to a package variable outside an in
 |---|---|
 | `etcdmain.storeTracing.law` | **proved** (`etcdmain.storeTracing_law_holds`), with a changed text: the package state says that no package of `grpcFixers` is initialized. As stated at the audit it was false (Lean) |
 | `osutil.HandleInterrupts.law`, `etcdmain.notifySystemd.law` | read only: no store to a package variable, and the post is `True` |
-| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law`, `featuregate.sprintfEnabled.law` | read only: translated by name; the post says that some value is returned |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law` | read only: translated by name; the post says that some value is returned. "The hypotheses left", below, says why that is not enough |
+| `featuregate.sprintfEnabled.law` | true of Go, **false of Perennial's `fmt`** (by reading) |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
 | `transport.NewTimeoutTransport.specReadable` | read only: the axiom there is, with an error that can be read |
 | `embed.grpcServeStop.law` | read only: `Serve`'s axiom, and that a later `Stop` returns |
@@ -873,10 +874,11 @@ What is proved, from hypotheses:
 - `etcd_safe_of` (`etcd/dist/crash/m1/EtcdSafeOfLinked.lean`) and `k8s_robust_of` (`k8s/dist/crash/RobustOfLinked.lean`): the two crash theorems, from
   `distDefaultHost.law` (`embed`'s `init()`) and `Skel.distMainBranch.law` (the branch that runs `server.EtcdMain`).
 - `distMainBranch_of` (`etcd/dist/crash/m1/MainBranchHoldsLinked.lean`): the second law, from
-  - `distMainLaws.law`: `etcdmain.MainLaws`. Its field `storeTracing` is false until the start's package state leaves `grpc.EnableTracing` writable (A1 of #102),
-    so the theorem says nothing of a program yet;
-  - `grpcListen.law`: an address that serves gRPC may be listened at by grpc's protocols;
+  - `distMainLaws.law`: `etcdmain.MainLaws` at every member;
   - `distMainBranchHealth.law`: the branch at a member with a health address.
+
+  The store to `grpc.EnableTracing` is proved, by the proposed rule A1 of #102. The right to listen at the client address is a theorem, `grpcAddrAt_lisAddrProto`, proposed and
+  waiting for the reviewers.
 
 What is not proved, and does not build on the branch:
 
@@ -884,3 +886,33 @@ What is not proved, and does not build on the branch:
 - The no-crash theorems (`etcd_kv_safe_nocrash`, `k8s_safe_nocrash`, `etcd_safe_nocrash`). Their own boots need `EtcdMain.atShare.law`; or they follow from the
   crash theorems. Not decided.
 - The scaffold theorems `etcdBootCOff_viaSlot`, `_comp` and `_img`, and what imports them: theorem A now takes the branch.
+
+### The hypotheses left (an audit by reading, 2026-12-25)
+
+`distMainLaws.law` is stated for what `Stage1.etcdMain_run` has: a member of a well-formed deployment, `threadBound = etcdThreads`, a service the member serves.
+
+| Law | Of Go | In the model, as the tree is | What a proof needs |
+|---|---|---|---|
+| `sprintfEnabled` | true | **false**: `printValue` of the `atomic.Value` calls `reflect.Value.Field`, which is stuck in range; then `fmtsort.Sort` is stuck on a map | models of both in Perennial, or another log line in etcd |
+| `gomaxprocs`, `numCPU` | true | no body | a trusted body, or a model in Perennial |
+| `urlsString` | true | no body | translate `URLs.String`; then `StringSlice.specP` and `strings.Join` |
+| `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
+| `handleDebug`, `handleVersion` | true | no body | translate them; then `HandleFunc_spec`, at `Stage1.MainPremises.mux` |
+| `handleMetrics` | true | no body | translate it; `promhttp.Handler` proved or trusted |
+| `serveStop` | true | `Stop` has its body; `Serve` is an axiom that keeps the server | a stronger axiom for `Serve`, or a proof of it |
+| `preface` | true with no proxy and no TLS | the axiom `grpcCliPI_first`, word for word | the reviewers |
+| `httpServe` | true | the axiom `http.ServerServe_noConn_implOk`, word for word (proposed) | the reviewers |
+| `timeoutTransport` | true | an opaque body with an axiom that says only `err ≠ nil` | a stronger axiom, or the body |
+| `handleInterrupts` | true if no signal comes | body; `signal.Notify`'s axiom says that none comes | a proof; whether signals come is not decided |
+| `notifySystemd` | true | body, but `net.DialUnix` has none | an empty `NOTIFY_SOCKET`, or a model of the unix socket: not decided |
+| `distDefaultHost.law` | true if the kernel's messages are well formed | no body | a trusted body, or a model of the netlink call |
+| `distMainBranchHealth.law` | true | not provable: it runs all of the above | the rows above; `serveMetrics`; the second `HandleMetrics`, which finds the two metrics registered; requests for `/metrics` |
+
+**No body** means that no package's `Assumptions` says what the function runs, and the law is for every `go.Semantics`. One that makes the function panic refutes it (the argument of
+the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law can be had neither as a theorem nor as an axiom before the function has a body, translated or trusted.
+
+**The same holds of the crash theorems themselves**: the program runs these functions, so `etcd_robust.spec` and `k8s_robust.spec` over it cannot be proved until they have bodies, and
+`sprintfEnabled`'s call is on every run of `etcdmain.Main` (the member's command line sets `--feature-gates`).
+
+For the health branch: `healthProtoOf.req` admits a request for any path, so `/metrics` must be safe to serve, with every collector of the registry. With `req` cut to the health
+paths, which is all that our clients ask for, the handler of `/metrics` would need nothing. Not tried.

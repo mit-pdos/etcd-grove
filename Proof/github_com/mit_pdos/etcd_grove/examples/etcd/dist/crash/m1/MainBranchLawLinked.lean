@@ -6,7 +6,7 @@
 * `distMainBranch.law`: at every member of these classes, `mainBranch.holds` (`robust/MainBranch.lean`).
 
 The crash theorems at `Stage1.realRGuarded` take the law. It cannot be proved here: `etcdmain.Main` at this member is above them in the imports
-(`EtcdMainLinked.lean`). `MainBranchHoldsLinked.lean`, above both, proves it from three laws that nobody has proved, so no deployment theorem follows yet.
+(`EtcdMainLinked.lean`). `MainBranchHoldsLinked.lean`, above both, proves it from two laws that nobody has proved, so no deployment theorem follows yet.
 
 Linking tier (`realRGuarded` is in a linking module).
 -/

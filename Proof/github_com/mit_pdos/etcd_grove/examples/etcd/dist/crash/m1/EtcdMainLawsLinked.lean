@@ -133,8 +133,8 @@ theorem Stage1.deployed_notifySystemd (L : GooseLocalGS etcdDistGF) (ig : GoStri
   iintro *
   itrivial
 
-/-- `URLs.String()`, on at most one URL. -/
-theorem Stage1.deployed_URLsString (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL) (hus : us.length ≤ 1)
+/-- `URLs.String()`, on at most one URL, a plain one. -/
+theorem Stage1.deployed_URLsString (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (sl : GoSlice) (us : List _root_.Perennial.net.url.URL) (hus : us.length ≤ 1) (hplain : ∀ u ∈ us, http.urlRootPlain u)
     (h : letI : GooseLocalGS etcdDistGF := atCtx L
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       types.URLs.String.law (GF := etcdDistGF) (hG := hG)) :
@@ -145,7 +145,7 @@ theorem Stage1.deployed_URLsString (L : GooseLocalGS etcdDistGF) (ig : GoString 
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro ⟨⟨Hown, #Hsrv, #Hmain, Hmet⟩, Hobj⟩
-  iapply h sl us hus $$ [Hobj]
+  iapply h sl us hus hplain $$ [Hobj]
   · iframe Hobj; try iPkgInit
   inext
   iintro *

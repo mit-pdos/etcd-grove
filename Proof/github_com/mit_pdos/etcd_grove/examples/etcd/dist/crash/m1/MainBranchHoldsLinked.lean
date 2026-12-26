@@ -2,13 +2,20 @@
 
 **The etcd-main branch at the crash theorems' member, from the laws that are still open** (proposal, 2026-12-25; the Go is `p2-realmain`'s, not landed).
 
-* `distMainBranch_of`: `distMainBranch.law`, which the crash theorems take, from three hypotheses, none of them proved:
-  * `distMainLaws.law`: `etcdmain.MainLaws` at every member's service. **One field, `storeTracing.law`, is false** until the start's package state leaves
-    `grpc.EnableTracing` writable (proposal A1 of #102), so `distMainBranch_of` says nothing of a program yet;
-  * `grpcListen.law`: an address that serves gRPC may be listened at by grpc's protocols (`grpcAddrAt` is sealed);
+* `distMainBranch_of`: `distMainBranch.law`, which the crash theorems take, from two hypotheses, neither of them proved:
+  * `distMainLaws.law`: `etcdmain.MainLaws` at every member. It **cannot be proved as the tree is**, so `distMainBranch_of` says nothing of a program yet:
+    * `sprintfEnabled` is false of Perennial's `fmt`: `Sprintf("%v")` of a struct is stuck at `reflect.Value.Field` (by reading). The Go is safe;
+    * `gomaxprocs`, `numCPU`, `urlsString`, `compact` and `serveClients`' three handlers are about functions translated by name only. No package's
+      `Assumptions` says what these run, and the law is for every `go.Semantics`. Each needs a translated body, or a trusted one;
   * `distMainBranchHealth.law`: the same branch at a member with a health address (`--listen-metrics-urls` starts a listener that `embed.StartEtcd`'s proof
-    does not cover);
-* `Stage1.mainBranch_holds` is its proof at a member without a health address.
+    does not cover). It runs the same functions, so the same holds of it;
+
+What it rests on besides:
+
+* the right to listen at the client address is `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`), a theorem, **proposed: it waits for the reviewers' approval**;
+* `main`'s store to `grpc.EnableTracing` is proved, by the proposed rule A1 of #102;
+
+`Stage1.mainBranch_holds` is the proof at a member without a health address.
 
 No top-level theorem takes any of these.
 
@@ -39,18 +46,16 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
-/-- **An address that serves `Svc` may be listened at by grpc's own protocols for `Svc`.** Not proved here: `grpcAddrAt` is sealed, and its exported law
-`grpcAddrAt_proto` does not name the protocols. -/
-abbrev grpcListen.law : Prop :=
-  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics] [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] [σ : NetSlotGS]
-    (L : GooseLocalGS etcdDistGF) (a : GoString) (Svc : GrpcSvc etcdDistGF),
-    grpcAddrAt (Gg := G) a Svc ⊢ lisAddrProto (hG := ⟨G, atCtx L⟩) a (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)
-
-/-- **`etcdmain.MainLaws` in every generation of a member's machine**, for any service its clients call. **False today**, by its field `storeTracing`. -/
+/-- **`etcdmain.MainLaws` at every member of the deployment's program**, in every generation of its machine: with what `Stage1.etcdMain_run` knows there, the
+premises on the deployment (`Stage1.MainPremises`), the thread bound, and that the clients' service is one that the member serves (`Stage1.ServedAs`). Not
+proved. Two kinds of field cannot be proved as the tree is (see the file header). -/
 abbrev distMainLaws.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF) (Svc : GrpcSvc etcdDistGF),
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (lm : lease.Mode)
+    (g : Option GName) (backup : Bool) (L : GooseLocalGS etcdDistGF) (Svc : GrpcSvc etcdDistGF),
+    Stage1.MainPremises c d bl i lm → L.goose_go_local_context = lctx →
+    @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → Stage1.ServedAs c d i g backup Svc L →
     etcdmain.MainLaws (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) Svc
 
 section member
@@ -65,7 +70,7 @@ theorem Stage1.mainBranch_holds (input : Deployment) (c : ClusterNames) (d : Dep
     {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm) (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF)
     (hS : ∀ L : GooseLocalGS etcdDistGF, @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → Stage1.ServedAs c d i g backup Svc L)
     (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client Svc)
-    (hlisten : grpcListen.law) (hlaws : distMainLaws.law) :
+    (hlaws : distMainLaws.law) :
     mainBranch.holds input (Stage1.memberI c d bl i) c d bl i lm g Addr := by
   refine ⟨Stage1.mainLend hp, ?_⟩
   intro L hL ht cv x R qc D γb γm ds high hD Hinput
@@ -113,11 +118,9 @@ theorem Stage1.mainBranch_holds (input : Deployment) (c : ClusterNames) (d : Dep
       iunfold memberDistFacts at Hdf
       icases Hdf with ⟨-, #HA, -⟩
       iexact HA
-    ihave #Hlis : lisAddrProto cv.Client' (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) $$ []
-    · icases Hac with ⟨%σ, #Ha⟩
-      iapply hlisten (σ := σ) L $$ Ha
     have hrun := Stage1.etcdMain_run (c := c) (d := d) (bl := bl) (i := i) Addr hp L hL ht g backup Svc (hS L ht)
-      { cv with Auth' := d.cfg.auth } go!"etcd" argsSl (server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x)) ∅ high (hlaws L Svc)
+      { cv with Auth' := d.cfg.auth } go!"etcd" argsSl (server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x)) ∅ high
+      (hlaws c d bl i lm g backup L Svc hp hL ht (hS L ht))
     iapply wp_wand $$ [Hboot Hmet Hown Htok Hstart Hsp]
     · iapply hrun
       iframe Hboot
@@ -156,7 +159,7 @@ theorem Stage1.mainBranch_holds (input : Deployment) (c : ClusterNames) (d : Dep
 
 end member
 
-/-- **The branch at a member with a health address.** Not proved. -/
+/-- **The branch at a member with a health address.** Not proved, and not provable as the tree is (see the file header). -/
 abbrev distMainBranchHealth.law : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -166,7 +169,7 @@ abbrev distMainBranchHealth.law : Prop :=
     mainBranch.holds input (Stage1.memberI c d bl i) c d bl i lm g Addr
 
 /-- **`distMainBranch.law` from the laws still open** (see the file header). -/
-theorem distMainBranch_of (hlisten : grpcListen.law) (hlaws : distMainLaws.law) (hhealth : distMainBranchHealth.law) : distMainBranch.law := by
+theorem distMainBranch_of (hlaws : distMainLaws.law) (hhealth : distMainBranchHealth.law) : distMainBranch.law := by
   intro _ _ _ _ _ _ input d c bl i m lm g Addr Hd hm hcret hb Henv hlx hprefix hs Hfips Hmux hA
   have hp : Stage1.MainPremises c d bl i lm := ⟨Hd, hcret, hb, Henv, hlx, hprefix, hs, Hfips, Hmux⟩
   by_cases hh : m.health = go!""
@@ -175,12 +178,12 @@ theorem distMainBranch_of (hlisten : grpcListen.law) (hlaws : distMainLaws.law) 
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 48 := by have := hb; unfold etcdSteps at this; omega
   rcases hA with ⟨rfl, rfl⟩ | ⟨ha, kf, rfl, rfl⟩ | ⟨ha, helig, kf, digest, hashState, hNew, hdigest, rfl, rfl⟩
   · exact Stage1.mainBranch_holds input c d bl i m hm hh _ hp none false (Stage1.memberSvc c d i)
-      (fun L ht => Stage1.servedAs_plain c d i Henv L ht hrb none false) (Stage1.addr_plain c d i) hlisten hlaws
+      (fun L ht => Stage1.servedAs_plain c d i Henv L ht hrb none false) (Stage1.addr_plain c d i) hlaws
   · exact Stage1.mainBranch_holds input c d bl i m hm hh _ hp _ false (Stage1.maintSvc c d i kf)
-      (fun L ht => Stage1.servedAs_maint c d bl i Henv hs L ht hrb ha kf) (Stage1.addr_maint c d i kf) hlisten hlaws
+      (fun L ht => Stage1.servedAs_maint c d bl i Henv hs L ht hrb ha kf) (Stage1.addr_maint c d i kf) hlaws
   · exact Stage1.mainBranch_holds input c d bl i m hm hh _ hp _ true (snapshotSvc kf c (memberIdD d i) digest)
       (fun L ht => Stage1.servedAs_snapshot c d bl i Henv hs L ht hrb ha kf helig digest (hashState L) (hNew L) hdigest)
-      (Stage1.addr_snapshot c d i kf digest) hlisten hlaws
+      (Stage1.addr_snapshot c d i kf digest) hlaws
 
 #print axioms distMainBranch_of
 
