@@ -1,4 +1,5 @@
-/- The restore package has no additional startup state. -/
+/- The restore package has no startup state of its own. Its fact is that grpc's `EnableTracing` is `false` for good
+(`EtcdGrove.tracingOff`; #102, 2026-12-25), what the backup client's calls of grpc need. -/
 module
 
 public import Perennial.Proof.crypto.sha256.Base
@@ -33,10 +34,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init EtcdGrove.tracingOff
 instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] :
     GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot :=
   build_get_is_pkg_init_wf
+
+/-- grpc's `EnableTracing` is `false` for good, from the package's fact. -/
+theorem tracingOff_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot ⊢ EtcdGrove.tracingOff := by
+  with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.go_etcd_io.etcd.etcdutl.v3.snapshot
 
 end init
 

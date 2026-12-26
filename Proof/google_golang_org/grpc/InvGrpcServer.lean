@@ -536,10 +536,11 @@ name to its `*serviceInfo` (`srvRegIs`). **Invariant every producer upholds** (p
 B1b): every `sregs` entry comes from a stream descriptor setting `ClientStreams` or `ServerStreams`
 (`RegisterService`'s premise; `RegisterHealthServer`'s one stream, health's `Watch`, is
 `ServerStreams`), since grpc runs an unflagged stream descriptor's handler directly, without the
-stream interceptor (`server.go:1446-1450`, test T10b), which the `Serve` model does not represent. -/
+stream interceptor (`server.go:1446-1450`, test T10b), which the `Serve` model does not represent.
+(#102, 2026-12-25, ledger) And grpc's `EnableTracing` is `false` for good (`tracingOff`), which `Serve` reads (`server.go:1547`). -/
 def grpcSrvNew (gs : Loc) (ics sics : List GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface)) : IProp GF :=
-  iprop(∃ (so : google_golang_org.grpc.serverOptions) (sh : GoInterface) (lis conns svm cv q d : Loc)
+  iprop(tracingOff ∗ ∃ (so : google_golang_org.grpc.serverOptions) (sh : GoInterface) (lis conns svm cv q d : Loc)
       (rs : List GrpcSrvReg) (ils : List Loc) (M : GMap GoString Loc),
     structFieldRef google_golang_org.grpc.Server go!"opts" gs ↦ so ∗ srvOptsIs so sh ics sics ∗
     structFieldRef google_golang_org.grpc.Server go!"statsHandler" gs ↦ sh ∗

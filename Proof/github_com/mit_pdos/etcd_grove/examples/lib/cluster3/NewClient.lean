@@ -30,7 +30,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Ass
 theorem NewClient.wp_proof (wp_NewClients : etcdstart.NewClients.spec (GF := GF) (hG := hG)) :
     NewClient.spec (GF := GF) (hG := hG) := by
   intro cfg lg V Hcfg Htb
-  wp_start as ⟨Hlt, #Hzlg⟩
+  wp_start as ⟨#Htracing, Hlt, #Hzlg⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   wp_auto
   wp_apply wp_slice_literal (V := GoString) (l := bridges cfg)
