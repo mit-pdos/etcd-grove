@@ -315,7 +315,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     errReadable_ne_nil (etcdmain.serving_memberID _) (hStart γm ds) (Robust.memberStartedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Robust.memberServedRow_level1 c d i lm _ true _ (server.needPub lm g) false L high)
     (Stage1.newPeerHandler_linked c d bl i Hd m hm d.cfg.auth hs Hmux true _ (server.needPub lm g) false L ht high)
-    (Stage1.serveClients_linkedKeepalive c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS hlaws.serveClients)
+    (Stage1.serveClients_linkedKeepalive c d bl i Henv hs g backup false Svc L ht (by unfold etcdSteps at hb; omega) cv.Client' high hS Hmux hlaws.serveClients)
     hlaws.gomaxprocs hlaws.numCPU
   have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) _ _ _ _ _
     (etcdmain.startEtcd.wp_linked _ _ _ _ _ (etcdmain.serving_runs _) hStartEtcd hlaws.compact)
