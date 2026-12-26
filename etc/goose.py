@@ -1034,6 +1034,8 @@ PROJECTS = [
             "github.com/dustin/go-humanize",
             # names only: the metrics mvcc's transactions and key index update
             "github.com/prometheus/client_golang/prometheus",
+            # (real start-up, 2026-12-26) names only but for its `init`: `promhttp.Handler`, a trusted body, for `etcdhttp.HandleMetrics`
+            "github.com/prometheus/client_golang/prometheus/promhttp",
             # (prove-ps2-metrics, 2026-11-22) names only: the package of the type of prometheus's
             # `gauge`'s field `labelPairs` (`[]*dto.LabelPair`), so that the struct is translated (its
             # methods are, with their bodies). (`counter` also needs `timestamppb`, whose names-only

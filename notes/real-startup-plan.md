@@ -87,7 +87,7 @@ Status: **R** reuse; **P** prove; **T** a trust-boundary spec, existing or asked
 | `client/pkg/v3/transport` listeners | about 90 | P; the transports they share with `rafthttp` are R |
 | `cmux` | 30, about 150 body once a connection arrives | P |
 | `v3client.New`, `v3election`, `v3lock`, the `adapter` | 20 | server constructors, `NewLeaseFromLeaseClient`, `NewWatchFromWatchClient`, `NewLockServer`, `NewElectionServer`: R; `NewCtxClient`, two more `New…FromClient`, the registrations: P. Nothing calls the election and lock services in the deployment |
-| `etcdhttp` | 78 | `HandleHealth`, `newPeerHandler`: R; `HandleVersion`, `HandleDebug`: the registration proved; `HandleMetrics`: P for the registration |
+| `etcdhttp` | 78 | `HandleHealth`, `newPeerHandler`: R; `HandleVersion`, `HandleDebug`, `HandleMetrics`: the registration proved, the last over an axiom on `promhttp.Handler` |
 | `osutil` | 9 | `RegisterInterruptHandler`, `HandleInterrupts`, `Exit`: P; `setDflSignal`: U or T6 |
 | `NewServer`, `Start`, `InitialCheck`, `v3rpc.Server` | | R, with finding 5's stronger error post |
 | `MustVerifyIfEnabled` | | P: returns at once, `ETCD_VERIFY` unset |
@@ -810,7 +810,7 @@ A search of the translations for every store to a package variable outside an in
 | `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
 | `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
 | `HandleVersion`, `HandleDebug` | **proved** (`etcdhttp.HandleVersion.wp_proof`, `etcdhttp.HandleDebug.wp_proof`; the second over the trusted `serveVars`, of which nothing is claimed; approved in shape, #102 8088818225) |
-| `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
+| `HandleMetrics` | **proved** (`etcdhttp.HandleMetrics.wp_proof`) over the axiom `promhttp.Handler.implOk` (approved in shape, reviewed, #102 8088818225): promhttp's panic is excluded by `metricsRights` |
 | `netutil.GetDefaultHost.spec` | read only: translated by name; some string and some error |
 
 ### The premises of the laws at a deployed member
@@ -825,7 +825,6 @@ No law has a premise that a package fact of the closure contradicts. This says n
 | `NewTimeoutTransport` | `transport` | no TLS (pure) |
 | `HandleInterrupts`, `notifySystemd` | `osutil`; `etcdmain` | the logger |
 | `Sprintf` of the feature gates | `fmt` | the gates' map, the argument slice |
-| `HandleMetrics` | `etcdhttp`, and `metricsRights`, both derived | the mux, without the pattern |
 | `(*grpc.Server).Serve`, then `Stop` | `grpc` | the right to serve on the listener |
 | `(*http.Server).Serve` with no connection | none | the server, its listener |
 | `slices.Compact` | none | the slice |

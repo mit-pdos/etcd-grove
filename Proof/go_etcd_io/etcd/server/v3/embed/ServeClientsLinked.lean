@@ -7,8 +7,7 @@ The hypotheses left, `embed.ServeClientsLaws`, none of them proved here:
 * `preface` (`embed.grpcPreface.law`): grpc's clients write the HTTP/2 preface first. It is the statement of the axiom `grpcCliPI_first`, which is
   not used;
 * `httpServe` (`http.ServerServe_noConnSpecOf`): `(*http.Server).Serve` over a listener that never delivers a connection. It is the statement of the
-  axiom `http.ServerServe_noConn_implOk`, which is not used;
-* `handleMetrics`: the function is translated by name only.
+  axiom `http.ServerServe_noConn_implOk`, which is not used.
 
 grpc's `Serve` and one `Stop` after it are the axiom `grpc.Server.Serve.wp_proof` (`ServeLinked.lean`; approved, #102 8088818225).
 
@@ -22,7 +21,9 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.ServerOptsLinked
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__grpcGatewayDial
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleDebug
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleMetrics
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleVersion
+public import Proof.github_com.prometheus.client_golang.prometheus.promhttp.Handler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandlerReg
 public import Proof.net.http.Axioms
 
@@ -50,7 +51,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 structure embed.ServeClientsLaws (Svc : GrpcSvc GF) : Prop where
   preface : embed.grpcPreface.law Svc
   httpServe : http.ServerServe_noConnSpecOf (GF := GF) _root_.Perennial.net.http.Server.Serve.impl
-  handleMetrics : etcdhttp.HandleMetrics.law (GF := GF) (hG := hG)
 
 /-- **`(e *Etcd).serveClients()`** (see the file header). -/
 theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoString) (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF → IProp GF)
@@ -67,7 +67,7 @@ theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoSt
     (fun σ => embed.serveCtx.serve.wp_linked (σ := σ) la Svc U law_Server laws.preface laws.httpServe)
     embed_config.embed.Etcd.wp_startHandler embed_config.embed.Etcd.wp_errHandler embed.Etcd.grpcGatewayDial.wp_proof transport.TLSInfo.wp_Empty
     http.NewServeMux_ok embed_config.grpc.wp_KeepaliveEnforcementPolicy grpc.KeepaliveParams.lawDefaults_holds (etcdhttp.HandleDebug.wp_proof http.HandleFunc_ok hmux)
-    (etcdhttp.HandleVersion.wp_proof http.HandleFunc_ok hmux etcdhttp.versionHandler.wp_proofReg) laws.handleMetrics hHealth
+    (etcdhttp.HandleVersion.wp_proof http.HandleFunc_ok hmux etcdhttp.versionHandler.wp_proofReg) (etcdhttp.HandleMetrics.wp_proof http.Handle_ok promhttp.Handler.wp_proof) hHealth
 
 end linked
 

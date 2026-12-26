@@ -171,25 +171,6 @@ theorem Stage1.deployed_Sprintf (L : GooseLocalGS etcdDistGF) (ig : GoString →
   iintro *
   itrivial
 
-/-- `etcdhttp.HandleMetrics(mux)`: the right to register promhttp's metrics is what the initializers leave. -/
-theorem Stage1.deployed_HandleMetrics (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (mux : Loc) (regs : List (GoString × GoInterface)) (hp : go!"/metrics" ∉ regs.map Prod.fst)
-    (h : letI : GooseLocalGS etcdDistGF := atCtx L
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      etcdhttp.HandleMetrics.law (GF := etcdDistGF) (hG := hG)) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    Stage1.initsGive L ig ∗ http.muxOwn mux regs ⊢
-      WP (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleMetrics)) (Val #mux)) {{ _v, True }} := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro ⟨⟨Hown, #Hsrv, #Hmain, Hmet⟩, Hobj⟩
-  iapply h mux regs hp $$ [Hmet Hobj]
-  · iframe Hobj Hmet; iPkgInit
-  inext
-  iintro *
-  iintro -
-  itrivial
-
 /-- `(*http.Server).Serve(l)`, on a listener that gives no connection: no package fact. -/
 theorem Stage1.deployed_httpServe (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (s : Loc) (sv : _root_.Perennial.net.http.Server) (l : GoInterface)
     (h : letI : GooseLocalGS etcdDistGF := atCtx L
