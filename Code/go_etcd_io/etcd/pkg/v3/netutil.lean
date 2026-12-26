@@ -699,6 +699,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   URLStringsEqual_unfold : FuncUnfold URLStringsEqual [] URLStringsEqual.impl
   urlsToStrings_unfold : FuncUnfold urlsToStrings [] urlsToStrings.impl
   stringsToURLs_unfold : FuncUnfold stringsToURLs [] stringsToURLs.impl
+  GetDefaultHost_unfold : FuncUnfold GetDefaultHost [] GetDefaultHost.impl
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
@@ -714,6 +715,7 @@ attribute [instance] Assumptions.urlsHostNormalizedEqual_unfold
   Assumptions.URLStringsEqual_unfold
   Assumptions.urlsToStrings_unfold
   Assumptions.stringsToURLs_unfold
+  Assumptions.GetDefaultHost_unfold
   Assumptions.import_url_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_fmt_Assumption

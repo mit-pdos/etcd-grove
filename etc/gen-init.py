@@ -7007,10 +7007,10 @@ SPECIAL['go_etcd_io.etcd.server.v3.embed'] = newvars_cfg(dict(
     doc="""Its fact (`embedInit`, `embed/PkgInit.lean`): the compactor modes, the default advertised URLs and the
 machine's default host hold their values for good. Its initializer initializes its imports, runs its variables'
 translated initializers (`config.go`) and its `init()`, `defaultHostname, defaultHostStatus =
-netutil.GetDefaultHost()`, whose spec is a hypothesis nobody has proved (`hhost`,
-`Spec/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).""",
-    imports=['Spec.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost'],
-    after={'init.«0»': ['wp_apply hhost $$ {Hd:go_etcd_io.etcd.pkg.v3.netutil} as %hHost %eHost -', 'try wp_auto']},
+netutil.GetDefaultHost()`, whose spec rests on a trust-boundary axiom
+(`Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).""",
+    imports=['Proof.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost'],
+    after={'init.«0»': ['wp_apply EtcdGrove.netutil.GetDefaultHost.wp_proof $$ {Hd:go_etcd_io.etcd.pkg.v3.netutil} as %hHost %eHost -', 'try wp_auto']},
     finish=[f'ipersist H{x}' for x in _EMB_VARS] + FIN_PRE[:6] + [
         'imodintro', 'unfold embedInit'] + [f'iframe H{x}' for x in _EMB_VARS[:4]] + [
         'isplitl []', '· iexists _; iexact HdefaultHostname', '· iexists _; iexact HdefaultHostStatus']),
@@ -7635,34 +7635,11 @@ def binlog_fix(p, txt):
     return txt
 
 
-# (real start-up, 2026-12-24) `embed`'s `init()` calls `netutil.GetDefaultHost`, whose body reads the kernel's routes
-# over netlink (not modelled): nobody has proved its spec, and it is no axiom. The initialization theorems of `embed`
-# and of every package whose closure holds it take the spec as the explicit hypothesis `hhost` (after `hfips` and
-# `hbinlog`) and pass it on, as `binlog_fix` does `hbinlog`.
-HOST_PKG = 'go_etcd_io.etcd.server.v3.embed'
-HOST_COND = 'EtcdGrove.netutil.GetDefaultHost.spec (GF := GF) (hG := hG)'
-
-
-def host_fix(p, txt):
-    """`txt` (a generated file of `p`) with the hypothesis `hhost` when `p`'s closure holds `embed` (`HOST_PKG`)."""
-    if p not in inv or HOST_PKG not in closure(p):
-        return txt
-    txt, k = re.subn(r"(?m)^(theorem wp_initialize'(?:_lb|_res|_ran)?(?: \[[^\]]*\])*(?:\n    \(h(?:fips|binlog) : [^\n]*\))*)(\n    | )(?=\(get_is_pkg_init)",
-                     lambda m: m.group(1) + f'\n    (hhost : {HOST_COND})\n    ', txt)
-    if not k:
-        return txt
-    txt = re.sub(r"_root_\.Perennial\.([\w.«»]+)\.wp_initialize'(_lb|_res|) ((?:hfips )?(?:hbinlog )?)_ ",
-                 lambda m: m.group(0) if m.group(1) not in inv or HOST_PKG not in closure(m.group(1))
-                 else f"_root_.Perennial.{m.group(1)}.wp_initialize'{m.group(2)} {m.group(3)}hhost _ ", txt)
-    return re.sub(r"\((wp_initialize'(?:_res|_lb|_ran)?) ((?:hfips )?(?:hbinlog )?)get_is_pkg_init",
-                  r"(\1 \2hhost get_is_pkg_init", txt)
-
-
 def gen(p, cfg=None):
     """`_gen`'s files, each that names a non-Perennial external initializer importing the tree's
     registrations (`EXT_LOCAL_MOD`) beside the shared ones."""
     _EXT_CALL.clear()
-    outs = [(path, host_fix(p, binlog_fix(p, rand_fips_fix(p, txt)))) for path, txt in _gen(p, cfg)]
+    outs = [(path, binlog_fix(p, rand_fips_fix(p, txt))) for path, txt in _gen(p, cfg)]
     base = 'public import Proof.runtime.PkgInitExt\n'
     res = []
     for path, txt in outs:

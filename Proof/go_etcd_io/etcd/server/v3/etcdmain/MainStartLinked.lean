@@ -131,16 +131,14 @@ variable [promreg_gs : prometheus.PromRegGS GF]
 theorem etcdmain.initializer_law_holds [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
     (g : GoString → IProp GF) (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain g) :
     etcdmain.initializer.law (GF := GF) (hG := hG) g (prometheus.regsFree (GF := GF) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.regQs) :=
-  _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize' hfips hbinlog hhost g Hinit
+  _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.wp_initialize' hfips hbinlog g Hinit
 
 /-- `etcdmain.initStart.wp_of_init` with the initializer's theorem: nothing is left to give before the call. -/
 theorem etcdmain.initStart.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
     (g : GoString → IProp GF) (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain g)
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
     (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
@@ -161,13 +159,12 @@ theorem etcdmain.initStart.wp_of [_root_.Perennial.errors.Assumptions] [ExtSeman
       (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
     {{ RET #();
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2)) (Val #argsSl)) {{ _v, False }} }} :=
-  etcdmain.initStart.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost g Hinit) P F sets R qc D argsSl prog dir wp_startEtcdOrProxyV2 hargs hst hver henv hP hproxy
+  etcdmain.initStart.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog g Hinit) P F sets R qc D argsSl prog dir wp_startEtcdOrProxyV2 hargs hst hver henv hP hproxy
 
 /-- `etcdmain.initMain.wp_of_init` with the initializer's theorem: nothing is left to give before the call. -/
 theorem etcdmain.initMain.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    (hhost : netutil.GetDefaultHost.spec (GF := GF) (hG := hG))
     (g : GoString → IProp GF) (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdmain g)
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) (F : IProp GF)
     (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir) (argsSl : GoSlice) (prog dir : GoString)
@@ -188,7 +185,7 @@ theorem etcdmain.initMain.wp_of [_root_.Perennial.errors.Assumptions] [ExtSemant
       (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.initialize') (Val #()))
     {{ RET #();
         WP (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl)) {{ _v, False }} }} :=
-  etcdmain.initMain.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog hhost g Hinit) P F sets R qc D argsSl prog dir wp_Main hargs hst hver henv hP hproxy
+  etcdmain.initMain.wp_of_init g _ (etcdmain.initializer_law_holds hfips hbinlog g Hinit) P F sets R qc D argsSl prog dir wp_Main hargs hst hver henv hP hproxy
 
 end linked
 
