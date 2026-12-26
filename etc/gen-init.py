@@ -5163,7 +5163,8 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
         # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
-        + ['ipersist HUserSetDefaultScheme']
+        # and `KeepaliveMinServerPingTime` one second (`KeepaliveParams` reads it)
+        + ['ipersist HUserSetDefaultScheme', 'ipersist HKeepaliveMinServerPingTime']
         + FIN_PRE[:6] + ['try imodintro',
                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],

@@ -22,9 +22,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`internal.KeepaliveMinServerPingTime` holds `v`, for good** (persistent). Go's initializer sets it to one second and no code of grpc's or etcd's writes
-it again (only grpc's own tests do). `internal`'s package fact (`internalInit`) does not say so: the proof of its initializer drops the cell. -/
+it again (only grpc's own tests do). `internal`'s package fact gives it (`grpc.keepaliveMinIs_of_init`). -/
 def grpc.keepaliveMinIs (v : _root_.Perennial.time.Duration) : IProp GF :=
   iprop(globalAddr _root_.Perennial.google_golang_org.grpc.internal.KeepaliveMinServerPingTime ↦□ v)
+
+/-- `internal`'s package fact has the value. -/
+theorem grpc.keepaliveMinIs_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal ⊢ grpc.keepaliveMinIs (hG := hG) (W64 1000000000) := by
+  iintro #Hp
+  ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  iunfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit at Hi
+  icases Hi with ⟨-, -, -, -, #Hk⟩
+  iunfold grpc.keepaliveMinIs
+  iexact Hk
 
 instance grpc.keepaliveMinIs_persistent (v : _root_.Perennial.time.Duration) : Persistent (grpc.keepaliveMinIs (GF := GF) (hG := hG) v) := by
   unfold grpc.keepaliveMinIs; infer_instance
