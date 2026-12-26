@@ -1,0 +1,16 @@
+base main rows 95 collections 2 coll rows 240
+mine main rows 95 collections 2 coll rows 240
+main FP MOVED CHANGED meaning of axiom grpc.Server.Serve.wp_proof ('6778123118267202949', '4908101604158869631') ('6778123118267202949', '1623942589625981138')
+main FP MOVED CHANGED meaning of axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk ('7777361375706003256', '1301658946964351733') ('7777361375706003256', '18071707052562173968')
+watch.txt FP MOVED CHANGED meaning of axiom grpc.Server.Serve.wp_proof ('6778123118267202949', '4908101604158869631') ('6778123118267202949', '1623942589625981138')
+watch.txt FP MOVED CHANGED meaning of axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk ('7777361375706003256', '1301658946964351733') ('7777361375706003256', '18071707052562173968')
+--- other lines only in mine
+   build: ok (Build completed successfully (86657 jobs), 15s)
+   stdlog-check: ok (32 environments, 4179346 constants with repeats, 37 names, 23 pins; 185 self-tests, 4 of them stated limits; 20s)
+   model-param: ok (238 trusted statements walked, 82 registrations each with its Sat theorem, 200 finding(s) accepted by 80 pair entries, 26 selftests, 29 of 33 Lean runs from the cache)
+   checks after the build: 380s (in parallel; the source-only ones started with the build; per section: links 124s tcb 190s goose 150s models 380s issues 93s bounds 21s mode 13s ufwrite 11s grpcdesc 9s api 65s premisefix 1s k8s7e 14s)
+--- other lines only in base
+   build: ok (Build completed successfully (86657 jobs), 10s)
+   stdlog-check: ok (32 environments, 4179334 constants with repeats, 37 names, 23 pins; 185 self-tests, 4 of them stated limits; 20s)
+   model-param: ok (238 trusted statements walked, 82 registrations each with its Sat theorem, 200 finding(s) accepted by 80 pair entries, 26 selftests, 31 of 33 Lean runs from the cache)
+   checks after the build: 265s (in parallel; the source-only ones started with the build; per section: links 127s tcb 189s goose 150s models 265s issues 94s bounds 21s mode 13s ufwrite 11s grpcdesc 9s api 67s premisefix 12s k8s7e 14s)

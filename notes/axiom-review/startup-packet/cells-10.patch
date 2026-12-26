@@ -1,0 +1,209 @@
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainLinked.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainLinked.lean
+index ebab534a91a..c3d290ab27f 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainLinked.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/EtcdMainLinked.lean
+@@ -142,9 +142,9 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
+     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+     (-- the member's crash invariant, and what the wrapper gives
+      Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.wrapperGives L ∗
+-     -- the program's start: `etcdmain` initialized (no proof yet of its initializer), its package state, its thread, and two package variables
++     -- the program's start: `etcdmain` initialized (no proof yet of its initializer), its package state, its thread, and a package variable
+      isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb g σ0 ∗ threadTok ∗
+-     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗ embed.ownRaftTimeouts ∗
++     globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
+      -- the arguments
+      argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
+      -- the member's place in the deployment, and what the clients have seen (as in the crash theorems)
+@@ -165,7 +165,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
+   letI : GooseLocalGS etcdDistGF := atCtx L
+   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   haveI : ThreadBoundLe etcdDistGF (2 ^ 30 - 1) := ⟨by rw [show threadBound etcdDistGF = _ from ht]; unfold etcdThreads; omega⟩
+-  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hlvl, Hraft, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, Hap, #Hac⟩
++  iintro ⟨Hgen, Hwrap, #Hmain, Hown, Htok, #Hlvl, #Hargs, #Hcfg, #Hdf, #Hhigh, #Hcap, Hsp, Hap, #Hac⟩
+   iunfold Stage1.wrapperGives at Hwrap
+   icases Hwrap with ⟨#Hpk, #Hpx, %henv⟩
+   ihave %hcv : ⌜∃ m : Member, d.members[i]? = some m ∧ cv = configOf d m cv.Cluster'⌝ $$ []
+@@ -216,14 +216,14 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
+       (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart hlaws.afterStart
+         hlaws.multiWriter hlaws.lastIndexByte hlaws.toUpper hlaws.replaceAll hlaws.parseDuration hlaws.sprintfEnabled hlaws.compact)
+     iapply hMain argsSl prog _ g σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
+-      $$ [HD Hraft Hown Hap Hrun Htok Hsp]
++      $$ [HD Hown Hap Hrun Htok Hsp]
+     · rw [hdir]
+       iframe Hmain Hlvl
+       isplitr
+       · iExactEq Hos; rfl
+       isplitr
+       · iExactEq Hsi; rfl
+-      iframe HD Hraft Hown Hargs
++      iframe HD Hown Hargs
+       iunfold etcdmain.startNeeds
+       isplitr
+       · iPkgInit
+diff --git a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/MemberStart.lean b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/MemberStart.lean
+index d58ee21511c..f91605158fa 100644
+--- a/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/MemberStart.lean
++++ b/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/MemberStart.lean
+@@ -356,7 +356,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
+     intro p hp
+     obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hp
+     exact addrOk_plainPeerURL (Hd.peerAddrs.2 x hx).1
+-  iintro ⟨#Hlg, #Hrefs, #Hfg, #Hgate, #Hlaw, -, HD, Hown, Hlc, HFm⟩
++  iintro ⟨#Hlg, #Hrefs, #Hfg, #Hgate, #Hlaw, HD, Hown, Hlc, HFm⟩
+   imod (startOver_intro ⊤ g σ0) $$ Hown with #Hover
+   iunfold memberFm at HFm
+   icases HFm with ⟨#Hpk, #Hcfg, #Hdf, #Hcf, #Hhigh, #Hcap, #Hpx, #Hsi, Hrun, Htok, Hsp⟩
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/Main.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/Main.lean
+index 930895489fd..1bbfd1a4c62 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/Main.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/Main.lean
+@@ -44,7 +44,7 @@ theorem etcdmain.Main.wp_proof (P : _root_.Perennial.go_etcd_io.etcd.server.v3.e
+     (wp_start_ : etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D) :
+     etcdmain.Main.spec (GF := GF) (hG := hG) P F lvl sets R qc D := by
+   intro argsSl prog dir g σ0 hargs hst hver henv hP hproxy
+-  wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hraft, Hown, HF, #Hargs⟩
++  wp_start as ⟨#Hlvl, #Hos, #HR, HD, Hown, HF, #Hargs⟩
+   ihave #Hlu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil $$ []
+   · iPkgInit
+   try wp_auto
+@@ -71,12 +71,12 @@ theorem etcdmain.Main.wp_proof (P : _root_.Perennial.go_etcd_io.etcd.server.v3.e
+       try wp_auto
+       rw [decide_eq_false h2]
+       try wp_auto
+-      wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hraft Hown HF] as %v Hf
++      wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hown HF] as %v Hf
+       · iframe #; iframe
+       iexfalso; iexact Hf
+   · rw [decide_eq_false hs]
+     try wp_auto
+-    wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hraft Hown HF] as %v Hf
++    wp_apply wp_start_ argsSl prog dir g σ0 hargs hst hver henv hP hproxy $$ [HD Hown HF] as %v Hf
+     · iframe #; iframe
+     iexfalso; iexact Hf
+ 
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartEtcdDefs.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartEtcdDefs.lean
+index 00782151a7b..5c66fc8ec47 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartEtcdDefs.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartEtcdDefs.lean
+@@ -182,7 +182,7 @@ abbrev etcdmain.memberStart.law (Fm : IProp GF) (s : etcdmain.MainSt) (d : etcdm
+   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool) (r0 : embed.CfgRefs) (ws : List GoString) (r : embed.ParsedRefs) (c : Config),
+     etcdmain.stateOk r0 s ws → etcdmain.keepsRefs r0 r → etcdmain.startCfg s r c →
+     zapLoggerOk c.logger' ∗ embed.isCfgRefs c (etcdmain.startURLs s) ∗ isFeatureGate c.ServerFeatureGate' ∗
+-      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ embed.ownRaftTimeouts ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
++      featuregate.isGate r.gate serverGateKnown s.gates ∗ etcdmain.gateLaw r.gate ∗ D.own R c.Dir' qc ∗ ownInitLb g σ0 ∗ £ 10 ∗ Fm ⊢
+       |={⊤}=> embed.serverAsk (etcdmain.startIn s r.gate d) c Er G
+ 
+ end laws
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartValidate.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartValidate.lean
+index 367a940bd0e..b98f3801743 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartValidate.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/StartValidate.lean
+@@ -64,7 +64,7 @@ theorem etcdmain.ownStart_Validate (wp_Validate : embed.Config.Validate.spec (GF
+   intro s ws R qc D g σ0 ec r c
+   iintro %Φ ⟨#H1, #H2, #H3, #H4, #H5, #Hvars, Hs⟩ HΦ
+   unfold etcdmain.ownStart etcdmain.ownParsed
+-  icases Hs with ⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hdisc, Hset, #Hgate, #HgateLaw, Hraft, Hdir, Hown⟩
++  icases Hs with ⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hdisc, Hset, #Hgate, #HgateLaw, Hdir, Hown⟩
+   obtain ⟨hso, r0, hs, hkr⟩ := Hok
+   icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Hap, Hac, Hep, Hcs, Hrefs⟩
+   simp only [named]
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/config__parse.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/config__parse.lean
+index 0b94f2a99fd..94881b72e26 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/config__parse.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/config__parse.lean
+@@ -132,9 +132,9 @@ theorem etcdmain.config.parse.wp_proof
+       refine ⟨hst.1, ?_, rfl⟩
+       simp only [flag.FlagSetSt.setAll, hw, hst.2.1, List.nil_append]
+     · ipureintro; exact Hign
+-  wp_apply wp_configFromCmdLine p f l m r0 _ _ hs hver henv hP $$ [HRT Hcmd]
+-    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, #Hlgd, Hparsed, #Hgate, Hset, HRT⟩
+-  · iframe HRT Hcmd; iframe #
++  wp_apply wp_configFromCmdLine p f l m r0 _ _ g σ0 hs hver henv hP $$ [Hown Hcmd]
++    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, #Hlgd, Hparsed, #Hgate, Hset, Hown⟩
++  · iframe Hown Hcmd; iframe #
+   try wp_auto
+   have hwd : c'.WarningUnaryRequestDuration' = W64 300000000 := by
+     have h := hk.2
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcd.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcd.lean
+index 0cc78d179db..3fac37c4200 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcd.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcd.lean
+@@ -73,7 +73,7 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL →
+     subst hI
+     intro c1
+     unfold etcdmain.ownStart etcdmain.ownParsed embed.ownDiscovery flags.ownKeys
+-    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hraft, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
++    iintro ⟨⟨%Hok, %Hcfg, Hec, #Hlg, Hmu, -, Hrefs, Hdisc, -, Hgate, #HgateLaw, Hdir, Hown⟩, Hap, Hac, Hcrd, HFm⟩
+     obtain ⟨hso, r0, hs, hkr⟩ := Hok
+     icases Hrefs with ⟨Hlp, Hlc, Hlh, Hlm, Haq, Had, Hep, Hcs, -, -, -, ⟨%M1, Hcors, %hM1⟩, ⟨%M2, Hhosts, %hM2⟩⟩
+     have hs1 := keys_one hM1
+@@ -119,8 +119,8 @@ theorem etcdmain.startEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL →
+     iunfold etcdmain.gateLaw at HgateLaw1
+     icases HgateLaw1 with ⟨-, #HgateLaw1⟩
+     icases HgateLaw1 $$ %serverGateKnown %s.gates %(⟨serverFeatures_registered, serverGate_featureLabelsOk⟩) Hgate' with ⟨#Hfg, -⟩
+-    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hraft Hdir Hown Hcrd HFm] with Hask
+-    · iframe Hraft Hdir Hown Hcrd HFm; iframe #
++    imod hmem g σ0 r0 _ r c1 hs hkr Hcfg $$ [Hdir Hown Hcrd HFm] with Hask
++    · iframe Hdir Hown Hcrd HFm; iframe #
+       rw [hok.gate]; iexact Hfg
+     imodintro
+     iframe Hec
+diff --git a/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean b/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean
+index 8d25ab428e9..869707d6202 100644
+--- a/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean
++++ b/Proof/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean
+@@ -141,8 +141,8 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
+       exact List.take_of_length_le (by simp)]
+     iexact H
+   try wp_auto
+-  wp_apply wp_parse p f l m r0 _ _ sets hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hraft]
+-    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hgate, Hset, Hraft⟩
++  wp_apply wp_parse p f l m r0 _ _ sets g σ0 hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hown]
++    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, #Hlgd, Hrefs, Hgate, Hset, Hown⟩
+   · unfold etcdmain.ownCmd etcdmain.ownMainSt
+     simp only [named]
+     iframe Hec Hst Hcmd Hown; iframe #
+@@ -256,7 +256,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
+       · unfold etcdmain.ownStart etcdmain.ownParsed etcdmain.gateLaw
+         rw [hkr.1, hkr.2.2.1, hkr.2.2.2.1, hkr.2.2.2.2, hdirc]
+         simp only [named]
+-        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate Hraft HD Hown HF; iframe #
++        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate HD Hown HF; iframe #
+         ipureintro; exact ⟨⟨hso, r0, hok, hkr⟩, hcfg⟩
+       try wp_auto
+       wp_join_done
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdmain/Main.lean b/Spec/go_etcd_io/etcd/server/v3/etcdmain/Main.lean
+index 88567278de9..ff390369f1b 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdmain/Main.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdmain/Main.lean
+@@ -39,7 +39,7 @@ abbrev etcdmain.Main.spec (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.
+   D.hasProxy = false →
+   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗
+       globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
+-      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ embed.ownRaftTimeouts ∗ ownInitLb g σ0 ∗ F ∗
++      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ ownInitLb g σ0 ∗ F ∗
+       argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
+     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.Main)) (Val #argsSl))
+   {{ (v : val), RET v; False }}
+diff --git a/Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean b/Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean
+index 87e2d3d0bfc..79151bc4984 100644
+--- a/Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean
++++ b/Spec/go_etcd_io/etcd/server/v3/etcdmain/newConfig.lean
+@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+ variable [sem : go.Semantics]
+ 
+ /-- **`newConfig()`**: the `config` at `p` in its default state (`mainSt0`), no flag set; its feature gate is not nil. (`logutil`'s default level
+-is a package variable, any string `lvl`.) -/
++is a package variable, any string `lvl`.) By the holder of the package state: `AddFlags` stores to `rafthttp`'s two timeouts. -/
+ abbrev etcdmain.newConfig.spec : Prop :=
+   ∀ (lvl : GoString) (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
+   {{ isPkgInit (PROP := IProp GF) pkg_id.flag ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags ∗
+@@ -40,7 +40,7 @@ abbrev etcdmain.newConfig.spec : Prop :=
+     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.newConfig)) (Val #()))
+   {{ (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r : embed.CfgRefs), RET #p;
+       etcdmain.ownCmd p f l m r (etcdmain.mainSt0 r lvl) [] ∗ embed.ownDiscovery r.secure r.auth ∗
+-      embed.ownRaftTimeouts ∗ ⌜r.gate ≠ null⌝ ∗
++      ownInitLb g σ0 ∗ ⌜r.gate ≠ null⌝ ∗
+       □ (∀ (K : GMap GoString _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) (E : GMap GoString Bool),
+         ⌜(∀ f ∈ serverFeatures, (K !! f).isSome) ∧ featureLabelsOk K⌝ -∗ featuregate.isGate r.gate K E -∗
+         isFeatureGate (fgOf r.gate) ∗ □ ∀ f : GoString, ⌜(K !! f).isSome⌝ -∗

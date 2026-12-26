@@ -1,0 +1,47 @@
+package transport
+
+import (
+	"net"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/mem"
+)
+
+// The parameters a connection runs with: all zero (defaultServerOptions) and etcd's {2h, 20s}.
+func TestZZKeepaliveSame(t *testing.T) {
+	run := func(kp keepalive.ServerParameters) keepalive.ServerParameters {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer l.Close()
+		go func() {
+			c, err := net.Dial("tcp", l.Addr().String())
+			if err != nil {
+				return
+			}
+			c.Write([]byte("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n\x00\x00\x00\x04\x00\x00\x00\x00\x00"))
+			time.Sleep(time.Second)
+			c.Close()
+		}()
+		c, err := l.Accept()
+		if err != nil {
+			t.Fatal(err)
+		}
+		st, err := NewServerTransport(c, &ServerConfig{KeepaliveParams: kp, BufferPool: mem.DefaultBufferPool()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer st.Close(nil)
+		return st.(*http2Server).kp
+	}
+	a := run(keepalive.ServerParameters{})
+	b := run(keepalive.ServerParameters{Time: 2 * time.Hour, Timeout: 20 * time.Second})
+	t.Logf("zero: %+v", a)
+	t.Logf("etcd: %+v", b)
+	if a != b {
+		t.Fatal("differ")
+	}
+}

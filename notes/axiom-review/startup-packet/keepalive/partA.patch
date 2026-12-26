@@ -1,0 +1,231 @@
+diff --git a/Proof/google_golang_org/grpc/InvGrpcServer.lean b/Proof/google_golang_org/grpc/InvGrpcServer.lean
+index 62b174ed1bf..c6907365f55 100644
+--- a/Proof/google_golang_org/grpc/InvGrpcServer.lean
++++ b/Proof/google_golang_org/grpc/InvGrpcServer.lean
+@@ -92,6 +92,7 @@ inductive SrvOptKind [GooseExts] : Type where
+   | chainUnary (ics : List GoFunc)
+   | chainStream (ics : List GoFunc)
+   | stats (h : GoInterface)
++  | keepalive
+   | neutral
+ 
+ /-- The unary interceptors an option adds to the chain. -/
+@@ -298,6 +299,13 @@ def srvOptsSameBut (so so' : google_golang_org.grpc.serverOptions) : Prop :=
+     numServerWorkers' := so'.numServerWorkers', waitForHandlers' := so'.waitForHandlers',
+     staticWindowSize' := so'.staticWindowSize' }
+ 
++/-- **The keepalive parameters `{Time: 2h, Timeout: 20s}`**, the others zero: grpc's own defaults, written out. The transport replaces a zero
++`Time` by 2 hours and a zero `Timeout` by 20 seconds (grpc-go v1.84.0, `internal/transport/http2_server.go:238-243`, `defaults.go:38-39`), so a
++connection runs with the same parameters as when they are all zero. They are what etcd's flags default to (`embed/config.go:68-69`). -/
++def srvKeepalive2h : google_golang_org.grpc.keepalive.ServerParameters :=
++  { MaxConnectionIdle' := W64 0, MaxConnectionAge' := W64 0, MaxConnectionAgeGrace' := W64 0,
++    Time' := W64 7200000000000, Timeout' := W64 20000000000 }
++
+ /-- **The codec of `so'` is `so`'s, or a protobuf codec's**: `CustomCodec(c)` of a codec with
+ `grpcProtoCodec c` stores `newCodecV0Bridge(c)`, the value `codecV0Bridge{codec: c}` (as `any`),
+ whose `Marshal`/`Unmarshal` are `c`'s (`models/grpc/codec.go`). -/
+@@ -319,10 +327,14 @@ def srvCodecOk (so so' : google_golang_org.grpc.serverOptions) : Prop :=
+   its `TagRPC` on every call, so the kind is only of a handler that lets them run, not of every
+   closure that appends to `statsHandlers`), and the stats handlers, whose elements `hs` and capacity
+   it is given, are `hs ++ [h]` if `h` is not nil, `hs` if it is (grpc logs and ignores a nil
+-  handler), the chains and the codec are `so`'s.
++  handler), the chains and the codec are `so`'s;
++* `.keepalive`: it sets the keepalive parameters to `srvKeepalive2h`, and nothing else.
+ The ownership each kind is given is what its closure reads and writes, so that `NewServer`, which
+ applies the options in order to one `serverOptions`, can hold it. -/
+ def srvOptFnOk (f : GoFunc) : SrvOptKind → IProp GF
++  | .keepalive => iprop(□ ∀ (p : Loc) (so : google_golang_org.grpc.serverOptions) (Φ : val → IProp GF),
++      p ↦ so -∗ ▷ (p ↦ { so with keepaliveParams' := srvKeepalive2h } -∗ Φ #()) -∗
++      WP (App (Val #f) (Val #p)) {{ Φ }})
+   | .neutral => iprop(□ ∀ (p : Loc) (so : google_golang_org.grpc.serverOptions)
+       (Φ : val → IProp GF),
+       p ↦ so -∗ ▷ (∀ so' : google_golang_org.grpc.serverOptions, p ↦ so' -∗
+@@ -472,10 +484,10 @@ def srvRegIs (gs : Loc) (r : GrpcSrvReg) (il : Loc) : IProp GF :=
+         cm ↦□ sliceIndexRef google_golang_org.grpc.MethodDesc (j : Int) msl ∗
+         ml ↦□ google_golang_org.grpc.StreamDesc.mk d.MethodName' (wrapUnaryClosure cs cm) false false)
+ 
+-/-- **`so` has `dso`'s keepalive parameters and buffer sizes**: the three settings some of whose values
+-panic on a connection's goroutine (`srvOptsSameBut`). -/
++/-- **`so` has `dso`'s buffer sizes, and its keepalive parameters or `srvKeepalive2h`**: the three settings some of
++whose values panic on a connection's goroutine (`srvOptsSameBut`). -/
+ def srvConnOptsAs (so dso : google_golang_org.grpc.serverOptions) : Prop :=
+-  so.keepaliveParams' = dso.keepaliveParams' ∧ so.writeBufferSize' = dso.writeBufferSize' ∧
++  (so.keepaliveParams' = dso.keepaliveParams' ∨ so.keepaliveParams' = srvKeepalive2h) ∧ so.writeBufferSize' = dso.writeBufferSize' ∧
+     so.readBufferSize' = dso.readBufferSize'
+ 
+ /-- **The `serverOptions` of a server built with the chains `ics`, `sics`** (`NewServer`, after
+@@ -484,7 +496,7 @@ interceptors theirs (`srvChainIs`), the stats handlers `hs` (`srvStatsIs`, with
+ `statsHandler` `sh`), no credentials, compressor, decompressor, unknown-stream handler or stream
+ wrapper, and the codec nil or a protobuf codec's (`srvCodecOk`'s form).
+ 
+-The keepalive parameters and the buffer sizes are those of `defaultServerOptions` (d4-deccx, 2026-12-22;
++The keepalive parameters (or the same ones written out, `srvKeepalive2h`) and the buffer sizes are those of `defaultServerOptions` (d4-deccx, 2026-12-22;
+ until then unstated, so that `Serve`'s statement covered servers whose connections panic). `NewServer` copies
+ that variable. grpc's initializer sets both buffer sizes to 32768 and leaves the keepalive parameters zero,
+ which the proof of the translated initializer checks (`InitLinked.lean`, its last lines). The variable is
+diff --git a/Proof/google_golang_org/grpc/KeepaliveDefs.lean b/Proof/google_golang_org/grpc/KeepaliveDefs.lean
+index ac8f83be6c7..cf1b2e0b535 100644
+--- a/Proof/google_golang_org/grpc/KeepaliveDefs.lean
++++ b/Proof/google_golang_org/grpc/KeepaliveDefs.lean
+@@ -36,8 +36,8 @@ def grpc.keepaliveSet (v : _root_.Perennial.time.Duration) (kp : google_golang_o
+ 
+ /-- **The `grpc.ServerOption` `o` sets the server's keepalive parameters to `kp`**, and nothing else (persistent): the shape of `grpcSrvOpt`.
+ 
+-It is not one of `grpcSrvOpt`'s kinds, and not `.neutral`: `srvOptsSameBut` fixes the keepalive parameters, as some of their values make a connection's
+-goroutine panic (a `MaxConnectionAge` that is negative or 1 to 9 ns). So `grpc.NewServer.spec` does not take this option. -/
++`grpc.NewServer.spec` takes it for `srvKeepalive2h` only (`grpcSrvOpt_keepalive`): some values make a connection's goroutine panic
++(a `MaxConnectionAge` that is negative or 1 to 9 ns). -/
+ def grpc.keepaliveOpt (o : GoInterface) (kp : google_golang_org.grpc.keepalive.ServerParameters) : IProp GF :=
+   iprop(∃ (l : Loc) (f : GoFunc),
+     ⌜o = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.funcServerOption.ty) #l⌝ ∗
+@@ -49,6 +49,19 @@ instance grpc.keepaliveOpt_persistent (o : GoInterface) (kp : google_golang_org.
+     Persistent (grpc.keepaliveOpt (GF := GF) (hG := hG) o kp) := by
+   unfold grpc.keepaliveOpt; infer_instance
+ 
++/-- At 2 hours and 20 seconds it is an option `grpc.NewServer` takes. -/
++theorem grpcSrvOpt_keepalive (o : GoInterface) :
++    grpc.keepaliveOpt (GF := GF) (hG := hG) o srvKeepalive2h ⊢ grpcSrvOpt o .keepalive := by
++  unfold grpc.keepaliveOpt grpcSrvOpt srvOptFnOk
++  exact .rfl
++
++/-- etcd's parameters are above the minimum ping time, so `grpc.KeepaliveParams` keeps them. -/
++theorem grpc.keepaliveSet_2h : grpc.keepaliveSet (W64 1000000000) srvKeepalive2h = srvKeepalive2h := by
++  unfold grpc.keepaliveSet
++  rw [ite_eq_right]
++  intro h
++  exact absurd h.2 (show ¬ sint.Z (W64 7200000000000) < sint.Z (W64 1000000000) by decide)
++
+ end defs
+ 
+ end EtcdGrove
+diff --git a/Proof/google_golang_org/grpc/NewServer.lean b/Proof/google_golang_org/grpc/NewServer.lean
+index e0b5e9c2a74..e79d31a41a5 100644
+--- a/Proof/google_golang_org/grpc/NewServer.lean
++++ b/Proof/google_golang_org/grpc/NewServer.lean
+@@ -57,32 +57,38 @@ def grpcNS_hooksOk (so : google_golang_org.grpc.serverOptions) : Prop :=
+     so.codec' = interface.mkOk google_golang_org.grpc.codecV0Bridge.ty
+       #(google_golang_org.grpc.codecV0Bridge.mk c))
+ 
++/-- What an option of any kind does to the fields its kind does not name. -/
++def grpcNS_step (so so' : google_golang_org.grpc.serverOptions) : Prop :=
++  srvOptsSameBut so so' ∨ so' = { so with keepaliveParams' := srvKeepalive2h }
++
+ theorem grpcNS_hooks_step {so so' : google_golang_org.grpc.serverOptions}
+-    (h : srvOptsSameBut so so') (hc : srvCodecOk so so') (H : grpcNS_hooksOk so) :
++    (h : grpcNS_step so so') (hc : srvCodecOk so so') (H : grpcNS_hooksOk so) :
+     grpcNS_hooksOk so' := by
+-  unfold srvOptsSameBut at h
++  unfold grpcNS_step srvOptsSameBut at h
+   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
+   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+-  · rw [h]; exact h1
+-  · rw [h]; exact h2
+-  · rw [h]; exact h3
+-  · rw [h]; exact h4
+-  · rw [h]; exact h5
+-  · rw [h]; exact h6
+-  · rw [h]; exact h7
++  · rcases h with h | h <;> rw [h] <;> exact h1
++  · rcases h with h | h <;> rw [h] <;> exact h2
++  · rcases h with h | h <;> rw [h] <;> exact h3
++  · rcases h with h | h <;> rw [h] <;> exact h4
++  · rcases h with h | h <;> rw [h] <;> exact h5
++  · rcases h with h | h <;> rw [h] <;> exact h6
++  · rcases h with h | h <;> rw [h] <;> exact h7
+   · rcases hc with hc | hc
+     · rw [hc]; exact h8
+     · exact Or.inr hc
+ 
+-/-- **An option keeps the keepalive parameters and the buffer sizes** (`srvOptsSameBut`). -/
++/-- **An option keeps the buffer sizes, and the keepalive parameters or sets `srvKeepalive2h`.** -/
+ theorem grpcNS_connOpts_step {so so' dso : google_golang_org.grpc.serverOptions}
+-    (h : srvOptsSameBut so so') (H : srvConnOptsAs so dso) : srvConnOptsAs so' dso := by
+-  unfold srvOptsSameBut at h
++    (h : grpcNS_step so so') (H : srvConnOptsAs so dso) : srvConnOptsAs so' dso := by
++  unfold grpcNS_step srvOptsSameBut at h
+   obtain ⟨h1, h2, h3⟩ := H
+   refine ⟨?_, ?_, ?_⟩
+-  · rw [h]; exact h1
+-  · rw [h]; exact h2
+-  · rw [h]; exact h3
++  · rcases h with h | h
++    · rw [h]; exact h1
++    · rw [h]; exact Or.inr rfl
++  · rcases h with h | h <;> rw [h] <;> exact h2
++  · rcases h with h | h <;> rw [h] <;> exact h3
+ 
+ theorem grpcNS_unary_snoc (l : List SrvOptKind) (k : SrvOptKind) :
+     srvOptsUnary (l ++ [k]) = srvOptsUnary l ++ k.unary := by
+@@ -109,9 +115,26 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
+       (App (Val #f) (Val #p))
+     {{ (so' : google_golang_org.grpc.serverOptions), RET #();
+         p ↦ so' ∗ grpcNS_optsOwn so' (us ++ k.unary) (ss ++ k.stream) (hs ++ grpcNS_statsOf k) ∗
+-        ⌜srvOptsSameBut so so' ∧ srvCodecOk so so'⌝ ∗
++        ⌜grpcNS_step so so' ∧ srvCodecOk so so'⌝ ∗
+         [∗list] h ∈ grpcNS_statsOf k, grpcStatsHandlerOk h }} := by
+   cases k with
++  | keepalive =>
++    wp_start_folded as ⟨#Hf, Hp, Hown⟩
++    iunfold srvOptFnOk at Hf
++    iapply Hf $$ %p %so %Φ Hp
++    inext
++    iintro Hp'
++    iapply HΦ $$ %{ so with keepaliveParams' := srvKeepalive2h }
++    isplitl [Hp']
++    · iexact Hp'
++    isplitl [Hown]
++    · simp only [grpcNS_optsOwn, SrvOptKind.unary, SrvOptKind.stream, grpcNS_statsOf, List.append_nil]
++      iexact Hown
++    isplitl []
++    · ipureintro; exact ⟨Or.inr rfl, Or.inl rfl⟩
++    simp only [grpcNS_statsOf]
++    iapply BigSepL.bigSepL_nil.2
++    itrivial
+   | neutral =>
+     wp_start_folded as ⟨#Hf, Hp, Hu, Huc, Hs, Hsc, Hh, Hhc⟩
+     iunfold srvOptFnOk at Hf
+@@ -128,7 +151,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
+       rw [hcu, hcs, hch]
+       iframe
+     isplitl []
+-    · ipureintro; exact ⟨hsb, hcod⟩
++    · ipureintro; exact ⟨Or.inl hsb, hcod⟩
+     simp only [grpcNS_statsOf]
+     iapply BigSepL.bigSepL_nil.2
+     itrivial
+@@ -148,7 +171,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
+       rw [hcs, hch]
+       iframe
+     isplitl []
+-    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
++    · ipureintro; exact ⟨Or.inl hsb, Or.inl hcod⟩
+     simp only [grpcNS_statsOf]
+     iapply BigSepL.bigSepL_nil.2
+     itrivial
+@@ -168,7 +191,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
+       rw [hcu, hch]
+       iframe
+     isplitl []
+-    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
++    · ipureintro; exact ⟨Or.inl hsb, Or.inl hcod⟩
+     simp only [grpcNS_statsOf]
+     iapply BigSepL.bigSepL_nil.2
+     itrivial
+@@ -190,7 +213,7 @@ theorem grpcNS_srvOptFnOk_wp (f : GoFunc) (k : SrvOptKind) (p : Loc)
+       rw [hcu, hcs]
+       iframe
+     isplitl []
+-    · ipureintro; exact ⟨hsb, Or.inl hcod⟩
++    · ipureintro; exact ⟨Or.inl hsb, Or.inl hcod⟩
+     simp only [grpcNS_statsOf]
+     split
+     · iapply BigSepL.bigSepL_nil.2
+@@ -268,7 +291,7 @@ theorem grpc.NewServer.wp_proof
+       iapply BigSepL.bigSepL_nil.2
+       itrivial
+     ipureintro
+-    exact ⟨by decide, by word, ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩, ⟨rfl, rfl, rfl⟩⟩
++    exact ⟨by decide, by word, ⟨hcr, hcp, hdc, hui, hsi, husd, hsw, Or.inl hcod⟩, ⟨Or.inl rfl, rfl, rfl⟩⟩
+   wp_for IH
+   wp_if_destruct
+   · -- an iteration: `o.apply(&opts)`

@@ -1,0 +1,95 @@
+diff --git a/Proof/go_etcd_io/etcd/cache/v3/Base.lean b/Proof/go_etcd_io/etcd/cache/v3/Base.lean
+index f2e1cf8a8d8..6c187cc7326 100644
+--- a/Proof/go_etcd_io/etcd/cache/v3/Base.lean
++++ b/Proof/go_etcd_io/etcd/cache/v3/Base.lean
+@@ -360,11 +360,13 @@ stats/opentelemetry, orca and `experimental`, are outside the model;
+ `Code/google_golang_org/grpc/internal.toml`), and `FromOutgoingContextRaw`'s, at some ghost names; and
+ (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false`, read-only for good (its initializer;
+ its only writer is `resolver.SetDefaultScheme`, which no verified code calls: calling it would need the cell,
+-persisted here), which `grpc.NewClient` reads when it falls back to the dial's default scheme. -/
++persisted here), which `grpc.NewClient` reads when it falls back to the dial's default scheme; and `KeepaliveMinServerPingTime`
++holds one second, read-only for good (its initializer; nothing outside grpc's own tests writes it), which `grpc.KeepaliveParams` reads. -/
+ def internalInit : IProp GF :=
+   iprop(hookCells GoInterface hooksAny ∗ hookCells GoFunc hooksFunc ∗
+     (∃ γI γS : GName, inv fromOutRawN (fromOutRawInv γI γS)) ∗
+-    globalAddr _root_.Perennial.google_golang_org.grpc.internal.UserSetDefaultScheme ↦□ false)
++    globalAddr _root_.Perennial.google_golang_org.grpc.internal.UserSetDefaultScheme ↦□ false ∗
++    globalAddr _root_.Perennial.google_golang_org.grpc.internal.KeepaliveMinServerPingTime ↦□ W64 1000000000)
+ 
+ instance internalInit_persistent : Persistent (internalInit (GF := GF)) := by
+   unfold internalInit; infer_instance
+diff --git a/Proof/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean b/Proof/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean
+index 85400e50fad..cf7425c88f6 100644
+--- a/Proof/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean
++++ b/Proof/google_golang_org/grpc/ClientConn__initParsedTargetAndResolverBuilder.lean
+@@ -45,7 +45,7 @@ theorem grpc.ClientConn.initParsedTargetAndResolverBuilder.wp_proof
+     ihave #Hint : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
+     · iapply isPkgInit_access $$ Hint0
+     iunfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit at Hint
+-    icases Hint with ⟨-, -, -, #Hus⟩
++    icases Hint with ⟨-, -, -, #Hus, -⟩
+     wp_auto
+     wp_apply (wp_slice_literal (l := _))
+     isplitr
+@@ -128,7 +128,7 @@ theorem grpc.ClientConn.initParsedTargetAndResolverBuilder.wp_proof
+     ihave #Hint : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
+     · iapply isPkgInit_access $$ Hint0
+     iunfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit at Hint
+-    icases Hint with ⟨-, -, -, #Hus⟩
++    icases Hint with ⟨-, -, -, #Hus, -⟩
+     wp_auto
+     wp_apply (wp_slice_literal (l := _))
+     isplitr
+diff --git a/Proof/google_golang_org/grpc/KeepaliveDefs.lean b/Proof/google_golang_org/grpc/KeepaliveDefs.lean
+index ac8f83be6c7..364818f4b08 100644
+--- a/Proof/google_golang_org/grpc/KeepaliveDefs.lean
++++ b/Proof/google_golang_org/grpc/KeepaliveDefs.lean
+@@ -22,10 +22,21 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+ variable [sem : go.Semantics]
+ 
+ /-- **`internal.KeepaliveMinServerPingTime` holds `v`, for good** (persistent). Go's initializer sets it to one second and no code of grpc's or etcd's writes
+-it again (only grpc's own tests do). `internal`'s package fact (`internalInit`) does not say so: the proof of its initializer drops the cell. -/
++it again (only grpc's own tests do). `internal`'s package fact gives it (`grpc.keepaliveMinIs_of_init`). -/
+ def grpc.keepaliveMinIs (v : _root_.Perennial.time.Duration) : IProp GF :=
+   iprop(globalAddr _root_.Perennial.google_golang_org.grpc.internal.KeepaliveMinServerPingTime ↦□ v)
+ 
++/-- `internal`'s package fact has the value. -/
++theorem grpc.keepaliveMinIs_of_init :
++    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal ⊢ grpc.keepaliveMinIs (hG := hG) (W64 1000000000) := by
++  iintro #Hp
++  ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
++  · iapply isPkgInit_access $$ Hp
++  iunfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit at Hi
++  icases Hi with ⟨-, -, -, -, #Hk⟩
++  iunfold grpc.keepaliveMinIs
++  iexact Hk
++
+ instance grpc.keepaliveMinIs_persistent (v : _root_.Perennial.time.Duration) : Persistent (grpc.keepaliveMinIs (GF := GF) (hG := hG) v) := by
+   unfold grpc.keepaliveMinIs; infer_instance
+ 
+diff --git a/Proof/google_golang_org/grpc/internal/InitLinked.lean b/Proof/google_golang_org/grpc/internal/InitLinked.lean
+index 4d58b4509f3..2745abafe4a 100644
+--- a/Proof/google_golang_org/grpc/internal/InitLinked.lean
++++ b/Proof/google_golang_org/grpc/internal/InitLinked.lean
+@@ -123,6 +123,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+   imod (EtcdGrove.grpcInternal.hookCell_alloc (hG := hG) (V := GoFunc) ⊤ _ _) $$ HSnapshotMetricRegistryForTesting with #CSnapshotMetricRegistryForTesting
+   imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw
+   ipersist HUserSetDefaultScheme
++  ipersist HKeepaliveMinServerPingTime
+   iframe Hown
+   imodintro
+   isplitr
+diff --git a/etc/gen-init.py b/etc/gen-init.py
+index f4ed2c78ffb..d7f905e92af 100755
+--- a/etc/gen-init.py
++++ b/etc/gen-init.py
+@@ -5159,7 +5159,8 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
+     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
+         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
+         # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
+-        + ['ipersist HUserSetDefaultScheme']
++        # and `KeepaliveMinServerPingTime` one second (`KeepaliveParams` reads it)
++        + ['ipersist HUserSetDefaultScheme', 'ipersist HKeepaliveMinServerPingTime']
+         + FIN_PRE[:6] + ['try imodintro',
+                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
+                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],

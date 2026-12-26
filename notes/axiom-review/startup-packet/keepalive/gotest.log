@@ -1,0 +1,6 @@
+=== RUN   TestZZKeepaliveSame
+    zz_kp_test.go:42: zero: {MaxConnectionIdle:2562047h47m16.854775807s MaxConnectionAge:2562047h47m16.854775807s MaxConnectionAgeGrace:2562047h47m16.854775807s Time:2h0m0s Timeout:20s}
+    zz_kp_test.go:43: etcd: {MaxConnectionIdle:2562047h47m16.854775807s MaxConnectionAge:2562047h47m16.854775807s MaxConnectionAgeGrace:2562047h47m16.854775807s Time:2h0m0s Timeout:20s}
+--- PASS: TestZZKeepaliveSame (0.00s)
+PASS
+ok  	google.golang.org/grpc/internal/transport	0.013s

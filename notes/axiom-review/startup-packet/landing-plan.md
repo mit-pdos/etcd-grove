@@ -7,6 +7,8 @@ on f080e8b0796 and 41231e0787b with the old pin, are superseded. The scripts are
 - `PIN-EDITS.md`: what each step needs besides this file because the Perennial pin moved.
 - `ROWS.md`: the trust rows of each step, and how they differ from its request.
 - `TEXT-EDITS.md`: the sentences and "not approved" marks to change, by step.
+- `CELLS.md`: step 5c, and the further conflicts and `cells-N.patch` of steps 6, 9, 10, 11 and 16. REQUIRED: without them steps 9 and later land specs whose
+  preconditions contradict each other (`rafthttp`'s timeouts). The replay with them: `p2-su-landcells/2026-12-25`, e7e5a5b245c.
 
 **The sides.** `lean` is what is landed already, the branch is what is being landed. Landing day merges `lean` INTO the branch, so there git's "ours" is the branch. The replay merged the
 other way round. Nothing below says "ours" or "theirs": `side.py branch|lean FILE...` resolves every conflict hunk of a file by that side and keeps what git merged outside the
@@ -18,6 +20,7 @@ hunks. Never take a whole file by a side (`git checkout --ours`) unless it is ge
 2. Resolve the hand-written conflicts by the table below. For generated files take either side whole.
 3. `git add -A`, then `python3 .../landing/pin_edits.py`, `drop_parseip.py` (steps from 7 on, NOT at step 6: there `net.ParseIP` has no proof yet and the edited file does not
    build) and `parse_header.py` (steps from 6 on). They are idempotent. Without the first two a merge can be clean for git and not build.
+   Then, at steps 6, 9, 10, 11 and 16, `patch -p1 --no-backup-if-mismatch < cells-N.patch` (`CELLS.md`).
 4. The transport package's Link is generated, but not by the scripts of point 5 (steps from 5b on):
    `etc/gen-link.py --transport > T && cp T Proof/go_etcd_io/etcd/client/pkg/v3/transport/Link.lean`. It prints; never redirect onto the file itself.
 5. The generators, in this order: `etc/goose.py`, `etc/gen-init.py`, `etc/gen-specs-pkginit.py`, `etc/gen-driver-boottable.py`, `etc/gen-gryff-boot.py`. About 3 minutes.
@@ -42,6 +45,7 @@ hunks. Never take a whole file by a side (`git checkout --ours`) unless it is ge
 | 4 | p2-su-serve-fix | c2e9bf156c6 | Frans, Upamanyu (D27) | fa98523831a |
 | 5 | p2-su-errlog, with three patches (below) | c684ef8aaf3 | E: approved. Lands with 4, not before | 3d9f9ac31fb |
 | 5b | p2-su-timeoutconn | cd9c332f86a | E: approved (#102 8071466108). Steps 3, 4 | 01e8b2dbd32 |
+| 5c | p2-su-raftcells | 20c2ea7e6e4 | nobody: untrusted, no row moves. Needs no other step | 08002da3f74 (landcells) |
 | 6 | p2-su-cfg (contains p2-su-logctor, p2-su-main) | efa57589314 | Frans | c9ef8a498f0 |
 | 7 | p2-su-parseip | e885e0340b4 | see its request | 73dc3ca37cb |
 | 8 | p2-su-mlaw | 516c6890b48 | step 6 | de74b8b6993 |
