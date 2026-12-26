@@ -3,8 +3,8 @@
 # `k8s/dist`: every machine's boot with crashing members (#92, N2)
 
 `k8sBootC_holds : ClusterStartNoneLaw → K8sBootC` and `k8sBootCBad_holds : ClusterStartNoneLaw → K8sBootCBad`
-(`CrashSkel.lean`), the crash forms of `k8sBootNC_holds` (`BootLinked.lean`) and `k8sBootNCBad_holds`
-(`BootBadLinked.lean`):
+(`CrashSkel.lean`), the crash forms of `k8sBootNC_holds` (`BootNCLinked.lean`) and `k8sBootNCBad_holds`
+(`BootBadNCLinked.lean`):
 * a well-formed deployment: the crash cluster start at `.none` (the law, at `d.cluster`: its retention `cretOf` is
   `0` there) gives the members' crash boots and first-start preconditions and the cluster's client-side facts, from
   which `k8s_startS` (`Start.lean`) gives the orchestrators' and client machines' shares, whose boots are

@@ -4,14 +4,14 @@
 
 The distributed Kubernetes deployment's no-crash theorem, `k8s_robust_nocrash.spec`
 (`Spec/.../k8s/dist/TopLevelRobustness.lean`), from the skeleton (`BootSkel.lean`'s `k8s_safe_nocrash_of_boot`),
-the malformed deployments' boots (`BootBadLinked.lean`: `k8sBootNCBad_holds`, through
-`k8s_safe_nocrash_of_bootWF`) and the well-formed deployments' boots (`BootLinked.lean`: `k8sBootNC_holds`, from
+the malformed deployments' boots (`BootBadNCLinked.lean`: `k8sBootNCBad_holds`, through
+`k8s_safe_nocrash_of_bootWF`) and the well-formed deployments' boots (`BootNCLinked.lean`: `k8sBootNC_holds`, from
 the start `k8s_startG` and the machines' linked entry points, `DispatchLinked.lean`).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelRobustness
-public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootNCLinked
 
 @[expose] public section
 
