@@ -89,17 +89,22 @@ abbrev embed.clientServer.law (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF �
   {{ (gs : Loc), RET #gs; ∃ (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface)),
       grpcSrvNew gs ics sics v3rpc.serverSvcs regs sregs ∗ embed.servesBeside Svc ics sics regs sregs ∗ threadTokFrom 1 }}
 
-/-- **`gs.Stop()` may be called** (persistent: any number of times, by any thread). -/
+/-- **`gs.Stop()` may be called once**, by any thread. -/
 def embed.grpcStopOk (gs : Loc) : IProp GF :=
-  iprop(□ {{ (True : IProp GF) }}
-    (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Stop")) (Val #()))
-    {{ RET #(); True }})
+  iprop(WP (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Stop")) (Val #())) {{ v, ⌜v = #()⌝ }})
 
-instance embed.grpcStopOk_persistent (gs : Loc) : Persistent (embed.grpcStopOk (GF := GF) (hG := hG) gs) := by
-  unfold embed.grpcStopOk; infer_instance
+theorem embed.grpcStopOk_run (gs : Loc) : embed.grpcStopOk (GF := GF) (hG := hG) gs ⊢
+    ∀ Φ : val → IProp GF, Φ #() -∗
+      WP (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Stop")) (Val #())) {{ Φ }} := by
+  unfold embed.grpcStopOk
+  iintro H %Φ HΦ
+  iapply wp_wand $$ H
+  iintro %v %hv
+  subst hv
+  iexact HΦ
 
 /-- **`gs.Serve(lis)`, and once it has returned, `gs.Stop()`**. An open obligation: grpc's `Stop` has no spec, and to write one is a change at the
-trust boundary. It is `grpc.Server.Serve.spec` with one more conclusion.
+trust boundary. It is `grpc.Server.Serve.specStop` (a proposal, not approved).
 
 Why it is stated on `Serve`: `Serve` takes the server for good and returns nothing of it, so a triple of `Stop` alone has no premise that tells a server that
 `NewServer` built (a zero `grpc.Server` makes `Stop` panic, on its nil `quit`). Nor can it be said of a server not served yet: whoever has
@@ -108,7 +113,8 @@ Why it is stated on `Serve`: `Serve` takes the server for good and returns nothi
 What grpc-go v1.84.0 does (`server.go:1676-1735`), after `Serve` has returned: `Stop` closes the listeners that are left (none: `Serve` closed its own and
 forgot it), waits for `Serve`'s wait group, closes every connection, and waits until each connection's goroutine has removed it. The calls of these
 connections have their contexts cancelled. **It does not wait for the handlers** (only with the option `WaitForHandlers`, which etcd does not
-set): when it returns, some may still run, and nothing is said of them. A second call finds no connection and returns. If a connection's goroutine never
+set): when it returns, some may still run, and nothing is said of them. One call is
+claimed, which is what `serve` makes. If a connection's goroutine never
 ends, `Stop` never returns; the triple is of partial correctness. -/
 abbrev embed.grpcServeStop.law : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF),

@@ -68240,3 +68240,14 @@ The two production deployment statements are unchanged.
   `time.ParseDuration` reads back.
 - **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
 - **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+### 2026-12-26: `grpc.Server.Serve` says nothing of a later `Stop` (proposal, not approved)
+
+- **Spec**: `grpc.Server.Serve.spec` and its axiom `grpc.Server.Serve.wp_proof`; `embed.grpcServeStop.law`.
+- **Defect**: too weak. etcd's `serveCtx.serve` calls `gs.Stop()` once `gs.Serve` has returned and `m.Serve` has failed (`server/embed/serve.go`). `Serve` takes the
+  server and its post is `True`, so the call has no proof; `Stop` has no spec.
+- **Proposed change** (`p2-su-servestop/2026-12-26`): the axiom over `grpc.Server.Serve.specStop`, whose post is one call of `Stop`. `spec` is the theorem
+  `grpc.Server.Serve.wp_proofSpec`, which the `Link`s use. `embed.grpcServeStop.law` gives one call, not any number.
+- **Also**: `Stop` calls `grpcsync.Event.Fire`, which had no translated body: the axiom would have spoken of a method that nothing pins (pin-check). It is now
+  translated, in a commit of its own, which moves 35 fingerprints with no change of text.
+- **Evidence**: `/shared/tmp/ps2/p2-su-peers/serve-stop/request.md` (the source, Go runs, the variants that are false).
+- **Decision**: none yet.

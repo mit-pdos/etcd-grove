@@ -301,15 +301,15 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
     isplitl
     · iintro Htk
       wp_auto
-      wp_apply (law_grpcServe gs l2 la Svc) $$ [Hgtok] as %serr #Hstop
+      wp_apply (law_grpcServe gs l2 la Svc) $$ [Hgtok] as %serr Hstop
       · iframe Hgtok
       (try wp_auto)
       iexists serr
       iframe Htk HS2 Hstop
       ipureintro; rfl
-    · iintro %err Htk ⟨HS, #Hstop⟩
+    · iintro %err Htk ⟨HS, Hstop⟩
       isplit
-      · iintro -; iframe; iframe #
+      · iintro -; iframe
       · iintro -
         iunfold embed.errHandlerOk at Herr
         iapply wp_wand $$ [Htk HS]
@@ -367,7 +367,7 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
   wp_apply embed.ownGroup_Wait wp_Wait _ _ $$ [Hg] as ⟨HP, -⟩
   · iframe Hg
   (try wp_auto)
-  icases HP with ⟨⟨-, HS1⟩, HS2, #Hstop⟩
+  icases HP with ⟨⟨-, HS1⟩, HS2, Hstop⟩
   -- the deferred functions: `gs.Stop()`, then `sctx.close()` once more
   wp_apply wp_Error as %z3 -
   (try wp_auto)
@@ -379,7 +379,7 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
   wp_apply wp_Warn lg _ _ $$ []
   · iframe #
   (try wp_auto)
-  iunfold embed.grpcStopOk at Hstop
+  ihave Hstop := embed.grpcStopOk_run gs $$ Hstop
   wp_apply Hstop
   (try wp_auto)
   wp_apply wp_Error as %z4 -
