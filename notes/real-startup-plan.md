@@ -567,7 +567,7 @@ It is an address of its own, not the client address.
 | `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
 | `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
-| the hypotheses `MainLaws` | missing: ten |
+| the hypotheses `MainLaws` | missing: eight |
 
 That the rows marked "yes" from `memberDistFacts` to `startBoth` follow from the crash boot's invariant `memberPcViewAt`, at any floor, was checked in Lean, and the address rows in each
 class (a scratch file, not in the repository).
@@ -579,7 +579,7 @@ and the arguments exist only later.
 - `Stage1.etcdMain_run`: `mainBooted` and the other rows give the run.
 - `Stage1.etcdMain_linked` is the composition, its statement unchanged.
 
-The run part, the composition and its three instances take `MainLaws`, nine laws with no proof. The boot part takes none.
+The run part, the composition and its three instances take `MainLaws`, eight laws with no proof. The boot part takes none.
 
 **What moves in `ThmA`'s proof** (`member_crash_boot_R_any_at_input`), for the join:
 
@@ -662,7 +662,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | nine missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `urlsString` (moves 15 rows), `timeoutTransport`, `compact`, `sprintfEnabled` |
+| `MainLaws` | eight missing: `serveClients`, `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `urlsString` (moves 15 rows), `compact`, `sprintfEnabled`. (`timeoutTransport` is linked: it is the axiom `transport.NewTimeoutTransport.implOk`) |
 
 **What differs with the choices that are open.**
 
@@ -782,7 +782,7 @@ postcondition.
 | Statement | Precondition | How |
 |---|---|---|
 | `Stage1.etcdMain_boot` | derived | `Stage1.mainRows_of_boot`; no named row |
-| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is nine laws, none known to be false |
+| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is eight laws, none known to be false |
 | `MainPremises`, `Stage1.mainBooted` | `mainBooted`: derived; `MainPremises`: read only | the premises are those of the landed crash theorems, taken together there |
 | `ServedAs` | derived | `Stage1.servedAs_plain`, `servedAs_maint`, `servedAs_snapshot` |
 | `wrapperGives` | named | the environment row above |
@@ -804,8 +804,8 @@ A search of the translations for every store to a package variable outside an in
 | `osutil.HandleInterrupts.law`, `etcdmain.notifySystemd.law` | read only: no store to a package variable, and the post is `True` |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law`, `featuregate.sprintfEnabled.law` | read only: translated by name; the post says that some value is returned |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
-| `transport.NewTimeoutTransport.specReadable` | read only: the axiom there is, with an error that can be read |
-| `embed.grpcServeStop.law` | read only: `Serve`'s axiom, and that a later `Stop` returns |
+| `transport.NewTimeoutTransport.specReadable` | the statement that the axiom `transport.NewTimeoutTransport.implOk` gives (proposed, not approved) |
+| `embed.grpcServeStop.law` | the statement of the axiom `grpc.Server.Serve.wp_proof` (proposed, not approved) |
 | `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
 | `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
 | `HandleDebug`, `HandleVersion`, `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
@@ -813,7 +813,7 @@ A search of the translations for every store to a package variable outside an in
 
 ### The premises of the laws at a deployed member
 
-From the state that the two initializers leave (`Stage1.initsGive`), each call is safe by the law itself, given the object it works on. In Lean, one theorem for each, `Stage1.deployed_*`.
+From the state that the two initializers leave (`Stage1.initsGive`), each call is safe by the law itself, given the object it works on. In Lean, one theorem for each law that is still a hypothesis, `Stage1.deployed_*`.
 No law has a premise that a package fact of the closure contradicts. This says nothing about the truth of the laws, which is the table above.
 
 | Law | Package premise | Premise with a name |

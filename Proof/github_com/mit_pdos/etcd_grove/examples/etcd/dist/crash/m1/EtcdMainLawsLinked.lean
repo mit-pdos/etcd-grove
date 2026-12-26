@@ -151,26 +151,6 @@ theorem Stage1.deployed_URLsString (L : GooseLocalGS etcdDistGF) (ig : GoString 
   iintro *
   itrivial
 
-/-- `transport.NewTimeoutTransport`, with no TLS. -/
-theorem Stage1.deployed_NewTimeoutTransport (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64) (hinfo : transport.tlsEmpty info)
-    (h : letI : GooseLocalGS etcdDistGF := atCtx L
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := hG)) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    Stage1.initsGive L ig ⊢
-      WP (App (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport))
-      (Val #info)) (Val #dt)) (Val #rd)) (Val #wr)) {{ _v, True }} := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro ⟨Hown, #Hsrv, #Hmain, Hmet⟩
-  iapply h info dt rd wr hinfo $$ []
-  · iPkgInit
-  inext
-  iintro *
-  iintro -
-  itrivial
-
 /-- `slices.Compact(s)`, on strings: no package fact. -/
 theorem Stage1.deployed_Compact (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (s : GoSlice) (xs : List GoString)
     (h : letI : GooseLocalGS etcdDistGF := atCtx L
@@ -261,26 +241,6 @@ theorem Stage1.deployed_HandleMetrics (L : GooseLocalGS etcdDistGF) (ig : GoStri
   iintro ⟨⟨Hown, #Hsrv, #Hmain, Hmet⟩, Hobj⟩
   iapply h mux regs hp $$ [Hmet Hobj]
   · iframe Hobj Hmet; iPkgInit
-  inext
-  iintro *
-  iintro -
-  itrivial
-
-/-- `(*grpc.Server).Serve(lis)`, with the right to serve on the listener. -/
-theorem Stage1.deployed_grpcServe (L : GooseLocalGS etcdDistGF) (ig : GoString → IProp etcdDistGF) (hthr : @ThreadGS.threadBound etcdDistGF L.goose_threadGS ≤ 2 ^ 30) (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc etcdDistGF)
-    (h : letI : GooseLocalGS etcdDistGF := atCtx L
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      embed.grpcServeStop.law (GF := etcdDistGF) (hG := hG)) :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    Stage1.initsGive L ig ∗ grpcServeTok gs lis a Svc ⊢
-      WP (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve")) (Val #lis)) {{ _v, True }} := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨hthr⟩
-  iintro ⟨⟨Hown, #Hsrv, #Hmain, Hmet⟩, Hobj⟩
-  iapply h gs lis a Svc $$ [Hobj]
-  · iframe Hobj; try iPkgInit
   inext
   iintro *
   iintro -

@@ -48,6 +48,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
 public import Proof.google_golang_org.grpc.KeepaliveEnforcementPolicy
 public import Proof.google_golang_org.grpc.KeepaliveParams
+public import Proof.google_golang_org.grpc.Server__Serve
 public import Proof.maps.Copy
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_uber_org.zap.Config__Build
@@ -285,6 +286,10 @@ theorem grpc.wp_KeepaliveEnforcementPolicy :
 theorem grpc.wp_KeepaliveParams :
     EtcdGrove.grpc.KeepaliveParams.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.KeepaliveParams.wp_proof
+
+theorem grpc.Server.wp_Serve [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.grpc.Server.Serve.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.grpc.Server.Serve.wp_proofSpec
 
 end links_hasLC
 
