@@ -1,5 +1,5 @@
 /-
-`(*durationValue).String()`: some text (as `time.Duration.String`'s spec, a trust boundary, gives).
+`(*durationValue).String()`: some text (weaker than `time.Duration.String`'s spec, which says which).
 Lean-first (real start-up, 2026-12-24; no Rocq counterpart).
 -/
 module

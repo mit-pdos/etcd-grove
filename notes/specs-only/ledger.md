@@ -68204,3 +68204,11 @@ The two production deployment statements are unchanged.
 - **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
   premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
 - **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
+
+### 2026-12-25: `time.Duration.String` returned some string
+
+- **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
+- **Defect**: too weak. They said how many bytes are written, not which. A program that passes a period on a command line (`mainArgs`: `--corrupt-check-time`) needs the text that
+  `time.ParseDuration` reads back.
+- **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
+- **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
