@@ -2,12 +2,13 @@
 **`(e *Etcd).serveClients()` linked** (real start-up P9 to P11, 2026-12-25; Lean-first, no Rocq counterpart): the client port of a member with one
 plain client address.
 
-No Go law is a hypothesis. **It rests on an axiom that is proposed, not approved**: `http.ServerServe_noConn_implOk`, `(*http.Server).Serve` over a
-listener that never delivers a connection (`ServeLinked.lean`).
+No Go law is a hypothesis. It rests on the axiom `http.ServerServe_noConn_implOk` (approved, #102), `(*http.Server).Serve` over a
+listener that never delivers a connection (`ServeLinked.lean`), and, for `/metrics`, on `promhttp.Handler.implOk` (approved in shape only: it lands after an
+independent review).
 
 That grpc's clients write the HTTP/2 preface first is the axiom `grpcCliPI_first` (`ServeLinked.lean`).
 
-grpc's `Serve` and one `Stop` after it are the axiom `grpc.Server.Serve.wp_proof` (`ServeLinked.lean`): **a proposal, not approved**.
+grpc's `Serve` and one `Stop` after it are the axiom `grpc.Server.Serve.wp_proof` (`ServeLinked.lean`; approved, #102 8088818225).
 
 The three hypotheses are what a member gives (`examples/etcd/dist/crash/m1/MemberClientsLinked.lean`): `hV`, `law_Server` (`embed.clientServer.law`), `hHealth`.
 -/

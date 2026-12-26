@@ -11,13 +11,14 @@
 
 What it rests on besides:
 
-* the right to listen at the client address is `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`), a theorem, **proposed: it waits for the reviewers' approval**;
-* `main`'s store to `grpc.EnableTracing` is proved, by the proposed rule A1 of #102;
+* the right to listen at the client address is `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`), a theorem (approved, #102 8088818225);
+* `main`'s store to `grpc.EnableTracing` is proved, by rule A1 of #102 (approved, 8088818225);
 * `SetFromMap` is the text of a **proposed** change of our fork (it logs `f.String()`), which the fork does not have yet;
-* `etcdhttp.HandleDebug` is over a trusted `serveVars`, `etcdhttp.HandleMetrics` over the axiom `promhttp.Handler.implOk`: **both proposed, not approved**;
-* `grpc.Server.Serve.wp_proof` with one `Stop` after `Serve`, and `transport.NewTimeoutTransport.implOk` with an error that can be read: **two axioms in a stronger form,
-  proposed, not approved**;
-* `http.ServerServe_noConn_implOk`: **an axiom, proposed, not approved**.
+* `etcdhttp.HandleDebug` is over a trusted `serveVars`, `etcdhttp.HandleMetrics` over the axiom `promhttp.Handler.implOk`: **both approved in shape only: they land after an
+  independent review**;
+* `grpc.Server.Serve.wp_proof` with one `Stop` after `Serve`, and `transport.NewTimeoutTransport.implOk` with an error that can be read: two axioms in a stronger form
+  (approved, #102 8088818225);
+* `http.ServerServe_noConn_implOk`, an axiom (approved, #102: step 14 of the landing order).
 
 `Stage1.mainBranch_holds` is the proof at a member without a health address.
 

@@ -667,7 +667,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
 | `MainPremises`: `cret`, `mode`, `leasePrefix`, `start` | hypotheses of `ThmA`'s callers, as for `liveLaws` |
 | `ServedAs` | `Stage1.servedAs_plain`, `_maint` or `_snapshot`, by class |
-| `MainLaws` | five missing: `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`. (`timeoutTransport` and `serveClients` are linked to axioms that are proposed, not approved. `urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
+| `MainLaws` | five missing: `handleInterrupts`, `notifySystemd`, `gomaxprocs`, `numCPU`, `compact`. (`timeoutTransport` and `serveClients` are linked to axioms, approved on #102. `urlsString` is proved: `p2-su-bodies`, proposed. `sprintfEnabled` is gone with etcd's changed log line: `p2-su-gatelog/2026-12-25`, proposed, not approved) |
 
 **What differs with the choices that are open.**
 
@@ -810,8 +810,8 @@ A search of the translations for every store to a package variable outside an in
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law` | read only: translated by name; the post says that some value is returned. "The hypotheses left", below, says why that is not enough |
 | `featuregate.sprintfEnabled.law` | true of Go, **false of Perennial's `fmt`** (by reading). Gone: `p2-su-gatelog/2026-12-25`, proposed, not approved |
 | `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
-| `transport.NewTimeoutTransport.specReadable` | the statement that the axiom `transport.NewTimeoutTransport.implOk` gives (proposed, not approved) |
-| `embed.grpcServeStop.law` | the statement of the axiom `grpc.Server.Serve.wp_proof` (proposed, not approved) |
+| `transport.NewTimeoutTransport.specReadable` | the statement that the axiom `transport.NewTimeoutTransport.implOk` gives (approved, #102 8088818225) |
+| `embed.grpcServeStop.law` | the statement of the axiom `grpc.Server.Serve.wp_proof` (approved, #102 8088818225) |
 | `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
 | `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
 | `HandleDebug`, `HandleVersion`, `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
@@ -910,7 +910,7 @@ the pin gate, `etc/pin-check.py`; not shown in Lean for these). So such a law ca
 
 Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs.String` and `etcdhttp.HandleVersion` are translated and proved;
 `etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
-`promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` is no field any more: it rests on axioms, two of them not approved (`grpc.Server.Serve.wp_proof`'s new form, `http.ServerServe_noConn_implOk`).
+`promhttp.Handler.implOk`. **The last two are approved in shape only** (#102 8088818225): they land after an independent review. `serveClients` is no field any more: it rests on axioms, all approved but `promhttp.Handler.implOk`, approved in shape only (it lands after an independent review) (`grpc.Server.Serve.wp_proof`'s new form in 8088818225, `http.ServerServe_noConn_implOk` at step 14 of the landing order).
 
 **What each waits for** (2026-12-26, on `p2-su-wrapper`; five fields). No field waits only for a proof that nobody has written.
 
@@ -921,9 +921,9 @@ Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs
 | `handleInterrupts` | the choice whether a member gets signals. If none: a proof over the axiom `os.signal.Notify.implOkQuietSigs`, which rabia's theorem has already |
 | `notifySystemd` | the choice about `NOTIFY_SOCKET`. If it is unset: a proof |
 
-`serveStop` and `timeoutTransport` are no fields any more (2026-12-26): each is an axiom in a stronger form, merged here as a **proposal, not approved** (`ede35e8744b`, with
-`grpcsync.Event.Fire` translated by `b56cb0c4dea`; `289b51b42d8`). Requests: `/shared/tmp/ps2/p2-su-peers/{serve-stop,timeout-transport}/request.md`. If the reviewers refuse one, its field
-comes back. So does `serveClients` if they refuse `http.ServerServe_noConn_implOk` (linked in a commit of its own).
+`serveStop` and `timeoutTransport` are no fields any more (2026-12-26): each is an axiom in a stronger form, approved (#102 8088818225; `ede35e8744b`, with
+`grpcsync.Event.Fire` translated by `b56cb0c4dea`; `289b51b42d8`). Requests: `/shared/tmp/ps2/p2-su-peers/{serve-stop,timeout-transport}/request.md`. None has landed
+on `lean`.
 
 Outside `MainLaws`: `distDefaultHost.law` (no body yet: a trusted body, or a model of the netlink call) and `distMainBranchHealth.law` (all of the above, the choice
 about `--listen-metrics-urls`, and proofs that nobody has written).

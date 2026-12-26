@@ -7,12 +7,12 @@ The hypothesis left, not proved here:
   comes from `v3rpc.Server`'s spec (`ServerOptsLinked.lean`) and from the member (`crash/m1/ClientServerLinked.lean`).
 
 `http.ServerServe_noConnSpecOf` of `(*http.Server).Serve`, over a listener that never delivers a connection, is the axiom
-`http.ServerServe_noConn_implOk`: **a proposal, not approved**.
+`http.ServerServe_noConn_implOk` (approved, #102).
 
 `embed.grpcPreface.law`, that grpc's clients write the HTTP/2 preface first, is the axiom `grpcCliPI_first`.
 
-`embed.grpcServeStop.law`, grpc's `Serve` and one `Stop` after it, is the axiom `grpc.Server.Serve.wp_proof` in its form with `Stop`: **a proposal, not
-approved** (2026-12-26).
+`embed.grpcServeStop.law`, grpc's `Serve` and one `Stop` after it, is the axiom `grpc.Server.Serve.wp_proof` in its form with `Stop`
+(approved, #102 8088818225).
 -/
 module
 
