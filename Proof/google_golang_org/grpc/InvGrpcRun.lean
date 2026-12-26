@@ -15,7 +15,7 @@ under its name as a run (`grpcStreamRunOk`, or `grpcStreamRunEndOk` for a stream
 predicate), through the conversions between the entry's content and
 the handler's own. `Serve`'s post is `True`; its axiom says the server meets `Svc` on every connection
 to `a`, as the opaque protocols `grpcCliPI Svc`/`grpcSrvPI Svc` state it: no program but grpc's
-transport writes or reads such a connection meaningfully (`notes/axiom-review/s2-interface.md`, C1 and
+transport writes more there than a prefix of the client preface, or learns more of what it reads than `grpcCliPI_first` says (`notes/axiom-review/s2-interface.md`, C1 and
 C2). There is no server name. **Wildcards** (D21, 2026-12-01): the right to serve has a second form,
 `grpcServeTokOn`, a server built on a listener at a wildcard (`"0.0.0.0:p"`), every address the
 listener takes serving `Svc` (`grpcLisAt`, `InvGrpcWire.lean`), so that the axiom's claim holds on

@@ -47,8 +47,8 @@ delivered in order, intact, once; a server `SendMsg` after the status may return
 clauses (C3 and its mirror). One run per deposit or stream: one stream per connection, dispatched
 once; transparent retry only of a refused, undispatched first attempt; no retry policy
 (`grpcResolverAt`). A head naming no entry is written only by `Invoke`/`NewStream`, which take an
-entry. Both protocols are opaque: no program but grpc's transport reads or writes a connection to `a`
-meaningfully, which is the model's claim "both ends run the model" (`models/README.md`). Under
+entry. Both protocols are opaque: no program but grpc's transport writes more on a connection to `a` than a prefix
+of the client preface, or learns more of what it reads than `grpcCliPI_first` says, which is the model's claim "both ends run the model" (`models/README.md`). Under
 `grpcRepliesFit`, or (grpc-trusted-T, T9, 2026-11-24; retired by decision B's W3) with every reply a
 handler of `Svc` can send bounded by its registered model (`grpcRepliesBounded Svc`: a reply a handler
 sends is one its reply model's `send` holds of, `grpcServes`, `grpcRunOkMd`, the stream run's `SendMsg`;
