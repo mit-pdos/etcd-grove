@@ -676,3 +676,81 @@ through the channel of step 4, those of 4a and 4b. Then `Close` is called at mos
 **What could start now, without a decision**: steps 2 and 11 (`StartEtcd`'s post keeps `ownHandlers` and the right to close `stopc`) and the protocol of
 `serversC` over an abstract right to stop. The rest waits, in this order: the `Serve` axioms' form; the metrics and signal decisions; d4's stop of a
 member that served, with the fork fix.
+
+## Can the start's statements be met? (2026-12-25, p2-su-audit)
+
+After `ownRaftTimeouts` (a precondition of `Main` that contradicted `rafthttp`'s package fact), an audit of every statement of the start-up work, at 1dd150d2332. Two questions:
+can the premises of a statement hold together, and is a law that is taken as a hypothesis true? Found: **one false law, `etcdmain.storeTracing.law`, and one false hypothesis,
+of `etcdmain.initMain.wp_of`** (repaired). No other empty statement.
+
+**Checks that run with the build** (a row added to a precondition breaks them until it is derived, or named with its reason; with `ownRaftTimeouts` put back, each fails):
+- `etcdmain.initStart.wp_of` and `etcdmain.initMain.wp_of` (`etcdmain/MainStartLinked.lean`): after `etcdmain`'s initializer, `startEtcdOrProxyV2(args)` and `Main(args)`, by their own specs.
+- `Stage1.mainRows_of_boot` (`crash/m1/EtcdMainStartLinked.lean`): the preconditions of `Stage1.etcdMain_boot` and `Stage1.etcdMain_run`, one derivation from the crash boot's invariant and
+  what the initializers leave. `Stage1.initsGive_of_inits`: the initializers leave that.
+
+They are not full checks, because some rows are named there and not derived:
+
+| Named row | Who would give it | State |
+|---|---|---|
+| `DefaultLogLevel ↦□ lvl` | `logutil`'s initializer, at `"info"` | **no theorem**; one conjunct more in `logutilInit` gives it, which moves trust rows and waits for approval |
+| no proxy variable, no variable `ETCD_*` | the wrapper's check | a program to write; an empty environment meets it |
+| the arguments' slice | the wrapper | a program to write |
+| `configRepr` | `server.ConfigOf`'s spec | proved for today's program |
+| `lisAddrProto` at grpc's protocols | the client address (`grpcAddrAt`) | true by definition, but `grpcAddrAt` is sealed: needs a law from grpc's modules |
+| `embed.metricsRights` | the registry's name, chosen with promhttp's names free | proved on p2-su-peers (`Stage1.wrapperInit_metricsRights`), not merged here |
+| `netutil.GetDefaultHost.spec` | premise of the initializers' theorems | not proved, true of the function (below) |
+
+### The statements
+
+"Derived": from the crash boot and the initializers in Lean, but for the named rows. "On the path": the statement is applied inside the proof of `Stage1.etcdMain_run` (found by a search of the
+constants that the proof uses), so its precondition is proved there from resources that are derived. This argument needs that no law before it in the proof has a contradictory
+postcondition. `storeTracing.law` gives back just its precondition, so what follows it does not rest on its falsity, though the theorem does.
+
+| Statement | Precondition | How |
+|---|---|---|
+| `Stage1.etcdMain_boot` | derived | `Stage1.mainRows_of_boot`; no named row |
+| `Stage1.etcdMain_run` | derived but for the named rows | `Stage1.mainRows_of_boot`. Its hypothesis `MainLaws` is false today, **so the theorem says nothing** |
+| `MainPremises`, `Stage1.mainBooted` | `mainBooted`: derived; `MainPremises`: read only | the premises are those of the landed crash theorems, taken together there |
+| `ServedAs` | derived | `Stage1.servedAs_plain`, `servedAs_maint`, `servedAs_snapshot` |
+| `wrapperGives` | named | the environment row above |
+| `Main.spec`, `startEtcdOrProxyV2.spec` | derived but for `DefaultLogLevel` | `initMain.wp_of`, `initStart.wp_of`; the pure premises by `mainArgs_startPremises` |
+| `newConfig`, `AddFlags`, `configFromCmdLine`, `config.parse`, `SetupGlobalLoggers` | derived | on the path. `raftTimeouts` are two `startCell`s and share the package state |
+| `startEtcd.spec`, `StartEtcd.spec`, `memberStart.law`, `afterStart.law` | derived | on the path. `main` ends the start itself (`startOver`) and gives the package state up for it: no statement has both |
+| `serveClients`, `servePeers`, `configurePeerListeners`, `configureClientListeners`, `serve`, `newServeCtx` | derived | on the path |
+| `etcdmain`'s two `init` functions (full ownership of the flags' variables) | derived | applied in `wp_initialize'_res` to variables just allocated. `etcdmain`'s package fact names none of them |
+
+### The laws taken as hypotheses
+
+A law is false in the model if its function stores to a variable that a package fact holds read-only: such a store makes every postcondition provable (`wp_writesTo`, kept outside the repository).
+A search of the translations for every store to a package variable outside an initializer gives, on `main`'s path, `EnableTracing`, `rafthttp`'s two timeouts, `interruptHandlers`, `raftLogger`,
+`raftStatus`, zap's two global loggers, grpclog's logger, and the metrics' reporters. **Only `EnableTracing` is read-only in a package fact.** The search sees no store through a pointer.
+
+| Law | Verdict |
+|---|---|
+| `etcdmain.storeTracing.law` | **false** (Lean). It stores to `grpc.EnableTracing`, read-only in grpc's package fact, so it proves any postcondition. The value stored does not matter |
+| `v3rpcServer`, `keepaliveParams` | not audited: both leave the laws on p2-su-peers |
+| `osutil.HandleInterrupts.law`, `etcdmain.notifySystemd.law` | read only: no store to a package variable, and the post is `True` |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law`, `types.URLs.String.law`, `featuregate.sprintfEnabled.law` | read only: translated by name; the post says that some value is returned |
+| `slices.Compact.spec` | read only: agrees with Go's text, the cleared tail and the capacity included |
+| `transport.NewTimeoutTransport.specReadable` | read only: the axiom there is, with an error that can be read |
+| `embed.grpcServeStop.law` | read only: `Serve`'s axiom, and that a later `Stop` returns |
+| `embed.grpcPreface.law` | the statement of the axiom `grpcCliPI_first` |
+| `httpServe` | read only: `Serve` over a listener that gives no connection; the post is `True` |
+| `HandleDebug`, `HandleVersion`, `HandleMetrics` | read only: one more pattern in the mux. A conflict of patterns is excluded because a mux only has literal paths (`litPathPat`), promhttp's panic by `metricsRights` |
+| `netutil.GetDefaultHost.spec` | read only: translated by name; some string and some error |
+
+### At a deployed member
+
+There `dist.server` imports `etcdstart`, so more packages are initialized when `main` starts than after `etcdmain`'s initializer alone.
+
+| Premise on the package state | After `dist.server`'s initializer |
+|---|---|
+| `ownInitLb g σ0` at a table with all the facts | holds (`Stage1.initsGive_of_inits`), if the program keeps the package state for `main`. Today's program ends its start (`startOver`) before `MainLogger`; one that calls `main` must not |
+| `ownInitLb (pkgInitOff S g) σ0` with `etcdstart ∈ S`, as `EnableTracing`'s store would need | **cannot hold** (`Stage1.server_not_off`), as long as `dist.server` imports `etcdstart` |
+| `rafthttp`'s two `startCell`s, five seconds | hold: from `rafthttp`'s fact, whoever initializes it first. `etcdserver`'s initializer reads one and gives it back |
+| grpclog's logger (`SetLoggerV2`) | holds: at any table |
+| `DefaultLogLevel` | no theorem. With the conjunct in `logutilInit` it holds at `"info"`, whoever initializes `logutil` first |
+| `embed.metricsRights` | holds, at the registry name of the program (p2-su-peers) |
+| `etcd_dist.noProxyEnv` | has `startOver`, so it cannot stand beside the package state. `wrapperGives` takes `http.noProxyEnv`, which has not |
+
+No other variable has `EnableTracing`'s problem.
