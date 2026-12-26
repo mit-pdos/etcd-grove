@@ -9,7 +9,7 @@ The hypotheses left, `embed.ServeClientsLaws`, none of them proved here:
   not used;
 * `httpServe` (`http.ServerServe_noConnSpecOf`): `(*http.Server).Serve` over a listener that never delivers a connection. It is the statement of the
   axiom `http.ServerServe_noConn_implOk`, which is not used;
-* `handleDebug`, `handleMetrics`: the two functions are translated by name only.
+* `handleMetrics`: the function is translated by name only.
 
 And three that a member gives (`examples/etcd/dist/crash/m1/MemberClientsLinked.lean`): `hV`, `law_Server` (`embed.clientServer.law`), `hHealth`.
 -/
@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.embed.ServeLinked
 public import Proof.go_etcd_io.etcd.server.v3.embed.ServerOptsLinked
 public import Proof.go_etcd_io.etcd.server.v3.embed.Etcd__grpcGatewayDial
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleDebug
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandlerReg
 public import Proof.net.http.Axioms
@@ -48,7 +49,6 @@ structure embed.ServeClientsLaws (Svc : GrpcSvc GF) : Prop where
   serveStop : ∀ _σ : NetSlotGS, embed.grpcServeStop.law (GF := GF) (hG := hG)
   preface : embed.grpcPreface.law Svc
   httpServe : http.ServerServe_noConnSpecOf (GF := GF) _root_.Perennial.net.http.Server.Serve.impl
-  handleDebug : etcdhttp.HandleDebug.law (GF := GF) (hG := hG)
   handleMetrics : etcdhttp.HandleMetrics.law (GF := GF) (hG := hG)
 
 /-- **`(e *Etcd).serveClients()`** (see the file header). -/
@@ -65,7 +65,7 @@ theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoSt
   embed.Etcd.serveClients.wp_proof la Svc U Hl X V W hbuq hfit hV
     (fun σ => embed.serveCtx.serve.wp_linked (σ := σ) la Svc U law_Server (laws.serveStop σ) laws.preface laws.httpServe)
     embed_config.embed.Etcd.wp_startHandler embed_config.embed.Etcd.wp_errHandler embed.Etcd.grpcGatewayDial.wp_proof transport.TLSInfo.wp_Empty
-    http.NewServeMux_ok embed_config.grpc.wp_KeepaliveEnforcementPolicy grpc.KeepaliveParams.lawDefaults_holds laws.handleDebug
+    http.NewServeMux_ok embed_config.grpc.wp_KeepaliveEnforcementPolicy grpc.KeepaliveParams.lawDefaults_holds (etcdhttp.HandleDebug.wp_proof http.HandleFunc_ok hmux)
     (etcdhttp.HandleVersion.wp_proof http.HandleFunc_ok hmux etcdhttp.versionHandler.wp_proofReg) laws.handleMetrics hHealth
 
 end linked

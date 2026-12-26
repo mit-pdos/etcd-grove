@@ -22,6 +22,7 @@ public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 public import Code.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import Code.go_etcd_io.etcd.api.v3.version
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 
 @[expose] public section
 
@@ -80,7 +81,8 @@ noncomputable def peerMemberPromoteHandler.ty [GooseExts] [GoGlobalContext] : go
 
 attribute [irreducible] peerMemberPromoteHandler.ty
 
-opaque varsPath [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def varsPath [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/debug/vars")
 
 @[reducible] noncomputable def PathHealth [GooseExts] [GoGlobalContext] : val :=
   #(go!"/health")
@@ -278,6 +280,17 @@ noncomputable def versionHandler [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def serveVersion [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.serveVersion"
+
+/-- go: debug.go:27:6 -/
+noncomputable def HandleDebug.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "mux"
+  (Seq (App (Val exceptionDo)
+  (Let "mux" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val varsPath))
+  (Let "$a1" (App (Val (GoInstruction (FuncResolve serveVars []))) (Val #()))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty) go!"HandleFunc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty)))) (Var "mux"))) (Var "$a0")) (Var "$a1")))))))
+  (Val #())))
 
 /-- HandleHealth registers metrics and health handlers. it checks health by using v3 range request
     and its corresponding timeout.
@@ -4241,6 +4254,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   StringSet_instance : StringSet.TypeAssumptions
   peerMembersHandler_instance : peerMembersHandler.TypeAssumptions
   peerMemberPromoteHandler_instance : peerMemberPromoteHandler.TypeAssumptions
+  HandleDebug_unfold : FuncUnfold HandleDebug [] HandleDebug.impl
+  serveVars_unfold : FuncUnfold serveVars [] serveVars.impl
   HandleHealth_unfold : FuncUnfold HandleHealth [] HandleHealth.impl
   NewHealthHandler_unfold : FuncUnfold NewHealthHandler [] NewHealthHandler.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
@@ -4316,6 +4331,8 @@ attribute [instance] Assumptions.ServerHealth_instance
   Assumptions.StringSet_instance
   Assumptions.peerMembersHandler_instance
   Assumptions.peerMemberPromoteHandler_instance
+  Assumptions.HandleDebug_unfold
+  Assumptions.serveVars_unfold
   Assumptions.HandleHealth_unfold
   Assumptions.NewHealthHandler_unfold
   Assumptions.«init.0_unfold»
