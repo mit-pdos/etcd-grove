@@ -69,8 +69,9 @@ day. (Real start-up, T2b, 2026-12-24, the contract form `grpcServeTokLis`: `lis`
 another returned; a close by another thread makes `Accept` fail, and `Serve` return. Case by case:
 `notes/axiom-review/serve-any-listener.md`. **Not covered: a client address that also serves HTTP/1 clients** (etcd's client port
 behind cmux, `embed/serve.go:207,213`): an address has one protocol, so the claim is of an address whose clients are all gRPC's.)
-**(Proposal, not approved, 2026-12-26)** Stated over `grpc.Server.Serve.specStop`: once `Serve` has returned, `gs.Stop()` may be called once. The
+(2026-12-26, approved, #102 8088818225) Stated over `grpc.Server.Serve.specStop`: once `Serve` has returned, `gs.Stop()` may be called once. The
 statement until then, `grpc.Server.Serve.spec`, is the theorem `grpc.Server.Serve.wp_proofSpec`.
+**Not covered: `Stop` or `GracefulStop` while `Serve` still runs**, which is how a server is usually stopped.
 `Stop` runs the connections' `Close` on its caller's goroutine, holding the server's lock. The listener contract allows it (`connMethodsOk`: any
 thread, any number of times). Handlers and stats handlers may still run after `Stop` returns; they see what a lost connection gives.
 Partial correctness: `Stop` waits for every connection's goroutine, and does not return if one never ends (a handler that calls `Stop` under

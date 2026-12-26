@@ -48,7 +48,7 @@ abbrev grpc.Server.Serve.spec : Prop :=
     (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"Serve")) (Val #lis))
   {{ (err : GoInterface), RET #err; True }}
 
-/-- **`gs.Serve(lis)`, and one `gs.Stop()` once it has returned** (proposal, not approved, 2026-12-26):
+/-- **`gs.Serve(lis)`, and one `gs.Stop()` once it has returned** (2026-12-26, approved, #102 8088818225):
 `grpc.Server.Serve.spec`, and when `Serve` has returned, with any result, one call of `gs.Stop()` by any thread
 does not panic. It is stated on `Serve` because `Serve` takes the server for good: a triple of `Stop` alone has no
 premise that tells a server `NewServer` built from a zero one, whose `Stop` panics.

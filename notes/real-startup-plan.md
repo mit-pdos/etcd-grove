@@ -565,7 +565,7 @@ It is an address of its own, not the client address.
 | `argsSl`, the arguments' slice | missing: the wrapper's `Args` makes it |
 | `wrapperGives`: `noProxyEnv`, no variable `ETCD_*` | missing: the wrapper's two checks. (`isPkgInit dist.server` is there.) `ThmA` knows only that `ETCD_VERIFY` and `GRPC_BINARY_LOG_FILTER` are empty |
 | `DefaultLogLevel` read-only | given since `p2-su-loglevel/2026-12-25`: `logutil`'s package fact has it at `"info"` (`etcdmain.level_row`) |
-| `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
+| `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (approved, #102 8088818225): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | the hypotheses `MainPremises`, `ServedAs` | yes for the callers of `ThmA` (`liveLaws` and `specAtMember_*` take the same facts); `ThmA` itself is over an abstract member disk, `etcdMain` over `Stage1.memberI` |
 | the hypotheses `MainLaws` | missing: five ("The hypotheses left") |
 
@@ -661,7 +661,7 @@ needs, and the branch of `MainLogger` has `tracingOff` from `startOver`.
 | `DefaultLogLevel` read-only | given: a conjunct of `logutil`'s package fact (approved, #102, comment 8083570616) |
 | `argsSl` | from `Args` (step 1) |
 | `memberDistFacts`, `monoListLbOwn high`, `authExpiryCap`, `spenderRun`, `startBoth g` | there (the row `Rg`) |
-| `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
+| `lisAddrProto` at grpc's protocols | given since `p2-su-listenrev/2026-12-25` (approved, #102 8088818225): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | `grpcAddrAt` at the client address | from `memberDistFacts` |
 | `embed.metricsRights` | `Stage1.regKeys_allocPromhttp` and `server.wp_initialize'_first`, in place of `regKeys_alloc` and `wp_initialize'` |
 | `MainPremises`: `wf`, `steps`, `env`, `fips`, `mux`; `hL`, `threadBound` | hypotheses of `ThmA` |
@@ -757,7 +757,7 @@ member that served, with the fork fix.
 ## Can the start's statements be met? (2026-12-25, p2-su-audit)
 
 After `ownRaftTimeouts` (a precondition of `Main` that contradicted `rafthttp`'s package fact), an audit of every statement of the start-up work, at 1dd150d2332 and then with p2-su-peers. Two questions:
-can the premises of a statement hold together, and is a law that is taken as a hypothesis true? Found: **one false law, `etcdmain.storeTracing.law` (proved since, with #102's proposed rule for the variable, below), and one false hypothesis,
+can the premises of a statement hold together, and is a law that is taken as a hypothesis true? Found: **one false law, `etcdmain.storeTracing.law` (proved since, with #102's rule for the variable (A1), below), and one false hypothesis,
 of `etcdmain.initMain.wp_of`** (repaired). No other empty statement.
 
 **Checks that run with the build** (a row added to a precondition breaks them until it is derived, or named with its reason; with `ownRaftTimeouts` put back, each fails):
@@ -775,7 +775,7 @@ They are not full checks, because some rows are named there and not derived:
 | no proxy variable, no variable `ETCD_*` | the wrapper's check | a program to write; an empty environment meets it |
 | the arguments' slice | the wrapper | a program to write |
 | `configRepr` | `server.ConfigOf`'s spec | proved for today's program |
-| `lisAddrProto` at grpc's protocols | the client address (`grpcAddrAt`) | given since `p2-su-listenrev/2026-12-25` (proposed): the client address gives it (`grpcAddrAt_lisAddrProto`) |
+| `lisAddrProto` at grpc's protocols | the client address (`grpcAddrAt`) | given since `p2-su-listenrev/2026-12-25` (approved, #102 8088818225): the client address gives it (`grpcAddrAt_lisAddrProto`) |
 | `netutil.GetDefaultHost.spec` | premise of the initializers' theorems | not proved, true of the function (below) |
 
 ### The statements

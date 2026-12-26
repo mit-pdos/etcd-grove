@@ -79,7 +79,7 @@ abbrev transport.NewTimeoutTransport.specErr (Er : GoInterface → IProp GF) : P
 
 /-- **The error can be read** (p2-su-err; `notes/specs-only/ledger.md`, 2026-12-24, "NewServer's error can be read"):
 `NewTimeoutTransport`'s error can be read (`errReadable`). It is a theorem, `transport.NewTimeoutTransport.wp_proofReadable`, from the axiom
-`transport.NewTimeoutTransport.implOk` in its new form (**a proposal, not approved**, 2026-12-26). The specs that say `NewServer`'s error can be read take it as a hypothesis, under this name and no
+`transport.NewTimeoutTransport.implOk` in its new form (2026-12-26, approved, #102 8088818225). The specs that say `NewServer`'s error can be read take it as a hypothesis, under this name and no
 other. Go's errors here are `info.ClientConfig()`'s: at `transport.tlsEmpty` it reads no certificate file. -/
 abbrev transport.NewTimeoutTransport.specReadable : Prop :=
   transport.NewTimeoutTransport.specErr errReadable (GF := GF) (hG := hG)

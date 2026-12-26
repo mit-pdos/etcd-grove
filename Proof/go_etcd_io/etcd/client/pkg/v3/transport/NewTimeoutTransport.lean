@@ -41,7 +41,7 @@ the returned `*Transport`'s `RoundTrip` to `Transport.RoundTrip.impl`. Until the
 true of the Go code: the spec's docstring.
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpPredsLit` and the body `Transport.RoundTrip.impl`), so that
 the statement names each opaque it speaks of (pin gate G-6); the old statement is the theorem `transport.NewTimeoutTransport.implOk_lit`.
-**(Proposal, not approved, 2026-12-26)** Stated over `implSpecRd`: its error can be read. The statement until then, `implSpecP`, is the
+(2026-12-26, approved, #102 8088818225) Stated over `implSpecRd`: its error can be read. The statement until then, `implSpecP`, is the
 theorem `transport.NewTimeoutTransport.implOkP`.
 Assumes that the program does not change `net.DefaultResolver`. With a `Dial` of its own, the program's error can be in the chain
 (`net.newDNSError` keeps an error that is a context error), or panic inside the call. No translated program can name the variable (skipped in

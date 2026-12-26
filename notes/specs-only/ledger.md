@@ -1312,7 +1312,8 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Evidence.** `grpcAddrAt`'s definition (`InvGrpcWire.lean`).
 - **Change.** The law `grpcAddrAt_lisAddrProto` (`InvGrpcListenOk.lean`, a theorem); both lose the row, and `mainNamed` its parameter `Svc`. What
   the law lets a raw program learn: `notes/axiom-review/grpc-clipi-preface.md`, last section.
-- **Decision.** Proposed, not approved: no trusted text changes, but it names protocols that an earlier review counted on as unnamed.
+- **Decision.** Approved by coordinator-E (#102, comment 8088818225). No trusted text changes, but it names protocols that an earlier review counted on as unnamed; the approval asks for a gate, in a
+  branch of its own, that refuses a spec of a redirect-following HTTP client that does not check its target.
 
 ## 2026-12-25: `etcdmain.Main` at a member of any deployment: any KV floor and service table (`p2-su-peers/2026-12-25`)
 
@@ -1337,7 +1338,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   one more clause in `server.memberUpAt`; no axiom's statement reaches either. (4) The rows have `zapLoggerOk lg`. (5) The laws return `srvGoRes s`.
 - **Kept open.** `grpc.KeepaliveParams.lawDefaults`: its spec has the premise `grpc.keepaliveMinIs`, which grpc's initializer makes true and its package fact does
   not say (closed the same day: the fact now says it, see the keepalive entry). `grpcAddrAt` is sealed: that it gives the right to listen with grpc's own protocols is not a law, so `Stage1.etcdMain_linked` asks for
-  both rows (closed since by a proposed law, the entry on the right to listen).
+  both rows (closed since by a law, the entry on the right to listen).
 - **Decision.** Ours: proved specs and laws; no trusted text changes. The second open point waits for a decision.
 
 ## 2026-12-25: `createMux` only reads the user handlers' map; `Stop` cannot have a triple of its own (`p2-su-peers/2026-12-25`)
@@ -68233,14 +68234,7 @@ The two production deployment statements are unchanged.
 - **Decision**: approved by coordinator-E (issue #102, comment 8081060973). The condition, a list of every read of the parameters in grpc-go v1.84.0, is met: each goes through the transport's
   defaulting, so zero and etcd's values are the same to it.
 
-### 2026-12-25: `time.Duration.String` returned some string
-
-- **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
-- **Defect**: too weak. They said how many bytes are written, not which. A member run by etcd's own `main` gets its periods as text (`--corrupt-check-time`), so the caller needs the text
-  that `time.ParseDuration` reads back.
-- **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
-- **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
-### 2026-12-25: grpc's `EnableTracing`, a variable set at the start (`p2-su-tracingoff`; approved, #102 "A1", not landed)
+### 2026-12-25: grpc's `EnableTracing`, a variable set at the start (`p2-su-tracingoff`; approved, #102 "A1" 8088818225, not landed)
 
 - **Defect.** grpc's package fact said `EnableTracing ↦□ false`, so `etcdmain.storeTracing.law` (`main`'s first statement stores `false` there) was false, and every theorem with it among its hypotheses
   (`etcdmain.MainLaws`) said nothing.
@@ -68254,7 +68248,7 @@ The two production deployment statements are unchanged.
 - **The deployed member.** The first list had `examples/lib/etcdstart`, which the member's package `examples/etcd/dist/server` imports, so the store had no proof there and the approval was withdrawn. The list now has the packages of
   the client programs in its place. Who enters grpc at an example's `etcdstart` has `tracingOff` from one of them, or from `startOver`, which the start bundles have (`etcdstart.memberStartRes_over`). `Stage1.deployedRun`
   checks the store, `Main` and `startEtcdOrProxyV2` at the member's state.
-- **Decision.** Approved in #102 (8083570616, with the conditions of 8083641027). The conditions are met by lemmas used by no proof: the new form of `ServerMetrics.InitializeMetrics`' axiom from the old
+- **Decision.** Approved in #102 (8083570616, with the conditions of 8083641027; as converted, with its internal statements: 8088818225). The conditions are met by lemmas used by no proof: the new form of `ServerMetrics.InitializeMetrics`' axiom from the old
   (`…/providers/prometheus/InitializeMetricsTracing.lean`), each of QuePaxa's six message predicates from its new form and one registry with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`), `bootstrap`'s two probes
   of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`), and `memberStart.member_both` (`examples/etcd/dist/server/MemberStartLinked.lean`), both branches at the member.
 - **Open.** `MainDeployment.spec` and `MainDeploymentLogger.spec` still take `startOver`: the member's program does not run etcd's `main` in this tree, and to join it they must take the package state.
@@ -68274,6 +68268,7 @@ The two production deployment statements are unchanged.
   claimed but that it is a function. `HandleMetrics` is proved over the axiom `promhttp.Handler.implOk`. The four fields are gone from `MainLaws` and `embed.ServeClientsLaws`.
 - **Statements that changed for it**: `embed.Etcd.serveClients.wp_linked`, `Stage1.serveClients_linked` and `Stage1.serveClients_linkedKeepalive` take `net.http.godebugHttpmuxgo121 ≠ "1"`, which `HandleFunc_spec` needs and the member has.
 - **Decision**: open. The packet is `/shared/tmp/ps2/p2-su-peers/bodies/request.md`.
+
 ### 2026-12-25: `time.Duration.String` returned some string
 
 - **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
@@ -68281,22 +68276,25 @@ The two production deployment statements are unchanged.
   `time.ParseDuration` reads back.
 - **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
 - **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
-### 2026-12-26: `grpc.Server.Serve` says nothing of a later `Stop` (proposal, not approved)
+
+### 2026-12-26: `grpc.Server.Serve` says nothing of a later `Stop`
 
 - **Spec**: `grpc.Server.Serve.spec` and its axiom `grpc.Server.Serve.wp_proof`; `embed.grpcServeStop.law`.
 - **Defect**: too weak. etcd's `serveCtx.serve` calls `gs.Stop()` once `gs.Serve` has returned and `m.Serve` has failed (`server/embed/serve.go`). `Serve` takes the
   server and its post is `True`, so the call has no proof; `Stop` has no spec.
-- **Proposed change** (`p2-su-servestop/2026-12-26`): the axiom over `grpc.Server.Serve.specStop`, whose post is one call of `Stop`. `spec` is the theorem
+- **Change** (`p2-su-servestop/2026-12-26`): the axiom over `grpc.Server.Serve.specStop`, whose post is one call of `Stop`. `spec` is the theorem
   `grpc.Server.Serve.wp_proofSpec`, which the `Link`s use. `embed.grpcServeStop.law` gives one call, not any number.
 - **Also**: `Stop` calls `grpcsync.Event.Fire`, which had no translated body: the axiom would have spoken of a method that nothing pins (pin-check). It is now
   translated, in a commit of its own, which moves 35 fingerprints with no change of text.
 - **Evidence**: `/shared/tmp/ps2/p2-su-peers/serve-stop/request.md` (the source, Go runs, the variants that are false).
-### 2026-12-26: the error of `transport.NewTimeoutTransport` cannot be read (proposal, not approved)
+- **Decision**: approved by coordinator-E (#102, comment 8088818225). `Stop` and `GracefulStop` while `Serve` runs stay uncovered. Linked: `embed.ServeClientsLaws` has no field for it.
+
+### 2026-12-26: the error of `transport.NewTimeoutTransport` cannot be read
 
 - **Spec**: the axiom `transport.NewTimeoutTransport.implOk`, over `implSpecP`.
 - **Defect**: too weak. Of an error it says only that it is not nil. etcd's main searches the error that comes up through `NewServer` for a `*DiscoveryError` and
-  logs it with `zap.Error`, which need `errReadable`. `transport.NewTimeoutTransport.specReadable` is a hypothesis of `etcdmain.MainLaws` for this.
-- **Proposed change** (`p2-su-transporterr/2026-12-26`): the axiom over `implSpecRd`, with `errReadable err` in place of `err ≠ nil`. `implSpecP` is the theorem
+  logs it with `zap.Error`, which need `errReadable`. `transport.NewTimeoutTransport.specReadable` was a hypothesis of `etcdmain.MainLaws` for this.
+- **Change** (`p2-su-transporterr/2026-12-26`): the axiom over `implSpecRd`, with `errReadable err` in place of `err ≠ nil`. `implSpecP` is the theorem
   `transport.NewTimeoutTransport.implOkP`. `bootstrap.rtQ`, a hypothesis of the four interim bootstrap axioms, keeps `implSpecP`.
 - **Evidence**: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` (the source, Go runs, the variants that are false).
-- **Decision**: none yet.
+- **Decision**: approved by coordinator-E (#102, comment 8088818225). Linked: `etcdmain.MainLaws` has no field for it.
