@@ -5,7 +5,7 @@
 * `ownStart`: what the function holds when it calls `startEtcd(&cfg.ec)`.
 * `startEtcd.law F Q`, `afterStart.law Q`: `startEtcd` and the statements after it (`startEtcd.lean`, `AfterStart.lean`), joined by any `Q`. `F` is what
   `startEtcd` needs besides `ownStart` (the WAL's directory, the network, ...), which this function only passes on.
-* `storeTracing.law`: the function's first statement, `grpc.EnableTracing = false`. **False as it stands** (its docstring).
+* `storeTracing.law`: the function's first statement, `grpc.EnableTracing = false`. Proved (`storeTracing.lean`).
 -/
 module
 

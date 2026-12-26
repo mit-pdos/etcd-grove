@@ -48,14 +48,14 @@ private theorem NewClients.wp_proofAt
           ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }})
     (keep : ∀ cl cfg, S cl cfg ⊢ clientF cl go!"cfg" ↦□ cfg ∗
       (⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝ -∗ clientNoProxy cl -∗ Q cl)) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗
         levelTok 0 ∗ (zapLoggerOk lg ∗ eps ↦*□ addrs) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients))
         (Val #eps)) (Val #lg))
     {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
         ((⌜err = GoInterface.nil⌝ ∗ Q cl) ∨
         ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }} := by
-  wp_start as ⟨Hlt, #Hzlg, #Heps⟩
+  wp_start as ⟨#Htracing, Hlt, #Hzlg, #Heps⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
@@ -74,10 +74,7 @@ private theorem NewClients.wp_proofAt
   -- `clientv3.New(Config{Endpoints: eps, DialTimeout: ..., DialKeepAliveTime: ..., Logger: lg})`
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
   wp_apply wp_New $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
-  · ihave #Htracing : tracingOff (GF := GF) $$ []
-    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
-      iPkgInit
-    iframe #
+  · iframe #
     iunfold clientCfgOk
     simp only
     iframe #

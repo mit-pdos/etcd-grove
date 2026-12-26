@@ -198,11 +198,12 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     k8s_etcd3N.wpfx
   icases etcdstart.srvGoRes_level0 srv $$ Hgo with ⟨Hlt, -⟩
   haveI : ThreadBoundLe GF (2 ^ 28) := ⟨Htb⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   wp_apply (wp_kNew _ [go!"127.0.0.1:23896"] V (fun _ => iprop(True))) $$ [$Hlt] as %kc %cerr ⟨Hlt, Hcl⟩
-  · ihave #Htracing : tracingOff (GF := GF) $$ []
-    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
-      iPkgInit
-    iframe #
+  · iframe #
     iunfold clientCfgOk
     simp only
     iframe #

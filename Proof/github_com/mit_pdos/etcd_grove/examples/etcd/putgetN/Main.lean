@@ -113,6 +113,16 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   intro k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux
     Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
+  have hne0 : startOf (members k) ≠ [] := by
+    have hl : (members k).length = k := by rw [membersOf_length]
+    cases hm : members k with
+    | nil => rw [hm] at hl; simp at hl; omega
+    | cons m r => simp [startOf]
+  icases etcdstart.memberStartRes_overs _ hne0 $$ Hss with ⟨#Hover, Hss⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   iunfold premises at Hprem
   icases Hprem with #Hbps
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the

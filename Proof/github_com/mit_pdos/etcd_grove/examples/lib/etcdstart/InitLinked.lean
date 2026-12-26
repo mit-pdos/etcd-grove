@@ -65,7 +65,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     {{ RET #(); EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart }} := by
   wp_start as Hown
-  iapply EtcdGrove.wp_package_init_resL_tracing (hS := by unfold EtcdGrove.grpcFixers; mem_tac) (heq := Hinit.1) $$ [Hown] HΦ
+  iapply EtcdGrove.wp_package_init_resL (heq := Hinit.1) $$ [Hown] HΦ
   iframe Hown
   iintro Hown
   wp_auto
@@ -115,12 +115,6 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (_root_.Perennial.net.wp_initialize'_lb _ Hinit.2.1))
     $$ Hown as ⟨Hown, #Hd1⟩
   iframe Hown
-  ihave #Hcell := EtcdGrove.tracing_cell $$ Hd9
-  iframe Hcell
-  try (isplitr; · ipureintro; exact isPanic_intoVal _)
-  imodintro
-  try imodintro
-  iintro #Htracing
   is_pkg_init_finish
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),

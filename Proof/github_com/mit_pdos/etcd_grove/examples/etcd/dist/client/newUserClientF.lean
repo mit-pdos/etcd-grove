@@ -75,7 +75,7 @@ theorem newUserClient.wp_proofF
   wp_apply (wp_New _ [addr] V Γ L₀ Hauth (by simp [principalOf, Hname, Hpw]) Hname Hpw) $$ [$Hlt]
     as %cl %cerr ⟨Hlt, Hcl⟩
   · ihave #Htracing : tracingOff (GF := GF) $$ []
-    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
+    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init
       iPkgInit
     iframe #
     iunfold clientCfgOk

@@ -81,8 +81,8 @@ theorem etcdmain.identifyDataDirOrDie.wp_linked :
 
 /-- **`startEtcdOrProxyV2`**, for a deployment's logging (see the file header).
 
-**Not yet meaningful**: `wp_storeTracing`, a field of `MainLaws`, is `storeTracing.law`, which is false (it stores to a variable whose package fact makes it
-read-only), so the hypotheses cannot be met until the `EnableTracing` conversion. -/
+The first statement's store, `grpc.EnableTracing = false`, is proved (`etcdmain.storeTracing_law_holds`). Still open: the hypotheses here, which are laws of Go
+functions with no proof (`etcdmain.MainLaws`). -/
 theorem etcdmain.startEtcdOrProxyV2.wp_linked [HasExt reflectExt] (F : IProp GF) (Q : Loc → Loc → Loc → GoInterface → IProp GF)
     (lvl : GoString) (sets : List etcdmain.MainArg) (R : Fs.Roots) (qc : Qp) (D : etcdmain.DataDir)
     (wp_startEtcd : ∀ r0 : embed.CfgRefs, etcdmain.startEtcd.law (GF := GF) (hG := hG) F Q

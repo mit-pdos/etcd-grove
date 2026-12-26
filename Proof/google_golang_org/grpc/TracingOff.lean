@@ -7,7 +7,10 @@ nobody can store any more: `tracingOff`. It comes from one of two:
 
 * the program's start is over (`startOver`; etcd's own `main`): `tracingOff_of_startOver` (`cache/v3/Base.lean`);
 * a package of `grpcFixers` is initialized: its package fact has `tracingOff`. etcd's `main` imports none of them, so its table says that none is
-  initialized, which is what its store needs.
+  initialized, which is what its store needs. They are packages of programs that are clients only, or that never run etcd's `main`.
+
+`examples/lib/etcdstart` is not one of them, though every example's client is made there: a deployed member's program (`examples/etcd/dist/server`) imports it and
+runs etcd's `main`. Its client constructors take `tracingOff` as a premise.
 -/
 module
 
@@ -26,9 +29,12 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-/-- The packages whose initializer makes grpc's `EnableTracing` read-only for good. etcd's `main` must import none of them. -/
+/-- The packages whose initializer makes grpc's `EnableTracing` read-only for good. No program that runs etcd's
+`main` may import any of them (`Stage1.server_pkgInit_off`, `etcdmain.pkgInit_off`). -/
 def grpcFixers : List GoString :=
-  [go!"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart", go!"github.com/mit-pdos/etcd-grove/examples/lib/grpcdriver",
+  [go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/kvremote", go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/putget",
+   go!"github.com/mit-pdos/etcd-grove/examples/etcd/auth", go!"github.com/mit-pdos/etcd-grove/examples/etcd/leaseN",
+   go!"github.com/mit-pdos/etcd-grove/examples/lib/grpcdriver",
    go!"go.etcd.io/etcd/etcdutl/v3/snapshot", go!"raxos/replica/src"]
 
 section defs

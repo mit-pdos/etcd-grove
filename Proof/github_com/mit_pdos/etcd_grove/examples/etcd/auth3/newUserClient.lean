@@ -50,7 +50,7 @@ theorem newUserClient.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG)
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨by omega⟩
   wp_apply (wp_New _ [addr] V P) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · ihave #Htracing : tracingOff (GF := GF) $$ []
-    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.tracingOff_of_init
+    · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
       iPkgInit
     iframe #
     iunfold clientCfgOk

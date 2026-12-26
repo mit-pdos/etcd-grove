@@ -7685,8 +7685,11 @@ def gen(p, cfg=None):
 
 
 # (#102, 2026-12-25) the packages whose initializer makes grpc's `EnableTracing` read-only for good, and whose fact says so (`tracingOff`):
-# Lean's `EtcdGrove.grpcFixers` (`Proof/google_golang_org/grpc/TracingOff.lean`). None may be among the imports of etcd's `main`.
-TRACING = ('github_com.mit_pdos.etcd_grove.examples.lib.etcdstart', 'github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver',
+# Lean's `EtcdGrove.grpcFixers` (`Proof/google_golang_org/grpc/TracingOff.lean`). None may be among the imports of a program
+# that runs etcd's `main`; so not `examples/lib/etcdstart`, which the deployed member's program imports.
+TRACING = ('github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote', 'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget',
+           'github_com.mit_pdos.etcd_grove.examples.etcd.auth', 'github_com.mit_pdos.etcd_grove.examples.etcd.leaseN',
+           'github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver',
            'go_etcd_io.etcd.etcdutl.v3.snapshot', 'raxos.replica.src')
 
 
