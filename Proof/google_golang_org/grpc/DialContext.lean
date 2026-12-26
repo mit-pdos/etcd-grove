@@ -47,7 +47,7 @@ theorem grpc.DialContext.wp_proof
     (wp_exitIdleMode : grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG)) :
     grpc.DialContext.spec (GF := GF) (hG := hG) := by
   intro ctx target sl ds Ok
-  wp_start as ⟨#Hds, %Hp, #Hdok⟩
+  wp_start as ⟨#Htracing, #Hds, %Hp, #Hdok⟩
   obtain ⟨hres, hsch, hins, hcreds, hbytes, hdig⟩ := Hp
   obtain ⟨hne, hdp⟩ := dialNoErr_dialContextPrefix ds target hres hsch hins hcreds hbytes hdig
   iunfold dialOptsAt at Hds
@@ -81,7 +81,7 @@ theorem grpc.DialContext.wp_proof
     · iexact Hosd
   (try wp_auto)
   wp_apply wp_NewClient target sl' (dialContextPrefix ++ ds) GoInterface.nil [] [target] Ok
-      (fun _ => iprop(True)) $$ [$Hpkg $Hds'] as %cc %err Hres
+      (fun _ => iprop(True)) $$ [$Hpkg $Htracing $Hds'] as %cc %err Hres
   · isplitr
     · ipureintro; exact dialCredsInsecure_of_dialInsecure _ hne.1
     isplitr

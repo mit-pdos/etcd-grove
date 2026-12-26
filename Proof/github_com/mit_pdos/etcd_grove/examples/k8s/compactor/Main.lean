@@ -244,6 +244,10 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   let V : client.WEnv GF := EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd clientAddr [] null null go!"k" null ρ.rd.kv
   -- `wcli, err := NewClient(clientAddr, lg)`
   icases etcdstart.srvGoRes_level0 srv $$ Hgo with ⟨Hlt, -⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   wp_apply (wp_NewClient clientAddr lg V (by unfold plainEndpoint; decide) htb)
     $$ [$Hlt] as %wcl %werr ⟨Hlt, Hwc⟩
   · iframe #

@@ -742,7 +742,7 @@ watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchB
 grpc-otelopt, ledger) each tracing option `otelSrvOptOk`, what `otelgrpc.NewServerHandler` takes; (#94 pin32
 G2, 2026-12-17, ledger) with tracing on, one option setting the tracer provider (`otelSrvProvOpt`, which
 `NewServerHandler` also takes: etcd's `embed` sets `TracerOptions`, `WithTracerProvider` among them, exactly when
-tracing is on, etcd d3feef9bc `server/embed/etcd.go:242-251`, `server/embed/config_tracing.go:98-107`). -/
+tracing is on, etcd d3feef9bc `server/embed/etcd.go:242-251`, `server/embed/config_tracing.go:98-107`); (#102, 2026-12-25) and grpc's `EnableTracing` is `false` for good (`tracingOff`), what `grpc.NewServer` takes. -/
 def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
   iprop(v3rpc.raftKV s C.A ∗ v3rpc.watchSrvOk s C.E C.tag ∗
     srvKVAddr s ↦□ v3rpc.wsIface C.wsl ∗ v3rpc.srvIdsOk s ∗
@@ -760,7 +760,7 @@ def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
     srvCfgFieldAddr s go!"TracerOptions" ↦□ C.tsl ∗ C.tsl ↦*□ C.tos ∗
     ([∗list] o ∈ C.tos, otelSrvOptOk o) ∗ (⌜C.tr = false⌝ ∨ ∃ o, ⌜o ∈ C.tos⌝ ∗ otelSrvProvOpt o) ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ C.mcs ∗
-    □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ)
+    □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ ∗ tracingOff)
 
 instance v3rpc.grpcCfgOk_persistent (s : Loc) (C : v3rpc.GrpcCfg GF) :
     Persistent (v3rpc.grpcCfgOk s C) := by

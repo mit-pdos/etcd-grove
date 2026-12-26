@@ -152,7 +152,10 @@ theorem RunKube.wp_proof
     wp_apply (wp_kNew _ (rotateL addrs (sint.nat (W64 (j : Int))))
       (tableWEnv Γ (rotateL addrs (sint.nat (W64 (j : Int)))) tg (Classical.choice hV)) (fun _ => iprop(False)))
       $$ [$Hlt] as %kc %cerr ⟨Hlt, Hcl⟩
-    · iframe #
+    · ihave #Htracing : tracingOff (GF := GF) $$ []
+      · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init
+        iPkgInit
+      iframe #
       iunfold clientCfgOk
       simp only
       iframe #

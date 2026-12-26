@@ -131,7 +131,10 @@ theorem wp_backupRun
              BackoffWaitBetween' := 0, BackoffJitterFraction' := 0 } m.client d srcName st.fs.roots j 1 hs ht
     hb hpart hdb ci V rfl hep hclean hpath hfits cd Sha256Stream.digest)
     $$ [Hs Htok Hd Hc Ha Hb] as %vs %err ⟨Hs, Htok, Hres⟩
-  · iframe; iframe #
+  · ihave #Htracing : tracingOff (GF := GF) $$ []
+    · iapply _root_.Perennial.go_etcd_io.etcd.etcdutl.v3.snapshot.tracingOff_of_init
+      iPkgInit
+    iframe; iframe #
     iunfold clientCfgOk
     simp only
     iframe #

@@ -3,7 +3,7 @@ The package fact of QuePaxa's replica, `srcState` (the lab's `PkgState.lean`): i
 `Consensus_ServiceDesc` variable holds, for good, the generated descriptor of service `Consensus`
 (its three methods with their generated handlers, no streams: its `Streams` an empty slice, read-only),
 for the recorder's
-`grpc.RegisterService` (`descOk`). Proved by the generated `Init.lean` (`etc/dsv/quepaxa.py`).
+`grpc.RegisterService` (`descOk`); and that grpc's `EnableTracing` is `false` for good (`EtcdGrove.tracingOff`; #102, 2026-12-25). Proved by the generated `Init.lean` (`etc/dsv/quepaxa.py`).
 -/
 module
 
@@ -41,7 +41,7 @@ noncomputable section
 
 namespace Perennial
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 namespace raxos.replica.src
 
@@ -69,9 +69,18 @@ instance srcState_persistent : Persistent (srcState (GF := GF)) := by
   unfold srcState; infer_instance
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.raxos.replica.src :=
-  define_is_pkg_init srcState
+  define_is_pkg_init iprop(srcState ∗ EtcdGrove.tracingOff)
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.raxos.replica.src :=
   build_get_is_pkg_init_wf
+
+/-- grpc's `EnableTracing` is `false` for good, from the package's fact. -/
+theorem tracingOff_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ⊢ EtcdGrove.tracingOff := by
+  iintro #H
+  ihave Hi : iprop(srcState ∗ EtcdGrove.tracingOff : IProp GF) $$ []
+  · iapply isPkgInit_access $$ H
+  icases Hi with ⟨-, Hi⟩
+  iexact Hi
 
 end def_
 

@@ -81,6 +81,7 @@ theorem Client.dial.wp_proof
     Client.dial.spec (GF := GF) (hG := hG) := by
   intro c cfg cr sl rb esl eps atb P n
   wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Heps, #Hesl, %Hplain, #Hds, Hrb, %Hcr0⟩
+  ihave #Htracing := retryClientOk_tracingOff c $$ Hc
   -- (2026-11-24, `notes/putget-dist-plan.md` §12) the caller's options, `WithNoProxy()`'s
   iunfold noProxyOptsAt, dialOptsAt at Hdo
   icases Hdo with ⟨%osu, #Hdo, #Hdod⟩
@@ -261,6 +262,8 @@ theorem Client.dial.wp_proof
         List.replicate n .noProxy) rb etcdScheme (ep :: rest) clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
       as %conn %err Hres
     · isplitr
+      · iexact Htracing
+      isplitr
       · iexact Hdo2
       isplitr
       · ipureintro; exact Hci [] rfl
@@ -326,6 +329,8 @@ theorem Client.dial.wp_proof
         List.replicate n .noProxy) rb etcdScheme (ep :: rest) clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
       as %conn %err Hres
     · isplitr
+      · iexact Htracing
+      isplitr
       · iexact Hdo2
       isplitr
       · ipureintro; exact Hci [GrpcDialOpt.perRPCCreds pc] rfl

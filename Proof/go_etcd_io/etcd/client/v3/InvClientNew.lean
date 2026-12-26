@@ -268,11 +268,12 @@ theorem clientNewVars_of_init :
 
 /-- **What the client's API constructors read of a `*Client`** (persistent; `NewCluster`,
 `NewLease`, `NewAuth`, `NewMaintenance`): non-nil, its logger, its connection, call options and
-configuration, read-only. -/
+configuration, read-only; (#102, 2026-12-25) and grpc's `EnableTracing` `false` for good (`tracingOff`: `NewMaintenance`'s
+dials). -/
 def clientCoreAt (c : Loc) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗ isClientLogger c ∗ (∃ conn : Loc, clientF c go!"conn" ↦□ conn) ∗
     (∃ sl : GoSlice, clientF c go!"callOpts" ↦□ sl) ∗
-    (∃ cfg : go_etcd_io.etcd.client.v3.Config, clientF c go!"cfg" ↦□ cfg))
+    (∃ cfg : go_etcd_io.etcd.client.v3.Config, clientF c go!"cfg" ↦□ cfg) ∗ tracingOff)
 
 instance clientCoreAt_persistent (c : Loc) : Persistent (clientCoreAt (GF := GF) c) := by
   unfold clientCoreAt; infer_instance
@@ -300,7 +301,8 @@ theorem dialOk_kaOpts (cfg : go_etcd_io.etcd.client.v3.Config) (ds : List GrpcDi
 
 /-- **`New`'s configuration premise** (persistent; see the file header): the configuration `cfg`
 of one plain endpoint `ep`. (Sweep repairs 1, R1-2: its logger a zap logger, `zapLoggerOk`; until
-then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets.) -/
+then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets.) (#102, 2026-12-25: and grpc's `EnableTracing` is `false`
+for good, `tracingOff`, for the dial.) -/
 def clientCfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) : IProp GF :=
   iprop(cfg.Endpoints' ↦*□ eps ∗ (∃ n : Nat, noProxyOptsAt cfg.DialOptions' n) ∗
     ⌜plainEndpoints eps ∧ cfg.TLS' = null ∧
@@ -308,7 +310,7 @@ def clientCfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) :
       sint.Z cfg.MaxCallSendMsgSize' ≤ 0 ∧ sint.Z cfg.MaxCallRecvMsgSize' ≤ 0 ∧
       cfg.RejectOldCluster' = false ∧
       cfg.AutoSyncInterval' = W64 0⌝ ∗
-    zapLoggerOk cfg.Logger')
+    zapLoggerOk cfg.Logger' ∗ tracingOff)
 
 instance clientCfgOk_persistent (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) :
     Persistent (clientCfgOk (GF := GF) cfg eps) := by

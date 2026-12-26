@@ -45,6 +45,11 @@ theorem startCluster.wp_proof
     startCluster.spec (GF := GF) (hG := hG) := by
   intro N id₁ id₂ id₃ ps ctxs boot lg pfx Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms
   wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem⟩
+  icases cluster3.startRes_over _ $$ Hstart with ⟨#Hover, Hstart⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold premises at Hprem
   (try wp_auto)

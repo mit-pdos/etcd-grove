@@ -63,6 +63,10 @@ theorem check.wp_proof
   icases Hlr with ⟨#Hrttl, #Hrls⟩
   (try wp_auto)
   -- `NewClient(addr, lg)`
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.tracingOff_of_init
+    iPkgInit
   wp_apply (wp_NewClient addr lg V Hpe Htb) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, -⟩ | %Hcfail)

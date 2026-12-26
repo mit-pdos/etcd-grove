@@ -67833,3 +67833,20 @@ The two production deployment statements are unchanged.
   `time.ParseDuration` reads back.
 - **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
 - **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+
+### 2026-12-26: grpc's `EnableTracing`, a variable set at the start (approved as part of A1, #102 8088818225; the statements about etcd's `main` come later)
+
+- **Defect.** grpc's package fact said `EnableTracing ↦□ false`, so `main`'s first statement, `grpc.EnableTracing = false`, had no proof, and a law that assumes one is false.
+- **Change.** `fixCell S a v` (`Proof/runtime/FixCell.lean`) is `startCell` with a second way to become read-only: a package of `S` is initialized. `grpcInit` has it for `EnableTracing` at `grpcFixers`: `dist/kvremote`,
+  `dist/putget`, `auth`, `leaseN`, `grpcdriver`, `etcdutl/v3/snapshot` and QuePaxa's `raxos/replica/src`. `tracingOff` is the read-only fact (`Proof/google_golang_org/grpc/TracingOff.lean`). It is a premise of
+  `grpc.{NewClient,Dial,DialContext,NewServer}.spec`, a clause of `grpcConnCore`, `grpcSrvNew`, `clientCfgOk`, `retryClientOk`, `clientCoreAt` and `v3rpc.grpcCfgOk`, and the fact of the seven packages (QuePaxa's beside its own).
+  `etcdstart.NewClient.spec`, `etcdstart.NewClients.{spec,specO,maintSpec}` and `cluster3.NewClient.spec` take it as a premise.
+- **Statements that changed because a callee's or a carrier's did**: `client.grpcCfgOk_of_startedM` and its `.law` (a fancy update in place of a basic one: a started server's rafthttp transport has `startOver`, which gives
+  `tracingOff`); `grpcproxy.wp_NewServer` (`tracingOff`).
+- **Axioms.** No text changes. Four gain `tracingOff` as a premise (`ClientConn.Invoke`, `ClientConn.NewStream`, `Server.Serve`, `ServerMetrics.InitializeMetrics`); 21 have grpc's weaker package fact as a premise; QuePaxa's six
+  message registrations name predicates that say more.
+- **`examples/lib/etcdstart` is not in the list**: the deployed member's package `examples/etcd/dist/server` imports it, and the store would have no proof there.
+- **Checks, used by no proof**: the new form of `InitializeMetrics`' axiom from the old (`.../providers/prometheus/InitializeMetricsTracing.lean`); each of QuePaxa's six message predicates from its new form, and one registry
+  with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`); `bootstrap`'s two probes of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`); and the store, or no store, at the package
+  state of `dist/server`, up to the end of the start (`examples/etcd/dist/server/MemberStoreLinked.lean`).
+- **Later, with the proof of etcd's start**: the store's law and the specs of `startEtcdOrProxyV2` and `Main` at a table that says that none of `grpcFixers` is initialized, and the same check with `etcdmain`'s initializer.

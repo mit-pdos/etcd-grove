@@ -2774,12 +2774,11 @@ trust-boundary axioms `<X>_init`), `opaqueInitsOk` states the others.''',
 # stored, and its calls return
 SPECIAL['github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver'] = dict(
     doc='''Its fact (`drvFacts`, `Base.lean`): its variable `reached`, read-only, holds a function whose calls
-return. Its initializer allocates `reached`, initializes its imports and stores `reached`'s function value.''',
+return, and grpc's `EnableTracing` is `false` for good (`tracingOff`; #102, 2026-12-25). Its initializer allocates `reached`, initializes its imports and stores `reached`'s function value.''',
     alloc_types={'reached': 'GoFunc'},
     before={'reached': ['try wp_auto']},
     finish=['ipersist Hreached',
-            'iframe Hown', 'is_pkg_init_finish', 'try imodintro',
-            'isplitr', '· ipureintro; exact isPanic_intoVal _',
+            'iframe Hown', '@tracing', 'is_pkg_init_finish', 'try imodintro',
             'unfold github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.drvFacts',
             'try imodintro', 'try imodintro',
             'iexists _', 'iframe Hreached', 'imodintro', 'iintro %s', 'wp_auto', 'ipureintro; rfl'])
@@ -6586,6 +6585,18 @@ _G['finish'][_i:_i] = ['isplitl []', '· iexists xerrConnClosing; iframe HerrCon
                        'isplitl []',
                        '· iexists _; iframe HErrClientConnClosing HsokCCC; ipureintro; '
                        'exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩']
+# (#102, 2026-12-25) `EnableTracing` is a variable set at the start (`fixCell`), no longer read-only from initialization on: etcd's `main`
+# stores `false` in it. The initializers of `TRACING` make it read-only (`tracingOff`, `Proof/google_golang_org/grpc/TracingOff.lean`)
+_G['finish'][_G['finish'].index('ipersist HEnableTracing')] = \
+    'imod (EtcdGrove.fixCell_alloc ⊤ EtcdGrove.grpcFixers _ false) $$ HEnableTracing with #HEnableTracing'
+for _a, _b in [('`EnableTracing` holds `false` for good;', '`EnableTracing` holds `false`, set at the program\'s start only (`EtcdGrove.fixCell`; #102, 2026-12-25);'),
+               ('''No translated code writes
+`EnableTracing`; a program that writes it (etcd's `embed` at log level debug, grpc-proxy `--debug`)
+gets no proof: it would need the cell, which `finish` makes persistent''', '''Of the translated code only
+etcd's `main` writes `EnableTracing` in a proof: `false`, before any package of `EtcdGrove.grpcFixers` is initialized and before its start is
+over; a program that writes `true` (etcd's `embed` at log level debug, grpc-proxy `--debug`) gets no proof''')]:
+    assert _a in _G['doc'], _a
+    _G['doc'] = _G['doc'].replace(_a, _b)
 
 _GIC = SPECIAL['google_golang_org.grpc.internal']
 _GIC['alloc_types'].update({'KeepaliveMinPingTime': 'w64', 'KeepaliveMinServerPingTime': 'w64',
@@ -7515,6 +7526,24 @@ def gen(p, cfg=None):
     return res
 
 
+# (#102, 2026-12-25) the packages whose initializer makes grpc's `EnableTracing` read-only for good, and whose fact says so (`tracingOff`):
+# Lean's `EtcdGrove.grpcFixers` (`Proof/google_golang_org/grpc/TracingOff.lean`). None may be among the imports of a program
+# that runs etcd's `main`; so not `examples/lib/etcdstart`, which the deployed member's program imports.
+TRACING = ('github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote', 'github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget',
+           'github_com.mit_pdos.etcd_grove.examples.etcd.auth', 'github_com.mit_pdos.etcd_grove.examples.etcd.leaseN',
+           'github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver',
+           'go_etcd_io.etcd.etcdutl.v3.snapshot', 'raxos.replica.src')
+
+
+def tracing_steps(imports):
+    """The steps `@tracing` of a `TRACING` package's `finish`, after `iframe Hown`: they leave the package's fact, with `Htracing : tracingOff`."""
+    g = 'google_golang_org.grpc'
+    init = [] if g in imports else [
+        f'ihave #Hgrpc : isPkgInit (PROP := IProp GF) pkg_id.{g} $$ []', '· iPkgInit']
+    return init + ['ihave #Hcell := EtcdGrove.tracing_cell $$ ' + (f'{{Hd:{g}}}' if g in imports else 'Hgrpc'),
+                   'iframe Hcell', 'try (isplitr; · ipureintro; exact isPanic_intoVal _)', 'imodintro', 'try imodintro', 'iintro #Htracing']
+
+
 def _gen(p, cfg=None):
     cfg = cfg or {}
     newvars = cfg.get('newvars', {})
@@ -7848,7 +7877,10 @@ def _gen(p, cfg=None):
         A('    {{ RET #(); EtcdGrove.ownInitLb get_is_pkg_init σ0 ∗')
         A(f'        isPkgInit (PROP := IProp GF) {st} }}}} := by')
         A('  wp_start as Hown')
-        A('  iapply EtcdGrove.wp_package_init_lb (heq := Hinit.1) $$ [Hown] HΦ')
+        if p in TRACING:
+            A('  iapply EtcdGrove.wp_package_init_lb_tracing (hS := by unfold EtcdGrove.grpcFixers; mem_tac) (heq := Hinit.1) $$ [Hown] HΦ')
+        else:
+            A('  iapply EtcdGrove.wp_package_init_lb (heq := Hinit.1) $$ [Hown] HΦ')
         A('  iframe Hown')
         A('  iintro Hown')
     else:
@@ -7874,7 +7906,10 @@ def _gen(p, cfg=None):
             if not cfg.get('regs_consumed'):  # (#94) the opaque `init`'s axiom takes `HR` folded
                 A(f'  iunfold _root_.Perennial.{p}.regNames at HR')
         else:
-            A('  iapply EtcdGrove.wp_package_init_resL (heq := Hinit.1) $$ [Hown] HΦ')
+            if p in TRACING:
+                A('  iapply EtcdGrove.wp_package_init_resL_tracing (hS := by unfold EtcdGrove.grpcFixers; mem_tac) (heq := Hinit.1) $$ [Hown] HΦ')
+            else:
+                A('  iapply EtcdGrove.wp_package_init_resL (heq := Hinit.1) $$ [Hown] HΦ')
             A('  iframe Hown')
             A('  iintro Hown')
     A('  wp_auto')
@@ -7988,7 +8023,9 @@ def _gen(p, cfg=None):
         A('  icases (EtcdGrove.prometheus.idToks_names_nil (GF := GF) _ _).1 $$ HR with HRK' if p in REG_KEYS
           else '  iclear HR')
     assert not before, (p, 'steps keyed by no initializer of the package (re-key them to the next item)', before)
-    for l in cfg.get('finish', ['iframe Hown', 'is_pkg_init_finish']):
+    fin = cfg.get('finish', ['iframe Hown', '@tracing', 'is_pkg_init_finish'] if p in TRACING else ['iframe Hown', 'is_pkg_init_finish'])
+    assert ('@tracing' in fin) == (p in TRACING), (p, 'a `TRACING` package has the steps `@tracing` in its `finish`')
+    for l in [s for l in fin for s in (tracing_steps(imps) if l == '@tracing' else [l])]:
         A('  ' + hdsub(l))
     A('')
     if form == 'lb' and self_off:
@@ -9821,7 +9858,8 @@ def quepaxa_special(g):
     SPECIAL['raxos.replica.src'] = dict(
         doc='''Its fact (`srcState`, `Base.lean`): `Consensus_ServiceDesc` holds, read-only for good,
 the descriptor of service `Consensus` (its three methods with their generated handlers, no
-streams (an empty slice, read-only), its `HandlerType` the typed nil `(*ConsensusServer)(nil)`). Its initializer allocates
+streams (an empty slice, read-only), its `HandlerType` the typed nil `(*ConsensusServer)(nil)`), and grpc's `EnableTracing` is `false`
+for good (`tracingOff`; #102, 2026-12-25). Its initializer allocates
 and sets the translated gRPC service descriptor (a `grpc.ServiceDesc` literal), initializes its
 imports and runs the trusted initializers of protoc-gen-go's descriptor tables and `init` (models
 in `TrustedCode/` that do nothing).''',
@@ -9839,8 +9877,8 @@ in `TrustedCode/` that do nothing).''',
                            'isplitr', '· ipureintro; rfl', 'iintro %sl ⟨Hsl, -⟩',
                            'try wp_auto',
                            'ipersist HConsensus_ServiceDesc', 'ipersist Hml', 'ipersist Hsl']},
-        finish=['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
-                'is_pkg_init_finish', 'unfold srcState', 'imodintro', 'iexists _',
+        finish=['iframe Hown', 'imodintro', '@tracing',
+                'is_pkg_init_finish', 'unfold srcState', 'try imodintro', 'iexists _',
                 'iframe HConsensus_ServiceDesc', 'isplitr', '· ipureintro; exact ⟨rfl, rfl, rfl⟩',
                 'isplitr', '· iexact Hml', 'iexact Hsl'],
     )

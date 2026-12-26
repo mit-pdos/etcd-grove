@@ -129,6 +129,7 @@ theorem Client.wp_proof
   intro hX π σ γid
   wp_start as ⟨%Hb, Htok, #Hpkg, #Haddr, Hauth⟩
   ihave #Hf := drvFacts_of_init $$ Hpkg
+  ihave #Htracing := tracingOff_of_init $$ Hpkg
   ihave #Hgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
   ihave #Hins : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure $$ []

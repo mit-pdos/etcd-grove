@@ -35,7 +35,7 @@ theorem NewLease.wp_proof
   intro c conn
   wp_start as ⟨#Hcore, #Hkv⟩
   iunfold clientCoreAt at Hcore
-  icases Hcore with ⟨%Hcnn, #Hlg, -, -, %cfg, #Hcfg⟩
+  icases Hcore with ⟨%Hcnn, #Hlg, -, -, ⟨%cfg, #Hcfg⟩, -⟩
   iunfold clientKVAtS at Hkv
   icases Hkv with ⟨-, %sl, #Hconn, #Hco, #Hcopts⟩
   wp_auto
