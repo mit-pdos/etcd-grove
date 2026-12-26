@@ -248,6 +248,10 @@ theorem RunStore.wp_proof
     iapply HΦ; iframe Hlt
   wp_auto
   wp_apply wp_NewNop as %lg Hlg
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the package's fact
+  ihave #Htracing : tracingOff (GF := GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init
+    iPkgInit
   wp_apply (wp_NewClients eps epsL lg (Classical.choice hV) htb hpl) $$ [$Hlt $Hlg] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, -, #Hnp, -⟩ | %Hcfail)

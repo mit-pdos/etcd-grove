@@ -51,9 +51,24 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **A started server's process is past its start** (its rafthttp transport has `startOver`), so grpc's `EnableTracing` is `false` for good
+(#102, 2026-12-25). -/
+theorem tracingOff_of_isServerReqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ isServerReqM on s E ρ ⊢ |={⊤}=> tracingOff := by
+  iintro ⟨#Hp, #Hsrv⟩
+  ihave #Hsp := (isServerReqM_split on s E ρ).1 $$ Hsrv
+  icases Hsp with ⟨⟨%v, #Hv⟩, -⟩
+  iunfold srvReqFieldsAtM at Hv
+  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hpeers, -⟩
+  iunfold srvPeersOk at Hpeers
+  icases Hpeers with ⟨-, -, ⟨%Rd, #Htr⟩, -⟩
+  iunfold rafthttp.isTransporter at Htr
+  icases Htr with ⟨%ti, -, -, -, #Hover⟩
+  iapply (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Hp Hover
+
 /-- **`v3rpc.Server`'s premises from a started server, in the auth mode `on`** (the auth component's
 stage 5; `Start.spec`'s views in the mode, `isServerReqM on`, `isServerReadM on`, `srvAuthLb`): at any KV answers
-`A` the server's contract holds at (`raftKV s A`; `raftKV_serverM`'s at the mode's answers). -/
+`A` the server's contract holds at (`raftKV s A`; `raftKV_serverM`'s at the mode's answers). (#102, 2026-12-25) A fancy update, for `grpcCfgOk`'s `tracingOff`. -/
 theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (tos : List GoInterface)
     (on : Bool) (A : v3rpc.KVAns GF) :
@@ -64,8 +79,12 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
         v3rpc.eofVar ∗
         cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ∗
         (⌜cfg.EnableDistributedTracing' = false⌝ ∨ ∃ o, ⌜o ∈ tos⌝ ∗ otelSrvProvOpt o) ⊢
-      |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝ := by
+      |={⊤}=> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝ := by
   iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hlb, #Hkv, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo, #Hprov⟩
+  -- (#102, 2026-12-25) the started server's transport says that the program's start is over: grpc's `EnableTracing` is `false` for good
+  imod (tracingOff_of_isServerReqM on s E ρ) $$ [] with #Htracing
+  · iframe Hsrv
+    iPkgInit
   imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
   ihave #Hwv := v3rpc.watchVars_of_init $$ [Hv3 Heof]
   · iframe #

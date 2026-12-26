@@ -69,6 +69,8 @@ theorem Server.wp_proof
   wp_apply (wp_NewServer slice.nil [] []) $$ [] as %gs Hgs
   · -- (`wp_apply` discharges grpc's `isPkgInit` itself)
     isplitr
+    · iapply tracingOff_of_init; iPkgInit
+    isplitr
     · iapply (ownSlice_nil (V := GoInterface) DFrac.discard)
     · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).mpr; iempintro
   try wp_auto

@@ -5,7 +5,7 @@
 * `ownStart`: what the function holds when it calls `startEtcd(&cfg.ec)`.
 * `startEtcd.law F Q`, `afterStart.law Q`: `startEtcd` and the statements after it (`startEtcd.lean`, `AfterStart.lean`), joined by any `Q`. `F` is what
   `startEtcd` needs besides `ownStart` (the WAL's directory, the network, ...), which this function only passes on.
-* `storeTracing.law`: the function's first statement, `grpc.EnableTracing = false`. **False as it stands** (its docstring).
+* `storeTracing.law`: the function's first statement, `grpc.EnableTracing = false`. Proved (`storeTracing.lean`).
 -/
 module
 
@@ -87,15 +87,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`grpc.EnableTracing = false`**, by the holder of the program's package state. **The law is false**: grpc's package fact (`grpcInit`), which it takes, says that
-the variable is read-only for good, and a store to such a variable has a triple only with any postcondition at all. So a theorem that takes this law
-is not yet meaningful: its hypotheses cannot be met until the `EnableTracing` conversion, the change of the variable to a start cell (`notes/real-startup-plan.md`, section 9). A rule for the store must exclude a goroutine
-already inside grpc (`notes/specs-only/ledger.md`, "grpc, no change"; `startFlag` was withdrawn for want of that). -/
+/-- **`grpc.EnableTracing = false`**, by the holder of the program's package state, at a table that says that no package of `grpcFixers` is
+initialized. Proved: `etcdmain.storeTracing_law_holds` (`storeTracing.lean`). A goroutine inside grpc has `tracingOff`, from the start being over or from
+one of `grpcFixers` being initialized; the precondition contradicts both, so there is none (`notes/specs-only/ledger.md`, "grpc's `EnableTracing`"). -/
 abbrev etcdmain.storeTracing.law : Prop :=
   ∀ (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ ownInitLb g σ0 }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 }}
     (App (Val (GoInstruction (GoStore go.bool))) (Val (PairV #(globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) #false)))
-  {{ RET #(); ownInitLb g σ0 }}
+  {{ RET #(); ownInitLb (pkgInitOff grpcFixers g) σ0 }}
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 

@@ -378,16 +378,23 @@ instance clientEpPool_persistent (c : Loc) : Persistent (clientEpPool (GF := GF)
 /-- **What the retry interceptor reads of the `*Client` `c`** (persistent; see the file header):
 non-nil, its logger, its `Token` and `authTokenBundle` (read-only; a bundle whenever a token), and
 (prove-ps2-clientrdlock, 2026-11-24) its endpoints and their lock's reader pool (`clientEpPool`:
-`Endpoints()`, which the retry path calls, `isSafeRetry` and the backoff). -/
+`Endpoints()`, which the retry path calls, `isSafeRetry` and the backoff); (#102, 2026-12-25) and grpc's `EnableTracing` is `false` for good
+(`tracingOff`, for the dial that refreshes a token). -/
 def retryClientOk (c : Loc) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗ isClientLogger c ∗
     ∃ (tok : GoString) (atb : GoInterface),
       structFieldRef go_etcd_io.etcd.client.v3.Client go!"Token" c ↦□ tok ∗
       structFieldRef go_etcd_io.etcd.client.v3.Client go!"authTokenBundle" c ↦□ atb ∗
-      ⌜tok ≠ go!"" → atb ≠ GoInterface.nil⌝ ∗ clientEpPool c)
+      ⌜tok ≠ go!"" → atb ≠ GoInterface.nil⌝ ∗ clientEpPool c ∗ tracingOff)
 
 instance retryClientOk_persistent (c : Loc) : Persistent (retryClientOk (GF := GF) c) := by
   unfold retryClientOk; infer_instance
+
+open Iris.ProofMode in
+theorem retryClientOk_tracingOff (c : Loc) : retryClientOk (GF := GF) c ⊢ tracingOff := by
+  unfold retryClientOk
+  iintro ⟨-, -, %tok, %atb, -, -, -, -, Ht⟩
+  iexact Ht
 
 end defs
 

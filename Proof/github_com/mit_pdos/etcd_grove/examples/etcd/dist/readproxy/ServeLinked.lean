@@ -42,6 +42,9 @@ theorem Serve.wp_proof (addr : GoString) (eps : GoSlice) (members : List GoStrin
   · iPkgInit
   ihave #Pn : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
   · iPkgInit
+  ihave #Htracing : iprop(tracingOff : IProp GF) $$ []
+  · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.tracingOff_of_init
+    iPkgInit
   wp_auto
   wp_apply zap.NewNop.wp_proof as %lg #Hlg
   wp_apply (etcdstart.wp_NewClients eps members lg V hb hplain) $$ [$Ht] as %cl %err ⟨-, Hcl⟩
@@ -58,7 +61,8 @@ theorem Serve.wp_proof (addr : GoString) (eps : GoSlice) (members : List GoStrin
   wp_auto
   wp_apply (wp_NewKvProxy_at_members cl members V hb) $$ [$Hcl] as %p %done ⟨-, Hfields, -⟩
   icases Hfields with ⟨%api, %cache, Hkv, Hcache, Hcc, Hobj⟩
-  wp_apply wp_NewServer as %gs Hnew
+  wp_apply wp_NewServer $$ [] as %gs Hnew
+  · iexact Htracing
   wp_apply (wp_RegisterKVServer_proxy p gs api members cache Γ hauth ht)
     $$ [$Hkv $Hcache $Hcc $Hobj $Hm $Hnew] as ⟨Hsrv, Hcalls⟩
   wp_apply (wp_Listen_proxy addr Γ.kv) $$ [$Ha] as %lis %err Hlis

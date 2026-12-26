@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.MainBranch
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MetricsRightsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainPkgTable
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberStartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVMemberSrc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC
@@ -238,8 +239,8 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
     unfold serverProg
     wp_apply (Skel.Stage1.wrapperInit_metricsRights ⟨fl, lctx, nh, gs, th, cr⟩ Hfips ((congrFun hE _).trans Hbl) (hhost ⟨fl, lctx, nh, gs, th, cr⟩)
       (mainBranch.table ⟨fl, lctx, nh, gs, th, cr⟩)
-      (fun x => (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).1)
-      (fun x => (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).2)) $$ [Hgs] as ⟨⟨%xreg, Hown⟩, #Hpkg, -, Hmet⟩
+      (fun x => memberStart.server_off (hG := hG) (promreg_gs := x) _ (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).1)
+      (fun x => etcdmain.pkgInit_off (hG := hG) (promreg_gs := x) _ (server.withMain.getIsPkgInit_wf (GF := etcdDistGF) (hG := hG) (promreg_gs := x)).2)) $$ [Hgs] as ⟨⟨%xreg, Hown⟩, #Hpkg, -, Hmet⟩
     · iExactEq Hgs; rfl
     let ig : GoString → IProp etcdDistGF := mainBranch.table ⟨fl, lctx, nh, gs, th, cr⟩ xreg
     ihave Hown : ownInitLb ig ∅ $$ [Hown]

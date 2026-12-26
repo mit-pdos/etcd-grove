@@ -73,6 +73,14 @@ theorem startRes_members (cfg : github_com.mit_pdos.etcd_grove.examples.lib.clus
   iintro ⟨H₁, H₂, H₃, Hb₁, Hb₂, Hb₃⟩
   iframe
 
+/-- **The program's start is over, out of the cluster's start bundle** (persistent; `etcdstart.memberStartRes_over`). -/
+theorem startRes_over (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) :
+    startRes (GF := GF) cfg ⊢ startOver ∗ startRes cfg := by
+  unfold startRes
+  iintro ⟨H1, Hr⟩
+  icases etcdstart.memberStartRes_over _ _ $$ H1 with ⟨#Ho, H1⟩
+  iframe; iframe #
+
 end startRes
 
 end cluster3

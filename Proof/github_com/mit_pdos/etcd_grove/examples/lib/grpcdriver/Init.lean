@@ -5,7 +5,7 @@ Package initialization of `github_com.mit_pdos.etcd_grove.examples.lib.grpcdrive
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
 Its fact (`drvFacts`, `Base.lean`): its variable `reached`, read-only, holds a function whose calls
-return. Its initializer allocates `reached`, initializes its imports and stores `reached`'s function value.
+return, and grpc's `EnableTracing` is `false` for good (`tracingOff`; #102, 2026-12-25). Its initializer allocates `reached`, initializes its imports and stores `reached`'s function value.
 -/
 module
 

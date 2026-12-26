@@ -223,6 +223,8 @@ theorem wp_serveG [ThreadBoundLe GF (2 ^ 30)] (γ : QNames) (k : Nat) (r gc : Lo
   wp_for
   wp_apply (gsp.NewServer slice.nil [] []) $$ [] as %gs Hgs
   · isplitr
+    · iapply raxos.replica.src.tracingOff_of_init; iPkgInit
+    isplitr
     · iapply (ownSlice_nil (V := GoInterface) DFrac.discard)
     · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).mpr; iempintro
   wp_apply wp_RegisterConsensusServerG gs gc (srvOptsUnary []) (srvOptsStream []) [] [] [] (by simp)

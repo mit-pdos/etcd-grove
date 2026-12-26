@@ -5,10 +5,10 @@
 `etcdmain.Main(args)` is safe and never returns, and a crash at any time leaves the crash invariant of the next generation. `args` is the program's name
 and the member's flags (`mainArgs`, the text of `server.Args`) without a metrics address.
 
-**What it says today: nothing.** One of its Go hypotheses, `etcdmain.MainLaws.storeTracing`, is false: `startEtcdOrProxyV2` stores to `grpc.EnableTracing`,
-which grpc's package fact keeps read-only for good, and with that fact the law gives the store any postcondition. Every program is then safe after the store, so the theorems
-here, which take `MainLaws`, say nothing until the change of that variable to a start cell replaces the law (`notes/real-startup-plan.md`, section 9).
-What the proof shows is that the pieces proved so far fit together, and the statement lists what is left:
+**What it is worth today**: it shows that the pieces proved so far fit together, and its rows can be had together at a deployed member, but for the rows named
+there (`EtcdMainStartLinked.lean`). `startEtcdOrProxyV2` stores to `grpc.EnableTracing`, so the package state it starts with says that no package of `grpcFixers`
+is initialized (`pkgInitOff grpcFixers`; #102, A1). `Stage1.wrapperGives` says that `examples/etcd/dist/server` is, which imports none of
+them. No program calls it yet: the member's program does not run etcd's `main` in this tree. What is left:
 
 * `etcdmain.MainLaws`: the Go functions with no proof, or with a trust-boundary spec that is not proved, or not linked yet;
 * `Stage1.wrapperGives`: what the Go wrapper around `etcdmain.Main` checks or initializes, and nothing in etcd does;
@@ -67,8 +67,6 @@ structure etcdmain.MainLaws (Svc : GrpcSvc GF) : Prop where
   handleInterrupts : osutil.HandleInterrupts.law (GF := GF) (hG := hG)
   /-- `daemon.SdNotify`, by `NOTIFY_SOCKET`: not decided. -/
   notifySystemd : etcdmain.notifySystemd.law (GF := GF) (hG := hG)
-  /-- **False**: it stores to a variable that grpc's package fact keeps read-only, so whatever takes this structure says nothing yet (see the file header). -/
-  storeTracing : etcdmain.storeTracing.law (GF := GF) (hG := hG)
   /- functions translated by name only, or facts that a package's initialization does not give -/
   gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
   numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
@@ -135,7 +133,7 @@ abbrev Stage1.mainRows (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option G
     iprop(-- what the wrapper gives
      Stage1.wrapperGives L ∗
      -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread
-     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb ig σ0 ∗ threadTok ∗
+     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb (pkgInitOff grpcFixers ig) σ0 ∗ threadTok ∗
      -- the arguments
      argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
      -- the member's place in the deployment, and what the clients have seen (as in the crash theorems)
@@ -150,7 +148,7 @@ abbrev Stage1.mainRows (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option G
      embed.metricsRights (hG := hG))
 
 /-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine**, with the KV floor `g` and the service table
-`Svc` (see the file header; **the theorem that proves it says nothing today**, because `etcdmain.MainLaws.storeTracing` is false). After an update, two parts: the call is safe and never
+`Svc` (see the file header). After an update, two parts: the call is safe and never
 returns; and, whenever the machine crashes, the next generation `L'` has the member's crash invariant again. -/
 abbrev Stage1.etcdMain.law (Addr : IProp etcdDistGF) (lm : lease.Mode) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (cv : server.Config) (prog : GoString) (argsSl : GoSlice) (ig : GoString → IProp etcdDistGF)
@@ -230,8 +228,7 @@ theorem Stage1.memberFlags_auth (cv : server.Config) (b : Bool) : Stage1.memberF
 safe and never returns. It takes the package state (`ownInitLb`) and not `startOver`: `main` still writes at the program's start (`grpclog.SetLoggerV2`) and
 borrows `rafthttp`'s two timeouts, both by the holder of the package state. It ends the start itself, before `StartEtcd`.
 
-**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
-hypotheses cannot be met until the `EnableTracing` conversion. -/
+**Still open**: the nine laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -325,7 +322,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
     _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
     (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
   have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
-    (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart
+    (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hstart
       (etcdmain.afterStart.wp_linked _ lvl _ (memberPick d) (fun r0 => (hst r0).2.1) hlaws.handleInterrupts hlaws.notifySystemd hlaws.urlsString)
       hlaws.sprintfEnabled hlaws.compact)
   iapply hMain argsSl prog _ ig σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
@@ -365,8 +362,7 @@ theorem Stage1.etcdMain_run (Addr : IProp etcdDistGF) [Persistent Addr] {lm : le
 
 /-- `Stage1.etcdMain.law` at any table that the member serves: the boot part, then the run part.
 
-**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
-hypotheses cannot be met until the `EnableTracing` conversion. -/
+**Still open**: the nine laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -388,8 +384,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr] {lm :
 
 /-- **A deployment with no maintenance client**, auth on or off: no KV floor, and the table of `memberAddrD`.
 
-**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
-hypotheses cannot be met until the `EnableTracing` conversion. -/
+**Still open**: the nine laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_plain (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -404,8 +399,7 @@ theorem Stage1.etcdMain_plain (Addr : IProp etcdDistGF) [Persistent Addr] {lm : 
 
 /-- **A deployment with a maintenance client** (auth off), at the members' KV floors `kf`: the table of `maintAddrAt`.
 
-**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
-hypotheses cannot be met until the `EnableTracing` conversion. -/
+**Still open**: the nine laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_maint (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (ha : d.cfg.auth = false) (kf : w64 → Option GName)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
@@ -421,8 +415,7 @@ theorem Stage1.etcdMain_maint (Addr : IProp etcdDistGF) [Persistent Addr] {lm : 
 
 /-- **A deployment with one voter `id` and a backup client** (auth off), at the members' KV floors `kf`: the table of `snapshotAddrAt`.
 
-**Not yet meaningful**: `MainLaws` contains `storeTracing.law`, which is false (it stores to a variable whose package fact makes it read-only), so the
-hypotheses cannot be met until the `EnableTracing` conversion. -/
+**Still open**: the nine laws of `MainLaws` (the file header). -/
 theorem Stage1.etcdMain_snapshot (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (ha : d.cfg.auth = false) (kf : w64 → Option GName) (h : backend.SnapshotPipe.eligible c.γ)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)

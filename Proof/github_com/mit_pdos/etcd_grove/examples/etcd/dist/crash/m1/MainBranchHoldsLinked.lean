@@ -117,7 +117,7 @@ theorem Stage1.mainBranch_holds (input : Deployment) (c : ClusterNames) (d : Dep
     · icases Hac with ⟨%σ, #Ha⟩
       iapply hlisten (σ := σ) L $$ Ha
     have hrun := Stage1.etcdMain_run (c := c) (d := d) (bl := bl) (i := i) Addr hp L hL ht g backup Svc (hS L ht)
-      { cv with Auth' := d.cfg.auth } go!"etcd" argsSl (mainBranch.table L x) ∅ high (hlaws L Svc)
+      { cv with Auth' := d.cfg.auth } go!"etcd" argsSl (server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x)) ∅ high (hlaws L Svc)
     iapply wp_wand $$ [Hboot Hmet Hown Htok Hstart Hsp]
     · iapply hrun
       iframe Hboot

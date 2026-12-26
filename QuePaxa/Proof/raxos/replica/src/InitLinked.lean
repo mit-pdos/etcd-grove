@@ -75,7 +75,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     {{ RET #(); EtcdGrove.ownInitLb get_is_pkg_init σ0 ∗
         isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src }} := by
   wp_start as Hown
-  iapply EtcdGrove.wp_package_init_lb (heq := Hinit.1) $$ [Hown] HΦ
+  iapply EtcdGrove.wp_package_init_lb_tracing (hS := by unfold EtcdGrove.grpcFixers; mem_tac) (heq := Hinit.1) $$ [Hown] HΦ
   iframe Hown
   iintro Hown
   wp_auto
@@ -150,12 +150,15 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   iframe Hown
   imodintro
-  isplitr
-  · ipureintro
-    exact isPanic_intoVal _
+  ihave #Hcell := EtcdGrove.tracing_cell $$ Hd11
+  iframe Hcell
+  try (isplitr; · ipureintro; exact isPanic_intoVal _)
+  imodintro
+  try imodintro
+  iintro #Htracing
   is_pkg_init_finish
   unfold srcState
-  imodintro
+  try imodintro
   iexists _
   iframe HConsensus_ServiceDesc
   isplitr

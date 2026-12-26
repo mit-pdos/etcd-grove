@@ -39,9 +39,18 @@ these in all four programs, and a text search of grpc's source agrees.
 loads the variable? It covers what the Lean side cannot see: the bodies behind the axioms. It uses the mode `-values`: a call of a function value enters only what that value can be, traced from where it is made
 (`values.go` has the rules and the assumption). The plain mode reports 16 of the 17 functions, all through `sync.Once.Do` and `sync.OnceFunc`, which it takes to run every function given to any `Once`.
 
-One cut: `bootstrap` reaches `newAttemptLocked` through `v3discovery.JoinCluster` (`member-bare.txt`, run with `BARE=1`; a real path), only for a new cluster with discovery endpoints (`etcdserver/bootstrap.go:463`,
-`config/config.go:323`). The axioms exclude it. `bootCfgFresh`, a premise of `wp_proof_dist`, `wp_proofOne` and `wp_proofUnserved`, says there are no such endpoints. `wp_proofRestart` has the member's WAL, and with a WAL `bootstrap`
-only warns that discovery is ignored (`bootstrap.go:493`). Both by reading.
+One cut: `bootstrap` reaches `newAttemptLocked` through `v3discovery.JoinCluster` (`member-bare.txt`, run with `BARE=1`; a real path), only without a WAL, for a new cluster with discovery endpoints (`etcdserver/bootstrap.go:463`,
+`config/config.go:323`). The axioms exclude it.
+
+- **A fresh start** (`wp_proof_dist`, `wp_proofOne`, `wp_proofUnserved`): the premise `bootCfgFresh` has `cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len = W64 0`, and the proved `config.ServerConfig.ShouldDiscover.spec` says that
+  `ShouldDiscover` answers `true` only when that length is not 0.
+- **A restart** (`wp_proofRestart`): there is a WAL, but that alone is not enough. The fork discards a WAL in which nothing was saved and sets `haveWAL = false` (`bootstrap.go:77-100`), and a new cluster with discovery endpoints would
+  then reach `JoinCluster`; the contract does not exclude such endpoints. It cannot happen, because the contract's premises give `0 < σ.commit`, in both of its cases (`0 < bootLen ≤ σ.commit`; in the `.snap.db` case `i < σ.b ≤ σ.commit`).
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/RestartSavedLinked.lean` proves, from the contract's pure premises and its files' rows and with the proofs of the two functions, that `wal.Exist` answers `true`
+  (`wal.Exist.wp_restartContract_linked`, `..._recover_linked`) and `wal.Unsaved` answers `false` (`wal.Unsaved.wp_restartContract_linked`, `..._recover_linked`; through `wal.Unsaved.wp_filesFw`). They rest on Lean's three axioms and
+  `fmt.SscanfWalName.implOk`, not on `bootstrap.wp_proofRestart`. **By reading only**, two points: `bootstrap` calls the two probes with
+  `cfg.WALDir()`, which is `DedicatedWALDir'` when that is not empty (`config.ServerConfig.WALDir`'s spec); and `JoinCluster` is called only at `bootstrap.go:465`, in `bootstrapNewClusterNoWAL`, that is without a WAL
+  (with one, `bootstrapClusterWithWAL` warns that discovery is ignored, `bootstrap.go:493`).
 
 **The Lean check** (`Walk.lean`, `walk.txt`). From each axiom's statement, through definitions, instances, classes and translated Go bodies, following a function's name to its body: does it reach `EnableTracing`, or grpc's
 `newTrace` or `newTraceEventLog`? `signs.txt` (`etc/polwalk.py`) says on which side of the statement the fact stands.
@@ -57,10 +66,10 @@ leaves out `NewServer`'s read.
 | `txnRequestStringer.String.implOk` | `txnRequestStringer.String` | 11757 | 19983, 3899 | no read |
 | `AlarmMember.String.implOk` | `AlarmMember.String` | 11751 | 19699, 3899 | no read |
 | `RangeRequest.String.implOk` | `RangeRequest.String` | 11751 | 19734, 3899 | no read |
-| `bootstrap.wp_proof_dist` | `etcdserver.bootstrap` | 14244 | 50919, 7248 | no read, given no discovery endpoints (its premise) |
+| `bootstrap.wp_proof_dist` | `etcdserver.bootstrap` | 14244 | 50919, 7248 | no read, given no discovery endpoints (its premise, `ShouldDiscover` proved) |
 | `bootstrap.wp_proofOne` | the same | 14244 | 50547, 7248 | the same |
 | `bootstrap.wp_proofUnserved` | the same | 14244 | 50566, 7248 | the same |
-| `bootstrap.wp_proofRestart` | the same | 14244 | 52534, 7248 | no read, given a WAL (its premise) |
+| `bootstrap.wp_proofRestart` | the same | 14244 | 52534, 7248 | no read, given a WAL that is kept (from its premises) |
 | `storage.NewBackendQuota.wp_proof` | `storage.NewBackendQuota` | 11771 | 41974, 6378 | no read |
 | `txn.WarnOfExpensiveRequest.implOk` | `txn.WarnOfExpensiveRequest` | 11763 | 40795, 6422 | no read |
 | `txn.WarnOfFailedRequest.implOk` | `txn.WarnOfFailedRequest` | 11761 | 40795, 6422 | no read |

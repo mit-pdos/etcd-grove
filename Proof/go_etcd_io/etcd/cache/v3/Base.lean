@@ -13,7 +13,7 @@ cache's `ErrNotReady` (`fmt.Errorf` at init), `ErrUnsupportedRequest` and
 Perennial's own packages state their globals), and `ErrCompacted.Error()` returns some string
 (`errorStringSpec`: it is an `EtcdError`, whose `Error` returns its description), as do the
 cache's `ErrKeyRangeInvalid.Error()` and `ErrUnsupportedRequest.Error()`;
-grpc's `EnableTracing` holds `false` for good (`grpcInit`);
+grpc's `EnableTracing` holds `false`, set at the program's start only (`grpcInit`, `EtcdGrove.fixCell`);
 `clientv3`'s `noPrefixEnd` points for good to a slice holding the byte `0`. Everything here is an assumption about
 package initialization, as in `Proof/go_etcd_io/raft/v3/Base.lean`: nothing proves it from `initialize'`.
 -/
@@ -53,6 +53,7 @@ public import Net.Proof.models_lab.jsoncodec.Base
 -- (phase 7 S2 core) grpc imports `encoding/base64` (`encodeMetadataHeader`): its package fact
 public import Proof.encoding.base64.Base
 public import Proof.runtime.InitInv
+public import Proof.google_golang_org.grpc.TracingOff
 -- (#81 group D) `internal/endpoint` imports `path` (`translateEndpoint`'s unix branch)
 public import Proof.path.PkgInit
 -- (pinEb, 2026-12-16) `client/v3`'s `withVersion` reads `version.APIVersion`: its package is a dependency
@@ -998,11 +999,11 @@ instance statusErrOk_persistent (err : GoInterface) : Persistent (statusErrOk (G
   unfold statusErrOk; infer_instance
 
 /-- grpc's package fact (k8s 7e-1, 2026-11-10): `EnableTracing` (`var EnableTracing bool`, `trace.go:33`
-at v1.84.0, no initializer) holds `false` for good. Go allocates it zero-valued before grpc's first
-initializer runs; grpc's generated `Init.lean` takes the cell from the trust-boundary axiom
-`DefaultBackoffConfig_init` and persists it. No translated code writes it; a program that sets it
-(etcd's `embed` at log level debug) gets no proof. Read by the reply-ownership claim of
-`grpcInvokerOk`/`RepSat` (`InvGrpc.lean`): with tracing on, grpc keeps every reply.
+at v1.84.0, no initializer) holds `false`. Go allocates it zero-valued before grpc's first
+initializer runs. (#102, 2026-12-25; until then read-only for good) It is a variable set at the start (`EtcdGrove.fixCell`): the holder
+of the program's package state may store `false` in it, as etcd's `main` does, while no package of `EtcdGrove.grpcFixers` is initialized; it
+is read-only for good (`EtcdGrove.tracingOff`) once one of them is, or the start is over. No proof stores `true` (etcd's `embed` at log level
+debug). Whoever enters grpc shows `tracingOff`: with tracing on, grpc keeps every reply (`grpcInvokerOk`/`RepSat`, `InvGrpc.lean`).
 
 (W1, 2026-11-26, one batch, `notes/phase7-endstate.md` §4) Also, each for good, read-only: the cell
 `metadataFromOutgoingContextRaw` (`stream.go:53`, translated since phase 7 S2 core) holds
@@ -1042,7 +1043,7 @@ status (`status.Error(codes.Canceled, …)`), both translated initializers never
 `ClientConn.exitIdleMode` and `onCallBegin` return; (#102 item 12, 2026-12-22) one grpc's `status` accepts
 (`statusErrOk`), as `ClientConn.Close` returns it to clientv3's `ContextError`. -/
 abbrev grpcInit : IProp GF :=
-  iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
+  iprop(EtcdGrove.fixCell EtcdGrove.grpcFixers (globalAddr google_golang_org.grpc.EnableTracing) false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
       (functions google_golang_org.grpc.metadata.fromOutgoingContextRaw [] : GoFunc) ∗
     globalAddr google_golang_org.grpc.globalServerOptions ↦□ (zero_val GoSlice) ∗
@@ -1102,6 +1103,26 @@ instance grpc_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.google_golang_org.g
 instance grpc_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc :=
   build_get_is_pkg_init_wf
+
+omit package_sem in
+/-- `EnableTracing`'s cell, from grpc's package fact. -/
+theorem _root_.Perennial.EtcdGrove.tracing_cell :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ⊢
+      EtcdGrove.fixCell EtcdGrove.grpcFixers (globalAddr _root_.Perennial.google_golang_org.grpc.EnableTracing) false := by
+  iintro #Hp
+  ihave Hi : (grpcInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨Ht, -⟩
+  iexact Ht
+
+omit package_sem in
+/-- **When the program's start is over, `EnableTracing` is `false` for good.** -/
+theorem _root_.Perennial.EtcdGrove.tracingOff_of_startOver (E : CoPset) (hE : ↑EtcdGrove.startCellN ⊆ E) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc -∗ EtcdGrove.startOver ={E}=∗ EtcdGrove.tracingOff := by
+  iintro #Hp #Ho
+  ihave #Hc := EtcdGrove.tracing_cell $$ Hp
+  unfold EtcdGrove.tracingOff
+  iapply EtcdGrove.fixCell_over E hE $$ Ho Hc
 
 /-- **A generated `ServiceDesc`** at `sd` (persistent, read-only): its service name `sn`, its
 handler type `ht`, its methods `mds` and its streams `sds` (grpc's `grpcDescIs`, stated here below

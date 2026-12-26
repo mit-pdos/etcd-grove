@@ -68221,6 +68221,25 @@ The two production deployment statements are unchanged.
   that `time.ParseDuration` reads back.
 - **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
 - **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+### 2026-12-25: grpc's `EnableTracing`, a variable set at the start (`p2-su-tracingoff`; approved, #102 "A1", not landed)
+
+- **Defect.** grpc's package fact said `EnableTracing ↦□ false`, so `etcdmain.storeTracing.law` (`main`'s first statement stores `false` there) was false, and every theorem with it among its hypotheses
+  (`etcdmain.MainLaws`) said nothing.
+- **Change.** `fixCell S a v` (`Proof/runtime/FixCell.lean`) is `startCell` with a second way to become read-only: a package of `S` is initialized. `grpcInit` has it for `EnableTracing` at `grpcFixers`: `dist/kvremote`,
+  `dist/putget`, `auth`, `leaseN`, `grpcdriver`, `etcdutl/v3/snapshot` and QuePaxa's `raxos/replica/src`. `tracingOff` is the read-only fact (`Proof/google_golang_org/grpc/TracingOff.lean`). It is a premise of
+  `grpc.{NewClient,Dial,DialContext,NewServer}.spec`, a clause of `grpcConnCore`, `grpcSrvNew`, `clientCfgOk`, `retryClientOk`, `clientCoreAt` and `v3rpc.grpcCfgOk`, and the fact of the seven packages (QuePaxa's beside its own).
+  `etcdstart.NewClient.spec`, `etcdstart.NewClients.{spec,specO,maintSpec}` and `cluster3.NewClient.spec` take it as a premise.
+- **The store** is proved (`etcdmain.storeTracing_law_holds`), at a table of the package state that says that none of `grpcFixers` is initialized (`pkgInitOff grpcFixers g`). `MainLaws.storeTracing` is gone.
+- **Statements that changed because a callee's or a carrier's did**: `etcdmain.Main.spec`, `etcdmain.initMain.wp_of`, `Stage1.mainRows` (hence `Stage1.etcdMain.law` and `Stage1.etcdMain_run`) and `Stage1.initsGive` (the table);
+  `client.grpcCfgOk_of_startedM` and its `.law` (a fancy update in place of a basic one: a started server's rafthttp transport has `startOver`, which gives `tracingOff`); `grpcproxy.wp_NewServer` (`tracingOff`).
+- **The deployed member.** The first list had `examples/lib/etcdstart`, which the member's package `examples/etcd/dist/server` imports, so the store had no proof there and the approval was withdrawn. The list now has the packages of
+  the client programs in its place. Who enters grpc at an example's `etcdstart` has `tracingOff` from one of them, or from `startOver`, which the start bundles have (`etcdstart.memberStartRes_over`). `Stage1.deployedRun`
+  checks the store, `Main` and `startEtcdOrProxyV2` at the member's state.
+- **Decision.** Approved in #102 (8083570616, with the conditions of 8083641027). The conditions are met by lemmas used by no proof: the new form of `ServerMetrics.InitializeMetrics`' axiom from the old
+  (`…/providers/prometheus/InitializeMetricsTracing.lean`), each of QuePaxa's six message predicates from its new form and one registry with all six values (`QuePaxa/Proof/raxos/replica/src/TracingOff.lean`), `bootstrap`'s two probes
+  of the WAL from the restart contract's premises (`etcdserver/RestartSavedLinked.lean`), and `memberStart.member_both` (`examples/etcd/dist/server/MemberStartLinked.lean`), both branches at the member.
+- **Open.** `MainDeployment.spec` and `MainDeploymentLogger.spec` still take `startOver`: the member's program does not run etcd's `main` in this tree, and to join it they must take the package state.
+
 ### 2026-12-25: `logutil`'s package fact has `DefaultLogLevel`
 
 - **Spec**: `logutilInit` (`Proof/go_etcd_io/etcd/client/pkg/v3/logutil/PkgInit.lean`); `Stage1.mainRows`, `Stage1.mainNamed`, `etcdmain.initStart.wp_of`, `etcdmain.initMain.wp_of`.

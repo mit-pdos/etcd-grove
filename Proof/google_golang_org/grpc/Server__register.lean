@@ -154,7 +154,7 @@ theorem grpc.Server.register.wp_proof
   ihave #Hdcopy : (grpcDescIs (GF := GF) sd sn ht mds sds) $$ []
   · iexact Hdesc
   iunfold grpcSrvNew at Hsrv
-  icases Hsrv with ⟨%so, %sh, %lis, %conns, %svm, %cv, %q, %dn, %rs, %ils, %M, Hopts, Hsoi, Hsh,
+  icases Hsrv with ⟨#Htracing, %so, %sh, %lis, %conns, %svm, %cv, %q, %dn, %rs, %ils, %M, Hopts, Hsoi, Hsh,
     #Hmu, Hlis, Hlism, Hconns, Hconnsm, Hserve, Hdrain, Hcvp, #Hcond, Hsvc, Hsvm, Hev, Hquit, Hq,
     Hdone, Hdn, Hswg, Hhwg, %Hinv, Hregs⟩
   obtain ⟨Hsvcs, Hsvnd, Hils, HM, Hregs', Hsregs', Hflag⟩ := Hinv
@@ -345,6 +345,8 @@ theorem grpc.Server.register.wp_proof
     itrivial
   iapply HΦ
   unfold grpcSrvNew
+  isplitr
+  · iexact Htracing
   iexists so, sh, lis, conns, svm, cv, q, dn,
     rs ++ [({ sd := sd, sn := sn, ht := ht, mds := mds, sds := sds, ss := ss } : GrpcSrvReg)],
     ils ++ [il], <[sn := il]> M

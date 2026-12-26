@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.L
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainPkgTable
 public import Proof.go_etcd_io.etcd.server.v3.embed.ServeClientsLaws
 public import Proof.runtime.StartCell
+public import Proof.google_golang_org.grpc.TracingOff
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -48,12 +49,12 @@ def Deployment.withClientPlan (d input : Deployment) : Deployment :=
     nodes := input.nodes }
 
 /-- **The program's package table**, at the metric registry `x`: what its initializers leave in the package state, and so the state in which etcd's main starts.
-The law is stated at this table, not at any: `main`'s store to `grpc.EnableTracing` needs a table where no package that has read the variable is initialized
-(proposal A1 of #102: `pkgInitOff grpcFixers` of this one; when it is merged, this definition changes). -/
+The law is stated at this table, not at any: `main`'s store to `grpc.EnableTracing` needs a table that says that no package of `grpcFixers` is initialized
+(proposal A1 of #102). The program imports none of them (`memberStart.server_off`). -/
 abbrev mainBranch.table (L : GooseLocalGS etcdDistGF) (x : prometheus.PromRegGS etcdDistGF) : GoString → IProp etcdDistGF :=
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x)
+  pkgInitOff grpcFixers (server.withMain.getIsPkgInit (GF := etcdDistGF) (hG := hG) (promreg_gs := x))
 
 /-- **`EtcdMain(cv)` at member `i`, over a disk that lends the data directory (`l`)**, for the deployment `d` checked at startup with the client plan of `input`.
 The rows are what theorem A holds after the package initializer: the package state, still open; the right to register promhttp's two metrics; the member's

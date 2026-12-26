@@ -1,6 +1,7 @@
 /-
 gRPC's robustness driver (`examples/lib/grpcdriver`, notes/library-drivers.md): its package fact,
-`drvFacts` (its variable `reached` holds a function that returns).
+`drvFacts` (its variable `reached` holds a function that returns), and that grpc's `EnableTracing` is `false` for good
+(`EtcdGrove.tracingOff`; #102, 2026-12-25).
 -/
 module
 
@@ -15,7 +16,7 @@ noncomputable section
 namespace Perennial
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -33,7 +34,7 @@ instance drvFacts_persistent : Persistent (drvFacts (GF := GF)) := by
   unfold drvFacts; infer_instance
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver :=
-  define_is_pkg_init drvFacts
+  define_is_pkg_init iprop(drvFacts ∗ EtcdGrove.tracingOff)
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver :=
   build_get_is_pkg_init_wf
 
@@ -41,7 +42,20 @@ instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.github_com.mit
 theorem drvFacts_of_init :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ⊢
       drvFacts := by
-  with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
+  iintro #H
+  ihave Hi : iprop(drvFacts ∗ EtcdGrove.tracingOff : IProp GF) $$ []
+  · iapply isPkgInit_access $$ H
+  icases Hi with ⟨Hi, -⟩
+  iexact Hi
+
+/-- grpc's `EnableTracing` is `false` for good, from the package's fact. -/
+theorem tracingOff_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ⊢ EtcdGrove.tracingOff := by
+  iintro #H
+  ihave Hi : iprop(drvFacts ∗ EtcdGrove.tracingOff : IProp GF) $$ []
+  · iapply isPkgInit_access $$ H
+  icases Hi with ⟨-, Hi⟩
+  iexact Hi
 
 end init
 
