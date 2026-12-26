@@ -27,12 +27,12 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.flag.Assumptions]
 
 theorem flag.durationValue.String.wp_proof
-    (wp_String : _root_.Perennial.time.Duration.String.spec (GF := GF) (hG := hG)) :
+    (wp_String : time.Duration.String.spec (GF := GF) (hG := hG)) :
     flag.durationValue.String.spec (GF := GF) (hG := hG) := by
   intro p v
   wp_start as Hp
   wp_auto
-  wp_apply wp_String as %t -
+  wp_apply wp_String
   iapply HΦ
   iexact Hp
 

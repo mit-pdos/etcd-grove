@@ -68196,3 +68196,11 @@ The two production deployment statements are unchanged.
   `v3rpc.Server` with `serveClients`' options (`embed.wp_Server_clientOpts`) and `grpc.KeepaliveParams.lawDefaults` are proved, and `etcdmain.MainLaws` and `embed.ServeClientsLaws` lose a field each.
 - **Decision**: approved by coordinator-E (issue #102, comment 8081060973). The condition, a list of every read of the parameters in grpc-go v1.84.0, is met: each goes through the transport's
   defaulting, so zero and etcd's values are the same to it.
+
+### 2026-12-25: `time.Duration.String` returned some string
+
+- **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
+- **Defect**: too weak. They said how many bytes are written, not which. A member run by etcd's own `main` gets its periods as text (`--corrupt-check-time`), so the caller needs the text
+  that `time.ParseDuration` reads back.
+- **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
+- **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).

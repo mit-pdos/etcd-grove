@@ -470,7 +470,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
             wp_apply (lc := 1) (wp_Since _) $$ [$Hmclk] as %dd -
             zap_log
             (try wp_auto)
-            wp_apply hDurString as %ds -
+            wp_apply hDurString
             zap_log
             -- `h.r.Process(context.TODO(), m)`: the decoded message, with its bundle
             ihave Hm := Hclose $$ Hmsn Hmmd Hsm

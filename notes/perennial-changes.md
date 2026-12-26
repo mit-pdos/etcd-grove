@@ -6438,3 +6438,12 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 - **Workaround here.** The spec `Spec/bytes/IndexByte.lean` (the first index of `c`, or `-1`; the slice only read) is a hypothesis of `bufio.Reader.wp_ReadLine`
   (`Proof/bufio/ReadLineLinked.lean`) and `cmux.wp_HTTP1` (`Proof/github_com/soheilhy/cmux/HTTP1Linked.lean`).
 - **Proposed change.** Add `"IndexByte"` and the import `internal/bytealg` to `bytes.toml`, with this spec and `internal/bytealg.IndexByte`'s; nothing trusted. Not tried.
+
+## `time.Duration.String` is only known to return some string (2026-12-25, real start-up)
+
+- **Where.** The command line that runs a member by etcd's own `main` has `--corrupt-check-time=` and `Duration.String()` of the period, and etcd reads it back with
+  `time.ParseDuration`. Perennial translates `String`, `format`, `fmtInt` and `fmtFrac` with their bodies, but its specs say how many bytes are written, not which.
+- **Workaround here (proved, no axiom).** `Spec/time/{fmtInt,fmtFrac,Duration__format,Duration__String}.lean`, with their proofs and `Proof/time/DurationLinked.lean`: `String` returns
+  `time.durationString`, the text of any duration, `-` included. `time.durationText` was here already (`Spec/time/ParseDuration.lean`).
+- **Proposed change.** These four specs in place of Perennial's (they imply them), with the definitions of the text and `Proof/time/DurationFormat.lean`. General facts of the
+  standard library: they belong there. Perennial's own callers use its weaker `String` spec with the pattern `as %s -`, which would have to be adapted. Nothing trusted.

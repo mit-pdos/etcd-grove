@@ -46,7 +46,7 @@ NewFlagSet:
 boolValue__IsBoolFlag:
 boolValue__Set:
 boolValue__String:
-durationValue__String: =EtcdGrove.time.Duration.String.wp_proof
+durationValue__String: =EtcdGrove.time.Duration.String.linked
 int64Value__String:
 intValue__String:
 newBoolValue:
