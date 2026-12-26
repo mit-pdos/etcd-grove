@@ -894,7 +894,7 @@ What is not proved, and does not build on the branch:
 | Law | Of Go | In the model, as the tree is | What a proof needs |
 |---|---|---|---|
 | `sprintfEnabled` | true | **false**: `printValue` of the `atomic.Value` calls `reflect.Value.Field`, which is stuck in range; then `fmtsort.Sort` is stuck on a map | models of both in Perennial, or another log line in etcd. **The second is done** (`p2-su-gatelog/2026-12-25`, proposed, not approved): `SetFromMap` logs `f.String()`, and nothing takes the law |
-| `gomaxprocs`, `numCPU` | true | no body | a trusted body, or a model in Perennial |
+| `gomaxprocs`, `numCPU` | true | no body | a Go model in Perennial (drafted) |
 | `compact` | true | no body | goose's guard change (`notes/perennial-changes.md`) |
 | `serveStop` | true | the axiom `grpc.Server.Serve.wp_proof` with one `Stop` (proposed) | **linked**, 2026-12-26; the reviewers |
 | `preface` | true with no proxy and no TLS | the axiom `grpcCliPI_first`, word for word | **linked**, 2026-12-26 (its docstring and `notes/audit.md` record coordinator-E's approval, #102) |
@@ -912,18 +912,21 @@ Four of them have one since 2026-12-26 (`p2-su-bodies`, a proposal): `types.URLs
 `etcdhttp.HandleDebug` is proved over a trusted `serveVars`, of which nothing is claimed; `etcdhttp.HandleMetrics` over the proposed axiom
 `promhttp.Handler.implOk`. **The last two are not approved.** `serveClients` is no field any more: it rests on axioms, two of them not approved (`grpc.Server.Serve.wp_proof`'s new form, `http.ServerServe_noConn_implOk`).
 
-**What each waits for** (2026-12-26, on `p2-su-wrapper` with both merged). No field waits only for a proof that nobody has written.
+**What each waits for** (2026-12-26, on `p2-su-wrapper`; five fields). No field waits only for a proof that nobody has written.
 
 | Law | Waits for |
 |---|---|
-| `gomaxprocs`, `numCPU` | Perennial: a trusted body for each (`notes/perennial-changes.md`). Then theorems, with no axiom |
+| `gomaxprocs`, `numCPU` | Perennial: a Go model of each (drafted, `notes/perennial-changes.md`). Then theorems, with no axiom |
 | `compact` | Perennial: goose's guard. Then a theorem |
 | `handleInterrupts` | the choice whether a member gets signals. If none: a proof over the axiom `os.signal.Notify.implOkQuietSigs`, which rabia's theorem has already |
 | `notifySystemd` | the choice about `NOTIFY_SOCKET`. If it is unset: a proof |
 
 `serveStop` and `timeoutTransport` are no fields any more (2026-12-26): each is an axiom in a stronger form, merged here as a **proposal, not approved** (`ede35e8744b`, with
 `grpcsync.Event.Fire` translated by `b56cb0c4dea`; `289b51b42d8`). Requests: `/shared/tmp/ps2/p2-su-peers/{serve-stop,timeout-transport}/request.md`. If the reviewers refuse one, its field
-comes back.
+comes back. So does `serveClients` if they refuse `http.ServerServe_noConn_implOk` (linked in a commit of its own).
+
+Outside `MainLaws`: `distDefaultHost.law` (no body yet: a trusted body, or a model of the netlink call) and `distMainBranchHealth.law` (all of the above, the choice
+about `--listen-metrics-urls`, and proofs that nobody has written).
 
 `etc/goose.py --check` fails on this branch for the project `etcd`: `SetFromMap` is translated from a patched local copy, and the fork's commit does not exist yet.
 Regenerating etcd before that must use the copy named in `/shared/tmp/ps2/p2-su-peers/gate-log/request.md`.
