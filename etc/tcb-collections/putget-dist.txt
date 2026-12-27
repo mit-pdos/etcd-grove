@@ -12,9 +12,9 @@
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/putget-dist.txt [--check [--update]]
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/putget/TopLevelRobustness\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 2133736799483863633
-axiom EtcdServer.monitorClusterVersions.implOk 13048905614390118501
-axiom EtcdServer.monitorStorageVersion.implOk 5962436681176241211
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 12426336041352515901
+axiom EtcdServer.monitorClusterVersions.implOk 305010378853211729
+axiom EtcdServer.monitorStorageVersion.implOk 3753937935595916839
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
