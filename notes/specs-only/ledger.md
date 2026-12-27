@@ -68279,3 +68279,16 @@ The two production deployment statements are unchanged.
   `transport.NewTimeoutTransport.implOkP`. `bootstrap.rtQ`, a hypothesis of the four interim bootstrap axioms, keeps `implSpecP`.
 - **Evidence**: `/shared/tmp/ps2/p2-su-peers/timeout-transport/request.md` (the source, Go runs, the variants that are false).
 - **Decision**: approved by coordinator-E (#102, comment 8088818225). Linked: `etcdmain.MainLaws` has no field for it.
+
+### 2026-12-26: `Maintenance.Snapshot` copies at most 64 snapshots at once
+
+- **Spec**: `v3rpc.maintFields` (the inner Maintenance receiver, `Spec/.../v3rpc/NewMaintenanceHash.lean`), and the statements of the `Snapshot` handler's linked theorems, which take the
+  receiver's fields one by one.
+- **Defect**: none in the specs; the code changed (issues/etcd-snapshot-rpc-thread-exhaustion.md, the fork's fix `d927d559c`). The handler reads a new field, `snapshots`.
+- **Change**: `v3rpc.snapSlots ms`, persistent, is the last conjunct of `maintFields`: the field holds a channel whose elements carry nothing. The constructor proves it. The handler's
+  postcondition is unchanged: it already allowed an error reply with nothing sent, which is what a refused request gets. The limit itself is not stated: no proof uses it.
+- **Trust base**: one row moves, `v3rpc.logUnaryRequestStats.implOk` 17864356087311125203 -> 11825376173437853566, because the axiom takes the package's `Assumptions`, which cover the changed code;
+  its statement is the same. Approved by coordinator-E for `acbdef08ad8` (#102 8109651220), in the baseline and 8 collections.
+- **Refusals in deployed programs**: none treats one as a panic. No deployed program calls the RPC; the only Go caller, `examples/etcd/dist/backup` (`backup.Run`, through etcdutl's `Save`), returns
+  `false` when `Save` fails, and only its own test imports it.
+- **Decision**: made; no axiom, no premise.
