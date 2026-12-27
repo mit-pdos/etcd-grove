@@ -6403,3 +6403,5 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   `time.durationString`, the text of any duration, `-` included. `time.durationText` was here already (`Spec/time/ParseDuration.lean`).
 - **Proposed change.** These four specs in place of Perennial's, with the definitions of the text and `Proof/time/{DurationTextFacts,DurationFormat}.lean`. General facts of the standard
   library: they belong there. A caller that names the result of `String` and drops the postcondition (`as %s -`) has to be adapted. Nothing trusted.
+- **Retired (2026-12-27).** Landed as mit-pdos/perennial#778, in the pin since `3fb1bba0f`: our copies are deleted, and `time.Duration.String.argOk`
+  (`Spec/time/Duration__String.lean`) is stated over Perennial's spec.

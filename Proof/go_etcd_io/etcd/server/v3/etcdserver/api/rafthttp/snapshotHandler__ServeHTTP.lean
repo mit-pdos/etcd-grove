@@ -276,7 +276,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     (hGetIndex : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (hDurString : time.Duration.String.spec (GF := GF) (hG := hG))
+    (hDurString : _root_.Perennial.time.Duration.String.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by

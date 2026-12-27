@@ -916,7 +916,6 @@ public import Proof.strconv.FormatUint
 public import Proof.strings.Contains
 public import Proof.strings.TrimSuffix
 public import Proof.syscall.Exit
-public import Proof.time.Duration__String
 public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Field__format
@@ -1093,7 +1092,6 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Proof.os.File__SyncS
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
-public import Proof.time.DurationLinked
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchMember
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendMetaSnap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
@@ -1619,10 +1617,6 @@ theorem binary.wp_ReadUint64 :
 theorem prometheus.GaugeVec.wp_WithLabelValues :
     prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
   prometheus.GaugeVec.WithLabelValues.wp_proof
-
-theorem time.Duration.wp_String :
-    time.Duration.String.spec (GF := GF) (hG := hG) :=
-  time.Duration.String.wp_proof time.Duration.format.linked
 
 theorem types.URLs.wp_Len :
     types.URLs.Len.spec (GF := GF) (hG := hG) :=
@@ -3414,7 +3408,7 @@ theorem snap.Snapshotter.wp_SaveDBFrom :
 
 theorem rafthttp.snapshotHandler.wp_ServeHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_String _root_.Perennial.time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
+  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.Duration.wp_String _root_.Perennial.time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
 
 theorem rafthttp.wp_addRemoteFromRequest :
     rafthttp.addRemoteFromRequest.spec (GF := GF) (hG := hG) :=

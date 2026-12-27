@@ -46,7 +46,7 @@ NewFlagSet:
 boolValue__IsBoolFlag:
 boolValue__Set:
 boolValue__String:
-durationValue__String: =EtcdGrove.time.Duration.String.linked
+durationValue__String: =_root_.Perennial.time.Duration.wp_String
 int64Value__String:
 intValue__String:
 newBoolValue:

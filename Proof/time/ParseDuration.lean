@@ -8,7 +8,7 @@ public import Perennial.Spec.time.ParseDuration
 public import Perennial.Proof.time.ParseDurationBasics
 public import Perennial.Proof.internal.strconv.FormatBasics
 public import Spec.time.ParseDuration
-public import Proof.time.DurationTextFacts
+public import Perennial.Proof.time.DurationText
 
 @[expose] public section
 
