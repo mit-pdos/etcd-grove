@@ -35,11 +35,12 @@ options, whose attempts carry no per-RPC credentials (`connCredsOk … []`), dia
 `connOptsOf ds`. Any `ctx`: a non-blocking dial (no option sets `WithBlock`) returns before reading
 it. The target's protocols admit gRPC's client preface (`ccDialOk target`; #81's F1, 2026-12-04, ledger):
 `DialContext` leaves idleness, and the model, as grpc-go, connects to the target at once and writes the
-preface, with no RPC. -/
+preface, with no RPC. (#102, 2026-12-25) grpc's `EnableTracing` is `false`
+for good (`tracingOff`). -/
 abbrev grpc.DialContext.spec : Prop :=
   ∀ (ctx : GoInterface) (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt)
     (Ok : IProp GF → Prop),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ tracingOff ∗ dialOptsAt sl ds ∗
       ⌜(∀ rbs, GrpcDialOpt.resolvers rbs ∉ ds) ∧ (∀ s, GrpcDialOpt.defaultScheme s ∉ ds) ∧
         dialInsecure ds ∧ credsOfDial ds = [] ∧ (∀ b ∈ target, passthroughByteOk b) ∧
         ∃ (b : w8) (rest : GoString), target = b :: rest ∧ 48 ≤ b.toNat ∧ b.toNat ≤ 57⌝ ∗

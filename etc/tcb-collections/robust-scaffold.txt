@@ -25,9 +25,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
-axiom AlarmMember.String.implOk 15783529964891505652
-axiom EtcdServer.monitorClusterVersions.implOk 15805678621980281617
-axiom EtcdServer.monitorStorageVersion.implOk 8195050813593611803
+axiom AlarmMember.String.implOk 4830577106971724811
+axiom EtcdServer.monitorClusterVersions.implOk 13048905614390118501
+axiom EtcdServer.monitorStorageVersion.implOk 5962436681176241211
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -52,9 +52,9 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 5980989481163292013
+axiom RangeRequest.String.implOk 13476766872978143598
 axiom bcrypt.noCollision_aaPw 2036927048460340664
-axiom context.WithCancelValCtx.wp_core 9880620829548288589
+axiom context.WithCancelValCtx.wp_core 12297957652281557422
 axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom etcd_dist.pbAlarmRequestT_reg 16557160050828674868
@@ -68,9 +68,9 @@ axiom etcd_dist.pbMoveLeaderResponseT_reg 15094090414567808162
 axiom etcd_dist.pbStatusRequestT_reg 7151537894457367441
 axiom etcd_dist.pbStatusResponseT_reg 14973329985025830484
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 17541209895740511848
-axiom grpc.ClientConn.NewStream.wp_proof 6539289316462539267
-axiom grpc.WithKeepaliveParams.wp_proof 1286529530176857351
+axiom grpc.ClientConn.Invoke.wp_proof 1318090124753658411
+axiom grpc.ClientConn.NewStream.wp_proof 17524892317185979568
+axiom grpc.WithKeepaliveParams.wp_proof 3565400248440007224
 axiom http.Error_implOk 6538480867197856083
 axiom http.Flush_implOk 2652189255432775493
 axiom http.HandleFunc_implOk 8747592970925101503
@@ -176,13 +176,13 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 4124667897807829865
 axiom snap.Snapshotter.SaveDBFrom.implOk 1849912207444266159
-axiom storage.NewBackendQuota.wp_proof 11561677301911437554
+axiom storage.NewBackendQuota.wp_proof 14121989952652035949
 axiom streamKeyFromCtx.implOk 1132776832556162526
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 16897210441625916923
-axiom txn.WarnOfExpensiveRequest.implOk 8761204170492549589
-axiom txn.WarnOfFailedRequest.implOk 15490797020344157899
+axiom txn.WarnOfExpensiveRequest.implOk 10912646130515027750
+axiom txn.WarnOfFailedRequest.implOk 5669597626840837196
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
