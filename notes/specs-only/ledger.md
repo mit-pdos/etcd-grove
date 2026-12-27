@@ -67833,3 +67833,12 @@ The two production deployment statements are unchanged.
   `time.ParseDuration` reads back.
 - **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
 - **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+
+### 2026-12-26: `Maintenance.Snapshot` copies at most 64 snapshots at once
+
+- **Spec**: `v3rpc.maintFields` (the inner Maintenance receiver, `Spec/.../v3rpc/NewMaintenanceHash.lean`), and the statements of the `Snapshot` handler's linked theorems, which take the
+  receiver's fields one by one.
+- **Defect**: none in the specs; the code changed (issues/etcd-snapshot-rpc-thread-exhaustion.md, the fork's fix `d927d559c`). The handler reads a new field, `snapshots`.
+- **Change**: `v3rpc.snapSlots ms`, persistent, is the last conjunct of `maintFields`: the field holds a channel whose elements carry nothing. The constructor proves it. The handler's
+  postcondition is unchanged: it already allowed an error reply with nothing sent, which is what a refused request gets. The limit itself is not stated: no proof uses it.
+- **Decision**: made; no axiom, no premise.
