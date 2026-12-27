@@ -1401,6 +1401,29 @@ noncomputable def IsExist.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
+/-- IsNotExist returns a boolean indicating whether its argument is known to
+    report that a file or directory does not exist. It is satisfied by
+    [ErrNotExist] as well as some syscall errors.
+
+    This function predates [errors.Is]. It only supports errors returned by
+    the os package. New code should use errors.Is(err, fs.ErrNotExist).
+
+    go: error.go:90:6 -/
+noncomputable def IsNotExist.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "err"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrNotExist))) (Val #())))
+  (App (App (App (Val (GoInstruction (FuncResolve underlyingErrorIs []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
 /-- go: error.go:117:6 -/
 noncomputable def underlyingErrorIs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
@@ -8258,6 +8281,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   errDeadlineExceeded_unfold : FuncUnfold errDeadlineExceeded [] errDeadlineExceeded.impl
   NewSyscallError_unfold : FuncUnfold NewSyscallError [] NewSyscallError.impl
   IsExist_unfold : FuncUnfold IsExist [] IsExist.impl
+  IsNotExist_unfold : FuncUnfold IsNotExist [] IsNotExist.impl
   underlyingErrorIs_unfold : FuncUnfold underlyingErrorIs [] underlyingErrorIs.impl
   underlyingError_unfold : FuncUnfold underlyingError [] underlyingError.impl
   genericReadFrom_unfold : FuncUnfold genericReadFrom [] genericReadFrom.impl
@@ -8386,6 +8410,7 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.errDeadlineExceeded_unfold
   Assumptions.NewSyscallError_unfold
   Assumptions.IsExist_unfold
+  Assumptions.IsNotExist_unfold
   Assumptions.underlyingErrorIs_unfold
   Assumptions.underlyingError_unfold
   Assumptions.genericReadFrom_unfold

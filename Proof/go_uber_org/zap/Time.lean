@@ -28,11 +28,7 @@ variable [package_sem : go_uber_org.zap.Assumptions]
 theorem zap.Time.wp_proof : zap.Time.spec (GF := GF) (hG := hG) := by
   intro k v
   wp_start as #Hpkg
-  ihave ⟨%tmin, %tmax, #Hmin, #Hmax⟩ : (iprop(∃ tmin tmax : _root_.Perennial.time.Time,
-      typedPointsto (globalAddr _root_.Perennial.go_uber_org.zap._minTimeInt64) tmin DFrac.discard ∗
-      typedPointsto (globalAddr _root_.Perennial.go_uber_org.zap._maxTimeInt64) tmax DFrac.discard) :
-      IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hpkg
+  ihave ⟨⟨%tmin, %tmax, #Hmin, #Hmax⟩, -⟩ := _root_.Perennial.go_uber_org.zap.isInit_access $$ Hpkg
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   wp_auto
