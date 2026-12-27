@@ -52,7 +52,7 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
     (wp_Error : zap.Error.spec (GF := GF) (hG := hG)) :
     etcdmain.startEtcdOrProxyV2.spec (GF := GF) (hG := hG) P F lvl sets R qc D := by
   intro argsSl prog dir g σ0 hargs hst hver henv hP hproxy
-  wp_start as ⟨#Hev, #Hmv, #Hdt, #Hlvl, #Hfmt, #Hos, #HR, HD, Hraft, Hown, HF, #Hargs⟩
+  wp_start as ⟨#Hev, #Hmv, #Hdt, #Hlvl, #Hfmt, #Hos, #HR, HD, #Hraft, Hown, HF, #Hargs⟩
   unfold etcdmain.dirTypesInit
   icases Hdt with ⟨#Hdm, #Hdp, #Hde⟩
   try wp_auto
@@ -61,8 +61,8 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
   wp_apply wp_storeTracing g σ0 $$ [Hown] as Hown
   · iframe Hown
   try wp_auto
-  wp_apply wp_newConfig lvl $$ [Hraft] as %p %f %l %m %r0 ⟨Hcmd, Hdisc, Hraft, #Hlaw⟩
-  · iframe #; iframe Hraft
+  wp_apply wp_newConfig lvl g σ0 $$ [Hown] as %p %f %l %m %r0 ⟨Hcmd, Hdisc, Hown, #Hlaw⟩
+  · iframe #; iframe Hown
   obtain ⟨hok, hso, hdir⟩ := hst r0
   unfold etcdmain.ownCmd etcdmain.ownMainSt
   icases Hcmd with ⟨⟨Hec, Hst⟩, Hcmd⟩
@@ -84,11 +84,11 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
       exact List.take_of_length_le (by simp)]
     iexact H
   try wp_auto
-  wp_apply wp_parse p f l m r0 lvl _ sets hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hraft]
-    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, Hrefs, Hgate, Hset, Hraft⟩
+  wp_apply wp_parse p f l m r0 lvl _ sets g σ0 hargs hok hver henv (hP r0) $$ [Hec Hst Hcmd Hown]
+    as %r %c0 ⟨%hc0, Hec, #Hlg, Hmu, Hrefs, Hgate, Hset, Hown⟩
   · unfold etcdmain.ownCmd etcdmain.ownMainSt
     simp only [named]
-    iframe Hec Hst Hcmd Hraft; iframe #
+    iframe Hec Hst Hcmd Hown; iframe #
   obtain ⟨hkr, hsame⟩ := hc0
   ihave %hnn := zapLoggerOk_ne_null $$ Hlg
   try wp_auto
@@ -192,12 +192,12 @@ theorem etcdmain.startEtcdOrProxyV2.wp_proof (P : _root_.Perennial.go_etcd_io.et
       wp_apply wp_Info c.logger' _ _ $$ []
       · iframe #
       try wp_auto
-      wp_apply wp_startEtcd r0 g σ0 _ r c $$ [Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate Hraft HD Hown HF]
+      wp_apply wp_startEtcd r0 g σ0 _ r c $$ [Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate HD Hown HF]
         as %stopped %errc %err HQ
       · unfold etcdmain.ownStart etcdmain.ownParsed etcdmain.gateLaw
         rw [hkr.1, hkr.2.2.1, hkr.2.2.2.1, hkr.2.2.2.2, hdirc]
         simp only [named]
-        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate Hraft HD Hown HF; iframe #
+        iframe Hec Hmu Hlp Hlc H1 H2 Hap Hac Hrefs Hdisc Hset Hgate HD Hown HF; iframe #
         ipureintro; exact hcfg
       try wp_auto
       wp_join_done

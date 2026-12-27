@@ -51,7 +51,7 @@ theorem grpc.NewClient.wp_proof
     (wp_ptBuild : grpc.internal.resolver.passthrough.passthroughBuilder.Build.spec (GF := GF) (hG := hG)) :
     grpc.NewClient.spec (GF := GF) (hG := hG) := by
   intro target sl ds rb scheme addrs Ok Q
-  wp_start as ⟨#Hds, %Hci, %Hsch, Htgt, Hcreds⟩
+  wp_start as ⟨#Htracing, #Hds, %Hci, %Hsch, Htgt, Hcreds⟩
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hi with ⟨-, -, -, #Hgdo, #Hgpt, -, -, -, -⟩

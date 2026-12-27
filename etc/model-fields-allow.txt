@@ -1,0 +1,49 @@
+# The struct types that our models of real Go packages declare with other fields than the package
+# (etc/model-fields-check.py, which says why it matters: Perennial #775's reflection reads them).
+#
+#   TYPE KIND : reason
+#
+# KIND: `exported` (exported fields differ), `private` (only unexported fields differ), `added` (the
+# real package declares no such type). A type with an unexported or a blank field cannot be printed by
+# `%v` in a proof: reading that field is stuck (`go.privateFieldsSeen` names only sync/atomic.Value).
+# The check requires one of every struct that differs from the real one. `NumField` and the queries of a
+# listed type's fields can still differ from Go's.
+
+encoding/json.Codec added : what a program registers in place of reflection; no Go program has one
+encoding/json.Decoder private : has unexported fields: printing one is stuck
+encoding/json.Encoder private : has unexported fields: printing one is stuck
+google.golang.org/grpc.ClientConn private : has unexported fields: printing one is stuck
+google.golang.org/grpc.Server private : has unexported fields: printing one is stuck
+google.golang.org/grpc.addrHealth added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.callHdr added : stands for transport.CallHdr; stays in the client's stream code, never in an interface
+google.golang.org/grpc.ccResolverWrapper private : has unexported fields: printing one is stuck
+google.golang.org/grpc.clientStream private : has unexported fields: printing one is stuck
+google.golang.org/grpc.clientTransportStream added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.connectOptions added : stands for transport.ConnectOptions; stays inside dialOptions, whose own fields are unexported
+google.golang.org/grpc.connectionError added : stands for transport.ConnectionError; prints through its Error method, as Go's does
+google.golang.org/grpc.connectivityStateManager private : has unexported fields: printing one is stuck
+google.golang.org/grpc.csAttempt private : has unexported fields: printing one is stuck
+google.golang.org/grpc.dialOptions private : has unexported fields: printing one is stuck
+google.golang.org/grpc.dialResult added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.headerField added : stands for hpack.HeaderField; stays in the transport's code, never in an interface
+google.golang.org/grpc.modelPicks added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.newStreamError added : stands for transport.NewStreamError; prints through its Error method, as Go's does
+google.golang.org/grpc.recvMsg added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.recvQueue added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.serverOptions private : has unexported fields: printing one is stuck
+google.golang.org/grpc.serverStream private : has unexported fields: printing one is stuck
+google.golang.org/grpc.serverTransport added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.serverTransportStream added : model-only type with unexported fields: printing one is stuck
+google.golang.org/grpc.writeOptions added : stands for transport.WriteOptions; stays in the transport's code, never in an interface
+log/slog.Attr exported : opaque in the model, with one blank field: printing one is stuck
+log/slog.Record exported : opaque in the model, with one blank field: printing one is stuck
+log/slog.defaultHandler private : opaque in the model, with one unexported field: printing one is stuck
+net/rpc.Codec added : what a program registers in place of gob and reflection (models/net/rpc/codec.go); no Go program has one
+net/rpc.Method added : part of net/rpc.Codec; no Go program has one
+net/rpc.Receiver added : part of net/rpc.Codec; no Go program has one
+net/rpc.Server private : has unexported fields: printing one is stuck
+net/rpc.clientCodec added : model-only type with unexported fields: printing one is stuck
+net/rpc.methodType exported : the model's *Method in place of reflection's method and types; unexported, kept in the server's own map; `m` and `numCalls` are unexported, so printing one is stuck
+net/rpc.serverCodec added : model-only type with unexported fields: printing one is stuck
+net/rpc.service private : has unexported fields: printing one is stuck
+os.file private : has unexported fields: printing one is stuck

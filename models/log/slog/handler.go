@@ -48,7 +48,9 @@ type Handler interface {
 // SetLogLoggerLevel, not in the model). Handle, WithAttrs and WithGroup are not reachable through
 // the model's API: only the package-level Debug uses the default handler (Go: Default(), not in
 // the model), and Debug is below LevelInfo.
-type defaultHandler struct{}
+type defaultHandler struct {
+	opaque struct{} // makes reflection on one, and so `%v`, stuck (etc/model-fields-check.py)
+}
 
 func (defaultHandler) Enabled(_ context.Context, l Level) bool { return l >= LevelInfo }
 func (defaultHandler) Handle(context.Context, Record) error    { return nil }

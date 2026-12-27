@@ -61,8 +61,8 @@ theorem etcdmain.config.parse.wp_proof
     (wp_configFromCmdLine : etcdmain.config.configFromCmdLine.spec (GF := GF) (hG := hG) P)
     (wp_parseWarning : etcdmain.config.parseWarningUnaryRequestDuration.spec (GF := GF) (hG := hG)) :
     etcdmain.config.parse.spec (GF := GF) (hG := hG) P := by
-  intro _S _ok _hX p f l m r0 lvl arguments args hargs hs hver henv hP
-  wp_start as ⟨#Hv, #Hmv, HRT, Hcmd, #Hsl⟩
+  intro _S _ok _hX p f l m r0 lvl arguments args g σ0 hargs hs hver henv hP
+  wp_start as ⟨#Hv, #Hmv, #HRT, Hown, Hcmd, #Hsl⟩
   ihave #Hpflag : isPkgInit (PROP := IProp GF) pkg_id.flag $$ []
   · iframe #
   ihave #Hpflags : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.flags $$ []
@@ -89,7 +89,8 @@ theorem etcdmain.config.parse.wp_proof
       rw [List.getElem?_map, Option.map_eq_some_iff] at ha
       obtain ⟨b, hb, rfl⟩ := ha
       ihave ⟨%v, %hv, #Hset⟩ := etcdmain.MainArg_set wp_BoolSet wp_StringSet wp_UintSet wp_Uint64Set wp_DurationSet
-        wp_URLsSet wp_SelSet wp_GateSet p r0 l m (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (args.take i)) b
+        wp_URLsSet wp_SelSet wp_GateSet p r0 l m (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (args.take i))
+        (etcdmain.gatesKnown_args _ (by intro k h; simp [etcdmain.mainSt0] at h) fun a ha => hargs a (List.mem_of_mem_take ha)) b
         (hargs b (List.mem_of_getElem? hb)) $$ []
       · iframe #
       obtain ⟨fl, hfl, hn, hvl⟩ := flag.flagsBound_mem hst.1 hv
@@ -132,9 +133,9 @@ theorem etcdmain.config.parse.wp_proof
       refine ⟨hst.1, ?_, rfl⟩
       simp only [flag.FlagSetSt.setAll, hw, hst.2.1, List.nil_append]
     · ipureintro; exact Hign
-  wp_apply wp_configFromCmdLine p f l m r0 _ _ hs hver henv hP $$ [HRT Hcmd]
-    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, Hparsed, #Hgate, Hset, HRT⟩
-  · iframe HRT Hcmd; iframe #
+  wp_apply wp_configFromCmdLine p f l m r0 _ _ g σ0 hs hver henv hP $$ [Hown Hcmd]
+    as %r %c' ⟨%hk, Hec, #Hlg, Hmu, Hparsed, #Hgate, Hset, Hown⟩
+  · iframe Hown Hcmd; iframe #
   try wp_auto
   have hwd : c'.WarningUnaryRequestDuration' = W64 300000000 := by
     have h := hk.2

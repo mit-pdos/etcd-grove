@@ -57,7 +57,7 @@ abbrev etcdmain.startEtcdOrProxyV2.spec (P : _root_.Perennial.go_etcd_io.etcd.se
       embed.varsInit ∗ etcdmain.varsInit ∗ etcdmain.dirTypesInit ∗
       globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
       globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogFormat ↦□ go!"json" ∗
-      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ embed.ownRaftTimeouts ∗ ownInitLb g σ0 ∗ F ∗
+      osInv ∗ osSharedInv R ∗ D.own R dir qc ∗ embed.raftTimeouts ∗ ownInitLb g σ0 ∗ F ∗
       argsSl ↦*□ (prog :: sets.map fun a => flag.argText a.name a.text) }}
     (App (Val (@! _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.startEtcdOrProxyV2)) (Val #argsSl))
   {{ (v : val), RET v; False }}

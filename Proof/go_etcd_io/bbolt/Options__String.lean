@@ -47,7 +47,7 @@ private theorem isArg_duration (hDur : _root_.Perennial.time.Duration.String.spe
   unfold stringMethodSpec
   imodintro
   iintro %Φ HΦ
-  wp_apply hDur x as %s -
+  wp_apply hDur x
   iapply HΦ
 
 end args
