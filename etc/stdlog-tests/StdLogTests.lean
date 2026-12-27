@@ -46,6 +46,7 @@ theorem caught_std_theorem (l : Loc) : (globalAddr log.std ↦ l : IProp GF) ⊢
 
 /-- the logger's memory, for an address that is not said to be new -/
 axiom caught_ownLogger [log.Assumptions] : ∀ l : Loc, ⊢ (log.ownLogger l : IProp GF)
+axiom caught_ownLoggerDiscard [log.Assumptions] : ∀ l : Loc, ⊢ (log.ownLoggerDiscard l false : IProp GF)
 axiom caught_logger_cell : ∀ l : Loc, ⊢ ∃ v : log.Logger, (l ↦ v : IProp GF)
 axiom caught_out : ∀ (l : Loc) (w : GoInterface), ⊢ (structFieldRef log.Logger go!"out" l ↦ w : IProp GF)
 axiom caught_outMu : ∀ (l : Loc) (R : IProp GF), ⊢ ∃ γ, sync.isMutex (GF := GF) γ (structFieldRef log.Logger go!"outMu" l) R

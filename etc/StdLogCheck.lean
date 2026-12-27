@@ -21,6 +21,7 @@ open Lean
 address of a field). -/
 def consts : List (Name × String) := [
   (`Perennial.log.ownLogger, "ownLogger"),
+  (`Perennial.log.ownLoggerDiscard, "ownLogger"),
   (`Perennial.log.Logger, "a log.Logger or a field of one"),
   (`Perennial.github_com.despreston.go_craq.StdLogger, "StdLogger")]
 

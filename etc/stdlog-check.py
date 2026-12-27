@@ -14,7 +14,7 @@ spelling of a name does not matter. It has three parts.
    * a name of `etc/stdlog-routes/routes.txt` (`log.std`, `log.SetOutput`, `log.Default`, `log.Writer`, `slog.SetDefault`, zap's
      `RedirectStdLog` and `RedirectStdLogAt`, klog's `CopyStandardLogTo`, ..., and `os.Stderr`, whose `File` the logger writes to): so a table
      entry, a class field, an axiom, a spec, a points-to, a package fact, a trusted model, or an abbreviation of the name;
-   * the memory of a `log.Logger`: `log.ownLogger`, and any term that takes the struct (a points-to of one, the address of a field; `out` and
+   * the memory of a `log.Logger`: `log.ownLogger`, `log.ownLoggerDiscard`, and any term that takes the struct (a points-to of one, the address of a field; `out` and
      `outMu` by name);
    * the method `(*log.Logger).SetOutput`;
    * `StdLogger`, by which go-craq's axioms say that a pointer is the standard logger (a theorem that mentions it is no finding).
@@ -113,7 +113,7 @@ ALLOW = {
 ALLOW_MODULES = {(k, m): STRUCT for k, m in [
     (CELL, "Perennial.Code.log"), (CELL, "Perennial.GeneratedProof.log"), (OUT, "Perennial.Code.log"), (OUT, "Perennial.GeneratedProof.log"),
     (OUTMU, "Perennial.Code.log"), (OUTMU, "Perennial.GeneratedProof.log"), (CELL, "Perennial.Proof.log.Base"), (OUT, "Perennial.Proof.log.Base"),
-    (OUTMU, "Perennial.Proof.log.Base")]}
+    (OUTMU, "Perennial.Proof.log.Base"), (OWN, "Perennial.Proof.log.Base")]}
 
 OPS = "it gives no memory of a logger"
 # what is held to its text: (the file, a declaration of it or None for the whole file): why it is harmless
@@ -147,7 +147,7 @@ PINS = {
 CAUGHT = {
     "caught_model_alloc": "log.std", "caught_model_load": "log.std", "caught_model_call": "log.SetOutput", "caught_entry_method": SETOUT,
     "caught_std_pointsto": "log.std", "caught_std_literal": "log.std", "caught_std_fact": "log.std", "caught_std_alias": "log.std",
-    "caught_std_theorem": "log.std", "caught_ownLogger": OWN, "caught_logger_cell": CELL, "caught_out": OUT, "caught_outMu": OUTMU,
+    "caught_std_theorem": "log.std", "caught_ownLogger": OWN, "caught_ownLoggerDiscard": OWN, "caught_logger_cell": CELL, "caught_out": OUT, "caught_outMu": OUTMU,
     "caught_SetOutput_spec": SETOUT, "caught_SetOutput_body": SETOUT, "caught_Default_opaque": "log.Default",
     "caught_stderr_file": "os.Stderr", "caught_StdLogger": STD, "caught_flag": CELL,
 }
@@ -344,7 +344,7 @@ def check_tree(a):
                 print(f"  allowed: {key} | {decl} | {module}\n    {ALLOW.get((key, decl)) or ALLOW_MODULES[key, module]}")
     # an environment that lacks the vocabulary would make the check pass for nothing
     known = {n for o in objs if o["t"] == "done" for n in o["known"]}
-    errs += [f"no environment has {n}: renamed?" for n in (P + "log.std", P + "log.SetOutput", P + "log.Default", P + "log.Writer", P + "log.ownLogger", P + "log.Logger",
+    errs += [f"no environment has {n}: renamed?" for n in (P + "log.std", P + "log.SetOutput", P + "log.Default", P + "log.Writer", P + "log.ownLogger", P + "log.ownLoggerDiscard", P + "log.Logger",
                                                          P + "log.Logger.ty", P + "os.Stderr", CRAQ + "StdLogger") if n not in known]
     errs += [f"an entry of ALLOW matches nothing: {k}" for k in ALLOW if ("decl", *k) not in used]
     errs += [f"an entry of ALLOW_MODULES matches nothing: {k}" for k in ALLOW_MODULES if ("module", *k) not in used]
