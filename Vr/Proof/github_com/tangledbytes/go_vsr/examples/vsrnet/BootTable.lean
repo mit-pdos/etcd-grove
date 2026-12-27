@@ -96,6 +96,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_strconv : G pkg_id.strconv = isPkgInit (PROP := IProp GF) pkg_id.strconv
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
   e_encoding_json : G pkg_id.encoding.json = isPkgInit (PROP := IProp GF) pkg_id.encoding.json
+  e_cmp : G pkg_id.cmp = isPkgInit (PROP := IProp GF) pkg_id.cmp
+  e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_internal_fmtsort : G pkg_id.internal.fmtsort = isPkgInit (PROP := IProp GF) pkg_id.internal.fmtsort
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
   e_time : G pkg_id.time = isPkgInit (PROP := IProp GF) pkg_id.time
@@ -114,8 +116,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_tangledbytes_go_vsr_pkg_events : G pkg_id.github_com.tangledbytes.go_vsr.pkg.events = isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.events
   e_log_slog : G pkg_id.log.slog = isPkgInit (PROP := IProp GF) pkg_id.log.slog
   e_math_rand : G pkg_id.math.rand = isPkgInit (PROP := IProp GF) pkg_id.math.rand
-  e_cmp : G pkg_id.cmp = isPkgInit (PROP := IProp GF) pkg_id.cmp
-  e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_sort : G pkg_id.sort = isPkgInit (PROP := IProp GF) pkg_id.sort
   e_github_com_anishathalye_porcupine : G pkg_id.github_com.anishathalye.porcupine = isPkgInit (PROP := IProp GF) pkg_id.github_com.anishathalye.porcupine
   e_github_com_goose_lang_primitive : G pkg_id.github_com.goose_lang.primitive = isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.primitive
@@ -233,9 +233,17 @@ theorem wf_encoding_json {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.encoding.json G :=
   And.intro h.e_encoding_json ⟨wf_reflect h, wf_sync h, wf_io h, True.intro⟩
 
+theorem wf_cmp {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.cmp G :=
+  And.intro h.e_cmp True.intro
+
+theorem wf_slices {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.slices G :=
+  And.intro h.e_slices ⟨wf_cmp h, wf_iter h, wf_math_bits h, True.intro⟩
+
 theorem wf_internal_fmtsort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.fmtsort G :=
-  And.intro h.e_internal_fmtsort ⟨wf_internal_gomodel h, wf_reflect h, True.intro⟩
+  And.intro h.e_internal_fmtsort ⟨wf_internal_gomodel h, wf_cmp h, wf_reflect h, wf_slices h, True.intro⟩
 
 theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
@@ -304,14 +312,6 @@ theorem wf_log_slog {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_math_rand {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.math.rand G :=
   And.intro h.e_math_rand ⟨wf_sync h, wf_sync_atomic h, True.intro⟩
-
-theorem wf_cmp {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.cmp G :=
-  And.intro h.e_cmp True.intro
-
-theorem wf_slices {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.slices G :=
-  And.intro h.e_slices ⟨wf_cmp h, wf_iter h, wf_math_bits h, True.intro⟩
 
 theorem wf_sort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.sort G :=
@@ -497,10 +497,20 @@ theorem wfO_reflect {G : GoString → IProp GF} (h : BootG G) (S : List GoString
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.reflect ∉ ownedPkgs) (hS _ hm))).trans
     h.e_reflect) ⟨wfO_internal_gomodel h S hS, wfO_internal_reflectcore h S hS, wfO_unsafe h S hS, wfO_iter h S hS, wfO_strconv h S hS, True.intro⟩
 
+theorem wfO_cmp {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.cmp ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_cmp) True.intro
+
+theorem wfO_slices {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.slices (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.slices ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_slices) ⟨wfO_cmp h S hS, wfO_iter h S hS, wfO_math_bits h S hS, True.intro⟩
+
 theorem wfO_internal_fmtsort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.fmtsort (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.fmtsort ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_fmtsort) ⟨wfO_internal_gomodel h S hS, wfO_reflect h S hS, True.intro⟩
+    h.e_internal_fmtsort) ⟨wfO_internal_gomodel h S hS, wfO_cmp h S hS, wfO_reflect h S hS, wfO_slices h S hS, True.intro⟩
 
 theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.fmt (gOff S G) :=
@@ -576,16 +586,6 @@ theorem wfO_math_rand {G : GoString → IProp GF} (h : BootG G) (S : List GoStri
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.math.rand (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.math.rand ∉ ownedPkgs) (hS _ hm))).trans
     h.e_math_rand) ⟨wfO_sync h S hS, wfO_sync_atomic h S hS, True.intro⟩
-
-theorem wfO_cmp {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.cmp ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_cmp) True.intro
-
-theorem wfO_slices {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.slices (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.slices ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_slices) ⟨wfO_cmp h S hS, wfO_iter h S hS, wfO_math_bits h S hS, True.intro⟩
 
 theorem wfO_sort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sort (gOff S G) :=

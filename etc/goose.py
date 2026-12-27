@@ -744,7 +744,12 @@ PROJECTS = [
         # Then (2026-12-24, #102 item 2, approved by zeldovich at 8023858674) 4fdcfabf5, branch
         # `codex1-restore-trailer/2026-12-24` (on 3a7049410). In etcdutl's `copyAndVerifyDB`,
         # `io.ReadFull` reads all 32 checksum bytes even when the first file read is short.
-        rev="4fdcfabf5d6ed92cdd49f5a96a8d52cfa1aea588",
+        # Then (2026-12-26, approved by zeldovich) d927d559c, branch
+        # `goose-lean-snaplimit-on-4fdcfabf/2026-12-26` (on 4fdcfabf5): `maintenanceServer.Snapshot` copies at most 64
+        # snapshots at once and refuses further requests with `ErrTooManyRequests`
+        # (issues/etcd-snapshot-rpc-thread-exhaustion.md; tests `TestSnapshotConcurrencyLimit` and
+        # `TestSnapshotManyConcurrentSlowDisk` in the same commit).
+        rev="d927d559cacfe617e7519d96ca115749bcb66c93",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

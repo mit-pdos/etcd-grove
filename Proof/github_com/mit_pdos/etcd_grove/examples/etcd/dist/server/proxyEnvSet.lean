@@ -2,7 +2,7 @@
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/proxyEnvSet.lean`. Lean-first (no Rocq
 counterpart); etcd-dist N5 (`notes/etcd-dist-plan.md` §19). Go's `||` short-circuits: the result is `false` only
 when all four reads returned `""`, each read the process's environment's value (`os.Getenv`'s spec: `Fs.fsEnv k`), so
-the four `Fs.fsEnv k = ""` make `noProxyEnv` (`Fs.envAll_of`).
+the four `Fs.fsEnv k = ""` make `noProxyEnv` (`Fs.envIs_of`).
 -/
 module
 
@@ -72,7 +72,7 @@ theorem proxyEnvSet.wp_proof (wp_Getenv : os.Getenv.spec (GF := GF) (hG := hG)) 
   try simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   iunfold http.noProxyEnv
   ipureintro
-  apply Fs.envAll_of
+  apply Fs.envIs_of
   intro k hk
   simp only [http.proxyEnvKeys, List.mem_cons, List.not_mem_nil, or_false] at hk
   rcases hk with rfl | rfl | rfl | rfl <;> assumption

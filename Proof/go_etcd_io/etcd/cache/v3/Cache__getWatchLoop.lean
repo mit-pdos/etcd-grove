@@ -36,7 +36,7 @@ theorem Cache.getWatchLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (wp_defaultConfig : defaultConfig.spec (GF := GF) (hG := hG))
     (wp_getWatch : Cache.getWatch.spec (GF := GF) (hG := hG))
     (wp_Printf : EtcdGrove.fmt.Printf.spec (GF := GF) (hG := hG))
-    (wp_DurStr : EtcdGrove.time.Duration.String.spec (GF := GF) (hG := hG)) :
+    (wp_DurStr : _root_.Perennial.time.Duration.String.spec (GF := GF) (hG := hG)) :
     Cache.getWatchLoop.spec (GF := GF) (hG := hG) := by
   intro c cf γr γd cap c0
   wp_start as ⟨#Hc, Hw, Hrun⟩

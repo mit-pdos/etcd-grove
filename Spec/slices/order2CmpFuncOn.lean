@@ -1,6 +1,6 @@
 /-
 `order2CmpFunc`'s spec over a comparison function that is right only on the elements that satisfy `P`
-(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.order2CmpFunc.spec` with `cmpImplementsOn` for
+(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.order2CmpFunc.spec` with `cmpImplementsP` for
 `cmpImplements`.
 -/
 module
@@ -38,7 +38,7 @@ abbrev slices.order2CmpFunc.specOn : Prop :=
         "%Hxa" ∷ ⌜xs[sint.nat a]? = some xa⌝ ∗
         "%Hxb" ∷ ⌜xs[sint.nat b]? = some xb⌝ ∗
         "Hswaps" ∷ swaps_l ↦ swaps ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code }}
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code }}
       (App (App (App (App (App (Val #(functions order2CmpFunc [Et])) (Val #data)) (Val #a))
         (Val #b)) (Val #swaps_l)) (Val #cmp_code))
     {{ (a' b' : w64) (swaps' : w64), RET (PairV #a' #b');

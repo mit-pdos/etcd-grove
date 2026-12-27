@@ -5,7 +5,7 @@ kept while sniffing.
 module
 
 public import Spec.github_com.soheilhy.cmux.bufferedReader__Read
-public import Spec.bytes.Buffer__Cap
+public import Perennial.Spec.bytes.Buffer__Cap
 public import Perennial.Spec.bytes.Buffer__Bytes
 public import Perennial.Spec.bytes.Buffer__Write
 
@@ -120,7 +120,7 @@ theorem cmux.bufferedReader.Read.wp_proof
     · cases sn
       · simp only [Bool.not_false, ↓reduceIte]
         wp_auto
-        wp_apply hCap _ Bf $$ [$H5] as %c H5
+        wp_apply hCap _ Bf $$ [$H5] as %c ⟨H5, %_⟩
         wp_if_destruct
         · (try iapply wp_value)
           iframe
