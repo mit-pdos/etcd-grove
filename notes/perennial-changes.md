@@ -76,6 +76,9 @@ case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
   at `reflect.Value.Field` (its model is `Stuck()` for a field in range, `goose/model/overlay/reflect/format_struct.go`), then at `fmtsort.Sort`.
   No axiom: `SetFromMap.wp_proof` takes the call as a law (`featuregate.sprintfEnabled.law`), and is not linked. A change of etcd's log line to
   `%s` of `f.String()` would avoid it. Same at Perennial cef3bd01c.
+  **Provable since the pin `efe7be682`** (2026-12-27; perennial#775, #780): `Sprintf` of a map, of a struct of exported fields and of an
+  `atomic.Value` under `%v` has a spec (`fmt.wp_Sprintf_atomicValue`; map keys strings, booleans and integers, at most 2^62 entries), so etcd's
+  line stays as it is. The law is still to be proved from it. `Errorf` runs the model printer, so its gap above stays.
 - **How known.** Lean: `visitKind` of a map reaches `Panic "not modelled"`. Read: that `Errorf` under `%v` reaches `visitKind`.
 - **Workaround here.** The two axioms, kept as they are: their callers pass maps under `%v`, so a premise that excludes maps leaves them
   without a spec.
