@@ -47,3 +47,4 @@ net/rpc.methodType exported : the model's *Method in place of reflection's metho
 net/rpc.serverCodec added : model-only type with unexported fields: printing one is stuck
 net/rpc.service private : has unexported fields: printing one is stuck
 os.file private : has unexported fields: printing one is stuck
+unique.box added : the model's key type (a value boxed with its type, models/unique/handle.go); Go's unique has no such type, and its one field is unexported: printing one is stuck
