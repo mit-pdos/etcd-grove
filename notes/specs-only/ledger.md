@@ -67853,3 +67853,15 @@ The two production deployment statements are unchanged.
 - **A top-level theorem's hypothesis (repair; approved by coordinator-E, #102 8093172683; the two `premises` are in the statement of a top-level theorem, so Frans's approval is needed before it lands).** `k8s_robust_single_process` assumes `bootstrap`'s contract at every member (`k8s_etcd3N.premises`, `k8s_compactorN.premises`), whose precondition has the server's
   `isPkgInit`. With grpc's weaker fact it would assume more than before. The two `premises` are now under `tracingOff`, which `startCluster` has from the start bundles. `examples/k8s/all/PremisesTracing.lean` (a check, used by no proof)
   proves that they follow from the ones before, with the server's old package fact built from the packages' own facts.
+### 2026-12-26: `Maintenance.Snapshot` copies at most 64 snapshots at once
+
+- **Spec**: `v3rpc.maintFields` (the inner Maintenance receiver, `Spec/.../v3rpc/NewMaintenanceHash.lean`), and the statements of the `Snapshot` handler's linked theorems, which take the
+  receiver's fields one by one.
+- **Defect**: none in the specs; the code changed (issues/etcd-snapshot-rpc-thread-exhaustion.md, the fork's fix `d927d559c`). The handler reads a new field, `snapshots`.
+- **Change**: `v3rpc.snapSlots ms`, persistent, is the last conjunct of `maintFields`: the field holds a channel whose elements carry nothing. The constructor proves it. The handler's
+  postcondition is unchanged: it already allowed an error reply with nothing sent, which is what a refused request gets. The limit itself is not stated: no proof uses it.
+- **Trust base**: one row moves, `v3rpc.logUnaryRequestStats.implOk` 17864356087311125203 -> 11825376173437853566, because the axiom takes the package's `Assumptions`, which cover the changed code;
+  its statement is the same. Approved by coordinator-E for `acbdef08ad8` (#102 8109651220), in the baseline and 8 collections.
+- **Refusals in deployed programs**: none treats one as a panic. No deployed program calls the RPC; the only Go caller, `examples/etcd/dist/backup` (`backup.Run`, through etcdutl's `Save`), returns
+  `false` when `Save` fails, and only its own test imports it.
+- **Decision**: made; no axiom, no premise.

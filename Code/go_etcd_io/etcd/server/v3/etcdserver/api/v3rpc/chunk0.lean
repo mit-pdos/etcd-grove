@@ -234,6 +234,9 @@ attribute [irreducible] serverWatchStream.ty
 @[reducible] noncomputable def snapshotSendBufferSize [GooseExts] [GoGlobalContext] : val :=
   #(32768 : Int)
 
+@[reducible] noncomputable def maxConcurrentSnapshots [GooseExts] [GoGlobalContext] : val :=
+  #(64 : Int)
+
 @[reducible] noncomputable def minWatchProgressInterval [GooseExts] [GoGlobalContext] : val :=
   #(W64 100000000)
 
@@ -1150,10 +1153,11 @@ structure maintenanceServer [GooseExts] where
   vs' : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.Server
   cg' : ConfigGetter
   healthNotifier' : notifier
+  snapshots' : GoChan
   UnsafeMaintenanceServer' : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeMaintenanceServer
 
 noncomputable instance maintenanceServer.zero_val [GooseExts] : ZeroVal maintenanceServer :=
-  ⟨maintenanceServer.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨maintenanceServer.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def maintenanceServer.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
@@ -1169,6 +1173,7 @@ noncomputable instance maintenanceServer.zero_val [GooseExts] : ZeroVal maintena
 (go.field_decl.FieldDecl go!"vs" _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.Server.ty),
 (go.field_decl.FieldDecl go!"cg" ConfigGetter.ty),
 (go.field_decl.FieldDecl go!"healthNotifier" notifier.ty),
+(go.field_decl.FieldDecl go!"snapshots" (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))),
 (go.field_decl.EmbeddedField go!"UnsafeMaintenanceServer" _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeMaintenanceServer.ty)]
 
 @[irreducible] noncomputable def maintenanceServer.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
