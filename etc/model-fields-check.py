@@ -36,6 +36,9 @@ sys.path.insert(0, MODELS)
 import diff  # noqa: E402
 import goroot  # noqa: E402
 
+# the release the models are of, whatever the caller runs (etc/gates.sh exports an older one)
+os.environ["GOTOOLCHAIN"] = goroot.GO_VERSION
+
 ALLOW = os.path.join(ROOT, "etc", "model-fields-allow.txt")
 KINDS = ("exported", "private", "added")
 
@@ -94,7 +97,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix="fieldsdiff-") as tmp:
         exe = os.path.join(tmp, "fieldsdiff")
         env = dict(os.environ, GOWORK="off")
-        env.setdefault("GOTOOLCHAIN", goroot.GO_VERSION)
         subprocess.run(["go", "build", "-o", exe, "./internal/fieldsdiff"], cwd=MODELS, env=env, check=True)
 
         def run(p):
