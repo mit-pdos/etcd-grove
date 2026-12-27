@@ -192,7 +192,7 @@ axiom txn.WarnOfFailedRequest.implOk 15490797020344157899
 axiom txnRequestStringer.String.implOk 9699837675424183392
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 17864356087311125203
+axiom v3rpc.logUnaryRequestStats.implOk 11825376173437853566
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
