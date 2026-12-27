@@ -522,6 +522,8 @@ class maintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   set_cg : ∀ (x : maintenanceServer) (y : ConfigGetter), go.IsGoStepPureDetTagged under (StructFieldSet maintenanceServer.underlying go!"cg") (PairV #x #y) (Val #(({ x with cg' := y } : maintenanceServer)))
   get_healthNotifier : ∀ (x : maintenanceServer), go.IsGoStepPureDetTagged under (StructFieldGet maintenanceServer.underlying go!"healthNotifier") #x (Val #(x.healthNotifier'))
   set_healthNotifier : ∀ (x : maintenanceServer) (y : notifier), go.IsGoStepPureDetTagged under (StructFieldSet maintenanceServer.underlying go!"healthNotifier") (PairV #x #y) (Val #(({ x with healthNotifier' := y } : maintenanceServer)))
+  get_snapshots : ∀ (x : maintenanceServer), go.IsGoStepPureDetTagged under (StructFieldGet maintenanceServer.underlying go!"snapshots") #x (Val #(x.snapshots'))
+  set_snapshots : ∀ (x : maintenanceServer) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet maintenanceServer.underlying go!"snapshots") (PairV #x #y) (Val #(({ x with snapshots' := y } : maintenanceServer)))
   get_UnsafeMaintenanceServer : ∀ (x : maintenanceServer), go.IsGoStepPureDetTagged under (StructFieldGet maintenanceServer.underlying go!"UnsafeMaintenanceServer") #x (Val #(x.UnsafeMaintenanceServer'))
   set_UnsafeMaintenanceServer : ∀ (x : maintenanceServer) (y : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeMaintenanceServer), go.IsGoStepPureDetTagged under (StructFieldSet maintenanceServer.underlying go!"UnsafeMaintenanceServer") (PairV #x #y) (Val #(({ x with UnsafeMaintenanceServer' := y } : maintenanceServer)))
   method_set : go.MethodSetIs maintenanceServer.ty [(go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedMaintenanceServer", (some (go.signature.Signature [] false [])))]
@@ -561,6 +563,8 @@ attribute [instance] maintenanceServer.TypeAssumptions.type_repr
   maintenanceServer.TypeAssumptions.set_cg
   maintenanceServer.TypeAssumptions.get_healthNotifier
   maintenanceServer.TypeAssumptions.set_healthNotifier
+  maintenanceServer.TypeAssumptions.get_snapshots
+  maintenanceServer.TypeAssumptions.set_snapshots
   maintenanceServer.TypeAssumptions.get_UnsafeMaintenanceServer
   maintenanceServer.TypeAssumptions.set_UnsafeMaintenanceServer
   maintenanceServer.TypeAssumptions.method_set
