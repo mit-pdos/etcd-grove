@@ -4,10 +4,10 @@
 #   TYPE KIND : reason
 #
 # KIND: `exported` (exported fields differ), `private` (only unexported fields differ), `added` (the
-# real package declares no such type). A type with an unexported field cannot be printed by `%v` in a
-# proof: reading that field is stuck (`go.privateFieldsSeen` names only sync/atomic.Value). For it only
-# `NumField` and the queries of its type's fields can differ from Go's. GAP marks a type for which more
-# can: a program that reflects on one, or prints it, must not be verified over the model.
+# real package declares no such type). A type with an unexported or a blank field cannot be printed by
+# `%v` in a proof: reading that field is stuck (`go.privateFieldsSeen` names only sync/atomic.Value).
+# The check requires one of every struct that differs from the real one. `NumField` and the queries of a
+# listed type's fields can still differ from Go's.
 
 encoding/json.Codec added : what a program registers in place of reflection; no Go program has one
 encoding/json.Decoder private : has unexported fields: printing one is stuck
@@ -35,9 +35,9 @@ google.golang.org/grpc.serverStream private : has unexported fields: printing on
 google.golang.org/grpc.serverTransport added : model-only type with unexported fields: printing one is stuck
 google.golang.org/grpc.serverTransportStream added : model-only type with unexported fields: printing one is stuck
 google.golang.org/grpc.writeOptions added : stands for transport.WriteOptions; stays in the transport's code, never in an interface
-log/slog.Attr exported : GAP: emptied by the model, so `%v` of one would be `{}`, unlike Go; no translated program uses the type
-log/slog.Record exported : GAP: emptied by the model, so `%v` of one would be `{}`, unlike Go; no translated program uses the type
-log/slog.defaultHandler private : GAP: emptied by the model, so `%v` of one would be `{}`, unlike Go; unexported, and the model passes it to no print
+log/slog.Attr exported : opaque in the model, with one blank field: printing one is stuck
+log/slog.Record exported : opaque in the model, with one blank field: printing one is stuck
+log/slog.defaultHandler private : opaque in the model, with one unexported field: printing one is stuck
 net/rpc.Codec added : what a program registers in place of gob and reflection (models/net/rpc/codec.go); no Go program has one
 net/rpc.Method added : part of net/rpc.Codec; no Go program has one
 net/rpc.Receiver added : part of net/rpc.Codec; no Go program has one

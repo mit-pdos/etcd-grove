@@ -1,8 +1,8 @@
 // fieldsdiff REAL MODEL: the struct types of the Go package in the directory MODEL whose fields differ
 // from those of the same type in REAL (order, name, type as written, embedded or not), and the ones that
-// REAL does not declare. One line each, tab-separated: the type, the kind of difference, and the fields
-// that make it (for `exported`, only the exported fields that differ). Used by etc/model-fields-check.py,
-// which says why it matters.
+// REAL does not declare. One line each, tab-separated: the type, the kind of difference (with `-bare` if
+// the model's struct has no unexported or blank field), and the fields. Used by
+// etc/model-fields-check.py, which says why it matters.
 package main
 
 import (
@@ -122,6 +122,15 @@ func exported(l []field) []field {
 	return out
 }
 
+// bare marks the fields of a struct whose reading by reflection never gets stuck: no field of it is
+// unexported or blank.
+func bare(l []field) string {
+	if len(exported(l)) == len(l) {
+		return "-bare"
+	}
+	return ""
+}
+
 func show(l []field) string {
 	s := []string{}
 	for _, f := range l {
@@ -149,9 +158,9 @@ func main() {
 		case !ok:
 			fmt.Printf("%s\tadded\t%s\n", n, show(m))
 		case !slices.Equal(exported(r), exported(m)):
-			fmt.Printf("%s\texported\treal %s, model %s\n", n, show(exported(r)), show(exported(m)))
+			fmt.Printf("%s\texported%s\treal %s, model %s\n", n, bare(m), show(r), show(m))
 		case !slices.Equal(r, m):
-			fmt.Printf("%s\tprivate\treal %s, model %s\n", n, show(r), show(m))
+			fmt.Printf("%s\tprivate%s\treal %s, model %s\n", n, bare(m), show(r), show(m))
 		}
 	}
 	fmt.Printf("#\t%d\n", len(model))

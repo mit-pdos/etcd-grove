@@ -14,7 +14,9 @@ etc/model-fields-allow.txt with its reason:
     TYPE KIND : reason        TYPE is <import path>.<name>
 
 KIND is `exported` (the exported fields differ: name, type, order), `private` (only unexported ones do)
-or `added` (the real package has no such type). An entry that matches nothing is stale and fails, so does
+or `added` (the real package has no such type). A struct that differs from the real one must have an
+unexported or a blank field: reflection is stuck on it, so that `%v` of one is stuck and not wrong. No
+entry allows one without (coordinator-E, #102 8125356257). An entry that matches nothing is stale and fails, so does
 a directory of models/ with Go files that is neither compared nor listed below as no model of a package.
 It compares declarations only: that a model fills an exported field as Go does is the model's own claim.
 
@@ -108,6 +110,10 @@ def main():
             if name == "#":
                 count += int(kind)
             else:
+                if kind.endswith("-bare"):
+                    kind = kind.removesuffix("-bare")
+                    bad.append(f"{path}.{name}: differs from the real struct, and has no unexported or blank "
+                               f"field to make `%v` of one stuck: {fields[0]}")
                 found[f"{path}.{name}"] = (kind, fields[0])
     if "--list" in sys.argv[1:]:
         for t, (kind, fields) in sorted(found.items()):
