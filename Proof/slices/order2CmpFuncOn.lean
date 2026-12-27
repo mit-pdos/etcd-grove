@@ -41,7 +41,7 @@ theorem slices.order2CmpFunc.wp_proofOn : slices.order2CmpFunc.specOn (GF := GF)
   slice_index_if
   wp_apply wp_load_slice_index data (sint.Z a) xs dq xa Ha_bound $$ [Hxs] with Hxs
   · iframe Hxs; ipureintro; exact Hxa
-  unfold cmpImplementsOn
+  unfold cmpImplementsP
   wp_apply Hcmp $$ [] with %r %Hr
   · ipureintro; exact ⟨onLookup HP (List.Perm.refl _) Hxb, onLookup HP (List.Perm.refl _) Hxa⟩
   wp_if_destruct
