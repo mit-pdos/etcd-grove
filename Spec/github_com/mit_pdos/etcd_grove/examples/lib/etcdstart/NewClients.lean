@@ -19,6 +19,7 @@ refusal-free (`clientWriteOnce`, D29), which the caller establishes. The timeout
 -/
 module
 
+public import Proof.google_golang_org.grpc.TracingOff
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Base
 public import Spec.go_etcd_io.etcd.client.v3.New
 public import Spec.google_golang_org.grpc.WithNoProxy
@@ -44,7 +45,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
 abbrev NewClients.spec : Prop :=
   ∀ (eps : GoSlice) (addrs : List GoString) (lg : Loc) (V : client.WEnv GF),
   threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
       zapLoggerOk lg ∗
       eps ↦*□ addrs) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))
@@ -62,7 +63,7 @@ gives once the field is made read-only, so that the caller may first replace it
 abbrev NewClients.specO : Prop :=
   ∀ (eps : GoSlice) (addrs : List GoString) (lg : Loc) (V : client.WEnv GF),
   threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ levelTok 0 ∗ (zapLoggerOk lg ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗ levelTok 0 ∗ (zapLoggerOk lg ∗
       eps ↦*□ addrs) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))
       (Val #lg))
@@ -78,7 +79,7 @@ provides access to the maintenance API at that member. -/
 abbrev NewClients.maintSpec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] (eps : GoSlice) (ep : GoString) (lg : Loc) (V : client.WEnv GF),
   plainEndpoint ep → (∀ b ∈ ep, passthroughByteOk b) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗
       levelTok 0 ∗ (zapLoggerOk lg ∗ eps ↦*□ [ep]) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients)) (Val #eps))
       (Val #lg))

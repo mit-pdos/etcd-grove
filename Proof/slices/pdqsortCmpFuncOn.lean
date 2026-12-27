@@ -301,7 +301,7 @@ theorem slices.pdqsortCmpFunc.wp_proofOn
       slice_index_if
       wp_apply wp_load_slice_index data (sint.Z r3) xs4 _ xr (by word) $$ [Hxs] with Hxs
       · iframe Hxs; ipureintro; exact Hxr_lookup
-      ihave #Hcmp' := cmpImplementsOn_elim P R cmp_code $$ Hcmp
+      ihave #Hcmp' := cmpImplementsP_elim P R cmp_code $$ Hcmp
       wp_apply Hcmp' $$ [] with %c %Hc
       · ipureintro; exact ⟨onLookup HP (by assumption) Hxa_lookup, onLookup HP (by assumption) Hxr_lookup⟩
       iclear Hcmp'

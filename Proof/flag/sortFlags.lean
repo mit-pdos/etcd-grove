@@ -239,7 +239,7 @@ theorem flag.sortFlags.wp_proof
   · iframe Hsl
     isplitr
     · ipureintro; rw [List.length_map]; omega
-    unfold slices.cmpImplementsOn
+    unfold slices.cmpImplementsP
     iintro %x %y
     wp_start as %hxy
     obtain ⟨⟨nx, hx⟩, ⟨ny, hy⟩⟩ := hxy

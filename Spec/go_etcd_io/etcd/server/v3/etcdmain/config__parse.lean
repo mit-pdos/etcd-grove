@@ -36,11 +36,11 @@ variable [sem : go.Semantics]
 /-- **`cfg.parse(arguments)`** on `newConfig`'s `config` (see the file header), the settings `args` making the state
 `applyArgs (mainSt0 r0 lvl) args`, which is valid (`etcdmain.stateOk`): no error, and the configuration is
 `parsedCfg` of that state for some references `r`, but for the logging's fields. `P` is what `setupLogging` needs, which
-the outputs `["default"]` and the logger's mutex give. -/
+the outputs `["default"]` and the logger's mutex give. By the holder of the package state, as `configFromCmdLine`. -/
 abbrev etcdmain.config.parse.spec (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF) : Prop :=
   ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt]
     (p f : Loc) (l : embed.FlagLocs) (m : etcdmain.MainLocs) (r0 : embed.CfgRefs) (lvl : GoString)
-    (arguments : GoSlice) (args : List etcdmain.MainArg),
+    (arguments : GoSlice) (args : List etcdmain.MainArg) (g : GoString → IProp GF) (σ0 : GMap GoString Bool),
   (∀ a ∈ args, a.ok) →
   etcdmain.stateOk r0 (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args) (args.map (·.name)) →
   Fs.fsEnv (L := hG.goose_localGS) go!"ETCD_VERSION" = [] →
@@ -53,7 +53,7 @@ abbrev etcdmain.config.parse.spec (P : _root_.Perennial.go_etcd_io.etcd.server.v
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil ∗
       isPkgInit (PROP := IProp GF) pkg_id.internal.testlog ∗
       isPkgInit (PROP := IProp GF) pkg_id.net ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.ownRaftTimeouts ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.tlsutil ∗ embed.varsInit ∗ etcdmain.varsInit ∗ embed.raftTimeouts ∗ ownInitLb g σ0 ∗
       etcdmain.ownCmd p f l m r0 (etcdmain.mainSt0 r0 lvl) [] ∗
       arguments ↦*□ (args.map fun a => flag.argText a.name a.text) }}
     (App (Val (p @!! go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config.ty @!! go!"parse")) (Val #arguments))
@@ -61,8 +61,7 @@ abbrev etcdmain.config.parse.spec (P : _root_.Perennial.go_etcd_io.etcd.server.v
       ⌜etcdmain.keepsRefs r0 r ∧ embed.sameButLogging (etcdmain.parsedCfg (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args) r) c'⌝ ∗
       (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p) ↦ c' ∗ zapLoggerOk c'.logger' ∗ etcdmain.ownParsed r ((etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args)).vals ∗
       featuregate.isGate r0.gate serverGateKnown ((etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) args)).gates ∗
-      (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ args.map (·.name) then some true else none⌝) ∗
-      embed.ownRaftTimeouts }}
+      (∃ m : GMap GoString Bool, r0.flagsSet ↦$ m ∗ ⌜∀ n, m !! n = if n ∈ args.map (·.name) then some true else none⌝) ∗ ownInitLb g σ0 }}
 
 end spec
 

@@ -1,9 +1,8 @@
 /-
 **`newConfig` and `parse` over linked results** (real start-up, 2026-12-24; Lean-first, no Rocq counterpart): the proofs of
 `etcdmain`'s configuration composed with the linked results of `flag`, `pkg/v3/flags`, `featuregate` and `embed`, so that
-each theorem's hypotheses are exactly the specs that have no proof yet: functions Perennial does not translate at this
-pin (`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or this repository does not (`net.ParseIP`), a log line Perennial's `reflect` model is stuck on
-(`featuregate.sprintfEnabled.law`) and etcd's loggers (`logutil.CreateDefaultZapLogger`, `embed.Config.setupLogging`).
+each theorem's hypotheses are exactly the specs that are not linked here: functions Perennial proves
+(`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`) or this repository does not translate (`net.ParseIP`), and etcd's loggers (`logutil.CreateDefaultZapLogger`, `embed.Config.setupLogging`).
 -/
 module
 
@@ -51,25 +50,23 @@ theorem etcdmain.newConfig.wp_linked [HasExt reflectExt] : etcdmain.newConfig.sp
     flags.SelectiveStringValue.wp_Valids flags.SelectiveStringValue.wp_String flags.IgnoredFlag.wp_String
     flags.IgnoredFlag.wp_IsBoolFlag fmt.SprintfStrs.wp_proof
 
-/-- `--feature-gates`' `Set`, but for the log line Perennial's `fmt` does not cover. -/
-theorem featuregate.featureGate.Set.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG)) :
+/-- `--feature-gates`' `Set`. -/
+theorem featuregate.featureGate.Set.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     featuregate.featureGate.Set.spec (GF := GF) (hG := hG) :=
   featuregate.featureGate.Set.wp_proof _root_.Perennial.strings.wp_Split _root_.Perennial.strings.wp_SplitN
     _root_.Perennial.strings.wp_TrimSpace _root_.Perennial.strconv.wp_ParseBool _root_.Perennial.strconv.NumError.wp_Error
     fmt.ErrorfErrs.wp_proof
     (featuregate.featureGate.SetFromMap.wp_proof embed_config.maps.wp_Copy featuregate.setUnsetAlphaGates.wp_proof
       featuregate.setUnsetBetaGates.wp_proof fmt.ErrorfErrs.wp_proof _root_.Perennial.fmt.wp_Sprintf flags.zap.Logger.wp_Warn
-      (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write) hlaw)
+      (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write))
 
 /-- `parse`; `P` is what `setupLogging` needs of the configuration. -/
 theorem etcdmain.config.parse.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (P : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config → IProp GF)
     (wp_ToUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG))
     (wp_ReplaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG))
-    (wp_ParseDuration : time.ParseDuration.spec (GF := GF) (hG := hG))
+    (wp_ParseDuration : time.ParseDuration.specText (GF := GF) (hG := hG))
     (wp_ParseIP : _root_.Perennial.net.ParseIP.spec (GF := GF) (hG := hG))
-    (hlaw : featuregate.sprintfEnabled.law (GF := GF) (hG := hG))
     (wp_CreateLogger : logutil.CreateDefaultZapLogger.spec (GF := GF) (hG := hG))
     (wp_setupLogging : embed.Config.setupLogging.spec (GF := GF) (hG := hG) P) :
     etcdmain.config.parse.spec (GF := GF) (hG := hG) P :=
@@ -79,7 +76,7 @@ theorem etcdmain.config.parse.wp_linked [ExtSemantics clockExt] [ClockSemOk] [Ha
     embed_config.featuregate.featureGate.wp_Enabled clientpkg.tlsutil.wp_GetTLSVersion flags.zap.Logger.wp_Warn flags.zap.wp_String
   etcdmain.config.parse.wp_proof P flag.FlagSet.wp_Parse flag.FlagSet.wp_Args flag.boolValue.wp_Set flag.stringValue.wp_Set
     flag.uintValue.wp_Set flag.uint64Value.wp_Set (flag.durationValue.Set.wp_proof wp_ParseDuration) flags.UniqueURLs.wp_Set
-    flags.SelectiveStringValue.wp_Set (featuregate.featureGate.Set.wp_linked hlaw) wp_FlagToEnv os.Getenv.wp_linked
+    flags.SelectiveStringValue.wp_Set featuregate.featureGate.Set.wp_linked wp_FlagToEnv os.Getenv.wp_linked
     (etcdmain.config.configFromCmdLine.wp_proof P wp_CreateLogger os.Getenv.wp_linked
       (flags.SetFlagsFromEnv.wp_proof flag.FlagSet.wp_Visit flag.FlagSet.wp_VisitAll wp_FlagToEnv
         (flags.setFlagFromEnv.wp_proof wp_FlagToEnv os.Getenv.wp_linked) flags.wp_verifyEnv)

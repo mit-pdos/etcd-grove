@@ -10,9 +10,9 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom context.WithValue.wp_core 17828242031325267059
-axiom grpc.ClientConn.Invoke.wp_proof 17541209895740511848
-axiom grpc.ClientConn.NewStream.wp_proof 6539289316462539267
-axiom grpc.WithKeepaliveParams.wp_proof 1286529530176857351
+axiom grpc.ClientConn.Invoke.wp_proof 1318090124753658411
+axiom grpc.ClientConn.NewStream.wp_proof 17524892317185979568
+axiom grpc.WithKeepaliveParams.wp_proof 3565400248440007224
 axiom pbAuthenticateRequestT_reg 3638564177779427954
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbLeaseGrantRequestT_reg 6960945775117798724

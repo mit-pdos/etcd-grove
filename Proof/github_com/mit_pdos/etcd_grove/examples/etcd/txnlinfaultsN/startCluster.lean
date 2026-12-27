@@ -138,6 +138,11 @@ theorem startCluster.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     startCluster.spec (GF := GF) (hG := hG) := by
   intro k N ids ps ctxs boot lg hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms
   wp_start as ⟨#Hlgz, Hss, Hbfree, Htok, #Hprem⟩
+  icases etcdstart.memberStartRes_overs _ (fun h => by have h' := congrArg List.length h; simp [startOf, members, membersOf_length] at h'; omega) $$ Hss with ⟨#Hover, Hss⟩
+  -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
+  ihave #Pgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
+  · iPkgInit
+  imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   iunfold premises at Hprem
   icases Hprem with #Hbps
   -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s bytes at the
