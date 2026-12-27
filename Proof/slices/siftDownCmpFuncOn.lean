@@ -32,7 +32,7 @@ theorem slices.siftDownCmpFunc.wp_proofOn : slices.siftDownCmpFunc.specOn (GF :=
     wp_start as H
     iNamed H
     wp_auto
-    unfold cmpImplementsOn
+    unfold cmpImplementsP
     ihave %Hlen0 := ownSlice_len _ _ _ $$ Hxs
     have Hinit := sift_inv_init R xs (sint.nat a) (sint.nat b) (sint.nat lo) (sint.nat hi) Heap
     ihave HI : (∃ (root_val : w64) (xs' : List E),
