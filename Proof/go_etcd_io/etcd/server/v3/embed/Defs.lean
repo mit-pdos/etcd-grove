@@ -205,6 +205,14 @@ theorem embed.varsInit_host : embed.varsInit (GF := GF) (hG := hG) ⊢ iprop(
 instance embed.varsInit_persistent : Persistent (embed.varsInit (GF := GF)) := by
   unfold embed.varsInit; infer_instance
 
+/-- **The logging part of a deployment's configuration** (what `setupLogging`'s proof covers): zap, at level `error`, in
+JSON, to the default output (the standard error), with no rotation and no logger builder of the user's; the outputs'
+slice and the logger's mutex, which nothing uses yet. -/
+def embed.defaultLogging (c : go_etcd_io.etcd.server.v3.embed.Config) : IProp GF :=
+  iprop(⌜c.Logger' = go!"zap" ∧ c.LogLevel' = go!"error" ∧ c.LogFormat' = go!"json" ∧ c.EnableLogRotation' = false ∧
+      c.ZapLoggerBuilder' = func.nil⌝ ∗
+    c.LogOutputs' ↦* [go!"default"] ∗ c.loggerMu' ↦ (zeroValDef : _root_.Perennial.sync.RWMutex))
+
 /-- The two records of the default discovery configuration. -/
 def embed.ownDiscovery (secure auth : Loc) : IProp GF :=
   iprop(secure ↦ ({ (zeroValDef : _root_.Perennial.go_etcd_io.etcd.client.v3.SecureConfig) with InsecureTransport' := true }) ∗

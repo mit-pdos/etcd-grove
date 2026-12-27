@@ -1,6 +1,6 @@
 /-
 `SortFunc`'s spec over a comparison function that is right only on the elements that satisfy `P`
-(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.SortFunc.spec` with `cmpImplementsOn` for
+(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.SortFunc.spec` with `cmpImplementsP` for
 `cmpImplements`.
 -/
 module
@@ -32,7 +32,7 @@ abbrev slices.SortFunc.specOn : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.slices ∗
         "Hxs" ∷ data ↦* xs ∗
         "%Hlength_bound" ∷ ⌜xs.length ≤ 2 ^ 62⌝ ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code }}
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code }}
       (App (App (Val #(functions SortFunc [S, Et])) (Val #data)) (Val #cmp_code))
     {{ (xs' : List E), RET #();
         "Hxs" ∷ data ↦* xs' ∗

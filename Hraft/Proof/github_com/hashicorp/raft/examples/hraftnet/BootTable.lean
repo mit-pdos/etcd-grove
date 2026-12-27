@@ -297,7 +297,7 @@ theorem wf_reflect {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_internal_fmtsort {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.fmtsort G :=
-  And.intro h.e_internal_fmtsort ⟨wf_internal_gomodel h, wf_reflect h, True.intro⟩
+  And.intro h.e_internal_fmtsort ⟨wf_internal_gomodel h, wf_cmp h, wf_reflect h, wf_slices h, True.intro⟩
 
 theorem wf_fmt {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.fmt G :=
@@ -321,7 +321,7 @@ theorem wf_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : Boot
 
 theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bytes G :=
-  And.intro h.e_bytes ⟨wf_errors h, wf_io h, True.intro⟩
+  And.intro h.e_bytes ⟨wf_errors h, wf_io h, wf_internal_bytealg h, True.intro⟩
 
 theorem wf_bufio {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.bufio G :=
@@ -624,7 +624,7 @@ theorem wfO_reflect {G : GoString → IProp GF} (h : BootG G) (S : List GoString
 theorem wfO_internal_fmtsort {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.fmtsort (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.fmtsort ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_fmtsort) ⟨wfO_internal_gomodel h S hS, wfO_reflect h S hS, True.intro⟩
+    h.e_internal_fmtsort) ⟨wfO_internal_gomodel h S hS, wfO_cmp h S hS, wfO_reflect h S hS, wfO_slices h S hS, True.intro⟩
 
 theorem wfO_fmt {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.fmt (gOff S G) :=
@@ -654,7 +654,7 @@ theorem wfO_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : Boo
 theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bytes ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, True.intro⟩
+    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, wfO_internal_bytealg h S hS, True.intro⟩
 
 theorem wfO_bufio {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bufio (gOff S G) :=

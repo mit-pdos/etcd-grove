@@ -37,6 +37,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__String
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.New
 public import Proof.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
 public import Proof.maps.Copy
+public import Proof.go_uber_org.zap.Config__Build
 public import Proof.go_uber_org.zap.NewNop
 public import Proof.net.http.Axioms
 public import Proof.net.url.Results
@@ -111,6 +112,10 @@ theorem embed.wp_updateCipherSuites :
 theorem embed.wp_updateMinMaxVersions :
     EtcdGrove.embed.updateMinMaxVersions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.embed.updateMinMaxVersions.wp_proof clientpkg.tlsutil.wp_GetTLSVersion
+
+theorem zap.Config.wp_Build :
+    EtcdGrove.zap.Config.Build.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Config.Build.wp_proof zap.wp_NewNop
 
 end links
 

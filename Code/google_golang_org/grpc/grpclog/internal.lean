@@ -2,6 +2,8 @@
 module
 
 public import Perennial.Code.fmt
+public import Perennial.Code.io
+public import Perennial.Code.log
 public import Code.os
 public import Perennial.Golang.Defn
 
@@ -52,8 +54,6 @@ noncomputable def LoggerV2Config.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] LoggerV2Config.ty
 
-opaque loggerT.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque infoLog [GooseExts] [GoGlobalContext] : val
 
 opaque warningLog [GooseExts] [GoGlobalContext] : val
@@ -89,8 +89,132 @@ noncomputable def combineLoggers [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewLoggerV2 [GooseExts] [GoGlobalContext] : GoString :=
   go!"google.golang.org/grpc/grpclog/internal.NewLoggerV2"
 
+/-- combineLoggers returns a combined logger for both higher & lower severity logs,
+    or only one if the other is io.Discard.
+
+    This uses io.Discard instead of io.MultiWriter when all loggers
+    are set to io.Discard. Both this package and the standard log package have
+    significant optimizations for io.Discard, which io.MultiWriter lacks (as of
+    this writing).
+
+    go: loggerv2.go:236:6 -/
+noncomputable def combineLoggers.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lower"
+  (Lam "higher"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.Writer.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "higher" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "higher"))
+  (Let "lower" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "lower"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "lower"))
+  (Let "$sl1" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "higher"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.io.Writer.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.io.Writer.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.io.Writer.ty (Var "$sl1")))]))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.io.MultiWriter []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Writer.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.io.Writer.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "higher")) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.Discard))) (Val #()))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "lower"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Writer.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.io.Writer.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "lower")) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.Discard))) (Val #()))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "higher"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Writer.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "$res0"))))))
+
+/-- NewLoggerV2 creates a new LoggerV2 instance with the provided configuration.
+    The infoW, warningW, and errorW writers are used to write log messages of
+    different severity levels.
+
+    go: loggerv2.go:249:6 -/
+noncomputable def NewLoggerV2.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "infoW"
+  (Lam "warningW"
+  (Lam "errorW"
+  (Lam "c"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc LoggerV2.ty))) (App (Val (GoInstruction (GoZeroVal LoggerV2.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc LoggerV2Config.ty))) (Var "c"))
+  (Let "errorW" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "errorW"))
+  (Let "warningW" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "warningW"))
+  (Let "infoW" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (Var "infoW"))
+  (Let "$r0" (Val #(W64 3))
+  (Let "flag" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "infoW"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "warningW"))
+  (App (App (App (Val (GoInstruction (FuncResolve combineLoggers []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "errorW"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "warningW"))
+  (App (App (App (Val (GoInstruction (FuncResolve combineLoggers []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "errorW"))
+  (Let "fatalW" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.Writer.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "infoW"))
+  (Let "$a1" (Val #(go!""))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "flag"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.New []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "warningW"))
+  (Let "$a1" (Val #(go!""))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "flag"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.New []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$v2" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "errorW"))
+  (Let "$a1" (Val #(go!""))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "flag"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.New []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$v3" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (Var "fatalW"))
+  (Let "$a1" (Val #(go!""))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "flag"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.New []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.log.Logger.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.log.Logger.ty) (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.log.Logger.ty) (Var "$v1"))), (KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.log.Logger.ty) (Var "$v2"))), (KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.log.Logger.ty) (Var "$v3")))]))))))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.log.Logger.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.log.Logger.ty))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType loggerT.ty) LoggerV2.ty))) (App (Val (GoInstruction (GoAlloc loggerT.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.log.Logger.ty))))) (Var "m"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef LoggerV2Config.ty go!"Verbosity"))) (Var "c")))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef LoggerV2Config.ty go!"FormatJSON"))) (Var "c")))
+  (App (Val (GoInstruction (CompositeLiteral loggerT.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"m")) (ElementExpression (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.log.Logger.ty)) (Var "$v0"))), (KeyedElement (some (KeyField go!"v")) (ElementExpression go.int (Var "$v1"))), (KeyedElement (some (KeyField go!"jsonFormat")) (ElementExpression go.bool (Var "$v2")))])))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore LoggerV2.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.log.Logger.ty))))) (Pair (Var "m") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Writer.ty))) (Pair (Var "fatalW") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Writer.ty))) (Pair (Var "errorW") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Writer.ty))) (Pair (Var "warningW") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef LoggerV2Config.ty go!"FormatJSON"))) (Var "c")))
+  (Let "$r0" (Val #(W64 0))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "flag") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "flag") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad LoggerV2.ty))) (Var "$res0"))))))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.grpclog.internal where
-  pkgImportedPkgs := [pkg_id.fmt, pkg_id.os]
+  pkgImportedPkgs := [pkg_id.fmt, pkg_id.io, pkg_id.log, pkg_id.os]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -98,6 +222,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.grpc.grpclog.internal)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -132,6 +258,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GlobalVarAddr severityName))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.io.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.log.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.os.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -226,22 +356,50 @@ attribute [instance] DepthLoggerV2.TypeAssumptions.underlying
   DepthLoggerV2.TypeAssumptions.method_set
   DepthLoggerV2.TypeAssumptions.ptr_method_set
 
-opaque loggerT.nonempty_type : NonemptyType.{0}
-def loggerT : Type := loggerT.nonempty_type.type
-instance loggerT.nonempty : Nonempty loggerT := loggerT.nonempty_type.property
-opaque loggerT.zero_val : ZeroVal loggerT := ⟨Classical.ofNonempty⟩
-attribute [instance] loggerT.zero_val
+structure loggerT [GooseExts] where
+  mk ::
+  m' : GoSlice
+  v' : w64
+  jsonFormat' : Bool
+
+noncomputable instance loggerT.zero_val [GooseExts] : ZeroVal loggerT :=
+  ⟨loggerT.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def loggerT.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"m" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.log.Logger.ty))),
+(go.field_decl.FieldDecl go!"v" go.int),
+(go.field_decl.FieldDecl go!"jsonFormat" go.bool)]
+
+@[irreducible] noncomputable def loggerT.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  loggerT.fieldsUnsealed
+
+noncomputable instance equals_unfold_loggerT [GooseExts] [GoGlobalContext] :
+    EqualsUnfold loggerT.fields loggerT.fieldsUnsealed :=
+  ⟨by unfold loggerT.fields; rfl⟩
+
+@[reducible] noncomputable def loggerT.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType loggerT.fields)
 
 class loggerT.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying loggerT.underlying loggerT
   underlying : go.UnderlyingDirectedEq loggerT.ty loggerT.underlying
-  isUnderlying : go.IsUnderlying loggerT.underlying loggerT.underlying
+  get_m : ∀ (x : loggerT), go.IsGoStepPureDetTagged under (StructFieldGet loggerT.underlying go!"m") #x (Val #(x.m'))
+  set_m : ∀ (x : loggerT) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet loggerT.underlying go!"m") (PairV #x #y) (Val #(({ x with m' := y } : loggerT)))
+  get_v : ∀ (x : loggerT), go.IsGoStepPureDetTagged under (StructFieldGet loggerT.underlying go!"v") #x (Val #(x.v'))
+  set_v : ∀ (x : loggerT) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet loggerT.underlying go!"v") (PairV #x #y) (Val #(({ x with v' := y } : loggerT)))
+  get_jsonFormat : ∀ (x : loggerT), go.IsGoStepPureDetTagged under (StructFieldGet loggerT.underlying go!"jsonFormat") #x (Val #(x.jsonFormat'))
+  set_jsonFormat : ∀ (x : loggerT) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet loggerT.underlying go!"jsonFormat") (PairV #x #y) (Val #(({ x with jsonFormat' := y } : loggerT)))
   method_set : go.MethodSetIs loggerT.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType loggerT.ty) [(go!"Error", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Errorf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Errorln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Fatal", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Fatalf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Fatalln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Info", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Infof", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Infoln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"V", (some (go.signature.Signature [go.int] false [go.bool]))), (go!"Warning", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"Warningf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"Warningln", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true []))), (go!"google.golang.org/grpc/grpclog/internal.output", (some (go.signature.Signature [go.int, go.string] false []))), (go!"google.golang.org/grpc/grpclog/internal.print", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.any)] true []))), (go!"google.golang.org/grpc/grpclog/internal.printf", (some (go.signature.Signature [go.int, go.string, (go.GoType.SliceType go.any)] true []))), (go!"google.golang.org/grpc/grpclog/internal.println", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.any)] true [])))]
 
 attribute [instance] loggerT.TypeAssumptions.type_repr
   loggerT.TypeAssumptions.underlying
-  loggerT.TypeAssumptions.isUnderlying
+  loggerT.TypeAssumptions.get_m
+  loggerT.TypeAssumptions.set_m
+  loggerT.TypeAssumptions.get_v
+  loggerT.TypeAssumptions.set_v
+  loggerT.TypeAssumptions.get_jsonFormat
+  loggerT.TypeAssumptions.set_jsonFormat
   loggerT.TypeAssumptions.method_set
   loggerT.TypeAssumptions.ptr_method_set
 
@@ -293,7 +451,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   DepthLoggerV2_instance : DepthLoggerV2.TypeAssumptions
   loggerT_instance : loggerT.TypeAssumptions
   LoggerV2Config_instance : LoggerV2Config.TypeAssumptions
+  combineLoggers_unfold : FuncUnfold combineLoggers [] combineLoggers.impl
+  NewLoggerV2_unfold : FuncUnfold NewLoggerV2 [] NewLoggerV2.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_io_Assumption : _root_.Perennial.io.Assumptions
+  import_log_Assumption : _root_.Perennial.log.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
 
 attribute [instance] Assumptions.Logger_instance
@@ -302,7 +464,11 @@ attribute [instance] Assumptions.Logger_instance
   Assumptions.DepthLoggerV2_instance
   Assumptions.loggerT_instance
   Assumptions.LoggerV2Config_instance
+  Assumptions.combineLoggers_unfold
+  Assumptions.NewLoggerV2_unfold
   Assumptions.import_fmt_Assumption
+  Assumptions.import_io_Assumption
+  Assumptions.import_log_Assumption
   Assumptions.import_os_Assumption
 
 end google_golang_org.grpc.grpclog.internal

@@ -216,7 +216,7 @@ theorem grpc.NewServer.wp_proof
       grpc.chainStreamServerInterceptors.spec (GF := GF) (hG := hG)) :
     grpc.NewServer.spec (GF := GF) (hG := hG) := by
   intro sl vs ks
-  wp_start as ⟨#Hsl, #Hopts⟩
+  wp_start as ⟨#Htracing, #Hsl, #Hopts⟩
   -- grpc's package fact: `globalServerOptions` nil, `defaultServerOptions` with no hook set
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -355,6 +355,8 @@ theorem grpc.NewServer.wp_proof
   imodintro
   iapply HΦ
   unfold grpcSrvNew
+  isplitr
+  · iexact Htracing
   iexists _, sh, lis, conns, svm, cv, q, dn, [], [], ∅
   isplitl [Sopts]
   · iexact Sopts

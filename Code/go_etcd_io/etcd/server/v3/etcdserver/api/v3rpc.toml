@@ -65,7 +65,7 @@ translate = ["!*",
   "NewMaintenanceServer", "newHealthNotifier", "healthNotifier.startServe", "allGRPCServices",
   "healthNotifier.defragStarted", "healthNotifier.defragFinished", "healthNotifier.stopServe",
   "maintenanceServer.Defragment",
-  "maintenanceServer.Snapshot", "snapshotSendBufferSize",
+  "maintenanceServer.Snapshot", "snapshotSendBufferSize", "maxConcurrentSnapshots",
   # the client lease (item 1, branch `lease-client`): lease.go's unary handlers and the quota
   # wrapper's (not `LeaseKeepAlive`: it needs the server's `lease` package, not imported);
   # the wrapper's promoted `LeaseRevoke` (the embedded service's, as `quotaKVServer.Range`), what

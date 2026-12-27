@@ -1,6 +1,6 @@
 /-
 `siftDownCmpFunc`'s spec over a comparison function that is right only on the elements that satisfy `P`
-(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.siftDownCmpFunc.spec` with `cmpImplementsOn` for
+(`Proof/slices/SortOnDefs.lean`): Perennial's `slices.siftDownCmpFunc.spec` with `cmpImplementsP` for
 `cmpImplements`.
 -/
 module
@@ -36,7 +36,7 @@ abbrev slices.siftDownCmpFunc.specOn : Prop :=
       (_HP : ∀ x ∈ xs, P x),
     {{ isPkgInit (PROP := IProp GF) pkg_id.slices ∗
         "Hxs" ∷ data ↦* xs ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code ∗
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code ∗
         "%H_bounds" ∷ ⌜0 ≤ sint.Z a ∧ sint.Z a ≤ sint.Z a + sint.Z lo ∧
                         sint.Z a + sint.Z lo < sint.Z a + sint.Z hi ∧
                         sint.Z a + sint.Z hi ≤ sint.Z b ∧
@@ -66,7 +66,7 @@ abbrev slices.siftDownCmpFunc.specOn : Prop :=
       (_HP : ∀ x ∈ xs, P x),
     {{ isPkgInit (PROP := IProp GF) pkg_id.slices ∗
         "Hxs" ∷ data ↦* xs ∗
-        "#Hcmp" ∷ cmpImplementsOn P R cmp_code ∗
+        "#Hcmp" ∷ cmpImplementsP P R cmp_code ∗
         "%H_bounds" ∷ ⌜0 ≤ sint.Z a ∧ sint.Z b ≤ xs.length ∧ xs.length ≤ 2 ^ 62⌝ }}
       (App (App (App (App (App (Val #(functions siftDownCmpFunc [Et])) (Val #data))
         (Val #(W64 0))) (Val #(W64 0))) (Val #a)) (Val #cmp_code))

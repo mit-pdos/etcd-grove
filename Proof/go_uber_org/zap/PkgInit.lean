@@ -156,14 +156,78 @@ instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.za
 
 end go_uber_org.zap.internal
 
+/-- **zap's global loggers, a share of them** (p2-su-cfg, 2026-12-24): `_globalL` holds a zap logger and `_globalS` a sugared one, what `zap.L()`
+and `zap.S()` return. -/
+def EtcdGrove.zap.globalLoggers (q : Qp) : IProp GF :=
+  iprop(∃ l s : Loc, typedPointsto (globalAddr go_uber_org.zap._globalL) l (DFrac.own q) ∗
+    typedPointsto (globalAddr go_uber_org.zap._globalS) s (DFrac.own q) ∗ EtcdGrove.zapLoggerOk l ∗ EtcdGrove.zap.sugarOk s)
+
+instance EtcdGrove.zap.globalLoggers_fractional : Fractional (EtcdGrove.zap.globalLoggers (GF := GF)) where
+  fractional q1 q2 := by
+    have hpt : ∀ (a v : Loc), (typedPointsto a v (DFrac.own (q1 + q2)) : IProp GF) ⊣⊢
+        typedPointsto a v (DFrac.own q1) ∗ typedPointsto a v (DFrac.own q2) :=
+      fun a v => (typedPointsto_dfractional (GF := GF) a v).dfractional (DFrac.own q1) (DFrac.own q2)
+    unfold EtcdGrove.zap.globalLoggers
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%l, %s, HL, HS, #Hl, #Hs⟩
+      icases (hpt _ l).1 $$ HL with ⟨HL1, HL2⟩
+      icases (hpt _ s).1 $$ HS with ⟨HS1, HS2⟩
+      isplitl [HL1 HS1]
+      · iexists l, s; iframe HL1 HS1 Hl Hs
+      · iexists l, s; iframe HL2 HS2 Hl Hs
+    · iintro ⟨⟨%l, %s, HL1, HS1, #Hl, #Hs⟩, ⟨%l', %s', HL2, HS2, -, -⟩⟩
+      icombine HL1 HL2 gives %hl
+      icombine HS1 HS2 gives %hs
+      subst hl hs
+      iexists l, s
+      iframe Hl Hs
+      isplitl [HL1 HL2]
+      · iapply (hpt _ l).2; iframe
+      · iapply (hpt _ s).2; iframe
+
+/-- **The mutex of zap's global loggers**, for any number of goroutines that replace them (persistent; p2-su-cfg, 2026-12-24): `_globalMu` guards
+`_globalL` and `_globalS`. It gives the write lock (`ReplaceGlobals`); the read lock (`zap.L`, `zap.S`, not translated) would also need a pool of
+the mutex's reader slots here. -/
+def EtcdGrove.zap.globalsInv : IProp GF :=
+  _root_.Perennial.sync.isRWMutexGuard (globalAddr go_uber_org.zap._globalMu) EtcdGrove.zap.globalLoggers
+
+instance EtcdGrove.zap.globalsInv_persistent : Persistent (EtcdGrove.zap.globalsInv (GF := GF)) := by
+  unfold EtcdGrove.zap.globalsInv; infer_instance
+
+/-- The mutex's guard, from the fresh mutex and the two variables. -/
+theorem EtcdGrove.zap.globalsInv_init [_root_.Perennial.sync.Assumptions] :
+    typedPointsto (GF := GF) (globalAddr go_uber_org.zap._globalMu) (zero_val _root_.Perennial.sync.RWMutex) (DFrac.own 1) ∗
+      EtcdGrove.zap.globalLoggers 1 ⊢ |={⊤}=> EtcdGrove.zap.globalsInv := by
+  iintro ⟨Hmu, HP⟩
+  imod (_root_.Perennial.sync.init_RWMutex EtcdGrove.zap.globalLoggers (E := ⊤) (globalAddr go_uber_org.zap._globalMu)) $$ [HP] Hmu with Hslots
+  · inext; iexact HP
+  obtain ⟨m, hm⟩ : ∃ m, Int.toNat _root_.Perennial.sync.rwmutex.actualMaxReaders = m + 1 :=
+    ⟨_, (Nat.succ_pred_eq_of_pos (Int.lt_toNat.2 (by simpa using _root_.Perennial.sync.actualMaxReaders_pos))).symm⟩
+  rw [hm, List.replicate_succ]
+  icases BigSepL.bigSepL_cons.1 $$ Hslots with ⟨H1, -⟩
+  imodintro
+  unfold EtcdGrove.zap.globalsInv
+  icases _root_.Perennial.sync.ownRWMutex_guard _ _ $$ H1 with ⟨-, #Hg⟩
+  iexact Hg
+
 namespace go_uber_org.zap
 
-instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_uber_org.zap :=
-  define_is_pkg_init iprop(∃ tmin tmax : _root_.Perennial.time.Time,
+/-- `zap`: `_minTimeInt64` and `_maxTimeInt64` hold fixed times (`zap.Time` compares with them), and `_globalMu` guards the global loggers
+(`ReplaceGlobals`; p2-su-cfg, 2026-12-24). -/
+abbrev isInit : IProp GF :=
+  iprop((∃ tmin tmax : _root_.Perennial.time.Time,
     typedPointsto (globalAddr go_uber_org.zap._minTimeInt64) tmin DFrac.discard ∗
-    typedPointsto (globalAddr go_uber_org.zap._maxTimeInt64) tmax DFrac.discard)
+    typedPointsto (globalAddr go_uber_org.zap._maxTimeInt64) tmax DFrac.discard) ∗
+    EtcdGrove.zap.globalsInv)
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_uber_org.zap :=
+  define_is_pkg_init isInit
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_uber_org.zap :=
   build_get_is_pkg_init_wf
+
+theorem isInit_access :
+    isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ⊢ isInit (GF := GF) := by
+  with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.go_uber_org.zap
 
 end go_uber_org.zap
 

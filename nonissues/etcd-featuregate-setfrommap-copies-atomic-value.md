@@ -25,13 +25,11 @@ field, and `atomic.Value` has neither: in a control file it reports the same cal
 
 ## Proof
 
-no, in the sense of `issues/README.md` (it makes no top-level property false). But this line is what keeps the success
-of `SetFromMap`, and so of `Set` (`--feature-gates`), unproved: Perennial's model of `fmt` is stuck on `%v` of a struct
-holding a map. `SetFromMap.wp_proof` and `Set.wp_proof` take the call as a hypothesis (`featuregate.sprintfEnabled.law`,
-`Proof/go_etcd_io/etcd/pkg/v3/featuregate/SprintfEnabled.lean`) and are not linked; their error cases are proved without
-it. What the model lacks is the formatting, not the copy.
+no. The line is proved as it is (`featuregate.wp_sprintfEnabled`,
+`Proof/go_etcd_io/etcd/pkg/v3/featuregate/SprintfEnabled.lean`), for a map of at most `2 ^ 62` entries, and with it the
+success of `SetFromMap` and `Set` (`--feature-gates`). Until Perennial `efe7be682` (2026-12-27) its model of `fmt` was
+stuck on `%v` of a struct holding a map.
 
 ## Notes
 
-`fmt.Sprintf("feature gates: %s", f.String())` would copy nothing (`String` loads the map and takes no lock) and is
-within the model; the log line's text would change from Go's `map[...]` in braces to `key=value` pairs.
+`fmt.Sprintf("feature gates: %s", f.String())` would copy nothing (`String` loads the map and takes no lock); the log line's text would change from Go's `map[...]` in braces to `key=value` pairs.
