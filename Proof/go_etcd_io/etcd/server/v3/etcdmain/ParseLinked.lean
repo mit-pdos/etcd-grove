@@ -2,12 +2,13 @@
 **`newConfig` and `parse` over linked results** (real start-up, 2026-12-24; Lean-first, no Rocq counterpart): the proofs of
 `etcdmain`'s configuration composed with the linked results of `flag`, `pkg/v3/flags`, `featuregate` and `embed`, so that
 each theorem's hypotheses are exactly the specs that are not linked here: functions Perennial proves
-(`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`, `slices.Compact`) or this repository does not translate (`net.ParseIP`).
+(`strings.ToUpper`, `strings.ReplaceAll`, `time.ParseDuration`, `slices.Compact`). `net.ParseIP` is linked here too.
 `parse` is for a deployment's logging (`embed.defaultLogging`), whose loggers (`logutil.CreateDefaultZapLogger`,
 `embed.Config.setupLogging`) are linked here.
 -/
 module
 
+public import Net.Proof.net.ParseIPLinked
 public import Proof.fmt.SprintfStrs
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.newConfig
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.config__parse
