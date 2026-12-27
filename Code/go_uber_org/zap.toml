@@ -62,6 +62,8 @@ imports = ["!*", "go.uber.org/zap/zapcore",
 # in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
 # it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
 # (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
-trusted = ["Stack"]
+# (real start-up, 2026-12-24; coordinator-E, #102 8046781140) `Config.Build` trusted: a weak model, `NewNop`'s logger, a known
+# limitation (`notes/known-limitations.md`). etcd's `main` builds its loggers with it.
+trusted = ["Stack", "Config.Build"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

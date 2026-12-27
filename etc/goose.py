@@ -744,10 +744,16 @@ PROJECTS = [
         # Then (2026-12-24, #102 item 2, approved by zeldovich at 8023858674) 4fdcfabf5, branch
         # `codex1-restore-trailer/2026-12-24` (on 3a7049410). In etcdutl's `copyAndVerifyDB`,
         # `io.ReadFull` reads all 32 checksum bytes even when the first file read is short.
-        # Then (2026-12-25, #102, the fix approved by zeldovich at 8068864787) 886590a69, branch
-        # `goose-lean-timeoutconn/2026-12-25` (one commit on 4fdcfabf5): `transport.timeoutConn` keeps a read's error
+        # Then (2026-12-26, approved by zeldovich) d927d559c, branch
+        # `goose-lean-snaplimit-on-4fdcfabf/2026-12-26` (on 4fdcfabf5): `maintenanceServer.Snapshot` copies at most 64
+        # snapshots at once and refuses further requests with `ErrTooManyRequests`
+        # (issues/etcd-snapshot-rpc-thread-exhaustion.md; tests `TestSnapshotConcurrencyLimit` and
+        # `TestSnapshotManyConcurrentSlowDisk` in the same commit).
+        # Then (2026-12-25, #102, the fix approved by zeldovich at 8068864787; rebased 2026-12-27) 49160b19b, branch
+        # `goose-lean-timeoutconn-on-d927d559/2026-12-27` (one commit on d927d559c, the same patch as the approved
+        # 886590a69 of `goose-lean-timeoutconn/2026-12-25`): `transport.timeoutConn` keeps a read's error
         # until the read deadline is set again (issues/etcd-peer-read-timeout-truncated-header.md).
-        rev="886590a69970c873f994f7ccd02837cde3065e99",
+        rev="49160b19be84ffaccfd2ffb51c299a8c6cbc0a35",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

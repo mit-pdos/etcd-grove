@@ -205,6 +205,9 @@ fi
 # cover a handler that reaches them (Proof/net/ListenerOk.lean). A walk over the elaborated entries, axioms and classes of every
 # environment, with its self-tests; reads the .lake/tcb.json above (its axioms must all be walked)
 "${pcap[@]}" python3 etc/response-readfrom-check.py || fail=1
+# 3e. nothing gives a proof the standard logger's writer or memory (`log.std`, `log.SetOutput`, ...): `ServerServe_implOk` with a nil
+# `ErrorLog` would then be refutable. The mentions in every environment's constants, and pinned texts, with its self-tests (about 20 s)
+"${pcap[@]}" python3 etc/stdlog-check.py || fail=1
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
 # the polarity walk of the axiom reviews (etc/polwalk.py): its self-test only (seconds), on toy axioms; the walk itself is run
@@ -353,6 +356,9 @@ python3 etc/send-check.py || fail=1
 # phase 7 S2 (O2): the specs a service table holds reach no HeapGS (etc/heapfree-check.py)
 python3 etc/heapfree-check.py || fail=1
 python3 etc/pbschema-check.py || fail=1
+# our models of real packages declare their structs as the packages do, or say why not: reflection and `%v`
+# read the model's fields (etc/model-fields-check.py; seconds)
+python3 etc/model-fields-check.py || fail=1
 # raft-entsize: etcd's bootstrapped raft configuration has MaxSizePerMsg = 2^20 (`rnStartCfg`'s
 # `maxMsg`, a field of the bootstrap contract; examples/entsize, about a second)
 if (cd examples && GOWORK=off gotest ./entsize/ > "$tmp/entsize.log" 2>&1); then

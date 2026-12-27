@@ -80,14 +80,14 @@ decodes the empty body without an error.
 ## Proof
 
 yes: with the default timeouts, "a handler gets only requests that were sent" is false of the peer port, and a keep-alive of a live
-lease can be answered "not found". The fork has the fix (886590a69, `etc/goose.py`'s pin). With it a connection of the peer listener meets
+lease can be answered "not found". The fork has the fix (886590a69; `etc/goose.py`'s pin is 49160b19b, the same commit on d927d559c). With it a connection of the peer listener meets
 the contract of a served connection (`connReadOk`, `Proof/net/ListenerOk.lean`: a `Read` that failed keeps failing until the server sets
 the read deadline again), and the specs of `newListener` and `NewListenerWithOpts` (`Spec/go_etcd_io/etcd/client/pkg/v3/transport/`)
 no longer ask for zero timeouts. One failure the fix does not keep: `nonissues/etcd-timeoutconn-deadline-error-not-kept.md`.
 
 ## Fix
 
-No upstream branch; in our fork, `goose-lean-timeoutconn/2026-12-25` (886590a69). `timeoutConn` keeps the error of a failed `Read` and returns it from every later one, until `SetReadDeadline` or
+No upstream branch; in our fork, `goose-lean-timeoutconn/2026-12-25` (886590a69), and the same commit on the snapshot limit, `goose-lean-timeoutconn-on-d927d559/2026-12-27` (49160b19b, the pin). `timeoutConn` keeps the error of a failed `Read` and returns it from every later one, until `SetReadDeadline` or
 `SetDeadline` is called, as a `net.Conn` whose deadline has passed does. The same change is in
 [`fix.patch`](etcd-peer-read-timeout-truncated-header/fix.patch) (`git apply`, on the commit above):
 
