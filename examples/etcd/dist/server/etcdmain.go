@@ -14,8 +14,8 @@ import (
 
 // Args is the command line with which etcd's own binary runs the member c: c's settings (as
 // serverConfig's), and what the proofs do not cover yet turned off: the WAL's purge (--max-wals), the
-// downgrade monitor (--downgrade-check-time) and the gRPC gateway. Everything else is etcd's default
-// (pre-vote is on, unlike serverConfig's). MainLogger's health endpoints are etcd's metrics address here,
+// downgrade monitor (--downgrade-check-time) and the gRPC gateway. Everything else is etcd's default;
+// two of those differ from serverConfig's, which leaves both off: pre-vote and --strict-reconfig-check are on. MainLogger's health endpoints are etcd's metrics address here,
 // which also serves /metrics.
 func Args(c Config) []string {
 	cluster := ""
