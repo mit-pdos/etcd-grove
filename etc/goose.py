@@ -747,7 +747,12 @@ PROJECTS = [
         # Then (2026-12-25, #102, the fix approved by zeldovich at 8068864787) 886590a69, branch
         # `goose-lean-timeoutconn/2026-12-25` (one commit on 4fdcfabf5): `transport.timeoutConn` keeps a read's error
         # until the read deadline is set again (issues/etcd-peer-read-timeout-truncated-header.md).
-        rev="886590a69970c873f994f7ccd02837cde3065e99",
+        # Then (2026-12-26, approved by zeldovich) 1b69907f0, branch `goose-lean-snaplimit/2026-12-26` (on 886590a69;
+        # d927d559c is the same change on 4fdcfabf5): `maintenanceServer.Snapshot` copies at most 64
+        # snapshots at once and refuses further requests with `ErrTooManyRequests`
+        # (issues/etcd-snapshot-rpc-thread-exhaustion.md; tests `TestSnapshotConcurrencyLimit` and
+        # `TestSnapshotManyConcurrentSlowDisk` in the same commit).
+        rev="1b69907f09063fe39ea75dfe069746df3c14c07c",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
