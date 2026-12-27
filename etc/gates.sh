@@ -356,6 +356,9 @@ python3 etc/send-check.py || fail=1
 # phase 7 S2 (O2): the specs a service table holds reach no HeapGS (etc/heapfree-check.py)
 python3 etc/heapfree-check.py || fail=1
 python3 etc/pbschema-check.py || fail=1
+# our models of real packages declare their structs as the packages do, or say why not: reflection and `%v`
+# read the model's fields (etc/model-fields-check.py; seconds)
+python3 etc/model-fields-check.py || fail=1
 # raft-entsize: etcd's bootstrapped raft configuration has MaxSizePerMsg = 2^20 (`rnStartCfg`'s
 # `maxMsg`, a field of the bootstrap contract; examples/entsize, about a second)
 if (cd examples && GOWORK=off gotest ./entsize/ > "$tmp/entsize.log" 2>&1); then

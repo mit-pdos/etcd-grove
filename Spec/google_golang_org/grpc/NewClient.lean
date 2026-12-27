@@ -63,11 +63,12 @@ scheme the options set (`withDefaultScheme(s)`, `.defaultScheme s`) is a lower-c
 `NewClient` parses `s + ":///" + target` when the target does not parse, and for a scheme such as `http://[`
 `url.Parse` reaches its IP-literal branch, which the translation leaves out (stuck); grpc's only caller of
 `withDefaultScheme` passes `"passthrough"`. A target and options satisfying `dialTargetNoErr`
-also exclude failure at construction, without any promise that a later RPC succeeds. -/
+also exclude failure at construction, without any promise that a later RPC succeeds. (#102, 2026-12-25) grpc's `EnableTracing` is `false`
+for good (`tracingOff`). -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ dialOptsAt sl ds ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ tracingOff ∗ dialOptsAt sl ds ∗
       ⌜dialCredsInsecure ds⌝ ∗ ⌜∀ s, GrpcDialOpt.defaultScheme s ∈ ds → grpcSchemeOk s⌝ ∗
       dialTargetOk ds target rb scheme addrs ∗
       [∗list] pc ∈ credsOfDial ds, perRPCCredsOk pc Ok Q }}

@@ -36,6 +36,7 @@ import argparse
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -142,6 +143,19 @@ def go_errors(project, src, out):
     return [l for l in r.stdout.splitlines() if l]
 
 
+def not_source(d, names):
+    """For `copytree`'s `ignore`: what is no file, directory or link, or is gone. A Go test that runs
+    beside this (`etc/gates.sh` runs its checks in parallel) can have a socket open in its package's
+    directory, which cannot be copied."""
+    def source(n):
+        try:
+            m = os.lstat(os.path.join(d, n)).st_mode
+        except FileNotFoundError:
+            return False
+        return stat.S_ISREG(m) or stat.S_ISDIR(m) or stat.S_ISLNK(m)
+    return [n for n in names if not source(n)]
+
+
 def patched_copy(project, src, dest, quiet=False):
     """`src` if `project` has no prophecy patch; else a copy of it under `dest` (made afresh,
     without `.git`) with the patches applied, after checking them (exits on a violation).  The
@@ -163,7 +177,7 @@ def patched_copy(project, src, dest, quiet=False):
         for e in os.listdir(ROOT):
             if e not in (top, ".git", ".lake"):
                 os.symlink(os.path.join(ROOT, e), os.path.join(dest, e))
-        shutil.copytree(os.path.join(ROOT, top), os.path.join(dest, top), symlinks=True)
+        shutil.copytree(os.path.join(ROOT, top), os.path.join(dest, top), ignore=not_source, symlinks=True)
         out = os.path.join(dest, rel)
     else:
         shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".git"), symlinks=True)

@@ -51,7 +51,7 @@ theorem tickToDur.wp_proof [HasExt reflectExt] : tickToDur.spec (GF := GF) (hG :
       unfold _root_.Perennial.fmt.stringMethodSpec
       imodintro
       iintro %Φ' HΦ'
-      wp_apply time.Duration.wp_String as %s' -
+      wp_apply time.Duration.wp_String
       iapply HΦ'
     · iapply BigSepL2.bigSepL2_nil.2
       itrivial

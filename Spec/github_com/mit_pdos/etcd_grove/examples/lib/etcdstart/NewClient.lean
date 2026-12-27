@@ -10,6 +10,7 @@ with no proxy (`clientNoProxy`, since 2026-11-24), or an error and `nil`.
 -/
 module
 
+public import Proof.google_golang_org.grpc.TracingOff
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients
 
 @[expose] public section
@@ -33,7 +34,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
 abbrev NewClient.spec : Prop :=
   ∀ (addr : GoString) (lg : Loc) (V : client.WEnv GF),
   plainEndpoint addr → threadBound GF ≤ 2 ^ 30 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗ tracingOff ∗ levelTok 0 ∗ (-- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
       zapLoggerOk lg) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClient))
       (Val #addr)) (Val #lg))
