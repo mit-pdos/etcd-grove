@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (134)
+## Not reported (135)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -108,6 +108,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a member removed from the cluster never stops while a client has stalled reading a snapshot from it](etcd-removed-member-stalled-snapshot-no-stop.md) | no | etcd-io/etcd#14338 issue closed; etcd-io/etcd#22189 issue open |
 | [etcdserver: a new single-member cluster that crashes before its first WAL save never becomes ready again](etcd-restart-before-first-save-no-voters.md) | no |  |
 | [mvcc: a physical compaction request hangs if the member installs a snapshot while its compaction waits behind another](etcd-restore-pending-compaction-unclosed.md) | no | etcd-io/etcd#11817 pr merged; etcd-io/etcd#10079 pr closed |
+| [etcdserver: many concurrent snapshot requests on a slow disk crash the member with "thread exhaustion"](etcd-snapshot-rpc-thread-exhaustion.md) | no |  |
 | [server: a require-leader stream's context returns a non-nil Err while its Done channel is still open](etcd-stream-interceptor-err-before-done.md) | no | etcd-io/etcd#12196 pr merged; golang/go#75533 issue closed |
 | [client/pkg/transport: ClientConfig with EmptyCN panics if the certificate file is rewritten while it loads](etcd-transport-emptycn-cert-reread-panic.md) | no | etcd-io/etcd#10343 pr merged |
 | [wal: after a failed write, `Sync` returns nil although an earlier `Save` was never written](etcd-wal-flush-error-drops-buffered-state.md) | no | etcd-io/etcd#10219 issue closed |

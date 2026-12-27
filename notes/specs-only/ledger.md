@@ -68213,3 +68213,24 @@ The two production deployment statements are unchanged.
 - **Change** (`p2-su-loglevel/2026-12-25`): `logutilInit` has `DefaultLogLevel ↦□ "info"`, proved by the initializer. `etcdmain.level_row` gives the row from `isPkgInit etcdmain`, and the
   premise is gone from those four and from `Stage1.etcdMain_run`, whose level is now `"info"`.
 - **Decision**: approved by coordinator-E (issue #102, comment 8083570616): the 13 axioms whose statements reach the fact change meaning with no change of text.
+
+### 2026-12-25: `time.Duration.String` returned some string
+
+- **Spec**: `time.Duration.String.spec`, and Perennial's specs of `Duration.format`, `fmtInt` and `fmtFrac` under it.
+- **Defect**: too weak. They said how many bytes are written, not which. A program that passes a period on a command line (`mainArgs`: `--corrupt-check-time`) needs the text that
+  `time.ParseDuration` reads back.
+- **Change**: `String` returns `time.durationString` of the duration, `time.durationText` when it is not negative; the three others say which bytes. Proved, no axiom. Callers adapted.
+- **Decision**: made. The specs belong in Perennial (`notes/perennial-changes.md`).
+
+### 2026-12-26: `Maintenance.Snapshot` copies at most 64 snapshots at once
+
+- **Spec**: `v3rpc.maintFields` (the inner Maintenance receiver, `Spec/.../v3rpc/NewMaintenanceHash.lean`), and the statements of the `Snapshot` handler's linked theorems, which take the
+  receiver's fields one by one.
+- **Defect**: none in the specs; the code changed (issues/etcd-snapshot-rpc-thread-exhaustion.md, the fork's fix `d927d559c`). The handler reads a new field, `snapshots`.
+- **Change**: `v3rpc.snapSlots ms`, persistent, is the last conjunct of `maintFields`: the field holds a channel whose elements carry nothing. The constructor proves it. The handler's
+  postcondition is unchanged: it already allowed an error reply with nothing sent, which is what a refused request gets. The limit itself is not stated: no proof uses it.
+- **Trust base**: one row moves, `v3rpc.logUnaryRequestStats.implOk` 17864356087311125203 -> 11825376173437853566, because the axiom takes the package's `Assumptions`, which cover the changed code;
+  its statement is the same. Approved by coordinator-E for `acbdef08ad8` (#102 8109651220), in the baseline and 8 collections.
+- **Refusals in deployed programs**: none treats one as a panic. No deployed program calls the RPC; the only Go caller, `examples/etcd/dist/backup` (`backup.Run`, through etcdutl's `Save`), returns
+  `false` when `Save` fails, and only its own test imports it.
+- **Decision**: made; no axiom, no premise.

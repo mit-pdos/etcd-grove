@@ -65,7 +65,7 @@ public import Proof.flag.uintValue__String
 public import Perennial.Proof.strings.Link
 public import Perennial.Proof.math.bits.Link
 public import Perennial.Proof.slices.Link
-public import Proof.time.Duration__String
+public import Proof.time.DurationLinked
 
 @[expose] public section
 
@@ -114,7 +114,7 @@ theorem wp_newDurationValue :
 
 theorem durationValue.wp_String :
     EtcdGrove.flag.durationValue.String.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.flag.durationValue.String.wp_proof EtcdGrove.time.Duration.String.wp_proof
+  EtcdGrove.flag.durationValue.String.wp_proof EtcdGrove.time.Duration.String.linked
 
 theorem FlagSet.wp_VarText :
     EtcdGrove.flag.FlagSet.Var.specText (GF := GF) (hG := hG) :=

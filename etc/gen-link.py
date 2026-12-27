@@ -994,7 +994,9 @@ EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
 # (#102 item 12, 2026-12-22) `Client.Close` over grpc's `ClientConn.Close`, proved, and a context's `Err()`
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.CloseLinked", "Proof.context.Link"]
 # (perennial#759, 2026-12-23) `Duration.String` (`=` callee: the server's Link defines the linked name)
-EXTRA_IMPORTS.setdefault("--cache", []).append("Proof.time.Duration__String")
+EXTRA_IMPORTS.setdefault("--cache", []).append("Proof.time.DurationLinked")
+# (2026-12-25) its proof over `format`'s, linked
+EXTRA_IMPORTS.setdefault("--server", []).append("Proof.time.DurationLinked")
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:
@@ -1129,7 +1131,7 @@ LEAN_FIRST["--flag"] = ("link-lean-first-flag.txt", "_root_.Perennial.flag", "_r
                         "The proofs of Go's `flag` package", [""])
 NAMESPACED["--flag"] = "flag"
 EXTRA_IMPORTS["--flag"] = ["Perennial.Proof.strings.Link", "Perennial.Proof.math.bits.Link",
-                           "Perennial.Proof.slices.Link", "Proof.time.Duration__String"]
+                           "Perennial.Proof.slices.Link", "Proof.time.DurationLinked"]
 # etcd's `pkg/v3/flags` (real start-up, 2026-12-24), over `--flag`'s results and zap's logger
 LEAN_FIRST["--flags"] = ("link-lean-first-flags.txt", "go_etcd_io.etcd.pkg.v3.flags", "go_etcd_io.etcd.pkg.v3.flags.Assumptions",
                          "The proofs of etcd's flag values (`pkg/v3/flags`)", [""])

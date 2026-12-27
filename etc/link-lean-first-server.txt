@@ -400,7 +400,7 @@ attribute_Int64:
 attribute_Bool:
 attribute_Int:
 strconv_FormatBool:
-time_Duration__String:
+time_Duration__String: =time.Duration.format.linked
 prometheus_HistogramVec__WithLabelValues:
 traceutil_Trace__LogIfLong: traceutil_Trace__LogWithStepThreshold
 traceutil_Trace__GetStartTime:
