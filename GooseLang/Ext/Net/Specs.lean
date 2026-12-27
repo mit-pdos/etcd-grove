@@ -78,6 +78,28 @@ section algebra
 @[simp] theorem accepted_setLock (cn : NetConn) (s b : Bool) :
     (cn.setLock s b).accepted = cn.accepted := by cases s <;> rfl
 
+@[simp] theorem exp_setEnd (cn : NetConn) (s t : Bool) (st : NetEnd) :
+    (cn.setEnd s st).exp t = cn.exp t := by cases s <;> cases t <;> rfl
+@[simp] theorem exp_setOut (cn : NetConn) (s t : Bool) (d : NetDir) :
+    (cn.setOut s d).exp t = cn.exp t := by cases s <;> cases t <;> rfl
+@[simp] theorem exp_setLock (cn : NetConn) (s t b : Bool) :
+    (cn.setLock s b).exp t = cn.exp t := by cases s <;> cases t <;> rfl
+@[simp] theorem exp_setExp (cn : NetConn) (s t b : Bool) :
+    (cn.setExp s b).exp t = if s = t then b else cn.exp t := by cases s <;> cases t <;> rfl
+@[simp] theorem endSt_setExp (cn : NetConn) (s t b : Bool) :
+    (cn.setExp s b).endSt t = cn.endSt t := by cases s <;> cases t <;> rfl
+@[simp] theorem out_setExp (cn : NetConn) (s t b : Bool) :
+    (cn.setExp s b).out t = cn.out t := by cases s <;> cases t <;> rfl
+@[simp] theorem lock_setExp (cn : NetConn) (s t b : Bool) :
+    (cn.setExp s b).lock t = cn.lock t := by cases s <;> cases t <;> rfl
+@[simp] theorem addr_setExp (cn : NetConn) (s b : Bool) :
+    (cn.setExp s b).addr = cn.addr := by cases s <;> rfl
+@[simp] theorem accepted_setExp (cn : NetConn) (s b : Bool) :
+    (cn.setExp s b).accepted = cn.accepted := by cases s <;> rfl
+
+theorem setExp_exp_self (cn : NetConn) (s : Bool) : cn.setExp s (cn.exp s) = cn := by
+  cases s <;> rfl
+
 theorem setEnd_endSt_self (cn : NetConn) (s : Bool) : cn.setEnd s (cn.endSt s) = cn := by
   cases s <;> rfl
 
@@ -321,43 +343,73 @@ theorem netCtx_lookup (hG : NetGS GF) (g : NetGlobal) (c : Nat) (γ : ConnNames)
 
 
 /-- The connection's part of the context, by the end `s` and the direction `t`: their ghost
-variables, and the context back for any new state of them. -/
+variables and the end's read-deadline counter (D27), and the context back for any new state of them. -/
+theorem connCtx_accX [AllG GF] (γ : ConnNames) (cn : NetConn) (s t : Bool) :
+    connCtx (GF := GF) γ cn ⊢ ⌜γ.addr = cn.addr⌝ ∗
+      ghostVar (γ.v s) (1 : Qp).half (cn.endSt s) ∗ ghostVar (γ.q t) (1 : Qp).half (cn.out t) ∗
+      expCtx (γ.e s) (cn.endSt s) (cn.exp s) ∗
+      ∀ st' d' x', ghostVar (γ.v s) (1 : Qp).half st' -∗ ghostVar (γ.q t) (1 : Qp).half d' -∗
+        expCtx (γ.e s) st' x' -∗ connCtx γ (((cn.setEnd s st').setOut t d').setExp s x') := by
+  unfold connCtx
+  iintro ⟨%Ha, Hv0, Hv1, Hq0, Hq1, Hl0, Hl1, He0, He1⟩
+  cases s <;> cases t
+  · iframe Hv0 Hq0 He0
+    isplitr
+    · ipureintro; exact Ha
+    iintro %st' %d' %x' Hv Hq He
+    simp only [endSt_setOut, endSt_setEnd, endSt_setExp, out_setOut, out_setEnd, out_setExp,
+      addr_setOut, addr_setEnd, addr_setExp, lock_setOut, lock_setEnd, lock_setExp, exp_setExp,
+      exp_setOut, exp_setEnd, ↓reduceIte, Bool.false_eq_true]
+    iframe Hv Hq He Hv1 Hq1 He1 Hl0 Hl1
+    ipureintro; exact Ha
+  · iframe Hv0 Hq1 He0
+    isplitr
+    · ipureintro; exact Ha
+    iintro %st' %d' %x' Hv Hq He
+    simp only [endSt_setOut, endSt_setEnd, endSt_setExp, out_setOut, out_setEnd, out_setExp,
+      addr_setOut, addr_setEnd, addr_setExp, lock_setOut, lock_setEnd, lock_setExp, exp_setExp,
+      exp_setOut, exp_setEnd, ↓reduceIte, Bool.false_eq_true, Bool.true_eq_false]
+    iframe Hv Hq He Hv1 Hq0 He1 Hl0 Hl1
+    ipureintro; exact Ha
+  · iframe Hv1 Hq0 He1
+    isplitr
+    · ipureintro; exact Ha
+    iintro %st' %d' %x' Hv Hq He
+    simp only [endSt_setOut, endSt_setEnd, endSt_setExp, out_setOut, out_setEnd, out_setExp,
+      addr_setOut, addr_setEnd, addr_setExp, lock_setOut, lock_setEnd, lock_setExp, exp_setExp,
+      exp_setOut, exp_setEnd, ↓reduceIte, Bool.false_eq_true, Bool.true_eq_false]
+    iframe Hv Hq He Hv0 Hq1 He0 Hl0 Hl1
+    ipureintro; exact Ha
+  · iframe Hv1 Hq1 He1
+    isplitr
+    · ipureintro; exact Ha
+    iintro %st' %d' %x' Hv Hq He
+    simp only [endSt_setOut, endSt_setEnd, endSt_setExp, out_setOut, out_setEnd, out_setExp,
+      addr_setOut, addr_setEnd, addr_setExp, lock_setOut, lock_setEnd, lock_setExp, exp_setExp,
+      exp_setOut, exp_setEnd, ↓reduceIte, Bool.true_eq_false]
+    iframe Hv Hq He Hv0 Hq0 He0 Hl0 Hl1
+    ipureintro; exact Ha
+
+/-- `connCtx_accX` for an end's state whose read deadline does not change. -/
 theorem connCtx_acc [AllG GF] (γ : ConnNames) (cn : NetConn) (s t : Bool) :
     connCtx (GF := GF) γ cn ⊢ ⌜γ.addr = cn.addr⌝ ∗
       ghostVar (γ.v s) (1 : Qp).half (cn.endSt s) ∗ ghostVar (γ.q t) (1 : Qp).half (cn.out t) ∗
-      ∀ st' d', ghostVar (γ.v s) (1 : Qp).half st' -∗ ghostVar (γ.q t) (1 : Qp).half d' -∗
+      ∀ st' d', ⌜st'.rdl = (cn.endSt s).rdl ∧ st'.rseq = (cn.endSt s).rseq⌝ -∗
+        ghostVar (γ.v s) (1 : Qp).half st' -∗ ghostVar (γ.q t) (1 : Qp).half d' -∗
         connCtx γ ((cn.setEnd s st').setOut t d') := by
-  unfold connCtx
-  iintro ⟨%Ha, Hv0, Hv1, Hq0, Hq1, Hl0, Hl1⟩
-  cases s <;> cases t
-  · iframe Hv0 Hq0
-    isplitr; · ipureintro; exact Ha
-    iintro %st' %d' Hv Hq
-    simp only [endSt_setOut, endSt_setEnd, out_setOut, out_setEnd, addr_setOut, addr_setEnd,
-      lock_setOut, lock_setEnd, ↓reduceIte, Bool.false_eq_true]
-    iframe Hv Hq Hv1 Hq1 Hl0 Hl1
-    ipureintro; exact Ha
-  · iframe Hv0 Hq1
-    isplitr; · ipureintro; exact Ha
-    iintro %st' %d' Hv Hq
-    simp only [endSt_setOut, endSt_setEnd, out_setOut, out_setEnd, addr_setOut, addr_setEnd,
-      lock_setOut, lock_setEnd, ↓reduceIte, Bool.false_eq_true, Bool.true_eq_false]
-    iframe Hv Hq Hv1 Hq0 Hl0 Hl1
-    ipureintro; exact Ha
-  · iframe Hv1 Hq0
-    isplitr; · ipureintro; exact Ha
-    iintro %st' %d' Hv Hq
-    simp only [endSt_setOut, endSt_setEnd, out_setOut, out_setEnd, addr_setOut, addr_setEnd,
-      lock_setOut, lock_setEnd, ↓reduceIte, Bool.false_eq_true, Bool.true_eq_false]
-    iframe Hv Hq Hv0 Hq1 Hl0 Hl1
-    ipureintro; exact Ha
-  · iframe Hv1 Hq1
-    isplitr; · ipureintro; exact Ha
-    iintro %st' %d' Hv Hq
-    simp only [endSt_setOut, endSt_setEnd, out_setOut, out_setEnd, addr_setOut, addr_setEnd,
-      lock_setOut, lock_setEnd, ↓reduceIte, Bool.true_eq_false]
-    iframe Hv Hq Hv0 Hq0 Hl0 Hl1
-    ipureintro; exact Ha
+  iintro H
+  icases connCtx_accX γ cn s t $$ H with ⟨%Ha, Hv, Hq, He, Hcl⟩
+  iframe Hv Hq
+  isplitr
+  · ipureintro; exact Ha
+  iintro %st' %d' %h Hv Hq
+  have hx : ((cn.setEnd s st').setOut t d').setExp s (cn.exp s) = (cn.setEnd s st').setOut t d' := by
+    cases s <;> cases t <;> rfl
+  rw [← hx]
+  iapply Hcl $$ Hv Hq
+  unfold expCtx expVal
+  rw [h.1, h.2]
+  iexact He
 
 /-- The connection's part of the context, by the end `s` (its state, the direction from it and its
 write lock, D25): their ghost variables and the lock's part, and the context back for any new state
@@ -369,21 +421,21 @@ theorem connCtx_accW [AllG GF] (γ : ConnNames) (cn : NetConn) (s : Bool) :
       ∀ d' b, ghostVar (γ.v s) (1 : Qp).half (cn.endSt s) -∗ ghostVar (γ.q s) (1 : Qp).half d' -∗
         lockCtx (γ.wl s) b -∗ connCtx γ ((cn.setOut s d').setLock s b) := by
   unfold connCtx
-  iintro ⟨%Ha, Hv0, Hv1, Hq0, Hq1, Hl0, Hl1⟩
+  iintro ⟨%Ha, Hv0, Hv1, Hq0, Hq1, Hl0, Hl1, He0, He1⟩
   cases s
   · iframe Hv0 Hq0 Hl0
     isplitr; · ipureintro; exact Ha
     iintro %d' %b Hv Hq Hl
     simp only [endSt_setOut, endSt_setLock, out_setOut, out_setLock, addr_setOut, addr_setLock,
-      lock_setOut, lock_setLock, ↓reduceIte, Bool.false_eq_true]
-    iframe Hv Hq Hv1 Hq1 Hl Hl1
+      lock_setOut, lock_setLock, exp_setOut, exp_setLock, ↓reduceIte, Bool.false_eq_true]
+    iframe Hv Hq Hv1 Hq1 Hl Hl1 He0 He1
     ipureintro; exact Ha
   · iframe Hv1 Hq1 Hl1
     isplitr; · ipureintro; exact Ha
     iintro %d' %b Hv Hq Hl
     simp only [endSt_setOut, endSt_setLock, out_setOut, out_setLock, addr_setOut, addr_setLock,
-      lock_setOut, lock_setLock, ↓reduceIte, Bool.true_eq_false]
-    iframe Hv Hq Hv0 Hq0 Hl0 Hl
+      lock_setOut, lock_setLock, exp_setOut, exp_setLock, ↓reduceIte, Bool.true_eq_false]
+    iframe Hv Hq Hv0 Hq0 Hl0 Hl He0 He1
     ipureintro; exact Ha
 
 theorem ghostVar_alloc_halves {A : Type} [Pos.Countable A] [AllG GF] (a : A) :
@@ -532,7 +584,8 @@ theorem wp_net_op (o : String) (v : val) (hv : v.isPanic = false) (Φ : val → 
 
 /-- An operation on the end `s` of `c` and the direction from its end `t`, whose outcome rule on
 the connection (when it exists) takes an outcome of `Out` (the end's state and the direction
-before, the result, the end's state and the direction after) and writes the connection back. The
+before, the result, the end's state and the direction after) and writes the connection back, the
+end's read deadline as it was (`Hrdl`, D27). The
 update is opened only at the outcome (a stutter, a wait, does not open it: `wp_net_op`). -/
 theorem wp_net_endOp (o : String) (v : val) (hv : v.isPanic = false) (c : Nat) (s t : Bool)
     (Out : NetEnd → NetDir → val → NetEnd → NetDir → Prop)
@@ -541,6 +594,7 @@ theorem wp_net_endOp (o : String) (v : val) (hv : v.isPanic = false) (c : Nat) (
       IsNetStep o v σ g e' σ' g' →
         σ' = σ ∧ ∃ cn st' d' w, g.conns !! c = some cn ∧ Out (cn.endSt s) (cn.out t) w st' d' ∧
           e' = Val w ∧ g' = g.setConn c ((cn.setEnd s st').setOut t d'))
+    (Hrdl : ∀ st d w st' d', Out st d w st' d' → st'.rdl = st.rdl ∧ st'.rseq = st.rseq)
     (a : GoString) (Φ : val → IProp GF) :
     netConnAt netG c a -∗
     (|={E,∅}=> ∃ st d, netEnd netG c s st ∗ netDir netG c t d ∗
@@ -577,7 +631,7 @@ theorem wp_net_endOp (o : String) (v : val) (hv : v.isPanic = false) (c : Nat) (
   iframe Hl
   isplitr [HΦ]
   · iapply Hgclose $$ %_ %(And.intro (by simp) (by simp))
-    iapply Hcclose $$ Hv Hq
+    iapply Hcclose $$ %_ %_ %(Hrdl _ _ _ _ _ Hout) Hv Hq
   iapply wp_value'
   iexact HΦ
 
@@ -585,6 +639,131 @@ theorem wp_net_endOp (o : String) (v : val) (hv : v.isPanic = false) (c : Nat) (
 def ReadRes.got : ReadRes → List w8
   | .bytes bs => bs
   | _ => []
+
+/-- A read times out only with a read deadline set. -/
+theorem readOutcome_timeout_rdl {st : NetEnd} {d d' : NetDir} {n : Nat}
+    (h : ReadOutcome st d n (.err .timeout) d') : st.rdl = true := by
+  unfold ReadOutcome at h
+  split at h
+  · cases h.1
+  · split at h
+    · cases h.1
+    · rcases h with h | ⟨k, -, h⟩ <;>
+      rcases h with ⟨_, _, _, _, h, -⟩ | ⟨-, -, h, -⟩ | ⟨-, -, h, -⟩ | ⟨h, -, -⟩ <;>
+        first | exact h | cases h
+
+/-- D27. A read that returns a byte finds the end's read deadline not expired. -/
+theorem expired_got {st : NetEnd} {d d' : NetDir} {n : Nat} {r : ReadRes} {exp : Bool}
+    (h : ReadOutcome st d n r d') (hx : ExpiredOk st exp n r) (hr : exp = true → st.rdl = true)
+    (hg : r.got ≠ []) : exp = false := by
+  cases exp with
+  | false => rfl
+  | true =>
+    exfalso
+    have hc : st.closed = false := by
+      cases hc : st.closed with
+      | false => rfl
+      | true =>
+        unfold ReadOutcome at h
+        rw [ite_eq_left hc] at h
+        rw [h.1] at hg; exact (hg rfl).elim
+    have hn : n ≠ 0 := by
+      intro hn
+      unfold ReadOutcome at h
+      rw [ite_eq_right (by simp [hc]), ite_eq_left hn] at h
+      rw [h.1] at hg; exact hg rfl
+    rw [hx rfl hc (hr rfl) hn] at hg
+    exact hg rfl
+
+/-- D1, D27. `Read` of `n` bytes at the end `s` of `c`, from the direction towards it (`ReadOutcome`),
+by a caller that may know that a read at `s` timed out when the end's read deadline had been set `k`
+times (`x = some k`, `netExpired`): a read that returns a byte finds it set more often (`k < st.rseq`).
+A `timeout` gives `netExpired` at the present count. `wp_net_Read` is the same without the two. -/
+theorem wp_net_Read_exp (c : Nat) (s : Bool) (a : GoString) (n : w64) (x : Option Nat)
+    (Φ : val → IProp GF) :
+    netConnAt netG c a -∗ (∀ k, ⌜x = some k⌝ -∗ netExpired netG c s k) -∗
+    (|={E,∅}=> ∃ st d, netEnd netG c s st ∗ netDir netG c (!s) d ∗
+      ∀ r d', ⌜ReadOutcome st d n.toNat r d' ∧ (∀ k, x = some k → r.got ≠ [] → k < st.rseq)⌝ -∗
+        netEnd netG c s st -∗ netDir netG c (!s) d' -∗
+        (⌜r = .err .timeout⌝ → netExpired netG c s st.rseq) ={∅,E}=∗ Φ r.toVal) -∗
+    WP (ExternalOp netExt.name "Read" (Val (PairV (#(endId c s)) (#n)))) @ sk; E {{ Φ }} := by
+  letI := (netG (G := G)).allG
+  iintro #Hat Hx HAU
+  ihave #Hat' := Hat
+  unfold netConnAt
+  icases Hat' with ⟨%γ, #Hγ, %Hγa⟩
+  iapply wp_net_op "Read" _ (by simp) Φ
+  inext
+  iintro %σ %g %e' %σ' %g' %Hst Hl Hg
+  icases netCtx_acc _ g c γ $$ Hg Hγ with ⟨%cn, %hcn, Hcc, Hgclose⟩
+  obtain ⟨e0, n0, c0, s0, hv, ⟨hb0, he0⟩, ⟨cn', r, d', hcn', hout, hexp, rfl, rfl⟩, rfl⟩ :=
+    Hst.resolve_right fun ⟨hnv, _⟩ => hnv ⟨endId c s, n, c, s, rfl, ⟨Hγa.2.2, rfl⟩, by simp [hcn]⟩
+  obtain ⟨he, rfl⟩ := pair_w64_inj hv
+  obtain ⟨rfl, rfl⟩ := endId_inj Hγa.2.2 hb0 (he.trans he0)
+  rw [hcn] at hcn'
+  cases hcn'
+  icases connCtx_accX γ cn s (!s) $$ Hcc with ⟨%Haddr, Hv, Hq, He, Hcclose⟩
+  unfold expCtx
+  icases He with ⟨He, %Hrdl⟩
+  -- what the caller knows of the counter
+  ihave %Hk : ⌜∀ k, x = some k → r.got ≠ [] → k < (cn.endSt s).rseq⌝ $$ [Hx He]
+  · cases x with
+    | none => ipureintro; intro k h; cases h
+    | some k =>
+      ihave Hx := Hx $$ %k %rfl
+      unfold netExpired
+      icases Hx with ⟨%γ', #Hγ', Hlb⟩
+      icases netNames_agree _ c γ γ' $$ Hγ Hγ' with %Heq
+      subst Heq
+      icases monoNatLbOwn_valid (γ.e s) 1 _ _ $$ He Hlb with %hv
+      ipureintro
+      intro k' h hg
+      cases h
+      have := expired_got hout hexp Hrdl hg
+      have h2 := hv.2
+      unfold expVal at h2
+      rw [this] at h2
+      simp only [Bool.false_eq_true, ↓reduceIte] at h2
+      omega
+  imod HAU with ⟨%st, %d, Hend, Hdir, Hk⟩
+  icases netEnd_open _ c s st γ $$ Hγ Hend with Hv'
+  icases netDir_open _ c (!s) d γ $$ Hγ Hdir with ⟨Hq', Htk⟩
+  icases ghostVar_agree $$ Hv' Hv with %Hst
+  icases ghostVar_agree $$ Hq' Hq with %Hd
+  subst Hst Hd
+  imod ghostVar_update_halves d' $$ Hq' Hq with ⟨Hq', Hq⟩
+  imod mono_nat_own_update (GF := GF)
+    (expVal (cn.endSt s) (cn.exp s || decide (r = .err .timeout)))
+    (by unfold expVal; cases cn.exp s <;> cases decide (r = .err .timeout) <;> simp) $$ He
+    with ⟨He, #Hlb⟩
+  imod Hk $$ %r %d' %(And.intro hout Hk) [Hv'] [Hq' Htk] [] with HΦ
+  · iapply netEnd_intro $$ Hγ Hv'
+  · iapply netDir_intro $$ Hγ Hq' Htk
+  · iintro %hr
+    unfold netExpired
+    iexists γ
+    iframe Hγ
+    have : expVal (cn.endSt s) (cn.exp s || decide (r = .err .timeout)) = 2 * (cn.endSt s).rseq + 1 := by
+      unfold expVal; simp [hr]
+    rw [this]
+    iexact Hlb
+  imodintro
+  iframe Hl
+  isplitr [HΦ]
+  · have hset : (cn.setOut (!s) d') = (cn.setEnd s (cn.endSt s)).setOut (!s) d' := by
+      rw [setEnd_endSt_self]
+    rw [hset]
+    iapply Hgclose $$ %_ %(And.intro (by simp) (by simp))
+    iapply Hcclose $$ Hv Hq
+    iframe He
+    ipureintro
+    intro h
+    rcases Bool.or_eq_true _ _ |>.mp h with h | h
+    · exact Hrdl h
+    · rw [of_decide_eq_true h] at hout
+      exact readOutcome_timeout_rdl hout
+  iapply wp_value'
+  iexact HΦ
 
 /-- D1. `Read` of `n` bytes at the end `s` of `c`, from the direction towards it
 (`ReadOutcome`). -/
@@ -595,24 +774,14 @@ theorem wp_net_Read (c : Nat) (s : Bool) (a : GoString) (n : w64) (Φ : val → 
         netDir netG c (!s) d' ={∅,E}=∗ Φ r.toVal) -∗
     WP (ExternalOp netExt.name "Read" (Val (PairV (#(endId c s)) (#n)))) @ sk; E {{ Φ }} := by
   iintro #Hat HAU
-  iapply wp_net_endOp "Read" (PairV (#(endId c s)) (#n)) (by simp) c s (!s)
-    (fun st d w st' d' => st' = st ∧ ∃ r, ReadOutcome st d n.toNat r d' ∧ w = r.toVal)
-    ?_ a Φ $$ Hat
-  · intro σ g e' σ' g' cn0 hb hcn0 hst
-    rcases hst with ⟨e0, n0, c0, s0, hv, ⟨hb0, he0⟩, ⟨cn, r, d', hcn, hout, rfl, rfl⟩, rfl⟩ |
-      ⟨hnv, -⟩
-    · obtain ⟨he, rfl⟩ := pair_w64_inj hv
-      obtain ⟨rfl, rfl⟩ := endId_inj hb hb0 (he.trans he0)
-      exact ⟨rfl, cn, cn.endSt s, d', r.toVal, hcn, ⟨rfl, r, hout, rfl⟩, rfl,
-        by rw [setEnd_endSt_self]⟩
-    · exact absurd ⟨endId c s, n, c, s, rfl, ⟨hb, rfl⟩, by simp [hcn0]⟩ hnv
-  · imod HAU with ⟨%st, %d, Hend, Hdir, Hk⟩
-    imodintro
-    iexists st, d
-    iframe Hend Hdir
-    iintro %w %st' %d' %Hout Hend Hdir
-    obtain ⟨rfl, r, Hr, rfl⟩ := Hout
-    iapply Hk $$ %r %d' %Hr Hend Hdir
+  iapply wp_net_Read_exp c s a n none Φ $$ Hat []
+  · iintro %k %h; cases h
+  imod HAU with ⟨%st, %d, Hend, Hdir, Hk⟩
+  imodintro
+  iexists st, d
+  iframe Hend Hdir
+  iintro %r %d' %Hr Hend Hdir -
+  iapply Hk $$ %r %d' %Hr.1 Hend Hdir
 
 /-- D25. Our write-lock token and the network's part of a free lock: impossible. -/
 theorem netWLock_lockCtx_free (hG : NetGS GF) (c : Nat) (s : Bool) (γ : ConnNames) :
@@ -734,7 +903,10 @@ theorem wp_net_Close (c : Nat) (s : Bool) (a : GoString) (Φ : val → IProp GF)
   iintro #Hat HAU
   iapply wp_net_endOp "Close" (#(endId c s)) (by simp) c s s
     (fun st d w st' d' => ∃ res, CloseOutcome st d res st' d' ∧ w = #(errCode res))
-    ?_ a Φ $$ Hat
+    ?_ (by
+      rintro st d w st' d' ⟨res, h, -⟩
+      unfold CloseOutcome at h
+      split at h <;> (rw [h.2.1]; exact ⟨rfl, rfl⟩)) a Φ $$ Hat
   · intro σ g e' σ' g' cn0 hb hcn0 hst
     rcases hst with ⟨e0, c0, s0, hv, ⟨hb0, he0⟩, ⟨cn, res, st', d', hcn, hout, rfl, rfl⟩, rfl⟩ |
       ⟨hnv, -⟩
@@ -761,7 +933,7 @@ theorem wp_net_CloseWrite (c : Nat) (s : Bool) (a : GoString) (Φ : val → IPro
   iapply wp_net_endOp "CloseWrite" (#(endId c s)) (by simp) c s s
     (fun st d w st' d' => st' = st ∧ ∃ res, CloseWriteOutcome st d res d' ∧
       w = #(errCode res))
-    ?_ a Φ $$ Hat
+    ?_ (by rintro st d w st' d' ⟨rfl, -⟩; exact ⟨rfl, rfl⟩) a Φ $$ Hat
   · intro σ g e' σ' g' cn0 hb hcn0 hst
     rcases hst with ⟨e0, c0, s0, hv, ⟨hb0, he0⟩, ⟨cn, res, d', hcn, hout, rfl, rfl⟩, rfl⟩ |
       ⟨hnv, -⟩
@@ -777,6 +949,24 @@ theorem wp_net_CloseWrite (c : Nat) (s : Bool) (a : GoString) (Φ : val → IPro
     iintro %w %st' %d' %Hout Hend Hdir
     obtain ⟨rfl, res, Hc, rfl⟩ := Hout
     iapply Hk $$ %res %d' %Hc Hend Hdir
+
+/-- D27. A `SetDeadline` step raises the read deadline's counter, or leaves it as it is; and only a
+deadline that is set has expired after it. -/
+theorem deadline_exp {st st' : NetEnd} {kind : w64} {set : Bool} {res : Option NetErr} {exp : Bool}
+    (h : DeadlineOutcome st kind set res st') (hr : exp = true → st.rdl = true) :
+    expVal st exp ≤ expVal st' (if res = none ∧ kind ≠ W64 2 then false else exp) ∧
+      ((if res = none ∧ kind ≠ W64 2 then false else exp) = true → st'.rdl = true) := by
+  unfold DeadlineOutcome at h
+  split at h
+  · obtain ⟨rfl, rfl⟩ := h
+    simpa using hr
+  · obtain ⟨rfl, rfl⟩ := h
+    by_cases hk : kind = W64 2
+    · subst hk
+      simpa [expVal] using hr
+    · simp only [hk, ne_eq, not_false_eq_true, and_self, ↓reduceIte, Bool.false_eq_true,
+        false_implies, and_true, expVal]
+      cases exp <;> simp <;> omega
 
 /-- D5. `SetDeadline` of the deadlines of kind `kind` of the end `s` of `c`, to the time whose
 words are `wall` and `ext` (`DeadlineOutcome`; set unless the time is zero). -/
@@ -813,11 +1003,16 @@ theorem wp_net_SetDeadline (c : Nat) (s : Bool) (a : GoString) (kind wall ext : 
   icases netCtx_acc _ g c γ $$ Hg Hγ with ⟨%cn1, %hcn1, Hcc, Hgclose⟩
   rw [hcn] at hcn1
   cases hcn1
-  icases connCtx_acc γ cn s s $$ Hcc with ⟨%Haddr, Hv, Hq, Hcclose⟩
+  icases connCtx_accX γ cn s s $$ Hcc with ⟨%Haddr, Hv, Hq, He, Hcclose⟩
   icases netEnd_open _ c s st γ $$ Hγ Hend with Hv'
   icases ghostVar_agree $$ Hv' Hv with %Hst
   subst Hst
   imod ghostVar_update_halves st' $$ Hv' Hv with ⟨Hv', Hv⟩
+  -- the read deadline's counter (D27)
+  unfold expCtx
+  icases He with ⟨He, %Hrdl⟩
+  obtain ⟨hle, hrdl'⟩ := deadline_exp hout Hrdl
+  imod mono_nat_own_update (GF := GF) _ hle $$ He with ⟨He, -⟩
   imod Hk $$ %res %st' %hout [Hv'] with HΦ
   · iapply netEnd_intro $$ Hγ Hv'
   imodintro
@@ -828,6 +1023,8 @@ theorem wp_net_SetDeadline (c : Nat) (s : Bool) (a : GoString) (kind wall ext : 
     rw [hset]
     iapply Hgclose $$ %_ %(And.intro (by simp) (by simp))
     iapply Hcclose $$ Hv Hq
+    iframe He
+    ipureintro; exact hrdl'
   iapply wp_value'
   iexact HΦ
 
@@ -874,7 +1071,7 @@ theorem wp_net_SetSockopt (c : Nat) (s : Bool) (a : GoString) (kind x : w64)
   imodintro
   iframe Hl
   isplitr [HΦ]
-  · ihave Hcc := Hcclose $$ Hv Hq
+  · ihave Hcc := Hcclose $$ %_ %_ %(And.intro rfl rfl) Hv Hq
     rw [setEnd_endSt_self, setOut_out_self]
     iapply (netCtx_of_eq _ (setConn_self hcn))
     iapply Hgclose $$ %_ %(And.intro rfl rfl) Hcc
@@ -1041,7 +1238,8 @@ pending at `a`, and its ends' and directions' resources. -/
 theorem netCtx_dial (hG : NetGS GF) (g : NetGlobal) (a : GoString) (c : Nat) (cn : NetConn)
     (S : GSet Nat) (ha : addrOk a = true) (hc : g.conns !! c = none) (h0 : c ≠ 0)
     (hb : 2 * c + 1 < 2 ^ 64) (hca : cn.addr = a) (hacc : cn.accepted = false)
-    (hl0 : cn.lock false = false) (hl1 : cn.lock true = false) :
+    (hl0 : cn.lock false = false) (hl1 : cn.lock true = false)
+    (hx0 : cn.exp false = false) (hx1 : cn.exp true = false) :
     netCtx hG g -∗ netPend hG a S ==∗
       ⌜c ∉ S⌝ ∗ netCtx hG (g.setConn c cn) ∗ netPend hG a (S ∪ {[c]}) ∗ netConnAt hG c a ∗
       netEnd hG c false (cn.endSt false) ∗ netDir hG c false (cn.out false) ∗
@@ -1067,13 +1265,15 @@ theorem netCtx_dial (hG : NetGS GF) (g : NetGlobal) (a : GoString) (c : Nat) (cn
   imod token_alloc (GF := GF) with ⟨%γt1, Ht1⟩
   imod token_alloc (GF := GF) with ⟨%γw0, Hw0⟩
   imod token_alloc (GF := GF) with ⟨%γw1, Hw1⟩
-  let γ : ConnNames := ⟨a, γv0, γv1, γq0, γq1, γt0, γt1, γw0, γw1⟩
+  imod mono_nat_own_alloc (GF := GF) (expVal (cn.endSt false) false) with ⟨%γe0, He0, -⟩
+  imod mono_nat_own_alloc (GF := GF) (expVal (cn.endSt true) false) with ⟨%γe1, He1, -⟩
+  let γ : ConnNames := ⟨a, γv0, γv1, γq0, γq1, γt0, γt1, γw0, γw1, γe0, γe1⟩
   imod ghost_map_insert_persist c γ hnm $$ Hn with ⟨Hn, #Hγ⟩
   imod ghost_map_update (S ∪ {[c]}) $$ Hpm Hpend with ⟨Hpm, Hpend⟩
   imodintro
   isplitr; · ipureintro; exact hcS
   iframe Hpend
-  isplitl [Hn Hpm Hconns Hv0' Hv1' Hq0' Hq1' Hw0 Hw1]
+  isplitl [Hn Hpm Hconns Hv0' Hv1' Hq0' Hq1' Hw0 Hw1 He0 He1]
   · iexists nm.insert c γ, pm.insert a (S ∪ {[c]})
     rw [setConn_conns]
     iframe Hn Hpm
@@ -1090,10 +1290,10 @@ theorem netCtx_dial (hG : NetGS GF) (g : NetGlobal) (a : GoString) (c : Nat) (cn
       iframe Hγ
       isplitr
       · ipureintro; simp [GMap.lookup_insert_eq_iff]
-      unfold connCtx lockCtx
-      simp only [γ, ConnNames.v, ConnNames.q, ConnNames.wl, hl0, hl1, Bool.false_eq_true,
-        ↓reduceIte]
-      iframe Hv0' Hv1' Hq0' Hq1' Hw0 Hw1
+      unfold connCtx lockCtx expCtx
+      simp only [γ, ConnNames.v, ConnNames.q, ConnNames.wl, ConnNames.e, hl0, hl1, hx0, hx1,
+        Bool.false_eq_true, ↓reduceIte, false_implies]
+      iframe Hv0' Hv1' Hq0' Hq1' Hw0 Hw1 He0 He1
       ipureintro; exact hca.symm
     iapply BigSepM.bigSepM_impl $$ Hconns
     iintro !> %k %cn' %Hk ⟨%γ', %Hγ', #Hn', Hcc⟩
@@ -1143,7 +1343,7 @@ theorem wp_net_Dial (a : GoString) (Φ : val → IProp GF) :
   · -- a new connection `c`
     icases HΦ with ⟨-, HAU⟩
     imod HAU with ⟨%S, Hpend, Hk⟩
-    imod netCtx_dial _ g a c (NetConn.fresh a) S Hpa hc hc0 hb rfl rfl rfl rfl $$ Hg Hpend
+    imod netCtx_dial _ g a c (NetConn.fresh a) S Hpa hc hc0 hb rfl rfl rfl rfl rfl rfl $$ Hg Hpend
       with ⟨%HcS, Hg, Hpend, #Hat, He0, Hd0, He1, Hd1⟩
     simp only [NetConn.fresh, NetConn.endSt, NetConn.out]
     icases Hk $$ %c %HcS Hpend Hat [He1 Hd1] with Hk
@@ -1158,7 +1358,7 @@ theorem wp_net_Dial (a : GoString) (Φ : val → IProp GF) :
   · -- a failure that leaves the connection `c`, abandoned
     icases HΦ with ⟨-, HAU⟩
     imod HAU with ⟨%S, Hpend, Hk⟩
-    imod netCtx_dial _ g a c (NetConn.abandoned a) S Hpa hc hc0 hb rfl rfl rfl rfl $$ Hg Hpend
+    imod netCtx_dial _ g a c (NetConn.abandoned a) S Hpa hc hc0 hb rfl rfl rfl rfl rfl rfl $$ Hg Hpend
       with ⟨%HcS, Hg, Hpend, #Hat, He0, Hd0, He1, Hd1⟩
     simp only [NetConn.abandoned, NetConn.endSt, NetConn.out]
     icases Hk $$ %c %HcS Hpend Hat [He1 Hd1] with Hk

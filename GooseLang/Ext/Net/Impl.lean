@@ -8,9 +8,9 @@ example measured on Linux in `examples/net/semantics/` (its `doc.go` indexes the
 relations allow or exclude what the Go example shows; `notes/net-tcp.md` gives the reasons
 (`notes/net-tcp-v3-plan.md` for v3, D14-D21; `notes/dsverify-net-port-plan.md`, phase 2, for v3.3,
 D23-D25; `notes/net-tcp.md`, v3.4, for the network without a plan; `notes/net-sticky-read.md`
-for v3.5).
+for v3.5 and v3.6).
 
-**Version v3.5** (2026-11-23). History: v1 (2026-11-12, every byte ever sent and a `broken` flag),
+**Version v3.6** (2026-12-24). History: v1 (2026-11-12, every byte ever sent and a `broken` flag),
 v2 (observable state only: the unread bytes and a status), v2.1 (a failing `Write` may write
 nothing; id 0 names nothing; the deployment, D13), v3 (Go's error values and D14-D21), v3.1 (a
 `Write` is Go's loop of steps, D2/D15: v3's one-step `Write` could time out only with a deadline set
@@ -22,7 +22,10 @@ v3.4 (no plan and no hosts: any machine may listen at any valid address, D6, D13
 adds behaviours, each starting from a step that was a panic: `notes/net-tcp.md`, v3.4), v3.5 (a
 `sys` read error only once nothing is unread, D1: before it a read could fail `ECONNRESET` and a
 later read return bytes, which Linux never does; it only removes behaviours, those in which a `sys`
-read error came with a byte unread: `notes/net-sticky-read.md`).
+read error came with a byte unread: `notes/net-sticky-read.md`), v3.6 (once a read deadline has
+expired, `Read` returns only `timeout` until the deadline is set again, D27: before it a `timeout`
+could be followed by bytes, EOF or a `sys` error with no call between, which Go excludes; it only removes behaviours,
+`Tests.lean`'s `isNetStep_v35`: `notes/net-sticky-read.md`).
 
 **State: only what a program can observe.** The global state (`NetGlobal`) is the connections.
 A connection (`NetConn`) has the address it was dialed to, whether it has been accepted, two ends
@@ -31,10 +34,13 @@ end to the other) is the bytes written and not yet read, oldest first, and its s
 writer may write more), `fin` (the writer shut its write side, by `Close` or `CloseWrite`) or
 `cut` (the connection broke: a reset, a kernel timeout, the death of the peer's process or
 machine). An end (`NetEnd`) is whether `Close` was called on it, and whether a read deadline and a
-write deadline are set; and each end has a write lock (`NetConn.lock`, D25), held by a `Write` of
-that end between its first step and its last, which a program sees in the order of the bytes. A
+write deadline are set; each end has a write lock (`NetConn.lock`, D25), held by a `Write` of
+that end between its first step and its last, which a program sees in the order of the bytes; and
+whether its read deadline has expired (`NetConn.exp`, D27), which a program sees in the `Read`s that
+follow a `timeout`. A
 node's local state (`NetLocal`) is its listeners (each the address it was asked to listen at, a
-valid address or a wildcard, and whether it is open). Nothing records past operations.
+valid address or a wildcard, and whether it is open). Nothing records past operations, but for
+how many times an end's read deadline was set or cleared (`NetEnd.rseq`, D27), which no step looks at.
 **Initial states** (D26: `NetLocal.init`, `NetGlobal.init`, the semantics' `initLocal`/`initGlobal`,
 since 2026-11-22): a node's process starts with no listener (a fresh process has no socket: Go's
 `os/exec` passes a child only its standard descriptors, every other fd being close-on-exec,
@@ -72,7 +78,9 @@ call's error (an `*os.SyscallError` around a `syscall.Errno`: `ECONNRESET`, `EPI
   (`fin` or `cut`); after a cut, once nothing is unread, also a `sys` error (v3.5: Linux returns
   an error from `read(2)` only when it copied nothing, and the error ends the socket's receiving,
   so no byte follows it: the sticky tests); with a read deadline set, a `timeout` that changes
-  nothing (`ReadAvail`; not sticky: bytes may follow once the deadline is cleared, as in Linux); until one of these, it waits (a stutter, D22). And at any read,
+  nothing of the connection's (`ReadAvail`), after which every read of `n > 0` bytes is a `timeout`
+  too until the read deadline is set again or cleared (D27; bytes may follow then: the socket was not
+  touched); until one of these, it waits (a stutter, D22). And at any read,
   the connection may break: the direction becomes `cut`, keeping a prefix of its unread bytes,
   and the read answers as on the broken direction (bytes, EOF or an error). EOF does not say the
   writer finished cleanly: a cut that kept every byte reads as EOF, and that is what the death of
@@ -114,7 +122,9 @@ call's error (an `*os.SyscallError` around a `syscall.Errno`: `ECONNRESET`, `EPI
 * D5 `"SetDeadline"` of an end, for reads, writes or both, to a time (`DeadlineOutcome`): `closed`
   on a closed end; otherwise the deadline is set if the time is not Go's zero time (`timeIsZero`,
   Go's `Time.IsZero`) and cleared if it is. Deadline values are not modeled: with a deadline set,
-  any operation of that kind may time out.
+  any operation of that kind may time out. Setting or clearing the read deadline (both, or reads)
+  makes it unexpired, whatever the time (D27); a time in the past expires again at the next `Read`,
+  if the model so chooses (it may also return bytes: more than Go).
 * D6 `"Listen"` of an address `a` (D21 for the wildcards): a panic (D22) unless `a` is valid
   (`listenOk`: `addrOk`, D20, or a wildcard with a valid port, D21). A new open listener at `a`; or
   a `sys` failure (`EADDRINUSE`; `EADDRNOTAVAIL`, an address that is not this machine's), which is
@@ -229,6 +239,15 @@ modeled either, so a program calling them is stuck: no model, no proof).
   the end's handles died with the process.
 * D26 initial states (`NetLocal.init`, `NetGlobal.init`; above): no listener on a machine, no
   connection in the network (`TestFreshProcessNoSocket`; the network's, assumed under D13).
+* D27 an expired read deadline (`NetConn.exp`, `ExpiredOk`, `ReadStep`, `SetDeadlineStep`): once a
+  `Read` of an end returned `timeout`, every later `Read` of it of `n > 0` bytes returns `timeout`,
+  even with bytes unread, until a `SetDeadline` or `SetReadDeadline` of that end succeeds
+  (`TestStickyNotTimeout`, `TestStickyTimeoutFutureDeadline`; `closed` once the end is closed). Go's
+  runtime (`runtime/netpoll.go`, go1.27.3) sets `pd.rd = -1` when the deadline passes
+  (`netpolldeadlineimpl`), a `Read` fails with the timeout while `pd.rd < 0` (`netpollcheckerr`,
+  before `read(2)`), and only `poll_runtime_pollSetDeadline` changes `pd.rd`, for reads; setting the
+  write deadline leaves it. Setting the read deadline again counts (`NetEnd.rseq`): no step looks at
+  the count; it lets a proof say that a deadline was set since a `timeout`.
 * D22 **Steps: every operation may stutter, which is how waiting is modeled; invalid uses panic**
   (`NetStep`, `IsNetStep`). The convention of Perennial's Grove extension (`Perennial/GooseLang/
   Ext/Grove/Impl.lean`, `GroveStep`): any call of the extension may take a step that changes nothing
@@ -254,14 +273,14 @@ modeled either, so a program calling them is stuck: no model, no proof).
   | `Accept` | `#l`, a listener of this node | D7: `closed` if it is closed; if open, `sys` or a pending connection accepted |
   | `LisClose` | `#l`, a listener of this node | D9: `LisCloseOutcome` (success if open, `closed` if not) |
   | `Accept`, `LisClose` | `#l`, no listener `l` of this node (`0` among them) | `Panic` (unreachable: the models check for `0`, and ids are unforgeable) |
-  | `Read` | `(#e, #n)`, `e` an end of a connection | D1: `ReadOutcome`, never empty (`closed`; `n = 0`; else a cut, then bytes or EOF) |
+  | `Read` | `(#e, #n)`, `e` an end of a connection | D1, D27: `ReadOutcome`, never empty (`closed`; `n = 0`; a `timeout` once the read deadline has expired; else a cut, then bytes or EOF) |
   | `Write` | `(#e, (#bs, #true))`, `e` an end of a connection whose write lock is free | D2, D25: `WriteOutcome`, never empty (`closed`; `sys` into `fin` or `cut`; a cut of an open direction); the lock taken unless the step is the last |
   | `Write` | `(#e, (#bs, #true))`, the end's write lock held | none (D25: the step waits for the lock, a stutter; the holder's steps have outcomes) |
   | `Write` | `(#e, (#bs, #false))`, the end's write lock held | D2, D25: `WriteOutcome`, never empty; the lock released if the step is the last |
   | `Write` | `(#e, (#bs, #false))`, the lock free | `Panic` (unreachable: only the holder makes a later step) |
   | `SetSockopt` | `(#e, (#kind, #x))`, `e` an end of a connection | D24: `SockOptOutcome` (one) |
   | `Close`, `CloseWrite` | `#e`, `e` an end of a connection | D3, D4: `CloseOutcome` (one outcome), `CloseWriteOutcome` (on an open end: success or `sys`) |
-  | `SetDeadline` | `(#e, (#kind, (#wall, #ext)))`, `e` an end of a connection | D5: `DeadlineOutcome` (one) |
+  | `SetDeadline` | `(#e, (#kind, (#wall, #ext)))`, `e` an end of a connection | D5, D27: `DeadlineOutcome` (one) |
   | `Read` ... `SetSockopt` | `e` names no end of a connection (`0` among them) | `Panic` (unreachable: as `Accept`'s) |
   | `AnyBool`, `AnyString`, `AnyW64`, `AnyErrno` | `#()` | a value |
   | each of the above | an argument of another shape | `Panic` (unreachable: the models pass these shapes) |
@@ -305,14 +324,17 @@ structure NetEnd where
   rdl : Bool
   /-- A write deadline is set. -/
   wdl : Bool
+  /-- D27. How many times its read deadline was set or cleared (`DeadlineOutcome`). No step depends on
+  it; a proof counts by it. -/
+  rseq : Nat
 deriving DecidableEq, Inhabited
 
 /-- A fresh end. -/
-def NetEnd.fresh : NetEnd := ⟨false, false, false⟩
+def NetEnd.fresh : NetEnd := ⟨false, false, false, 0⟩
 
 /-- A connection: its address, whether it was accepted, its two ends (`false` the dialer, `true`
-the acceptor), its two directions, and each end's write lock (D25: held by a `Write` of the end
-from its first step to its last). -/
+the acceptor), its two directions, each end's write lock (D25: held by a `Write` of the end
+from its first step to its last), and whether each end's read deadline has expired (D27). -/
 structure NetConn where
   addr : GoString
   accepted : Bool
@@ -326,17 +348,22 @@ structure NetConn where
   dLock : Bool
   /-- D25. The acceptor's end's write lock is held. -/
   aLock : Bool
+  /-- D27. The dialer's end's read deadline has expired. -/
+  dExp : Bool
+  /-- D27. The acceptor's end's read deadline has expired. -/
+  aExp : Bool
 deriving Inhabited
 
 /-- A new connection to `a`. -/
 def NetConn.fresh (a : GoString) : NetConn :=
-  ⟨a, false, NetEnd.fresh, NetEnd.fresh, NetDir.fresh, NetDir.fresh, false, false⟩
+  ⟨a, false, NetEnd.fresh, NetEnd.fresh, NetDir.fresh, NetDir.fresh, false, false,
+    false, false⟩
 
 /-- D16. The connection a failed dial of `a` may leave: pending, its dialer's end closed and its
 direction from it shut and empty. -/
 def NetConn.abandoned (a : GoString) : NetConn :=
   ⟨a, false, { NetEnd.fresh with closed := true }, NetEnd.fresh, ⟨[], .fin⟩, NetDir.fresh, false,
-    false⟩
+    false, false, false⟩
 
 /-- The state of the end `s` of `c`. -/
 def NetConn.endSt (c : NetConn) : Bool → NetEnd
@@ -367,6 +394,17 @@ def NetConn.lock (c : NetConn) : Bool → Bool
 def NetConn.setLock (c : NetConn) : Bool → Bool → NetConn
   | false, b => { c with dLock := b }
   | true, b => { c with aLock := b }
+
+/-- D27. The read deadline of the end `s` of `c` has expired: a `Read` of that end returned `timeout`,
+and its read deadline was not set or cleared since. -/
+def NetConn.exp (c : NetConn) : Bool → Bool
+  | false => c.dExp
+  | true => c.aExp
+
+/-- `c` with whether the read deadline of its end `s` has expired set to `b`. -/
+def NetConn.setExp (c : NetConn) : Bool → Bool → NetConn
+  | false, b => { c with dExp := b }
+  | true, b => { c with aExp := b }
 
 /-- The network. -/
 structure NetGlobal where
@@ -464,6 +502,11 @@ def ReadOutcome (st : NetEnd) (d : NetDir) (n : Nat) (r : ReadRes) (d' : NetDir)
     -- the connection breaks now
     (∃ k, k ≤ d.bytes.length ∧ ReadAvail st ⟨d.bytes.take k, .cut⟩ n r d')
 
+/-- D27. A read of `n` bytes at an end in state `st` may return `r`, `exp` saying whether the end's
+read deadline has expired: if it has, only `timeout` (but on a closed end, and for `n = 0`: D1). -/
+def ExpiredOk (st : NetEnd) (exp : Bool) (n : Nat) (r : ReadRes) : Prop :=
+  exp = true → st.closed = false → st.rdl = true → n ≠ 0 → r = .err .timeout
+
 /-- D2. One step of a `Write`, of the bytes `rs` not yet written, at an end in state `st`, into the
 direction `d` from it: the count `k` it adds, its result `res` (`none`: no failure, the `Write` goes
 on unless it has written everything; else the failure's kind) and the direction after, `d'`. A
@@ -543,13 +586,14 @@ def CloseWriteOutcome (st : NetEnd) (d : NetDir) (res : Option NetErr) (d' : Net
 
 /-- D5. Setting the deadlines of kind `kind` (`0` both, `1` the read deadline, `2` the write
 deadline) of an end in state `st` (`set`: the time is not zero): the result and the end's state
-after. -/
+after. D27: a success that sets or clears the read deadline is counted (`rseq`). -/
 def DeadlineOutcome (st : NetEnd) (kind : w64) (set : Bool) (res : Option NetErr) (st' : NetEnd) :
     Prop :=
   if st.closed then res = some .closed ∧ st' = st
   else res = none ∧
     st' = { st with rdl := if kind = W64 2 then st.rdl else set,
-                    wdl := if kind = W64 1 then st.wdl else set }
+                    wdl := if kind = W64 1 then st.wdl else set,
+                    rseq := if kind = W64 2 then st.rseq else st.rseq + 1 }
 
 /-- Go's `Time.IsZero` (`time.go`): `t.wall == 0 && t.ext == 0`, of a `time.Time`'s two words. -/
 def timeIsZero (wall ext : w64) : Bool := wall == 0 && ext == 0
@@ -652,10 +696,13 @@ def ReadRes.toVal : ReadRes → val
   | .eof => readRes [] 4
   | .err e => readRes [] e.code
 
-/-- `"Read"` of `n` bytes at the end `s` of `c`. -/
+/-- `"Read"` of `n` bytes at the end `s` of `c`. D27: once the end's read deadline has expired, only
+`timeout` (`ExpiredOk`); a `timeout` says it has. -/
 def ReadStep (c : Nat) (s : Bool) (n : w64) (g : NetGlobal) (e' : Expr) (g' : NetGlobal) : Prop :=
   ∃ cn r d', g.conns !! c = some cn ∧ ReadOutcome (cn.endSt s) (cn.out (!s)) n.toNat r d' ∧
-    e' = Val r.toVal ∧ g' = g.setConn c (cn.setOut (!s) d')
+    ExpiredOk (cn.endSt s) (cn.exp s) n.toNat r ∧
+    e' = Val r.toVal ∧
+    g' = g.setConn c ((cn.setOut (!s) d').setExp s (cn.exp s || decide (r = .err .timeout)))
 
 /-- `"Write"` of `bs` at the end `s` of `c`: one step of a `Write` (D2), `bs` the bytes it has not
 written yet, `first` whether it is the `Write`'s first step. D25: a first step takes the end's write
@@ -686,11 +733,14 @@ def CloseWriteStep (c : Nat) (s : Bool) (g : NetGlobal) (e' : Expr) (g' : NetGlo
   ∃ cn res d', g.conns !! c = some cn ∧ CloseWriteOutcome (cn.endSt s) (cn.out s) res d' ∧
     e' = Val (#(errCode res)) ∧ g' = g.setConn c (cn.setOut s d')
 
-/-- `"SetDeadline"` of the deadlines of kind `kind` of the end `s` of `c`. -/
+/-- `"SetDeadline"` of the deadlines of kind `kind` of the end `s` of `c`. D27: a success that sets or
+clears the read deadline (`kind` not `2`) makes it unexpired. -/
 def SetDeadlineStep (c : Nat) (s : Bool) (kind : w64) (set : Bool) (g : NetGlobal) (e' : Expr)
     (g' : NetGlobal) : Prop :=
   ∃ cn res st', g.conns !! c = some cn ∧ DeadlineOutcome (cn.endSt s) kind set res st' ∧
-    e' = Val (#(errCode res)) ∧ g' = g.setConn c (cn.setEnd s st')
+    e' = Val (#(errCode res)) ∧
+    g' = g.setConn c ((cn.setEnd s st').setExp s
+      (if res = none ∧ kind ≠ W64 2 then false else cn.exp s))
 
 /-- A failure's value: no id, and the kind's code. -/
 def failV (e : NetErr) : val := PairV (#(W64 0)) (#e.code)

@@ -137,9 +137,9 @@ theorem wp_WithTimeout :
     EtcdGrove.transport.WithTimeout.spec (GF := GF) (hG := hG) :=
   EtcdGrove.transport.WithTimeout.wp_proof
 
-theorem timeoutConn.wp_Read [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem timeoutConn.wp_Read :
     EtcdGrove.transport.timeoutConn.Read.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.transport.timeoutConn.Read.wp_proof (time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
+  EtcdGrove.transport.timeoutConn.Read.wp_proof
 
 theorem timeoutConn.wp_Write [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.transport.timeoutConn.Write.spec (GF := GF) (hG := hG) :=

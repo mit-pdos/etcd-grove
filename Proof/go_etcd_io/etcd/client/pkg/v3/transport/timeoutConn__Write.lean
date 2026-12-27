@@ -38,7 +38,7 @@ theorem transport.timeoutConn.Write.wp_proof
     iapply HD $$ %tm' []
     · itrivial
     iintro !> %e #He
-    iunfold netErrOrNil at He
+    iunfold connErrOrNil at He
     icases He with (%h | #He)
     · subst h
       wp_auto
@@ -48,7 +48,8 @@ theorem transport.timeoutConn.Write.wp_proof
       iintro !> %n %err H
       wp_auto
       iapply HΦ $$ H
-    · ihave %hne := netErrOk_ne_nil _ $$ He
+    · ihave #He' := connErrOk_netErrOk _ $$ He
+      ihave %hne := netErrOk_ne_nil _ $$ He'
       obtain ⟨ei, rfl⟩ : ∃ ei, e = GoInterface.ok ei := by
         cases e with
         | nil => exact absurd rfl hne
@@ -60,7 +61,7 @@ theorem transport.timeoutConn.Write.wp_proof
       iframe HS Hp
       isplit
       · ipureintro; exact ⟨List.nil_prefix, rfl, fun h => absurd h hne⟩
-      unfold netErrOrNil
+      unfold connErrOrNil
       iright; iexact He
   · wp_bind (App (Val #(methods cii.ty go!"Write" cii.v)) (Val #p))
     iapply HR $$ %W %p %dq %xs [HS Hp]
