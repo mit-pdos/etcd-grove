@@ -23,8 +23,8 @@ variable [π : NetProtoGS]
 
 /-- See the file header. -/
 abbrev cmux.newMuxConn.spec : Prop :=
-  ∀ (ii : GoInterfaceOk) (Rd : List w8 → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ Rd [] }}
+  ∀ (ii : GoInterfaceOk) (Rd : RdSt → List w8 → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.soheilhy.cmux ∗ Rd .live [] }}
     (App (Val (@! cmux.newMuxConn)) (Val #(GoInterface.ok ii)))
   {{ (mc : Loc), RET #mc; cmux.isMuxConn mc ii ∗ cmux.sniffReady (mc.[cmux.MuxConn, go!"buf"]) Rd }}
 
