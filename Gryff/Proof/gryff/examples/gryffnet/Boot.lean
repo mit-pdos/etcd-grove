@@ -256,7 +256,7 @@ theorem wf_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (getIsPkgInit (GF := 
 theorem wf_internal_fmtsort : GetIsPkgInitProp pkg_id.internal.fmtsort (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
-  exact ⟨wf_internal_gomodel, wf_reflect, True.intro⟩
+  exact ⟨wf_cmp, wf_reflect, wf_slices, True.intro⟩
 
 theorem wf_fmt : GetIsPkgInitProp pkg_id.fmt (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -676,7 +676,7 @@ theorem wfNo_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gNo (getIsPkgInit 
 theorem wfNo_internal_fmtsort : GetIsPkgInitProp pkg_id.internal.fmtsort (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_internal_gomodel, wfNo_reflect, True.intro⟩
+  exact ⟨wfNo_cmp, wfNo_reflect, wfNo_slices, True.intro⟩
 
 theorem wfNo_fmt : GetIsPkgInitProp pkg_id.fmt (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1086,7 +1086,7 @@ theorem wfS2_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS2 (getI
 theorem wfS2_internal_fmtsort : GetIsPkgInitProp pkg_id.internal.fmtsort (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_internal_gomodel, wfS2_reflect, True.intro⟩
+  exact ⟨wfS2_cmp, wfS2_reflect, wfS2_slices, True.intro⟩
 
 theorem wfS2_fmt : GetIsPkgInitProp pkg_id.fmt (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1491,7 +1491,7 @@ theorem wfS1_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS1 (getI
 theorem wfS1_internal_fmtsort : GetIsPkgInitProp pkg_id.internal.fmtsort (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_internal_gomodel, wfS1_reflect, True.intro⟩
+  exact ⟨wfS1_cmp, wfS1_reflect, wfS1_slices, True.intro⟩
 
 theorem wfS1_fmt : GetIsPkgInitProp pkg_id.fmt (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1886,7 +1886,7 @@ theorem wfS0_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS0 (getI
 theorem wfS0_internal_fmtsort : GetIsPkgInitProp pkg_id.internal.fmtsort (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_internal_gomodel, wfS0_reflect, True.intro⟩
+  exact ⟨wfS0_cmp, wfS0_reflect, wfS0_slices, True.intro⟩
 
 theorem wfS0_fmt : GetIsPkgInitProp pkg_id.fmt (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
