@@ -17,9 +17,6 @@ namespace Perennial.EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 
-def snapshotRepEnc (c : SnapshotRespC) (bs : List w8) : Prop :=
-  snapshotFrameOk c ∧ snapshotRespUfValid c ∧ bs = snapshotRespEnc c
-
 theorem snapshotRepEnc_decoded {c : SnapshotRespC} {bs : List w8} (he : snapshotRepEnc c bs) :
     snapshotRespDecodeC bs = some c ∧ bs.length = snapshotRespSize c ∧ bs.length < grpcMsgMax := by
   obtain ⟨⟨hv, hl⟩, hu, rfl⟩ := he

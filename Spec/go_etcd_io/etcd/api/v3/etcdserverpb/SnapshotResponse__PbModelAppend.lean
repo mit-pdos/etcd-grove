@@ -1,10 +1,9 @@
 /-
-`(*etcdserverpb.SnapshotResponse).PbModelAppend(b, cached)` (#37 S4.3 batch I, `LeaseGrantResponse`'s with its `TTL` the bytes `Blob`): appends `snapshotRespEnc c` and returns
-`nil`: each present sub-message's tag, its size (its `PbModelSize(cached)`, under its witness when cached)
-and its encoding (its `PbModelAppend`), whose length is that size (so the size check passes). Over the
-level's fields at any fraction and its frozen sub-messages, so that it serves a frozen and an owned
-message alike. The result must fit an `int` (`bs.length + snapshotRespSize c < 2^48`), and the message must
-marshal (its `Version` valid UTF-8: else the method appends it and returns an error, `ValidString`). Lean-first.
+Two contracts for `(*etcdserverpb.SnapshotResponse).PbModelAppend(b, cached)`.
+The bounded contract guarantees success with a fresh cache, valid UTF-8 and
+space for the encoded message. The exact contract characterizes successful
+results at all sizes, even when the caller lacks cache freshness.
+Both contracts work with fractional field ownership and a frozen header.
 -/
 module
 
@@ -48,6 +47,32 @@ abbrev SnapshotResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.SnapshotResponse, go!"Version"] ↦{dq} c.version ∗
       l.[etcdserverpb.SnapshotResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ snapshotRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- Regardless of cached sizes, a successful append writes exactly this message and
+requires a valid UTF-8 version. An error still gives the fields back. -/
+abbrev SnapshotResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (db : DFrac) (bl : GoSlice) (us : GoSlice)
+    (c : SnapshotRespC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.SnapshotResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.SnapshotResponse, go!"RemainingBytes"] ↦{dq} c.remainingBytes ∗
+      l.[etcdserverpb.SnapshotResponse, go!"Blob"] ↦{dq} bl ∗ bl ↦*{db} c.blob ∗
+      l.[etcdserverpb.SnapshotResponse, go!"Version"] ↦{dq} c.version ∗
+      optHdr ph c.header ∗
+      l.[etcdserverpb.SnapshotResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.SnapshotResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.SnapshotResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.SnapshotResponse, go!"RemainingBytes"] ↦{dq} c.remainingBytes ∗
+      l.[etcdserverpb.SnapshotResponse, go!"Blob"] ↦{dq} bl ∗ bl ↦*{db} c.blob ∗
+      l.[etcdserverpb.SnapshotResponse, go!"Version"] ↦{dq} c.version ∗
+      l.[etcdserverpb.SnapshotResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ snapshotRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        ⌜models_lab.pbcodec.utf8Valid c.version = true⌝) }}
 
 end spec
 

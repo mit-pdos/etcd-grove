@@ -15,6 +15,9 @@ open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 
+def snapshotRequestEnc (c : SnapshotReqC) (bs : List w8) : Prop :=
+  c.uf = [] ∧ bs = snapshotReqEnc c
+
 abbrev pbSnapshotRequestT : StreamMsgT GF where
   ty := etcdserverpb.SnapshotRequest.ty
   M := SnapshotReqC
@@ -25,6 +28,7 @@ abbrev pbSnapshotRequestT : StreamMsgT GF where
   wireLen := snapshotReqSize
   recv := snapshotReqOwnC
   own := snapshotReqAny
+  enc := some snapshotRequestEnc
 
 @[instance_reducible] def snapshotHeaderCountable : Pos.Countable HdrC :=
   .ofInjective (fun h => Pos.Countable.encode
@@ -55,6 +59,9 @@ instance snapshotRespSend_persistent (l : Loc) (c : SnapshotRespC) :
 def snapshotRespRecv (l : Loc) (c : SnapshotRespC) : IProp GF :=
   iprop(snapshotRespOwnC l c ∗ ⌜snapshotFrameOk c⌝)
 
+def snapshotRepEnc (c : SnapshotRespC) (bs : List w8) : Prop :=
+  snapshotFrameOk c ∧ snapshotRespUfValid c ∧ bs = snapshotRespEnc c
+
 /-- The message is the entire wire content, including header presence and
 the unknown fields at both levels. The wire length is exact. -/
 abbrev pbSnapshotResponseS : StreamMsg GF where
@@ -71,6 +78,7 @@ abbrev pbSnapshotResponseS : StreamMsg GF where
 constructs fresh literals, so the decoder can retain its full content model. -/
 abbrev pbSnapshotResponseT : StreamMsgT GF :=
   { pbSnapshotResponseS with
+    enc := some snapshotRepEnc
     send := fun l c => iprop(snapshotRespSend l c ∗
       ⌜c.uf = [] ∧ ∀ h, c.header = some h → h.uf = []⌝) }
 

@@ -1330,6 +1330,7 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelAppend
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelAppend.lean LeaseRevokeResponse.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelAppend.lean LeaseTimeToLiveResponse.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderResponse__PbModelAppend.lean MoveLeaderResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/SnapshotResponse__PbModelAppend.lean SnapshotResponse.PbModelAppend.specExact 1
 # The lying model's marshal, proved never to return nil (axiomcx: the counterexample CodecOk excludes).
 spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieMsg_never_marshals 2
 spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean s_lieMsg_never_marshals 2

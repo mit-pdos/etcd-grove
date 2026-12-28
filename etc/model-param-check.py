@@ -17,7 +17,7 @@ main group, and its selftests (rule 6's negative tests) on the registration modu
   files are the translations `etc/goose.py --check` checks);
 - every selftest must behave as declared (refused, or the one that must pass), and the pair
   entries' selftests too (`PAIR_SELFTESTS`, on the `PAIRTESTS` declarations' lines);
-- exactly `MIN_REGS` registrations, each with its `Sat` theorem;
+- no registration axioms (use a proved codec);
 - the marshal laws (`PbExactOk`, `PbExactSeqOk`) in no trusted statement but through `CodecOk` (`exact`, `exactwalk` lines).
 
     etc/model-param-check.py [--json FILE] [--reuse] [--no-cache] [--cache-dir DIR] [-v]
@@ -52,7 +52,7 @@ File hashes are memoized per worktree (`.lake/model-param-hashes.json`) by path,
 mtime and ctime. An entry is written to a temporary file and renamed into place (concurrent runs
 are safe: the last rename wins, with the same content), carries the SHA-256 of its body, and is
 used only if that matches; a failed run is never cached. The judging below (rules, `satax`
-against the `Code/` files, the selftests' reasons, `MIN_REGS`) takes seconds and always runs.
+against the `Code/` files, the selftests' reasons, the absence of registrations) takes seconds and always runs.
 
 `etc/gates.sh` (and so `etc/land.sh`) uses the cache. `--no-cache` runs every Lean run afresh
 (neither reads nor writes the cache): for a suspicious result, and for CI if it ever runs this
@@ -75,7 +75,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 2  # - 6 (2026-12-28): QuePaxa's six Consensus messages (ConsensusCodecOkLinked.lean); - 4 (2026-12-28): the gRPC driver's StringValue; - 2 (2026-12-28): DowngradeRequest and DowngradeResponse (MsgCodecLinked.lean); - 3 (2026-12-28): StatusResponse, RangeStreamResponse and WatchResponse (MsgCodecLinked.lean); - 2 (2026-12-28): RangeResponse and DeleteRangeResponse; - 2 (2026-12-28): TxnRequest and TxnResponse, by CodecOk's third alternative; - 27 (2026-12-28): twenty-seven replies, whose models are proved to be protobuf's codec (MsgCodecLinked.lean, MaintRepCodec.lean)
 # 48: - 34 (K-a2, 2026-12-28): `Put`'s two and thirty-two more requests, whose models are proved to be protobuf's codec (MsgCodecLinked.lean)
 # 82: + 2 Snapshot stream registrations (#102 item 2)
 # 80: + 2 Downgrade (request and response, #102 item 10); 78: + 10 auth queries (UserGet, UserList, RoleGet, RoleList, AuthStatus request and response, #102 item 5); 68: + 2 Status (request and response, #101 items 4/10); 66: + the RangeStream stream registrations (pbRangeRequestST_reg, pbRangeStreamResponseT_reg, #101 item 7)
@@ -468,9 +467,8 @@ def main():
     for name, ok, why in pair_st:
         if not ok:
             fails.add(f"selftest failed: {name} ({why})")
-    if len(regs) != MIN_REGS:
-        fails.add(f"count: {len(regs)} registrations, {MIN_REGS} expected (update MIN_REGS with a new instance)")
-    for r in regs:
+    for r in sorted(regs):
+        fails.add(f"registration axiom {r} is forbidden (prove the codec instead)")
         if not sats.get(r):
             fails.add(f"rule 7: {r} has no Sat theorem")
     if a.v:
@@ -483,8 +481,8 @@ def main():
         for f in sorted(fails):
             print("  " + f)
         sys.exit(1)
-    print(f"model-param: ok ({len(axioms)} trusted statements walked, {len(regs)} registrations "
-          f"each with its Sat theorem, {n_paired} finding(s) accepted by {len(pairs)} pair entries, "
+    print(f"model-param: ok ({len(axioms)} trusted statements walked, {len(regs)} registration axioms, "
+          f"{n_paired} finding(s) accepted by {len(pairs)} pair entries, "
           f"{len(selftests) + len(pair_st)} selftests{cached})")
 
 
