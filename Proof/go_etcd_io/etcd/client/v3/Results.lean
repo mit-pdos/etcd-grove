@@ -4692,6 +4692,67 @@ theorem srvRunOks_of_slot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (ics :
     iapply bigSepL_cons_intro'
     iframe #
 
+/-- **The streams' bundle is the unary slot with the run's level-4 token.** -/
+theorem etcdGrpcSlot_bundle4 (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvStreamBundle (GF := GF) s E γr ⊣⊢ etcdGrpcSlot s E γr ∗ levelTok v3rpc.ctxErrLvl := by
+  constructor
+  · unfold srvStreamBundle
+    iintro ⟨H0, H4, H⟩
+    iframe H4
+    iapply (etcdGrpcSlot_bundle s E γr).1
+    unfold srvRunBundle
+    iframe
+  · iintro ⟨H, H4⟩
+    ihave H := (etcdGrpcSlot_bundle s E γr).2 $$ H
+    iunfold srvRunBundle at H
+    unfold srvStreamBundle
+    icases H with ⟨H0, H⟩
+    iframe
+
+/-- **Methods proved at the unary slot with the run's level-4 token meet grpc's run contract** (2026-12-28;
+`srvRunOks_of_slot`, over `srvRunOk_of_pools4`): the lists that serve `LeaseTimeToLive`, which forwards under a
+`context.WithTimeout` child. -/
+theorem srvRunOks_of_slot4 (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (ics : List GoFunc)
+    (HL : srvLevels (GF := GF)) (ms : List (GrpcMethod GF)) :
+    (□ [∗list] m ∈ ms, grpcMethodOkMd #m.handler m.srv ics
+        iprop(etcdGrpcSlot s E γr ∗ levelTok v3rpc.ctxErrLvl) m.spec) ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+    □ [∗list] m ∈ ms, grpcRunOkMd #m.handler m.srv ics m.spec := by
+  have h1 : srvStreamBundle s E γr ⊢ iprop(etcdGrpcSlot s E γr ∗ levelTok v3rpc.ctxErrLvl) ∗ iprop(True) := by
+    iintro H
+    ihave H := (etcdGrpcSlot_bundle4 s E γr).1 $$ H
+    iframe
+  have h2 : iprop(etcdGrpcSlot s E γr ∗ levelTok v3rpc.ctxErrLvl) ∗ iprop(True) ⊢ srvStreamBundle s E γr := by
+    iintro ⟨H, -⟩
+    iapply (etcdGrpcSlot_bundle4 s E γr).2
+    iexact H
+  induction ms with
+  | nil =>
+    iintro ⟨-, -, -⟩ !>
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
+  | cons m ms ih =>
+    iintro ⟨#Hms, #Hb, #Hr⟩
+    ihave ⟨#Hm, #Hms'⟩ := BigSepL.bigSepL_cons.1 $$ Hms
+    ihave #Hm' := grpcMethodOkMd_slot #m.handler m.srv ics _ (srvStreamBundle s E γr) iprop(True) m.spec h1 h2
+      $$ Hm
+    ihave #Hk := srvRunOk_of_pools4 s E γr #m.handler m.srv ics m.spec HL $$ [Hm']
+    · iframe #
+    ihave #Hks : iprop(□ [∗list] m ∈ ms, grpcRunOkMd #m.handler m.srv ics m.spec) $$ []
+    · iapply ih
+      iframe #
+    iintro !>
+    iapply bigSepL_cons_intro'
+    iframe #
+
+/-- **Methods proved at the unary slot are proved at it with the run's level-4 token** (framed), for a list that
+serves both kinds. -/
+theorem grpcMethodOkMd_slot4 {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface) (ics : List GoFunc) (s : Loc)
+    (E : apply.AEnv GF) (γr : ReadNames) (Spec : GrpcSpecMd Req Rep) :
+    grpcMethodOkMd mh srv ics (etcdGrpcSlot s E γr) Spec ⊢
+      grpcMethodOkMd mh srv ics iprop(etcdGrpcSlot s E γr ∗ levelTok v3rpc.ctxErrLvl) Spec :=
+  grpcMethodOkMd_slot mh srv ics _ _ (levelTok v3rpc.ctxErrLvl) Spec .rfl .rfl
+
 /-- **etcd's server serves its Lease methods** (the server side; as `etcd_kv_served`): the gRPC
 server at `addr` (with the streams `sms`) built with etcd's chain of interceptors, with the Lease service registered on
 the `*quotaLeaseServer` `q` over the `*LeaseServer` `lp` (`etcdLeaseRegs q` among the registered

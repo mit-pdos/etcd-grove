@@ -2288,7 +2288,7 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
   iintro #Htie
   iintro Hm
   imod (srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns au wl hwlau (clk := clk)) $$ Htie Hm
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hp, Hns, Hsrl, Hkv, Hwl, Hetcd, Hhv, Hcl, H0, Hpm, Hrc, Hms,
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hp, %Hns, Hsrl, Hkv, Hwl, Hetcd, Hhv, Hcl, H0, Hpm, Hrc, Hms,
       Hwns, Hpis, -⟩
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
@@ -2296,8 +2296,10 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
   · ipureintro
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, -⟩ := Hp
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩
+  isplitr
+  · ipureintro; exact Hns.1
   -- (#90 pg13) the members' registration rights dropped
-  iframe Hns Hsrl Hkv Hwl Hetcd Hhv Hcl H0 Hpm Hrc Hms Hwns Hpis
+  iframe Hsrl Hkv Hwl Hetcd Hhv Hcl H0 Hpm Hrc Hms Hwns Hpis
 
 /-- **A member's names with auth on** (`srvMemberBootOn_alloc`): the mode-`on` KV invariant at
 its names, as `NewServer.specM true`'s `kvInv`. -/

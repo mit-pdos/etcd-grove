@@ -3285,15 +3285,19 @@ theorem EtcdServer.wp_checkLeaseTimeToLive :
     EtcdServer.checkLeaseTimeToLive.spec (GF := GF) (hG := hG) :=
   EtcdServer.checkLeaseTimeToLive.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore lease.lessor.wp_Lookup lease.Lease.wp_Keys
 
-theorem EtcdServer.wp_leaseTimeToLive :
+theorem leasehttp.wp_TimeToLiveHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) :=
+  leasehttp.TimeToLiveHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalPb pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.Header.Set.wp_proof http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain
+
+theorem EtcdServer.wp_leaseTimeToLive [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leaseTimeToLive.wp_proof
+  EtcdServer.leaseTimeToLive.wp_proof EtcdServer.wp_isLeader EtcdServer.wp_leaseTimeToLiveAsPrimary EtcdServer.wp_waitLeader leasehttp.wp_TimeToLiveHTTP config.ServerConfig.wp_ReqTimeout errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr
 
 theorem EtcdServer.wp_checkLeaseTimeToLiveKeys :
     EtcdServer.checkLeaseTimeToLiveKeys.spec (GF := GF) (hG := hG) :=
   EtcdServer.checkLeaseTimeToLiveKeys.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore
 
-theorem EtcdServer.wp_LeaseTimeToLive :
+theorem EtcdServer.wp_LeaseTimeToLive [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseTimeToLive.wp_proof EtcdServer.wp_requireAuthInfoC EtcdServer.wp_checkLeaseTimeToLive EtcdServer.wp_leaseTimeToLive EtcdServer.wp_checkLeaseTimeToLiveKeys EtcdServer.wp_AuthStore
 
@@ -4493,9 +4497,9 @@ theorem EtcdServer.wp_getPeerHashKVs [ExtSemantics clockExt] [ClockSemOk] [HasEx
     EtcdServer.getPeerHashKVs.spec (GF := GF) (hG := hG) :=
   EtcdServer.getPeerHashKVs.wp_proof membership.RaftCluster.wp_MembersU EtcdServer.wp_MemberID EtcdServer.wp_Logger membership.RaftCluster.wp_ID types.ID.wp_String config.ServerConfig.wp_ReqTimeout wp_HashByRev zap.Logger.wp_Warn zap.wp_String zap.wp_Int64 zap.wp_Error _root_.Perennial.context.wp_Background
 
-theorem EtcdServer.wp_leaseTimeToLivePeer :
+theorem EtcdServer.wp_leaseTimeToLivePeer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG) :=
-  EtcdServer.leaseTimeToLive.wp_proofPeer
+  EtcdServer.leaseTimeToLive.wp_proofPeer EtcdServer.wp_isLeader EtcdServer.wp_leaseTimeToLiveAsPrimary EtcdServer.wp_waitLeader leasehttp.wp_TimeToLiveHTTP config.ServerConfig.wp_ReqTimeout errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr
 
 theorem EtcdServer.wp_requireAuthInfo :
     EtcdServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=
@@ -5240,10 +5244,6 @@ theorem lease.lessor.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
 theorem lease.lessor.wp_Revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     lease.lessor.Revoke.spec (GF := GF) (hG := hG) :=
   lease.lessor.Revoke.wp_proof lease.Lease.wp_Keys sort.StringSlice.wp_Sort schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccBackend_isBackend_law_holds mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
-
-theorem leasehttp.wp_TimeToLiveHTTP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) :=
-  leasehttp.TimeToLiveHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalPb pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.Header.Set.wp_proof http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain
 
 theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
     membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG) :=

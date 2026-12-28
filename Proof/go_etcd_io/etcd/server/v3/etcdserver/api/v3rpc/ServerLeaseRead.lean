@@ -2,9 +2,11 @@
 **The server's lease reads meet the handlers' contract** (the lease rows at the gRPC level,
 `notes/lease-grpc-plan.md`): `raftLeaseRead s E γl S R` (`InvLeaseRead.lean`) from the server's
 proved `EtcdServer.LeaseTimeToLive.spec` and `EtcdServer.LeaseLeases.spec`, at the per-call
-resources `S := E.RD` and the revision reader `R := mvcc.api.revRd E.γ true` (#102 item 6, 2026-12-22: a `Rev` slot of
-the store and the level-0 token, which the lessor's reader pool `lessorRdPool γl` and the leases' pools, leveled pools
-at level 0, borrow from in turn: a gRPC run has it in its bundle, `srvRunBundle`, stage B) (`srvKVAns`'s `revR`, so that the handlers' `A.revR` is it;
+resources `S := leaseRdSlot s E γr` (`E.RD`, and for a forwarded `LeaseTimeToLive` its timeout context's level
+token and the server's reader-side state) and the revision reader `R := mvcc.api.revRd E.γ true` (#102 item 6,
+2026-12-22: a `Rev` slot of the store and the level-0 token, which the lessor's reader pool `lessorRdPool γl` and the
+leases' pools, leveled pools at level 0, borrow from in turn: a gRPC run has it in its bundle, `srvRunBundle`,
+stage B) (`srvKVAns`'s `revR`, so that the handlers' `A.revR` is it;
 `LeaseLeases`' `newHeader()` reads the store's revision with it; `lean`'s store reader). The
 two specs' bounds premises are this theorem's. Lean-first (no Rocq counterpart).
 -/
@@ -40,8 +42,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The server's lease reads, from its linked specs** (narrow R1, 2026-12-21: over `LeaseTimeToLive.specPeer`, without
 `leasePeersOk`; no premise but the server's facts and the
-bounds the two specs take, and the lessor's reader pool): `raftLeaseRead` at `S := E.RD` and
-`R := mvcc.api.revRd E.γ true`; the server's header ids `cs ms` stay inside
+bounds the two specs take, and the lessor's reader pool): `raftLeaseRead` at `S := leaseRdSlot s E γr` and `R := mvcc.api.revRd E.γ true`; the server's header ids `cs ms` stay inside
 (`leasesAns`). -/
 theorem raftLeaseRead_of_serverP
     (hTTL : EtcdServer.LeaseTimeToLive.specPeer (GF := GF) (hG := hG))
@@ -50,19 +51,23 @@ theorem raftLeaseRead_of_serverP
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
-        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) := by
-  iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hhf⟩
+        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ∗ srvPeerRt s ⊢
+      raftLeaseRead ρ.kv.au s E γl ρ.raft.raft (leaseRdSlot s E γr)
+        (mvcc.api.revRd E.γ true) := by
+  iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hhf, #Hprt⟩
   ihave %hau := isServerReadM_au ρ.kv.au s E γr $$ Hrd
   iunfold raftLeaseRead
   isplitr
   · iunfold lessorTTLOk
     rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevSlots E.γ 1 ∗ levelTok 0) from rfl]
-    iintro %ci %tok %cd %r %dq %v %n %m !> %Φ ⟨HRD, ⟨HR, Htok⟩, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub, #Hllb, Hr⟩ HΦ
-    wp_apply (hTTL s E ρ γr γl ci cd tok r dq v n m) $$ [HRD Htok Hr]
-      as %resp %err ⟨HRD, Htok, Hr, Hans⟩
+    iintro %ci %tok %cd %r %dq %v %n %m !> %Φ ⟨HS, ⟨HR, Htok⟩, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub, #Hllb, Hr⟩ HΦ
+    iunfold leaseRdSlot at HS
+    icases HS with ⟨HRD, Hetok, Hrrd⟩
+    wp_apply (hTTL s E ρ γr γl ci cd tok r dq v n m) $$ [HRD Htok Hetok Hrrd Hr]
+      as %resp %err ⟨HRD, Htok, Hetok, Hrrd, Hr, Hans⟩
     · iframe; iframe #; ipureintro; exact hT
     iapply HΦ
+    unfold leaseRdSlot
     iframe
     iunfold ttlAns
     icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, Hhv, Huf, #Hf, ⟨%kbs, %ks, Hks, Hkbs, Hkv⟩⟩, #Hout, #Hcf⟩ | Herr)
@@ -79,11 +84,14 @@ theorem raftLeaseRead_of_serverP
     · iright; iexact Herr
   · iunfold lessorLeasesOk
     rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevSlots E.γ 1 ∗ levelTok 0) from rfl]
-    iintro %ci %tok %cd %r %n %m !> %Φ ⟨HRD, ⟨HR, Htok⟩, #Hctx, #Hlib, #HtokC, #Hpub, #Hllb⟩ HΦ
+    iintro %ci %tok %cd %r %n %m !> %Φ ⟨HS, ⟨HR, Htok⟩, #Hctx, #Hlib, #HtokC, #Hpub, #Hllb⟩ HΦ
+    iunfold leaseRdSlot at HS
+    icases HS with ⟨HRD, Hetok, Hrrd⟩
     wp_apply (hLs s E γr γl ci cd tok r ms cs n m) $$ [HRD Htok HR]
       as %resp %err ⟨Htok, HR, HRD, Hans⟩
     · iframe; iframe #; rw [hau]; iframe #; ipureintro; exact ⟨hT, hR⟩
     iapply HΦ
+    unfold leaseRdSlot
     iframe
     iunfold leasesAns
     icases Hans with (⟨%He, %i, %ids, %Hmi, #Hids, Hresp, #Hchk⟩ | Herr)
@@ -102,8 +110,9 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
-        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) :=
+        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ∗ srvPeerRt s ⊢
+      raftLeaseRead ρ.kv.au s E γl ρ.raft.raft (leaseRdSlot s E γr)
+        (mvcc.api.revRd E.γ true) :=
   raftLeaseRead_of_serverP (hTTL hP) hLs s E ρ γr γl cs ms hT hR
 
 /-- **The server's header fields, from its request side** (a law: `raftLeaseRead_of_server`'s

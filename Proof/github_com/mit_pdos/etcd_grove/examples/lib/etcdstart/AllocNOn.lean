@@ -196,6 +196,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
       (fun id hid => ΦsOf_at ids idx Hipnd id hid) (fun id hid => xsOf_at ids idx Hipnd id hid))
     $$ Hsrl Hcl H0 Hpm Hrc Hkv Hms Hwns Hns Hpis Hspr with ⟨%gs, %Hgs, Hbs⟩
   imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
+  have Hlans : γn.N.lans := by rw [Hγn.1]; exact Hns.2
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
   ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
@@ -208,8 +209,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   ihave Hfr : [∗list] m ∈ ms, memberFreshRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ γn $$ [Hfr]
   · iapply BigSepL.bigSepL_impl $$ Hfr
     iintro !> %k %x %_ Hw
-    iapply Hw
-    iexact Hpao
+    iapply Hw $$ Hpao %Hlans
   imodintro
   iexists γ, γk, ΦsOf ids idx, γn, gs
   rw [← hboot]
@@ -218,7 +218,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   · ipureintro
     exact ⟨hvs, by rw [hboot]; exact hrule, rfl, Hγn.1, Hγn.2, Hgs.1, Hgs.2, hc0, hlog⟩
   isplitr
-  · ipureintro; exact Hns
+  · ipureintro; exact Hns.1
   iexact Hnet
 
 

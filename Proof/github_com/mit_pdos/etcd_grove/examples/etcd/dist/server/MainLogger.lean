@@ -199,6 +199,8 @@ theorem MainLogger.wp_proof
   obtain ⟨γn, hγn⟩ : ∃ γn : NetNames GF, γn = memberNet (hG := hG) c.net (dirD d) c.γ c.γk := ⟨_, rfl⟩
   have HγnN : γn.N = srvNet ({ c.γ with reg := c.reg idm } : SrvRaft) := by rw [hγn]; rfl
   have Hγndir : γn.dir = dirD d := by rw [hγn]; rfl
+  -- (2026-12-28) the members' lease answers, the cluster's
+  ihave %Hlans := etcdstart.clusterFacts_lans _ _ _ _ _ _ _ _ $$ Hcf
   have Hγn0 : γn.N = srvNet ({ c.γ with reg := c.reg idm } : SrvRaft) ∧ γn.dir = dirD d := ⟨HγnN, Hγndir⟩
   ihave #Hown : http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) $$ []
   · rw [hγn]
@@ -265,7 +267,7 @@ theorem MainLogger.wp_proof
     iapply (MainLogger.wp_proofRunOff wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker
         wp_ListenProto wp_NewPeerHandler_dist wp_PeerServe_dist wp_holdForever wp_HandleHealth wp_Sleep wp_Close wp_Stop
         wp_Alarms wp_Start Hrb48 HLv Hmux (· = c.ls idm)
-        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir
+        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hlans Hwf Hm Hdir
         -- (#99 boot8, design (b)) the peer hashKV route's answer contract: the cluster's (`hkvMemberAns`), which the
         -- network claims (`memberNet_htie'`), its source from the row's request names (`memberOf`, `hkvAnsSrc_member`)
         (ReqOK := fun ρ => kvCongr ρ.rd.kv c.view.kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)
@@ -582,7 +584,7 @@ theorem MainLogger.wp_proof
     iapply (MainLogger.wp_proofRunOn hWR wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker
         wp_ListenProto wp_NewPeerHandler_dist wp_PeerServe_dist wp_holdForever wp_HandleHealth wp_Sleep wp_Close wp_Stop
         wp_Alarms wp_Start Hrb48 HLv Hmux (· = c.ls idm)
-        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm (c.view true) HγnN Hγndir Hwf Hm Hdir
+        (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm (c.view true) HγnN Hγndir Hlans Hwf Hm Hdir
         (ReqOK := fun ρ => kvCongr ρ.rd.kv (c.view true).kv ∧ ρ.rd.kv.hist = (c.view true).kv.hist ∧
           v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)
         (γa := c.au idm) (hServe := hServe)

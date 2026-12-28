@@ -149,7 +149,7 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
   iapply Hno $$ %_ %_ %m Hs Hck
 
 /-- `TimeToLive(req)`'s attempts, the check over the actual returned keys handed to `Φ`. -/
-theorem ttl_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : auth.AuthNames)
+theorem ttl_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γg : SrvRaft) (γa : auth.AuthNames)
     (who : GoString) (conn : Loc) (c : GrpcMd) (n m : Nat) (req : w64 × Bool)
     (Φ : LeaseTTLRespM → IProp GF) (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
@@ -157,7 +157,7 @@ theorem ttl_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : auth
           (if req.2 then leaseCheckFrom (srvTLSId s) E tok n (fun info =>
             [∗list] j ∈ r.keys, auth.permVerdictFrom E.authMode n info j [] .read GoInterface.nil)
            else iprop(True)) -∗ Φ r) ⊢
-    □ ▷ attemptPre conn c (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s γl) E γl) req Φ := by
+    □ ▷ attemptPre conn c (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow γg) E γl) req Φ := by
   iintro ⟨#Htok, #Hn, #Hm, #HΦ⟩
   imodintro
   inext
@@ -174,14 +174,14 @@ theorem ttl_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : auth
   iapply HΦ $$ %r %(auth.mdTokenOf md) Hs Hck
 
 /-- `TimeToLive(req)`'s attempts, refuted. -/
-theorem ttl_attempt_refuted (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : auth.AuthNames)
+theorem ttl_attempt_refuted (s : Loc) (E : apply.AEnv GF) (γl : GName) (γg : SrvRaft) (γa : auth.AuthNames)
     (who : GoString) (conn : Loc) (c : GrpcMd) (n m : Nat) (req : w64 × Bool)
     (Φ : LeaseTTLRespM → IProp GF)
     (hout : c = akOut who) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
           (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ⊢
-    □ ▷ attemptPre conn c (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s γl) E γl) req Φ := by
+    □ ▷ attemptPre conn c (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow γg) E γl) req Φ := by
   iintro ⟨#Htok, #Hn, #Hm, #Hno⟩
   imodintro
   inext

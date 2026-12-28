@@ -41,10 +41,10 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
   ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   -- the keys' bytes, named
   ihave ⟨%ks, HL⟩ := Perennial.big_sepL_exists_to_sepL2
-    (fun _ (kb : GoSlice) (k : List w8) => iprop(kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)) kbs $$ Hkbs
+    (fun _ (kb : GoSlice) (k : List w8) => iprop(kb ↦*□ k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)) kbs $$ Hkbs
   ihave %HlenL := BigSepL2.bigSepL2_length $$ HL
   -- the ownership the post gives back, whatever the outcome
-  ihave HL' : iprop([∗list] kb;k ∈ kbs;ks, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) $$ [HL]
+  ihave HL' : iprop([∗list] kb;k ∈ kbs;ks, kb ↦*□ k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) $$ [HL]
   · iexact HL
   ihave ⟨%st, %cca, #Has, #Hreq, #Hreqb, #Hcca, #HLb⟩ := leaseCheckSetup s E n $$ [$Hau $Hlb $Hpub]
   iunfold isAuthStoreLeaseLb at HLb
@@ -54,12 +54,12 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
   ihave ⟨⟨%eUE, #HUE, #HUEe⟩, -⟩ := leaseCheckErrs $$ Hap
   subst Hai
   -- dropping the length facts from the returned ownership
-  ihave Hback : iprop(([∗list] kb;k ∈ kbs;ks, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) -∗
-      [∗list] kb;k ∈ kbs;ks, kb ↦* k) $$ []
+  ihave Hback : iprop(([∗list] kb;k ∈ kbs;ks, kb ↦*□ k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) -∗
+      [∗list] kb;k ∈ kbs;ks, kb ↦*□ k) $$ []
   · iintro H
     iapply (BigSepL2.bigSepL2_mono_of_forall (Φ := fun _ (kb : GoSlice) (k : List w8) =>
-      iprop(kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)) (Ψ := fun _ (kb : GoSlice) (k : List w8) =>
-      iprop(kb ↦* k)) (fun {_ _ _} => sep_elim_left)) $$ H
+      iprop(kb ↦*□ k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)) (Ψ := fun _ (kb : GoSlice) (k : List w8) =>
+      iprop(kb ↦*□ k)) (fun {_ _ _} => sep_elim_left)) $$ H
   (try wp_auto)
   -- `if !s.AuthStore().IsAuthEnabled() { return nil }`
   wp_apply (hAS s _) as -

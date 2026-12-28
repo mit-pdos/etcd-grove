@@ -3090,7 +3090,7 @@ end watch_wire
 
 `LeaseServer.LeaseTimeToLive` and `LeaseServer.LeaseLeases` (linked, over the contract
 `raftLeaseRead`), and the contract discharged from the server's linked `EtcdServer.LeaseTimeToLive`
-and `EtcdServer.LeaseLeases` at `S := E.RD` and the header's `Rev` right (`revRd E.γ true`);
+and `EtcdServer.LeaseLeases` at `S := leaseRdSlot s E γr` and the store's reader;
 the two specs' bounds premises are the discharge's. Both handler proofs rest on a `sorry` (Go's
 second `errors.Is(err, ErrLeaseNotFound)` answering differently from the first), pending
 Perennial's change (`notes/perennial-changes.md`, "`errors.Is` answers the same twice"). -/
@@ -3114,14 +3114,15 @@ theorem leaseLeases_handler [HasExt reflectExt] :
   LeaseServer.wp_LeaseLeases
 
 /-- **The lease-read contract, discharged** (`raftLeaseRead_of_server` at the linked results), under
-the deployment premise `leasePeersOk` (the trust-boundary `leaseTimeToLive`'s). -/
+the deployment premise `leasePeersOk` (`leaseTimeToLive`'s). -/
 theorem raftLeaseRead_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62)
     (hP : leasePeersOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
-        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) :=
+        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ∗ srvPeerRt s ⊢
+      raftLeaseRead ρ.kv.au s E γl ρ.raft.raft (leaseRdSlot s E γr)
+        (mvcc.api.revRd E.γ true) :=
   raftLeaseRead_of_server EtcdServer.wp_LeaseTimeToLive EtcdServer.wp_LeaseLeases
     s E ρ γr γl cs ms hT hR hP
 
@@ -3134,8 +3135,9 @@ theorem raftLeaseRead_serverP [HasExt reflectExt] [ExtSemantics clockExt] [Clock
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
-        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl E.RD (mvcc.api.revRd E.γ true) :=
+        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ∗ srvPeerRt s ⊢
+      raftLeaseRead ρ.kv.au s E γl ρ.raft.raft (leaseRdSlot s E γr)
+        (mvcc.api.revRd E.γ true) :=
   raftLeaseRead_of_serverP
     (EtcdServer.LeaseTimeToLive.wp_proofPeer EtcdServer.wp_requireAuthInfoC EtcdServer.wp_checkLeaseTimeToLive
       wp_ttl EtcdServer.wp_checkLeaseTimeToLiveKeys EtcdServer.wp_AuthStore)

@@ -314,7 +314,8 @@ theorem rafthttp.Transport.Handler_core
     (hSnServe : rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
-    (γv γf : GName) (q0 : Qp) (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid) :
+    (γv γf : GName) (q0 : Qp) (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid)
+    (Hlans : Rh.γn.N.lans) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFixed Rh t lid γd R ∗
         t.[rafthttp.Transport, go!"Snapshotter"] ↦□ ss ∗ snap.isSnapshotter ss sd ∗
@@ -433,12 +434,13 @@ theorem rafthttp.Transport.Handler_core
       subst hw
       iapply raftProto_resp_of' <;> first | decide |
         exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len |
-        exact fun _ => versionsBodyOk_notFound
+        exact fun _ => versionsBodyOk_notFound | exact fun _ _ => Hlans
     · iintro %hw
       obtain ⟨hrd, hw⟩ := hw
       -- (#99 mux) the mux redirects only where Go does (the axiom's narrowed `307`): not at `/members/hashkv`
       iapply raftProto_resp_of' <;> first | decide |
         exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ | exact fun _ => versionsBodyOk_redir w hw |
+        exact raftLeaseAns_of_ne _ _ _ (by decide) (by decide) |
         exact fun hp => absurd hrd (by rw [http.muxRedirects_hkv _ _ hp (by simp only [List.map_append, List.map_cons, List.map_nil, List.nil_append, List.cons_append, List.singleton_append, List.mem_cons, List.not_mem_nil]; decide)]; decide)
   · ipureintro
     intro R' loc _

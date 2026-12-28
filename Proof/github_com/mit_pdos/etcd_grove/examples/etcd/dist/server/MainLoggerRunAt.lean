@@ -67,7 +67,7 @@ theorem MainLogger.wp_proofRunU
     (Up : Bool → Bool → Loc → ReqNames → apply.AEnv GF → GName → IProp GF)
     (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64)
-    (Γ : DistView) (R : IProp GF) (R' : apply.AEnv GF → IProp GF) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
+    (Γ : DistView) (R : IProp GF) (R' : apply.AEnv GF → IProp GF) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d) (Hlans : γ.lans = true)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
     (Addr Pin : IProp GF) [Persistent Pin] (ReqOK : ReqNames → Prop)
     (hStart : ∀ st : Bool, (st = true → 0 < sint.Z m.stopAfter) → ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
@@ -271,7 +271,7 @@ theorem MainLogger.wp_proofRunU
   -- directory's distinct hosts (`dirD_ok`)
   ihave #Hsrc := hSrc srv Er ρr ρ Hcg Hρr $$ Hpso
   wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact (dirD_ok Hwf).2.1)
-      (by rw [Hγndir]; exact Hdir) Hmux Hk HγnHk) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+      (by rw [Hγndir]; exact Hdir) (by rw [HγnN]; exact Hlans) Hmux Hk HγnHk) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr
     · iexact Hzlg
     isplitr
@@ -463,7 +463,7 @@ theorem MainLogger.wp_proofRunB {au wt : Bool} (stop : Bool)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (K : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF)
     (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
-    (Γ : DistView) (high : List EntryModel) (R : IProp GF) (R' : apply.AEnv GF → IProp GF) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
+    (Γ : DistView) (high : List EntryModel) (R : IProp GF) (R' : apply.AEnv GF → IProp GF) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d) (Hlans : γ.lans = true)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (pub : Bool := decide (lm ≠ .none))
     (Addr : IProp GF := etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm)
@@ -501,7 +501,7 @@ theorem MainLogger.wp_proofRunB {au wt : Bool} (stop : Bool)
     wp_NewPeerHandler_dist wp_PeerServe_dist wp_holdForever wp_HandleHealth wp_Sleep wp_Close HLv Hmux Bt
     (fun st r s ρ E₀ γl => iprop(memberUpAt au K s ρ E₀ lg γn idm lm γl r high (df := df) (pub := pub) (wt := wt)
       (stop := st) ∗ bif r then srvBootApplied ρ else srvReadyBoot s ρ))
-    Pl cv lg d i m γ γn idm Γ R R' HγnN Hγndir Hwf Hm Hdir Addr (kvWlIs Γ.kv none) ReqOK ?_ ?_ ?_ ?_ ?_ ?_ Hk HγnHk hSrc
+    Pl cv lg d i m γ γn idm Γ R R' HγnN Hγndir Hlans Hwf Hm Hdir Addr (kvWlIs Γ.kv none) ReqOK ?_ ?_ ?_ ?_ ?_ ?_ Hk HγnHk hSrc
   · intro st hst s ρ E₀ γl
     iintro %Φ ⟨#Hpkg, Hb, Htok⟩ HΦ
     wp_apply (hStart st (fun h => hstop (hst h)) s ρ E₀ γl) $$ [Hb Htok] as ⟨Hup, ⟨-, #Hrboot⟩, Hs⟩
@@ -663,7 +663,7 @@ theorem MainLogger.wp_proofRunOff
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
-    (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
+    (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d) (Hlans : γ.lans = true)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
     (ReqOK : ReqNames → Prop)
     (hServe : ∀ γl, Pl γl → ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF), ReqOK ρ →
@@ -691,7 +691,7 @@ theorem MainLogger.wp_proofRunOff
   refine MainLogger.wp_proofRunU wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_ListenProto
     wp_NewPeerHandler_dist wp_PeerServe_dist wp_holdForever wp_HandleHealth wp_Sleep wp_Close HLv Hmux _
     (plainUp (fun s ρ E₀ γl => memberUpL s ρ E₀ lg γn idm lm γl))
-    Pl cv lg d i m γ γn idm Γ _ (fun _ => iprop(True)) HγnN Hγndir Hwf Hm Hdir _ (kvWlIs Γ.kv none) ReqOK ?_ ?_ ?_ ?_ ?_ ?_ Hk HγnHk hSrc
+    Pl cv lg d i m γ γn idm Γ _ (fun _ => iprop(True)) HγnN Hγndir Hlans Hwf Hm Hdir _ (kvWlIs Γ.kv none) ReqOK ?_ ?_ ?_ ?_ ?_ ?_ Hk HγnHk hSrc
   · intro st _ s ρ E₀ γl
     iintro %Φ ⟨#Hpkg, ⟨Hb, #Hdd⟩, Htok⟩ HΦ
     icases memberBuiltLK_split false s ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hb with ⟨Hb, -, %τ', #Hnm', Hsr⟩
@@ -760,7 +760,7 @@ theorem MainLogger.wp_proofRunOn
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
-    (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
+    (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d) (Hlans : γ.lans = true)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
     (ReqOK : ReqNames → Prop)
     (γa : auth.AuthNames)
@@ -792,7 +792,7 @@ theorem MainLogger.wp_proofRunOn
     wp_NewPeerHandler_dist wp_PeerServe_dist wp_holdForever wp_HandleHealth wp_Sleep wp_Close HLv Hmux _
     (fun st r s ρ E₀ γl => iprop(plainUp (fun s ρ E₀ γl => memberUpOnL s ρ E₀ lg γn idm γa lm γl) st r s ρ E₀ γl ∗
       srvRootAuth s γa ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗ ⌜ρ.kv.au = true⌝))
-    Pl cv lg d i m γ γn idm Γ _ (fun _ => iprop(True)) HγnN Hγndir Hwf Hm Hdir _ iprop(True) ReqOK ?_ ?_ ?_ ?_ ?_ ?_ Hk HγnHk hSrc
+    Pl cv lg d i m γ γn idm Γ _ (fun _ => iprop(True)) HγnN Hγndir Hlans Hwf Hm Hdir _ iprop(True) ReqOK ?_ ?_ ?_ ?_ ?_ ?_ Hk HγnHk hSrc
   · intro st _ s ρ E₀ γl
     iintro %Φ ⟨#Hpkg, ⟨Hb, #Hrt, #Hcap, #Hcca, #Hdd, %hau⟩, Htok⟩ HΦ
     icases memberBuiltOnL_split s ρ E₀ lg γn idm (2 ^ 48 - 1) γa lm γl $$ Hb with ⟨Hb, -, %τ', #Hnm', Hsr⟩
