@@ -1254,7 +1254,8 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 # names-only)
 membership_RaftCluster__ID+Frac:
 config_ServerConfig__WALDir:
-wal_Create+Srv: ?
+# (2026-12-28) proved, over layer 1's no-error `Create`
+wal_Create+Srv: =(_root_.Perennial.EtcdGrove.walfs.wal.wp_CreateNE~walSrvP~walSrvMr~walRaftP_nil)
 # (#50 7294142029, 2026-12-01) the WAL metadata codec of `walmetadata.go` (etcd fork `d60ae0595`), which
 # replaced `pbutil.MustMarshalMessage`/`MustUnmarshalMessage` of `etcdserverpb.Metadata` and their two
 # hypothesis specs (`specMeta`)
@@ -1332,8 +1333,8 @@ bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bo
 # `bootstrapBackendExistFree.wp_proof`, over the WAL Link's `fileutil.wp_Exist`, an `=` term; #85 proved it too,
 # `bootstrapBackend.existFree_law_holds` in `BootBackendExistFree.lean`, over `fileutil.Exist.spec`),
 # as specs over `BootBackendLaws.lean`; the file-system laws as specs (`bootFsTouchData` and
-# `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember` not
-# proved).
+# `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember`
+# too since 2026-12-28, #34, over file-system semantics with no I/O errors, `[backend.FsNoErrAll]`).
 etcdserver_bootstrapSnapshot: ?
 # (pending-callees, etcd-grove-d4 M1, 2026-12-11) `bootstrapSnapshot` at a first start and at a restart over the
 # snapshot directory's prefix only (`bootstrapSnapshot.specPre`, BootSnapPre.lean; no `bootstrapSnapDirCleanOpen`),
@@ -1384,6 +1385,10 @@ schema_ReadStorageVersion: schema_UnsafeReadStorageVersion
 # on a first boot, `bootstrapBackend`'s `if !beExist`; `storage.syncDir`'s code over `filepath.Dir(cfg.BackendPath())`
 etcdserver_syncBackendDir: config_ServerConfig__BackendPath filepath_Dir =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendMetaRT0 etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close etcdserver_syncBackendDir
+# (#34, 2026-12-28) the first start's backend at the read mode of a server with auth off (`bootstrapBackend.specFresh`):
+# no pending callee (`metaSnap` at `rd = true` proved over the backend's reads, no WAL read)
+etcdserver_bootstrapBackendMetaSnapRdTrue: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange =backend.readTx.UnsafeRange.wp_proofBL~backend.baseReadTx.wp_UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+etcdserver_bootstrapBackend+Fresh: config_ServerConfig__BackendPath NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnapRdTrue backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close etcdserver_syncBackendDir etcdserver_bootstrapBackendExistFree
 # (bootstrap restart S6, 2026-12-03, P1/P2) `bootstrapBackend`'s restart arm on the crash contract's files, maybe
 # torn (`bootstrapBackend.specRestartT`), over `recoverSnapshot.specT` (pending, as `recoverSnapshot`: proved,
 # `recoverSnapshot.wp_proofT`, over the `?` law `wal.ValidSnapshotEntries.tornLaw` and `recoverSnapshot`'s callees, which
@@ -1399,12 +1404,12 @@ etcdserver_bootstrapBackend+RestartT: config_ServerConfig__BackendPath etcdserve
 # (B1, 2026-12-04) the fresh boot's two file-system laws, proved over the WAL Link's results (`bootFsTouchData.lean`,
 # `bootFsWalExist.lean`)
 etcdserver_bootFsTouchData: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll
-etcdserver_bootFsTouchMember: ?
+etcdserver_bootFsTouchMember: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll
 etcdserver_bootFsWalExist: =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr
 config_ServerConfig__MemberDir: datadir_ToMemberDir
 zap_Uint:
 fmt_ErrorfWrap:
-etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend etcdserver_bootstrapBackendExistFree etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize bootstrapRaft bootstrappedBackend__Close etcdserver_bootFsTouchData etcdserver_bootFsTouchMember etcdserver_bootFsWalExist config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_String zap_Int fmt_ErrorfWrap
+etcdserver_bootstrap: etcdserver_bootstrapSnapshot+Pre etcdserver_bootstrapBackend+Fresh etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize bootstrapRaft bootstrappedBackend__Close etcdserver_bootFsTouchData etcdserver_bootFsTouchMember etcdserver_bootFsWalExist config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_String zap_Int fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the tenth session) `bootstrap` at a crash restart whose backend is at or above
 # the WAL's base (the crash contract's case 1, `bootstrap.specRestartBranch`, the files not torn), over the restart's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrapRestartBranch`: `bootstrapWALFromSnapshot` (proved, over

@@ -312,6 +312,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC, HnmF⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
   ihave #Hboot := bootContract_fresh R cfg U γ id N dir ctxs $$ Hboot
+  ihave #Hboot := bootstrapContractFAt_of (!ρ.rd.kv.au) R cfg U γ id ctxs N dir $$ Hboot
   icases srvMemberDir_solo_fresh γ ρ id cfg.DataDir' ctxs $$ Hdir with ⟨Hareas, Hns, Hsd, Hrauth⟩
   ihave Hwdf := wal.bootRes_intro cfg cfg.DataDir' rfl Hdwd $$ Hareas
   ihave Hnboot := (raft.nodeStartAt_boot_iff γ.cl srvClusterN γ.vs id ctxs).1 $$ Hns

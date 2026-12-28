@@ -49,14 +49,15 @@ abbrev MainChecked.spec : Prop :=
   ∀ [k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
     [k8s_io.apimachinery.pkg.runtime.Assumptions] [k8s_io.apimachinery.pkg.runtime.schema.Assumptions]
     [k8s_io.apiserver.pkg.storage.Assumptions] [k8s_io.apiserver.pkg.storage.value.Assumptions]
-    (k₁ : w64) (N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8))
-    (boot : List LogEntry)
-    (k₂ : w64) (ids' : List w64) (ps' : List w64) (ctxs' : List (List w8)) (boot' : List LogEntry)
+    (k₁ : w64) (N : Nat) (boot : List LogEntry)
+    (k₂ : w64) (boot' : List LogEntry)
     (clients ops watchers wops n₁ n₂ : w64)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
   srvLevels (GF := GF) →
-  ids.length = uint.nat k₁ → k8s_etcd3N.BootFacts ids ps ctxs boot →
-  ids'.length = uint.nat k₂ → k8s_compactorN.BootFacts ids' ps' ctxs' boot' →
+  etcdstart.ClusterBoot (k8s_etcd3N.members (uint.nat k₁)) k8s_etcd3N.token boot →
+  etcdstart.ClusterBoot (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token boot' →
+  -- (#34, 2026-12-28) `fips140`'s GODEBUG setting off: `bootstrap`'s SHA-1 member ids
+  crypto.fips140.GodebugFips140Off →
   N + 7 + bootWB ≤ backend.wbInit →
   apply.backendUnderQuota → grpcRepliesFit →
   storage.diskOk →
@@ -67,8 +68,6 @@ abbrev MainChecked.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.all ∗
       (⌜paramsOk k₁ clients ops watchers wops k₂⌝ -∗ startBundle k₁ k₂) ∗
       threadTok ∗
-      k8s_etcd3N.premises (uint.nat k₁) N ids ps ctxs boot ∗
-      k8s_compactorN.premises (uint.nat k₂) N ids' ps' ctxs' boot' ∗
       k8s.regAuth (∅ : GMap GoString GName) }}
     (App (App (App (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.all.MainChecked))

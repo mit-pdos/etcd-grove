@@ -89,12 +89,12 @@ theorem k8setcd3_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   k8s_etcd3.wp_Main
 
 /-- **`MainCluster` does not panic** (`MainLinked.lean`'s `k8s_etcd3.wp_MainCluster`). -/
-theorem k8setcd3_MainCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem k8setcd3_MainCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
     k8s_etcd3.MainCluster.spec (GF := GF) (hG := hG) :=
   k8s_etcd3.wp_MainCluster
 
 /-- **`MainPartition` does not panic** (`MainLinked.lean`'s `k8s_etcd3.wp_MainPartition`). -/
-theorem k8setcd3_MainPartition [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem k8setcd3_MainPartition [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [backend.FsNoErrAll] :
     k8s_etcd3.MainPartition.spec (GF := GF) (hG := hG) :=
   k8s_etcd3.wp_MainPartition
 

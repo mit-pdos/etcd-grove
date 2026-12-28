@@ -5,6 +5,7 @@ package k8sall
 
 import (
 	"context"
+	"math"
 	"strconv"
 	"testing"
 	"time"
@@ -62,7 +63,8 @@ func ids(t *testing.T, names []string, peers []string, token string) []types.ID 
 	return cl.MemberIDs()
 }
 
-// TestMemberIDs checks k8s_safe's premise Hlow: the 16 low bits of the ids of the process's every
+// TestMemberIDs checks the facts of the member ids that k8s_robust_single_process assumes (Hbf, Hbf', Hlow): no id is one of
+// raft's two local message targets, and the 16 low bits of the ids of the process's every
 // member (the store's k1 members and the compactor's k2) are distinct and not 0, for every
 // 1 <= k1 <= maxMembers1 and 1 <= k2 <= maxMembers2. etcd's request-id generators carry them as their
 // prefix, and the trusted model of idutil's Generator.Next assumes no two generators of the process
@@ -109,6 +111,10 @@ func TestMemberIDs(t *testing.T) {
 			t.Fatalf("member %x: low 16 bits %#x zero or repeated", uint64(id), low)
 		}
 		seen[low] = true
+		// raft's local message targets (LocalAppendThread, LocalApplyThread): Config.validate refuses them
+		if uint64(id) >= math.MaxUint64-1 {
+			t.Fatalf("member %x: a local message target of raft's", uint64(id))
+		}
 	}
 }
 
