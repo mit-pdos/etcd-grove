@@ -670,12 +670,84 @@ variable [sem : go.Semantics]
 variable [package_sem' : net.Assumptions]
 
 noncomputable instance SRV_typed_pointsto :
-    TypedPointsto (GF := GF) net.SRV :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) net.SRV where
+  typedPointstoDef l v dq := iprop(
+    "Target" ∷ typedPointsto (structFieldRef net.SRV go!"Target" l) v.Target' dq ∗
+    "Port" ∷ typedPointsto (structFieldRef net.SRV go!"Port" l) v.Port' dq ∗
+    "Priority" ∷ typedPointsto (structFieldRef net.SRV go!"Priority" l) v.Priority' dq ∗
+    "Weight" ∷ typedPointsto (structFieldRef net.SRV go!"Weight" l) v.Weight' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance SRV_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) net.SRV net.SRV.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) net.SRV net.SRV.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance SRV_access_load_Target (l : Loc) (v : net.SRV) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Target" l) v.Target' dq)
+      (typedPointsto (structFieldRef net.SRV go!"Target" l) v.Target' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SRV_access_store_Target (l : Loc) (v : net.SRV) (Target' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Target" l) v.Target' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.SRV go!"Target" l) Target' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Target' := Target' } : net.SRV) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SRV_access_load_Port (l : Loc) (v : net.SRV) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Port" l) v.Port' dq)
+      (typedPointsto (structFieldRef net.SRV go!"Port" l) v.Port' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SRV_access_store_Port (l : Loc) (v : net.SRV) (Port' : w16) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Port" l) v.Port' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.SRV go!"Port" l) Port' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Port' := Port' } : net.SRV) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SRV_access_load_Priority (l : Loc) (v : net.SRV) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Priority" l) v.Priority' dq)
+      (typedPointsto (structFieldRef net.SRV go!"Priority" l) v.Priority' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SRV_access_store_Priority (l : Loc) (v : net.SRV) (Priority' : w16) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Priority" l) v.Priority' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.SRV go!"Priority" l) Priority' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Priority' := Priority' } : net.SRV) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SRV_access_load_Weight (l : Loc) (v : net.SRV) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Weight" l) v.Weight' dq)
+      (typedPointsto (structFieldRef net.SRV go!"Weight" l) v.Weight' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance SRV_access_store_Weight (l : Loc) (v : net.SRV) (Weight' : w16) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef net.SRV go!"Weight" l) v.Weight' (DFrac.own 1))
+      (typedPointsto (structFieldRef net.SRV go!"Weight" l) Weight' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Weight' := Weight' } : net.SRV) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end SRV
