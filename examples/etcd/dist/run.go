@@ -29,6 +29,7 @@ const (
 
 	RoleReadProxy = "read-proxy" // readlaunch.Serve
 	RoleReadNode  = "read-node"  // readlaunch.Node
+	RoleBackup    = "backup"     // client.RunPutGet (0), backup.Run (1)
 )
 
 // ReadyFile is the file the orchestrator of workload j marks its set-up done with, beside the
@@ -45,6 +46,7 @@ func ReadyFile(file string, j int) string {
 // returns on a well-formed deployment. What cmd/server and cmd/client do, for a binary that is both
 // (the test binary). RoleReadProxy and RoleReadNode take one more argument, the proxy address.
 // They run readlaunch.Serve (index 0) and readlaunch.Node (the original node index).
+// RoleBackup takes the index of a stable client in StartWithBackup.
 func RunProcess(args []string) error {
 	argc := 3
 	if len(args) > 0 && (args[0] == RoleReadProxy || args[0] == RoleReadNode) {
@@ -84,6 +86,8 @@ func RunProcess(args []string) error {
 			fmt.Printf("%v\n", r)
 		}
 		return nil
+	case RoleBackup:
+		return runBackup(d, args[1], i)
 	case RoleReadProxy:
 		readlaunch.Serve(d, args[3])
 		return fmt.Errorf("readlaunch.Serve returned")
@@ -112,6 +116,7 @@ type Cluster struct {
 	nodes    [][]*robust.Machine // nodes[j][c] is at d.Nodes[j][c]
 	machines []*robust.Machine   // every machine of the deployment: the network faults'
 
+	backup    *robust.Machine
 	proxy     *robust.Machine
 	proxyAddr string
 	readCount int
@@ -120,7 +125,7 @@ type Cluster struct {
 // Result is a run's outcome: each workload's result line (in the workloads' order), and the first
 // failure (a panic, a member exiting on its own, a client not done by the deadline), nil if none.
 type Result struct {
-	Lines []string
+	Lines []string // StartWithBackup appends the backup result after PutGet.
 	Err   error
 }
 
@@ -314,6 +319,9 @@ func (c *Cluster) nodeArgs(kind deployment.Kind, i, k int) []string {
 // members crash and the network fails over every machine of the deployment; once they are done, it
 // stops the faults. It returns the result; the caller stops the run and the cluster (Stop).
 func (c *Cluster) Run() Result {
+	if c.backup != nil {
+		return c.runBackupClients()
+	}
 	var nodes, orchs []robust.Client
 	k := 0
 	for j, w := range c.d.Workloads {
