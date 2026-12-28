@@ -1767,6 +1767,16 @@ theorem grpcCliP_preface (Svc : GrpcSvc GF) (cn : Nat) : ⊢ grpcCliP Svc cn cli
   unfold grpcCliP
   ileft; ipureintro; exact List.prefix_refl _
 
+/-- What a client writes is a prefix of its preface, or starts with it (the axiom `grpcCliPI_first`, of the defined
+protocol). -/
+theorem grpcCliP_first (Svc : GrpcSvc GF) (cn : Nat) (W : List w8) :
+    grpcCliP Svc cn W ⊢ ⌜W <+: clientPrefaceBytes ∨ clientPrefaceBytes <+: W⌝ := by
+  unfold grpcCliP
+  iintro (%H | ⟨%fs, %κ, %ent, %rest, %H, -⟩)
+  · ipureintro; exact Or.inl H
+  · ipureintro
+    exact Or.inr ⟨headFrame fs ++ rest, by rw [H.1, List.append_assoc]⟩
+
 theorem cl_ctl_cases (c : List w8) (X : IProp GF) :
     iprop(⌜c = []⌝ ∨ ⌜c = closeFrame⌝ ∗ X) ⊢ ⌜c = [] ∨ c = closeFrame⌝ := by
   iintro (%h | ⟨%h, -⟩)

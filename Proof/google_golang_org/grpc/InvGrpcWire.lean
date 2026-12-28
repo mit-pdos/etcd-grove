@@ -28,8 +28,8 @@ key with no values. `grpcMsgDecode` is `decodeGrpcMessage` (the
 `grpc-message` field's percent-decoding, `model_http_util.go`).
 
 **Addresses.** `grpcAddrAt a Svc` (persistent): `a`'s protocols are grpc's for `Svc` as the S2
-interface states them, the **opaque** `grpcCliPI Svc`/`grpcSrvPI Svc` (trusted text with no law,
-`notes/audit.md`; their intended reading is `grpcCliP Svc`/`grpcSrvP Svc`, which take their place
+interface states them, the **opaque** `grpcCliPI Svc`/`grpcSrvPI Svc` (trusted text; `grpcCliPI` has two laws,
+`InvGrpcDialOk.lean`, `grpcSrvPI` none; `notes/audit.md`; their intended reading is `grpcCliP Svc`/`grpcSrvP Svc`, which take their place
 once S2 and S3 prove `ClientConn.Invoke`, `NewStream` and `Server.Serve` over the model: over the defined protocols,
 a raw Go program could dial or listen on a grpc address and write or read the model's frames, a
 head with no data frame or a reader expecting `settingsBytes` of real HTTP/2, so an axiom over
@@ -500,8 +500,9 @@ abbrev GrpcSvc (GF : BundledGFunctors) [GooseExts] := GoString → Option (GrpcS
 /-- **What a dialer writes on a connection to an address serving `Svc`, as the S2 interface states
 it** (opaque until S2 proves `ClientConn.Invoke` and `Server.Serve` over the model; then `grpcCliP
 Svc` takes its place): the bytes grpc's own transport writes. Opaque so that no program but grpc's
-transport writes or learns anything of such a connection. Trusted text, with no law
-(`notes/audit.md`, beside `grpcRepliesFit`). -/
+transport writes a call on such a connection. Trusted text, with two laws (`InvGrpcDialOk.lean`):
+`grpcCliPI_preface` (it admits HTTP/2's client preface, so any program may write a prefix of it) and
+`grpcCliPI_first` (all it admits is a prefix of the preface or starts with it) (`notes/audit.md`). -/
 opaque grpcCliPI (Svc : GrpcSvc GF) : Net.Proto GF := fun _ _ => iprop(True)
 
 /-- **What an acceptor writes** (opaque, as `grpcCliPI`; intended reading `grpcSrvP Svc`). Trusted

@@ -533,7 +533,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Htracing : tracingOff (GF := GF) $$ []
   · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
     iPkgInit
-  wp_apply (wp_NewClient x0.1.Client' lg (akV x0.1.Client' x0.2.ρ w0.R) (Hpe x0 hx0m) (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  wp_apply (wp_NewClient x0.1.Client' lg (akV x0.1.Client' x0.2.ρ w0.R) (Hpe x0 hx0m).1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hctk, -⟩ | %Hcfail)
   rotate_left
@@ -734,7 +734,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iapply HΦ; ipureintro; right; left; rfl
   subst Hverr
   wp_auto
-  wp_apply (wp_NewClient xu.1.Client' lg (akV xu.1.Client' xu.2.ρ wu.R) (Hpe xu hxum) (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
+  wp_apply (wp_NewClient xu.1.Client' lg (akV xu.1.Client' xu.2.ρ wu.R) (Hpe xu hxum).1 (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
   · iframe #
   icases Hbc with (⟨%Hberr, #Hbnc, #Hbtk, -⟩ | %Hbfail)
   rotate_left

@@ -48,8 +48,8 @@ The model (the note's points 1-6):
   server answers some requests itself (`srvStatuses`: `400`, `417`, `431`, `501`, `505`), and every
   registered protocol admits those answers (`Proto.srvOk`).
 * (renewhttp-fix, 2026-12-03) **Every registered protocol admits etcd's names-only clients' requests**
-  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients may send to any peer URL
-  (`http://` and a host, then the endpoint's fixed path: never a query, `reqAt`), with no protocol fact of its host, so a server's handler is promised `req` of their requests only if
+  (`Proto.namesOnlyOk`): `leasehttp.RenewHTTP` and the other names-only peer clients (rafthttp's prober among them) send to a peer URL
+  (`http://` and a host, then the endpoint's fixed path: never a query, `reqAt`), with a protocol fact of the host (`httpProtoAt host P`) but none about which requests `P` admits, so a server's handler is promised `req` of their requests only if
   every protocol admits them (`namesOnlyReq`; `notes/axiom-review/renewhttp-anyurl.md`). (lease 7(b), 2026-12-09)
   A `POST` to `/leases/internal` only with a time-to-live request in its body (`leaseTTLReqOk`, `LeaseIntBody.lean`).
 * (2026-10-24, D42, rafthttp stage 7b) **A request's body is fixed or streamed.** A fixed body's
@@ -94,6 +94,7 @@ public import Perennial.Ghost.DGhostVar
 public import Proof.unicode.utf8.Valid
 public import Perennial.Proof.errors.Base
 public import GooseLang.Ext.Fs.World
+public import Proof.net.http.ProxyEnv
 public import Proof.net.http.LeaseIntBody
 
 @[expose] public section
@@ -343,23 +344,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- The variables net/http's `ProxyFromEnvironment` reads a proxy from (`golang.org/x/net/http/httpproxy`'s
-`FromEnvironment`: `HTTP_PROXY` or `http_proxy` for `http` URLs, `HTTPS_PROXY` or `https_proxy` for `https` ones;
-`NO_PROXY` and `REQUEST_METHOD` only turn a proxy off). (#84 S3, 2026-12-04: a copy of `etcd_dist.proxyEnvKeys`,
-`S5Interim.lean`, which the distributed line's next step retires.) -/
-def proxyEnvKeys : List GoString :=
-  [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
-
-/-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (the Linux extension's, `Fs.fsEnv k = ""`, which must be registered: `Fs.EnvIs`; #80; until 2026-12-25
-`Fs.EnvAll`, true for free where it is not, #102). (#84 S3,
-2026-12-04: as `etcd_dist.noProxyEnv`, `S5Interim.lean`.) -/
-def noProxyEnv : IProp GF :=
-  iprop(⌜Fs.EnvIs (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
-
-instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
-  unfold noProxyEnv; infer_instance
 
 /-- **`a` is dialed directly** (persistent, process-local; #84 S3, 2026-12-04): a numeric loopback literal
 (`netAddrLit`), which Go never proxies, or no proxy variable set in this process (`noProxyEnv`). `HTTP_PROXY` is read

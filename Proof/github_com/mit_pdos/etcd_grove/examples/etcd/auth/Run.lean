@@ -211,7 +211,7 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iPkgInit
   wp_apply (wp_NewClient addr lg
       (akV R)
-      Hpe (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+      Hpe.1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hctk, -⟩ | %Hcfail)
   rotate_left

@@ -1,5 +1,6 @@
 /- Concrete witnesses for the stable client's filesystem in etcd_robust_backup. -/
 module
+public import Proof.net.http.ProxyEnv
 public import GooseLang.Ext.Fs.Start
 public import GooseLang.Ext.Fs.TreeCutProof
 public import GooseLang.Ext.Fs.TreeStepLemmas
@@ -48,6 +49,10 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 def snapshotClientState [GoLocalContext] : state :=
   freshState ((∅ : IdIssueState), snapshotDisk, (default : Net.NetLocal), ((), default, (), ()))
+
+/-- The client process starts with no proxy variable set (#102, 2026-12-25). -/
+theorem snapshotClientState_noProxy [GoLocalContext] (k : GoString) (_ : k ∈ http.proxyEnvKeys) :
+    (extLocal fsExt snapshotClientState.world).env k = go!"" := rfl
 
 /-- Save can create db.part and publish db beside the empty Restore directory. -/
 theorem snapshotClientState_start [GoLocalContext] :

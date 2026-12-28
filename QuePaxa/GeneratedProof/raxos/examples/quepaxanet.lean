@@ -11,6 +11,7 @@ public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.log
 public import Perennial.GeneratedProof.math.rand
 public import Net.GeneratedProof.net
+public import GeneratedProof.os
 public import QuePaxa.GeneratedProof.raxos.configuration
 public import QuePaxa.GeneratedProof.raxos.proto.client
 public import QuePaxa.GeneratedProof.raxos.replica.src

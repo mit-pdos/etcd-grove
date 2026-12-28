@@ -44,6 +44,7 @@ def maintenanceCancel (f : GoFunc) (conn : Loc) : IProp GF :=
 def maintenanceEndpoint (c : Loc) (ep : GoString) : IProp GF :=
   iprop(∃ (cfg : go_etcd_io.etcd.client.v3.Config) (esl : GoSlice) (n : Nat),
     retryClientOk c ∗ clientF c go!"cfg" ↦□ cfg ∗ noProxyOptsAt cfg.DialOptions' n ∗
+    clientDirect n [ep] ∗
     clientF c go!"authTokenBundle" ↦□ GoInterface.nil ∗ clientF c go!"creds" ↦□ GoInterface.nil ∗
     clientF c go!"endpoints" ↦□ esl ∗ esl ↦*□ [ep] ∗
     ⌜plainEndpoint ep ∧ ∀ b ∈ ep, passthroughByteOk b⌝)

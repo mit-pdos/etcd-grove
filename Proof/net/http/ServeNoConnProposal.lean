@@ -54,8 +54,8 @@ a sleep; another is returned, after `l.Close()`. No line reads `Handler`: `serve
 goroutine. `BaseContext` and `ConnContext` are `nil`. `l.Addr()` is not called.
 
 `lisServe l (fun _ => False)` is what `cmux.cMux.Match.spec` gives for `cmux.HTTP1.spec`'s matcher, by `lisServe_mono`, for a port all of
-whose clients write the HTTP/2 preface first: `Match` asks for `cmux.sentOk la P cmux.prefaceOk`. Neither is proved today: that premise needs
-a law of the opaque `grpcCliPI`, and `cmux.HTTP1.spec` has no proof. Like `ServerServe_implOk`, this rests on the seal of `lisServe` (no
+whose clients write the HTTP/2 preface first: `Match` asks for `cmux.sentOk la P cmux.prefaceOk`. That premise follows from the
+axiom `grpcCliPI_first`, and `cmux.HTTP1.spec` is proved (`cmux/HTTP1Linked.lean`). Like `ServerServe_implOk`, this rests on the seal of `lisServe` (no
 other thread accepts from `l`: `etc/import-all-check.py`).
 
 Why the error log must be set: with none, `Serve` logs a temporary error through the standard logger, and panics if that logger's writer

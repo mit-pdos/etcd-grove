@@ -8,6 +8,17 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-25: k8s's `CheckClient` asks for a client that dials with no proxy and no TLS (`p2-su-preface/2026-12-24`)
+
+- **Spec.** `defaultFeatureSupportChecker.CheckClient.implOk`'s premise `checkClientOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean`).
+- **Defect.** It said nothing of a proxy. `CheckClient` calls `Status` on each endpoint, which makes a new gRPC connection (`Client.Dial`);
+  behind a proxy that connection starts with `CONNECT`, which `grpcCliPI_first` excludes.
+- **Evidence.** The review of `grpcCliPI_first` ran it with `HTTPS_PROXY` set (`gok8s/`): the proxy got `CONNECT`. No program here reaches it.
+- **Change.** `checkClientOk` gains `clientDialsDirect c'` (`InvClientNew.lean`), which `clientv3.New`'s client gives (`clientCheckFields`).
+  After the recheck it also says that the client's `creds` are nil and its endpoints plain: with TLS the first bytes are a ClientHello (by reading).
+  The dial options' predicates (`grpcDialOptIs`, `dialOptsAt`, `noProxyOptsAt`) are now stated for any `hlc`.
+- **Decision.** Approved (#102 8069835182, coordinator-E, 2026-12-25): the axiom claims less.
+
 ## 2026-12-24: a failed `NewServer` gives no server (`p2-su-start/2026-12-24`)
 
 - **Spec.** `server.newServerAt`, the call in `server.nsStepE` and so in `MemberDiskI.newServer.lawE` (`dist/server/NewServerStep.lean`).
@@ -1409,6 +1420,21 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-25: `rafthttp.addPeerToProber` asks that the peer's address is an HTTP address reached with no proxy (`p2-su-httpproxy/2026-12-24`)
+
+- **Specs.** `rafthttp.addPeerToProber.spec` and its axiom `rafthttp.addPeerToProber.implOk` (`implSpec`).
+- **Defect.** They said nothing of the peer's address. The prober's goroutine sends `GET http://A/raft/probing` with etcd's transport, whose
+  `Proxy` is `http.ProxyFromEnvironment` (`client/pkg/transport/transport.go:42`). With `HTTP_PROXY=http://B` it writes on B and not on A: B's
+  handler gets a request of the host A, which `handlerOk` excludes. With no proxy it writes on A even if A does not speak HTTP.
+- **Evidence.** Go, run, `examples/axiomcx/proberproxy`. `TestRaw`: a listener on loopback with a protocol of its own panics on the prober's
+  `G`, with no proxy. `TestProbe`: with `HTTP_PROXY` the `GET` goes to the proxy. (`TestProbeCrash` shows such a crash too, but reads `r.Host`, of
+  which `reqAt` says nothing, so that program has no proof.) No Lean triple of the old axiom was written. No closed theorem is affected: the
+  one caller, `AddPeer_core`, holds the fact, and `addPeerToProber` is unexported.
+- **Proposed change.** One more conjunct: each URL is `http://a` with `http.httpProtoAt a P` for some `P` (it contains `http.proxyOk a`). The axiom
+  is over the predicates' literals (`implSpecP`, `httpPredsLit`), as `leasehttp.ClientDo.implOk`. `AddPeer_core` gives it from `pipeReg`; no other spec
+  changes. `SpecPlan/`'s `addPeerToProber.spec` lacks it too, and is not edited.
+- **Decision.** Approved (#102 8068917929, coordinator-E, 2026-12-25): a trusted statement changes (it asks for more). `/shared/tmp/ps2/p2-su-httpproxy/request.md`.
 
 ## 2026-12-24: `kubernetes.Client.Count`, where the proved spec differs from the plan's (#102 item 15, branch `d4-kube-count/2026-12-24`)
 
@@ -68239,6 +68265,17 @@ The two production deployment statements are unchanged.
 - **Change**: the reader's state says that a `Read` failed (`RdSt.failed k`); bytes then need that the read deadline was set since, and only the server
   holds the right to set it (`rdlLaws`). `timeoutConn.Read.spec` and `rwTimeoutListener.Accept.spec` ask that there be no read timeout.
 - **Decision**: made here for the contract; the axioms that name it and the net extension's D27 wait for approval.
+
+### 2026-12-25, #102: a gRPC client's connection uses no proxy
+
+- **Specs**: `grpc.NewClient.spec`, `DialContext.spec`, `Dial.spec` (`grpcDialDirect`), `grpcConnCore` (`grpcConnDirect`); clientv3's `clientCfgOk`,
+  `Client.dial`, `dialWithBalancer`, `Dial`, `maintenanceEndpoint` (`clientDirect`); QuePaxa's `Server.spec`, `StartProposers.spec`.
+- **Defect**: they said nothing of the proxy variables. Behind a proxy grpc-go sends `CONNECT` to the proxy first, which may be the port of another
+  server of the program, so what reaches a gRPC address need not start with the HTTP/2 preface.
+- **Evidence**: `examples/stdlib/servelis/proxy_test.go` (`TestProxyCrash`, `TestProxyIsOtherPort`); grpc-go v1.84.0 `resolver_wrapper.go:89`, `internal/transport/proxy.go`.
+- **Change**: one of three facts of Go is asked: `WithNoProxy()`, a loopback target, or no proxy variable in the environment the process starts with. The
+  connection keeps it. QuePaxa's driver checks the environment (`proxyEnvSet`) and a server returns if a variable is set.
+- **Decision**: coordinator-E, #102 8066226199 (design (c)); the law it serves, `grpcCliPI_first`: approved (#102 8069835182, coordinator-E); QuePaxa's Go change: approved (#102 8128867219, Frans).
 ### 2026-12-24: `zap.Config.Build`, a weak model
 
 - **Spec**: `Config.Build.spec` (`Spec/go_uber_org/zap/Config__Build.lean`), new, proved over the model in `TrustedCode/go_uber_org/zap.lean`.

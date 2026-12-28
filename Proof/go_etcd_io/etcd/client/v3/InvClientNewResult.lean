@@ -174,12 +174,14 @@ instance clientEndpointsAt_persistent (cl : Loc) (eps : List GoString) :
 
 /-- (Sweep repairs 1, B5) **The fields `CheckClient` uses besides the context**, read-only: the
 embedded `Maintenance` a non-nil `*maintenance` (`NewMaintenance`'s; the per-endpoint goroutines
-call its `Status`), and `epMu` a non-nil mutex pointer (`Endpoints()` locks it). -/
+call its `Status`), and `epMu` a non-nil mutex pointer (`Endpoints()` locks it); and (#102, 2026-12-25) what the
+connections those `Status` calls dial need, no proxy and no TLS (`clientDialsDirect`). -/
 def clientCheckFields (cl : Loc) : IProp GF :=
   iprop((∃ mp : Loc, clientF cl go!"Maintenance" ↦□
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.maintenance.ty) #mp :
         GoInterface) ∗ ⌜mp ≠ null⌝) ∗
-    (∃ mu : Loc, clientF cl go!"epMu" ↦□ mu ∗ ⌜mu ≠ null⌝))
+    (∃ mu : Loc, clientF cl go!"epMu" ↦□ mu ∗ ⌜mu ≠ null⌝) ∗
+    clientDialsDirect cl)
 
 instance clientCheckFields_persistent (cl : Loc) : Persistent (clientCheckFields (GF := GF) cl) := by
   unfold clientCheckFields; infer_instance

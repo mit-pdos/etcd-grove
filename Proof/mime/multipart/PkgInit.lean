@@ -7,6 +7,7 @@ module
 
 public import GeneratedProof.mime.multipart
 public import Perennial.Proof.ProofPrelude
+public import Proof.mime.quotedprintable.Base
 
 @[expose] public section
 

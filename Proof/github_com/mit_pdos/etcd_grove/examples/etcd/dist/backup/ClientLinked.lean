@@ -54,6 +54,7 @@ theorem wp_backupClient [GoGlobalContext] [GoLocalContext] [go.Semantics]
     exact ⟨S, hi, hn, hm, hp⟩
   exact wp_backupRun noFloor c dep hd 0 m hm (extLocal fsExt snapshotClientState.world)
     go!"/work" 0 1 hi hdir hout hem hb hp habs hbef hclean hpath hfits hconn hread hsnap hparent
-    htouch ha he hu hip hlen hnz ((congrFun hen _).trans hv) hfips hwd hwt hshort htmp htt hts hpf hctx
+    htouch ha he hu hip hlen hnz ((congrFun hen _).trans hv)
+    (fun k hk => (congrFun hen k).trans (snapshotClientState_noProxy k hk)) hfips hwd hwt hshort htmp htt hts hpf hctx
 
 end Perennial.EtcdGrove.etcd_dist

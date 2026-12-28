@@ -93,6 +93,15 @@ pair Perennial.EtcdGrove.grpcCliPI_preface Perennial.EtcdGrove.grpc.ClientConn.I
 pair Perennial.EtcdGrove.grpcCliPI_preface Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamReqModelOf Svc?.stream.e.Wq : grpcCliPI_preface reads no entry; a stream entry is read by a NewStream at the address, which requires streamReqModelOf GF Req.ty = some Req of the model whose wire grpcStreamSvcAt puts there
 pair Perennial.EtcdGrove.grpcCliPI_preface Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamRepModelOf Svc?.stream.e.Wp : as the request's, with NewStream's streamRepModelOf GF Rep.ty = some Rep
 
+# `grpcCliPI_first` (#102, 2026-12-25; approved by coordinator-E, #102 8069835182), the converse law: what the opaque client protocol
+# of any table `Svc` admits starts with the preface, or is a prefix of it. It decodes no message, so every entry is inert in it, as in `grpcCliPI_preface`.
+pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof Perennial.EtcdGrove.grpcReqModelOf Svc?.unary.e.Wq : grpcCliPI_first reads no entry (a fact of bytes, the preface); as grpcCliPI_preface's
+pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof Perennial.EtcdGrove.grpcRepModelOf Svc?.unary.e.Wp : grpcCliPI_first reads no entry (a fact of bytes, the preface); as grpcCliPI_preface's
+pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamReqModelOf Svc?.stream.e.Wq : grpcCliPI_first reads no entry (a fact of bytes, the preface); as grpcCliPI_preface's
+pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamRepModelOf Svc?.stream.e.Wp : grpcCliPI_first reads no entry (a fact of bytes, the preface); as grpcCliPI_preface's
+pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamReqModelOf Svc?.streamEnd.e.Wq : grpcCliPI_first reads no entry (a fact of bytes, the preface); as grpcCliPI_preface's
+pair Perennial.EtcdGrove.grpcCliPI_first Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof Perennial.EtcdGrove.streamRepModelOf Svc?.streamEnd.e.Wp : grpcCliPI_first reads no entry (a fact of bytes, the preface); as grpcCliPI_preface's
+
 # --- putget-dist's interim client axioms (dist-putget-interim, 2026-11-25; for the coordinator's review) ---
 # `etcd_dist.Client_{Put,Get}_dist.wp_proof` take the client's `isNewClient cl [ep] V`, as the proved
 # `client_Put_own`/`client_Get_own` do. It holds, for each connection of the client, the retry interceptor's

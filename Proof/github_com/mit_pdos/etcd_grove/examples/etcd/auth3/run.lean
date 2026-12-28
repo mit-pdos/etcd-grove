@@ -310,7 +310,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Htracing : tracingOff (GF := GF) $$ []
   · iapply _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.tracingOff_of_init
     iPkgInit
-  wp_apply (wp_NewClient a₁ lg (akV a₁ ρ₁ R₁) Hpe₁ (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  wp_apply (wp_NewClient a₁ lg (akV a₁ ρ₁ R₁) Hpe₁.1 (by omega)) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hctk, -⟩ | %Hcfail)
   rotate_left
@@ -441,7 +441,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     iapply HΦ; ipureintro; right; left; rfl
   subst Hverr
   wp_auto
-  wp_apply (wp_NewClient a₂ lg (akV a₂ ρ₂ R₂) Hpe₂ (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
+  wp_apply (wp_NewClient a₂ lg (akV a₂ ρ₂ R₂) Hpe₂.1 (by omega)) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
   · iframe #
   icases Hbc with (⟨%Hberr, #Hbnc, #Hbtk, -⟩ | %Hbfail)
   rotate_left

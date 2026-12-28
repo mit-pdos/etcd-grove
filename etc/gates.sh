@@ -2,7 +2,7 @@
 # The checks a branch passes before it lands on `lean`, in one run (the ones CI runs, plus the
 # trust base's and every generator's): the full build, every generated Link.lean, the trust base
 # and every collection, the axiom-tok gate, the translations (and the examples' go.mod pins), the generated
-# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the unknown-fields writers' check, the wire trees' fields, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
+# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the unknown-fields writers' check, rafthttp's timeouts under their axioms (etc/global-readers), the wire trees' fields, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
 #
 #   etc/gates.sh                     in a checkout whose .lake/packages holds the pinned Perennial
 #   LAKE_PACKAGES=.lake/manifest-stdinit.json PERENNIAL_CHECKOUT=/shared/perennial-std-init \
@@ -339,6 +339,9 @@ if python3 etc/auth-mediation-check.py --check > "$tmp/authmed.log" 2>&1; then
 else
   echo "auth-mediation: FAILED"; grep -v "^auth-mediation: ok" "$tmp/authmed.log" | head -20; fail=1
 fi
+# what etcd's main initializes and the model does not is what etc/omitted-inits.txt lists, and each line's class holds
+# (needs go and the Go sources in .lake/goose that goose.py above clones: so after it; about 10 s)
+python3 etc/omitted-inits.py --check | tail -20; [ ${PIPESTATUS[0]} = 0 ] || { echo "omitted-inits: FAILED"; fail=1; }
 return $fail
 }
 
@@ -598,6 +601,26 @@ python3 etc/cachedsize-check.py || fail=1
 return $fail
 }
 
+sec_globalreaders() {
+fail=0
+# 7f. rafthttp's timeouts under the ten axioms that take their `startCell` (coordinator-E's hard condition, #102 8041764471;
+# notes/axiom-review/rafthttp-timeouts/flags.md): none of the six functions loads or stores ConnReadTimeout or ConnWriteTimeout,
+# directly, through their addresses, or through etcd's main's flag values (etc/global-readers, -carriers); and the same
+# without etcd's main for today's programs (run-rafthttp-timeouts.sh, the approval's premise). Then -carriers' self-test
+# (-count=1: its toy packages are loaded by go list, which Go's test cache does not see). Reads the Go code only; about 2 min.
+gr=ok
+for r in "run-rafthttp-flags.sh" "run-rafthttp-timeouts.sh" "run-rafthttp-timeouts.sh k8s"; do
+  if ! GOTOOLCHAIN=go1.27.3 etc/global-readers/$r > "$tmp/gr.log" 2>&1; then
+    echo "global-readers $r: FAILED"; grep -v "^    note:" "$tmp/gr.log" | tail -30; gr=FAILED
+  fi
+done
+if ! (cd etc/global-readers && GOTOOLCHAIN=go1.27.3 GOWORK=off gotest -count=1 -run 'Carrier' . > "$tmp/grt.log" 2>&1); then
+  echo "global-readers selftest: FAILED"; grep -E "^(---|    main_test)" "$tmp/grt.log" | head -10; gr=FAILED
+fi
+echo "global-readers: $gr (rafthttp's timeouts: no load or store from the six functions, etcd's main's flag values included)"
+[ "$gr" = ok ] || fail=1
+return $fail
+}
 sec_ufwrite() {
 fail=0
 # 7e. no spec writes a protobuf message's unknownFields without owning the whole struct (#84; F1 of
@@ -820,12 +843,12 @@ fi
 return $fail
 }
 
-secs=(links tcb goose models issues bounds mode ufwrite grpcdesc api premisefix k8s7e)
+secs=(links tcb goose models issues bounds mode ufwrite grpcdesc globalreaders api premisefix k8s7e)
 # sections that read the build: tcb (Lean runs, tcb.json), models (model-param's and pbschema's Lean
 # runs); the others read only the sources and the Go code.
 # With PERENNIAL_CHECKOUT, the translations need .lake/packages/perennial linked, which the build
 # must not see: then every section waits for the build, as before.
-early=(links goose issues bounds mode ufwrite grpcdesc api premisefix k8s7e)
+early=(links goose issues bounds mode ufwrite grpcdesc globalreaders api premisefix k8s7e)
 [ -n "${PERENNIAL_CHECKOUT:-}" ] && early=()
 declare -A spid
 run_sec() {
