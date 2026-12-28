@@ -22,12 +22,6 @@ variable [GooseExts] [GoGlobalContext]
 Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
 `GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). -/
 
-/-- `pkg/netutil/host_normalize.go:31` (the fork's pin) `func normalizeHost(host string) string`: `net.SplitHostPort`, `net.ParseIP` of the host, then `ip.String()` and the normalized port (brackets for IPv6), or `host` itself.
-
-**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
-trust-boundary axiom `netutil.normalizeHost.implOk`, which has a model witness `netutil.normalizeHost.implOk_witness` (in the axiom's file). -/
-opaque normalizeHost.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `pkg/netutil/netutil.go:91` (the fork's pin) `func resolveURL(ctx context.Context, lg *zap.Logger, u url.URL) (string, error)`:
 `""` for a `unix`/`unixs` URL, else `net.SplitHostPort(u.Host)` and, for a host that is not `localhost`, a DNS
 resolution through the package variable `resolveTCPAddr` (`resolveTCPAddrDefault`: `net.DefaultResolver.LookupIPAddr`),

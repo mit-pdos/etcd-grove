@@ -1,6 +1,6 @@
 /-
 `parseIPv4Fields(in, off, end, fields)` (`net/netip/netip.go`, go1.27.3) of a whole canonical dotted IPv4 address:
-the four fields are stored, no error.
+the four fields (`b`, of which `s` is the text) are stored, no error.
 (real start-up, 2026-12-24)
 -/
 module
@@ -26,7 +26,7 @@ abbrev parseIPv4Fields.spec : Prop :=
   bs.length = 4 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.net.netip ∗ f ↦* bs }}
     (App (App (App (App (Val (@! net.netip.parseIPv4Fields)) (Val #s)) (Val #(W64 0))) (Val #(W64 s.length))) (Val #f))
-  {{ (bs' : List w8), RET #(interface.nil : GoInterface); f ↦* bs' ∗ ⌜bs'.length = 4⌝ }}
+  {{ (b : V4), RET #(interface.nil : GoInterface); f ↦* b.bytes ∗ ⌜b.text = s⌝ }}
 
 end net.netip
 end Perennial

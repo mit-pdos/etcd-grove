@@ -31,14 +31,14 @@ theorem parseIPv4Fields.wp_proof : parseIPv4Fields.spec (GF := GF) (hG := hG) :=
       "digLen" ∷ digLen_ptr ↦ W64 (cur.length : Int) ∗ "s" ∷ s_ptr ↦ s ∗
       "i" ∷ i_ptr ↦ W64 ((pre ++ cur.reverse).length : Int) ∗
       "%Hinv" ∷ ⌜s = pre ++ cur.reverse ++ rest ∧ scanOk cur rest pos ∧ Net.digitsVal cur.reverse 0 = some v ∧
-        v ≤ 255 ∧ pos ≤ 3 ∧ bs'.length = 4⌝
+        v ≤ 255 ∧ pos ≤ 3 ∧ bs'.length = 4 ∧ pre = fieldsText (bs'.take pos)⌝
     $$ [Hf «$res0» fields «in» pos val digLen s i]
   · iexists [], [], s, bs, 0, 0
     iframe
     ipureintro
-    exact ⟨rfl, scanOk_of_host hs, rfl, by omega, by omega, hbs⟩
+    exact ⟨rfl, scanOk_of_host hs, rfl, by omega, by omega, hbs, rfl⟩
   wp_for HI
-  obtain ⟨hsplit, hscan, hval, hv255, hpos, hbs'⟩ := Hinv
+  obtain ⟨hsplit, hscan, hval, hv255, hpos, hbs', hpre⟩ := Hinv
   wp_apply wp_string_len as -
   have hlen : s.length = (pre ++ cur.reverse).length + rest.length := by
     rw [← List.length_append, ← hsplit]
@@ -63,10 +63,19 @@ theorem parseIPv4Fields.wp_proof : parseIPv4Fields.spec (GF := GF) (hG := hG) :=
     · iframe Hf; ipureintro
       rw [hbs']; decide
     try wp_auto
-    iapply HΦ
-    iframe Hf
+    obtain ⟨hdec, -⟩ := octet_dec (scan_cur_end hscan) hval
+    obtain ⟨⟨b0, b1, b2, b3⟩, rfl⟩ := V4.of_bytes hbs'
+    rw [w8_of_w64 hv255]
+    unfold V4.bytes
+    simp only [List.set_cons_succ, List.set_cons_zero]
+    iapply HΦ $$ %(⟨b0, b1, b2, W8 (v : Int)⟩ : V4)
+    isplitl [Hf]
+    · iexact Hf
     ipureintro
-    rw [List.length_set]; exact hbs'
+    rw [hsplit, hpre, hdec, List.append_nil, fieldsText_text]
+    unfold dec
+    rw [w8_toNat hv255]
+    rfl
   | cons c rest =>
     simp only [List.length_cons] at hlen
     have hc : s[n]? = some c := by
@@ -133,8 +142,13 @@ theorem parseIPv4Fields.wp_proof : parseIPv4Fields.spec (GF := GF) (hG := hG) :=
           rw [List.reverse_nil, List.append_nil, List.length_append, hidx]; simp only [List.length_singleton]; word]
       iframe
       ipureintro
-      refine ⟨by rw [hsplit]; simp, hscan', rfl, by omega, by omega, ?_⟩
-      rw [List.length_set]; exact hbs'
+      refine ⟨by rw [hsplit]; simp, hscan', rfl, by omega, by omega, ?_, ?_⟩
+      · rw [List.length_set]; exact hbs'
+      · obtain ⟨hdec, -⟩ := octet_dec (scan_cur_dot hscan h46) hval
+        have hpn : (sint.Z (W64 (pos : Int))).toNat = pos := by word
+        rw [hpn, w8_of_w64 hv255, fieldsText_set _ _ _ (by omega), ← hpre, hdec, hc46]
+        unfold dec
+        rw [w8_toNat hv255]
     · obtain ⟨hdig, hle, hlead, hscan', hval'⟩ := scan_digit hscan h46 hval
       simp only [Net.isDigit, Bool.and_eq_true, decide_eq_true_eq] at hdig
       rw [decide_eq_true (show uint.Z (W8 48) ≤ uint.Z c by omega)]
@@ -167,7 +181,7 @@ theorem parseIPv4Fields.wp_proof : parseIPv4Fields.spec (GF := GF) (hG := hG) :=
             simp only [List.length_append, List.length_reverse, List.length_cons]; word]
         iframe
         ipureintro
-        exact ⟨by rw [hsplit]; simp, hscan', hval', hle, hpos, hbs'⟩
+        exact ⟨by rw [hsplit]; simp, hscan', hval', hle, hpos, hbs', hpre⟩
       · rw [decide_eq_false h1]
         wp_auto
         rw [hat]
@@ -186,7 +200,7 @@ theorem parseIPv4Fields.wp_proof : parseIPv4Fields.spec (GF := GF) (hG := hG) :=
             simp only [List.length_append, List.length_reverse, List.length_cons]; word]
         iframe
         ipureintro
-        exact ⟨by rw [hsplit]; simp, hscan', hval', hle, hpos, hbs'⟩
+        exact ⟨by rw [hsplit]; simp, hscan', hval', hle, hpos, hbs', hpre⟩
 
 end net.netip
 end Perennial

@@ -32,7 +32,7 @@ theorem apply_apply_revoke_latest :
     apply.Apply.kvSpecL (GF := GF) (hG := hG) true :=
   apply.Apply.wp_kvLAt true apply.wp_Apply
 
-theorem apply_uber_revoke_latest :
+theorem apply_uber_revoke_latest [HasExt reflectExt] :
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) true :=
   apply.uberApplier.Apply.wp_proofKvLAt true apply.applierV3Capped.Put.wp_proofCapOut
     (apply.applierV3Capped.Txn.wp_proofCapOut apply.storage.BackendQuota.wp_Cost)

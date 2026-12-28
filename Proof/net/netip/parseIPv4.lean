@@ -26,14 +26,16 @@ theorem parseIPv4.wp_proof
   have hz : zero_val (GoArray w8 4) = array.mk 4 (List.replicate 4 (0 : w8)) := rfl
   rw [hz, show W64 4 - W64 0 = W64 4 by decide, show sint.Z (W64 0) = 0 by decide, go.arrayIndexRef_0]
   ihave Hs := slice_array (GF := GF) fields_ptr 4 _ (by decide) $$ fields
-  wp_apply wp_parseIPv4Fields s hs hl _ _ (by decide) $$ [$Hs] as %bs' ⟨Hs, %hbs'⟩
+  wp_apply wp_parseIPv4Fields s hs hl _ _ (by decide) $$ [$Hs] as %b ⟨Hs, %hb⟩
   try wp_auto
   ihave fields := array_of_slice _ _ _ _ (by decide) $$ Hs
   rw [show sint.Z (W64 4) = 4 by decide]
   try wp_auto
-  wp_apply wp_AddrFrom4 as %a #Ha
+  wp_apply wp_AddrFrom4 b as %a #Ha
   try wp_auto
-  iapply HΦ $$ Ha
+  iapply HΦ
+  iframe Ha
+  ipureintro; exact hb
 
 end net.netip
 end Perennial

@@ -318,6 +318,9 @@ if python3 etc/gen-pbschema.py --check > "$tmp/pbschemagen.log" 2>&1; then
 else
   echo "gen-pbschema: FAILED"; tail -10 "$tmp/pbschemagen.log"; fail=1
 fi
+# the premises of `InternalRaftStringer.String.implOk` cover every message an `InternalRaftRequest` can hold,
+# by the same descriptors (etc/irr-levels-check.py, with its negative tests; seconds)
+python3 etc/irr-levels-check.py --selftest || fail=1
 # the hand-written wire trees (`VTree`s, proto/Store.lean) have the fields of the generated Go structs,
 # by name, order and type (etc/pbtree-check.py, about 5 s; it fails on a tree it cannot parse). The
 # trees listed in etc/pbtree-known.txt differ, leaving fields out (notes/axiom-review/wire-trees-trace.md); the list only shrinks
