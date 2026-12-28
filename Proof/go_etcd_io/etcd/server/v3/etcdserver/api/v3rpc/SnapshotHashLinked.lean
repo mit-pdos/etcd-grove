@@ -329,10 +329,10 @@ theorem hashWrite_of_full (h : GoInterfaceOk) (hashState : GoInterfaceOk → Lis
   iintro ⟨Hsl, HW⟩
   iapply HΦ $$ HW Hsl
 
-/-- Sum with a nil argument returns an owned slice and preserves the state. -/
+/-- Below the SHA-256 length limit, Sum(nil) returns an owned slice and preserves the state. -/
 def hashSum (h : GoInterfaceOk) (hashState : GoInterfaceOk → List w8 → IProp GF)
     (digest : List w8 → List w8) : IProp GF :=
-  iprop(□ ∀ (ws : List w8),
+  iprop(□ ∀ (ws : List w8) (_ : ws.length < 2 ^ 61),
     {{ hashState h ws }}
       (App (Val #(methods h.ty go!"Sum" h.v)) (Val #slice.nil))
     {{ (sl : GoSlice), RET #sl; sl ↦* digest ws ∗ hashState h ws }})
@@ -358,7 +358,11 @@ theorem RestoreInput.wp_sumImage (s : RestoreInput D T digest file) (i : Ino)
        bbolt.fileHoldsM i D }} := by
   iintro %Φ ⟨#Hsum, HW, Himg, HT⟩ HΦ
   iunfold hashSum at Hsum
-  iapply Hsum $$ %(file.take (file.length - 32)) HW
+  have hbound : (file.take (file.length - 32)).length < 2 ^ 61 := by
+    rw [List.length_take]
+    exact Nat.lt_of_le_of_lt (Nat.le_trans (Nat.min_le_left _ _) hfit)
+      (show bbolt.boltMaxMapSize < 2 ^ 61 by decide)
+  iapply Hsum $$ %(file.take (file.length - 32)) %hbound HW
   inext
   iintro %sl ⟨Hsl, HW⟩
   iapply HΦ
