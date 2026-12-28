@@ -37,6 +37,14 @@ abbrev ClientLogLevel.spec : Prop :=
     (App (Val (@! go_etcd_io.etcd.client.v3.ClientLogLevel)) (Val #()))
   {{ RET #(W8 0); True }}
 
+/-- **`ClientLogLevel()`** whatever `ETCD_CLIENT_DEBUG` is: some level. A text that is not a level's name is reported with
+`log.Print`, and the level is then `InfoLevel`. -/
+abbrev ClientLogLevel.specAll : Prop :=
+  ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt],
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
+    (App (Val (@! go_etcd_io.etcd.client.v3.ClientLogLevel)) (Val #()))
+  {{ (lv : _root_.Perennial.go_uber_org.zap.zapcore.Level), RET #lv; True }}
+
 end spec
 
 end EtcdGrove

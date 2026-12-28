@@ -53,9 +53,22 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 structure newClientLogger : Prop where
   level : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
       (App (Val (@! go_etcd_io.etcd.client.v3.ClientLogLevel)) (Val #()))
-    {{ RET #(W8 0); True }}
+    {{ (lv : _root_.Perennial.go_uber_org.zap.zapcore.Level), RET #lv; True }}
   create : logutil.CreateDefaultZapLogger.specE (GF := GF) (hG := hG)
   named : zap.Logger.Named.specE (GF := GF) (hG := hG)
+
+theorem newClientLogger.level_of
+    (h : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
+      (App (Val (@! go_etcd_io.etcd.client.v3.ClientLogLevel)) (Val #())) {{ RET #(W8 0); True }}) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
+      (App (Val (@! go_etcd_io.etcd.client.v3.ClientLogLevel)) (Val #()))
+    {{ (lv : _root_.Perennial.go_uber_org.zap.zapcore.Level), RET #lv; True }} := by
+  iintro %Φ Hp HΦ
+  iapply h $$ Hp
+  inext
+  iintro -
+  iapply HΦ
+  itrivial
 
 /-- `newClient` at any configuration `New` takes, with a logger or without one (#102 item 3, 2026-12-28): `specF` and `specN`
 are its two cases. -/
@@ -118,8 +131,8 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       wp_if_destruct
       rotate_left
       · contradiction
-      wp_apply Hmk.level
-      wp_apply Hmk.create (W8 0) as %l0 ⟨#Hl0, #Hn0⟩
+      wp_apply Hmk.level as %lv -
+      wp_apply Hmk.create lv as %l0 ⟨#Hl0, #Hn0⟩
       ihave %Hl0n := zapLoggerOk_ne_null _ $$ Hl0
       wp_if_destruct
       · contradiction
@@ -648,7 +661,7 @@ theorem newClient.wp_proofN [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   iunfold clientCfgOkN at Hcfg
   icases Hcfg with ⟨#Hr, %Hn⟩
   iapply (newClient.wp_proofG wp_TODO wp_WithCancelTodo wp_resolverNew wp_SetEndpoints wp_rClose wp_dialWithBalancer wp_NewCluster wp_NewKV wp_NewLease wp_NewWatcher wp_NewAuth wp_NewMaintenance wp_getToken wp_autoSync wp_Close wp_NewBundle p cfg eps V P none
-    (fun _ => ⟨Hn.2, wp_ClientLogLevel Hoff, wp_CreateDefaultZapLogger, wp_Named⟩)) $$ [Hlt]
+    (fun _ => ⟨Hn.2, newClientLogger.level_of (wp_ClientLogLevel Hoff), wp_CreateDefaultZapLogger, wp_Named⟩)) $$ [Hlt]
   · iframe #
     iframe Hlt
     isplitl []

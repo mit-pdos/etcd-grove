@@ -5496,6 +5496,11 @@ execution. Also local, for Perennial: `Exts.globalStart`'s projection at an exte
   Perennial states `log.Printf.spec` but no `log.Println.spec`: stated and proved here
   (`Net/Spec/log/Println.lean`, `wp_start; wp_end` on the trusted no-op model), to move to Perennial
   beside `Printf`'s. Not filed yet.
+  Needed again (2026-12-28, discovery): `clientv3.ClientLogLevel` calls `log.Print` when `ETCD_CLIENT_DEBUG` is not a level's
+  name, and `zapcore`'s `Level.UnmarshalText` calls `bytes.ToLower`, which `bytes.toml` does not translate either
+  (`strings.ToLower` and `strings.Map` are). `ClientLogLevel.wp_proofAll` is proved over `Spec/log/Print.lean` and
+  `Spec/bytes/ToLower.lean`; until both have bodies the linked `ClientLogLevel.spec` and `clientv3.New.specN` keep the premise
+  `clientDebugOff`.
 ## 2026-11-23: bufio's generic specs over an `io.Writer` contract and slice helpers kept locally (dsv-bufio, #24, branch `dsv-bufio`)
 
 - **Limitation.** Perennial has an `io.Reader` contract (`io.readerOk`, `Perennial/Proof/io/Reader.lean`)
