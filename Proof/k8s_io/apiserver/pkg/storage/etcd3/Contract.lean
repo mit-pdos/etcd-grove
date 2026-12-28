@@ -181,8 +181,10 @@ structure ObjSpec (GF : BundledGFunctors) [HeapGS HasLC.hasLC GF] [go.Semantics]
   objTy_kind : ∃ k : Nat, go.kindOf (underlying objTy) = some k
   /-- no model changes `objTy` (`go.layoutModelled`: `reflect` is stuck on such a type) -/
   objTy_notLayoutModelled : go.layoutModelled objTy = false
-  /-- `reflect.New(objTy)`'s allocation is the zero object -/
-  newObj : ∀ p : Loc, reflectM.reflNew (GF := GF) objTy p ⊢
+  /-- `reflect.New(objTy)`'s allocation is the zero object: at some Lean type `V` that represents
+  `objTy` (which `reflect.New.spec` then allocates at), a new variable holding `V`'s zero value is -/
+  newObj : ∃ (V : Type) (_ : ZeroVal V) (_ : TypedPointsto (GF := GF) V)
+      (_ : IntoValTyped (GF := GF) V objTy), ∀ p : Loc, p ↦ (zero_val V) ⊢
     |==> objAt (interface.mkOk (go.GoType.PointerType objTy) #p) zero []
   /-- the errors the codec's `Encode` may return -/
   encErr : GoInterface → Prop

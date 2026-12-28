@@ -51,9 +51,8 @@ axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom bcrypt.noCollision_aaPw 2036927048460340664
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
-axiom grpc.ClientConn.NewStream.wp_proof 10915279243873787178
-axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
+axiom grpc.ClientConn.Invoke.wp_proof 5937962610954280321
+axiom grpc.ClientConn.NewStream.wp_proof 12268605508128792913
 axiom http.ClientGet_implOk 18444156862348193596
 axiom http.Error_implOk 11035988458888731230
 axiom http.Flush_implOk 16718592034077652022
@@ -77,8 +76,6 @@ axiom http.requestTooLarge_implOk 8434451397743325657
 axiom http.respRead_implOk 15831229284165871716
 axiom http.respWriteHeader_implOk 16632949322563662974
 axiom http.respWrite_implOk 15148722001228037999
-axiom io.Pipe.wp_proof 8625276813662358691
-axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom probing.NewHandler.implOk 11296721131882998370
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
@@ -95,12 +92,11 @@ axiom prometheus.NewHistogram.implOk 16765167558413535882
 axiom prometheus.NewHistogramVec.implOk 17157466214544234407
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
-axiom rafthttp.addPeerToProber.implOk 3922449010506142484
+axiom rafthttp.addPeerToProber.implOk 12320458984598075625
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 2158197406869011024
-axiom snap.NewMessage.implOk 4706937264945745839
-axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
+axiom snap.Snapshotter.SaveDBFrom.implOk 10278878446989077580
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
 axiom transport.NewTimeoutTransport.implOk 775561331814095715
 axiom zap.Stack.implOk 2905345365510728914
@@ -136,7 +132,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
@@ -216,7 +211,6 @@ opaque Perennial.syscall.Faccessat.impl
 opaque Perennial.syscall.Getpagesize.impl
 opaque Perennial.syscall.mmap.impl
 opaque Perennial.syscall.munmap.impl
-opaque backend.readerStreams
 opaque bcrypt.rawHash
 opaque grpcCliPI
 opaque grpcRepModelOf
@@ -243,7 +237,6 @@ opaque http.srvHandedRaw
 opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
 opaque http.transportOkRaw
-opaque io.pipeW
 opaque leasePeersOk
 opaque mvcc.viewFk
 opaque promSrvMetricsRaw

@@ -79,12 +79,11 @@ reading the body; the transport's own close of the body after a failed round tri
 
 ## Proof
 
-no: the exact reader is inside the trust-boundary axiom `snap.NewMessage`
-(`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/snap/NewMessage.lean`), whose `Close` post
-`snap.closeErr` (`nil` or `ErrShortRead`) holds for either value a word-sized racy read of `br` sees;
-the proof's body contract allows `Close` concurrently with `Read` (`streamCloseOk`). It would block a
-translated exact reader: a racy non-atomic access is undefined in Perennial, so that proof would need
-`Close` ordered after the last `Read` (this fix, or the sender waiting for the transport).
+no: the verified etcd has the fix (the fork's `a8f0b4b4e`, upamanyus/etcd#4), and the exact reader is proved over its
+translated body: its counter is in an invariant that `Read`'s `Add` and `Close`'s `Load` open, so `Close` may run during a
+`Read` (`Proof/go_etcd_io/etcd/pkg/v3/ioutil/exactReadCloser__{Read,Close}.lean`). Without the fix the proof would be stuck:
+a racy non-atomic access is undefined in Perennial. (Until 2026-12-28 the reader was inside the trust-boundary axiom
+`snap.NewMessage`.)
 
 ## Fix
 

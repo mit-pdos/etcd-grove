@@ -4,6 +4,7 @@ module
 public import Perennial.Code.io
 public import Code.go_etcd_io.etcd.client.pkg.v3.verify
 public import Perennial.Code.fmt
+public import Perennial.Code.sync.atomic
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -371,6 +372,139 @@ noncomputable def PageWriter.flush.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
+/-- NewExactReadCloser returns a ReadCloser that returns errors if the underlying
+    reader does not read back exactly the requested number of bytes.
+
+    Close may be called concurrently with Read, as net/http does with a
+    request body.
+
+    go: readcloser.go:40:6 -/
+noncomputable def NewExactReadCloser.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "rc"
+  (Lam "totalBytes"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.ReadCloser.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "totalBytes" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "totalBytes"))
+  (Let "rc" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.ReadCloser.ty))) (Var "rc"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType exactReadCloser.ty) _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (GoAlloc exactReadCloser.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "rc"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "totalBytes"))
+  (App (Val (GoInstruction (CompositeLiteral exactReadCloser.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"rc")) (ElementExpression _root_.Perennial.io.ReadCloser.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"totalBytes")) (ElementExpression go.int64 (Var "$v1")))]))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.ReadCloser.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "$res0"))))))
+
+/-- go: readcloser.go:50:27 -/
+noncomputable def exactReadCloser.Read.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam "p"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType exactReadCloser.ty)))) (Var "e"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "p"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef exactReadCloser.ty go!"rc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType exactReadCloser.ty)))) (Var "e"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int64.ty) go!"Add"))) (App (Val (GoInstruction (StructFieldRef exactReadCloser.ty go!"br"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType exactReadCloser.ty)))) (Var "e")))) (Var "$a0")))
+  (Let "br" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "br")) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef exactReadCloser.ty go!"totalBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType exactReadCloser.ty)))) (Var "e")))))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 0)))) (Val #false)))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrShortRead))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "br")) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef exactReadCloser.ty go!"totalBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType exactReadCloser.ty)))) (Var "e")))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrExpectEOF))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "br") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: readcloser.go:62:27 -/
+noncomputable def exactReadCloser.Close.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType exactReadCloser.ty)))) (Var "e"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int64.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef exactReadCloser.ty go!"br"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType exactReadCloser.ty)))) (Var "e")))) (Val #())) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef exactReadCloser.ty go!"totalBytes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType exactReadCloser.ty)))) (Var "e")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrShortRead))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef exactReadCloser.ty go!"rc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType exactReadCloser.ty)))) (Var "e"))))) (Val #()))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- NewLimitedBufferReader returns a reader that reads from the given reader
     but limits the amount of data returned to at most n bytes.
 
@@ -434,7 +568,7 @@ noncomputable def limitedBufferReader.Read.impl [GooseExts] [GoGlobalContext] : 
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.pkg.v3.ioutil where
-  pkgImportedPkgs := [pkg_id.io, pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, pkg_id.fmt]
+  pkgImportedPkgs := [pkg_id.io, pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, pkg_id.fmt, pkg_id.sync.atomic]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -442,6 +576,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.pkg.v3.ioutil)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -469,6 +604,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.verify.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultBufferBytes go.int)) (Val #()))))))
   (App (Val doExecute)
@@ -603,7 +740,7 @@ attribute [instance] ReaderAndCloser.TypeAssumptions.type_repr
 structure exactReadCloser [GooseExts] where
   mk ::
   rc' : _root_.Perennial.io.ReadCloser
-  br' : w64
+  br' : _root_.Perennial.sync.atomic.Int64
   totalBytes' : w64
 
 noncomputable instance exactReadCloser.zero_val [GooseExts] : ZeroVal exactReadCloser :=
@@ -611,7 +748,7 @@ noncomputable instance exactReadCloser.zero_val [GooseExts] : ZeroVal exactReadC
 
 @[reducible] noncomputable def exactReadCloser.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"rc" _root_.Perennial.io.ReadCloser.ty),
-(go.field_decl.FieldDecl go!"br" go.int64),
+(go.field_decl.FieldDecl go!"br" _root_.Perennial.sync.atomic.Int64.ty),
 (go.field_decl.FieldDecl go!"totalBytes" go.int64)]
 
 @[irreducible] noncomputable def exactReadCloser.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
@@ -630,11 +767,13 @@ class exactReadCloser.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   get_rc : ∀ (x : exactReadCloser), go.IsGoStepPureDetTagged under (StructFieldGet exactReadCloser.underlying go!"rc") #x (Val #(x.rc'))
   set_rc : ∀ (x : exactReadCloser) (y : _root_.Perennial.io.ReadCloser), go.IsGoStepPureDetTagged under (StructFieldSet exactReadCloser.underlying go!"rc") (PairV #x #y) (Val #(({ x with rc' := y } : exactReadCloser)))
   get_br : ∀ (x : exactReadCloser), go.IsGoStepPureDetTagged under (StructFieldGet exactReadCloser.underlying go!"br") #x (Val #(x.br'))
-  set_br : ∀ (x : exactReadCloser) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet exactReadCloser.underlying go!"br") (PairV #x #y) (Val #(({ x with br' := y } : exactReadCloser)))
+  set_br : ∀ (x : exactReadCloser) (y : _root_.Perennial.sync.atomic.Int64), go.IsGoStepPureDetTagged under (StructFieldSet exactReadCloser.underlying go!"br") (PairV #x #y) (Val #(({ x with br' := y } : exactReadCloser)))
   get_totalBytes : ∀ (x : exactReadCloser), go.IsGoStepPureDetTagged under (StructFieldGet exactReadCloser.underlying go!"totalBytes") #x (Val #(x.totalBytes'))
   set_totalBytes : ∀ (x : exactReadCloser) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet exactReadCloser.underlying go!"totalBytes") (PairV #x #y) (Val #(({ x with totalBytes' := y } : exactReadCloser)))
   method_set : go.MethodSetIs exactReadCloser.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType exactReadCloser.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Close_unfold : MethodUnfold (go.GoType.PointerType exactReadCloser.ty) go!"Close" exactReadCloser.Close.impl
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType exactReadCloser.ty) go!"Read" exactReadCloser.Read.impl
 
 attribute [instance] exactReadCloser.TypeAssumptions.type_repr
   exactReadCloser.TypeAssumptions.underlying
@@ -646,6 +785,8 @@ attribute [instance] exactReadCloser.TypeAssumptions.type_repr
   exactReadCloser.TypeAssumptions.set_totalBytes
   exactReadCloser.TypeAssumptions.method_set
   exactReadCloser.TypeAssumptions.ptr_method_set
+  exactReadCloser.TypeAssumptions.ptr_Close_unfold
+  exactReadCloser.TypeAssumptions.ptr_Read_unfold
 
 structure limitedBufferReader [GooseExts] where
   mk ::
@@ -696,20 +837,24 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   exactReadCloser_instance : exactReadCloser.TypeAssumptions
   limitedBufferReader_instance : limitedBufferReader.TypeAssumptions
   NewPageWriter_unfold : FuncUnfold NewPageWriter [] NewPageWriter.impl
+  NewExactReadCloser_unfold : FuncUnfold NewExactReadCloser [] NewExactReadCloser.impl
   NewLimitedBufferReader_unfold : FuncUnfold NewLimitedBufferReader [] NewLimitedBufferReader.impl
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_verify_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.verify.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
+  import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
 
 attribute [instance] Assumptions.PageWriter_instance
   Assumptions.ReaderAndCloser_instance
   Assumptions.exactReadCloser_instance
   Assumptions.limitedBufferReader_instance
   Assumptions.NewPageWriter_unfold
+  Assumptions.NewExactReadCloser_unfold
   Assumptions.NewLimitedBufferReader_unfold
   Assumptions.import_io_Assumption
   Assumptions.import_verify_Assumption
   Assumptions.import_fmt_Assumption
+  Assumptions.import_atomic_Assumption
 
 end go_etcd_io.etcd.pkg.v3.ioutil
 

@@ -5,6 +5,7 @@ public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.verify
 public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.pkg.v3.ioutil
 
@@ -248,7 +249,7 @@ noncomputable instance exactReadCloser_access_load_br (l : Loc) (v : go_etcd_io.
  by
   solve_pointsto_access_struct
 
-noncomputable instance exactReadCloser_access_store_br (l : Loc) (v : go_etcd_io.etcd.pkg.v3.ioutil.exactReadCloser) (br' : w64) :
+noncomputable instance exactReadCloser_access_store_br (l : Loc) (v : go_etcd_io.etcd.pkg.v3.ioutil.exactReadCloser) (br' : _root_.Perennial.sync.atomic.Int64) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.ioutil.exactReadCloser go!"br" l) v.br' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.ioutil.exactReadCloser go!"br" l) br' (DFrac.own 1))

@@ -32,7 +32,7 @@ axioms of etcd's backend (`backend.Snapshot`, `snapshot.WriteTo`) and of the fil
   file-extension resource.
 * `writerOk w Wr`: the `io.Writer` `w`'s contract, by its client's predicate `Wr c bs` of the bytes
   written so far, `c` whether a `Write` call has returned (D22 S-h, 2026-10-20: a pipe's writer
-  learns at its first `Write`'s return that its reader has started, `Spec/io/Pipe.lean`):
+  learns at its first `Write`'s return that its reader has started, `Proof/io/PipeEnds.lean`):
   `Write(p)` appends some prefix of `p`'s bytes, returns their number, and all of them unless it
   returns an error (`io.Writer`'s documentation).
 * `readerStreams r Φ` (D22 S-i): the right to read the `io.Reader` `r`, whose complete streams
@@ -47,6 +47,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
 public import Proof.io.SectionReader
+public import Proof.io.ExactReader
 public import Proof.errors.ErrStr
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 
@@ -96,23 +97,16 @@ abbrev writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
   io.writerOk w Wr E
 
 /-- **The right to read the stream of the `io.ReadCloser` `r`, whose complete streams satisfy
-`Φ`** (opaque, exclusive; D22 S-i, 2026-10-19): `r` is read by one reader, and any byte string it
+`Φ`** (exclusive; D22 S-i, 2026-10-19; opaque until 2026-12-28): `io.streams`
+(`Proof/io/ExactReader.lean`). `r` is read by one reader, and any byte string it
 yields in full -- every byte its `Read`s return until one returns `io.EOF`, with no other error
 before -- satisfies `Φ`; a reader may also stop early or see an error (then nothing is
-promised). Its meaning is what the axioms that make and take it say: the merged snapshot's pipe
-(`io.Pipe`, whose reader returns `io.EOF` only after its writer's `Close`, i.e. `CloseWithError(nil)`,
-which `newSnapshotReaderCloser` calls only when `WriteTo` succeeded: S-h) makes it, with
-`Φ bs := boltImage bs D`; the transport's `SendSnapshot` takes it (`netSnapBundle`). (F2b-2's chain,
-2026-12-05, `notes/axiom-review/stream-read-errstr.md`) Every error its `Read`s return other than
-`io.EOF` is `http.errStrOk` (its `Error()` returns, its tree is well formed): the pipe's reader
-returns `ErrClosedPipe` (an `errors.New` error) or its writer's `CloseWithError` value, which that
-axiom's premise asks `errStrOk` of; `snap.NewMessage`'s exact-size reader (`Message.fields`) adds
-`ErrShortRead`/`ErrExpectEOF` (`*errors.errorString`s). `io.MultiReader` takes it so.
-(#94 pinE, 2026-12-16) The error predicate is the parameter `E`, `http.errStrOk` by default (every maker
-and taker above), so that `io.MultiReader`, which passes `r`'s errors on unchanged, states the same `E` of
-its own reader's errors instead of claiming `errStrOk` itself. -/
-opaque readerStreams (r : GoInterface) (Φ : List w8 → Prop)
-    (E : GoInterface → IProp GF := http.errStrOk) : IProp GF
+promised). The merged snapshot's exact-size reader (`snap.NewMessage`) makes it, with
+`Φ bs := boltImage bs D`; the transport's `SendSnapshot` takes it (`netSnapBundle`). Every error its
+`Read`s return other than `io.EOF` satisfies `E`, by default `http.errStrOk` (its `Error()` returns, its
+tree is well formed). -/
+abbrev readerStreams (r : GoInterface) (Φ : List w8 → Prop)
+    (E : GoInterface → IProp GF := http.errStrOk) : IProp GF := io.streams r Φ E
 
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 

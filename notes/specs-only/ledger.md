@@ -68999,3 +68999,20 @@ The two production deployment statements are unchanged.
 - **Change**: a premise, `(strings.split opts ",").head! ≠ "jwt"`. The axiom and its opaque body are deleted. This is a narrower claim, not a proof of the JWT provider: a server configured with JWT tokens is not covered.
 - **What fixes `"simple"`**: the deployment. Its Go code builds every member's configuration with `AuthToken: "simple"` (`examples/lib/etcdstart/common.go`), which `memberCfg` (`examples/etcd/dist/server/MemberDefs.lean`) mirrors as `AuthToken' := "simple"`; it is no premise of a top-level statement. If a deployment ever sets another token type, `NewServer`'s premise `cfg.AuthToken' = "simple"` fails first, and this exclusion must be revisited.
 - **Unchanged**: every top-level statement, and `NewServer`'s premises.
+
+### 2026-12-28: a snapshot's stream is complete by its size, not by the pipe's `io.EOF` (`zp3-ax-snap/2026-12-28`, in progress)
+
+- **Specs**: the axioms `io.Pipe.wp_proof`, `io.PipeWriter.CloseWithError.wp_proof`, `io.MultiReader.wp_proof`, `snap.NewMessage.implOk`; the opaque
+  `backend.readerStreams`.
+- **Defect**: `CloseWithError` asked for a complete stream at a nil error only. Go stores `io.EOF` for nil, so a close with `io.EOF` is a clean close, and
+  the axioms together are false of Go.
+- **Evidence**: `examples/axiomcx/pipecloseeof` (go1.27.3: "ab" of "abcd" closed with `io.EOF` reads as complete; and the contradiction in Lean);
+  `notes/axiom-review/pipe-close-eof.md`.
+- **Change**: prove `newSnapshotReaderCloser` over the real pipe (`io.PipeExact.wp_pipe_exact`), define `readerStreams`, and prove `MultiReader` and
+  `NewMessage`.
+- **Decision**: coordinator-E agrees with replacing the axioms, #102 8153819964.
+### 2026-12-28, `reflect.Append`: no premise on the length is needed
+
+- **Spec and question.** `reflect.Append.spec` (an axiom until today) has no premise on the slice's length, and Go's `Append` panics when `len + 1` overflows an `int`.
+- **Evidence.** The spec owns a `[]Obj` in full, which has fewer than `2^47` elements (`objSlice_length_lt`), so the panic is out of reach; Go reaches it only with elements of size zero (`examples/axiomcx/reflectappend`). The old axiom was true. `notes/axiom-review/reflect-append.md`.
+- **Decision.** Proved with the old precondition. The premise `os.length + 1 < 2 ^ 63`, added earlier the same day with bounds in `listContractOk'`, `store.processListItem.spec` and `store.appendChunk.spec`, is removed. A spec over any element type would need it.

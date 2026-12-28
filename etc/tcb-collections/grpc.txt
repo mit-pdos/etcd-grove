@@ -54,10 +54,9 @@ axiom bridge.bridge.Blackhole.wp_proof 6421658735652536524
 axiom bridge.bridge.DropConnections.wp_proof 10915893808079580794
 axiom bridge.bridge.Unblackhole.wp_proof 18000971511987714908
 axiom bridge.bridgeAt 15049005131196096463
-axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
-axiom grpc.ClientConn.NewStream.wp_proof 10915279243873787178
-axiom grpc.Server.Serve.wp_proof 8219181705180776360
-axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
+axiom grpc.ClientConn.Invoke.wp_proof 5937962610954280321
+axiom grpc.ClientConn.NewStream.wp_proof 12268605508128792913
+axiom grpc.Server.Serve.wp_proof 4567118977203576395
 axiom grpcCliPI_first 11620080029518815930
 axiom grpcCliPI_preface 7777708742591909140
 axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
