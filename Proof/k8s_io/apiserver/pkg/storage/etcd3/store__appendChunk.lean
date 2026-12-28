@@ -162,7 +162,7 @@ theorem store.appendChunk.wp_proof
     (wp_growSlice : growSlice.spec (GF := GF) (hG := hG))
     (wp_Len : reflect.Value.Len.spec (GF := GF) (hG := hG)) :
     store.appendChunk.spec (GF := GF) (hG := hG) := by
-  intro _ Obj _ sp c L ctx ksl ps kvs pred sel emp nf ag v p paging st hdec hmod hlen hpg
+  intro _ Obj _ sp c L ctx ksl ps kvs pred sel emp nf ag v p paging st hdec hmod hlen hitl hpg
   wp_start as ⟨#Hst, #Hlc, #Hsel, #Hnf, #Hctx, %hv, Hksl, #Hkvs, Hit, %hst⟩
   icases Hit with ⟨%s, Hp, Hit⟩
   ihave #Hsel' := Hsel
@@ -315,11 +315,22 @@ theorem store.appendChunk.wp_proof
           apply Hif
           word
       all_goals
+        have hil : (itemsOf c (chunkAt c sel (limN pred.Limit') st kvs (sint.nat j))).length + 1 <
+            2 ^ 63 := by
+          have h1 := chunkL_items_le (fun x => sel x.1) (limN pred.Limit')
+            (decodedL c.S.dec (kvs.take (sint.nat j))) st
+          have h2 := decodedL_length_le c.S.dec (kvs.take (sint.nat j))
+          have h3 := List.length_take_le' (sint.nat j) kvs
+          have h4 : (itemsOf c (chunkAt c sel (limN pred.Limit') st kvs (sint.nat j))).length =
+            (chunkAt c sel (limN pred.Limit') st kvs (sint.nat j)).items.length := by simp [itemsOf]
+          rw [h4]
+          unfold chunkAt
+          omega
         ihave #Hkv' := Hkv
         iunfold txn.kvIs at Hkv'
         icases Hkv' with ⟨%ksl', %vsl, #Hkey, #Hksl', -, -, -, -, -, -, -⟩
         (try wp_auto)
-        wp_apply (wp_processListItem Obj sp c L ctx q kv pred sel _ nf ag v p s' _ o ⟨bo, hdo⟩)
+        wp_apply (wp_processListItem Obj sp c L ctx q kv pred sel _ nf ag v p s' _ o ⟨bo, hdo⟩ hil)
           $$ [$Hp $Hit] as ⟨%s'', Hp, Hit⟩
         · iframe #
           ipureintro; exact hv

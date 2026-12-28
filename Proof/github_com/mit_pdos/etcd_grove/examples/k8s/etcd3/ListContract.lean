@@ -66,10 +66,11 @@ theorem driver_listContractOk' (wp_GetItemsPtr : apimeta.GetItemsPtr.spec (GF :=
     iexact HΦ
   isplitr
   · iintro !> %rt %m %Φ %Hh HΦ
-    wp_apply (wp_MakeSlice rt (W64 0) m) $$ [] as %w ⟨%s, %Hs, Hsl, Hcap⟩
+    wp_apply (wp_MakeSlice rt (W64 0) m) $$ [] as %w ⟨%s, Hw, %Hs, Hsl, Hcap⟩
     · iframe #
       ipureintro; exact ⟨Hh.1, by decide, Hh.2.1, Hh.2.2⟩
-    iapply HΦ $$ %w %s %Hs.1 %Hs.2.2.2
+    simp only [driverSpec, objTyD]
+    iapply HΦ $$ %w %s Hw %Hs.1 %Hs.2.2.2
     simp only [driverListSpec, itemsAtD]
     iexists []
     iframe
@@ -77,18 +78,19 @@ theorem driver_listContractOk' (wp_GetItemsPtr : apimeta.GetItemsPtr.spec (GF :=
   isplitr
   · iintro !> %rt %n %m %os %Φ %Hh HΦ
     obtain ⟨hrt, hn, hn0, hnm, hm⟩ := Hh
-    wp_apply (wp_MakeSlice rt n m) $$ [] as %w ⟨%s', %Hs, Hsl, Hcap⟩
+    wp_apply (wp_MakeSlice rt n m) $$ [] as %w ⟨%s', Hw, %Hs, Hsl, Hcap⟩
     · iframe #
       ipureintro; exact ⟨hrt, hn0, hnm, hm⟩
-    iapply HΦ $$ %w %s' %Hs.1
-    iintro %v %p %dq %s %Ψ %Hv Hp Hits HΨ
+    simp only [driverSpec, objTyD]
+    iapply HΦ $$ %w %s' Hw %Hs.1
+    iintro %v %p %dq %s %Ψ %Hv Hw Hp Hits HΨ
     simp only [driverListSpec, itemsAtD]
     icases Hits with ⟨%vs, Hvs, -, %Hf⟩
-    wp_apply (wp_Copy w s' _ v p dq (DFrac.own 1) s vs) $$ [Hsl Hp Hvs] as ⟨Hp, -, Hsl⟩
+    wp_apply (wp_Copy w s' _ v p (DFrac.own 1) dq (DFrac.own 1) s vs) $$ [Hw Hsl Hp Hvs] as ⟨Hp, -, Hsl, Hw⟩
     · iframe #
       iframe
       ipureintro; exact ⟨Hs.1, Hv⟩
-    iapply HΨ $$ Hp
+    iapply HΨ $$ Hw Hp
     iexists vs
     have hl : vs.length = sint.nat n := by rw [← Hf.length_eq, hn]
     rw [List.length_replicate, ← hl, List.take_length, List.drop_eq_nil_of_le (by simp),
@@ -106,11 +108,12 @@ theorem driver_listContractOk' (wp_GetItemsPtr : apimeta.GetItemsPtr.spec (GF :=
       exact (go.intoVal_inj h).symm
     subst hqq
     wp_apply (wp_Append v p dq s vs e esl dqe q' (DFrac.own 1) (o.toObj n)) $$ [Hesl Hp Hvs Hcap Hq]
-      as %w ⟨%s', %Hw, Hesl, Hvs, Hcap, Hp, Hq⟩
+      as %w ⟨%s', Hw, %hro, Hesl, Hvs, Hcap, Hp, Hq⟩
     · iframe #
       iframe
-      ipureintro; exact Hh
-    iapply HΦ $$ %w %s' %Hw Hp [Hvs Hcap] Hesl
+      ipureintro; exact ⟨Hh.1, Hh.2.1, by rw [← Hf.length_eq]; exact Hh.2.2⟩
+    (try simp only [objTyD])
+    iapply HΦ $$ %w %s' Hw %hro Hp [Hvs Hcap] Hesl
     · iexists vs ++ [o.toObj n]
       iframe
       ipureintro

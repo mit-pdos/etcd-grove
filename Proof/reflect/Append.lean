@@ -1,11 +1,10 @@
 /-
-The trust boundary of `reflect.Append` (see its spec).
-It takes the reflection extension (2026-12-23): the translated body's `reflectcore` operations have no
-step without it (`notes/axiom-review/reflect-stuck.md`).
+`reflect.Append`, from Perennial's spec of its translated body (see the spec).
 -/
 module
 
 public import Spec.reflect.Append
+public import Perennial.Proof.reflect.Link
 
 @[expose] public section
 
@@ -16,7 +15,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode reflectM
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -26,7 +25,46 @@ variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
-axiom reflect.Append.wp_proof [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] : reflect.Append.spec (GF := GF) (hG := hG)
+theorem reflect.Append.wp_proof [HasExt reflectExt] : reflect.Append.spec (GF := GF) (hG := hG) := by
+  intro v p dq s os e esl dqe q dq' o
+  haveI : go.NotLayoutModelled github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty :=
+    ⟨by unfold github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty; decide⟩
+  haveI : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty ↓u
+      go.StructType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.fields :=
+    ⟨go.is_underlying (t := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty)⟩
+  iintro %Φ ⟨#Hinit, %Hpre, Hesl, Hp, Hs, Hcap, Hq⟩ HΦ
+  obtain ⟨⟨k, hk, rfl⟩, he, hlen⟩ := Hpre
+  rw [go.is_underlying] at hk
+  cases hk
+  ihave %Hl := ownSlice_len _ _ _ $$ Hs
+  ihave %Hle := ownSlice_len _ _ _ $$ Hesl
+  icases (_root_.Perennial.reflect.reflElem_holds he dq' o) $$ Hq with ⟨%hero, Hq⟩
+  wp_apply (_root_.Perennial.reflect.wp_Append (V := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj)
+    (S := go.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty)
+    (E := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty) 25
+    (_root_.Perennial.reflect.Value.mk (go.tok (go.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty))
+      (interface.mkOk (go.PointerType (go.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty)) #p)
+      (W64 ((23 : Nat) : Int) ||| W64 128 ||| W64 256))
+    p dq s os esl dqe [e] dq' [o]
+    rfl rfl rfl (Or.inl (by unfold github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty; rfl))
+    rfl rfl (show (W64 ((23 : Nat) : Int) ||| W64 128 ||| W64 256 : w64) &&& W64 31 = W64 23 by decide)
+    (show (W64 ((23 : Nat) : Int) ||| W64 128 ||| W64 256 : w64) &&& W64 96 = W64 0 by decide)
+    (by simp only [List.length_cons, List.length_nil] at Hle; word))
+    $$ [Hp Hs Hcap Hesl Hq] as %q' %s' ⟨Hp, Hq', Hs', Hcap, Hesl, Hxs⟩
+  · iframe #
+    iframe
+    isplitr
+    · ipureintro; exact hero
+    iapply BigSepL2.bigSepL2_nil
+    itrivial
+  icases BigSepL2.bigSepL2_singleton.1 $$ Hxs with ⟨Hq, -⟩
+  ihave Hq := reflElem_holds_inv he _ _ $$ Hq
+  ihave Hw := sliceValue_holds _ _ _ $$ Hq'
+  iapply HΦ
+  iexists s'
+  iframe
+  ipureintro
+  exact (show (W64 23 ||| W64 128 : w64) &&& W64 96 = W64 0 by decide)
 
 end proof
 

@@ -107,6 +107,10 @@ theorem objAtD_ptr (x : GoInterface) (o : DObj) (rv : GoString) :
 theorem objTyD_kind : ∃ k : Nat, go.kindOf (underlying objTyD) = some k :=
   ⟨25, by rw [go.is_underlying]; rfl⟩
 
+/-- `Obj` is not an interface type. -/
+theorem objTyD_notInterface : go.isInterfaceType (underlying objTyD) = false := by
+  rw [go.is_underlying]; rfl
+
 /-- No model changes `Obj`. -/
 theorem objTyD_notLayoutModelled : go.layoutModelled objTyD = false := by
   unfold objTyD github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty; decide
