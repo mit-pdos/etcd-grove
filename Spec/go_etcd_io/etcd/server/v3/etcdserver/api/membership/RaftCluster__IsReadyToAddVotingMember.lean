@@ -24,6 +24,23 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- Admit a new voter if the started voters already form the enlarged quorum.
 The one started voter of a singleton cluster also suffices, for recovery. -/
+def membership.readyToAddVotingMember (mem : GMap w64 apply.MemberM) : Prop :=
+  let vs := membership.voters mem
+  (vs.length = 1 ∧ (vs.filter membership.memberStarted).length = 1) ∨
+  (vs.length + 1) / 2 + 1 ≤ (vs.filter membership.memberStarted).length
+
+/-- The decision refers to the map observed by `Q` under the cluster mutex. -/
+abbrev membership.RaftCluster.IsReadyToAddVotingMember.specAt : Prop :=
+  ∀ (c : Loc) (RM : membership.RcSide GF) (Q : GMap w64 apply.MemberM → IProp GF) (lg : Loc) (cid : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
+      membership.isRaftClusterG c RM ∗ membership.observeMembers c RM Q ∗
+      membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
+      membership.rcCidAddr c ↦□ cid }}
+    (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToAddVotingMember")) (Val #()))
+  {{ (b : Bool), RET #b; ∃ mem, Q mem ∗
+      ⌜b = true ↔ membership.readyToAddVotingMember mem⌝ }}
+
+/- The apply thread can identify the snapshot with its own member map. -/
 abbrev membership.RaftCluster.IsReadyToAddVotingMember.spec : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (mem : GMap w64 apply.MemberM) (lg : Loc) (cid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
@@ -32,10 +49,46 @@ abbrev membership.RaftCluster.IsReadyToAddVotingMember.spec : Prop :=
       membership.rcCidAddr c ↦□ cid }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToAddVotingMember")) (Val #()))
   {{ (b : Bool), RET #b; membership.clusterMem c mem ∗
-      ⌜let vs := membership.voters mem
-       b = true ↔
-        (vs.length = 1 ∧ (vs.filter membership.memberStarted).length = 1) ∨
-        (vs.length + 1) / 2 + 1 ≤ (vs.filter membership.memberStarted).length⌝ }}
+      ⌜b = true ↔ membership.readyToAddVotingMember mem⌝ }}
+
+/- A concurrent RPC needs only the persistent cluster and logging facts. -/
+abbrev membership.RaftCluster.IsReadyToAddVotingMember.specRead : Prop :=
+  ∀ (c : Loc) (RM : membership.RcSide GF) (lg : Loc) (cid : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
+      membership.isRaftClusterG c RM ∗
+      membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗
+      membership.rcCidAddr c ↦□ cid }}
+    (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsReadyToAddVotingMember")) (Val #()))
+  {{ (b : Bool), RET #b; ∃ mem, ⌜b = true ↔ membership.readyToAddVotingMember mem⌝ }}
+
+theorem membership.RaftCluster.IsReadyToAddVotingMember.specAt.toOwned
+    (h : membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG)) :
+    membership.RaftCluster.IsReadyToAddVotingMember.spec (GF := GF) (hG := hG) := by
+  intro c RM mem lg cid
+  iintro %Φ ⟨Hp, Hrc, Hcm, Hlg, Hlog, Hcid⟩ HΦ
+  iapply (h c RM (fun m => iprop(⌜m = mem⌝ ∗ membership.clusterMem c mem)) lg cid) $$ [Hp Hrc Hcm Hlg Hlog Hcid]
+  · iframe Hp Hrc Hlg Hlog Hcid
+    iapply membership.observeMembers_owned $$ Hcm
+  inext
+  iintro %b ⟨%snapshot, ⟨%Heq, Hcm⟩, Hres⟩
+  subst snapshot
+  iapply HΦ
+  iframe Hcm
+  iexact Hres
+
+theorem membership.RaftCluster.IsReadyToAddVotingMember.specAt.toRead
+    (h : membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG)) :
+    membership.RaftCluster.IsReadyToAddVotingMember.specRead (GF := GF) (hG := hG) := by
+  intro c RM lg cid
+  iintro %Φ ⟨Hp, Hrc, Hlg, Hlog, Hcid⟩ HΦ
+  iapply (h c RM (fun _ => iprop(True)) lg cid) $$ [Hp Hrc Hlg Hlog Hcid]
+  · iframe Hp Hrc Hlg Hlog Hcid
+    iapply membership.observeMembers_read
+  inext
+  iintro %b ⟨%snapshot, -, Hres⟩
+  iapply HΦ
+  iexists snapshot
+  iexact Hres
 
 end spec
 

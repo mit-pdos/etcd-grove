@@ -1,4 +1,6 @@
-/- The membership checks as library results, over the snapshot supplied by the apply thread.
+/- The membership checks as library results, using the snapshot taken inside VotingMembers.
+The At variants admit a caller-defined observation at the lock. The Read variants
+require only persistent facts. The unsuffixed versions return the apply thread’s share.
 No deployment or reconfiguration RPC is needed to link these methods. -/
 module
 
@@ -37,8 +39,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem Member.wp_IsStarted : Member.IsStarted.spec (GF := GF) (hG := hG) :=
   Member.IsStarted.wp_proof
 
-theorem RaftCluster.wp_VotingMembers : RaftCluster.VotingMembers.spec (GF := GF) (hG := hG) :=
-  RaftCluster.VotingMembers.wp_proof Member.Clone.wp_proofVals sort.«Sort».wp_proof
+theorem RaftCluster.wp_VotingMembersAt : RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) :=
+  RaftCluster.VotingMembers.wp_proofAt Member.Clone.wp_proofVals sort.«Sort».wp_proof
     MembersByID.Len.wp_proof MembersByID.Less.wp_proofVals MembersByID.Swap.wp_proof
 
 private theorem wp_warn : zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
@@ -49,28 +51,70 @@ private theorem wp_debug : zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
   zap.Logger.Debug.wp_proof zap.Logger.check.wp_proof
     (zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.Put.wp_proof)
 
-theorem RaftCluster.wp_IsReadyToAddVotingMember :
-    RaftCluster.IsReadyToAddVotingMember.spec (GF := GF) (hG := hG) :=
-  RaftCluster.IsReadyToAddVotingMember.wp_proof RaftCluster.wp_VotingMembers Member.wp_IsStarted
+theorem RaftCluster.wp_IsReadyToAddVotingMemberAt :
+    RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToAddVotingMember.wp_proofAt RaftCluster.wp_VotingMembersAt Member.wp_IsStarted
     zap.Int'.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
     zap.String.wp_proof wp_debug wp_warn
 
-theorem RaftCluster.wp_IsReadyToPromoteMember :
-    RaftCluster.IsReadyToPromoteMember.spec (GF := GF) (hG := hG) :=
-  RaftCluster.IsReadyToPromoteMember.wp_proof RaftCluster.wp_VotingMembers Member.wp_IsStarted
+theorem RaftCluster.wp_IsReadyToPromoteMemberAt :
+    RaftCluster.IsReadyToPromoteMember.specAt (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToPromoteMember.wp_proofAt RaftCluster.wp_VotingMembersAt Member.wp_IsStarted
     zap.Int'.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
     zap.String.wp_proof wp_warn
 
-theorem RaftCluster.wp_IsReadyToRemoveVotingMember :
-    RaftCluster.IsReadyToRemoveVotingMember.spec (GF := GF) (hG := hG) :=
-  RaftCluster.IsReadyToRemoveVotingMember.wp_proof RaftCluster.wp_VotingMembers Member.wp_IsStarted
+theorem RaftCluster.wp_IsReadyToRemoveVotingMemberAt :
+    RaftCluster.IsReadyToRemoveVotingMember.specAt (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToRemoveVotingMember.wp_proofAt RaftCluster.wp_VotingMembersAt Member.wp_IsStarted
     zap.Int'.wp_proof (types.ID.String.wp_proof strconv.FormatUint.wp_proof)
     zap.String.wp_proof wp_warn
+
+theorem RaftCluster.wp_VotingMembers :
+    RaftCluster.VotingMembers.spec (GF := GF) (hG := hG) :=
+  RaftCluster.VotingMembers.specAt.toOwned RaftCluster.wp_VotingMembersAt
+
+theorem RaftCluster.wp_VotingMembersRead :
+    RaftCluster.VotingMembers.specRead (GF := GF) (hG := hG) :=
+  RaftCluster.VotingMembers.specAt.toRead RaftCluster.wp_VotingMembersAt
+
+theorem RaftCluster.wp_IsReadyToAddVotingMember :
+    RaftCluster.IsReadyToAddVotingMember.spec (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToAddVotingMember.specAt.toOwned RaftCluster.wp_IsReadyToAddVotingMemberAt
+
+theorem RaftCluster.wp_IsReadyToAddVotingMemberRead :
+    RaftCluster.IsReadyToAddVotingMember.specRead (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToAddVotingMember.specAt.toRead RaftCluster.wp_IsReadyToAddVotingMemberAt
+
+theorem RaftCluster.wp_IsReadyToRemoveVotingMember :
+    RaftCluster.IsReadyToRemoveVotingMember.spec (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToRemoveVotingMember.specAt.toOwned RaftCluster.wp_IsReadyToRemoveVotingMemberAt
+
+theorem RaftCluster.wp_IsReadyToRemoveVotingMemberRead :
+    RaftCluster.IsReadyToRemoveVotingMember.specRead (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToRemoveVotingMember.specAt.toRead RaftCluster.wp_IsReadyToRemoveVotingMemberAt
+
+theorem RaftCluster.wp_IsReadyToPromoteMember :
+    RaftCluster.IsReadyToPromoteMember.spec (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToPromoteMember.specAt.toOwned RaftCluster.wp_IsReadyToPromoteMemberAt
+
+theorem RaftCluster.wp_IsReadyToPromoteMemberRead :
+    RaftCluster.IsReadyToPromoteMember.specRead (GF := GF) (hG := hG) :=
+  RaftCluster.IsReadyToPromoteMember.specAt.toRead RaftCluster.wp_IsReadyToPromoteMemberAt
 
 #print axioms Member.wp_IsStarted
 #print axioms RaftCluster.wp_VotingMembers
 #print axioms RaftCluster.wp_IsReadyToAddVotingMember
 #print axioms RaftCluster.wp_IsReadyToPromoteMember
 #print axioms RaftCluster.wp_IsReadyToRemoveVotingMember
+
+#print axioms RaftCluster.wp_VotingMembersAt
+#print axioms RaftCluster.wp_IsReadyToAddVotingMemberAt
+#print axioms RaftCluster.wp_IsReadyToRemoveVotingMemberAt
+#print axioms RaftCluster.wp_IsReadyToPromoteMemberAt
+
+#print axioms RaftCluster.wp_VotingMembersRead
+#print axioms RaftCluster.wp_IsReadyToAddVotingMemberRead
+#print axioms RaftCluster.wp_IsReadyToRemoveVotingMemberRead
+#print axioms RaftCluster.wp_IsReadyToPromoteMemberRead
 
 end Perennial.EtcdGrove.membership

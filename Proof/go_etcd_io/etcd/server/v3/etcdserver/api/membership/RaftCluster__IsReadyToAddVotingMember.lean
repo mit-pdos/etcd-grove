@@ -28,23 +28,23 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem membership.RaftCluster.IsReadyToAddVotingMember.wp_proof
-    (hVoters : membership.RaftCluster.VotingMembers.spec (GF := GF) (hG := hG))
+theorem membership.RaftCluster.IsReadyToAddVotingMember.wp_proofAt
+    (hVoters : membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG))
     (hStarted : membership.Member.IsStarted.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
     (hString : zap.String.spec (GF := GF) (hG := hG))
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
-    membership.RaftCluster.IsReadyToAddVotingMember.spec (GF := GF) (hG := hG) := by
-  intro c RM mem lg cid
+    membership.RaftCluster.IsReadyToAddVotingMember.specAt (GF := GF) (hG := hG) := by
+  intro c RM Q lg cid
   wp_start as ⟨#Hrc, Hcm, #Hlg, #Hlog, #Hcid⟩
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Ptypes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
   wp_auto
-  wp_apply hVoters c RM mem $$ [$Hpkg $Hrc $Hcm] as %sl ⟨%l, Hsl, Hown, %Hv, Hcm, %lid, #Hlid⟩
+  wp_apply hVoters c RM Q $$ [$Hpkg $Hrc $Hcm] as %sl ⟨%mem, %l, Hsl, Hown, %Hv, Hcm, %lid, #Hlid⟩
   obtain ⟨Hvals, Hbound, -⟩ := Hv
   ihave %Hlen := ownSlice_len $$ Hsl
   simp only [List.length_map] at Hlen
@@ -109,8 +109,10 @@ theorem membership.RaftCluster.IsReadyToAddVotingMember.wp_proof
     · wp_apply hDebug lg _ _ $$ []
       · iframe #
       iapply HΦ
+      iexists mem
       iframe Hcm
       ipureintro
+      dsimp only [membership.readyToAddVotingMember]
       rw [← hvs.length_eq, ← (hvs.filter membership.memberStarted).length_eq]
       simp only [true_iff]
       simp only [show sint.Z (W64 2) = 2 by decide, show sint.Z (W64 1) = 1 by decide] at Hn Hs
@@ -135,8 +137,10 @@ theorem membership.RaftCluster.IsReadyToAddVotingMember.wp_proof
       all_goals
         (try wp_auto)
         iapply HΦ
+        iexists mem
         iframe Hcm
         ipureintro
+        dsimp only [membership.readyToAddVotingMember]
         rw [← hvs.length_eq, ← (hvs.filter membership.memberStarted).length_eq]
         simp only [Bool.false_eq_true, true_iff, false_iff]
         omega

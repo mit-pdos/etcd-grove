@@ -24,20 +24,18 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem membership.RaftCluster.VotingMembers.wp_proof
+theorem membership.RaftCluster.VotingMembers.wp_proofAt
     (hClone : membership.Member.Clone.specVals (GF := GF) (hG := hG))
     (hSort : sort.«Sort».spec (GF := GF) (hG := hG))
     (hLen : membership.MembersByID.Len.spec (GF := GF) (hG := hG))
     (hLess : membership.MembersByID.Less.specVals (GF := GF) (hG := hG))
     (hSwap : membership.MembersByID.Swap.spec (GF := GF) (hG := hG)) :
-    membership.RaftCluster.VotingMembers.spec (GF := GF) (hG := hG) := by
-  intro c RM mem
+    membership.RaftCluster.VotingMembers.specAt (GF := GF) (hG := hG) := by
+  intro c RM Q
   wp_start as ⟨#Hrc, Hcm⟩
   iunfold membership.isRaftClusterG at Hrc
   iunfold membership.isRaftClusterGU at Hrc
   icases Hrc with ⟨%U, %γcv, #Hrc⟩
-  iunfold membership.clusterMem at Hcm
-  icases Hcm with ⟨%ms, Hcm⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -45,11 +43,9 @@ theorem membership.RaftCluster.VotingMembers.wp_proof
   icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%ms', %mem', Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrest⟩
-  icases membership.memAt_join c ms' ms mem' mem $$ [Hmem Hcm] with ⟨%Hag, Hmem⟩
-  · iframe
-  obtain ⟨h1, h2⟩ := Hag
-  subst ms' mem'
+  icases Hinv with ⟨%ms, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrp, Hrm, HRM, Hrest⟩
+  iunfold membership.observeMembers at Hcm
+  imod Hcm $$ %lid %ms %mem %rm Hmem HRM with ⟨Hmem, HRM, HQ⟩
   have Hszb := Hsz.1
   iunfold membership.memAt at Hmem
   icases Hmem with ⟨%mp, Hfl, Hmap, %Hdom, Hmems⟩
@@ -66,7 +62,7 @@ theorem membership.RaftCluster.VotingMembers.wp_proof
       "Hcap" ∷ ownSliceCap Loc sl' (DFrac.own 1) ∗
       "Hcl" ∷ ([∗list] p ∈ cl, membership.memberOwnV p.1 p.2) ∗
       "Hmems" ∷ ([∗map] k ↦ m ∈ ms,
-        membership.memberAt m 1 ((mem !! k).getD default)) ∗
+        membership.memberAt m (1 : Qp).half ((mem !! k).getD default)) ∗
       "m" ∷ m_ptr ↦ x)) $$ Hmap
   iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
   isplitl [ms m Hmems]
@@ -87,14 +83,14 @@ theorem membership.RaftCluster.VotingMembers.wp_proof
     iNamed HP
     (try wp_auto)
     icases (BigSepM.bigSepM_lookup_acc (PROP := IProp GF)
-      (Φ := fun (k : w64) (m : Loc) => membership.memberAt (GF := GF) m 1
+      (Φ := fun (k : w64) (m : Loc) => membership.memberAt (GF := GF) m (1 : Qp).half
         ((mem !! k).getD default)) Hvv).1 $$ Hmems
       with ⟨Hown, Hmclose⟩
     generalize hmv : (mem !! key).getD default = mv
     iunfold membership.memberAt at Hown
     icases Hown with ⟨%Hnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus, %Hpn⟩
     (try wp_auto)
-    ihave Hown : membership.memberAt (GF := GF) vv 1 mv $$ [Hid Hpu Hil Hnm Hcu Hpus Hcus]
+    ihave Hown : membership.memberAt (GF := GF) vv (1 : Qp).half mv $$ [Hid Hpu Hil Hnm Hcu Hpus Hcus]
     · iunfold membership.memberAt
       isplitr; (ipureintro; exact Hnn)
       iexists pu, cu
@@ -166,13 +162,12 @@ theorem membership.RaftCluster.VotingMembers.wp_proof
     have := Hdom.2
     omega
   (try wp_auto)
-  ihave Hmem : membership.memAt (GF := GF) c 1 ms mem $$ [Hfl Hmap Hmems]
+  ihave Hmem : membership.memAt (GF := GF) c (1 : Qp).half ms mem $$ [Hfl Hmap Hmems]
   · iunfold membership.memAt
     iexists mp
     iframe
     ipureintro; exact Hdom
-  icases membership.memAt_halve c ms mem $$ Hmem with ⟨Hmem, Hcm⟩
-  wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrest]
+  wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmem Hrp Hrm HRM Hrest]
   · inext
     iunfold membership.rcLockInvG
     iexists ms, mem
@@ -180,12 +175,12 @@ theorem membership.RaftCluster.VotingMembers.wp_proof
     isplitr
     · ipureintro; exact Hsz
     iexists lid, rp, rm
-    iframe Hlid Hrest
+    iframe Hlid Hrp Hrm HRM Hrest
   (try wp_auto)
   iapply HΦ
   unfold membership.sorterRV
   icases HR with ⟨Hsl, Hcl⟩
-  iexists l'
+  iexists mem, l'
   iframe Hsl Hcl
   isplitr
   · ipureintro
@@ -208,10 +203,7 @@ theorem membership.RaftCluster.VotingMembers.wp_proof
       simp only [decide_eq_false_iff_not] at h
       simp only [List.getElem_map]
       omega
-  isplitl [Hcm]
-  · iunfold membership.clusterMem
-    iexists ms
-    iexact Hcm
+  iframe HQ
   iexists lid
   iexact Hlid
 
