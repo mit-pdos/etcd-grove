@@ -33,7 +33,7 @@ theorem store.processListItem.wp_proof
     (wp_ValueOf : reflect.ValueOf.spec (GF := GF) (hG := hG))
     (wp_Set : reflect.Value.Set.spec (GF := GF) (hG := hG)) :
     store.processListItem.spec (GF := GF) (hG := hG) := by
-  intro _ Obj _ sp c L ctx kvp kv pred sel emp nf ag v p s os o hdec hlen
+  intro _ Obj _ sp c L ctx kvp kv pred sel emp nf ag v p s os o hdec
   obtain ⟨b, hd⟩ := hdec
   obtain ⟨d, st, hfs, hdc, -⟩ := ObjCodec.dec_some _ _ _ _ hd
   wp_start as ⟨#Hst, #Hlc, #Hsel, #Hnf, #Hctx, %hv, #Hkv, Hp, Hit⟩
@@ -107,7 +107,7 @@ theorem store.processListItem.wp_proof
     (try wp_auto)
     wp_bind
     iapply HApp $$ %v %p %(DFrac.own 1) %s %os %e %_ %(DFrac.own 1) %q %o %_ [] Hp Hit Hesl Hobj
-    · ipureintro; exact ⟨hv, he, hlen⟩
+    · ipureintro; exact ⟨hv, he⟩
     inext
     iintro %w %s' Hw %hro Hp Hit' Hesl Hobj
     (try wp_auto)

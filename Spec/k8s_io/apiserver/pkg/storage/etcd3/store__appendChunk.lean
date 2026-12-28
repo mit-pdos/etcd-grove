@@ -1,7 +1,7 @@
 /-
 `(*store).appendChunk(ctx, kvs, pred, newItemFunc, aggregator, v, paging)`
 (`k8s.io/apiserver/pkg/storage/etcd3/store.go:1055-1079`) of a chunk whose values all read as
-objects (`kvWfHist`'s), with mod revisions that are non-negative, at most `2 ^ 41` of them, onto at most `2 ^ 41` items: the
+objects (`kvWfHist`'s), with mod revisions that are non-negative, at most `2 ^ 41` of them: the
 items grow by `growSlice`, then each key-value is evaluated (`processListItem`) until the limit is
 reached (`chunkL`: 7e-3a's loop step, stopping at `more`), and freed (`kvs[i] = nil`: the slice is
 owned). The post gives the count `n` of key-values evaluated, the last of their keys
@@ -43,7 +43,7 @@ abbrev store.appendChunk.spec : Prop :=
     (nf : GoFunc) (ag : GoInterface) (v : _root_.Perennial.reflect.Value) (p : Loc)
     (paging : Bool) (st : k8s_etcd3.ListModel.LState w8 (Obj × Nat)),
   (∀ kv ∈ kvs, c.S.dec kv.value ≠ none) → (∀ kv ∈ kvs, 0 ≤ sint.Z kv.modRev) →
-  kvs.length ≤ 2 ^ 41 → st.items.length ≤ 2 ^ 41 → paging = decide (0 < sint.Z pred.Limit') →
+  kvs.length ≤ 2 ^ 41 → paging = decide (0 < sint.Z pred.Limit') →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ isStore sp c ∗
       listContractOk c L ∗ selPredOk c.S pred sel emp ∗ newItemOk c.S nf ∗ ctxNeverDone ctx ∗
       ⌜reflElem v (go.GoType.SliceType c.S.objTy) p⌝ ∗ ksl ↦* ps ∗

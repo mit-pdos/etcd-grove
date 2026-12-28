@@ -7,7 +7,9 @@ axioms) or every attack tried. The verdicts are also in `notes/audit.md`'s table
 To find the axioms a changed definition reaches, and whether each claims or receives it: `etc/polwalk.py DEFINITION...`. It
 lists apart the axioms that reach it inside an invariant or a lock (`±inv`): such an axiom may open the invariant and must
 restore it, so ask that question of it. Signs in reviews before 2026-12-24 come from walks (`PolReach.lean`, `PolVar`) that
-by default gave an invariant's body the invariant's own sign.
+by default gave an invariant's body the invariant's own sign. Every walk before 2026-12-28, `etc/polwalk.py` included, also
+gave the type of a separation-logic quantifier's variable the sign of the place, so a hypothesis `∀ (_ : H), P` of a claimed
+formula was shown as claimed (`+`) where it is received; `PolReach.lean` and its two scripts are deleted.
 
 | report | axioms | verdict |
 |---|---|---|
@@ -22,6 +24,7 @@ by default gave an invariant's body the invariant's own sign.
 | [serve-any-listener](serve-any-listener.md) | `http.ServerServe_implOk` (was `Serve_implOk`) and grpc's `Serve` over a listener of any type that meets `lisServe` (T2a, T2b) | **refuted twice by an independent review** (2026-12-24), in what the contract let `Read` return; repaired. A second independent review found no false triple a proof can reach, and a stated limit: nothing is claimed of a handler that reaches `(*response).ReadFrom` |
 | [http-serve-close](http-serve-close.md) | `http.Serve_implOk` over a listener that another thread may close (#102 item 6) | **sound with caveats** (2026-12-24): its soundness depends on the seal of `Proof/net/ListenerServe.lean`, enforced by `etc/import-all-check.py` in `etc/gates.sh`, not by the kernel; with the definitions exposed it was unsound. Follow-up: a net-model resource that permits `Close` but not `Accept` |
 | [reflect-stuck](reflect-stuck.md) | `reflect.Zero.wp_proof`, `reflect.Value.Set.wp_proof` at types their translated bodies are stuck on; audit of the other `reflect` axioms | **claimed too much, repaired** (2026-12-23): the axioms prove safe two programs that, without them, are proved never to return and reach an operation with no step (`False` not derived); premises on `T` added, and `[HasExt reflectExt]` on the six `reflect` axioms about translated bodies. `encoding.json.Marshal.wp_proof` had the same defect and is retired ([json-marshal-token](json-marshal-token.md)) |
+| [reflect-append](reflect-append.md) | `reflect.Append.wp_proof` without a premise on the length (`Append` panics when `len + 1` overflows) | **true** (2026-12-28, go1.27.3): the owned `[]Obj` has fewer than `2^47` elements; now a theorem |
 | [snapshot-library](snapshot-library.md) | `Sha256Stream.streaming` and `reflect.DeepEqual.implOk_bytes32` | **survive** (2026-12-23, Go 1.27.3), with explicit digest method bindings still required |
 | [user-role-codec](user-role-codec/README.md) | `proto.{MarshalUser,UnmarshalUser,MarshalRole,UnmarshalRole}.wp_proof` (landing B2 of #91) | **retired: theorems** (2026-12-23); the two marshals were false at 2^48 bytes and take a size premise |
 | [string-unknown-fields](string-unknown-fields.md) | `txnRequestStringer.String.implOk`, `RangeRequest.String.implOk` on malformed unknown fields | **both false of Go**: the first fixed (2026-12-23, a premise its caller has; approved by coordinator-E, #102 8003388412), the second fixed too (2026-12-23, `p2-as-rangestr`: exported theorems about calling `Range` gain the premise: [the list](string-unknown-fields-range.md); approved, #102 8004514291) |

@@ -17,6 +17,9 @@ public import GeneratedProof.google_golang_org.protobuf.proto
 public import GeneratedProof.google_golang_org.protobuf.encoding.protowire
 -- (#37 stage S3b) the message packages' `PbModel*` methods call pbcodec: its instance
 public import Net.Proof.models_lab.pbcodec.Base
+-- (2026-12-28) and their text methods pbtext, and the generated `String()`s prototext's `Format`
+public import Net.Proof.models_lab.pbtext.Base
+public import GeneratedProof.google_golang_org.protobuf.encoding.prototext
 public import GeneratedProof.google_golang_org.protobuf.runtime.protoimpl
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.strconv.Base
@@ -45,6 +48,20 @@ instance internal_pragma_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.internal.pragma :=
   build_get_is_pkg_init_wf
 
+instance reflect_protoreflect_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
+  define_is_pkg_init iprop(True)
+instance reflect_protoreflect_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
+  build_get_is_pkg_init_wf
+
+instance encoding_prototext_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.encoding.prototext :=
+  define_is_pkg_init iprop(True)
+instance encoding_prototext_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.encoding.prototext :=
+  build_get_is_pkg_init_wf
+
 instance internal_impl_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.internal.impl :=
   define_is_pkg_init iprop(True)
@@ -52,18 +69,14 @@ instance internal_impl_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.internal.impl :=
   build_get_is_pkg_init_wf
 
+/-- `protoimpl`'s fact (2026-12-28): the address of `X` is not `nil`, so that the generated `String()`s
+(`protoimpl.X.MessageStringOf(x)`) can load it (an `impl.Export`, which has no field, so no other
+resource); from its allocation's points-to (`typedPointsto_not_null`), as `proto`'s of `emptyBuf`. -/
 instance runtime_protoimpl_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init iprop(⌜globalAddr google_golang_org.protobuf.runtime.protoimpl.X ≠ null⌝)
 instance runtime_protoimpl_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl :=
-  build_get_is_pkg_init_wf
-
-instance reflect_protoreflect_is_pkg_init_inst :
-    IsPkgInit (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
-  define_is_pkg_init iprop(True)
-instance reflect_protoreflect_get_is_pkg_init_wf_inst :
-    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.protobuf.reflect.protoreflect :=
   build_get_is_pkg_init_wf
 
 instance encoding_protowire_is_pkg_init_inst :
@@ -90,6 +103,27 @@ theorem proto_emptyBuf_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.google_g
   refine (isPkgInit_access (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto).trans ?_
   show iprop(⌜globalAddr google_golang_org.protobuf.proto.emptyBuf ≠ null⌝) ⊢ _
   exact .rfl
+
+/-- `protoimpl.X`'s address is not `nil` (`protoimpl`'s fact). -/
+theorem protoimpl_X_of_pkgInit :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl ⊢
+    ⌜globalAddr google_golang_org.protobuf.runtime.protoimpl.X ≠ null⌝ := by
+  refine (isPkgInit_access (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl).trans ?_
+  show iprop(⌜globalAddr google_golang_org.protobuf.runtime.protoimpl.X ≠ null⌝) ⊢ _
+  exact .rfl
+
+/-- `protoimpl.X`, an empty struct, can be loaded: its points-to says only that its address is not `nil`. -/
+theorem protoimpl_X_load :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.runtime.protoimpl ⊢
+    globalAddr google_golang_org.protobuf.runtime.protoimpl.X ↦□
+      (google_golang_org.protobuf.internal.impl.Export.mk) := by
+  refine protoimpl_X_of_pkgInit.trans ?_
+  rw [typedPointsto_unseal_eq]
+  iintro %H
+  isplitr
+  · simp only [typedPointstoDef]
+    itrivial
+  · ipureintro; exact H
 
 end def_
 

@@ -117,30 +117,9 @@ theorem chunkL_more {α O : Type} (sel : O → Bool) (lim : Nat)
   | [] => rfl
   | _ :: _ => by simp [chunkL, h]
 
-/-- A step of the loop adds at most one item. -/
-theorem chunkL_items_le {α O : Type} (sel : O → Bool) (lim : Nat) :
-    ∀ (l : List (List α × O)) (st : k8s_etcd3.ListModel.LState α O),
-      (chunkL sel lim st l).items.length ≤ st.items.length + l.length
-  | [], st => Nat.le_refl _
-  | ko :: l, st => by
-    simp only [chunkL]
-    split
-    · omega
-    · refine Nat.le_trans (chunkL_items_le sel lim l _) ?_
-      have h : (k8s_etcd3.ListModel.lstep sel lim st ko).items.length ≤ st.items.length + 1 := by
-        simp only [k8s_etcd3.ListModel.lstep]
-        split
-        · simp
-        · split <;> simp
-      simp only [List.length_cons]
-      omega
-
 /-- **A chunk's key-values decoded** (Draft §3.4): each key with its object and mod revision. -/
 def decodedL (dec : Dec Obj) (kvs : List EtcdKv) : List (GoString × (Obj × Nat)) :=
   kvs.filterMap fun v => (dec v.value).map fun d => (v.key, (d.1, sint.nat v.modRev))
-
-theorem decodedL_length_le (dec : Dec Obj) (kvs : List EtcdKv) :
-    (decodedL dec kvs).length ≤ kvs.length := List.length_filterMap_le _ _
 
 end pure
 
@@ -239,7 +218,7 @@ def ListSpec.listAt (L : ListSpec GF Obj) (lx : GoInterface) (os : List (Obj × 
 `…` spots filled at Prove, one clause per call): `meta.GetItemsPtr` of a list; `MakeSlice(rt, 0,
 m)`, an empty items slice, never nil (2026-11-19, stage 7g: `reflect.MakeSlice.spec`'s `s ≠ slice.nil`); `MakeSlice(rt, n, m)` for `n` items, whose `Copy(w, v)` then moves the
 items of `v`'s slice into it (`growSlice`); `Append(v, [e])` of an object, one item more
-(`processListItem`), whose length does not overflow an `int` (2026-12-28: `Append` panics there). The
+(`processListItem`). The
 `Value`s of the new slices hold them and are not read-only (Perennial's `Value.holds`, 2026-12-28; an
 opaque predicate before). And what `Set` of the items slice needs of the type (2026-12-23): `objTy` is a
 defined type without type arguments (or a pointer to one), as the translated body of
@@ -278,8 +257,7 @@ def listContractOk' (S : ObjSpec GF Obj) (L : ListSpec GF Obj) : IProp GF :=
     (□ ∀ (v : _root_.Perennial.reflect.Value) (p : Loc) (dq : DFrac) (s : GoSlice)
         (os : List (Obj × GoString)) (e : _root_.Perennial.reflect.Value) (esl : GoSlice)
         (dqe : DFrac) (q : Loc) (o : Obj) (rv : GoString) (Φ : val → IProp GF),
-      ⌜reflElem v (go.GoType.SliceType S.objTy) p ∧ reflElem e S.objTy q ∧
-        os.length + 1 < 2 ^ 63⌝ -∗
+      ⌜reflElem v (go.GoType.SliceType S.objTy) p ∧ reflElem e S.objTy q⌝ -∗
       p ↦{dq} s -∗ L.itemsAt s os -∗ esl ↦*{dqe} [e] -∗
       S.objAt (interface.mkOk (go.GoType.PointerType S.objTy) #q) o rv -∗
       ▷ (∀ (w : _root_.Perennial.reflect.Value) (s' : GoSlice), w.holds (go.GoType.SliceType S.objTy) (DFrac.own 1) s' -∗

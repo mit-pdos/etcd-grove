@@ -83,13 +83,16 @@ sec_links() {
 fail=0
 # 2. every generated Link.lean
 links=ok
+# (no mode listed, or an empty Link.lean: the comparison below would pass on nothing, 2026-12-28)
+python3 etc/link-modes.py > "$tmp/modes" || links=FAILED
+python3 etc/link-modes.py --selftest > "$tmp/lms.log" 2>&1 || { cat "$tmp/lms.log"; links=FAILED; }
 while read -r mode file; do
   if ! python3 etc/gen-link.py "$mode" > "$tmp/l.lean" 2>"$tmp/l.err"; then
     echo "links: gen-link $mode failed"; links=FAILED
   elif ! cmp -s "$tmp/l.lean" "$file"; then
     echo "links: $file differs from gen-link $mode"; links=FAILED
   fi
-done < <(grep -o "etc/gen-link.py --[a-z0-9-]* > [^ ]*Link.lean" etc/gen-link.py | sort -u | awk '{print $2, $4}')
+done < "$tmp/modes"
 bfile=$(grep -o "> [^ ]*Link.lean" etc/gen-btree-link.py | head -1 | cut -c3-)
 if ! python3 etc/gen-btree-link.py > "$tmp/l.lean" 2>/dev/null || ! cmp -s "$tmp/l.lean" "$bfile"; then
   echo "links: $bfile differs from gen-btree-link"; links=FAILED
@@ -100,6 +103,12 @@ if python3 etc/gen-raft-tla.py --check > "$tmp/tla.log" 2>&1; then
   echo "$(tail -1 "$tmp/tla.log")"
 else
   echo "gen-raft-tla: FAILED"; tail -10 "$tmp/tla.log"; fail=1
+fi
+# 2c. The specs and proofs of the generated text methods
+if python3 etc/gen-pbtext-proofs.py --check > "$tmp/pt.log" 2>&1; then
+  echo "$(tail -1 "$tmp/pt.log")"
+else
+  echo "gen-pbtext-proofs: FAILED"; tail -10 "$tmp/pt.log"; fail=1
 fi
 # (the parts RaftNoAx/ and KvRaft/: one summary line each)
 if python3 etc/copy-part.py --check > "$tmp/cp.log" 2>&1; then
@@ -419,15 +428,16 @@ nm=0
 nmfail() { echo "models: FAILED step: $1" >> "$tmp/nmsteps.log"; nm=1; }
 : > "$tmp/nmsteps.log"
 : > "$tmp/nm.log"
-# (a third field --pbmodel: the same-package methods, written into the packages under the
+# (a third field --pbmodel or --pbtext: the same-package methods, written into the packages under the
 # second; pbdifftest's are committed, etcd's are made in a scratch copy of the forks, below)
 pbinputs="models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest/codec:codec
 models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbmodel
+models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbtext
 examples/models/pbetcd/protobuf.toml:examples/models/pbetcd:pbetcd"
 for x in $pbinputs; do
   IFS=: read -r t o p <<< "$x"
-  if [ "$p" = --pbmodel ]; then
-    python3 models/protobuf/pbgen.py "$t" "$o" --pbmodel --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pbmodel --check'
+  if [ "$p" = --pbmodel ] || [ "$p" = --pbtext ]; then
+    python3 models/protobuf/pbgen.py "$t" "$o" "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail "python3 models/protobuf/pbgen.py t o $p --check"
   else
     python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pkg p --check'
   fi
@@ -436,7 +446,8 @@ done
 # their tests (#37, D1's condition 1: no other code may reach the methods); also not pbdesc (which
 # refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
 # and the S1 vectors' test (which name it in comments)
-if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' \
+if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' ':!*pbtext_gen.go' ':!*pbtext_gen_test.go' \
+     ':!models/pbtexttest/pbtexttest.go' ':!models/pbtext/pbtext.go' \
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
@@ -453,6 +464,8 @@ if git grep -n -E '\b[Nn]otModelled\b' -- 'models/*.go' 'models/*.py' 'examples/
   echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nm=1
 fi
 python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/models-stuck-check.py'
+# pbtext's `Choose` (protobuf-go's second space) is a free boolean in every translation, never its Go body
+{ python3 etc/pbtext-choose-check.py && python3 etc/pbtext-choose-check.py --selftest; } >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/pbtext-choose-check.py'
 for t in $(git ls-files '*protobuf.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$pbinputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
@@ -517,8 +530,13 @@ done
 # concurrent tests under -race; the proto model (models/protobuf-go) against protobuf-go, equal
 # transcripts; and the methods on etcd's and raft's message packages, in a scratch copy of the forks
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -tags pbmodel ./internal/pbdifftest/... &&
+  GOWORK=off gotest -tags pbmodel,pbtextchoose ./internal/pbdifftest/... &&
   GOWORK=off gotest -race -tags pbmodel -run 'TestCache|TestPbModelConcurrent' ./internal/pbgenrand/ \
     ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nmfail './internal/pbdifftest/...'
+# pbgen's text mode (models/protobuf/pbgen_text.py): its encoder against prototext, and its test library's
+# own tests (its random schemas run in pbgenrand above, etcd's types in pbmodel_forks.py below)
+(cd models && GOTOOLCHAIN=go1.27.3 GOWORK=off gotest -tags pbtextchoose ./pbtext ./pbtexttest) \
+  >> "$tmp/nm.log" 2>&1 || nmfail 'models pbtext, pbtexttest'
 GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbmodeltest/run.sh'
 GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 models/internal/pbv1test/run.sh'
 GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py >> "$tmp/nm.log" 2>&1 || nmfail 'GOTOOLCHAIN=go1.27.3 python3 examples/models/pbetcd/pbmodel_forks.py'

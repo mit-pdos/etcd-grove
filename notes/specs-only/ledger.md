@@ -68945,3 +68945,8 @@ The two production deployment statements are unchanged.
 - **Change**: prove `newSnapshotReaderCloser` over the real pipe (`io.PipeExact.wp_pipe_exact`), define `readerStreams`, and prove `MultiReader` and
   `NewMessage`.
 - **Decision**: coordinator-E agrees with replacing the axioms, #102 8153819964.
+### 2026-12-28, `reflect.Append`: no premise on the length is needed
+
+- **Spec and question.** `reflect.Append.spec` (an axiom until today) has no premise on the slice's length, and Go's `Append` panics when `len + 1` overflows an `int`.
+- **Evidence.** The spec owns a `[]Obj` in full, which has fewer than `2^47` elements (`objSlice_length_lt`), so the panic is out of reach; Go reaches it only with elements of size zero (`examples/axiomcx/reflectappend`). The old axiom was true. `notes/axiom-review/reflect-append.md`.
+- **Decision.** Proved with the old precondition. The premise `os.length + 1 < 2 ^ 63`, added earlier the same day with bounds in `listContractOk'`, `store.processListItem.spec` and `store.appendChunk.spec`, is removed. A spec over any element type would need it.

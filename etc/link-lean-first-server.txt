@@ -412,9 +412,6 @@ traceutil_Trace__SetStartTime:
 traceutil_Trace__InsertStep:
 txn_WarnOfExpensiveReadOnlyRangeRequest: @
 txn_WarnOfExpensiveReadOnlyTxnRequest: @
-etcdserverpb_RangeRequest__String:
-# (d4-status-srv, 2026-12-21) the trust boundary `AlarmMember.String.implOk` (v3rpc's Status formats each alarm)
-etcdserverpb_AlarmMember__String:
 etcdserver_isConnectedSince: =_root_.Perennial.time.Time.wp_IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
 config_ServerConfig__ReqTimeout:
@@ -1399,7 +1396,7 @@ etcdserver_bootstrapBackendExistHalf: =_root_.Perennial.EtcdGrove.walfs.go_etcd_
 # (B1 bridge, 2026-12-04) `recoverSnapshot`, linked: `ValidSnapshotEntries` on the restart's files from the WAL
 # Link's result (`OpenWalLinked.lean`, `=srvWalVSEFilesR_linked`), walpb's getters' proofs; pending (`?`), each a
 # hypothesis here: `proto.Clone` of the record's conf state and `proto.Size` of the snapshot (PROPOSED, S4-A,
-# their spec files say why), and `ConfState.String` (below)
+# their spec files say why), `ConfState.String` is proved (below)
 # (B4-R R6, 2026-12-06) at `recoverSnapshot.spec`, now `specAtM`'s instance (`specAt`'s is its corollary)
 etcdserver_recoverSnapshot: config_ServerConfig__WALDir =srvWalVSEFilesR_linked newestSnapshotEntry =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof =proto.CloneWalCs.wp_proof_linked SnapshotMetadata__GetIndex+CC =proto.SizeSnapshot.wp_proof_linked ConfState__String zap_Uint64 zap_Int zap_String zap_Logger__Info storage_RecoverSnapshotBackend consistentIndex__SetBackend consistentIndex__ConsistentIndex
 # (b1-schema, 2026-12-04) `schema.Validate`, linked: restated over the backend's meta view (`metaReadTx`: the reader's
@@ -1468,7 +1465,7 @@ etcdserver_bootstrap: etcdserver_bootstrapSnapshot+Pre etcdserver_bootstrapBacke
 # the WAL's base (the crash contract's case 1, `bootstrap.specRestartBranch`, the files not torn), over the restart's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrapRestartBranch`: `bootstrapWALFromSnapshot` (proved, over
 # `openWALFromSnapshot.spec`, not linked here: its WAL callees are linked in the WAL Link only), `bootstrapWalDirWriteable`
-# (likewise), `ConfState.String` (an axiom since 2026-12-11, as for `recoverSnapshot`), and the decided laws
+# (likewise), and the decided laws
 # (notes/bootstrap-restart-s5.md, Packet (S5)): `bootClusterRowsR` (the restart's rows of the static cluster),
 # `bootClusterImageR` (G12, option (a): the restart's image tie), and the WAL probes and `TouchDirAll` on existing
 # directories at the file extension's instances (proved in the WAL Link, whose results take the extension's
@@ -1488,8 +1485,21 @@ etcdserver_bootClusterRowsR:
 # (F12, 2026-12-10, coordinator-E #84 7579604207) `bootClusterImageR` retired: it was false as stated (ledger
 # "`bootClusterImageR.spec` ties no log to the boot log"); the restart branch derives the image tie itself
 # (`image_clusterImageOk`) from the crash/restart contracts' premise (the rest model's own image, `restart_clusterImageOk`)
-# (M1 csStr, 2026-12-11, coordinator-E #92) the trust boundary: an axiom (`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`)
-ConfState__String:
+# (2026-12-28) `ConfState.String` over its real body: `protoimpl.X.MessageStringOf`, the protobuf model's text
+# format (`models/README.md`, "The text format"; `models.lab/pbtext`'s linked results), and the generated text methods
+prototext_MarshalOptions__modelFormat:
+prototext_MarshalOptions__Format: prototext_MarshalOptions__modelFormat
+impl_Export__MessageStringOf: prototext_MarshalOptions__Format
+raftpb_ConfState__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+raftpb_ConfState__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp raftpb_ConfState__PbModelTextFields
+ConfState__String: impl_Export__MessageStringOf raftpb_ConfState__PbModelText
+# (2026-12-28) and two etcdserverpb messages' (their text methods' specs and proofs: etc/gen-pbtext-proofs.py)
+etcdserverpb_AlarmMember__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUint.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+etcdserverpb_AlarmMember__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp etcdserverpb_AlarmMember__PbModelTextFields
+etcdserverpb_AlarmMember__String: impl_Export__MessageStringOf etcdserverpb_AlarmMember__PbModelText
+etcdserverpb_RangeRequest__PbModelTextFields: =_root_.Perennial.models_lab.pbtext.Encoder.WriteName.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteInt.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteBool.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteString.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteLiteral.wp =_root_.Perennial.models_lab.pbtext.Encoder.WriteUnknown.wp
+etcdserverpb_RangeRequest__PbModelText: =_root_.Perennial.models_lab.pbtext.NewEncoder.wp =_root_.Perennial.models_lab.pbtext.Encoder.String.wp etcdserverpb_RangeRequest__PbModelTextFields
+etcdserverpb_RangeRequest__String: impl_Export__MessageStringOf etcdserverpb_RangeRequest__PbModelText
 SnapshotMetadata__GetTerm+CC:
 etcdserver_bootstrap+RestartBranch: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll etcdserver_bootstrapSnapshot =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr =_root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved~walSrvMr~walSrvU~walSrvU_ok~walSrvU_snapCoh~wal_decEnvSupply etcdserver_bootstrapBackend+RestartR etcdserver_bootstrapWalDirWriteable etcdserver_bootstrapWALFromSnapshot etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize buildConfStateFromV3store SnapshotMetadata__GetIndex+CC SnapshotMetadata__GetTerm+CC ConfState__String bootstrapRaft =wal.Reopen.specSrv.law_holds etcdserver_bootClusterRowsR bootstrappedBackend__Close config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_Uint64 zap_String zap_Int zap_Error fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the eleventh session) the core's second case (the `.snap.db` recovery,

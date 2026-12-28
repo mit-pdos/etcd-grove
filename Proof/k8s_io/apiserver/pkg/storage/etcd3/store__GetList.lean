@@ -742,18 +742,8 @@ theorem store.GetList.wp_proof [HasExt reflectExt]
         word
       have hpaging : decide (sint.Z (W64 0) < sint.Z opts.Predicate'.Limit') =
           decide (0 < sint.Z opts.Predicate'.Limit') := rfl
-      have hitl : st.items.length ≤ 2 ^ 41 := by
-        have h1 := chunkL_items_le (fun x => sel x.1) (limN opts.Predicate'.Limit')
-          (decodedL c.S.dec ((scopeL (σ.at (uint.nat R)) (c.pathPrefix ++ k)
-            opts.Recursive').take m)) ⟨[], none, false, 0⟩
-        have h2 := decodedL_length_le c.S.dec ((scopeL (σ.at (uint.nat R)) (c.pathPrefix ++ k)
-          opts.Recursive').take m)
-        have h3 := List.length_take_le' m (scopeL (σ.at (uint.nat R)) (c.pathPrefix ++ k) opts.Recursive')
-        rw [← hst] at h1
-        simp only [List.length_nil] at h1
-        omega
       wp_apply (wp_appendChunk Obj sp c L (GoInterface.ok ci') ch.kvs' ps pg.1 opts.Predicate' sel emp
-          nf ag rv (L.itemsRef pl) _ st (fun kv h => hdec kv (hpgsc kv h)) hmod (by omega) hitl hpaging)
+          nf ag rv (L.itemsRef pl) _ st (fun kv h => hdec kv (hpgsc kv h)) hmod (by omega) hpaging)
         $$ [Hkvs Hip Hits] as %lk %evd %lr ⟨%Hlr, ⟨%ps', Hkvs⟩, ⟨%sl', Hip, Hits⟩, %n', %Hn', #Hlk⟩
       · iframe # Hkvs
         isplitr

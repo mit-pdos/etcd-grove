@@ -2,7 +2,7 @@
 callee of `v3rpc.statusCallee`, under the per-call loan of `statusCalleeAt`, from
 `isServerReadM` (its `srvStatusRO`: the whole configuration, the alarm store and the cluster; the committed and
 applied indices' invariants; the logger) and the linked specs of the server, the backend, the version adapter and
-the trust boundary `AlarmMember.String.implOk`. -/
+`AlarmMember.String`'s. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintCallees
