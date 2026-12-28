@@ -413,15 +413,16 @@ nm=0
 nmfail() { echo "models: FAILED step: $1" >> "$tmp/nmsteps.log"; nm=1; }
 : > "$tmp/nmsteps.log"
 : > "$tmp/nm.log"
-# (a third field --pbmodel: the same-package methods, written into the packages under the
+# (a third field --pbmodel or --pbtext: the same-package methods, written into the packages under the
 # second; pbdifftest's are committed, etcd's are made in a scratch copy of the forks, below)
 pbinputs="models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest/codec:codec
 models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbmodel
+models/internal/pbdifftest/protobuf.toml:models/internal/pbdifftest:--pbtext
 examples/models/pbetcd/protobuf.toml:examples/models/pbetcd:pbetcd"
 for x in $pbinputs; do
   IFS=: read -r t o p <<< "$x"
-  if [ "$p" = --pbmodel ]; then
-    python3 models/protobuf/pbgen.py "$t" "$o" --pbmodel --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pbmodel --check'
+  if [ "$p" = --pbmodel ] || [ "$p" = --pbtext ]; then
+    python3 models/protobuf/pbgen.py "$t" "$o" "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail "python3 models/protobuf/pbgen.py t o $p --check"
   else
     python3 models/protobuf/pbgen.py "$t" "$o" --pkg "$p" --check >> "$tmp/nm.log" 2>&1 || nmfail 'python3 models/protobuf/pbgen.py t o --pkg p --check'
   fi
@@ -430,7 +431,7 @@ done
 # their tests (#37, D1's condition 1: no other code may reach the methods); also not pbdesc (which
 # refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
 # and the S1 vectors' test (which name it in comments)
-if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' \
+if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' ':!*pbtext_gen.go' ':!*pbtext_gen_test.go' \
      ':!models/pbtexttest/pbtexttest.go' ':!models/pbtext/pbtext.go' \
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
@@ -448,6 +449,8 @@ if git grep -n -E '\b[Nn]otModelled\b' -- 'models/*.go' 'models/*.py' 'examples/
   echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nm=1
 fi
 python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/models-stuck-check.py'
+# pbtext's `Choose` (protobuf-go's second space) is a free boolean in every translation, never its Go body
+{ python3 etc/pbtext-choose-check.py && python3 etc/pbtext-choose-check.py --selftest; } >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/pbtext-choose-check.py'
 for t in $(git ls-files '*protobuf.toml' ':!old/'); do  # old/: reference copies, not built
   grep -q "^$t:" <<< "$pbinputs" || { echo "models: $t is not checked by the gates (add it)" >> "$tmp/nm.log"; nm=1; }
 done
@@ -512,6 +515,7 @@ done
 # concurrent tests under -race; the proto model (models/protobuf-go) against protobuf-go, equal
 # transcripts; and the methods on etcd's and raft's message packages, in a scratch copy of the forks
 (cd models && export GOTOOLCHAIN=go1.27.3 && GOWORK=off gotest -tags pbmodel ./internal/pbdifftest/... &&
+  GOWORK=off gotest -tags pbmodel,pbtextchoose ./internal/pbdifftest/... &&
   GOWORK=off gotest -race -tags pbmodel -run 'TestCache|TestPbModelConcurrent' ./internal/pbgenrand/ \
     ./internal/pbdifftest/...) >> "$tmp/nm.log" 2>&1 || nmfail './internal/pbdifftest/...'
 # pbgen's text mode (models/protobuf/pbgen_text.py): its encoder against prototext, and its test library's

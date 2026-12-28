@@ -46395,3 +46395,19 @@ shows `NOSPACE` and its own first disarm; if an acknowledged put is lost; or if 
   refused. A plan with its workloads dropped (`Deployment.directPlan`, the direct Maintenance runs) therefore keeps the quota workload when the
   deployment has a quota; nothing runs it.
 * **The store is compacted at the current revision**, so the start gives `cret = 0` to a quota deployment.
+
+## A message's `String()`: specs of ownership, and the method as a hypothesis (2026-12-28 · branch `zp3-textfmt-proofs/2026-12-28`)
+
+A generated `String()` runs over the protobuf model: `MessageStringOf` calls `prototext`'s `Format`, which calls the message's own
+generated `PbModelText` (`models/README.md`, "The text format").
+
+* **The text is not in any spec.** Its callers only log it, and protobuf-go chooses its spaces at random (`pbtext.Choose`). The
+  encoder's specs say who owns the buffer (`ownEncoder`), and `String` returns some string.
+* **The dispatch is generic in the type.** `Format`'s and `MessageStringOf`'s specs take the type's method set
+  (`go.typeSetContains T pbModelText`) and the method's own triple, with any pre and post. So one proof serves every message, and
+  the model's stuck branch is excluded by the type, not by a premise on the caller.
+* **Unknown fields need `ufWire`.** The real `marshalUnknown` panics on malformed ones, so `WriteUnknown` requires `WFields 10001`
+  (`wfields_of_ufWire`, from what `pbMsg` already holds). Its proof is by induction on the length, a group's body being shorter.
+* **`protoimpl`'s package fact is `X`'s address, not `nil`.** `X` is an empty struct, whose points-to says nothing else.
+* **`Choose` is never translated**: its Go body returns `false`. `etc/pbtext-choose-check.py` (in the gates) refuses any binding but
+  `internal.gomodel.Choose.impl`.
