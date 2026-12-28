@@ -250,7 +250,7 @@ axiom prometheus.NewGaugeVec.implOk 2599918004257281519
 axiom prometheus.NewHistogram.implOk 16765167558413535882
 axiom prometheus.NewHistogramVec.implOk 17157466214544234407
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
-axiom promhttp.Handler.implOk 2539273498886295741
+axiom promhttp.Handler.implOk 12506639807839077803
 axiom proto.CloneConfState.wp_proof 5079230418568117489
 axiom proto.CloneEntry.wp_proof 3230757213854152364
 axiom proto.CloneSnapshot.wp_proof 14614305231050326704
