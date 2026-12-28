@@ -117,7 +117,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 /-- The WP of an orchestrator machine on a malformed deployment, from no package initialized and the main
 thread's token, under any ghost state over the statement's local context. -/
-theorem orchBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
+theorem orchBadWp (hhost : netutil.GetDefaultHost.law) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
     (hL : L.goose_go_local_context = lctx) (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
@@ -136,7 +136,7 @@ theorem orchBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold orchProg
-  wp_apply (dist.wp_initialize' Hfips hE _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips hE hhost _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
@@ -165,7 +165,7 @@ theorem orchBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
 
 /-- The WP of a client machine on a malformed deployment, from no package initialized and the main
 thread's token, under any ghost state over the statement's local context. -/
-theorem nodeBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
+theorem nodeBadWp (hhost : netutil.GetDefaultHost.law) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
     (hL : L.goose_go_local_context = lctx) (hE : Fs.fsEnv (L := L) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
@@ -184,7 +184,7 @@ theorem nodeBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (dist.wp_initialize' Hfips hE _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips hE hhost _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
     WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
@@ -206,7 +206,7 @@ theorem nodeBadWp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
     bad_finish hne
 
 /-- **An orchestrator machine on a malformed deployment** (see the file header). -/
-theorem orchBootBad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
+theorem orchBootBad (hhost : netutil.GetDefaultHost.law) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by
@@ -216,10 +216,10 @@ theorem orchBootBad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : 
   subst hGG
   iintro - Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
-  iapply orchBadWp d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
+  iapply orchBadWp hhost d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- **A client machine on a malformed deployment** (see the file header). -/
-theorem nodeBootBad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
+theorem nodeBootBad (hhost : netutil.GetDefaultHost.law) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
       (iprop(True) : IProp etcd_dist.etcdDistGF) := by
@@ -229,7 +229,7 @@ theorem nodeBootBad [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : 
   subst hGG
   iintro - Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
-  iapply nodeBadWp d Hd Hfips n L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
+  iapply nodeBadWp hhost d Hd Hfips n L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 end boot
 
@@ -249,8 +249,8 @@ theorem k8sBootNCBad_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_di
       Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps m.1 m.2
         (iprop(True) : IProp etcd_dist.etcdDistGF) := by
     rintro m hbl (⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩)
-    · exact orchBootBad d Hd Hfips j σ hbl
-    · exact nodeBootBad d Hd Hfips n σ hbl
+    · exact orchBootBad hhost d Hd Hfips j σ hbl
+    · exact nodeBootBad hhost d Hd Hfips n σ hbl
   by_cases Hc : d.cluster.WellFormed
   · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
     rw [hba]

@@ -36,7 +36,7 @@ local macro "reject_bad_launch" : tactic => `(tactic| (
   ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) regQs $$ Hregs
   ihave Hown := ownInitializing_of_empty (getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
-  wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -51,7 +51,7 @@ local macro "reject_bad_launch" : tactic => `(tactic| (
   | nil => exact absurd (Herr rfl) Hd))
 
 set_option maxHeartbeats 2400000 in
-theorem Node.wp_proofBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem Node.wp_proofBad (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (n : Nat) (p : GoString)
     (Hfips : crypto.fips140.GodebugFips140Off) (σ : state)
@@ -63,7 +63,7 @@ theorem Node.wp_proofBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   reject_bad_launch
 
 set_option maxHeartbeats 2400000 in
-theorem Serve.wp_proofBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem Serve.wp_proofBad (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (p : GoString)
     (Hfips : crypto.fips140.GodebugFips140Off) (σ : state)
@@ -74,7 +74,7 @@ theorem Serve.wp_proofBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   unfold serveProg
   reject_bad_launch
 
-theorem stableBootBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem stableBootBad (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (p : GoString) (count : Nat)
@@ -87,15 +87,15 @@ theorem stableBootBad [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semant
   have h := List.mem_of_getElem? hm
   simp only [stable, clients, List.mem_append, List.mem_mapIdx, List.mem_singleton] at h
   rcases h with (⟨i, hi, rfl⟩ | ⟨n, hn, rfl⟩) | rfl
-  · exact clientBootBad d Hd Hfips i _ (Hbl _ (List.mem_append_left _ (List.getElem_mem hi)))
+  · exact clientBootBad hhost d Hd Hfips i _ (Hbl _ (List.mem_append_left _ (List.getElem_mem hi)))
   · have hbl := Hbl _ (List.mem_append_right _ (List.getElem_mem hn))
     change DistBootWpSLT _ _ _ (routedProg d p count n) _ _
     unfold routedProg
     split
     · split
-      · exact Node.wp_proofBad d Hd n p Hfips _ hbl
-      · exact nodeBootBad d Hd Hfips n _ hbl
-    · exact nodeBootBad d Hd Hfips n _ hbl
-  · exact Serve.wp_proofBad d Hd p Hfips σp Hbp
+      · exact Node.wp_proofBad hhost d Hd n p Hfips _ hbl
+      · exact nodeBootBad hhost d Hd Hfips n _ hbl
+    · exact nodeBootBad hhost d Hd Hfips n _ hbl
+  · exact Serve.wp_proofBad hhost d Hd p Hfips σp Hbp
 
 end Perennial.EtcdGrove.readlaunch

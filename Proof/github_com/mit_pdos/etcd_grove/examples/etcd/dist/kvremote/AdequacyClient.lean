@@ -49,7 +49,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 /-- **Workload `j`'s orchestrator machine of a well-formed `kv`-only deployment** (see the file header), from the
 orchestrator's share at workload `j`'s client machines `ns` and operation count. -/
-theorem kvOrchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem kvOrchBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hkv : KvOnly d) (Hfips : crypto.fips140.GodebugFips140Off)
     (j : Nat) (w : Workload) (ns : List GoString) (hj : j < 2 ^ 31)
@@ -78,7 +78,7 @@ theorem kvOrchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold clientProg
-  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -98,7 +98,7 @@ theorem kvOrchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
 
 /-- **The `n`-th client machine of a well-formed `kv`-only deployment** (see the file header), from its share at
 its index `c` in its workload, its address `a` and the members' client addresses rotated by `c`. -/
-theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem kvNodeBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hkv : KvOnly d) (Hfips : crypto.fips140.GodebugFips140Off)
     (n : Nat) (w : Workload) (c : Nat) (a : GoString) (hn : n < 2 ^ 31)
@@ -125,7 +125,7 @@ theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit

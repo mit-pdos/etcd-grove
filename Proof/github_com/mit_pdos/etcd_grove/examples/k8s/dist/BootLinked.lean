@@ -47,7 +47,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [k8s_sem : dist.Assumptions]
 
 /-- **An orchestrator machine on a well-formed deployment**, from its share as `k8s_startG` gives it. -/
-theorem orchBootK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
+theorem orchBootK (hhost : netutil.GetDefaultHost.law) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
@@ -78,7 +78,7 @@ theorem orchBootK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold orchProg
-  wp_apply (dist.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -93,7 +93,7 @@ theorem orchBootK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
 
 /-- **A client machine on a well-formed deployment**, from its share as `k8s_startG` gives it: the machine's
 registry authority, allocated here, feeds the share's update. -/
-theorem nodeBootK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
+theorem nodeBootK (hhost : netutil.GetDefaultHost.law) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
@@ -124,7 +124,7 @@ theorem nodeBootK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (d : De
   ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (dist.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (dist.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -236,7 +236,7 @@ theorem k8sBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_dist.
         show Net.DistBootWpSLT _ _ _ _ _ (if m + j < m then MS (m + j) else
           if m + j < m + orchCount then OS (m + j - m) else NS (m + j - m - orchCount))
         rw [ite_eq_right (by omega), ite_eq_left hi2, Nat.add_sub_cancel_left]
-        exact orchBootK d Hfips j σ hbl
+        exact orchBootK hhost d Hfips j σ hbl
       · obtain ⟨n, rfl⟩ : ∃ n, i = m + orchCount + n := ⟨i - (m + orchCount), by omega⟩
         rw [List.getElem?_append_right (by simp [List.length_append, hA, hB]), List.length_append, hA, hB,
           Nat.add_sub_cancel_left, List.getElem?_mapIdx] at hmc
@@ -245,7 +245,7 @@ theorem k8sBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : etcd_dist.
           if m + orchCount + n < m + orchCount then OS (m + orchCount + n - m)
           else NS (m + orchCount + n - m - orchCount))
         rw [ite_eq_right (by omega), ite_eq_right (by omega), show m + orchCount + n - m - orchCount = n by omega]
-        exact nodeBootK d Hfips n σ hbl
+        exact nodeBootK hhost d Hfips n σ hbl
   · unfold machines
     iapply BigSepL.bigSepL_append.2
     isplitl [HM HO]

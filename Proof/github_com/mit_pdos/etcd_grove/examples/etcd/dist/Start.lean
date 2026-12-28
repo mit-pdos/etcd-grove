@@ -873,17 +873,27 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
     iframe Hru
     iapply Hh
     ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
-  have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
-      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) →
+  -- Membership has no share in the existing KV, lease or maintenance resources.
+  have hmembership : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 25 →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
-    rcases hk with hk | hk | hk | hk
+    obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
+    rw [he, wlShareH_ne (by rw [hk]; decide)]
+    simp [wlShare, hk]
+    iintro -
+    itrivial
+  have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
+      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 25) →
+      reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
+    intro ρ j w hj hk
+    rcases hk with hk | hk | hk | hk | hk
     · unfold reads
       iintro ⟨-, H⟩
       iapply hlease7 j w hj hk $$ H
     · exact hmaint j w hj (Or.inl hk)
     · exact hmaint j w hj (Or.inr hk)
     · exact hhealth j w hj hk
+    · exact hmembership j w hj hk
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩ |
       ⟨writer, hwriter, -, hlocks, hn0, hlmr⟩ | ⟨hq23, hqoth, hn0, hlmq⟩
@@ -911,21 +921,18 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         iprop(reads ∗ kvLeaseRight c.view.kv) ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx
-      by_cases hm : x.kind = W64 11 ∨ x.kind = W64 14
-      · iintro ⟨H, -⟩
-        iapply hmaint (ρ := ρ0) k x hx hm $$ H
-      by_cases hh : x.kind = W64 17
-      · iintro ⟨H, -⟩
-        iapply hhealth (ρ := ρ0) k x hx hh $$ H
+      by_cases hl : x.kind = W64 7 ∨ x.kind = W64 8 ∨ x.kind = W64 9
+      · refine .trans ?_ (hlease (ρ := ρ0) k x hx hl)
+        unfold reads
+        iintro ⟨⟨-, #H⟩, #HR⟩
+        isplitl []
+        · iexact H
+        · imodintro
+          iintro -
+          iexact HR
       have hk := hls x (List.mem_of_getElem? hx)
-      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr h) hm; exact absurd h hh))
-      unfold reads
-      iintro ⟨⟨-, #H⟩, #HR⟩
-      isplitl []
-      · iexact H
-      · imodintro
-        iintro -
-        iexact HR
+      iintro ⟨H, -⟩
+      iapply hread (ρ := ρ0) k x hx (by grind) $$ H
     imodintro
     iexists ρ0
     isplitl []
@@ -956,7 +963,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         rw [hj] at hx
         exact ⟨rfl, (Option.some.inj hx).symm⟩
       · have h7 := hoth k x hx hkj
-        rcases h7 with h7 | h7 | h7 | h7 <;> rw [h7] at hk <;>
+        rcases h7 with h7 | h7 | h7 | h7 | h7 <;> rw [h7] at hk <;>
           rcases hsk with h | h | h <;> rw [h] at hk <;> exact absurd hk (by decide)
     -- the orchestrators: the sole writer's share to `j`, the lease shares to the others
     have hS1 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [s.kind] →
@@ -1144,7 +1151,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h | h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h | h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hread (ρ := ρ0) k x hx (Or.inl h)
@@ -1156,6 +1163,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       · exact hmaint (ρ := ρ0) k x hx (Or.inr h)
       · exact hhealth (ρ := ρ0) k x hx h
       · exact absurd (by rw [h]; decide) hk
+      · exact hmembership (ρ := ρ0) k x hx h
     imodintro
     iexists ρ0
     isplitl []
@@ -1251,7 +1259,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       · ipureintro
         refine ⟨rfl, hcret.trans (cretOf_quota (fun w hw h3 => ?_) hq23), ⟨hnm.1, hnm.2.1, by rw [hrev]; exact Nat.le_refl 1⟩, hkvs, hch,
           bootSt_kmOk c.γk hlog (distPs d) _ hbl⟩
-        rcases hqoth w hw with h | h | h | h | h <;> (rw [h] at h3; exact absurd h3 (by decide))
+        rcases hqoth w hw with h | h | h | h | h | h <;> (rw [h] at h3; exact absurd h3 (by decide))
       iframe Hmem Hregs Hstep Hdar
       isplitl []
       · iExactEq Hkvi; rfl

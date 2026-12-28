@@ -30,7 +30,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [go_etcd_io.etcd.cache.v3.Assumptions] [go_etcd_io.raft.v3.Assumptions]
 variable [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] [ρ : RemoteGS]
 
-theorem routeBoot (d : Deployment) (Hd : d.WellFormed) (p : GoString) (count : Nat)
+theorem routeBoot (hhost : netutil.GetDefaultHost.law) (d : Deployment) (Hd : d.WellFormed) (p : GoString) (count : Nat)
     (σc σn : List state) (σp : state)
     (Γ : DistView) (hauth : Γ.auth = false) (hp : plainEndpoint p)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
@@ -75,11 +75,11 @@ theorem routeBoot (d : Deployment) (Hd : d.WellFormed) (p : GoString) (count : N
       by_cases hk : w.kind = W64 0 ∧ i < count
       · rw [show routedProg d p count n = nodeProg d n p by simp [routedProg, hl, hk]]
         have hn := Nat.lt_trans (List.getElem?_eq_some_iff.1 hl).1 (nodeList_length_lt Hd)
-        refine bootFrom ?_ (nodeBoot d Hd n p w i a hn hl hk.1 Hfips σ (Hbl _ (List.mem_of_getElem? hσ)) ρ)
+        refine bootFrom ?_ (nodeBoot hhost d Hd n p w i a hn hl hk.1 Hfips σ (Hbl _ (List.mem_of_getElem? hσ)) ρ)
         iintro ⟨-, H⟩
         iapply (forNode d Hd p Γ hauth hp hAs hV n w i a hl hk.1) $$ H
       exact hd (by simp only [routedProg, hl, ite_eq_right hk])
-  · refine bootFrom ?_ (serveBoot Γ d p hauth hfit Hfips σp Hbp)
+  · refine bootFrom ?_ (serveBoot hhost Γ d p hauth hfit Hfips σp Hbp)
     unfold shared
     iintro ⟨Hm, Hp, -⟩
     iframe Hm Hp

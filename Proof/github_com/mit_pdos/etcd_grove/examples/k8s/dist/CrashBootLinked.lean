@@ -2,7 +2,7 @@
 
 # `k8s/dist`: every machine's boot with crashing members (#92, N2)
 
-`k8sBootC_holds : ClusterStartNoneLaw → K8sBootC` and `k8sBootCBad_holds : ClusterStartNoneLaw → K8sBootCBad`
+`k8sBootC_holds : netutil.GetDefaultHost.law → ClusterStartNoneLaw → K8sBootC` and `k8sBootCBad_holds : netutil.GetDefaultHost.law → ClusterStartNoneLaw → K8sBootCBad`
 (`CrashSkel.lean`), the crash forms of `k8sBootNC_holds` (`BootLinked.lean`) and `k8sBootNCBad_holds`
 (`BootBadLinked.lean`):
 * a well-formed deployment: the crash cluster start at `.none` (the law, at `d.cluster`: its retention `cretOf` is
@@ -127,7 +127,7 @@ theorem members_first_of_law [GoGlobalContext] [lctx : GoLocalContext] [GoSemant
     iapply H $$ %L %_ %hL %hth %(⟨hi', hS⟩ : ∃ (hi : i < d.cluster.members.length), etcd_dist.ServerStart d.cluster.members[i] _) Hfs Hgs
 
 /-- **`K8sBootC`** (see the file header). -/
-theorem k8sBootC_holds (hCS : ClusterStartNoneLaw) : K8sBootC := by
+theorem k8sBootC_holds (hhost : netutil.GetDefaultHost.law) (hCS : ClusterStartNoneLaw) : K8sBootC := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcd_dist.etcdDistGF ≤ 2 ^ 48 := by unfold etcd_dist.etcdSteps at hb; exact hb
@@ -195,7 +195,7 @@ theorem k8sBootC_holds (hCS : ClusterStartNoneLaw) : K8sBootC := by
       obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hmc
       show Net.DistBootWpSLT _ _ _ _ _ (if j < orchCount then OS j else _)
       rw [ite_eq_left hj]
-      exact orchBootK d Hfips j σ hbl
+      exact orchBootK hhost d Hfips j σ hbl
     · obtain ⟨n, rfl⟩ : ∃ n, j = orchCount + n := ⟨j - orchCount, by omega⟩
       rw [List.getElem?_append_right (by omega), hB, Nat.add_sub_cancel_left] at hmc
       unfold clientMachines at hmc
@@ -204,7 +204,7 @@ theorem k8sBootC_holds (hCS : ClusterStartNoneLaw) : K8sBootC := by
       show Net.DistBootWpSLT _ _ _ _ _ (if orchCount + n < orchCount then OS (orchCount + n) else
         NS (orchCount + n - orchCount))
       rw [ite_eq_right (by omega), Nat.add_sub_cancel_left]
-      exact nodeBootK d Hfips n σ hbl
+      exact nodeBootK hhost d Hfips n σ hbl
   isplitl [Hfirst]
   · iapply (members_first_of_law Hσs Pc) $$ Hfirst
   · iapply BigSepL.bigSepL_append.2
@@ -237,8 +237,8 @@ theorem k8sBootCBad_holds (hhost : netutil.GetDefaultHost.law) (hCS : ClusterSta
     have hbl := Hbinlog m.2 (machines_env (by rw [machines_eq_split]; exact List.mem_append_right _ hm'))
     simp only [orchMachines, clientMachines, List.mem_append, List.mem_mapIdx] at hm'
     rcases hm' with ⟨j, hj, rfl⟩ | ⟨n, hn, rfl⟩
-    · exact orchBootBad d Hd Hfips j _ hbl
-    · exact nodeBootBad d Hd Hfips n _ hbl
+    · exact orchBootBad hhost d Hd Hfips j _ hbl
+    · exact nodeBootBad hhost d Hd Hfips n _ hbl
   have HT : ⊢ ([∗list] j ↦ _m ∈ orchMachines d σo ++ clientMachines d σn, (iprop(True) : IProp etcd_dist.etcdDistGF)) :=
     BigSepL.bigSepL_intro (P := (emp : IProp etcd_dist.etcdDistGF)) fun _ _ _ => true_intro
   by_cases Hc : d.cluster.WellFormed
@@ -290,7 +290,7 @@ theorem k8sBootCBad_holds (hhost : netutil.GetDefaultHost.law) (hCS : ClusterSta
 /-- **`k8s_robust` from etcd-dist's crash cluster start at `.none`** (`ClusterStartNoneLaw`, N3): the skeleton
 `k8s_robust_of_boot` with both boots. -/
 theorem k8s_robust_of_law (hhost : netutil.GetDefaultHost.law) (hCS : ClusterStartNoneLaw) : k8s_robust.spec :=
-  k8s_robust_of_boot (k8sBootC_holds hCS) (k8sBootCBad_holds hhost hCS)
+  k8s_robust_of_boot (k8sBootC_holds hhost hCS) (k8sBootCBad_holds hhost hCS)
 
 end k8s_dist
 end EtcdGrove

@@ -48,7 +48,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- **Workload `j`'s orchestrator machine** (see the file header), from its share `orchShareF d j`. -/
-theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem orchBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
@@ -74,7 +74,7 @@ theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold clientProg
-  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -91,7 +91,7 @@ theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   all_goals first | done | (ipureintro; rfl) | itrivial
 
 /-- **The `n`-th client machine** (see the file header), from its share `nodeShareF d n`. -/
-theorem nodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem nodeBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -116,7 +116,7 @@ theorem nodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit

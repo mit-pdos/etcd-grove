@@ -1209,7 +1209,7 @@ theorem clusterStartDCC_R [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
 set_option maxHeartbeats 1600000 in
 /-- Reindex the same initial shares for the actual machines, independently
 of which service table each member publishes. -/
-theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem etcdBootC_of_shares (hhost : netutil.GetDefaultHost.law) [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
@@ -1285,7 +1285,7 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
       show Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
         (startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + j))
       rw [startShares_orch (by omega), ← orchShareF_at d j (by omega)]
-      exact orchBoot d Hfips j σ
+      exact orchBoot hhost d Hfips j σ
         (Hbinlog _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_of_getElem? hσ)))) ρ
     · obtain ⟨n, rfl⟩ : ∃ n, j = d.workloads.length + n := ⟨j - d.workloads.length, by omega⟩
       rw [List.getElem?_append_right (by omega), hcl, Nat.add_sub_cancel_left] at hm
@@ -1299,7 +1299,7 @@ theorem etcdBootC_of_shares [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoca
       show Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ
         (startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + (d.workloads.length + n)))
       rw [← Nat.add_assoc, startShares_node, ← nodeShareF_at d n (by omega)]
-      exact nodeBoot d Hfips n σ
+      exact nodeBoot hhost d Hfips n σ
         (Hbinlog _ (List.mem_append_right _ (List.mem_of_getElem? hσ))) ρ
   isplitl [Hfirst]
   · ihave Hfirst := (BigSepL.bigSepL_mono
@@ -1394,7 +1394,7 @@ theorem etcdBootCMode_R_retention [HasExt reflectExt] [GoGlobalContext] [lctx : 
   · iexact Hcs
   · iexact Hsl
   ihave Hfirst := Hfirst $$ Hcap
-  iapply (etcdBootC_of_shares d Hd σs σc σn Hp Hfips Hmux boot
+  iapply (etcdBootC_of_shares hhost d Hd σs σc σn Hp Hfips Hmux boot
     (fun i => Robust.memberPcView (GF := etcdDistGF) (I π boot c i) c d boot i) Hwp) $$ Hfirst HO HN
 
 /-- The auth-off specialization uses the original canonical server proof. -/

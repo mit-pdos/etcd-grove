@@ -119,7 +119,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- The two shares above boot the actual Go dispatcher at their deployment indices. -/
-theorem maintKVBoot [GoGlobalContext] [GoLocalContext] [go.Semantics]
+theorem maintKVBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [GoLocalContext] [go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     [client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
@@ -131,7 +131,7 @@ theorem maintKVBoot [GoGlobalContext] [GoLocalContext] [go.Semantics]
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d i) σ
       (nodeAt (GF := etcdDistGF) (ρ := ρ) d i) := by
   rw [← orchShareF_at d i hi, ← nodeShareF_at d i hi]
-  exact ⟨orchBoot d Hfips i σ Hbl ρ, nodeBoot d Hfips i σ Hbl ρ⟩
+  exact ⟨orchBoot hhost d Hfips i σ Hbl ρ, nodeBoot hhost d Hfips i σ Hbl ρ⟩
 
 end Perennial.EtcdGrove.etcd_dist
 end

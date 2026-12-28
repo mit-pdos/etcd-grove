@@ -139,7 +139,7 @@ theorem etcdBootNCOffAuth_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : se
         rw [List.getElem?_mapIdx] at hm
         obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
         rw [startShares_orch (by omega), ← orchShareF_at d j (by omega)]
-        exact orchBoot d Hfips j σ hbl ρ
+        exact orchBoot hhost d Hfips j σ hbl ρ
       · obtain ⟨n, rfl⟩ : ∃ n, i = d.members.length + d.workloads.length + n :=
           ⟨i - (d.members.length + d.workloads.length), by omega⟩
         rw [List.getElem?_append_right (by simp [List.length_append]; omega), List.length_append, hsl, hcl,
@@ -151,7 +151,7 @@ theorem etcdBootNCOffAuth_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : se
           have := (List.getElem?_eq_some_iff.1 hσ).1
           omega
         rw [startShares_node, ← nodeShareF_at d n (by omega)]
-        exact nodeBoot d Hfips n σ hbl ρ
+        exact nodeBoot hhost d Hfips n σ hbl ρ
   · unfold machines
     iapply BigSepL.bigSepL_append.2
     isplitl [HM HO]

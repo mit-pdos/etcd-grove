@@ -418,7 +418,7 @@ theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.
         simp only [clients, List.mapIdx_cons, List.mapIdx_nil, List.getElem?_cons_zero, Option.some.injEq] at hm
         subst hm
         rw [kvShares_orch]
-        exact kvOrchBoot d Hscope.1 Hfips 0 w ns (by omega) (by rw [hw1]; rfl) (by rw [hn1]; rfl) σo hbl ρ
+        exact kvOrchBoot hhost d Hscope.1 Hfips 0 w ns (by omega) (by rw [hw1]; rfl) (by rw [hn1]; rfl) σo hbl ρ
       · obtain ⟨k, rfl⟩ : ∃ k, i = k + (d.members.length + 1) := ⟨i - (d.members.length + 1), by omega⟩
         rw [List.getElem?_append_right (by omega), hcl, Nat.add_sub_cancel] at hm
         unfold nodeMachines at hm
@@ -429,7 +429,7 @@ theorem etcdKvBootNC_holds (hhost : netutil.GetDefaultHost.law) (hEMnc : server.
           rw [nodeList_length hw1 hn1]; omega
         obtain ⟨⟨w', c', a⟩, hx⟩ : ∃ x, d.nodeList[k]? = some x := ⟨_, List.getElem?_eq_getElem hkl⟩
         rw [kvShares_node hx]
-        exact kvNodeBoot d Hscope.1 Hfips k w' c' a (by rw [nodeList_length hw1 hn1] at hkl; omega) hx σ hbl ρ
+        exact kvNodeBoot hhost d Hscope.1 Hfips k w' c' a (by rw [nodeList_length hw1 hn1] at hkl; omega) hx σ hbl ρ
     · unfold machines
       iapply BigSepL.bigSepL_append.2
       isplitl [HMS Ho]

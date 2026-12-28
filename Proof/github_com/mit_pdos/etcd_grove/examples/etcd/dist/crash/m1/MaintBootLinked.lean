@@ -74,7 +74,7 @@ theorem etcdBootC_maint (hhost : netutil.GetDefaultHost.law) (hEM : distMainArmM
     iintro !> %hf
     rw [ha] at hf; cases hf
   ihave Hfirst := Hfirst $$ Hcap
-  iapply (etcdBootC_of_shares d Hd σs σc σn Hp Hfips Hmux boot Pc Hwp) $$ Hfirst HO HN
+  iapply (etcdBootC_of_shares hhost d Hd σs σc σn Hp Hfips Hmux boot Pc Hwp) $$ Hfirst HO HN
 
 end Perennial.EtcdGrove.etcd_dist
 end

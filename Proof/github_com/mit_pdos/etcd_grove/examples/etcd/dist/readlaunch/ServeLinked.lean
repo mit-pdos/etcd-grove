@@ -1,6 +1,8 @@
 /- Boot the read proxy from the same deployment literal as the KV clients.
    On success the proxy uses the endpoint list returned by Deployment.Endpoints. -/
 module
+
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostLaw
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ReadLaunch
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.AdequacyClient
@@ -72,7 +74,7 @@ theorem regOk : prometheus.regQsOk regQs :=
   prometheus.regQsOk_of_keys _ _ rfl (by decide +kernel) (by decide +kernel)
 
 set_option maxHeartbeats 2400000 in
-theorem serveBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem serveBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (Γ : DistView) (d : Deployment) (proxy : GoString)
@@ -98,7 +100,7 @@ theorem serveBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   ihave Hown := ownInitializing_of_empty (getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold serveProg
-  wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit

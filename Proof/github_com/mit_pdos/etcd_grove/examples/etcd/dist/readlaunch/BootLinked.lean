@@ -89,7 +89,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     rw [ha] at hf; cases hf
   ihave Hfirst := Hfirst $$ Hcap
   imod (grpcproxy.proxyAddr_set ⊤ p c.γk) $$ Hreg Hpaddr with #Hproxy
-  imod (etcdBootC_of_shares d Hd σs σc σn Hp Hfips Hmux boot Pc Hwp) $$ Hfirst HO HN
+  imod (etcdBootC_of_shares hhost d Hd σs σc σn Hp Hfips Hmux boot Pc Hwp) $$ Hfirst HO HN
     with ⟨%Pc', %Ps, %Hservers, %Hclients, Hboot, Hstable⟩
   iunfold kvNodeRegs at Hregs
   icases Hregs with ⟨%γr, #Hslots⟩
@@ -104,7 +104,7 @@ theorem bootWithReadProxy [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     iexists γr
     imodintro
     iExactEq Hslots; rfl
-  ihave ⟨%Ps', %Hclients', Hstable⟩ := readlaunch.routeBoot d Hd p count σc σn σp c.view rfl
+  ihave ⟨%Ps', %Hclients', Hstable⟩ := readlaunch.routeBoot hhost d Hd p count σc σn σp c.view rfl
     hplain EtcdGrove.rpctypesEtcdError_asTarget hV Henv.repliesFit Hfips
     (fun σ h => Hbl σ (List.mem_append_right _ h)) Hbp Ps Hclients $$ [$Hstable $HX]
   imodintro

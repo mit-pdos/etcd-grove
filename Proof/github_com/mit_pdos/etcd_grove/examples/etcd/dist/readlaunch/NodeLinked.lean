@@ -125,7 +125,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdFsSemOk
 
 set_option maxHeartbeats 2400000 in
-theorem nodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem nodeBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.readlaunch.Assumptions]
     [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (_Hd : d.WellFormed) (n : Nat) (proxy : GoString) (w : Workload) (i : Nat) (a : GoString)
@@ -150,7 +150,7 @@ theorem nodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   ihave Hown := ownInitializing_of_empty (getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit

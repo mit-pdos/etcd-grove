@@ -56,7 +56,7 @@ def mixedClientShare [GoGlobalContext] [GoLocalContext] [go.Semantics]
   | .durable _ => maintWriterShare c durablePfx (d.members.map Member.client)
 
 set_option maxHeartbeats 2200000 in
-theorem mixedClientBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem mixedClientBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
@@ -83,7 +83,7 @@ theorem mixedClientBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold mixedClientProg
-  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips ((congrFun hE _).trans Hbl) hhost _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   obtain ⟨hmnt, hpg, hdur⟩ := wp_mixedClients (hG := hG) c
   have hpl := members_plain Hd
@@ -116,7 +116,7 @@ theorem mixedClientBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
 
 set_option maxHeartbeats 2200000 in
 /-- Supply the entire non-crashing client side of the cluster boot. -/
-theorem mixedClientsBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem mixedClientsBoot (hhost : netutil.GetDefaultHost.law) [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
@@ -144,15 +144,15 @@ theorem mixedClientsBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     | 0 =>
       simp only [mixedClients, List.getElem?_cons_zero, Option.some.injEq] at hj
       subst m
-      exact mixedClientBoot c d Hd Hfips (.maint loops rounds) (by intros; contradiction) σm (Hbl _ (by simp))
+      exact mixedClientBoot hhost c d Hd Hfips (.maint loops rounds) (by intros; contradiction) σm (Hbl _ (by simp))
     | 1 =>
       simp [mixedClients] at hj
       subst m
-      exact mixedClientBoot c d Hd Hfips .putget (by intros; contradiction) σp (Hbl _ (by simp))
+      exact mixedClientBoot hhost c d Hd Hfips .putget (by intros; contradiction) σp (Hbl _ (by simp))
     | 2 =>
       simp [mixedClients] at hj
       subst m
-      exact mixedClientBoot c d Hd Hfips (.durable n) (by rintro _ h; cases h; exact hn) σd (Hbl _ (by simp))
+      exact mixedClientBoot hhost c d Hd Hfips (.durable n) (by rintro _ h; cases h; exact hn) σd (Hbl _ (by simp))
     | j + 3 => simp [mixedClients] at hj
   unfold mixedClients
   iapply BigSepL.bigSepL_cons.2

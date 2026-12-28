@@ -246,7 +246,7 @@ theorem WellFormed.wp_proof
   have hcwf := he1 rfl
   wp_auto
   iunfold etcd_dist.deploymentRepr at Hc
-  icases Hc with ⟨#Hm, %htok, %hcfg, #Hw, %ss, #Hn, #Hns⟩
+  icases Hc with ⟨#Hm, %htok, %hcfg, #Hw, -, %ss, #Hn, #Hns⟩
   ihave %Hlw := ownSlice_len _ _ _ $$ Hw
   rw [List.length_map] at Hlw
   rw [hcfg]

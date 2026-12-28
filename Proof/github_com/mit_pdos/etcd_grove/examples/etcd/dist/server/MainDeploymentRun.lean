@@ -92,8 +92,9 @@ theorem MainDeploymentLogger.wp_proofRunR
   have hi : i < d.members.length := (List.getElem?_eq_some_iff.1 Hm).1
   have hlen64 : d.members.length ≤ typed.maxMembers := hlen
   have hlen1000 : d.members.length ≤ 1000 := by unfold typed.maxMembers at hlen; exact hlen
-  iunfold deploymentRepr at Hrepr
-  icases Hrepr with ⟨#Hmem, %Htok', %Hcfg, #Hwl, %ss, #Hnd, #Hns⟩
+  ihave #Hcopy := Hrepr
+  iunfold deploymentRepr at Hcopy
+  icases Hcopy with ⟨#Hmem, -⟩
   ihave %Hsl := ownSlice_len $$ Hmem
   have hsl := Hsl.1
   rw [List.length_map] at hsl
@@ -105,20 +106,13 @@ theorem MainDeploymentLogger.wp_proofRunR
   · exfalso; word
   -- `c := ConfigOf(d, i)`
   wp_apply (wp_ConfigOf v d i m Hm hlen64) $$ [] as %cv #Hcv
-  · iunfold deploymentRepr
-    isplitr; · iexact Hmem
-    isplitr; · ipureintro; exact Htok'
-    isplitr; · ipureintro; exact Hcfg
-    isplitr; · iexact Hwl
-    iexists ss
-    isplitr; · iexact Hnd
-    iexact Hns
+  · iexact Hrepr
   (try wp_auto)
   ihave HR' := HR $$ %Hd
   -- a health address: `MainLogger`; otherwise the draw
   (try wp_auto)
   by_cases hH : cv.Health' = go!""
-  · simp only [hH, decide_true, Bool.not_true]
+  · simp only [hH, _root_.decide_true, Bool.not_true]
     (try wp_auto)
     wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %x _
     (try wp_auto)

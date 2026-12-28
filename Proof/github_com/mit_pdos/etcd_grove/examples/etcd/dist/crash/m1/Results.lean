@@ -125,7 +125,7 @@ theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.
         [] (servers d σs) (readlaunch.stable d r.addr r.count σc σn r.initial)
         g etcdThreads etcdSteps 0 (Nat.zero_le _) List.nodup_nil (by simp) hfs (fun _ hb => ?_)
       obtain ⟨Hc, -⟩ := etcdBootCBad_holds hhost d Hd σs σc σn Hfips Hbinlog hb
-      have Hst := readlaunch.stableBootBad d Hd r.addr r.count σc σn r.initial Hfips
+      have Hst := readlaunch.stableBootBad hhost d Hd r.addr r.count σc σn r.initial Hfips
         (fun σ h => Hbinlog σ (by rw [List.append_assoc]; exact List.mem_append_right _ h)) hbp
       iintro -
       imodintro

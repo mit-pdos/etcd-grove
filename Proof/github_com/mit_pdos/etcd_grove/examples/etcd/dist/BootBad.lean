@@ -145,7 +145,7 @@ theorem serverBootBad [srv_sem : server.Assumptions]
 
 /-- The WP of `clientBootBad`, from no package initialized and the main thread's token, under any ghost state over
 the statement's local context (no file or network resource: the program returns before using one). -/
-theorem clientBadWp [cl_sem : client.Assumptions]
+theorem clientBadWp (hhost : netutil.GetDefaultHost.law) [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
@@ -165,7 +165,7 @@ theorem clientBadWp [cl_sem : client.Assumptions]
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold clientProg
-  wp_apply (client.wp_initialize' Hfips hE _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips hE hhost _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -188,7 +188,7 @@ theorem clientBadWp [cl_sem : client.Assumptions]
     bad_finish hne
 
 /-- **A workload's orchestrator machine on a malformed deployment** (see the file header). -/
-theorem clientBootBad [cl_sem : client.Assumptions]
+theorem clientBootBad (hhost : netutil.GetDefaultHost.law) [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ (iprop(True) : IProp etcdDistGF) := by
@@ -198,11 +198,11 @@ theorem clientBootBad [cl_sem : client.Assumptions]
   subst hGG
   iintro - Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
-  iapply clientBadWp d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
+  iapply clientBadWp hhost d Hd Hfips j L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 /-- The WP of `nodeBootBad`, from no package initialized and the main thread's token, under any ghost state over
 the statement's local context (no file or network resource: the program returns before using one). -/
-theorem nodeBadWp [cl_sem : client.Assumptions]
+theorem nodeBadWp (hhost : netutil.GetDefaultHost.law) [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
@@ -222,7 +222,7 @@ theorem nodeBadWp [cl_sem : client.Assumptions]
   ihave Hown := ownInitializing_of_empty (client.getIsPkgInit (GF := etcdDistGF)) $$ Hgs
   imodintro
   unfold nodeProg
-  wp_apply (client.wp_initialize' Hfips hE _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  wp_apply (client.wp_initialize' Hfips hE hhost _ client.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
   · iframe
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
@@ -240,7 +240,7 @@ theorem nodeBadWp [cl_sem : client.Assumptions]
     bad_finish hne
 
 /-- **A client machine on a malformed deployment** (see the file header). -/
-theorem nodeBootBad [cl_sem : client.Assumptions]
+theorem nodeBootBad (hhost : netutil.GetDefaultHost.law) [cl_sem : client.Assumptions]
     (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
     (σ : state) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") [G : GooseGlobalGS .hasLC etcdDistGF] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ (iprop(True) : IProp etcdDistGF) := by
@@ -250,7 +250,7 @@ theorem nodeBootBad [cl_sem : client.Assumptions]
   subst hGG
   iintro - Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
-  iapply nodeBadWp d Hd Hfips n L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
+  iapply nodeBadWp hhost d Hd Hfips n L hL ((congrFun hE _).trans Hbl) $$ Hgs Htok
 
 end boot
 
@@ -262,8 +262,8 @@ theorem etcdBootNCBad_holds (hhost : netutil.GetDefaultHost.law) :
   have hbl := Hbl m.2 (machines_env (List.mem_of_getElem? hm))
   rcases machines_prog hm with ⟨k, σ, rfl⟩ | ⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩
   · exact serverBootBad d Hd Hfips k σ hbl hhost
-  · exact clientBootBad d Hd Hfips j σ hbl
-  · exact nodeBootBad d Hd Hfips n σ hbl
+  · exact clientBootBad hhost d Hd Hfips j σ hbl
+  · exact nodeBootBad hhost d Hd Hfips n σ hbl
 
 /-! ## The crash form: `EtcdBootCBad` -/
 
@@ -307,8 +307,8 @@ theorem etcdBootCBad_holds (hhost : netutil.GetDefaultHost.law) :
       simp only [machines, List.append_assoc, List.mem_append] at hm' ⊢; exact Or.inr hm'))
     simp only [clients, nodeMachines, List.mem_append, List.mem_mapIdx] at hm'
     rcases hm' with ⟨j, hj, rfl⟩ | ⟨n, hn, rfl⟩
-    · exact clientBootBad d Hd Hfips j _ hbl
-    · exact nodeBootBad d Hd Hfips n _ hbl
+    · exact clientBootBad hhost d Hd Hfips j _ hbl
+    · exact nodeBootBad hhost d Hd Hfips n _ hbl
 
 end clockGen
 
