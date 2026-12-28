@@ -279,16 +279,12 @@ theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   · ipureintro; exact hdr
   ipureintro; exact hme
 
-/-- **`bootstrap`'s first-start branch, generic** (the port of `bootstrap.wp_proof`, see the file header): at
-`bootstrap.spec`'s premises, the file system's laws on the generic resources (`F0` the start's, `Fw` the WAL side,
-`Fsn` the snapshot's input, `Fx` the backend open's file input, `Fr` the rest), the WAL's `Exist` at the area `a` and
-`Create`'s client `Q1 Q2`, and the backend's crash-mode open (`mf`, crash-tagged at every inode; `D0` the data the open
-finds, `Qc0`/`Qo0` its frames, `xb` what an existing file means; the path law `bootPathLaw` at every inode with the
-rest `Qk`): an error, or the record `bootOkK` at the open's tag `some i0` and the created WAL `h` at the area, with
-`Q2 h`, `Qk i0` and `Fr`. -/
-theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
+/-- **`bootstrap.wp_firstG` with the members given or discovered**: the configuration's own cluster is `U0`, and the booted
+cluster is `U`, which `bootSrc cfg U0 U` (lent) gives; `wp_firstG` is the case `U0 = U` with no discovery endpoints. -/
+theorem bootstrap.wp_firstGSrc (D : Prop) (hClus : bootstrapCluster.specFreshSrcErr errNe D (GF := GF) (hG := hG))
+    (hC : bootFirstG.callees (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U0 U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the file system
     {κ : Type} (F0 Fw Fsn Fx0 : IProp GF) (Fx : κ → IProp GF) (Fr Ft Fu Fv Fh : IProp GF) (Fh1 Fh2 : Loc → IProp GF)
@@ -316,17 +312,17 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     (hmd : ∀ i : Fs.Ino, (mf.at i).tagOf = some i)
     -- `bootstrap.spec`'s premises
     (Hnf : cfg.UnsafeNoFsync' = false) (Hidr : bootGo.idRaftOk cfg U) (Hune : bootGo.urlsNe U)
-    (HU : bootGo.bootURLsPlain U) (Hfips : crypto.fips140.GodebugFips140Off)
-    (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (HD : cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len ≠ W64 0 → D) (HU : bootGo.bootURLsPlain U0) (Hfips : crypto.fips140.GodebugFips140Off)
+    (HiOk0 : bootGo.initMapOk U0 cfg.InitialClusterToken') (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
     (Hlog : ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
       (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
     (Hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+        ⌜bootCfgOk cfg ∧ bootCfgNew cfg U0 ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U0 ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         F0 ∗
         -- the backend open's wand and certificate law (`bootstrapBackend.spec`'s first-start arm) and the path law
         (∀ k, Fx k -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
@@ -336,18 +332,17 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         (∀ k, bootSyncLaw mf (Qo0 k) (Qs0 k)) ∗
         (∀ k (be : Bool) (i0 : Fs.Ino), bootPathLaw cfg (bootQoS be (Qo0 k) (Qs0 k)) i0 mf (Qk k i0)) ∗
         srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-        (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}
+        (∃ H : http.HttpNet GF, bootNetOk H cfg U0) ∗ bootSrc cfg U0 U }}
       (App (Val (@! bootstrap)) (Val #cfg))
-    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); bootSrc cfg U0 U ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           ∃ (i0 : Fs.Ino) (h : WalH GF),
             bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
               (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
-            ⌜h.toWalA = a⌝ ∗ Q2 h ∗ (∃ k, Qk k i0) ∗ Fr }} := by
-  have hClus := bootstrapCluster.spec_fresh hC.hClus
+            ⌜h.toWalA = a⌝ ∗ Q2 h ∗ (∃ k, Qk k i0) ∗ Fr) }} := by
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
   have hStor := bootstrapStorage.spec_freshK hC.hStor
-  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HF0, Hopen, #Hic, Hsync, #Hpl, #Htp, HLB, HIr, #Hnet⟩
+  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HF0, Hopen, #Hic, Hsync, #Hpl, #Htp, HLB, HIr, #Hnet, Hsrc⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
@@ -406,9 +401,10 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     wp_apply (hC.hWrap go!"cannot access data directory: " _ ti (DFrac.own 1) (by decide))
       $$ [$Hasl $Hte] as %e0 -
     iapply HΦ
+    iframe Hsrc
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
-  have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2.2
+  have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2
   have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
   wp_auto
   -- `TouchDirAll(cfg.MemberDir())`
@@ -432,6 +428,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     wp_apply (hC.hWrap go!"cannot access member directory: " _ ti (DFrac.own 1) (by decide))
       $$ [$Hasl $Hte] as %e0 -
     iapply HΦ
+    iframe Hsrc
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
   wp_auto
@@ -448,7 +445,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok pi => exact ⟨pi, rfl⟩
     wp_auto
-    iapply HΦ; ileft; ipureintro; exact Hne
+    iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
   -- `wal.Exist(cfg.WALDir())`
@@ -509,7 +506,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
           | nil => exact absurd rfl Hne
           | ok bi => exact ⟨bi, rfl⟩
         wp_auto
-        iapply HΦ; ileft; ipureintro; exact Hne
+        iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
       subst Heq
       wp_auto
       wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWDh
@@ -531,6 +528,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
           $$ [Hasl] as %e0 -
         · iframe Hasl Hwe'
         iapply HΦ
+        iframe Hsrc
         ileft; ipureintro; exact fun h => nomatch h
       | nil =>
       wp_auto
@@ -559,6 +557,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       wp_apply (hC.hWrap go!"cannot remove the backend of an unsaved WAL: " _ ri (DFrac.own 1) (by decide))
         $$ [$Hasl $Hre] as %e0 -
       iapply HΦ
+      iframe Hsrc
       ileft; ipureintro; exact fun h => nomatch h
     subst Heq
     wp_auto
@@ -582,6 +581,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
         $$ [$Hasl $Hde] as %e0 -
       iapply HΦ
+      iframe Hsrc
       ileft; ipureintro; exact fun h => nomatch h
     subst Heq
     wp_auto
@@ -606,7 +606,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         | nil => exact absurd rfl Hne
         | ok bi => exact ⟨bi, rfl⟩
       wp_auto
-      iapply HΦ; ileft; ipureintro; exact Hne
+      iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
     subst Heq
     wp_auto
     obtain ⟨Hsn, HbD, -⟩ := Hbk0
@@ -625,8 +625,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     -- `bootstrapCluster(cfg, nil, prt)`
     wp_apply hC.hInfo
     · iexact Hzlg
-    wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
-    · iframe #
+    wp_apply (hClus cfg U0 U Hn prt Hfresh HD HU Hfips HiOk0 HiOk) $$ [Hsrc] as %c %cerr ⟨Hsrc, Hc⟩
+    · iframe #; iframe Hsrc
     icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
     · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
         cases cerr with
@@ -644,7 +644,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
         (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
       · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
-      iapply HΦ; ileft; ipureintro; exact Hne
+      iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
     subst Heq
     wp_auto
     -- `bootstrapStorage(cfg, backend, nil, cluster)`
@@ -698,7 +698,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
         (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
       · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
-      iapply HΦ; ileft; ipureintro; exact Hne
+      iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
     subst Heq
     wp_auto
     -- `bootstrapRaft(cfg, cluster, s.wal)`
@@ -713,6 +713,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     icombine Hmem Hvt as Hmem
     -- the record, and `bootOkK` from its parts
     iapply HΦ
+    iframe Hsrc
     iright
     isplitr
     · ipureintro; rfl
@@ -788,7 +789,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok bi => exact ⟨bi, rfl⟩
     wp_auto
-    iapply HΦ; ileft; ipureintro; exact Hne
+    iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
   obtain ⟨Hsn, HbD, -⟩ := Hbk0
@@ -807,8 +808,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   -- `bootstrapCluster(cfg, nil, prt)`
   wp_apply hC.hInfo
   · iexact Hzlg
-  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
-  · iframe #
+  wp_apply (hClus cfg U0 U Hn prt Hfresh HD HU Hfips HiOk0 HiOk) $$ [Hsrc] as %c %cerr ⟨Hsrc, Hc⟩
+  · iframe #; iframe Hsrc
   icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
       cases cerr with
@@ -826,7 +827,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
-    iapply HΦ; ileft; ipureintro; exact Hne
+    iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
   -- `bootstrapStorage(cfg, backend, nil, cluster)`
@@ -880,7 +881,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
-    iapply HΦ; ileft; ipureintro; exact Hne
+    iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
   -- `bootstrapRaft(cfg, cluster, s.wal)`
@@ -895,6 +896,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   icombine Hmem Hvt as Hmem
   -- the record, and `bootOkK` from its parts
   iapply HΦ
+  iframe Hsrc
   iright
   isplitr
   · ipureintro; rfl
@@ -947,6 +949,82 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   isplitl [Hck]
   · iexact Hck
   iexact Hhalf
+
+/-- **`bootstrap`'s first-start branch, generic** (the port of `bootstrap.wp_proof`, see the file header): at
+`bootstrap.spec`'s premises, the file system's laws on the generic resources (`F0` the start's, `Fw` the WAL side,
+`Fsn` the snapshot's input, `Fx` the backend open's file input, `Fr` the rest), the WAL's `Exist` at the area `a` and
+`Create`'s client `Q1 Q2`, and the backend's crash-mode open (`mf`, crash-tagged at every inode; `D0` the data the open
+finds, `Qc0`/`Qo0` its frames, `xb` what an existing file means; the path law `bootPathLaw` at every inode with the
+rest `Qk`): an error, or the record `bootOkK` at the open's tag `some i0` and the created WAL `h` at the area, with
+`Q2 h`, `Qk i0` and `Fr`. -/
+theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    -- the file system
+    {κ : Type} (F0 Fw Fsn Fx0 : IProp GF) (Fx : κ → IProp GF) (Fr Ft Fu Fv Fh : IProp GF) (Fh1 Fh2 : Loc → IProp GF)
+    (hTD : bootFirstG.touchD.law cfg F0) (hTM : bootFirstG.touchM.law cfg F0 Fw Fsn)
+    (hSS : bootFirstG.snap.law cfg Fsn Fx0 Fr)
+    -- the WAL
+    (a : WalA GF) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF)
+    (hEx : bootFirstG.walExist.law cfg Fw Fx0 Fx Ft a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') Q1 Q2)
+    -- a named blank WAL: `Unsaved` → `true`, the backend removed durably, the WAL discarded
+    (Fe : IProp GF) (hUn : bootFirstG.unsaved.law cfg Ft Fu Fh Fe)
+    -- WT-1 (`Unsaved` not `(true, nil)`): the `haveWAL` path, which ends in `Fatal`
+    (hHB : bootFirstG.haveBackend.law cfg iprop(Fh ∨ Fe) Fh1) (hDW : bootFirstG.haveDirW.law cfg Fh1 Fh2)
+    (hTorn : bootFirstG.haveTorn.law cfg Fh2)
+    (hRm : bootFirstG.rmBackend.law cfg Fu Fv)
+    (hDis : bootFirstG.discard.law cfg Fv Fx a (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') Q1 Q2)
+    -- the backend's open
+    -- (#92 7563300177) indexed by `κ` (the data state the open finds: `removeBackendDurably`'s path reaches another one
+    -- than `Exist`'s `false`), each index's pre-image a consequence of its input `Fx k`
+    (mf : BModeF HasLC.hasLC GF) (D0 : κ → backend.Data)
+    -- (#92 item 8) `Qs0` the open's frame once the backend's directory is synced (`bootstrapBackend`'s `!beExist`)
+    (Qc0 Qo0 Qs0 : κ → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : κ → Prop)
+    (Qk : κ → Fs.Ino → IProp GF)
+    (hBEx : ∀ k, bootFirstG.backendExist.law cfg (Fx k) (D0 k) (xb k))
+    (hPre : ∀ k, Fx k ⊢ ⌜bkImage.bkPreImage (D0 k)⌝)
+    (hmd : ∀ i : Fs.Ino, (mf.at i).tagOf = some i)
+    -- `bootstrap.spec`'s premises
+    (Hnf : cfg.UnsafeNoFsync' = false) (Hidr : bootGo.idRaftOk cfg U) (Hune : bootGo.urlsNe U)
+    (HU : bootGo.bootURLsPlain U) (Hfips : crypto.fips140.GodebugFips140Off)
+    (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hlog : ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
+      (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
+    (Hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+        zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+        F0 ∗
+        -- the backend open's wand and certificate law (`bootstrapBackend.spec`'s first-start arm) and the path law
+        (∀ k, Fx k -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
+          backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (D0 k) (Qc0 k) (Qo0 k) P W Pk mf) ∗
+        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (mf.at i0)) ∗
+        -- (#92 item 8) the open's sync law, and the path law at the frame the open leaves (`bootQoS`)
+        (∀ k, bootSyncLaw mf (Qo0 k) (Qs0 k)) ∗
+        (∀ k (be : Bool) (i0 : Fs.Ino), bootPathLaw cfg (bootQoS be (Qo0 k) (Qs0 k)) i0 mf (Qk k i0)) ∗
+        srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+        (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          ∃ (i0 : Fs.Ino) (h : WalH GF),
+            bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+              (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+            ⌜h.toWalA = a⌝ ∗ Q2 h ∗ (∃ k, Qk k i0) ∗ Fr }} := by
+  iintro %Φ ⟨#Hpkg, %Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HF0, Hopen, #Hic, Hsync, #Hpl, #Htp, HLB, HIr, #Hnet⟩ HΦ
+  iapply (bootstrap.wp_firstGSrc False (bootstrapCluster.specFreshSrcErr_of hC.hClus) hC cfg U U γ N Lk Ir F0 Fw Fsn Fx0 Fx Fr Ft Fu Fv Fh Fh1 Fh2 hTD hTM hSS a Q1 Q2 hEx Fe hUn hHB hDW hTorn hRm hDis mf D0 Qc0 Qo0 Qs0 xb Qk hBEx hPre hmd Hnf Hidr Hune (fun h => h Hpure.2.1.2.1) HU Hfips HiOk HiOk Hvs Hlog Hmem Hwd) $$ [Hfg Hvoff Hrauth HF0 Hopen Hsync HLB HIr]
+  · iframe Hpkg Hzlg Hfg Hvoff Hro Hrauth HF0 Hopen Hic Hsync Hpl Htp HLB HIr Hnet
+    isplitl []
+    · ipureintro; exact ⟨Hpure.1, Hpure.2.1.new, Hpure.2.2⟩
+    iapply bootSrc_own cfg U Hpure.2.1.2.1
+  inext
+  iintro %b %err ⟨-, Hb⟩
+  iapply HΦ
+  iexact Hb
 
 end spec
 
