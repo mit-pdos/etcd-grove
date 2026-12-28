@@ -129,9 +129,9 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
 (Replaces the entry "`net` and `net/netip` with their bodies" of 2026-12-12: both are translated here since, and `netutil.normalizeHost` is proved over them.)
 
 - **`strings.Trim`.** `normalizeHost` calls `strings.Trim(host, "[]")`; `Perennial/Code/strings.toml` did not list `Trim`.
-  **Proposed change**, prepared and proved on a local branch (`strings-trim/2026-12-28`, off `efe7be682`; not proposed upstream): `Trim`, `TrimRight`, `trimRightByte`, `trimRightASCII`,
+  **Landed** (2026-12-28, perennial#782, Perennial `0ebe4e17c`; this repository's pin): `Trim`, `TrimRight`, `trimRightByte`, `trimRightASCII`,
   `trimRightUnicode` with their bodies, and `strings.Trim.spec` (`Trim s cutset` is `strings.trim s cutset` for an ASCII
-  `cutset`; the same for `TrimRight`). Nothing trusted. This repository's pin has to move to it: `netutil.normalizeHost`'s proof takes the spec.
+  `cutset`; the same for `TrimRight`). Nothing trusted. `netutil.normalizeHost`'s proof takes the spec.
 - **`[N]T(s)`.** Perennial's semantics has no rule for the conversion of a slice to an array (Go 1.20), so `netip.AddrFromSlice`
   (`net.IP.String`) is stuck. **Workaround here.** A Go model of `AddrFromSlice`, `models/net/netip/model.go`: the same code with the array
   written as a literal of the slice's elements. **Proposed change.** A rule: panic if `len(s) < N`, else load the first `N` elements into an

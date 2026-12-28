@@ -4,7 +4,8 @@
 package netip
 
 // MODEL: AddrFromSlice is Go's (netip.go:348), its two slice-to-array conversions written element
-// by element: Perennial's semantics has no rule for the conversion ([4]byte(slice) is stuck).
+// by element: Perennial's semantics has no rule for the conversion ([4]byte(slice) is stuck). This
+// model goes if Perennial gains one.
 // The switch gives each a slice of exactly the array's length, so the conversion cannot panic, and
 // the literal reads the same elements into the same array.
 func AddrFromSlice(slice []byte) (ip Addr, ok bool) {
