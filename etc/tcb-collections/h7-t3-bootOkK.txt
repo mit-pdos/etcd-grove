@@ -18,5 +18,3 @@ mention bootstrap.wp_proofOne bootOkK
 mention bootstrap.wp_proofOne dataHalfK
 mention bootstrap.wp_proofUnserved bootOkK
 mention bootstrap.wp_proofUnserved dataHalfK
-mention bootstrap.wp_proof_dist bootOkK
-mention bootstrap.wp_proof_dist dataHalfK

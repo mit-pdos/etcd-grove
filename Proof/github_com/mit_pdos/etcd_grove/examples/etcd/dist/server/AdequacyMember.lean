@@ -13,10 +13,9 @@ proved ones (`MainDeploymentLogger`, `ConfigOf`, `MainLogger` and its leaves, `d
 `EtcdServer.wp_Start`, `ReadyNotify`, `net.Listen.wp_proofProto` over Net's `Listen`, `holdForever` over
 `time.Sleep`, `zap.NewNop`; `NewServer_dist.wp_proof`, a theorem since #84 S4, over `wp_NewServerGAtA`), the peer
 proofs `NewPeerHandler_dist.wp_proof` and `PeerServe_dist.wp_proofG`, `Serve_dist.wp_proof_lit` (a theorem since
-2026-12-19), and the interim trust-boundary axiom `bootstrap.wp_proof_dist`
-(and `os.Getenv.wp_proofEnv` until env80; `proto.wp_MarshalBootConfChange`, as putgetK's, is passed too, an
-axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Each interim axiom enters
-here only, as its spec is a hypothesis of the proof that uses it.
+2026-12-19), and `wp_bootstrap` (2026-12-27; until then the interim axiom `bootstrap.wp_proof_dist`;
+and `os.Getenv.wp_proofEnv` until env80; `proto.wp_MarshalBootConfChange`, as putgetK's, is passed too, an
+axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d).
 
 Each member receives the shared revocation updates required by authenticated expiry.
 The deployment excludes monotone leases.
@@ -43,7 +42,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOnNCLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReadyNotify
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootstrapLitLinked
 public import Proof.net.ListenProto
 public import Proof.os.GetenvLinked
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
@@ -118,8 +116,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   obtain ⟨-, -, -, -, hnames⟩ := Hd.members
   have hnl : m.name.length ≤ 200 := by
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
-  -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
-  have hCd : bootFs.fsCtx.law (GF := etcdDistGF) := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
+  haveI : backend.FsNoErrAll := etcdFsNoErr
   iintro Hshare Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, Hls⟩
   -- the machine's registration rights (as `serverBadWp`)
@@ -164,7 +161,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           Serve_dist.wp_proof_lit (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.etcdhttp.wp_HandleHealth EtcdServer.wp_Alarms
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_distLit) hCd
+          (fun {_} => _root_.Perennial.EtcdGrove.wp_bootstrap)
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir
           EtcdServer.CorruptionChecker.wp_proof existBefore.fresh_law_holds (hCL hG.goose_localGS)))
       v d i m (distPs d) (distCtxs d) boot lm hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv

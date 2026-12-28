@@ -570,8 +570,8 @@ abbrev NewServer.specGAtA : Prop :=
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      -- (#34, 2026-12-28) `bootstrap`'s contract at the one read mode the server uses
-      "#Hboot" ∷ bootstrapContractFAt (!ρ.rd.kv.au) R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
+      -- (#34, 2026-12-28) `bootstrap`'s contract at the one read mode the server uses (2026-12-27: with auth on too)
+      "#Hboot" ∷ bootstrapContractFAt true R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗

@@ -29,18 +29,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- I-L. The post-lock hook's contract at the share `q` and the triple predicate `Trip`. -/
 def hookAt (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (γw : GName) (f : val) : IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView),
+  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (nm : backend.DBNames) (rv : backend.RView)
+      (nz : Bool),
     {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
         lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ Trip i t rt ∗
-        ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }}
+        ⌜hookRdOk γ st b bl nz⌝ ∗ hookRd γ nz bl rtx nm rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
         ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
-        rdHeld γ γ.ph.bn γ.ph.bP bl rtx nm rv }})
+        hookRd γ nz bl rtx nm rv }})
 
 instance hookAt_persistent (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (γw : GName) (f : val) : Persistent (hookAt (GF := GF) Trip q γ ci cl TM γw f) := by
@@ -52,8 +52,8 @@ theorem hookSpec_hookAt (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
   iintro #H
   iunfold hookSpec at H
   iunfold hookAt
-  iintro %st %i %t %rt %b %bl %rtx %nm %rv
-  ihave #H2 := H $$ %q %st %i %t %rt %b %bl %rtx %nm %rv
+  iintro %st %i %t %rt %b %bl %rtx %nm %rv %nz
+  ihave #H2 := H $$ %q %st %i %t %rt %b %bl %rtx %nm %rv %nz
   iexact H2
 
 /-- I-L. **The hook's run at the share `q` and the triple `Trip`** (`hookSpec_runOpt` at `hookAt`): for a
@@ -76,8 +76,8 @@ theorem hookAt_runQ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : App
     iapply mvcc.api.hookRun_lend
     iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
     iunfold hookAt at Hhook
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
-    rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ _ hr]
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) %false
+    rw [hookRd_false, rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ _ hr]
     imodintro
     iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]
@@ -85,7 +85,7 @@ theorem hookAt_runQ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : App
       isplitr
       · ipureintro; exact Hf
       isplitr
-      · ipureintro; intro h; exact absurd (hr ▸ h) (by decide)
+      · ipureintro; exact ⟨fun h => Bool.noConfusion h, fun _ h => absurd (hr ▸ h) (by decide)⟩
       iempintro
     inext
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, -⟩
@@ -100,16 +100,57 @@ theorem hookAt_runQ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : App
     iunfold apply.bkRd at Hbl
     iunfold backend.rtHeldBL at Hbl
     icases Hbl with ⟨%nm, Hbl⟩
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %nm %rv
-    rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx nm rv hr, hn, hp]
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %nm %rv %false
+    rw [hookRd_false, rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx nm rv hr, hn, hp]
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl Hbl] [Hu HΦ]
     · iframe HP Hst Happ Hrtm Hbe Hl Hct Hbl
-      ipureintro; exact ⟨Hf, fun _ => hb⟩
+      ipureintro; exact ⟨Hf, fun h => Bool.noConfusion h, fun _ _ => hb⟩
     inext
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hbl⟩
     ihave Hbl := backend.rtHeldBL_intro d.γB d.P d.be rtx rv $$ Hbl
     iapply HΦ
     iframe Hdone Hst Happ Hrtm Hbe Hl Hu Hbl
+
+/-- A loaded state whose effective index is at least 1 has a non-zero index. -/
+theorem loaded_k_ne (γ : ApplyNames) (st : ApplyState) (hl : stLoaded γ st = st)
+    (h1 : 1 ≤ uint.Z (ciEff γ st.k)) : st.k ≠ W64 0 := by
+  intro hk
+  unfold ciEff at h1
+  rw [if_pos hk, stLoaded_self_k0 γ st hl hk] at h1
+  exact absurd h1 (by decide)
+
+/-- **The hook's run at a non-zero index** (2026-12-27): nothing need be lent, at either read mode; any `BL` is framed
+through. (The auth store's write chain and the auth queries, whose sections lend no read: `apply.noRd`.) -/
+theorem hookAt_runNZ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName)
+    (f : GoFunc) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil) (h1 : 1 ≤ uint.Z (ciEff γ st.k)) :
+    hookAt Trip q γ ci cl TM lw #f ⊢
+      mvcc.api.hookRun (batchLockInv γ TM) f
+        iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
+          ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
+            uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ Trip i t rt ∗ U)
+        iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
+        BL := by
+  iintro #Hhook
+  iapply mvcc.api.hookRun_lend
+  iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
+  iunfold hookAt at Hhook
+  ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %(default : backend.DBNames) %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) %true
+  rw [hookRd_true]
+  imodintro
+  iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
+  iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]
+  · iframe HP Hst Happ Hrtm Hbe Hl Hct
+    isplitr
+    · ipureintro; exact Hf
+    isplitr
+    · ipureintro; exact ⟨fun _ => loaded_k_ne γ st Hf.2.2.2.2 h1, fun h => Bool.noConfusion h⟩
+    iempintro
+  inext
+  iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, -⟩
+  iapply HΦ
+  iframe Hdone Hst Happ Hrtm Hbe Hl Hu
 
 /-- I-L. `hookAt_runQ` at `applyThreadOpt γ qo`, for the share the hook was built at (`qo.getD (1/2) = q`):
 the shape of `hookSpec_runOpt`, which the run consumers (`EtcdServer__applyEntryNormal`, `EtcdServer__apply`) call. -/
@@ -128,6 +169,27 @@ theorem hookAt_runOpt (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (qo : O
         BL := by
   simp only [applyThreadOpt_eq_Q, hq]
   exact hookAt_runQ Trip q γ ci cl TM lw f d st i t rt b U BL hf hrd
+
+/-- `hookAt_runOpt` for a section that lends the holder's read or runs the hook at a non-zero index. -/
+theorem hookAt_runOptNZ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (qo : Option Qp) (hq : qo.getD (1 : Qp).half = q)
+    (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName)
+    (f : GoFunc) (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be)
+    (hBL : BL = apply.bkRd d ∨ 1 ≤ uint.Z (ciEff γ st.k)) :
+    hookAt Trip q γ ci cl TM lw #f ⊢
+      mvcc.api.hookRun (batchLockInv γ TM) f
+        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
+          ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
+            uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ Trip i t rt ∗ U)
+        iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := i, pending := true } ∗
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
+        BL := by
+  rcases hBL with hBL | h1
+  · exact hookAt_runOpt Trip q qo hq γ ci cl TM lw f d st i t rt b U BL hf
+      (fun hr => ⟨(hrd hr).1, (hrd hr).2.1, (hrd hr).2.2, hBL⟩)
+  · simp only [applyThreadOpt_eq_Q, hq]
+    exact hookAt_runNZ Trip q γ ci cl TM lw f st i t rt b U BL hf h1
 
 /-- I-L. (layer B) **The triple supply at an entry**: the triple predicate `Trip` at the raft term `rt` for the
 committed pair of index `i` (the apply chain's pre; the run loop pays for it from its mirror). -/

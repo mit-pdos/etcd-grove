@@ -618,10 +618,10 @@ theorem ciKitOk_savedFresh (g lw : GName) (q : Qp) :
     iintro #H
     iunfold savedHookQ at H
     iunfold hookAt
-    iintro %st %i %t %rt %b %bl %rtx %nm %rv %Φ !> ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #Htrip, %Hb, Hrd⟩ HΦ
+    iintro %st %i %t %rt %b %bl %rtx %nm %rv %nz %Φ !> ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #Htrip, %Hb, Hrd⟩ HΦ
     iunfold freshCITriple at Htrip
     icases Htrip with ⟨#Htr, -⟩
-    ihave #Hh := H $$ %st %i %t %rt %b %bl %rtx %nm %rv
+    ihave #Hh := H $$ %st %i %t %rt %b %bl %rtx %nm %rv %nz
     iapply Hh $$ [HL Hst Happ Hrt Hbe Hlh Hrd] HΦ
     iframe HL Hst Happ Hrt Hbe Hlh Htr Hrd
     ipureintro; exact ⟨Hpre, Hb⟩
@@ -882,7 +882,7 @@ theorem etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSaved
   isplitr
   · ipureintro; simp [func.nil]
   iunfold savedHookQ
-  iintro %st %i %t %rt %b %bl %rtx %nm %rv
+  iintro %st %i %t %rt %b %bl %rtx %nm %rv %nz
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   icases lendRead_latePublished lw false $$ Hlh with ⟨Hlh, #Hpub⟩
@@ -895,7 +895,7 @@ theorem etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSaved
   (try wp_auto)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (ciSavedFresh g lw cl γ) q γ ci b rt st hp bl rtx nm rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGetHook (Rw := TRow.triv) hU (ciSavedFresh g lw cl γ) q γ ci b rt st hp bl rtx nm rv nz Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld

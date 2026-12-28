@@ -92,7 +92,6 @@ axiom bcrypt.noCollision_aaPw 2036927048460340664
 axiom bootstrap.wp_proofOne 15337032649401629008
 axiom bootstrap.wp_proofRestart 5196081785932735052
 axiom bootstrap.wp_proofUnserved 15608203768469902345
-axiom bootstrap.wp_proof_dist 6185994214602756404
 axiom bridge.New.wp_proof 11087446599022171321
 axiom bridge.bridge.Blackhole.wp_proof 8200666926217917854
 axiom bridge.bridge.DropConnections.wp_proof 2537720330811057756

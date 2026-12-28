@@ -22,5 +22,3 @@ mention bootstrap.wp_proofRestart bootOkRK
 mention bootstrap.wp_proofRestart metaTMR
 mention bootstrap.wp_proofUnserved bootOkK
 mention bootstrap.wp_proofUnserved metaTMR
-mention bootstrap.wp_proof_dist bootOkK
-mention bootstrap.wp_proof_dist metaTMR

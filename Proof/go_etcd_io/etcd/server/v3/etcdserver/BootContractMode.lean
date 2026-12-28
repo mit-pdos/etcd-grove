@@ -2,8 +2,10 @@
 **`bootstrap`'s first-start contract at one read mode** (#34, 2026-12-28). `bootstrapContractF` (`InvBoot.lean`) asks
 for `bootOk` at every read mode `rd` of the store's metadata (`ApplyNames.rd`: whether the holder of the batch lock is
 lent the backend's read transaction). `bootstrap` is proved at `rd = true` only (`bootstrapBackend.metaSnap_rdTrue`),
-and `NewServer` uses the contract at one mode, `!ρ.rd.kv.au`: `true` for a server with auth off. So `NewServer.specGAtA`
-takes the contract at that mode; the contract at every mode gives it (`bootstrapContractFAt_of`).
+and `NewServer` uses the contract at that one mode. So `NewServer.specGAtA` takes the contract at `true`; the contract
+at every mode gives it (`bootstrapContractFAt_of`). (2026-12-27) Until then at `!ρ.rd.kv.au`, `false` with auth on: the
+auth store's writes lend the post-lock hook no read. They need none: the hook reads the backend only at a 0 consistent
+index, and an auth entry is applied after the bootstrap entries (`hookRdOk`, `hookAt_runNZ`).
 -/
 module
 

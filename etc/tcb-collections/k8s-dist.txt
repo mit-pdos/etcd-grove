@@ -51,7 +51,6 @@ axiom auth.redactToken.implOk 5956614003204224520
 axiom auth.tokenSimple.genTokenPrefix.implOk 13208049509307818116
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom bootstrap.wp_proof_dist 6185994214602756404
 axiom context.WithCancelValCtx.wp_core 18306093909341483966
 axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
