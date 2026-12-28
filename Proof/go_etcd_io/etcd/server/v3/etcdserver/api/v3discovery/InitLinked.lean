@@ -90,19 +90,19 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of ErrInvalidURL))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrInvalidURL ⟨#_, #MErrInvalidURL⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrInvalidURL ⟨#SErrInvalidURL, #MErrInvalidURL⟩
   -- translated initializer of ErrBadSizeKey))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrBadSizeKey ⟨#_, #MErrBadSizeKey⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrBadSizeKey ⟨#SErrBadSizeKey, #MErrBadSizeKey⟩
   -- translated initializer of ErrSizeNotFound))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrSizeNotFound ⟨#_, #MErrSizeNotFound⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrSizeNotFound ⟨#SErrSizeNotFound, #MErrSizeNotFound⟩
   -- translated initializer of ErrFullCluster))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrFullCluster ⟨#_, #MErrFullCluster⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrFullCluster ⟨#SErrFullCluster, #MErrFullCluster⟩
   -- translated initializer of ErrTooManyRetries))
   try wp_auto
-  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrTooManyRetries ⟨#_, #MErrTooManyRetries⟩
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrTooManyRetries ⟨#SErrTooManyRetries, #MErrTooManyRetries⟩
   -- translated initializer of nRetries))
   -- translated initializer of maxExponentialRetries))
   try wp_auto
@@ -121,7 +121,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   is_pkg_init_finish
   imodintro
   unfold discInit discErrMsgs
-  simp only [EtcdGrove.errorsNewVars, EtcdGrove.errorsNewVar]
+  simp only [newVars, _root_.Perennial.errors.newVar]
   iframe #
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/

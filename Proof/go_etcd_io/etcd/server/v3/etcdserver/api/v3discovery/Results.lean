@@ -23,12 +23,14 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discove
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__logAndBackoffForRetry
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.getMemberKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__checkCluster
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__registerSelf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__waitPeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.clusterInfo__getPeerURLs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.clusterInfo__getInitClusterStr
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__joinCluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__getCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__close
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.GetCluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__registerSelf
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__joinCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__checkClusterRetry
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.discovery__registerSelfRetry
@@ -192,21 +194,6 @@ theorem discovery.wp_checkCluster : discovery.checkCluster.spec (GF := GF) (hG :
     (EtcdGrove.types.ID.String.wp_proof strconv.FormatUint.wp_proof)
     client.errors.wp_IsStatusErr
 
-/-- `discovery__registerSelf` -/
-theorem discovery.wp_registerSelf : discovery.registerSelf.spec (GF := GF) (hG := hG) :=
-  discovery.registerSelf.wp_proof
-    context.WithTimeoutBackgroundMd.wp_proof
-    context.wp_ErrAny
-    rpctypesEtcdError_asTarget
-    client.v3.kv.wp_Put
-    client.zap.wp_Error
-    client.zap.wp_String
-    client.zap.Logger.wp_Warn
-    client.zap.Logger.wp_Info
-    discovery.wp_logAndBackoffForRetry
-    wp_getMemberKey
-    (EtcdGrove.types.ID.String.wp_proof strconv.FormatUint.wp_proof)
-
 /-- `discovery__waitPeers` -/
 theorem discovery.wp_waitPeers : discovery.waitPeers.spec (GF := GF) (hG := hG) :=
   discovery.waitPeers.wp_proof
@@ -232,6 +219,46 @@ theorem clusterInfo.wp_getInitClusterStr : clusterInfo.getInitClusterStr.spec (G
     (EtcdGrove.types.NewURLsMap.wp_proof (EtcdGrove.types.parse.wp_proof _root_.Perennial.strings.wp_IndexAny _root_.Perennial.strings.wp_Index) EtcdGrove.types.NewURLs.wp_linked)
     clusterInfo.wp_getPeerURLs
 
+/-- `discovery__getCluster` -/
+theorem discovery.wp_getCluster : discovery.getCluster.spec (GF := GF) (hG := hG) :=
+  discovery.getCluster.wp_proof
+    discovery.wp_checkCluster
+    discovery.wp_waitPeers
+    clusterInfo.wp_Len
+    clusterInfo.wp_getInitClusterStr
+    client.errors.wp_IsStatusErr
+
+/-- `discovery__close` -/
+theorem discovery.wp_close : discovery.close.spec (GF := GF) (hG := hG) :=
+  discovery.close.wp_proof
+    client.v3.Client.wp_Close
+
+/-- `GetCluster` -/
+theorem wp_GetCluster : GetCluster.spec (GF := GF) (hG := hG) :=
+  GetCluster.wp_proof
+    wp_newDiscovery
+    discovery.wp_getCluster
+    discovery.wp_close
+    client.zap.wp_String
+    client.zap.wp_Error
+    client.zap.Logger.wp_Info
+    client.zap.Logger.wp_Error
+
+/-- `discovery__registerSelf` -/
+theorem discovery.wp_registerSelf : discovery.registerSelf.spec (GF := GF) (hG := hG) :=
+  discovery.registerSelf.wp_proof
+    context.WithTimeoutBackgroundMd.wp_proof
+    context.wp_ErrAny
+    rpctypesEtcdError_asTarget
+    client.v3.kv.wp_Put
+    client.zap.wp_Error
+    client.zap.wp_String
+    client.zap.Logger.wp_Warn
+    client.zap.Logger.wp_Info
+    discovery.wp_logAndBackoffForRetry
+    wp_getMemberKey
+    (EtcdGrove.types.ID.String.wp_proof strconv.FormatUint.wp_proof)
+
 /-- `discovery__joinCluster` -/
 theorem discovery.wp_joinCluster : discovery.joinCluster.spec (GF := GF) (hG := hG) :=
   discovery.joinCluster.wp_proof
@@ -240,11 +267,6 @@ theorem discovery.wp_joinCluster : discovery.joinCluster.spec (GF := GF) (hG := 
     discovery.wp_waitPeers
     clusterInfo.wp_Len
     clusterInfo.wp_getInitClusterStr
-
-/-- `discovery__close` -/
-theorem discovery.wp_close : discovery.close.spec (GF := GF) (hG := hG) :=
-  discovery.close.wp_proof
-    client.v3.Client.wp_Close
 
 /-- `JoinCluster` -/
 theorem wp_JoinCluster : JoinCluster.spec (GF := GF) (hG := hG) :=
@@ -272,6 +294,7 @@ theorem discovery.wp_registerSelfRetry : discovery.registerSelfRetry.spec (GF :=
 end results
 
 #print axioms wp_JoinCluster
+#print axioms wp_GetCluster
 
 end v3discovery
 end EtcdGrove

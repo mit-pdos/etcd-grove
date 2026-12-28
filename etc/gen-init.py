@@ -2109,9 +2109,13 @@ imports, allocates its variables and runs their translated initializers (`discov
 `nRetries = uint(math.MaxUint32)` and `maxExponentialRetries = uint(8)`).''',
     alloc_types={'nRetries': 'w64', 'maxExponentialRetries': 'w64'},
     finish=['try wp_auto'] + [f'ipersist H{x}' for x in ['ErrInvalidURL', 'ErrBadSizeKey', 'ErrSizeNotFound', 'ErrFullCluster', 'ErrTooManyRetries'] + ['nRetries', 'maxExponentialRetries']] + FIN_PRE[:6] + [
-            'imodintro', 'unfold discInit discErrMsgs', 'simp only [EtcdGrove.errorsNewVars, EtcdGrove.errorsNewVar]',
+            'imodintro', 'unfold discInit discErrMsgs', 'simp only [newVars, _root_.Perennial.errors.newVar]',
             'iframe #']),
     ['ErrInvalidURL', 'ErrBadSizeKey', 'ErrSizeNotFound', 'ErrFullCluster', 'ErrTooManyRetries'])
+# with each error's `s` field (`errors.newVar`): `errors.Is` tells `ErrFullCluster` from the others
+SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery']['before'].update(
+    {x: ['try wp_auto', f'wp_apply _root_.Perennial.errors.wp_New_errorString as %x{x} ⟨#S{x}, #M{x}⟩']
+     for x in ['ErrInvalidURL', 'ErrBadSizeKey', 'ErrSizeNotFound', 'ErrFullCluster', 'ErrTooManyRetries']})
 
 # (grpcerrmap, 2026-11-26) its fact: its three error variables (`versionErrMsgs`, `membership/PkgInit.lean`),
 # keys of `v3rpc`'s error map

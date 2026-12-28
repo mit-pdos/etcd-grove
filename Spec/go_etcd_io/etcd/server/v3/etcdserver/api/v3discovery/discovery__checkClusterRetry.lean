@@ -35,7 +35,7 @@ abbrev discovery.checkClusterRetry.spec : Prop :=
       ((⌜err = GoInterface.nil ∧ n = size⌝ ∗ ∃ (c : Nat) (ms : List memberInfo), ownCls cls tok ms ∗
           regsAt γ tok size c ms ∗
           ⌜σ₀.rev ≤ c ∧ rev = W64 (c : Int) ∧ selfOk (memberKey tok (types.idStr id)) size ms⌝) ∨
-        ⌜err ≠ GoInterface.nil⌝) }}
+        checkErr γ tok size σ₀.rev cls n err) }}
 end spec
 
 end v3discovery
