@@ -218,6 +218,9 @@ public import Proof.go_uber_org.zap.NewNop
 public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Uint32
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
+public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbKeyValueCodecOkLinked
+public import Proof.google_golang_org.protobuf.proto.MarshalPbOwnedM
+public import Proof.google_golang_org.protobuf.proto.UnmarshalPbReuse
 public import Proof.context.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Link
@@ -410,10 +413,6 @@ theorem zap.Logger.wp_Warn :
     zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
   zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
-theorem proto.wp_Unmarshal :
-    proto.Unmarshal.spec (GF := GF) (hG := hG) :=
-  proto.Unmarshal.wp_proof
-
 theorem zap.Logger.wp_Info :
     zap.Logger.Info.spec (GF := GF) (hG := hG) :=
   zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
@@ -570,10 +569,6 @@ theorem mvcc.treeIndex.wp_unsafeVisit :
     mvcc.treeIndex.unsafeVisit.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.unsafeVisit.wp_proof btree.BTree.wp_AscendGreaterOrEqual mvcc.keyIndex.wp_Less
 
-theorem proto.wp_Marshal :
-    proto.Marshal.spec (GF := GF) (hG := hG) :=
-  proto.Marshal.wp_proof
-
 theorem zap.Logger.wp_Error :
     zap.Logger.Error.spec (GF := GF) (hG := hG) :=
   zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
@@ -701,6 +696,10 @@ theorem mvcc.wp_restoreIntoIndex [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     mvcc.restoreIntoIndex.spec (GF := GF) (hG := hG) :=
   mvcc.restoreIntoIndex.wp_proof mvcc.keyIndex.wp_put mvcc.keyIndex.wp_tombstone mvcc.keyIndex.wp_restore mvcc.keyIndex.wp_restoreTombstone mvcc.treeIndex.wp_KeyIndex mvcc.treeIndex.wp_Insert mvcc.wp_BytesToRev mvcc.wp_isTombstone verify.wp_Verify zap.wp_Error zap.Logger.wp_Warn
 
+theorem proto.wp_Unmarshal :
+    proto.Unmarshal.spec (GF := GF) (hG := hG) :=
+  proto.Unmarshal.wp_proof proto.UnmarshalPbReuse.wp_proof pbKvC_codecOk_linked pbKvC_ownedOk_linked
+
 theorem mvcc.wp_restoreChunk :
     mvcc.restoreChunk.spec (GF := GF) (hG := hG) :=
   mvcc.restoreChunk.wp_proof proto.wp_Unmarshal mvcc.wp_isTombstone
@@ -776,6 +775,10 @@ theorem mvcc.metricsTxnWrite.wp_Changes :
 theorem mvcc.treeIndex.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Range.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Range.wp_proof mvcc.treeIndex.wp_unsafeGet mvcc.treeIndex.wp_unsafeVisit mvcc.keyIndex.wp_get
+
+theorem proto.wp_Marshal :
+    proto.Marshal.spec (GF := GF) (hG := hG) :=
+  proto.Marshal.wp_proof proto.MarshalPbOwnedM.wp_proof pbKvC_codecOk_linked pbKvC_ownedMarshalOk_linked
 
 theorem mvcc.treeIndex.wp_Tombstone [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Tombstone.spec (GF := GF) (hG := hG) :=

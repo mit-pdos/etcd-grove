@@ -453,7 +453,7 @@ theorem treeWp_kvD (k : KvC) (Φ : val → IProp GF) :
   unfold kvDecSt
   iexists _
   iframe Hp Hks Hvs Hus Huc Hkc
-  ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hus.2⟩
 
 open Iris.ProofMode in
 theorem treeWp_rangeRespD (r : RangeRespC) (Φ : val → IProp GF) :
