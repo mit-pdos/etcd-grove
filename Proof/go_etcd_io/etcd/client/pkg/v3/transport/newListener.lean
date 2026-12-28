@@ -74,12 +74,12 @@ theorem transport.newListener.wp_proof
   intro scheme sl dq fs us ds dt so ti la P Q h1 h2 h3 hso hlc
   wp_start as ⟨#Ha, Hsl, #Hopts, Hso, Hti⟩
   wp_auto
+  wp_apply hOpts sl dq fs us $$ [Hsl] as %lo ⟨Hlo, Hsl⟩
+  · iframe Hsl Hopts
   rw [decide_eq_false h1]
   wp_auto
   rw [decide_eq_false h2]
   wp_auto
-  wp_apply hOpts sl dq fs us $$ [Hsl] as %lo ⟨Hlo, Hsl⟩
-  · iframe Hsl Hopts
   generalize hv : transport.optsOf us = v at *
   have hsw : ∀ b : Bool, decide (true = b) = b := by decide
   wp_apply hSock lo _ v ds so $$ [Hlo Hso] as %b1 ⟨Hlo, Hso, %hb1⟩
