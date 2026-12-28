@@ -33,6 +33,7 @@ theorem discovery.registerSelfRetry.wp_proof
     (wp_backoff : discovery.logAndBackoffForRetry.spec (GF := GF) (hG := hG)) :
     discovery.registerSelfRetry.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup contents htok hcon
+  unfold discTextOk at htok hcon
   wp_start as ⟨Hlt, Hd, #Hputs⟩
   ihave #Hinit := discInit_of_isPkgInit $$ Hpkg
   ihave #Hnr : globalAddr nRetries ↦□ W64 4294967295 $$ []
@@ -68,7 +69,7 @@ theorem discovery.registerSelfRetry.wp_proof
       iframe
       iframe #
     iright
-    ipureintro; simp
+    iapply discErr_readable (X := ErrTooManyRetries) (m := go!"discovery: too many retries") (by simp [discErrMsgs]) _ $$ Hinit Hxtm
 
 end proof
 

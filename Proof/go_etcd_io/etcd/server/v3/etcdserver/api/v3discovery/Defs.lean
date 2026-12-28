@@ -26,6 +26,12 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **A token or a registration's text the package's proofs take**: at most 2^27 bytes. etcd's server refuses a request of more than
+`--max-request-bytes` (1.5 MiB by default), so a longer key or value is never stored; 2^27 is far above that, and
+low enough that the sizes the client and `strings.Join` compute with do not overflow. A deployment's token and names and
+addresses have at most 255 bytes (`typed.maxLen`). -/
+def discTextOk (s : GoString) : Prop := s.length ≤ 2 ^ 27
+
 /-! ## Keys -/
 
 /-- `getClusterKeyPrefix(tok)`: `/_etcd/registry/<tok>`. -/

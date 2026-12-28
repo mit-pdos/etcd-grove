@@ -131,7 +131,7 @@ theorem newDiscovery.wp_proof (wp_NewNop : EtcdGrove.zap.NewNop.spec (GF := GF) 
     iexists _, _, _, _
     iframe
     iframe #
-  · obtain ⟨Hne, rfl⟩ := He
+  · obtain ⟨Hne, rfl, Htot⟩ := He
     cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
@@ -145,7 +145,7 @@ theorem newDiscovery.wp_proof (wp_NewNop : EtcdGrove.zap.NewNop.spec (GF := GF) 
       ipureintro; exact Heps
     iright
     iframe Hdc
-    ipureintro; exact Hne
+    ipureintro; exact ⟨Hne, Htot⟩
 
 end proof
 

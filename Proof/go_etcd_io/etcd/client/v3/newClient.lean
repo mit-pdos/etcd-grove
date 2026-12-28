@@ -85,7 +85,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗
           kvFieldO cl eps iprop(isNewClient cl eps V ∗ clientTokAt cl eps P ∗ clientMaintenance cl eps cfg) ∗
           clientF cl go!"cfg" ↦□ cfg ∗ tokFact Fo) ∨
-        ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }} := by
+        ⌜err ≠ GoInterface.nil ∧ cl = null ∧ ¬ clientNewTotal cfg eps⌝) }} := by
   wp_start as ⟨Hlt, #Hp, ⟨#Hcfg, #Hlgn⟩, #Hauth, #Hfact⟩
   ihave #Hvars : (clientNewVars : IProp GF) $$ []
   · iapply clientNewVars_of_init; iPkgInit
@@ -171,8 +171,8 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       clientF «$r0_ptr» go!"authTokenBundle" ↦ atb ∗
       -- (the auth plan's C1, 2026-10-28) no user name or password and no bundle, or the
       -- configuration's with a bundle whose tokens meet `P`
-      ((⌜(un = go!"" ∨ pw = go!"") ∧ (cfg.Username' = [] ∨ cfg.Password' = [])⌝ ∗ ⌜atb = GoInterface.nil⌝) ∨
-        (⌜un = cfg.Username' ∧ pw = cfg.Password' ∧ cfg.Username' ≠ []⌝ ∗ tokenBundleInv atb P)))
+      ((⌜(un = go!"" ∧ pw = go!"") ∧ (cfg.Username' = [] ∨ cfg.Password' = [])⌝ ∗ ⌜atb = GoInterface.nil⌝) ∨
+        (⌜un = cfg.Username' ∧ pw = cfg.Password' ∧ cfg.Username' ≠ [] ∧ cfg.Password' ≠ []⌝ ∗ tokenBundleInv atb P)))
     at next with [Hcfgp client Username Password authTokenBundle]
     as ⟨%un, %pw, %atb, Hcfgp, client, Username, Password, authTokenBundle, #Hcred⟩
   · by_cases hu : cfg.Username' = []
@@ -183,7 +183,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe
       ileft
       isplitr
-      · ipureintro; exact ⟨Or.inl rfl, Or.inl hu⟩
+      · ipureintro; exact ⟨⟨rfl, rfl⟩, Or.inl hu⟩
       · ipureintro; rfl
     rw [decide_eq_false hu]
     wp_auto
@@ -195,7 +195,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe
       ileft
       isplitr
-      · ipureintro; exact ⟨Or.inr rfl, Or.inr hp⟩
+      · ipureintro; exact ⟨⟨rfl, rfl⟩, Or.inr hp⟩
       · ipureintro; rfl
     rw [decide_eq_false hp]
     wp_auto
@@ -214,7 +214,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     iframe
     iright
     iframe Hb
-    ipureintro; exact ⟨rfl, rfl, hu⟩
+    ipureintro; exact ⟨rfl, rfl, hu, hp⟩
   ihave #Htb : iprop(⌜atb = GoInterface.nil⌝ ∨ tokenBundleInv atb P) $$ []
   · icases Hcred with (⟨-, %Hn⟩ | ⟨-, #Hb⟩)
     · ileft; ipureintro; exact Hn
@@ -242,6 +242,8 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ipersist cfg
   ipersist creds
   ipersist Username
+  ihave #HcUn : (clientF «$r0_ptr» go!"Username" ↦□ un : IProp GF) $$ []
+  · iexact Username
   ipersist Password
   ipersist Token
   ipersist authTokenBundle
@@ -349,7 +351,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       isplitr
       · ileft; ipureintro; rfl
       icases Hcred with (⟨%Hup, -⟩ | ⟨%Hupc, #Hb⟩)
-      · ileft; ipureintro; exact Hup.1
+      · ileft; ipureintro; exact Or.inl Hup.1.1
       · obtain ⟨rfl, rfl, -⟩ := Hupc
         iunfold clientAuthPre at Hauth
         icases Hauth with (%Hup | ⟨-, #Hall, #Hreg, %Hsz⟩)
@@ -424,13 +426,19 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       wp_auto
       iexact HΦ'
     wp_apply wp_getToken «$r0_ptr» conn eps cx cd P Fo $$ [$Hlt $Hrc $HreadyP $Hfp]
-      as %terr ⟨Hlt, -, -, -, Hft⟩
+      as %terr ⟨Hlt, -, Hnt, -, Hft⟩
     · isplitr
       · inext; iexact Hconn
       iapply ctxOk_of_isContext; iframe Hcx HcxO
     -- (E2d) the token's fetch failed (a client with a user name): the client closed, an error
     cases terr with
     | ok e =>
+      ihave %Hnt' : ⌜¬ clientNewTotal cfg eps⌝ $$ [Hnt]
+      · icases Hcred with (⟨%Hup, -⟩ | ⟨%Hupc, -⟩)
+        · obtain ⟨⟨rfl, -⟩, -⟩ := Hup
+          ihave %h := Hnt $$ HcUn
+          exact absurd h (by simp)
+        · ipureintro; exact fun h => h.1.elim Hupc.2.2.1 Hupc.2.2.2
       wp_auto
       wp_apply wp_Close «$r0_ptr» $$ [$Hclose] as %cerr -
       wp_bind (App (Val #cf) (Val #()))
@@ -440,7 +448,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iapply HΦ
       iframe Hlt
       iright
-      ipureintro; exact ⟨by simp, rfl⟩
+      ipureintro; exact ⟨by simp, rfl, Hnt'⟩
     | nil =>
     ihave #Hft' := Hft $$ %rfl
     wp_auto
@@ -544,7 +552,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       · subst Hnil
         iframe authTokenBundle
         ipureintro; exact ⟨Hplain.2 ep List.mem_cons_self, Hsafe⟩
-      exact False.elim (Hupc.2.2 Hun)
+      exact False.elim (Hupc.2.2.1 Hun)
     -- (C1) its KV calls carry the credentials' tokens meeting `P`
     unfold clientTokAt
     iexists api, conn
@@ -573,8 +581,12 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     iapply lessorRemoteAtC_of
     iframe HlpS Hconn
   · cases derr with
-    | nil => exact absurd rfl Hderr
+    | nil => exact absurd rfl Hderr.1
     | ok e =>
+      ihave %Hnt : ⌜¬ clientNewTotal cfg eps⌝ $$ []
+      · icases Hcred with (⟨-, %Hn⟩ | ⟨%Hupc, -⟩)
+        · ipureintro; exact fun h => Hderr.2 ⟨Hn, h.2⟩
+        · ipureintro; exact fun h => h.1.elim Hupc.2.2.1 Hupc.2.2.2
       wp_auto
       ihave #Hcs := Hcancel
       iunfold context.cancelSpec at Hcs
@@ -591,7 +603,7 @@ theorem newClient.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iapply HΦ
       iframe Hlt
       iright
-      try (ipureintro; exact ⟨Hderr, rfl⟩)
+      ipureintro; exact ⟨Hderr.1, rfl, Hnt⟩
 
 /-- With the caller's logger. -/
 theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
@@ -617,9 +629,16 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #Hc := clientCfgOk_rest cfg eps $$ Hcfg
   icases Hc with ⟨#Hr, #Hl, %Hn⟩
   iapply (newClient.wp_proofG wp_TODO wp_WithCancelTodo wp_resolverNew wp_SetEndpoints wp_rClose wp_dialWithBalancer wp_NewCluster wp_NewKV wp_NewLease wp_NewWatcher wp_NewAuth wp_NewMaintenance wp_getToken wp_autoSync wp_Close wp_NewBundle p cfg eps V P Fo
-    (fun h => absurd h Hn)) $$ [Hlt] HΦ
-  iframe #
+    (fun h => absurd h Hn)) $$ [Hlt]
+  · iframe #
+    iframe Hlt
+  inext
+  iintro %cl %err ⟨Hlt, H⟩
+  iapply HΦ
   iframe Hlt
+  icases H with (H | %He)
+  · ileft; iexact H
+  · iright; ipureintro; exact ⟨He.1, He.2.1⟩
 
 /-- `newClient.specN`: with a logger of the client's own. -/
 theorem newClient.wp_proofN [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

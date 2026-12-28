@@ -93,7 +93,7 @@ theorem Client.dialWithBalancer.wp_proof
   iframe Hlt
   icases Hres with (Hok | %Herr)
   · ileft; iexact Hok
-  iright; ipureintro; exact Herr.1
+  iright; ipureintro; exact Herr
 
 end proof
 

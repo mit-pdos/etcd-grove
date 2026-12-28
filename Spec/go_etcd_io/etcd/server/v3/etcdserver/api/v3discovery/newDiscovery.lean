@@ -38,7 +38,7 @@ abbrev newDiscovery.spec : Prop :=
   {{ (d : Loc) (err : GoInterface), RET (PairV #d #err); levelTok 0 ∗ discCfgOk C dqs dqa au eps P ∗
       ((⌜err = GoInterface.nil⌝ ∗ ownDisc d dc dq C.ConfigSpec'.RequestTimeout' C.Token' id γ dup ∗
           (discTmo dc ↦{dq} C.ConfigSpec'.RequestTimeout' -∗ dc ↦{dq} C)) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ dc ↦{dq} C)) }}
+        (⌜err ≠ GoInterface.nil ∧ ¬ clientNewTotal (clientConfigOf C.ConfigSpec' au) eps⌝ ∗ dc ↦{dq} C)) }}
 
 end spec
 

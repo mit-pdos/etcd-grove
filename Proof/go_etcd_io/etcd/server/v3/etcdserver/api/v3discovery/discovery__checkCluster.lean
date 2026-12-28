@@ -42,6 +42,7 @@ theorem discovery.checkCluster.wp_proof
     (wp_Is : EtcdGrove.errors.IsStatusErr.spec (GF := GF) (hG := hG)) :
     discovery.checkCluster.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup size σ₀ htok
+  unfold discTextOk at htok
   iloeb as IH
   wp_start as ⟨Hlt, Hd, #Hlaw, #Hreads, #Hp0⟩
   ihave #Hinit := discInit_of_isPkgInit $$ Hpkg
@@ -64,10 +65,11 @@ theorem discovery.checkCluster.wp_proof
   wp_apply wp_size d dc dq t tok id γ dup size htok $$ [Hlt Hd] as %n %err ⟨Hlt, Hd, Hs⟩
   · iframe Hlt Hd
     iframe #
-  icases Hs with (%Hs | ⟨%Hne, #Heok⟩)
+  icases Hs with (%Hs | ⟨#Hrd, #Heok⟩)
   case' _ => skip
   rotate_left
   · -- the size was not read
+    ihave %Hne := errReadable_ne _ $$ Hrd
     cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
@@ -87,8 +89,8 @@ theorem discovery.checkCluster.wp_proof
       iright
       iunfold checkErr
       iright
-      iapply (is_notFull (X := ErrSizeNotFound) (msg := go!"discovery: size key not found") (by simp [discErrMsgs]) (by decide) _ _ vf mE Hne
-        ((Hb1 rfl) _ _ rfl) Hvf) $$ Hinit Heok HmE Hvfc Hxsn
+      iapply (is_notFull (X := ErrSizeNotFound) (msg := go!"discovery: size key not found") (by simp [discErrMsgs]) (by decide) _ _ vf mE
+        ((Hb1 rfl) _ _ rfl) Hvf) $$ Hinit Hrd Heok HmE Hvfc Hxsn
     try wp_auto
     wp_apply (wp_Is _ _ (some (mE, go!"discovery: size key is bad"))
       (Or.inr (Or.inl ⟨_, rfl, _root_.Perennial.errors.newVar_isPointerError xbs⟩))) $$ [] as %b2 ⟨%Hb, -⟩
@@ -104,8 +106,8 @@ theorem discovery.checkCluster.wp_proof
       iright
       iunfold checkErr
       iright
-      iapply (is_notFull (X := ErrBadSizeKey) (msg := go!"discovery: size key is bad") (by simp [discErrMsgs]) (by decide) _ _ vf mE Hne
-        ((Hb2 rfl) _ _ rfl) Hvf) $$ Hinit Heok HmE Hvfc Hxbs
+      iapply (is_notFull (X := ErrBadSizeKey) (msg := go!"discovery: size key is bad") (by simp [discErrMsgs]) (by decide) _ _ vf mE
+        ((Hb2 rfl) _ _ rfl) Hvf) $$ Hinit Hrd Heok HmE Hvfc Hxbs
     try wp_auto
     wp_method_call
     wp_call

@@ -4,6 +4,7 @@ the configured endpoint. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.NewTotal
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Perennial.ProgramLogic.Bounds
@@ -92,7 +93,8 @@ abbrev clientv3.New.specF : Prop :=
 
 /-- **`clientv3.New(cfg)` of a configuration with no logger** (`clientCfgOkN`: `Logger` and `LogConfig` nil, what
 `NewClientConfig` returns; #102 item 3, 2026-12-28): `New.spec`'s client. It makes its own logger, at the level that
-`ETCD_CLIENT_DEBUG` gives (`clientDebugOff`: unset, empty or `true`). -/
+`ETCD_CLIENT_DEBUG` gives (`clientDebugOff`: unset, empty or `true`). It does not fail without credentials at
+endpoints that `url.Parse` takes (`clientNewTotal`). -/
 abbrev clientv3.New.specN : Prop :=
   ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt]
     [ThreadBoundLe GF (2 ^ 30)] (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) (V : WEnv GF)
@@ -102,7 +104,7 @@ abbrev clientv3.New.specN : Prop :=
     (App (Val (@! go_etcd_io.etcd.client.v3.New)) (Val #cfg))
   {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl eps V ∗ clientTokAt cl eps P ∗
         clientF cl go!"cfg" ↦□ cfg) ∨
-      ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+      ⌜err ≠ GoInterface.nil ∧ cl = null ∧ ¬ clientNewTotal cfg eps⌝) }}
 
 end spec
 

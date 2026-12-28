@@ -40,7 +40,9 @@ theorem discovery.joinCluster.wp_proof
     (wp_text : clusterInfo.getInitClusterStr.spec (GF := GF) (hG := hG)) :
     discovery.joinCluster.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup size config htok hcon
+  unfold discTextOk at htok hcon
   wp_start as ⟨Hlt, Hd, #Hlaw, #Hreads, #Hputs⟩
+  ihave #Hinit := discInit_of_isPkgInit $$ Hpkg
   ihave ⟨%σ0, #Hp0⟩ : (∃ σ : KVState, kvPast γ σ : IProp GF) $$ []
   · iunfold discReads at Hreads
     icases Hreads with ⟨#H, -⟩; iexact H
@@ -50,28 +52,30 @@ theorem discovery.joinCluster.wp_proof
     iframe #
   icases Hc with (⟨%H, -⟩ | He)
   rotate_left
-  · ihave %Hne := checkErr_ne _ _ _ _ _ _ _ $$ He
+  · ihave #Hrd := checkErr_readable _ _ _ _ _ _ _ $$ Hinit He
+    ihave %Hne := errReadable_ne _ $$ Hrd
     cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
     try wp_auto
     iapply HΦ
     iframe Hlt Hd
-    iright; ipureintro; exact Hne
+    iright; iexact Hrd
   obtain ⟨rfl, rfl⟩ := H
   try wp_auto
   wp_apply wp_register d dc dq t tok id γ dup config htok hcon $$ [Hlt Hd] as %err ⟨Hlt, Hd, Hr⟩
   · iframe Hlt Hd
     iframe #
-  icases Hr with (⟨%H, %σ1, #Hp1, %Hm1⟩ | %Hne)
+  icases Hr with (⟨%H, %σ1, #Hp1, %Hm1⟩ | #Hrd)
   rotate_left
-  · cases err with
+  · ihave %Hne := errReadable_ne _ $$ Hrd
+    cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
     try wp_auto
     iapply HΦ
     iframe Hlt Hd
-    iright; ipureintro; exact Hne
+    iright; iexact Hrd
   subst H
   try wp_auto
   wp_apply wp_check d dc dq t tok id γ dup n0 σ1 htok $$ [Hlt Hd] as %cls %n1 %rev %err ⟨Hlt, Hd, Hc⟩
@@ -79,14 +83,15 @@ theorem discovery.joinCluster.wp_proof
     iframe #
   icases Hc with (⟨%H, %c, %ms, Hcls, #Hregs, %Hms⟩ | He)
   rotate_left
-  · ihave %Hne := checkErr_ne _ _ _ _ _ _ _ $$ He
+  · ihave #Hrd := checkErr_readable _ _ _ _ _ _ _ $$ Hinit He
+    ihave %Hne := errReadable_ne _ $$ Hrd
     cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
     try wp_auto
     iapply HΦ
     iframe Hlt Hd
-    iright; ipureintro; exact Hne
+    iright; iexact Hrd
   obtain ⟨rfl, rfl⟩ := H
   obtain ⟨hge, rfl, hself⟩ := Hms
   -- this member's registration is one of the first `size`

@@ -27,13 +27,13 @@ variable [sem : go.Semantics]
 first `size` registrations, this member's among them (`joined`); or an error. -/
 abbrev discovery.joinCluster.spec : Prop :=
   ∀ (d dc : Loc) (dq : DFrac) (t : w64) (tok : GoString) (id : w64) (γ : KVNames) (dup : Bool) (size : w64) (config : GoString),
-  tok.length ≤ 2 ^ 27 → config.length ≤ 2 ^ 27 →
+  discTextOk tok → discTextOk config →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery ∗ levelTok 0 ∗ ownDisc d dc dq t tok id γ dup ∗ discLaw γ tok size ∗
       discReads γ ∗ discPuts γ (memberKey tok (types.idStr id)) config }}
     (App (Val (d @!! go.GoType.PointerType discovery.ty @!! go!"joinCluster")) (Val #config))
   {{ (s : GoString) (err : GoInterface), RET (PairV #s #err); levelTok 0 ∗ ownDisc d dc dq t tok id γ dup ∗
       ((⌜err = GoInterface.nil⌝ ∗ joined γ tok size (memberKey tok (types.idStr id)) config s) ∨
-        ⌜err ≠ GoInterface.nil⌝) }}
+        errReadable err) }}
 end spec
 
 end v3discovery

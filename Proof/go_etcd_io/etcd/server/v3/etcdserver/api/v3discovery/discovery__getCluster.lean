@@ -40,6 +40,7 @@ theorem discovery.getCluster.wp_proof
     (wp_Is : EtcdGrove.errors.IsStatusErr.spec (GF := GF) (hG := hG)) :
     discovery.getCluster.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup size htok
+  unfold discTextOk at htok
   wp_start as ⟨Hlt, Hd, #Hlaw, #Hreads⟩
   ihave #Hinit := discInit_of_isPkgInit $$ Hpkg
   ihave ⟨%xfc, #Hxfc, #Hxfcok, #Hfcd⟩ := discErr_val fullMsg_mem $$ Hinit
@@ -86,9 +87,10 @@ theorem discovery.getCluster.wp_proof
       ipureintro
       exact ⟨Hms.2, rfl⟩
     · iunfold notFull at Hnf
-      icases Hnf with ⟨%Hne, #Hok, ⟨%v, #Hv, %Hnv⟩, %m, #Hm, %Hmf⟩
+      icases Hnf with ⟨#Hrd, #Hok, ⟨%v, #Hv, %Hnv⟩, %m, #Hm, %Hmf⟩
       icombine Hv Hxfc gives %he
       subst he
+      ihave %Hne := errReadable_ne _ $$ Hrd
       cases err with
       | nil => exact absurd rfl Hne
       | ok ei =>
@@ -101,7 +103,7 @@ theorem discovery.getCluster.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hlt Hd
-      iright; ipureintro; exact Hne
+      iright; iexact Hrd
   obtain ⟨rfl, rfl⟩ := H
   obtain ⟨-, rfl, -⟩ := Hms
   ihave %Hσ0 : ⌜∃ σ, DiscLaw tok n1 σ ∧ c ≤ σ.rev⌝ $$ []

@@ -4,6 +4,7 @@ What `newDiscovery` and `JoinCluster` take of their configuration and of the cli
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.NewTotal
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Contract
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth

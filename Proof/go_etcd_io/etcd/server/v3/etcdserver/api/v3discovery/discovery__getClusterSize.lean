@@ -47,6 +47,7 @@ theorem discovery.getClusterSize.wp_proof
     (wp_key : getClusterSizeKey.spec (GF := GF) (hG := hG)) :
     discovery.getClusterSize.spec (GF := GF) (hG := hG) := by
   intro d dc dq t tok id γ dup size htok
+  unfold discTextOk at htok
   wp_start as ⟨Hlt, Hd, #Hlaw, #Hreads⟩
   iunfold ownDisc at Hd
   icases Hd with ⟨%lg, %cl, %clk, %n0, Hd⟩
@@ -121,7 +122,7 @@ theorem discovery.getClusterSize.wp_proof
         iframe #
       iright
       iframe Hxnok
-      ipureintro; simp
+      iapply discErr_readable (X := ErrSizeNotFound) (m := go!"discovery: size key not found") (by simp [discErrMsgs]) _ $$ Hinit Hxn
     · obtain ⟨v, rest, hv⟩ : ∃ v rest, mr.kvs = v :: rest := by
         cases h : mr.kvs with
         | nil => exfalso; rw [h] at Hlen; have := Hl.1; simp at Hlen; subst Hlen; simp at this; apply Hif; word
@@ -199,7 +200,7 @@ theorem discovery.getClusterSize.wp_proof
       iframe #
     iright
     isplitr
-    · ipureintro; exact Hne
+    · iapply kvErr_errReadable _ Hne $$ Hke
     iunfold kvErr at Hke
     icases Hke with ⟨-, #H, -⟩
     iexact H
