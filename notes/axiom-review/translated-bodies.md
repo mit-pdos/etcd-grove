@@ -47,8 +47,8 @@ duplicate is not counted).
 | `grpc.Server.Serve` | 9: the 8 less `etcd_restart_robust_single_process`; `grpcdriver_robust`, `quepaxa_robust` | Named no `isPkgInit grpc`, reflect or clock extension | read | **done** (`p2-axgrpc/2026-12-23`), F4 |
 | `context.WithValue.wp_core` | 8 | Was missing `[HasExt reflectExt]`: the body checks that the key is comparable | read | **done**, F5 |
 | `binary.WriteUint8` | 8 | Allows any type with underlying `uint8`; a named one goes to an opaque path. The only call passes a plain one (`msgappv2_codec.go:135`) | read | F6; done by `p2-axthm/2026-12-23`: a theorem at `go.uint8` |
-| `io.Pipe`, `io.PipeWriter.CloseWithError` | 8 | Was missing `isPkgInit io`: the ends' methods load `io.EOF` | read | **done**, F7 |
-| `io.MultiReader` | 8 | The same, repaired. **Still open:** allows a component that is a `*multiReader`. The only call is `snapshot_sender.go:196`, which does not know its reader's type | read | F7: `isPkgInit io` **done**, the component's type open |
+| `io.Pipe`, `io.PipeWriter.CloseWithError` | 8 | Was missing `isPkgInit io`: the ends' methods load `io.EOF` | read | **done**, F7; axioms gone 2026-12-28 (`CloseWithError`'s was false at `io.EOF`: [pipe-close-eof](pipe-close-eof.md)) |
+| `io.MultiReader` | 8 | The same, repaired. **Still open:** allows a component that is a `*multiReader`. The only call is `snapshot_sender.go:196`, which does not know its reader's type | read | F7: `isPkgInit io` **done**, the component's type closed 2026-12-28: a theorem, `backend.readerStreams` says that the reader is not a `*multiReader` |
 | `http.ReadAll_any_okP`, `ReadAll_resp_okP` | 8 | `ReadAll_resp_okP` is missing `isPkgInit io`; `ReadAll_any_okP` was. **Still open:** neither has a body-length bound | read | F8: `isPkgInit io` **done** for `ReadAll_any_okP`; the rest open |
 | `http.ReadAll_ok` | 7: the 8 less `putget_safe` | Was missing `isPkgInit io`. **Still open:** no length bound; overflow only at an unphysical size, and no caller has the bound | read | F8: `isPkgInit io` **done**, the length open |
 | `http.URLString_okP` | 8 | None found; `Q.urlOf` is opaque | read | - |
