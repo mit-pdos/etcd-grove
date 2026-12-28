@@ -22,6 +22,7 @@ set_option maxRecDepth 32768
 set_option autoImplicit false
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
+section worker
 variable [go.BasicIntoValInj] [ExtSemantics Fs.fsExt] [FsSemOk] [HasExt Fs.fsExt]
 open EtcdPb Net etcd_dist client
 variable [go_etcd_io.etcd.etcdutl.v3.snapshot.Assumptions]
@@ -146,6 +147,9 @@ theorem backupAt_of_endpoint
   iintro %Φ ⟨Hpkg, Htok⟩ HΦ
   iapply (wp_RunBackup_endpoint kf c dep hd 0 m hm st j jr hi hdir hout hrest hem hclean
     hconn hread hfips) $$ [$Hpkg $Htok $Hfs $Haddr] HΦ
+
+end worker
+open etcd_dist
 
 /-- Workloads other than backup do not require a filesystem or an address. -/
 theorem backupAt_other (dep : Deployment) (idx : w64)

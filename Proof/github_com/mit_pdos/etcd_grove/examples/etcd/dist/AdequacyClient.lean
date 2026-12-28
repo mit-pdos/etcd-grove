@@ -5,8 +5,8 @@
 The two client-side machine kinds of a deployment, safe from their boot shares at `EtcdBootNC`'s bounds
 (`Net.DistBootWpSLT etcdThreads 0 etcdSteps`), for every workload kind (M1's `kvremote/AdequacyClient.lean`
 `kvOrchBoot`/`kvNodeBoot`, over the full dispatch):
-- `orchBoot`: workload `j`'s orchestrator machine (`clientProg d j`), from `orchShareF d j` (`client/Shares.lean`: the
-  start's `wlShare` of workload `j`, if `d` is well formed);
+- `orchBootWith`: workload `j`'s orchestrator machine (`clientProg d j`), from `orchShareF d j` (`client/Shares.lean`: the
+  start's `wlShare` of workload `j`, if `d` is well formed) and the backup rule in `backup/BootEndpointLinked.lean`;
 - `nodeBoot`: the `n`-th client machine (`nodeProg d n`), from `nodeShareF d n` (its `wlNodeShare`).
 
 Each is the machine's initialization (the registration rights, `client`'s package initialization, as M1's), the
@@ -18,7 +18,7 @@ deployment's literal, then the linked dispatch (`wp_OrchestratorFull`, `wp_NodeD
 itself, so neither boot takes `d.WellFormed` nor `d.cfg.auth = false` (with auth on, a well-formed deployment's
 only workload is `auth` or `authLease`, whose shares `authShare`/`authLeaseShare` the auth starts give).
 
-No axiom, no `sorry`, no hypothesis beyond `EtcdBootNC`'s.
+The backup client also uses its private disk and snapshot service address.
 -/
 module
 
@@ -47,16 +47,22 @@ variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-t
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue etcdNetExtsC_hasReflect etcdNetExtsC_hasClock
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
-/-- **Workload `j`'s orchestrator machine** (see the file header), from its share `orchShareF d j`. -/
-theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+/-- **Workload `j`'s orchestrator machine** (see the file header), from its share and a local startup rule for the backup arm. -/
+theorem orchBootWith [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS)
+    (Q : IProp etcdDistGF)
+    (hlocal : ∀ L : GooseLocalGS etcdDistGF,
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, { L with goose_go_local_context := lctx }⟩
+      ∀ [ThreadBoundLe etcdDistGF (2 ^ 29)] [ReceiptBoundLe etcdDistGF (2 ^ 60)],
+        Q ∗ extsLocalStart (L := hG.goose_localGS) σ.world ⊢
+        |={⊤}=> (⌜d.WellFormed⌝ -∗ backupAt (hG := hG) d (W64 j))) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
-      (orchShareF (GF := etcdDistGF) (ρ := ρ) d (W64 j)) := by
+      iprop(orchShareF (GF := etcdDistGF) (ρ := ρ) d (W64 j) ∗ Q) := by
   intro hG hGG hL hlo hrb hT
   obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
@@ -66,8 +72,11 @@ theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     ⟨etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds,
       by rw [hT]; unfold etcdThreads; omega, by unfold etcdSteps at hrb; omega,
       EtcdGrove.rpctypesEtcdError_asTarget⟩
-  iintro Hshare Hls Hgs Htok
-  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
+  haveI : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [hT]; unfold etcdThreads; omega⟩
+  haveI : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hrb; omega⟩
+  iintro ⟨Hshare, HQ⟩ Hls Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, Hls⟩
+  imod hlocal hG.goose_localGS $$ [$HQ $Hls] with Hbackup
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) client.regQs client_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
   ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) client.regQs $$ Hregs
@@ -79,15 +88,16 @@ theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr
-  wp_apply (wp_OrchestratorFull (GF := etcdDistGF) (hG := hG) (ρ := ρ) v d (W64 j)) $$ [Hshare Htok]
+  wp_apply (wp_OrchestratorFull (GF := etcdDistGF) (hG := hG) (ρ := ρ) v d (W64 j)) $$ [Hshare Htok Hbackup]
   · (try iframe #)
-    isplitr [Hshare Htok]
+    isplitr [Hshare Htok Hbackup]
     · ipureintro
       exact ⟨Hfips, hm⟩
     isplitl [Htok]
     · iexact Htok
-    · iintro %_
-      iexact Hshare
+    · iintro %hw
+      iframe Hshare
+      iapply Hbackup $$ %hw
   all_goals first | done | (ipureintro; rfl) | itrivial
 
 /-- **The `n`-th client machine** (see the file header), from its share `nodeShareF d n`. -/

@@ -46414,3 +46414,28 @@ generated `PbModelText` (`models/README.md`, "The text format").
 * **A type's own specs and proofs are generated** (`etc/gen-pbtext-proofs.py`, from the translation's field list): `M.textRo l`
   is every exported field, some value, read-only, and the unknown fields, well-formed (`WFields 10001`); it is persistent, so the methods give
   nothing back. The `String` specs keep their callers' predicates and derive `textRo` (`RangeRequest.textRo_of_roC`).
+
+## Backup on an ordinary orchestrator (2026-12-28, #102 item 2)
+
+The backup client owns the filesystem of its machine. Its snapshot
+address comes from the cluster. The generic start split continues to
+supply each existing workload's share. For backup, `orchBootWith` also
+takes the address, opens the filesystem from local startup, and makes
+a single call available to the dispatcher. `backupAt` selects the
+workload by the checked index. `backupCall` supplies its first endpoint
+and the proof of `RunBackup` after the readiness callback. Other kinds
+discharge the guarded call without filesystem resources.
+
+`backup/BootEndpointLinked.lean` checks `orchBootBackup` on the ordinary
+`clientProg`. It uses the default clock of the existing snapshot Save
+proof. The root is the prefix in `client.BackupDir` followed by a checked
+endpoint of at most 21 bytes. A single bound of 64 bytes on the root
+suffices for every path used by Save and Restore. The wrapper derives
+the proxy and verification conditions from its actual branches.
+
+This is a candidate on a private Perennial 530e1727a override. The build
+target is `Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.BootEndpointLinked`.
+The cluster callers still need to select the boot, supply the address
+for backup and transport the initial disk fact. The version of the
+snapshot proof in this branch still imports the two registration axioms.
+Integrate the codec proofs before the final trust check.
