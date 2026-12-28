@@ -12,9 +12,9 @@
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/putget-dist.txt [--check [--update]]
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/putget/TopLevelRobustness\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 12628930244720235083
-axiom EtcdServer.monitorClusterVersions.implOk 16255210315381167091
-axiom EtcdServer.monitorStorageVersion.implOk 6482879461145250821
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 7720019555388809411
+axiom EtcdServer.monitorClusterVersions.implOk 16512662676477894083
+axiom EtcdServer.monitorStorageVersion.implOk 15010036935282497953
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 4927316426272217394
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -47,7 +47,7 @@ axiom auth.redactToken.implOk 2676150558595077011
 axiom auth.tokenSimple.genTokenPrefix.implOk 13208049509307818116
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
-axiom bootstrap.wp_proofOne 9813077587843338363
+axiom bootstrap.wp_proofOne 245463766608658799
 axiom context.WithValue.wp_core 17828242031325267059
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom fmt.SscanfWalName.implOk 1721552954577139686
@@ -149,23 +149,23 @@ axiom prometheus.histogram.Observe.implOk 11053790657033001837
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
-axiom rafthttp.addPeerToProber.implOk 3320251698532045190
+axiom rafthttp.addPeerToProber.implOk 13816695816588578602
 axiom rafthttp.netErrNotRemoved_okP 17360228900899356854
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 5951234340534187904
 axiom snap.NewMessage.implOk 5248038768526442998
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 6447756838070185573
-axiom storage.NewBackendQuota.wp_proof 16703821611632511379
+axiom storage.NewBackendQuota.wp_proof 12183857043112093583
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom transport.NewTimeoutTransport.implOk 11720103438312403579
+axiom transport.NewTimeoutTransport.implOk 4071400068226001219
 axiom txn.WarnOfExpensiveRequest.implOk 15906004444903023118
 axiom txn.WarnOfFailedRequest.implOk 5205452488121274724
 axiom txnRequestStringer.String.implOk 8868198575086263240
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 9952745614091962032
+axiom v3rpc.logUnaryRequestStats.implOk 8096205980021031300
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
