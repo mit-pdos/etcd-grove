@@ -96,6 +96,18 @@ theorem pbRangeRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbRangeRespC_codecOk_linked
     pbRangeRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem RangeResponse.wp_PbModelAppendExact : RangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  RangeResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp EncodeBool.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend mvccpb.KeyValue.wp_PbModelSize mvccpb.KeyValue.wp_PbModelAppend
+
+/-- **`etcdserverpb.RangeResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over
+the linked proofs: a repeated field, whose contents have no size bound. -/
+theorem pbRangeRespC_exactOk_linked : PbExactOk (pbRangeRespC (GF := GF)) pbRangeRespO
+    (fun c => (pbRangeRespC (GF := GF)).data.marshals ((pbRangeRespC (GF := GF)).data.modelOf c)) :=
+  pbRangeRespC_exactOk RangeResponse.wp_PbModelSize RangeResponse.wp_PbModelSizeOwned
+    RangeResponse.wp_PbModelAppendExact
+
 theorem RangeResponse.wp_PbModelMerge : RangeResponse.PbModelMerge.spec (GF := GF) (hG := hG) :=
   RangeResponse.PbModelMerge.wp_proof
     (RangeResponse.PbModelMergeFrom.wp_proof ResponseHeader.PbModelMergeFrom.wp_proof
@@ -111,6 +123,7 @@ end linked
 -- the axioms of the checks: Lean's only
 #print axioms pbRangeRespC_codecOk_linked
 #print axioms pbRangeRespC_ownedOk_linked
+#print axioms pbRangeRespC_exactOk_linked
 #print axioms pbRangeRespC_marshalFailOk_linked
 #print axioms pbRangeRespC_mergeOk_linked
 

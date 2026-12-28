@@ -6,6 +6,8 @@
   holds, at every size, the generated `PbModelSize(false)` gives it back, and if the cached `PbModelAppend` that follows
   returns `nil`, the bytes it appended are one of the model's own encodings (`T.enc`). So a model whose encodings are not
   what Go writes is one whose sends never succeed in Go.
+- `ProtoMsg.CodecOk.unmarshal_recv` (and the stream's): Go's decode of one of the model's encodings returns `nil` and
+  leaves the model's `recv`. So a model whose `recv` is false is one whose encodings Go never decodes.
 - `ProtoMsg.CodecOk.bounded` (and the streams'): beside every converted model there is one with the same wire part that
   bounds every message it sends by `n < grpcMsgMax`, and it sends every message the first one sends whose content's size
   is at most `n`. So `grpcRepliesBounded` can be met by a table with converted replies, with replies sent under it.
@@ -92,6 +94,39 @@ theorem ProtoMsg.CodecOk.append_enc {T : ProtoMsg GF} (h : T.CodecOk) (l : Loc) 
     isplitl [Hb]
     · iexact Hb
     ipureintro; exact ⟨_, he, hp.2.2.1⟩
+
+/-- **What Go's decode of a model's encoding leaves is that model's receiver's message**, at every converted model: the
+generated `PbModelUnmarshal` of any bytes `T.enc` names for `m`, into an owned message in any state, returns `nil`, and
+`recv` holds. So `CodecAtW`'s receive clause is never vacuous on what a sender sent: its premise, that the decoded content
+is the only one with its encoding, is what the decode's contract gives (`PbOwnedOk`: the decoded content is every
+marshaling content with those bytes, at any size). A model that says less of what it receives than it can prove (say
+`False`), by an instance with several contents of one encoding, is one whose decode Go never finishes. -/
+theorem ProtoMsg.CodecOk.unmarshal_recv {T : ProtoMsg GF} (h : T.CodecOk) {e : T.M → List w8 → Prop}
+    (he : T.enc = some e) (l : Loc) (m : T.M) (b : GoSlice) (bs : List w8) (dq : DFrac) (hm : e m bs) :
+    {{ T.own l ∗ b ↦*{dq} bs }}
+      (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelUnmarshal")) (Val #b))
+    {{ RET #(GoInterface.nil); b ↦*{dq} bs ∗ |={⊤}=> (T.recv l m ∗ T.recvOwn l m) }} := by
+  obtain ⟨W, wire, enc, I, O, toW, he', -, ho, -, hty, hsnd, -, -, hown, hrecv, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hu, -⟩ := ho
+  have hee : e = fun m => enc (wire m) := Option.some.inj (he.symm.trans he')
+  subst hee
+  obtain ⟨c₁, hw, hms, huf, hbs⟩ := hsnd (wire m) bs hm
+  rw [← hty]
+  iintro %Φ ⟨Ho, Hb⟩ HΦ
+  ihave Ho := (hown l).1 $$ Ho
+  iapply (hu b bs dq l) $$ [$Ho $Hb]
+  inext
+  iintro %err ⟨Hb, %hn, Hd, -⟩
+  have hnil : err = GoInterface.nil := hn ⟨c₁, hms, huf, hbs⟩
+  subst hnil
+  ihave ⟨%c, Hd, %hq⟩ := Hd $$ %rfl
+  obtain ⟨-, -, hufc, huq⟩ := hq
+  iapply HΦ
+  isplitl [Hb]
+  · iexact Hb
+  have hcc : c = c₁ := huq c₁ hms huf hbs
+  iapply (hrecv l c hufc (fun c₀ h1 h2 h3 => (huq c₀ h1 h2 (by rw [h3, hcc]; exact hbs)).symm)
+    (by rw [hcc, hw, ← hbs]; exact hm) m (by rw [hcc, hw])) $$ Hd
 
 /-- **Beside every converted model there is one that bounds what it sends** by `n < grpcMsgMax`, with the same wire part;
 it sends whatever the first one's instance holds at a content of size at most `n`. -/
@@ -209,6 +244,39 @@ theorem StreamMsg.CodecOk.append_enc {T : StreamMsg GF} (h : T.CodecOk) (l : Loc
     isplitl [Hb]
     · iexact Hb
     ipureintro; exact ⟨_, he, hp.2.2.1⟩
+
+/-- **What Go's decode of a model's encoding leaves is that model's receiver's message**, at every converted model: the
+generated `PbModelUnmarshal` of any bytes `T.enc` names for `m`, into an owned message in any state, returns `nil`, and
+`recv` holds. So `CodecAtW`'s receive clause is never vacuous on what a sender sent: its premise, that the decoded content
+is the only one with its encoding, is what the decode's contract gives (`PbOwnedOk`: the decoded content is every
+marshaling content with those bytes, at any size). A model that says less of what it receives than it can prove (say
+`False`), by an instance with several contents of one encoding, is one whose decode Go never finishes. -/
+theorem StreamMsg.CodecOk.unmarshal_recv {T : StreamMsg GF} (h : T.CodecOk) {e : T.M → List w8 → Prop}
+    (he : T.enc = some e) (l : Loc) (m : T.M) (b : GoSlice) (bs : List w8) (dq : DFrac) (hm : e m bs) :
+    {{ T.own l ∗ b ↦*{dq} bs }}
+      (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelUnmarshal")) (Val #b))
+    {{ RET #(GoInterface.nil); b ↦*{dq} bs ∗ |={⊤}=> (T.recv l m) }} := by
+  obtain ⟨W, wire, enc, I, O, toW, he', -, ho, -, hty, hsnd, -, hown, hrecv, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hu, -⟩ := ho
+  have hee : e = fun m => enc (wire m) := Option.some.inj (he.symm.trans he')
+  subst hee
+  obtain ⟨c₁, hw, hms, huf, hbs⟩ := hsnd (wire m) bs hm
+  rw [← hty]
+  iintro %Φ ⟨Ho, Hb⟩ HΦ
+  ihave Ho := (hown l).1 $$ Ho
+  iapply (hu b bs dq l) $$ [$Ho $Hb]
+  inext
+  iintro %err ⟨Hb, %hn, Hd, -⟩
+  have hnil : err = GoInterface.nil := hn ⟨c₁, hms, huf, hbs⟩
+  subst hnil
+  ihave ⟨%c, Hd, %hq⟩ := Hd $$ %rfl
+  obtain ⟨-, -, hufc, huq⟩ := hq
+  iapply HΦ
+  isplitl [Hb]
+  · iexact Hb
+  have hcc : c = c₁ := huq c₁ hms huf hbs
+  iapply (hrecv l c hufc (fun c₀ h1 h2 h3 => (huq c₀ h1 h2 (by rw [h3, hcc]; exact hbs)).symm)
+    (by rw [hcc, hw, ← hbs]; exact hm) m (by rw [hcc, hw])) $$ Hd
 
 /-- **Beside every converted model there is one that bounds what it sends** by `n < grpcMsgMax`, with the same wire part;
 it sends whatever the first one's instance holds at a content of size at most `n`. -/

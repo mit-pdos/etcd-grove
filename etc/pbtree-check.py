@@ -678,9 +678,9 @@ class Checker:
 
     @staticmethod
     def projection(ty, tree):
-        """`X.ty` with `X.tree`: another model's own pair."""
+        """`X.ty` with `X.tree` (`X` may be a path, `I.data`): another model's own pair."""
         return len(ty) == len(tree) == 1 and ty[0].k == tree[0].k == "id" and \
-            re.fullmatch(r"\w+\.ty", ty[0].v) and tree[0].v == ty[0].v[:-3] + ".tree"
+            re.fullmatch(r"\w+(\.\w+)*\.ty", ty[0].v) and tree[0].v == ty[0].v[:-3] + ".tree"
 
     def models(self):
         """`tree := t` beside `ty := T.ty` in one structure instance."""

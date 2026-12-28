@@ -62,6 +62,7 @@ importable Proof.google_golang_org.grpc.TracingOff
 # a message model's codec contract over protobuf's per-type facts (`ProtoMsg.CodecAtE`/`CodecOkE`, `wireEncRel`;
 # #81 K-a2 S5, 2026-12-04): each model's bridge, beside the model, is written in it
 importable Proof.google_golang_org.grpc.InvGrpcCodec
+importable Proof.google_golang_org.grpc.CodecOkBytes
 # the single-process start and `grpc.serve` (`grpcServerAt`)
 importable Proof.google_golang_org.grpc.InvGrpcRun
 # registering more services keeps the right to serve (`grpcServes_append`; real start-up P10, 2026-12-25)

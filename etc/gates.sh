@@ -441,7 +441,7 @@ if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
-     ':!examples/pbschema/d1post_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
+     ':!examples/pbschema/d1post_test.go' ':!examples/axiomcx/grpccodecok/grpccodecok_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
   echo "models: Go code outside the generated files names the PbModel prefix (above)" >> "$tmp/nm.log"; nm=1
 fi
 # not modelled is stuck (models/README.md, "Not modelled: stuck"; #37, the S3 review's item 1, and
