@@ -35,12 +35,10 @@ own key (a `valueCtx` delegates them to its parent: `isContext` with `ctx`'s des
 changed, as `withVersion`'s), and outgoing metadata `ctx`'s with `v` appended to the values of `k`
 (a key with no upper-case letter: grpc lower-cases it, and `FromOutgoingContext` and the transport
 merge `added` after `md`). Its panic on an odd number of arguments is unreachable (two).
-(premise-fixes-7) It reads `ctx.Value(mdOutgoingKey{})` (`metadata.go:254`), so it takes
-`metadata.outgoingCtxOk ctx`, and the context it returns has it too: its `Value` at that key is the
-new `rawMD` (`builtRawMDRaw`). (premise-fixes-8, C1) So does Perennial's chain
-(`metadata.outgoingCtxOkC ci`): `ci` is the `*valueCtx` `WithValue` made (fields never written),
-whose key is grpc's `mdOutgoingKey{}` and whose value is that `rawMD`; the chain stops there, so
-it holds whatever `ctx` is.
+(premise-fixes-7, 8) It reads `ctx.Value(mdOutgoingKey{})` (`metadata.go:254`), so it takes
+`metadata.outgoingCtxOkC ctx`, and the context it returns has it too, as Perennial's chain says: it is the
+`*valueCtx` `WithValue` made (fields never written), whose key is grpc's `mdOutgoingKey{}` and whose value
+is the new `rawMD` (`builtRawMDRaw`), so it holds whatever `ctx` is.
 (errdesc stage 1, 2026-11-20) The metadata is a per-run relation (`metadata.outMD`): of a context whose
 outgoing metadata is `md` (a parameter, `outMD ctx md` in the precondition), the result's is
 `mdAdd md k v`. Until then the post equated the pure `metadata.outgoingOf` of the fresh context with
@@ -55,13 +53,13 @@ abbrev metadata.AppendToOutgoingContext.spec : Prop :=
   metadata.lowerKey k →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata ∗
       context.isContext ctx cd ∗ _root_.Perennial.context.innerCancelCtx ctx cd ∗
-      metadata.outgoingCtxOk ctx ∗ metadata.outMD ctx md ∗
+      metadata.outgoingCtxOkC ctx ∗ metadata.outMD ctx md ∗
       sl ↦*{dq} [k, v] }}
     (App (App (Val (@! google_golang_org.grpc.metadata.AppendToOutgoingContext))
       (Val #(GoInterface.ok ctx))) (Val #sl))
   {{ (c' : GoInterface), RET #c'; ∃ (ci : GoInterfaceOk) (vs : GMap GoInterface GoInterface),
       ⌜c' = GoInterface.ok ci⌝ ∗ context.isContext ci { cd with Values := vs } ∗
-      _root_.Perennial.context.innerCancelCtx ci cd ∗ metadata.outgoingCtxOk ci ∗ metadata.outgoingCtxOkC ci ∗
+      _root_.Perennial.context.innerCancelCtx ci cd ∗ metadata.outgoingCtxOkC ci ∗
       metadata.outMD ci (metadata.mdAdd md k v) ∗
       sl ↦*{dq} [k, v] }}
 

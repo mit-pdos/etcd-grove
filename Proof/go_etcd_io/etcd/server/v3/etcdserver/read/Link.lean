@@ -82,10 +82,6 @@ theorem traceutil.wp_TODO :
     EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.TODO.wp_proof
 
-theorem traceutil.wp_Get :
-    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
-
 theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
@@ -208,6 +204,10 @@ theorem Read.wp_LinearizableReadNotify :
 theorem wp_NewRead :
     EtcdGrove.read.NewRead.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.NewRead.wp_proof wp_newNotifier Read.wp_LinearizableReadNotify
+
+theorem traceutil.wp_Get :
+    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
 
 theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=

@@ -88,7 +88,7 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
   ihave #Hom0 := metadata.outMD_bgFrom _ $$ Hfrom
   ihave #HogC0 := metadata.outgoingCtxOkC_bgFrom _ $$ Hfrom
   ihave #Hlib0 := context.libCtxOk_bgFrom _ $$ [$Hctxp $Hfrom]
-  ihave #Hog0 := context.outgoingCtxOk_of_libCtxOk _ $$ Hlib0
+  ihave #Hog0 := context.outgoingCtxOkC_of_libCtxOk _ $$ Hlib0
   ihave #Hinner0 := _root_.Perennial.context.innerCancelCtx_cancelCtx _ _ $$ Hcc'
   ihave Hnil : (slice.nil : GoSlice) ↦* ([] : List GoString) $$ []
   · iapply ownSlice_nil
@@ -100,7 +100,7 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
       "Hcap" ∷ ownSliceCap GoString s (DFrac.own 1) ∗
       "ctx" ∷ ctx_ptr ↦ (GoInterface.ok ci) ∗
       "#Hisc" ∷ context.isContext ci cdv ∗ "#Hinner" ∷ _root_.Perennial.context.innerCancelCtx ci cdv ∗
-      "#Hog" ∷ metadata.outgoingCtxOk ci ∗
+      "#Hog" ∷ metadata.outgoingCtxOkC ci ∗
       "#HogC" ∷ metadata.outgoingCtxOkC ci ∗ "#Hom" ∷ metadata.outMD ci om ∗
       "%Hk" ∷ ⌜metadata.mdVals om mdKeyS = vals ∧ (∀ w ∈ vals, wordOk w) ∧
         vals.length = uint.nat k ∧ uint.Z k ≤ uint.Z n⌝ : IProp GF)
@@ -127,7 +127,7 @@ theorem «meta».wp_proof (wp_below : below.spec (GF := GF) (hG := hG))
     iintro %ksl ⟨Hksl, -⟩
     try wp_auto
     wp_apply wp_Append ci cdv _ (DFrac.own 1) mdKeyS w om (by unfold metadata.lowerKey; decide)
-      $$ [Hksl] as %c' ⟨%ci', %vs', %Hc', #Hisc', #Hinner', #Hog', #HogC', #Hom', -⟩
+      $$ [Hksl] as %c' ⟨%ci', %vs', %Hc', #Hisc', #Hinner', #HogC', #Hom', -⟩
     · iframe; iframe #
     subst Hc'
     -- the next context's innermost `*cancelCtx` is `ctx`'s (`innerCancelCtx` reads only the Done names)
