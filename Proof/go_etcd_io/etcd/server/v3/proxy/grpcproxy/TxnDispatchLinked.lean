@@ -27,7 +27,7 @@ def txnServiceCalls (p : Loc) (S : IProp GF)
        txnCalls p (GoInterface.ok ci) q n (txnWire c).cmps (txnWire c).thenOps (txnWire c).elseOps
          (fun resp err => iprop(S ∗
            (⌜err = GoInterface.nil⌝ -∗ ∃ m', pbTxnResponse.send resp.txn' m' ∗ Φ m') ∗
-           handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)))
+           handlerErrOut Ψe err ∗ srvOutOk (pbTxnResponse (GF := GF)).ty resp.txn' err)))
 
 variable [go_etcd_io.etcd.server.v3.proxy.grpcproxy.Assumptions]
 
@@ -48,11 +48,18 @@ theorem txnHandler (p : Loc) (S : IProp GF)
   inext
   iintro %out %err ⟨%resp, %hout, HS, Hsend, Herr, Hok⟩
   iapply HΨ
-  iframe HS Herr Hok
-  iintro %he
-  have ho := (hout.resolve_right (fun h => h.1 he)).2
-  subst out
-  iapply Hsend $$ %he
+  iframe HS Herr
+  isplitl [Hsend]
+  · iintro %he
+    have ho := (hout.resolve_right (fun h => h.1 he)).2
+    subst out
+    iapply Hsend $$ %he
+  rcases hout with ho | ho
+  · obtain ⟨-, rfl⟩ := ho
+    iexact Hok
+  · obtain ⟨-, rfl⟩ := ho
+    iapply srvOutOk_null
+    iapply srvOutOk_err $$ Hok
 
 theorem txnMethod (p : Loc) (S : IProp GF)
     (Spec : GrpcSpecMd (GF := GF) txnHandlerRequest pbTxnResponse) :
