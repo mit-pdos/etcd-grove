@@ -304,7 +304,7 @@ theorem batchStep_crev (c₀ : w64) {cl : w64} (lm : lease.Mode) (m : EntryModel
         · rw [hg.2.1] at hk; cases hk
         · rw [hr.2.1] at hk; cases hk
         · exact absurd hk (primaryPropOk_nonCmp rq hl)
-        · exact absurd hk (alarmGetPropOk_nonCmp rq ha)
+        · exact absurd hk (alarmPropOk_nonCmp rq ha)
       -- (ledger 2026-12-07) a revocation the claim skips: no compaction, the state kept
       by_cases hsk : apply.claimSkips cl rq (decide (uint.Z c₀ < uint.Z m.index))
       · have hk : apply.dispatchKind rq ≠ .compaction := by rw [hsk.2.1]; decide
@@ -326,8 +326,8 @@ theorem batchStep_crev (c₀ : w64) {cl : w64} (lm : lease.Mode) (m : EntryModel
 `hcr`). -/
 theorem crevOf_batchStep (γk : KVNames) (A : List EntryModel) (m : EntryModel)
     (x x' : apply.ApplyKV) {lm : lease.Mode} {cl : w64} (hm : plainEntryM lm m) (h : batchStep γk.c0 cl m x x')
-    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
-  rw [batchStep_crev γk.c0 lm m x x' hm h, crevOf_snoc, hch, hcr]
+    (hch : x.chain = kvChainAt γk A) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
+  rw [batchStep_crev γk.c0 lm m x x' hm h, crevOf_snoc, hch, kvCrevEntry_chainAt, hcr]
 
 /-- **The apply thread's step on the next committed entry `m`**: `m` plain in the cluster's mode
 (M2's apply side: a compaction in M2's scope, in compaction mode), the chain the start's (auth
@@ -340,8 +340,8 @@ theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (m : EntryModel) (x : apply.ApplyKV)
     (hlen : (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m).length < 2 ^ 63) :
     ⊢ srvKVInvsOff (GF := GF) E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryM E.lm m ∧ x.chain = γr.kv.ch0 ∧ x.chain.kvExact = true ∧
-        x.crev = crevOf γr.kv A⌝ ∗
+      ⌜plainEntryM E.lm m ∧ x.chain = kvChainAt γr.kv A ∧
+        γr.kv.ch0 = apply.alarmChain false false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedL γr.raft γr.kv (A ++ [m])
         (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)) := by
   iintro #Hinvs Ha #Hlb
@@ -365,8 +365,11 @@ theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
       rw [hm, kvEntry_nonwrite _ _ _ _ { m with data := [] } (Or.inl rfl), Hl]
       unfold kvModel
       rw [kvFold_snoc_mask, if_pos hs]
-    rw [maskEntry_of_not hs, Hch, Hl, kvModel_offM γr.kv A hplA, kvLeases_offM γr.kv A hplA,
-      kvModel_offM γr.kv _ Hpl, claimMask_snoc_of γr.kv A m hs, kvRaftOf_snoc]
+    -- (#89 step 3 P3) the chain after `A` (capped while `NOSPACE` is raised) is the start chain over the
+    -- entry as the fold sees it
+    have hs0 := hs; unfold kvClaim at hs0
+    rw [maskEntry_of_not hs, Hch, kvEntry_chainAt, Hl, kvModel_offM γr.kv A hplA, kvLeases_offM γr.kv A hplA,
+      kvModel_offM γr.kv _ Hpl, kvMask_snoc, maskEntry_of_not hs0, kvRaftOf_snoc]
   have hlenM : (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log
       (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)).length < 2 ^ 63 := by
     unfold maskEntry
@@ -380,8 +383,7 @@ theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   imodintro
   iframe Ha
   ipureintro
-  refine ⟨Hlg ▸ Hpl m (by simp), Hch, ?_, Hcr⟩
-  rw [Hch, Hch0]; rfl
+  exact ⟨Hlg ▸ Hpl m (by simp), Hch, Hch0, Hcr⟩
 
 /-- `kv_applied_step` at an entry the fold does not mask (`kv_applied_step_on_ns`'s): the entry's own step. -/
 theorem kv_applied_step_ns (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
@@ -389,8 +391,8 @@ theorem kv_applied_step_ns (E : apply.AEnv GF) (γr : ReadNames) (A : List Entry
     (hlen : (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m).length < 2 ^ 63)
     (hns : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m) :
     ⊢ srvKVInvsOff (GF := GF) E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryM E.lm m ∧ x.chain = γr.kv.ch0 ∧ x.chain.kvExact = true ∧
-        x.crev = crevOf γr.kv A⌝ ∗
+      ⌜plainEntryM E.lm m ∧ x.chain = kvChainAt γr.kv A ∧
+        γr.kv.ch0 = apply.alarmChain false false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedL γr.raft γr.kv (A ++ [m]) (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m) := by
   iintro #Hinvs Ha #Hlb
   imod kv_applied_step E γr A m x hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
@@ -482,12 +484,13 @@ theorem kvAppliedL_cert (γ : ServerRaftNames) (γk : KVNames) (B : List EntryMo
   ipureintro; exact Hl
 
 /-- **After the entry**: the apply thread's KV ghost state at the next state `x'` (its log the
-model's, the chain the start's), and the applied log's raft log for the read side
+model's, the chain the log's alarms give, `kvChainAt`), and the applied log's raft log for the read side
 (`kvLogAt`, at the entry's index). -/
 theorem kvApplied_next (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (x x' : apply.ApplyKV) (i : w64)
     (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length + 1)
-    (hl : x'.log = kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m) (hc : x'.chain = γr.kv.ch0)
+    (hl : x'.log = kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m)
+    (hc : x'.chain = kvChainAt γr.kv (A ++ [m]))
     (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
     kvAppliedL (GF := GF) γr.raft γr.kv (A ++ [m]) (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m) ⊢
       kvApplied γr.raft γr.kv (A ++ [m]) x' ∗ kvLogAt γr i x'.log := by

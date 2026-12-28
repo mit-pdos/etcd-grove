@@ -739,15 +739,32 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
 
 /-- (S8c) The commit of an entry at the KV invariant's two ghost-only conjuncts of the log (`eoInvK_snocK`,
 `gsInvK_snoc` at the stamp `0`, the token dropped: the grant's commit step on `LeaseGrant`'s path is S8c's next). -/
-theorem eoGsInvK_snocK (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h : kvLogSmall γk L) :
-    eoInvK (GF := GF) γk L ∗ gsInvK γk L ⊢ |==> (eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m])) := by
-  iintro ⟨Heo, Hgs⟩
+theorem eoGsInvK_snocK (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h : kvLogSmall γk L)
+    (hdis : entryNoDisarm m) :
+    eoInvK (GF := GF) γk L ∗ gsInvK γk L ∗ disarmLogOk γk L ⊢
+      |==> (eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m]) ∗ disarmLogOk γk (L ++ [m])) := by
+  iintro ⟨Heo, Hgs, Hda⟩
+  ihave Hda := disarmLogOk_snoc_no (GF := GF) γk L m hdis $$ Hda
   imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
   imod (realTimeLbK_zero (GF := GF) γk) with #H0
   imod (gsInvK_snoc (GF := GF) γk L m 0) $$ [H0 Hgs] with ⟨Hgs, -⟩
   · iframe Hgs; iintro %_; iexact H0
   imodintro
-  iframe Heo Hgs
+  iframe Heo Hgs Hda
+
+/-- `eoGsInvK_snocK` for an alarm request's entry: a `DEACTIVATE` once the right to disarm is spent (#102 item 16). -/
+theorem eoGsInvK_snocK_alarm (γk : KVNames) (L : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (h : kvLogSmall γk L) (hdec : apply.irrDecode m.data = some rq) :
+    ⊢ disarmPropOk (GF := GF) γk rq -∗ eoInvK γk L ∗ gsInvK γk L ∗ disarmLogOk γk L -∗
+      |==> (eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m]) ∗ disarmLogOk γk (L ++ [m])) := by
+  iintro Hp ⟨Heo, Hgs, Hda⟩
+  ihave Hda := disarmLogOk_snoc (GF := GF) γk L m rq hdec $$ Hda Hp
+  imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
+  imod (realTimeLbK_zero (GF := GF) γk) with #H0
+  imod (gsInvK_snoc (GF := GF) γk L m 0) $$ [H0 Hgs] with ⟨Hgs, -⟩
+  · iframe Hgs; iintro %_; iexact H0
+  imodintro
+  iframe Heo Hgs Hda
 
 /-- (S8c; design `notes/lease-promise-ghost-s78.md` §2.4, ledger pg53) **Real time has reached `τ0`, if given**
 (persistent): `realTimeLbK` at `some τ0`, nothing at `none`. -/

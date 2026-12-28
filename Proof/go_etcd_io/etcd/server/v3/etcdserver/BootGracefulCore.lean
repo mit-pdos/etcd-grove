@@ -95,7 +95,7 @@ theorem bootstrapGracefulContract_of_core [ReceiptBoundLe GF (2 ^ 60)]
       (cond g (snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) C)
       walFilesR_opens hrd Hvs Hvsb Hpsne
       Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir hmeta hbl
-      ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩
+      ⟨h1, h2, hmeta.1.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩
     ihave Hc := hc $$ Hpkg
     unfold srvFilesRA
     iintro HpairD Himg Hpair %Φ

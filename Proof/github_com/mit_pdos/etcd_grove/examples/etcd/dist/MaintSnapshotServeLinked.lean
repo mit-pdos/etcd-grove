@@ -40,7 +40,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
     (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
     (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
     (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
-    (Hms : v3rpc.ServerMethodSets) (Hbuq : apply.backendUnderQuota) (Hfit : grpcRepliesFit)
+    (Hms : v3rpc.ServerMethodSets) (Hfit : grpcRepliesFit)
     (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
     (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
@@ -51,7 +51,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
     (hNew : hashFactory hashState digest)
     (hdigest : ∀ bs, (digest bs).length = 32)
     (N : Namespace) (γslot : GName)
-    (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) (fl : Nat → IProp GF) :
+    (fl : Nat → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk cfg.Logger' ∗
       ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
@@ -73,7 +73,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
     #Hpool, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hdef, #Hfl⟩ HΦ
   let base := etcdSvcMaintW Γ wl mid (hashAnswerOk (GF := GF) γ Γ.kv) fl
   iapply etcd_dist.Serve_dist.wp_Serve_maintenance_with s a ρ E cfg mid Γ wl γn hauth hau hk HL
-    Hms Hbuq Hfit L leaseEntries kaReady γ hm hc hprop happly fl (withSnapshot base accept digest)
+    Hms Hfit L leaseEntries kaReady γ hm hc fl (withSnapshot base accept digest)
     $$ [Hz Hcfg Ha Hrr Hpc Hwb Hlg Hbemu Hgo] HΦ
   iframe Hpkg Hz Hcfg Ha Hpin Hreq Hread Hlb Hpool Hrev Hsf Hlr Hcca Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl
   iintro %c Hregistration Hbase

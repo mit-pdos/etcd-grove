@@ -264,8 +264,8 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   member's ghost state (its store's certificate map); and check the tie it needs against the
   multi-member allocation, not only today's single-member producers. (`compact-client.md`)
 - **A workload premise about a resource's later operations goes on the resource's only producer**,
-  carried by the resource (as `apply.backendUnderQuota` on `storage.NewBackendQuota`, carried by the
-  quota object; `grpcRepliesFit` on `grpc.start`, carried by the server tokens): the consumers'
+  carried by the resource (as `grpcRepliesFit` on `grpc.start`, carried by the server tokens; until #89,
+  `apply.backendUnderQuota` on `storage.NewBackendQuota`, since proved away): the consumers'
   statements stay, and the premise is taken where a proof reaches the producer, not beside a sibling
   premise wherever that one sits. No law extracts the premise back from the resource; the docstrings
   of the results consuming it say they are conditional on it. (`reply-size.md`)

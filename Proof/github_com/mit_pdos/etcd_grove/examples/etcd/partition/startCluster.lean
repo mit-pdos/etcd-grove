@@ -43,7 +43,7 @@ theorem startCluster.wp_proof
     (wp_StartCluster : cluster3.StartCluster.spec (GF := GF) (hG := hG))
     (wp_NewClient : cluster3.NewClient.spec (GF := GF) (hG := hG)) :
     startCluster.spec (GF := GF) (hG := hG) := by
-  intro N id₁ id₂ id₃ ps ctxs boot lg pfx Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms
+  intro N id₁ id₂ id₃ ps ctxs boot lg pfx Hbf Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux Hms
   wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem⟩
   icases cluster3.startRes_over _ $$ Hstart with ⟨#Hover, Hstart⟩
   -- (#102) nobody stores to grpc's `EnableTracing` any more: the start is over, by the start bundle
@@ -60,7 +60,7 @@ theorem startCluster.wp_proof
   -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
   ihave #Htie := leasetiming.clockTieXcE_nonRev (GF := GF) .none (fun h => nomatch h)
   wp_apply (wp_StartCluster clusterCfg N id₁ id₂ id₃ ps ctxs boot lg .none clusterCfg_ok Hbf Htb HLv Hrb48
-      HrbN HwbN Hbuq Hrf Hdbo Hmux Hms lease.runCfg_none (fun h => nomatch h) (fun h => absurd rfl h))
+      HrbN HwbN Hrf Hdbo Hmux Hms lease.runCfg_none (fun h => nomatch h) (fun h => absurd rfl h))
     $$ [Hstart Htok] as %srvs %brs %ok Hup
   · iframe; iframe #
   icases Hup with (%Hok | ⟨%Hok, Htok, Hup⟩)

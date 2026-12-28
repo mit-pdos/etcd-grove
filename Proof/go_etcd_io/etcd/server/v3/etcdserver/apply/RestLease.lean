@@ -135,6 +135,19 @@ theorem restLeasesWith_comm (g : RestM → RestM)
   | nil => rfl
   | cons id ids ih => rw [List.foldl_cons, List.foldl_cons, ih, hg]
 
+/-- The lease records leave the cluster version (#102 item 11, 2026-12-22). -/
+theorem clusterVerIn_restLeasesWith [GooseExts] (f : w64 → w64) (ids : List w64) (r : RestM) :
+    clusterVerIn (restLeasesWith f ids r).bk ↔ clusterVerIn r.bk := by
+  unfold restLeasesWith
+  induction ids generalizing r with
+  | nil => rfl
+  | cons id ids ih =>
+    rw [List.foldl_cons, ih]
+    have h : (restGrantT id (f id) r).bk.lookup go!"cluster" = r.bk.lookup go!"cluster" := by
+      unfold restGrantT RestM.putIn
+      exact GMap.lookup_insert_ne _ _ (by decide)
+    exact ⟨clusterVerIn_congr h.symm, clusterVerIn_congr h⟩
+
 /-! ## Commuting with the other writers -/
 
 /-- A put of a record into another bucket commutes with the lease record's put. -/
@@ -157,6 +170,24 @@ theorem restGrantT_delIn (id t : w64) (r : RestM) (n k : GoString) (hn : n ≠ m
 theorem restGrantT_withMem (id t : w64) (r : RestM) (mem : GMap w64 MemberM) :
     restGrantT id t { r with mem := mem } = { restGrantT id t r with mem := mem } := rfl
 
+/-- An alarm request's write (to the alarm bucket) commutes with the lease record's put. -/
+theorem restAlarm_restGrantT (a : AlarmModel) (id t : w64) (r : RestM) :
+    restAlarm a (restGrantT id t r) = restGrantT id t (restAlarm a r) := by
+  have hl : go!"alarm" ≠ mvcc.leaseName := by decide
+  unfold restAlarm restGrantT RestM.putIn
+  simp only [RestM.mk.injEq, and_true]
+  rw [GMap.lookup_insert_ne _ _ (Ne.symm hl), GMap.lookup_insert_ne _ _ hl,
+    GMap.insert_commute _ _ _ hl]
+
+theorem restAlarmOf_restGrantT (rq : IRRModel) (v3 : Bool) (id t : w64) (r : RestM) :
+    restAlarmOf rq v3 (restGrantT id t r) = restGrantT id t (restAlarmOf rq v3 r) := by
+  unfold restAlarmOf
+  split
+  · split
+    · exact restAlarm_restGrantT _ _ _ _
+    · rfl
+  · rfl
+
 /-- **`restAfter` commutes with a lease record** (the cluster version's and the member
 attributes' writes are to other buckets; the attributes read only the members). -/
 theorem restAfter_restGrantT [GooseExts] (rq : IRRModel) (v3 : Bool) (id t : w64) (r : RestM) :
@@ -178,7 +209,7 @@ theorem restAfter_restGrantT [GooseExts] (rq : IRRModel) (v3 : Bool) (id t : w64
           rw [GMap.lookup_insert_ne _ _ hm, GMap.lookup_insert_ne _ _ (Ne.symm hm),
             GMap.insert_commute _ _ _ (Ne.symm hm)]
         · rfl
-    · rfl
+    · exact restAlarmOf_restGrantT rq v3 id t r
 
 end apply
 end EtcdGrove

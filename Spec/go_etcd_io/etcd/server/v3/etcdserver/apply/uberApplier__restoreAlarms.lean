@@ -30,17 +30,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 answers ask (`capped` for a `NOSPACE` alarm, then `corrupt` for a `CORRUPT` one; the store's
 answers are any slices: any `ns cr`). -/
 abbrev apply.uberApplier.restoreAlarms.spec : Prop :=
-  ∀ (p ast : Loc) (base a : GoInterface) (T : IProp GF) (z : Bool),
+  ∀ (p ast : Loc) (base a : GoInterface) (T : IProp GF) (S : AlarmSet),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      structFieldRef uberApplier go!"alarmStore" p ↦□ ast ∗ apply.alarmGetIs ast T z ∗ T ∗
+      structFieldRef uberApplier go!"alarmStore" p ↦□ ast ∗ apply.alarmGetIs ast T S ∗ T ∗
       structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a }}
     (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"restoreAlarms")) (Val #()))
-  {{ RET #(); T ∗ ∃ (ns cr : Bool) (a' : GoInterface), ⌜z = true → ns = false ∧ cr = false⌝ ∗
+  {{ RET #(); T ∗ ∃ a' : GoInterface,
       structFieldRef uberApplier go!"applyV3" p ↦ a' ∗
       □ (∀ (E : AEnv GF) (Ch : apply.KChan GF), apply.applierSpec E Ch (apply.baseChain E.authOn) base -∗
-        apply.applierSpec E Ch (apply.alarmChain E.authOn ns cr) a') ∗
-      apply.alarmShape ns cr base a' }}
+        apply.applierSpec E Ch (apply.alarmChain E.authOn (alarmHas S alarmTyNoSpace)
+          (alarmHas S alarmTyCorrupt)) a') ∗
+      apply.alarmShape (alarmHas S alarmTyNoSpace) (alarmHas S alarmTyCorrupt) base a' }}
 
 end spec
 

@@ -247,5 +247,29 @@ theorem alarmBk_perm {S S' : AlarmSet} (h : S.Perm S') : alarmBk S = alarmBk S' 
   · rintro ⟨p, hp, e⟩; exact ⟨p, h.mem_iff.1 hp, e⟩
   · rintro ⟨p, hp, e⟩; exact ⟨p, h.mem_iff.2 hp, e⟩
 
+/-- Sets with the same bucket have the same members. -/
+theorem alarmBk_mem_iff {S S' : AlarmSet} (h : alarmBk S = alarmBk S') (p : w64 × w32) :
+    p ∈ S ↔ p ∈ S' := by
+  have e := congrArg (fun m => m.lookup (alarmKey p)) h
+  simp only [alarmBk_lookup_key] at e
+  by_cases hp : p ∈ S
+  · rw [if_pos hp] at e
+    by_cases hp' : p ∈ S'
+    · exact ⟨fun _ => hp', fun _ => hp⟩
+    · rw [if_neg hp'] at e; cases e
+  · rw [if_neg hp] at e
+    by_cases hp' : p ∈ S'
+    · rw [if_pos hp'] at e; cases e
+    · exact ⟨fun h => absurd h hp, fun h => absurd h hp'⟩
+
+/-- Duplicate-free sets with the same bucket answer `Get` alike, up to order. -/
+theorem alarmGetOf_perm_congr {S S' : AlarmSet} (h : alarmBk S = alarmBk S') (hN : S.Nodup) (hN' : S'.Nodup)
+    (at' : w32) : (alarmGetOf S at').Perm (alarmGetOf S' at') := by
+  have hp := alarmSet_perm_of_mem hN hN' (alarmBk_mem_iff h)
+  unfold alarmGetOf
+  split
+  · exact hp
+  · exact hp.filter _
+
 end EtcdGrove
 end Perennial

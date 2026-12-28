@@ -56,7 +56,7 @@ theorem envOk_elim :
     MemberDir.envOk (GF := GF) ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
       ⌜EtcdVerifyOff (GF := GF) ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 48 ∧
-        apply.backendUnderQuota ∧ storage.diskOk⌝ := by
+        storage.diskOk⌝ := by
   unfold MemberDir.envOk; exact .rfl
 
 theorem kvMember_elim (ρ : ReqNames) (E₀ : apply.AEnv GF) :
@@ -131,7 +131,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
   icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
-  obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
+  obtain ⟨Hvoff, Hbnd, Hrb, Hdisk⟩ := henv
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, -, Hcbl, Hmrb, Hmto, Hrnc, Hmtc, Hmmap, Hfnc, Hdwd, -, Hfgp⟩ := hc1
@@ -167,7 +167,6 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
     iframe
     iframe %Hγn
     iframe %Hvoff
-    iframe %Hbuq
     iframe %Hdisk
     iframe %Hmmap
     iframe #
@@ -304,7 +303,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
   icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
-  obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
+  obtain ⟨Hvoff, Hbnd, Hrb, Hdisk⟩ := henv
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmtc, Hmmap, -, Hdwd, Hnsc, Hfgp⟩ := hc1
@@ -338,7 +337,6 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
     iframe %Hγn
     iframe %Hsloc
     iframe %Hvoff
-    iframe %Hbuq
     iframe %Hdisk
     iframe %Hmmap
     iframe #

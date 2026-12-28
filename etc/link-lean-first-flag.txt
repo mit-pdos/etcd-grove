@@ -5,9 +5,11 @@
 # Not linked: `durationValue__Set`, whose proof takes `time.ParseDuration.specText` (proved, `Proof/time/ParseDuration.lean`):
 # not linked yet.
 #
-# `strconv.ParseUint` in base 0
+# `strconv.ParseUint` and `ParseInt` in base 0
 strconv_ParseUint+AtBase0:
 strconv_ParseUint+Base0: strconv_ParseUint+AtBase0
+strconv_ParseInt+AtBase0: strconv_ParseUint+AtBase0
+strconv_ParseInt+Base0: strconv_ParseInt+AtBase0
 # `slices.SortFunc` over a comparison right only on the slice's elements
 slices_SortFunc+On: =_root_.Perennial.math.bits.wp_Len slices_pdqsortCmpFunc+On
 slices_breakPatternsCmpFunc+On: =_root_.Perennial.slices.wp_nextPowerOfTwo =_root_.Perennial.slices.xorshift.wp_Next
@@ -47,6 +49,7 @@ boolValue__IsBoolFlag:
 boolValue__Set:
 boolValue__String:
 durationValue__String: =_root_.Perennial.time.Duration.wp_String
+int64Value__Set: strconv_ParseInt+Base0
 int64Value__String:
 intValue__String:
 newBoolValue:

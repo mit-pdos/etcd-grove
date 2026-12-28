@@ -40,7 +40,8 @@ the pure premise `receiptBound GF ≤ N + 1`); it returns the server's persisten
 mode (`isServerReqM`, at the wait's fresh names, and `isServerReadM`), the store's range check at a
 reader's lower bound (`srvAuthLb`, trivial with auth off), and what `Start`'s goroutines and the
 request path's get (`srvStarted`, at the mode's model state), and (H2, 2026-11-05) the write
-budget with its register set to `GoAttach`'s receipts' name `γg.run`, with `Start`'s reader slot of
+budget with its register set to `GoAttach`'s receipts' name `γg.run` and (#102 item 11 stage 2, 2026-12-22) the
+storage version monitor's half of its session's state (`srvWTMon`), with `Start`'s reader slot of
 `wgMu` at `γg` (so that the storage-version monitor `Start` attaches runs with a receipt at the
 registered name), and (R2c-4) the right to stop the server (`srvStopRight`, at its raft names
 `ρ.rd.raft.raft`, its member id and the configuration's data directory): `start` makes `stop`,
@@ -87,7 +88,7 @@ abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
       isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗
       srvStarted s γr ρ Er.RQ (kvStM γr.kv.au γr.kv) ∗
       ∃ (γp : WTNames) (γg : GoNames), srvWTPool E γp ∗
-        dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
+        dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWTMon γp ∗ srvWgReaderAt s γg ∗
         ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)
           (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop) }}
 

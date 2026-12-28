@@ -127,7 +127,7 @@ def k8s_robust_single_process.spec : Prop :=
     (Hlow : (((etcdstart.clusterD (k8s_etcd3N.members (uint.nat k₁)) k8s_etcd3N.token).ids ++
         (etcdstart.clusterD (k8s_compactorN.members (uint.nat k₂)) k8s_compactorN.token).ids).map
       (fun id => uint.Z id % 2 ^ 16)).Nodup)
-    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
     (clients ops watchers wops n₁ n₂ : w64)

@@ -31,19 +31,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 `*pb.TxnRequest`, `*pb.LeaseGrantRequest`): `newBackendQuota(qa.s, qa.name).Available(r)`, over
 the backend current at the check (`s.Backend()` under `s.bemu`: the fork's 8f793b820, D22g (A);
 until then a quota built at construction, over a backend a snapshot's install closes), which
-answers true (`apply.isQuota`, under the workload premise `apply.backendUnderQuota`, D19h, which
-`quotaAlarmerAt` holds), so the NOSPACE alarm's branch (`s.MemberID()`, `s.Alarm`, then
-`ErrGRPCNoSpace`) is not reached: it returns `nil` (k8s etcd3 7c, HS-6; until then the post
-said nothing of the error). The reader slots of `s.lgMu` and `s.bemu` (`quotaRd`) come back. -/
+answers whether the request fits: then `nil`; else it proposes the `NOSPACE` alarm for its member (`s.MemberID()`,
+`s.Alarm`: `quotaRaiseOk`, over the run's slots `S`), drops the proposal's answer and returns `ErrGRPCNoSpace` (`quotaErr`).
+The reader slots of
+`s.lgMu` and `s.bemu` (`quotaRd`) come back. -/
 abbrev v3rpc.quotaAlarmer.check.spec : Prop :=
-  ∀ (qa s : Loc) (ci : GoInterfaceOk) (r : Loc) (rt : go.GoType),
+  ∀ (qa s : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (md : GrpcMd) (r : Loc) (rt : go.GoType)
+    (S : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      v3rpc.quotaAlarmerAt qa s ∗ v3rpc.quotaRd s ∗ apply.quotaReqOk rt r }}
+      v3rpc.quotaAlarmerAt qa s ∗ v3rpc.quotaRd s ∗ apply.quotaReqOk rt r ∗
+      v3rpc.quotaRaiseOk s S ∗ S ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ metadata.ctxInMD ci md }}
     (App (App (Val (qa @!! go.GoType.PointerType v3rpc.quotaAlarmer.ty @!! go!"check"))
       (Val #(GoInterface.ok ci)))
       (Val #(interface.mkOk rt #r : GoInterface)))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ v3rpc.quotaRd s }}
+  {{ (err : GoInterface), RET #err; v3rpc.quotaErr err ∗ v3rpc.quotaRd s ∗ S }}
 
 end spec
 

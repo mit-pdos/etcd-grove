@@ -458,7 +458,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   have hcs := clusterStartDC (GF := etcdDistGF) d Hd boot Hbf (by unfold etcdSteps at Hrb; omega) .none
     (nomatch ·) (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   iintro #Hreg Hs
-  imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, -, #Hcs, #Hsl, Hms⟩
   -- Keep the address in Hms indexed by the deployment for the first-generation law.
   isimp only [ha] at Hcf
   isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd

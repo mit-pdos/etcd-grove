@@ -37,7 +37,7 @@ abbrev Serve.specAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) 
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk cfg.Logger' ∗
       ⌜(cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
-        v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
+        v3rpc.ServerMethodSets ∧ E.authMode ≠ .any ∧
         threadBound GF ≤ 2 ^ 28 ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
       addrProto (Gg := hG.goose_globalGS) addr P P' ∗
       isServerReqM ρ.kv.au s E ρ ∗

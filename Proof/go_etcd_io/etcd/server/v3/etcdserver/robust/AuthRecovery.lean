@@ -155,7 +155,7 @@ theorem appliedPubM_restartAt (E : apply.AEnv GF) (γr : ReadNames) (A : List En
   iframe HL Hfloor
   isplitr
   · ipureintro; rw [hai, hi]; word
-  rw [← kvRaftOfOn_claimMaskFrom_fst _ _ (W64 0) A _ _ rfl]
+  rw [← kvRaftOfOn_kvMask_fst _ _ A _ _ rfl]
   iExactEq Hp; rfl
 
 end restart

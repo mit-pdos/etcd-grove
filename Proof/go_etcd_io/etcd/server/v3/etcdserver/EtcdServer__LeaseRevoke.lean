@@ -154,7 +154,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       unfold reqKVOp; rw [Hk]; rfl
     imod Hcred with Hc
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq
-        (fun _ L => iprop(kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L)) iprop(True) [] rfl
+        (fun _ L => iprop(⌜cappedAt ρ.kv rq L⌝ ∨ (kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L))) iprop(True) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Hirr Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
@@ -170,7 +170,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
-        iexists (fun L => iprop(kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L))
+        iexists (fun L => iprop(⌜cappedAt ρ.kv rq L⌝ ∨ (kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L)))
         isplitl
         · iunfold reqPropOk
           iright; iright; ileft
@@ -210,8 +210,10 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.grantHdr at Hhdr
       icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       wp_auto_lc 1
-      -- (#90) the client's result, with its token
-      icases HQq with ⟨#HQq, -⟩
+      -- (#90) the client's result, with its token; (#89 piece E) a revocation is never capped
+      icases HQq with (%Hcap | ⟨#HQq, -⟩)
+      · exfalso; have hr := Hcap.2
+        simp [apply.cappedRefuses, apply.cappedRejectsRq, apply.cappedRejects, Hk] at hr
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd
@@ -301,7 +303,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
             exact absurd rfl Hn
           all_goals (ipureintro; intro h; cases h)
       -- (ledger 2026-12-08) a client's revocation carries claim `0`
-      have Hga := grantedAt_of_dispatched ρ.kv _ Lq x.log o skip (by rw [Hk']; rfl) (by rfl) Hne Hmo
+      have Hga := grantedAt_of_dispatched ρ.kv _ Lq x.log o skip (by rw [Hk']; rfl) (by rfl) Hne
+        (Or.inr (by simp [apply.cappedRefuses, apply.cappedRejectsRq, apply.cappedRejects, Hk'])) Hmo
       iunfold revokeAnsM at Hans
       rw [if_pos Hk']
       have hlr' : (apply.withHeader rq hm).leaseRevoke = some id := rfl
@@ -320,9 +323,14 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       -- the client's result
       iunfold revokeQhOn at HQq
       iunfold grantedRes at HQq
-      icases HQq with ⟨(⟨-, #HQr⟩ | ⟨%Hng, -⟩), -⟩
+      icases HQq with ⟨(⟨-, #HQr⟩ | ⟨%Hng, -⟩ | %Hcap), -⟩
       rotate_left
       · exact absurd Hga Hng
+      · -- (#89 P3, b2) a revocation is never capped
+        exfalso; have hr := Hcap.2
+        have hk2 : apply.dispatchKind (apply.withHeader (irrLeaseRevoke id) hm) = .leaseRevoke := by
+          simp [apply.dispatchKind, apply.withHeader, irrLeaseRevoke, apply.irrEmpty]
+        simp [apply.cappedRefuses, apply.cappedRejectsRq, apply.cappedRejects, hk2] at hr
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd

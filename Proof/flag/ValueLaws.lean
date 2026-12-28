@@ -18,6 +18,7 @@ public import Spec.flag.boolValue__Set
 public import Spec.flag.stringValue__Set
 public import Spec.flag.uintValue__Set
 public import Spec.flag.uint64Value__Set
+public import Spec.flag.int64Value__Set
 public import Spec.flag.durationValue__Set
 
 @[expose] public section
@@ -287,6 +288,21 @@ theorem flag.uint64Value_set (wp_Set : flag.uint64Value.Set.spec (GF := GF) (hG 
   · ipureintro; rfl
   iintro !> %Φ Hp HΦ
   iapply wp_Set p v n $$ [Hp]
+  · iframe Hp; iexact Hpkg
+  inext
+  iexact HΦ
+
+theorem flag.int64Value_set (wp_Set : flag.int64Value.Set.spec (GF := GF) (hG := hG)) (p : Loc) (v n : w64)
+    (hn : 0 ≤ sint.Z n) :
+    isPkgInit (PROP := IProp GF) pkg_id.flag ⊢
+      flag.valueSet (flag.ptrValue _root_.Perennial.flag.int64Value.ty p) (_root_.Perennial.internal.strconv.fmtInt n (W64 10)) iprop(p ↦ v) iprop(p ↦ n) := by
+  iintro #Hpkg
+  unfold flag.valueSet
+  iexists ⟨go.GoType.PointerType _root_.Perennial.flag.int64Value.ty, #p⟩
+  isplitr
+  · ipureintro; rfl
+  iintro !> %Φ Hp HΦ
+  iapply wp_Set p v n hn $$ [Hp]
   · iframe Hp; iexact Hpkg
   inext
   iexact HΦ

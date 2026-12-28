@@ -79,7 +79,7 @@ under the lock, so they write to the backend the caller's half names: the contra
 right lending that half; `Recover` (proved, `AlarmStore__Recover.lean`) moves both halves to a new
 backend under the lock. Until S7c the contract was for `d` only, which `Recover` falsifies.
 (#102 item 9, 2026-12-22) The store's set satisfies `PA` from then on, for any `PA` true of `Sb` (`isAlarmStore a PA`); the
-apply contract is for a `PA` that admits every write (`alarmApplyOk a PA`). -/
+apply contract is for a `PA` that admits every set of `NOSPACE` alarms (`alarmApplyOk a PA`). -/
 abbrev v3alarm.NewAlarmStore.spec : Prop :=
   ∀ (lg : Loc) (ab : GoInterface) (abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet)

@@ -19,9 +19,10 @@ verdict lifted through `Apply`, beside the existing triples (none of which chang
   resource `L hs` (handed to the `applyFunc` with `A`, or back with a rejection) and an inner
   applier that does not reject; dispatched means `adminPassL`, rejected `adminRejL`.
 - `applierAdmL E c a L`: that triple as a persistent fact of an applier value; of the auth applier
-  (`applierAdmL_auth`), of the current applier with no alarm set (`applierAdmL_cur`).
+  (`applierAdmL_auth`), of the current applier with no alarm set (`applierAdmL_cur`) or a `NOSPACE` one
+  (`applierAdmL_curAt`).
 - `uberApplier.Apply.adminSpecL`/`wp_adminL`: E2o's admin triple of the uber-applier with the
-  current chain the base one (no alarm set), the authority family `Own` lending `L hs` to the
+  current chain the base one or the capped one over it (a `NOSPACE` alarm set), the authority family `Own` lending `L hs` to the
   check (`Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)`, the tie-carrying instance's `auth.latestRes_of_T`;
   with the admin steps' resource `W`, which holds the write token, since the auth-on snapshot plan's
   Prove step),
@@ -190,7 +191,7 @@ abbrev apply.authApplierV3.Apply.specL : Prop :=
         (⌜apply.needAdminPermission rq = true ∧ apply.adminRejL E.authMode hs rq⌝ ∗ A ∗ L hs ∗
           apply.rejectResultIsA ar) }}
 
-/-- **`a.Apply(r, shouldApplyV3)` on an admitted admin request with no alarm set, the admin check
+/-- **`a.Apply(r, shouldApplyV3)` on an admitted admin request with no alarm set or a `NOSPACE` one, the admin check
 at the latest state** (see the file header): E2o's `adminSpec` with the current chain the base one,
 the base applier's latest-state `Apply` (`applierAdmL`), the latest-state resource `L` lent by the
 authority family `Own` with the admin steps' resource `W` (`hsplit`); besides `adminSpec`'s postcondition (but for `applyAuthRes`, whose
@@ -214,7 +215,7 @@ abbrev apply.uberApplier.Apply.adminSpecL : Prop :=
       ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
         receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG) ∧
         (apply.needAdminPermission rq = true → BLf = apply.noRd)⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
-      ⌜x.chain = apply.baseChain E.authOn⌝ ∗
+      ⌜x.chain = apply.baseChain E.authOn ∨ x.chain = .capped (apply.baseChain E.authOn)⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -511,6 +512,76 @@ theorem apply.applierAdmL_cur (E : apply.AEnv GF) (p : Loc) (a : GoInterface)
   subst Ha1 Ha
   iexact Hkv
 
+/-- **The capped layer's latest-state `Apply`** is its inner applier's (promoted): `applierV3Capped` declares no
+`Apply` of its own (`apply/capped.go:26-29`). -/
+theorem apply.applierAdmL_capped (E : apply.AEnv GF) (c : apply.Chain) (p : Loc) (inner : GoInterface)
+    (L : List auth.AuthState → IProp GF) :
+    structFieldRef applierV3Capped go!"applierV3" p ↦□ inner ∗ apply.applierAdmL (GF := GF) E c inner L ⊢
+      apply.applierAdmL E (.capped c) (interface.mkOk (go.GoType.PointerType applierV3Capped.ty) #p) L := by
+  iintro ⟨#Hf, #Hin⟩
+  iunfold apply.applierAdmL at Hin
+  icases Hin with ⟨%bi, %Hbi, #HApply⟩
+  subst Hbi
+  iunfold apply.applierAdmL
+  iexists ⟨go.GoType.PointerType applierV3Capped.ty, #p⟩
+  isplitr
+  · ipureintro; rfl
+  iintro !> %r %rq %skip %v3 %af %A %B %hs %Φ' !> ⟨#Hw, HA, #Hlend, HL, #Haf⟩ HΦ'
+  rw [method_unfold (t := go.GoType.PointerType applierV3Capped.ty) (m := go!"Apply")]
+  wp_call
+  wp_auto
+  iapply HApply $$ %r %rq %skip %v3 %af %A %B %hs [HA HL]
+  · iframe HA HL
+    iframe #
+    imodintro
+    iintro %Φ'' ⟨Hres, HA, HL, %Hpass⟩ HΦ''
+    ihave Hres := apply.chainRes_capped_in c p (.ok bi) (apply.principalOf rq) $$ Hf Hres
+    iapply Haf $$ [Hres HA HL]
+    · iframe
+      ipureintro; exact Hpass
+    inext
+    iintro %ar ⟨Hres, HB⟩
+    iapply HΦ''
+    iframe HB
+    iapply apply.chainResAny_capped_out c p (.ok bi) $$ Hf Hres
+  inext
+  iintro %ar H
+  iapply HΦ'
+  iexact H
+
+/-- **The current applier's latest-state `Apply`** from the base applier's, a `NOSPACE` alarm raised or not: its shape
+(`uberShape`) at the chain makes it the base applier, or the capped one over it. -/
+theorem apply.applierAdmL_curAt (E : apply.AEnv GF) (p : Loc) (c : apply.Chain) (a : GoInterface)
+    (hc : c = apply.baseChain E.authOn ∨ c = .capped (apply.baseChain E.authOn))
+    (L : List auth.AuthState → IProp GF) :
+    apply.uberShape E p c a ∗
+      (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
+        apply.applierAdmL E (apply.baseChain E.authOn) base L) ⊢
+      apply.applierAdmL E c a L := by
+  iintro ⟨#Hsh, #Hbase⟩
+  rcases hc with rfl | rfl
+  · iapply apply.applierAdmL_cur
+    iframe Hsh Hbase
+  icases Hbase with ⟨%base, #Hb, #Hkv⟩
+  iunfold apply.uberShape at Hsh
+  icases Hsh with ⟨%base', %ns, %cr, %Hc, #Hb', #Has⟩
+  have hnc : ns = true ∧ cr = false := by
+    cases ns <;> cases cr <;> simp_all [apply.alarmChain, apply.baseChain]
+  obtain ⟨rfl, rfl⟩ := hnc
+  icombine Hb Hb' gives %Hbb
+  subst Hbb
+  iunfold apply.alarmShape at Has
+  icases Has with ⟨%a1, #H1, #H2⟩
+  iunfold apply.corruptShape at H2
+  icases H2 with %Ha
+  subst Ha
+  iunfold apply.cappedShape at H1
+  icases H1 with ⟨%pc, %Ha1, #Hcap⟩
+  subst Ha1
+  iunfold apply.cappedIs at Hcap
+  iapply apply.applierAdmL_capped
+  iframe Hcap Hkv
+
 theorem apply.uberApplier.Apply.wp_proofAdminL
     (hD : apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG)) :
     apply.uberApplier.Apply.adminSpecL (GF := GF) (hG := hG) := by
@@ -527,12 +598,9 @@ theorem apply.uberApplier.Apply.wp_proofAdminL
   ihave #Had := apply.applierAdmin_curG E W Own p x.chain a $$ [Hsh]
   · iframe #
     try (iexists base; iframe #)
-  ihave #Hsh' : apply.uberShape E p (apply.baseChain E.authOn) a $$ []
-  · rw [← Hch]; iexact Hsh
   ihave #HAL : apply.applierAdmL E x.chain a L $$ []
-  · rw [Hch]
-    iapply apply.applierAdmL_cur
-    iframe Hsh'
+  · iapply apply.applierAdmL_curAt E p x.chain a Hch L
+    iframe Hsh
     try (iexists base; iframe #)
   ihave #Hs' := Hs
   iunfold apply.applierSpec at Hs'

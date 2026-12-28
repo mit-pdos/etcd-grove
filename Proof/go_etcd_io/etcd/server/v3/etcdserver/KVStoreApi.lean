@@ -304,8 +304,8 @@ theorem dbImageA_of_send (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : b
     (A : List EntryModel) (u : Bool)
     (hi : uint.Z i = uint.Z γ.ai0 + A.length) (hr : imageRestAt γk γ.raft.boot i (γ.pre ++ A) D)
     (hre : imageStOk (kvModel γk A) (crevOf γk A))
-    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A)) :
+    (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A) ∧ mvcc.svKeyOk D)) :
     srvRLogLb (GF := GF) γ A ∗
       mvccImage D (kvModel γk A) (crevOf γk A) u ⊢ dbImageA γ γk i D := by
   iintro ⟨#Hlb, Him⟩
@@ -335,7 +335,9 @@ abbrev senderImage.law : Prop :=
   uint.Z i = uint.Z γr.raft.ai0 + A.length →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       kvStoreInv kv γ γr false γs ∗ wSt γs (kvModel γr.kv A) (crevOf γr.kv A) ∗
-      srvRLogLb γr.raft A ∗ mvccBackend γ 1 B Pk ∗ backend.bOpen B.γB qo ∗ backend.wbTok B.γB ∗
+      srvRLogLb γr.raft A ∗ mvccBackend γ 1 B Pk ∗
+      -- (#102 item 11 stage 2, 2026-12-22) the backend's value bit: the image's stored storage version's row
+      backend.hvV B.γB true ∗ backend.bOpen B.γB qo ∗ backend.wbTok B.γB ∗
       threadTok ∗ backend.rdTok B.γB B.P B.be ∗ R ∗ □ (∀ (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData),
         R -∗ Pk -∗ backend.hkOwn B.γB d -∗ backend.rbOwn B.γB r -∗ ⌜Q d r⌝) }}
     (App (Val (B.be @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty

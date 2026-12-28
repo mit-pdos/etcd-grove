@@ -39,13 +39,13 @@ variable [go_gctx : GoGlobalContext]
 /-- `k8s_robust_single_process.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.lean`). -/
 theorem k8s_robust_single_process : k8s_robust_single_process.spec := by
   intro lctx sem package_sem k₁ boot
-    Hbf k₂ boot' Hbf' Hlow Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂
+    Hbf k₂ boot' Hbf' Hlow Hrf Hdbo clients ops watchers wops n₁ n₂
     HAs HDs σ g Hfs HEnv Hbinlog HWal hfips hmux
   refine etcdNetExts_robust_stall ?_
   exact
     robust_of_single_below_init fun hf hg _ n κs t2 σ2 hn hexec =>
       (k8s_adequate_below k₁ boot Hbf k₂ boot' Hbf'
-        Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g hg Hfs HEnv Hbinlog HWal
+        Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n σ g hg Hfs HEnv Hbinlog HWal
         hf.1 hf.2.1 hf.2.2 κs t2 σ2 hexec (by omega)).2
 
 end adequacy

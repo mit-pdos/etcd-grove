@@ -42,7 +42,7 @@ theorem wp_Do_routes (api : Loc) (addr : GoString) (γ : KVNames) (wl : Option K
     (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
     (proxyReadSpec γ) (rangeStOk γ (rangeWireOf o) Q)
     (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
-    (fun _ => iprop(True)) (fun _ => iprop(True))) $$ [Ht Hom Hce Hat Hrpc Hrun]
+    (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))) $$ [Ht Hom Hce Hat Hrpc Hrun]
   · iframe Hpkg Ht Hconn Hom Hctx Hce Hat
     isplitl [Hrpc Hrun]
     · iunfold doRunOk at Hrun

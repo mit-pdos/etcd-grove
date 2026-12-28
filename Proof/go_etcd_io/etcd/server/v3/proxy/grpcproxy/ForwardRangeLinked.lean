@@ -76,7 +76,7 @@ theorem rangeCalls_of_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True))
       (fun _ => iprop(True)) (fun _ => iprop(True))
       (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
-      TxnModel.empty) $$ [Ht Hop]
+      TxnModel.empty (fun _ => iprop(True))) $$ [Ht Hop]
     · simp only [h4, ↓reduceIte]
       iframe Hclient Ht Hobj Hom Hctx Hce Hop
       isplitl; rotate_left

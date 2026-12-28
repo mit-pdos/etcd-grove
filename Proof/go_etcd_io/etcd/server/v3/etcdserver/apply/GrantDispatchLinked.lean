@@ -143,10 +143,10 @@ theorem apply.uberApplier.dispatch.wp_proofGrant
       structFieldRef uberApplier go!"warningApplyDuration" p ↦□ opts.WarningApplyDuration' ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.grantCall E c a ∗
-      apply.mPreVRest (grantGoes c rq) E log Pre Q Post (apply.grantClV E g T rs Q Post) ∗
+      apply.mPreVRest (grantGoes c rq) E log Pre Q Post (apply.grantClV (grantGoes c rq) E g T rs Q Post) ∗
       apply.grantPermRq E rq ∗ apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.grantFresh E rq U ∗
       apply.revokeOwn E rq ∗ apply.applyTok E ∗ E.FS ∗ apply.ciSplit E Pre ∗ E.RO rs ∗
-      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E rq cl T }}
+      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E c rq cl T }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #true))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
       apply.cmpOwn E (apply.dispatchCrev c rq true crev) Ch.loan ∗
@@ -162,7 +162,7 @@ theorem apply.uberApplier.dispatch.wp_proofGrant
         ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
           apply.kvFloorOk rq true F log o ∧ a' = a ∧ c' = c⌝ ∗
         (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗ apply.grantRes E rq o ar ∗
-        apply.revokeAnsR E rq T ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true log skip ar o }} := by
+        apply.opAnsR E rq T rs ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true log skip ar o }} := by
   wp_start as ⟨#HlgN, #Hlg, #Hwad, #Hw, Hres, Ha, #Hs, Hkv, #Hgp, HLt, HEv, #HGf, Hrv,
     Htt, HFS, #HSp, HRO, Hco, Hcl, Hlr, Hge⟩
   imod machineClockLb_min with #Hmclk
@@ -262,7 +262,7 @@ theorem apply.uberApplier.dispatch.wp_proofGrant
           ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
             apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
-          apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq T «$r0_ptr» ∗
+          apply.grantRes E rq o «$r0_ptr» ∗ apply.opAnsR E rq T rs «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
     with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hge]
   · -- Range
@@ -351,13 +351,13 @@ theorem apply.uberApplier.dispatch.wp_proofGrant
     · iexists t
       isplitr
       · ipureintro; exact Htt
-      rw [apply.restAfter_other rq true rs zClusterVersionSet zClusterMemberAttrSet,
+      rw [apply.restAfter_other rq true rs zClusterVersionSet zClusterMemberAttrSet (by simp [hk]),
           apply.revokeRest_nonRevoke _ _ _ _ _ (by simp [hk])]; iexact HRO
     isplitr
     · ipureintro
       intro _ _ g hg
       rw [hs] at hg; cases hg
-      exact Hst.2.1.trans Hst.2.2
+      exact Hst.2.2
     isplitl [HPP]
     · simp only [apply.cPost, ↓reduceIte]
       icases HPP with (HP | ⟨HP, %hN⟩)
@@ -367,7 +367,7 @@ theorem apply.uberApplier.dispatch.wp_proofGrant
         exact ⟨by simp [hk], rfl, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]),
           by rw [apply.grantIds_rejected, apply.revokeIds_rejected],
           fun t => by
-            rw [apply.restAfter_other rq true rs zClusterVersionSet zClusterMemberAttrSet,
+            rw [apply.restAfter_other rq true rs zClusterVersionSet zClusterMemberAttrSet (by simp [hk]),
               apply.grantRest_rejected, apply.revokeRest_rejected]⟩
     isplitr
     · ipureintro
@@ -385,9 +385,9 @@ theorem apply.uberApplier.dispatch.wp_proofGrant
       isplitl [Hans]
       · iexact Hans
       iframe HlE
-      ipureintro; exact Hst.2.1.mp
+      ipureintro; exact Hst.2.1
     isplitl []
-    · iapply (apply.revokeAnsR_not_revoke _ _ _ _ (by simp [hk]))
+    · iapply (apply.opAnsR_other _ _ _ _ _ (by simp [hk]) (by simp [hk]))
     isplitl []
     · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
     simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]

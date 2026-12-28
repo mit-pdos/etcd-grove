@@ -428,8 +428,8 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
       imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
       -- (claim tie A3 G2(a), 2026-12-08) the stored claim is its log's (beside `imageRestAt`)
-      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A)⌝ ∗
+      (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) ∧ mvcc.svKeyOk D)⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     -- (keepfix (c) step 1, (b), 2026-11-28) the stored pair is a committed entry, or the index 0: what the
     -- stopped backend's lock resource said of its meta keys (`metaTMR`'s S5 row), the restart contracts' premise
@@ -941,7 +941,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- [R2c] the cluster's in-memory members, recovered from the backend's buckets (`Finalize`'s `cl.Recover`), the image's
     -- members at its committed log `L` (`bkRestAt`), in place of the boot log's
     -- (F12 (A3)) at the applied prefix's members (`restModelAt`; `restModel`'s at `bootLen ≤ i`, `restModelAt_full`)
-    "Hmem" ∷ membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∗
+    -- (2026-12-22) with the apply thread's half of the version field
+    "Hmem" ∷ (membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∗
+      membership.clusterVerTie bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).bk) ∗
     -- the consistent index and the apply protocol
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart
@@ -1202,7 +1204,17 @@ prefix's half marker, so the post claims nothing the caller did not supply (the 
 ticket for the next defragmentation's first `CreateTemp`). `bootstrap` touches none of these names after its cleaner:
 `snap.New` (`:284`), the backend's open of `db`, `recoverSnapshot`'s rename of a `.snap.db` onto `db`
 (`storage/backend.go:71`), and its defragmentation is off (`:343`, `BootstrapDefragThresholdMegabytes = 0` by
-`bootCfgOk`). -/
+`bootCfgOk`).
+
+**Alarms in the image** (#89 piece E, 2026-12-24; reviewed independently the same day, no counterexample). `D` is related
+to `L` by the models that follow an alarm request: its `alarm` bucket is the image of the log's alarm set (`kvAlarms`,
+through `imageRestAt`'s `restModel`; until then always empty), and its keys and leases are the fold of what the appliers
+let through (`kvMask`): a put, a grant or a transaction with a put logged while `NOSPACE` is raised is refused by the
+capped applier (`apply/capped.go`) and counts for nothing. So the contract now also covers a restart on a data directory
+that holds alarms, and says that `bootstrap` leaves them there: it reads the alarm bucket nowhere (`NewServer` loads it
+later, `NewAlarmStore`). The members and the cluster version it reports do not depend on alarms. Nothing here restricts
+the alarms of `L` to `NOSPACE`; the proposers' invariant does (`apply.alarmKindOk`). With `CORRUPT` raised the KV model is
+not claimed to be right (the corrupt applier refuses more than `kvMask` drops), so such an image need not match any `L`. -/
 def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString)
     (Prt : GoInterface → IProp GF := transport.peerRtOk) : IProp GF :=
@@ -1234,7 +1246,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool
       threadBound GF ≤ backend.rdPoolN⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk D⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the stored term is the committed term of the stored index (T10's `bkTermRow`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
@@ -1282,7 +1294,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (g : Bool) (C : IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       -- (G14) the old backend's meta keys at its stored term: `bootstrapBackend` opens it before the recovery
-      metaIs D (i, metaTermOf D) ∧
+      (metaIs D (i, metaTermOf D) ∧ mvcc.svKeyOk D) ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ γ.cl.bootLen = γ.boot.length ∧
       -- (G12b) the bootstrap log inside the snapshot
       γ.cl.bootLen ≤ σ.b ∧
@@ -1304,7 +1316,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     -- (G14) the old backend's stored pair committed, or its index `0`
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk Ds⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the snapshot file's stored term is the committed term of its index
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗

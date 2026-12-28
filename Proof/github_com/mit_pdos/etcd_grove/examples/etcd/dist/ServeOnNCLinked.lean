@@ -326,7 +326,7 @@ theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assu
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
   intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
-  obtain ⟨Hms, Hbuq, Hfit, HL, hk, hh, hcl⟩ := Hp
+  obtain ⟨Hms, Hfit, HL, hk, hh, hcl⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have hwlE : kvWlIsM (GF := GF) Γ.auth Γ.kv wl = iprop(⌜wl = none⌝) := by rw [hA]; rfl
   ihave %hwl : iprop(⌜wl = none⌝) $$ []
@@ -371,7 +371,7 @@ theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assu
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOnNC s a ({ ρ with wait := γw } : ReqNames) E cfg mid Γ γn gs lis cid mid' R hau HEa hk hh hr hc
         HL Hms wp_ttl $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩

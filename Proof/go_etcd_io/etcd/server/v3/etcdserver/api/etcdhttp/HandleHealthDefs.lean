@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.AlarmFacts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CorruptionAlarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKV
 public import Perennial.GooseLang.NotCrashed
 
@@ -45,7 +46,7 @@ off (the backend open). -/
 def etcdhttp.healthSerPaths : List GoString := [go!"/livez", go!"/livez/serializable_read",
   go!"/readyz/serializable_read"]
 
-/-- The endpoints that read nothing: they never answer `503` (no alarm, voters only), in either auth mode. -/
+/-- The endpoints that read nothing: they never answer `503` (no `CORRUPT` alarm, voters only), in either auth mode. -/
 def etcdhttp.healthSurePaths : List GoString := [go!"/readyz/data_corruption", go!"/readyz/non_learner"]
 
 theorem etcdhttp.isSome_insert [GooseExts] (m : GMap GoString GoFunc) (n k : GoString) (c : GoFunc) :
@@ -90,10 +91,11 @@ instance etcdhttp.healthFreshAt_persistent (E : apply.AEnv GF) (γr : ReadNames)
   unfold etcdhttp.healthFreshAt; infer_instance
 
 /-- **The server `s` the health endpoints check** (persistent): its read views, in either auth mode (`healthReadSrv`, which
-relies on the backend being open while requests are served), no alarm ever raised, its leader's cell, and a cluster of
+relies on the backend being open while requests are served), no `CORRUPT` alarm ever raised (`/readyz`'s `data_corruption` check
+fails only on one, `api/etcdhttp/health.go:251`; a `NOSPACE` one makes `/health` answer `503`, `:183-198`), its leader's cell, and a cluster of
 voters only. -/
 def etcdhttp.healthSrv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(etcdhttp.healthReadSrv s E ρ γr ∗ etcdhttp.srvAlarmsP s (· = []) ∗ srvLeadInv s ∗
+  iprop(etcdhttp.healthReadSrv s E ρ γr ∗ etcdhttp.srvAlarmsP s CorruptionCheck.clean ∗ srvLeadInv s ∗
     ∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl)
 
 instance etcdhttp.healthSrv_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :

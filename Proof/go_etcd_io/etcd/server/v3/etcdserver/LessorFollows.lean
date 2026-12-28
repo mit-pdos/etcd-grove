@@ -153,8 +153,8 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
   ipureintro
   refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun hlm => ?_⟩
   unfold kvModel kvFold
-  exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) (claimMask γr.kv.c0 Lf)
-    (claimMaskFrom_forall (hlm ▸ Hok'.1) (fun _ _ _ hd => absurd rfl hd))
+  exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) (kvMask γr.kv.c0 Lf)
+    (kvMask_forall (hlm ▸ Hok'.1) (fun _ _ _ hd => absurd rfl hd))
     Hok'.2.2.2.2.2.1.2).1
 
 /-- **A witnessed log is under the clients' KV state** (S5): with the KV core in the mode `on`, two logs with the

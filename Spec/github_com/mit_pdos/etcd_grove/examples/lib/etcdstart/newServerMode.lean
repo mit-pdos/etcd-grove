@@ -75,7 +75,7 @@ abbrev newServerMode.spec : Prop :=
   -- the compactor's slot (`v3compactor.bootCfg`, `NewServer`'s premise; K1 of
   -- `notes/k8s-compactor-plan.md`): off in either compaction mode, or on in compaction mode
   v3compactor.bootCfg mode retention ρ.rd.kv.cret →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       -- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
       zapLoggerOk lg ∗
@@ -139,7 +139,7 @@ abbrev newServerMode.specF : Prop :=
   -- the compactor's slot (`v3compactor.bootCfg`, `NewServer`'s premise; K1 of
   -- `notes/k8s-compactor-plan.md`): off in either compaction mode, or on in compaction mode
   v3compactor.bootCfg mode retention ρ.rd.kv.cret →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ R ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       -- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
@@ -194,7 +194,7 @@ abbrev newServerMode.specAt : Prop :=
   (∀ k, (M.lookup k).isSome → utf8Valid k) →
   name.length ≤ 200 →
   v3compactor.bootCfg mode retention ρ.rd.kv.cret →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
@@ -241,7 +241,7 @@ abbrev newServerMode.specRestart : Prop :=
   name.length ≤ 200 →
   -- the auto-compactor off (a restart is in the stop's scope: no compaction mode)
   retention = W64 0 →
-  apply.backendUnderQuota → storage.diskOk →
+  storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       threadTok ∗

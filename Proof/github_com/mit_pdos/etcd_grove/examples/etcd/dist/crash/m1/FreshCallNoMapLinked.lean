@@ -135,7 +135,7 @@ theorem fresh_callNoMapE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (l
   have hfits : Fs.DirFits cfg.DataDir' := by subst hcfg; exact dirFits_memberDataDir m.name HnL
   have hnew : cfg.NewCluster' = true := by subst hcfg; rfl
   have hmap : cfg.InitialPeerURLsMap' = null := by subst hcfg; rfl
-  have hbco : bootCfgOk cfg := by subst hcfg; exact bootCfgOk_of _ rfl rfl rfl rfl HoOk.noTLS rfl rfl rfl
+  have hbco : bootCfgOk cfg := by subst hcfg; exact bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl
   have hlg : cfg.Logger' = lg := by subst hcfg; rfl
   have hfge : cfg.ServerFeatureGate' = server.gateI fgp := by subst hcfg; rfl
   clear hcfg

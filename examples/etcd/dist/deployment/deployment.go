@@ -41,13 +41,14 @@ const (
 	STM          Kind = 20   // transfers between accounts by client/v3/concurrency's STM: the total never changes (#102 item 13; 18, 19 and 22 are other proposals')
 	Leasing      Kind = 21   // client/v3/leasing: a client's cached Gets of the keys it holds, compared with the store (#102 item 14; 18, 19 and 22 are reserved, 20 is STM's, item 13)
 	Kube         Kind = 22   // client/v3/kubernetes: concurrent optimistic puts and deletes, lists, pages and counts (#102 item 15)
+	Quota        Kind = 23   // a small backend quota filled: writes refused while the NOSPACE alarm is on, then space freed and the alarm disarmed (#102 item 16)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", Locks: "locks", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health", Recipes: "recipes", STM: "stm", Leasing: "leasing", Kube: "kube"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", Locks: "locks", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health", Recipes: "recipes", STM: "stm", Leasing: "leasing", Kube: "kube", Quota: "quota"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -65,6 +66,9 @@ type Workload struct {
 	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader, Health, STM, Leasing: concurrent loops
 	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health, STM, Leasing: rounds per loop
 }
+
+// MaxQuota is the largest quota etcd suggests (storage.MaxQuotaBytes).
+const MaxQuota = 8 << 30
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
 const MaxDurable = 256
@@ -134,6 +138,7 @@ type ServerCfg struct {
 	CorruptCheckTime     int64
 	CompactHashCheckTime int64
 	InitialCorruptCheck  bool
+	Quota                int64 // the bytes a member's database may take (etcd's --quota-backend-bytes); 0: etcd's default, 2 GiB
 }
 
 // Deployment is a cluster and its workloads (Lean: Deployment): the members, in the initial
@@ -207,7 +212,7 @@ func writesKeys(k Kind) bool {
 	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health
 }
 func needsSoleWriter(k Kind) bool {
-	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease
+	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease || k == Quota
 }
 func alone(k Kind) bool { return k == Auth || k == AuthLease || k == AuthAdmin }
 
@@ -219,7 +224,7 @@ func grantsLeases(k Kind) bool {
 }
 
 // compatible is Lean's Compatible (the kinds known: WellFormed checks them first). A kind that
-// needs a sole writer (review F1), or grants leases, runs beside no workload that writes keys (the
+// needs a sole writer (review F1; quota, whose alarm stops every write), or grants leases, runs beside no workload that writes keys (the
 // latter decided 2026-11-26, notes/etcd-dist-plan.md §27.7 Q2: a cluster that grants leases keeps the
 // store's ghost state whole, so no client holds a share of it to write with; the single-process
 // etcd_safe ran every driver on a cluster of its own, so no lease grant met another's key writes).
@@ -446,12 +451,15 @@ func WellFormed(d Deployment) error {
 	if c.CorruptCheckTime < 0 || c.CompactHashCheckTime < 0 {
 		return fmt.Errorf("corruption check periods")
 	}
+	if c.Quota < 0 || c.Quota > MaxQuota {
+		return fmt.Errorf("quota")
+	}
 	// 5. compatible; the token provider exactly where a workload needs it; no compact under the
 	// periodic compactor
 	if !compatible(d.Workloads) {
 		return fmt.Errorf("workloads not compatible")
 	}
-	needed := false
+	needed, fills := false, false
 	for _, w := range d.Workloads {
 		if NeedsAuth(w.Kind) {
 			if !c.Auth {
@@ -459,6 +467,7 @@ func WellFormed(d Deployment) error {
 			}
 			needed = true
 		}
+		fills = fills || w.Kind == Quota
 		// the health workload asks every member
 		if w.Kind == Health {
 			for _, m := range d.Members {
@@ -470,6 +479,10 @@ func WellFormed(d Deployment) error {
 		if w.Kind == Compact && c.Retention != 0 && c.CompactorMode == CompactorPeriodic {
 			return fmt.Errorf("compact under the periodic compactor")
 		}
+	}
+	// a quota of its own exactly where the quota workload fills it: the others run with etcd's default
+	if fills != (c.Quota != 0) {
+		return fmt.Errorf("a quota exactly with the quota workload")
 	}
 	// the token provider only with a workload that needs it (auth, authLease and authAdmin, which run alone;
 	// decided 2026-11-26, notes/etcd-dist-plan.md §27.7 Q1: the other workloads are proved with auth

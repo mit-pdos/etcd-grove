@@ -94,7 +94,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imod (tracingOff_of_startOver ⊤ CoPset.subseteq_top) $$ Pgrpc Hover with #Htracing
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   obtain ⟨Htb, HLv, Hrb48, HrbN, HwbN⟩ := Hp₂
-  obtain ⟨Hbuq, Hrf, Hdbo, Hmux⟩ := Hp₃
+  obtain ⟨Hrf, Hdbo, Hmux⟩ := Hp₃
   obtain ⟨HlP, Hapart⟩ := Hp₄
   obtain ⟨Hms, hAs⟩ := Hp₅
   ihave #Pc3 : isPkgInit (PROP := IProp GF)
@@ -111,7 +111,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #Htie' : iprop(∃ clk : GName, ⌜lease.Mode.revocable = .revocable⌝ -∗ leasetiming.clockTieXc clk) $$ []
   · iexists clk; iexact Htie
   wp_apply (wp_StartCluster clusterCfg N id₁ id₂ id₃ ps ctxs boot lg .revocable clusterCfg_ok Hbf
-      Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms
+      Htb HLv Hrb48 HrbN HwbN Hrf Hdbo Hmux Hms
       (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv) hrev) (fun _ => Hapart)
       (fun _ => HlP))
     $$ [Hstart Htok] as %srvs %brs %ok Hup

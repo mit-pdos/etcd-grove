@@ -37,12 +37,13 @@ theorem schema.DetectSchemaVersion.wp_proof
   imod metaAnyView_alloc (GF := GF) ⊤ with ⟨%γ, #Hinv, Hg⟩
   ihave #Hrd' := metaReaderAny_view rt γ Tok $$ Hinv Hrd
   ihave #Ho := metaAnyView_open γ $$ Hinv
-  ihave #Hsv' : □ svRangeSpec rt iprop(Tok ∗ ∃ m : MetaCI, metaAnyView γ m) $$ []
+  ihave #Hsv' : □ schema.svRangeSpecIn rt (fun _ => True) iprop(Tok ∗ ∃ m : MetaCI, metaAnyView γ m) $$ []
   · iintro !>
+    iapply schema.svRangeSpecIn_of
     iapply svRangeSpec_frame $$ Hsv
   (try wp_auto)
-  wp_apply (hUD lg rt (⊤ \ ↑metaAnyN) (metaAnyView γ) iprop(Tok ∗ ∃ m : MetaCI, metaAnyView γ m))
-    $$ [HTok Hg] as %v %err ⟨HTok, -⟩
+  wp_apply (hUD lg rt (⊤ \ ↑metaAnyN) (metaAnyView γ) (fun _ => True) iprop(Tok ∗ ∃ m : MetaCI, metaAnyView γ m))
+    $$ [HTok Hg] as %v %err ⟨⟨HTok, -⟩, -⟩
   · iframe HTok Hg; iframe #
   (try wp_auto)
   wp_apply HRUnlock $$ [$HTok] as HRT

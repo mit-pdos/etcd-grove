@@ -31,6 +31,7 @@ theorem writerGrantCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hgr : grantPropOk E.lm rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (hgo : apply.grantGoes γr.kv.ch0 rq = true)
+    (hcap : capEntry γr.kv.c0 (kvAlarms γr.kv.c0 (γr.raft.pre ++ A)) m = m)
     (hmt : sint.Z γr.kv.lt.mt ≤ maxLeaseTTL) (hemt : E.mt = γr.kv.lt.mt)
     (d : mvcc.KBReal) (rs : apply.RestM)
     (hTM : ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm))
@@ -59,7 +60,7 @@ theorem writerGrantCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
   have ok : leaseGrantOk (ilModel γr k0 A).1 g.id g.ttl := by
     rw [srvIds_lg E _ (apply.AEnv.lg_true_of_lm hgr.1), appliedTableM_true] at hok
     exact hok
-  have hstep := ilModel_grant γr k0 A m rq g ht hd hdec hgr.2 hg hv hgo ok
+  have hstep := ilModel_grant γr k0 A m rq g ht hd hdec hgr.2 hg hv hgo hcap ok
   have hput : v1 = mvcc.rbSet v0 mvcc.leaseName (apply.leaseKey g.id)
       (lease.leaseEnc g.id (lease.grantTTL γr.kv.lt.mt g.ttl) (W64 0)) := by
     apply GMap.ext; intro n
@@ -71,8 +72,9 @@ theorem writerGrantCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     · rw [hoff n (Ne.symm heq), GMap.lookup_insert_ne _ _ heq]
   have hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := by
     unfold kvModel
-    rw [kvFold_snoc _ _ _ (not_revokeSkipped_of_dec hdec (by rw [hgr.2.1]; decide)),
-      kvEntryOn_grant _ _ _ m rq hdec hgr.2]
+    rcases kvFold_snoc_or γr.kv A m (not_revokeSkipped_of_dec hdec (by rw [hgr.2.1]; decide)) with h | h
+    · rw [h]
+    · rw [h, kvEntryOn_grant _ _ _ m rq hdec hgr.2]
   have hrev : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A := by
     rw [crevOf_snoc]; unfold kvCrevEntry
     rw [ite_eq_left ht, ite_eq_right hd, hdec]

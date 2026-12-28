@@ -78,12 +78,12 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
 // watch or cache), a locks or recipes workload, or some of compact, putget, durable, naming, mirror, stm and kube, each perhaps with leaseRead; or auth,
-// authLease or authAdmin alone; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry; or leasing, perhaps
+// authLease or authAdmin alone; or quota, perhaps with leaseRead; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry; or leasing, perhaps
 // with leaseRead.
 // Any mix except auth, authLease or authAdmin may also run maint, moveLeader and health.
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
-	switch rand.IntN(13) {
+	switch rand.IntN(14) {
 	case 0, 1:
 		ws = append(ws, Workload{Kind: deployment.KV, Clients: sz.KVClients, Ops: sz.KVOps})
 	case 2:
@@ -118,6 +118,8 @@ func RandomWorkloads(sz Sizes) []Workload {
 		return []Workload{{Kind: deployment.Auth}}
 	case 7:
 		return []Workload{{Kind: deployment.AuthLease}}
+	case 13:
+		ws = append(ws, Workload{Kind: deployment.Quota})
 	case 9:
 		return []Workload{{Kind: deployment.AuthAdmin}}
 	case 8:
@@ -163,7 +165,7 @@ func withMaint(ws []Workload, sz Sizes) []Workload {
 
 // randomCfg is a random supported server configuration for the workloads ws: the token provider
 // exactly if a workload needs it; the compactor off, in revision mode or in periodic mode (not beside
-// compact); snapshots often or rarely.
+// compact); a small quota exactly for the quota workload; snapshots often or rarely.
 func randomCfg(ws []Workload) ServerCfg {
 	var c ServerCfg
 	auth, compact := false, false
@@ -178,6 +180,11 @@ func randomCfg(ws []Workload) ServerCfg {
 	case 2:
 		if !compact {
 			c.CompactorMode, c.Retention = deployment.CompactorPeriodic, pick(int64(10*time.Millisecond), int64(time.Second))
+		}
+	}
+	for _, w := range ws {
+		if w.Kind == deployment.Quota {
+			c.Quota = pick[int64](256<<10, 1<<20)
 		}
 	}
 	c.SnapCount = pick[uint64](1, 10, 100, 10000)

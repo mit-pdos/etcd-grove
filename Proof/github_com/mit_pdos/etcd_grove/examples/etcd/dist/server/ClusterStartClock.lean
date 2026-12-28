@@ -60,6 +60,8 @@ theorem clusterStartDC_tie_at (d : Deployment) (Addr : ClusterNames → GoString
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        -- (#102 item 16) the right to disarm, unspent
+        disarmPend c.γk ∗
         ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
@@ -92,6 +94,8 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        -- (#102 item 16) the right to disarm, unspent
+        disarmPend c.γk ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
@@ -99,11 +103,11 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
     (addrsSet_withHealth d Hd.idsNodup.1 noFloor _ fun c => clientsAt_start (GF := GF) (c.view d.cfg.auth)) Hd boot Hbf
     Hrb lm hap cret Hcmp Hon
   iintro #Hreg Hs
-  imod h $$ Hreg Hs with ⟨%c, -, H1, H2, Hf, Hkv, Hcs, H⟩
+  imod h $$ Hreg Hs with ⟨%c, -, H1, H2, Hf, Hkv, Hdar, Hcs, H⟩
   imodintro
   iexists c
   iunfold clientSvcFacts
-  iframe H1 H2 Hf Hkv H
+  iframe H1 H2 Hf Hkv Hdar H
   iapply withHealth_addrs d noFloor (fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid) c $$ Hcs
 
 end start

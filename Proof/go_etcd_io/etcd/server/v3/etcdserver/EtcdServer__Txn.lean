@@ -746,7 +746,7 @@ theorem EtcdServer.Txn.wp_proof
       icases Hnp with ⟨%Htp, Hnp⟩
       ihave #HtokC3 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []
       · iintro !> %h; cases h
-      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvModelSt ρ.kv L))
+      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => iprop(⌜cappedAt ρ.kv (irrTxn tw) L⌝ ∨ kvRes γc Q (kvModelSt ρ.kv L)))
           iprop(True) F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
           $$ [Hlt Hard Hcred Hirr Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
@@ -794,6 +794,12 @@ theorem EtcdServer.Txn.wp_proof
           ipureintro; exact Hn
         wp_auto_lc 1
         -- the transaction's result, with its token
+        -- (#89 step 3 P3, b1/b4) an applied write was not capped (`modelOutM`'s capped conjunct)
+        icases HQq with (%Hcap | #HQq)
+        · exfalso
+          obtain ⟨-, -, -, -, hcap⟩ := Hmo
+          have := hcap (by first | exact Hcap | (subst Hwire; exact Hcap) | (rw [Hwire]; exact Hcap)) _ _ rfl
+          cases this
         imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
         -- (#90) the result's table is empty at the lease mode `none`
         imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt0
@@ -854,7 +860,13 @@ theorem EtcdServer.Txn.wp_proof
             imod appliedErrM_kvApplyErrAt _ s E ρ (irrTxn tw) hm F _ _ (Or.inr (Or.inr ⟨tw, rfl⟩))
                 (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
             imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
-                (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
+                (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by
+                rw [← modelOutM_kvModel false _ _ _ _ _ hmo]
+                obtain ⟨-, -, -, -, hcap⟩ := hmo
+                try simp only [kvModelSt]
+                iintro (%Hc | H)
+                · cases hcap Hc _ _ rfl
+                · iexact H⟩)
                 $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
             wp_apply HEnd
             (try wp_auto)
@@ -1051,7 +1063,7 @@ theorem EtcdServer.Txn.wp_proof
                 (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
             imod txnRefusedRes_intro true E ρ tw hro hm F _ _ γc Q
                 (fun L lb skip hmo => ⟨_, txnQhOn_disp ρ.raft.raft.log ρ.kv tw γc Q L₀ hm L lb (.rejected .backend) skip
-                  (fun h => by cases h) hmo⟩)
+                  (fun h => by cases h) (fun h => by cases h) hmo⟩)
                 $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
             wp_apply HEnd
             (try wp_auto)
