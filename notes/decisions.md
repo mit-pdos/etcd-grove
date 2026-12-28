@@ -46428,3 +46428,10 @@ and handle both Go errors without any validity requirement on the zone. The [pri
 parameterizes the helper specifications by the predicates the caller needs on
 bytes and errors so Perennial need not import the JSON scanner or the HTTP
 library. The separate consistency witnesses implement no part of the program.
+
+The three lower contracts in `TimeContracts.lean` now use time's own
+vocabulary. The scanner gets its plain-byte fact from the formatter's
+alphabet. For the fallback parser the only behavioral premise about
+errors is that a returned `*time.ParseError` supports repeated calls to
+`Error`. Its generated method table rules out custom formatting, matching
+and unwrapping, so the client proves the rest of `http.errStrOk`.

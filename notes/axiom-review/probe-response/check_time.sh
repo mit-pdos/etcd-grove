@@ -4,7 +4,10 @@
 set -euo pipefail
 src=$(realpath "${1:?path to Perennial at 6f0616c0b}")
 test "$(git -C "$src" rev-parse HEAD)" = 6f0616c0bd7d6c995bee5fdd91de7ab8199963fe
-proof=$(realpath "$(dirname "$0")/TimeMethods.lean")
+review=$(realpath "$(dirname "$0")")
+# Build the probe's error and JSON predicates against the pinned sources.
+lake build +Proof.errors.ErrStr +Net.Proof.models_lab.jsoncodec.Scan.Lits
+project_lean="$PWD/.lake/build/lib/lean"
 mkdir -p .lake
 out=$(mktemp -d "$PWD/.lake/ProbeTime.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
@@ -26,6 +29,9 @@ args=(-configdir Perennial/Code -dir goose -tags purego,math_big_pure_go time)
 ./goose-bin -out Perennial/Code "${args[@]}"
 ./proofgen-bin -out Perennial/GeneratedProof "${args[@]}"
 lake build +Perennial.Proof.time +Perennial.Proof.errors.Link
-cp "$proof" TimeMethods.lean
-lake env lean TimeMethods.lean | tee checks.log
+cp "$review"/{TimeMethods,TimeContracts}.lean .
+lake env lean -o TimeMethods.olean TimeMethods.lean | tee checks.log
+# Resolve the translated time module from the private build, and only the
+# client predicates from the project. Never replace the shared Perennial pin.
+LEAN_PATH="$out:$project_lean" lake env lean TimeContracts.lean | tee -a checks.log
 if grep -q sorryAx checks.log; then exit 1; fi

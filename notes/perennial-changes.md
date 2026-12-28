@@ -30,7 +30,7 @@ given contracts for `Time.appendFormatRFC3339`, `parseRFC3339` and `Parse`.
 The proof of local-zone lookup will need to cover time's package initialization
 and zoneinfo file reads. The methods and their generic specs belong in
 Perennial (#102 comment 8158854666). The [scratch check](axiom-review/probe-response/README.md)
-keeps formatting and both lower parsers as explicit hypotheses. No change to the current pin.
+keeps formatting and both lower parsers as explicit hypotheses. The [contract check](axiom-review/probe-response/TimeContracts.lean) derives the client predicates from a restricted alphabet and the method table of `*time.ParseError`. No change to the current pin.
 
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 

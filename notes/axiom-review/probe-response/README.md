@@ -129,6 +129,38 @@ proofs in `TimeMethods.lean` print only the three standard Lean axioms.
   returns on failure. The caller chooses the byte predicate. For the probe
   encoder it would be `JsonScan.plainEnc`.
 
+## Three contracts for review
+
+The same script checks [TimeContracts.lean](TimeContracts.lean) against
+the generated methods and the probe's actual JSON and HTTP predicates.
+All three new proofs use only the standard Lean axioms. The following
+contracts are arguments to those proofs.
+
+* `formatSpec` covers `Time.appendFormatRFC3339` with nanos enabled and
+  the opening quote already in the buffer. It returns the quote and at
+  least twenty bytes, all digits or characters from `+-.TZ:`, with the
+  slice and its capacity. This allows an out-of-range year or zone.
+  `marshal` proves that the bytes are plain for the probe's JSON scanner.
+* `fastSpec` covers `parseRFC3339[[]byte]` at the package's Local pointer.
+  It returns a time and a boolean and preserves the input bytes.
+* `fallbackSpec` covers `Parse(time.RFC3339, value)` for arbitrary input.
+  A non-nil error must be a pointer to a `time.ParseError` whose `Error`
+  method can be called repeatedly. Go's `time/format.go` returns errors
+  through `newParseError`. The `printable` proof derives the remaining
+  HTTP error-tree and method facts from the generated method table.
+  `unmarshal` connects both parsers to the worker's zero temporary.
+
+These checks require no successful parse or date round trip. Boundary
+tests exercise negative and five-digit years, zone limits, fractional
+seconds, fallback parsing and malformed input. They passed with both Go
+versions on the VM. They exercise the public callers only.
+
+```sh
+for version in go1.26.11 go1.27.3; do
+  GOWORK=off GOTOOLCHAIN="$version" go test -race -count=3 notes/axiom-review/probe-response/contracts_test.go
+done
+```
+
 **What remains.** The formatter `appendFormatRFC3339` and the parsers
 `parseRFC3339` and `Parse` still need their own pins and proofs.
 An exploratory translation also selected `Time.appendFormatRFC3339`,
