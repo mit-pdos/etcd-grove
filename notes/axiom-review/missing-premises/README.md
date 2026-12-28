@@ -136,6 +136,8 @@ Every proposal claims **less** than today, unless a row says otherwise.
 - **BLOCKED**: `rafthttp/checkPostResponse.lean` renders the URL that `http.reqURL_ok` returns, about which nothing is known. Either the axiom `reqURL_okP`
   says it is plain (**that axiom would then claim more**), or that one call keeps today's axiom.
 - **Trust row**: gone only once that is settled; the first choice changes `reqURL_okP`'s row.
+- **Settled (2026-12-28, `zp3-ax-url/2026-12-28`)**: `reqRest` states the request's URL (`urlRenders`), so `reqURL_okP` is a theorem and
+  `checkPostResponse` has the premise; `URLStringAny_ok` is gone, its callers take `URL.String.spec`.
 
 ### F8 `http.ReadAll_resp_okP`: proved, NOT ready
 ```diff

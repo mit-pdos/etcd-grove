@@ -68879,3 +68879,17 @@ The two production deployment statements are unchanged.
   `os.signal.Notify.implOkQuietSigs`, not applied while the decision is open), `daemon.SdNotify.spec` (its body allocates a `net.UnixAddr`, an axiomatized
   type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
 - **Decision**: proposed; no axiom.
+
+### 2026-12-28: a request's URL is stated, and `URL.String` is not assumed (`zp3-ax-url/2026-12-28`)
+
+- **Specs**: `http.urlOf`, `http.reqRest`; the axioms `http.URLStringAny_ok`, `http.URLString_okP`, `http.reqURL_okP`.
+- **Defect**: `net/url`'s `String` is proved, but `net/http`'s vocabulary had a second, assumed account of it: `urlOf` was opaque, tied to `String` by
+  `URLString_okP`; `URLStringAny_ok` allowed a URL on which the body is stuck (`User'` at unallocated memory: missing-premises F3); and `reqURL_okP`
+  gave a request's URL with nothing known of it, so `checkPostResponse` could not use the proved spec.
+- **Change**: `urlOf` is a definition (what `URL.String` returns for scheme `http`, a host and a path) and `URLString_okP` a theorem; callers of `String`
+  take its spec at a URL that renders (`urlRenders`: a scheme; no user, opaque part or fragment); `reqRest` says that the request's `URL` is
+  read-only and renders, so `reqURL_okP` is a theorem. Three axioms and one opaque go.
+- **What claims more**: `NewRequest_implOk` and `WithContext_implOk` give a request with such a URL. `ClientDo.implOk`, `ClientGet_implOk` and
+  `NewTimeoutTransport.implOk` ask the round tripper only for such requests: `notes/axiom-review/leasehttp-clientdo.md`, last section.
+- **Evidence**: `examples/premisefix/httphost` against go1.27.3 (`urlOf`, a request's URL, redirects).
+- **Decision**: both texts approved in substance by coordinator-E, #102 8149548777; the closures and changed rows wait for a yes.

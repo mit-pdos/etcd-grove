@@ -211,7 +211,7 @@ HTTP requests, which raw protocols would then have to meet). Both for coordinato
 
 ## The round tripper's premise once `reqRest` states the URL (2026-12-28)
 
-Proposed (branch `zp3-ax-url/2026-12-28`, not landed): `reqRest` also says that the request's `URL` is read-only and
+On branch `zp3-ax-url/2026-12-28`: `reqRest` also says that the request's `URL` is read-only and
 `urlRenders` (a scheme; no user, opaque part or fragment). `roundTripperOk`'s triple takes `reqOwn`, so `ClientDo.implOk` and
 `ClientGet_implOk` then ask less of the round tripper: they hold only if every request they send it has such a URL. A followed
 redirect would break that: its URL comes from `Location` and can have a user and a fragment. Neither axiom follows one:
