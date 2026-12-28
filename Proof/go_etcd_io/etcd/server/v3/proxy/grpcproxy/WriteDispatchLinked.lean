@@ -30,7 +30,7 @@ def writeServiceCalls {Req Rep : ProtoMsg GF} (p : Loc) (S : IProp GF)
     writeCalls p (GoInterface.ok ci) (op m)
       (fun resp err => iprop(S ∗
         (⌜err = GoInterface.nil⌝ -∗ ∃ m', Rep.send (project resp) m' ∗ Φ m') ∗
-        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)))
+        handlerErrOut Ψe err ∗ srvOutOk Rep.ty (project resp) err)))
 
 abbrev putServiceCalls (p : Loc) (S : IProp GF)
     (Spec : GrpcSpecMd (GF := GF) pbPutRequestU pbPutResponse) : IProp GF :=
@@ -200,7 +200,7 @@ def rangeServiceCalls (p : Loc) (S : IProp GF)
       rangeCalls p (GoInterface.ok ci) c
         (fun resp err => iprop(S ∗
           (⌜err = GoInterface.nil⌝ -∗ ∃ m', pbRangeResponse.send resp.get' m' ∗ Φ m') ∗
-          handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)))
+          handlerErrOut Ψe err ∗ srvOutOk (pbRangeResponse (GF := GF)).ty resp.get' err)))
 
 theorem rangeHandler (p : Loc) (S : IProp GF)
     (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
@@ -219,11 +219,18 @@ theorem rangeHandler (p : Loc) (S : IProp GF)
   inext
   iintro %out %err ⟨%resp, %hout, HS, Hsend, Herr, Hok⟩
   iapply HΨ
-  iframe HS Herr Hok
-  iintro %he
-  have ho := (hout.resolve_right (fun h => h.1 he)).2
-  subst out
-  iapply Hsend $$ %he
+  iframe HS Herr
+  isplitl [Hsend]
+  · iintro %he
+    have ho := (hout.resolve_right (fun h => h.1 he)).2
+    subst out
+    iapply Hsend $$ %he
+  rcases hout with ho | ho
+  · obtain ⟨-, rfl⟩ := ho
+    iexact Hok
+  · obtain ⟨-, rfl⟩ := ho
+    iapply srvOutOk_null
+    iapply srvOutOk_err $$ Hok
 
 theorem rangeMethod (p : Loc) (S : IProp GF)
     (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :

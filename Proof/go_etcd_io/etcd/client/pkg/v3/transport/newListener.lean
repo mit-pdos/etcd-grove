@@ -105,7 +105,7 @@ theorem transport.newListener.wp_proof
     wp_apply hKal null (DFrac.own 1) (zero_val net.ListenConfig) la P Q rfl $$ [] as %l %err ⟨-, H⟩
     · iframe Ha
       ileft; ipureintro; rfl
-    icases H with (⟨%he, Hs⟩ | ⟨%hl, #He⟩)
+    icases H with (⟨%he, Hs⟩ | ⟨%hl, #He, #Hrd⟩)
     · subst he
       ihave Hs : lisServe l (netAccepted la P Q) $$ [Hs]
       · iapply lisServe_mono $$ [$Hs]
@@ -148,6 +148,7 @@ theorem transport.newListener.wp_proof
       iframe Hsl Hso Hti
       iright
       iframe He
+      iframe Hrd
       ipureintro; rfl
   · replace hlc : v.ListenConfig'.Control' = func.nil := by
       rcases hlc with h | h
@@ -160,7 +161,7 @@ theorem transport.newListener.wp_proof
     wp_apply hKal _ (DFrac.own 1) v.ListenConfig' la P Q hlc $$ [ListenConfig] as %l %err ⟨Hcfg, H⟩
     · iframe Ha
       iright; iexact ListenConfig
-    icases H with (⟨%he, Hs⟩ | ⟨%hl, #He⟩)
+    icases H with (⟨%he, Hs⟩ | ⟨%hl, #He, #Hrd⟩)
     · subst he
       wp_auto
       wp_alloc ln as Hln
@@ -215,6 +216,7 @@ theorem transport.newListener.wp_proof
       iframe Hsl Hso Hti
       iright
       iframe He
+      iframe Hrd
       ipureintro; rfl
 
 end proof

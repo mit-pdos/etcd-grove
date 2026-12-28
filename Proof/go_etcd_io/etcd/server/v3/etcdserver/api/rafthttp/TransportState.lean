@@ -246,13 +246,14 @@ directory, the network's HTTP side ready, the ids `L` a remote may be started fo
 goroutines borrow from (`raftPool`): an error, or the transport live with no peer or remote yet, and
 all its lock's reader tokens. It takes the share `q0` of the snapshot directory, which its snapshot receives write; `Stop` gives it back. The error satisfies `Er` (`Spec/errors/ErrOf.lean`; p2-su-err). -/
 theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : ErrAny Er]
-    (hNSRT : rafthttp.newStreamRoundTripper.specErr Er (GF := GF) (hG := hG))
-    (hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG))
+    (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (hNSRT : rafthttp.newStreamRoundTripper.specErrT T Er (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.specErrT T Er (GF := GF) (hG := hG))
     (hNewProber : probing.NewProber.spec (GF := GF) (hG := hG))
     (hEvery : rate.Every.spec (GF := GF) (hG := hG))
     (hRecvStop : rafthttp.snapshotReceives.stop.spec (GF := GF) (hG := hG))
     (γn : NetNames GF) (t : Loc) (tv : rafthttp.Transport) (R : IProp GF) (γd : GName)
-    (Rm : w64 → IProp GF) (sd : GoString) (uvs : List net.url.URL) (L : List w64) (q0 : Qp) :
+    (Rm : w64 → IProp GF) (sd : GoString) (uvs : List net.url.URL) (L : List w64) (q0 : Qp) (HT : T tv.TLSInfo') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         t ↦ tv ∗
         zapLoggerOk tv.Logger' ∗
@@ -279,9 +280,9 @@ theorem rafthttp.Transport.Start_fullErr (Er : GoInterface → IProp GF) [hA : E
   iunfold netHttpOk at Hnet
   icases Hnet with ⟨#Hreg, #Hpreg, #Hover⟩
   iapply wp_fupd
-  wp_apply (rafthttp.Transport.Start_coreErr Er hNSRT hNRT hNewProber hEvery (raftHttpNet (netRh γn)) t
+  wp_apply (rafthttp.Transport.Start_coreErr Er T hNSRT hNRT hNewProber hEvery (raftHttpNet (netRh γn)) t
       tv.TLSInfo' tv.DialTimeout' (DFrac.own 1) (DFrac.own 1) tv.streamRt' tv.pipelineRt'
-      tv.pipelineProber' tv.streamProber' tv.peers' tv.remotes' tv.DialRetryFrequency' Htls)
+      tv.pipelineProber' tv.streamProber' tv.peers' tv.remotes' tv.DialRetryFrequency' Htls HT)
     $$ [TLSInfo DialTimeout streamRt pipelineRt peers remotes pipelineProber streamProber
       DialRetryFrequency]
     as %err ⟨TLSInfo, DialTimeout, Hres⟩

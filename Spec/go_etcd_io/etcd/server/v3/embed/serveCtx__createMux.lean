@@ -32,15 +32,15 @@ and an empty `userHandlers` (the deployment sets no `Config.UserHandlers`, no pr
 panics (`ServeMux.Handle`) if a user handler has a bad or a conflicting pattern, so a wider scope needs what the
 patterns are. `handler` must be one `Handle` accepts (not a nil `HandlerFunc`). -/
 abbrev embed.serveCtx.createMux.spec : Prop :=
-  ∀ (sctx mh : Loc) (dq : DFrac) (handler : GoInterface),
+  ∀ (sctx mh : Loc) (dq dm : DFrac) (handler : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗
-      structFieldRef serveCtx go!"userHandlers" sctx ↦{dq} mh ∗ mh ↦$ (∅ : GMap GoString GoInterface) ∗
+      structFieldRef serveCtx go!"userHandlers" sctx ↦{dq} mh ∗ mh ↦${dm} (∅ : GMap GoString GoInterface) ∗
       ⌜handler = GoInterface.nil ∨ http.handlerRegOk handler⌝ }}
     (App (App (Val (sctx @!! go.GoType.PointerType serveCtx.ty @!! go!"createMux")) (Val #(null : Loc))) (Val #handler))
   {{ (m : Loc), RET #m;
       (∃ regs : List (GoString × GoInterface), http.muxOwn m regs ∗
         ⌜(handler = GoInterface.nil → regs = []) ∧ (handler ≠ GoInterface.nil → regs = [(go!"/", handler)])⌝) ∗
-      structFieldRef serveCtx go!"userHandlers" sctx ↦{dq} mh ∗ mh ↦$ (∅ : GMap GoString GoInterface) }}
+      structFieldRef serveCtx go!"userHandlers" sctx ↦{dq} mh ∗ mh ↦${dm} (∅ : GMap GoString GoInterface) }}
 
 end spec
 

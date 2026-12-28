@@ -48,6 +48,10 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
   "ParseIP", "parseIP",
   # `IP.String` (ip.go:299), for etcd's `netutil.normalizeHost`, over `netip.Addr.AppendTo`
   "IP.String", "IP.appendTo", "hexString", "hexDigit", "IPv4len", "IPv6len",
+  # (real start-up, 2026-12-28; approved by coordinator-E, #102 8139385590) the struct `UnixAddr` (`Name`, `Net`), not its
+  # methods: go-systemd's `daemon.SdNotify` builds `&net.UnixAddr{Name: os.Getenv("NOTIFY_SOCKET"), Net: "unixgram"}` before it
+  # returns `(false, nil)` for an unset variable (`sdnotify.go:56`); axiomatized, its literal had no semantics
+  "UnixAddr",
   # UDP (etcd-grove#58, notes/net-udp.md): Go's `UDPConn` (`struct{ conn }`) and its calls down to
   # the model's `sysListener.listenUDP`, `UDPConn.readFrom`, `UDPConn.writeTo` ([model] below), over
   # the UDP extension's stubs; `conn`'s methods promoted to `*UDPConn` (their `MethodUnfold` facts:

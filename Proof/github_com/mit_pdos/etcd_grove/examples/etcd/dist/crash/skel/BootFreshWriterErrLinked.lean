@@ -39,7 +39,7 @@ theorem fresh_calleesRd (L : GooseLocalGS etcdDistGF)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (reg : GName) :
     letI : MemStorReg etcdDistGF := ⟨reg⟩
-    walkF.calleesErr (errReadable (hG := ⟨G, atCtx L⟩)) (errReadable (hG := ⟨G, atCtx L⟩)) (GF := etcdDistGF)
+    walkF.calleesErr transport.tlsNone (errReadable (hG := ⟨G, atCtx L⟩)) (errReadable (hG := ⟨G, atCtx L⟩)) (GF := etcdDistGF)
       (hG := ⟨G, atCtx L⟩) := by
   letI : MemStorReg etcdDistGF := ⟨reg⟩
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -149,7 +149,7 @@ theorem fresh_walkHypsRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.KVS
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    walkF.hypsErr (errReadable (hG := ⟨G, atCtx L⟩)) (errReadable (hG := ⟨G, atCtx L⟩))
+    walkF.hypsErr transport.tlsNone (errReadable (hG := ⟨G, atCtx L⟩)) (errReadable (hG := ⟨G, atCtx L⟩))
       (memberFreshWriter c d bl i a lw γl gr γs) L := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let ℓ := memberWalLoc (memberNameD d i)
@@ -227,10 +227,10 @@ theorem fresh_walkWriterRd [π : NetProtoGS] (lw γl gr : GName) (γs : srvApi.K
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    bootstrap.specFreshErr (errReadable (hG := ⟨G, atCtx L⟩)) (memberFreshWriter c d bl i a lw γl gr γs) L := by
+    bootstrap.specFreshErr transport.tlsNone (errReadable (hG := ⟨G, atCtx L⟩)) (memberFreshWriter c d bl i a lw γl gr γs) L := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro _ _
-  exact bootstrap.specFreshErr_holds _ L errReadable errReadable errAny_errReadable
+  exact bootstrap.specFreshErr_holds _ L transport.tlsNone errReadable errReadable errAny_errReadable
     (fresh_walkHypsRd c d bl i a lw γl gr γs L hL ht hb hNTT)
 
 /-- `fresh_callWriter` with readable errors: what the guarded `NewServer` takes. -/
@@ -239,8 +239,8 @@ theorem fresh_callWriterRd [π : NetProtoGS] (lw γl : GName) (γkv : srvApi.KVS
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    fresh_callWriter.specErr c d bl i a (errReadable (hG := ⟨G, atCtx L⟩)) lw γl γkv L :=
-  fresh_callWriter_ofWalk c d bl i a _ lw γl γkv L ht hb
+    fresh_callWriter.specErr c d bl i a transport.tlsNone (errReadable (hG := ⟨G, atCtx L⟩)) lw γl γkv L :=
+  fresh_callWriter_ofWalk c d bl i a transport.tlsNone _ lw γl γkv L ht hb
     (fun gr => fresh_walkWriterRd c d bl i a lw γl gr γkv L hL ht hb hNTT)
 
 end X04

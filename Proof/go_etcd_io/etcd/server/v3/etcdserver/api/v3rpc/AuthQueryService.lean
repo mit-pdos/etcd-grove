@@ -71,7 +71,7 @@ open Iris.ProofMode in
 /-- **A query's handler meets its spec**, from the spec of the `*AuthServer`'s method `m` (`hw`), of the server's
 method of the same name (`hin`) and of `raftRequest` (`hRR`), and what the messages' models are: the decoded request
 gives the server method's precondition (`hrecv`), and the frozen reply holding an answer is one grpc sends (`hsend`). -/
-theorem authQueryHandlerOk {Req Rep : ProtoMsg GF} (m : GoString) (R : AuthQueryRpc Req.M Rep.M) (rqOf : Req.M → apply.IRRModel) (ReqP : Loc → Req.M → IProp GF)
+theorem authQueryHandlerOk {Req Rep : ProtoMsg GF} (ht : ¬ EtcdPb.loggedResp Rep.ty) (m : GoString) (R : AuthQueryRpc Req.M Rep.M) (rqOf : Req.M → apply.IRRModel) (ReqP : Loc → Req.M → IProp GF)
     [∀ r x, Persistent (ReqP r x)]
     (hw : authWrapSpec (GF := GF) (hG := hG) m)
     (hin : ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (x : Req.M) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
@@ -143,8 +143,9 @@ theorem authQueryHandlerOk {Req Rep : ProtoMsg GF} (m : GoString) (R : AuthQuery
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := authWrapOut_srvErrOk _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave #HSo := srvOutOk_other Rep.ty ht resp err $$ HSe
   iapply HΨ
-  iframe Hed HSe
+  iframe Hed HSo
   iunfold authWrapOut at Hout
   iunfold queryOutOn at Hout
   iunfold authSlot

@@ -97,18 +97,18 @@ theorem Stage1.serverStart_linked (Addr : IProp etcdDistGF)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
-    (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) (pub : Bool)
+    (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) (pub backup : Bool)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) (γm : GName) (ds : MemberDur) (high : List EntryModel) (srv : Loc) :
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high srv ∗ threadTok }}
       (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high srv }} := by
+    {{ RET #(); Robust.memberStartedRow c d i lm d.cfg.auth true (some ((if backup then X04.backupAt c else etcd_dist.server.liveDfAt) L)) pub false L high srv }} := by
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 48 := by unfold etcdSteps at hb; omega
   haveI : ReceiptBoundLe etcdDistGF (2 ^ 48) := ⟨hrb⟩
-  exact Robust.MemberDiskI.start_of_built (Stage1.memberI c d bl i) c d bl i lm d.cfg.auth true (some etcd_dist.server.liveDfAt) pub false
-    (Stage1.liveLaws c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)) pub).start L hL hrb γm ds high
+  exact Robust.MemberDiskI.start_of_built (Stage1.memberI c d bl i) c d bl i lm d.cfg.auth true (some (if backup then X04.backupAt c else etcd_dist.server.liveDfAt)) pub false
+    (Stage1.liveLaws c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)) pub backup).start L hL hrb γm ds high
     (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.wp_StartPool (CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)).2)
     (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; by exact EtcdServer.wp_StartL true (fun _ => (CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)).2)) srv
 

@@ -425,7 +425,7 @@ theorem slotNS_fresh0
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀,
     (W64 0), bootKVOn, γa, k0
   isplitr
-  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
+  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl, rfl⟩, rfl, HEl, rfl⟩
   isplitr
   · iexact Hwb
   isplitl [Hsb]
@@ -863,7 +863,7 @@ theorem slotNS_crashed0
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
       (srvTrStopK γk)), at₀, (W64 0), MemberDir.startKV ρ.rd.kv A', γa, k0
   isplitr
-  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
+  · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl, rfl⟩, rfl, HEl, rfl⟩
   isplitr
   · iexact Hwb
   isplitl [Hsb]

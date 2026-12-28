@@ -13,6 +13,7 @@ the in-process client as `lockClientOk`, which `v3client.New.spec` does not give
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
 public import Proof.google_golang_org.grpc.RegisterMore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.v3electionpb.Registered
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb.Registered
@@ -119,13 +120,39 @@ theorem etcdSvcW_lockElection (Γ : DistView) (wl : Option KVWl) (mid : w64) (e 
     (unfold etcdSvcW etcdKvSvcW etcdLeaseSvc etcdWatchSvc etcdSvcOn
      cases Γ.auth <;> rfl)
 
-/-- **Serving etcd's table is serving it with the lock and election services registered too.** -/
+/-- **Nor has the table with the Maintenance entries** (`etcdSvcMaintW`, at any hash relation and floor). -/
+theorem etcdSvcMaintW_lockElection (Γ : DistView) (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF)
+    (fl : Nat → IProp GF) (e l : GoInterface) (x : GoString × GoFunc × GoInterface)
+    (h : x ∈ (v3electionpb.electionRegs e ++ v3lockpb.lockRegs l) ++
+      (v3electionpb.electionSRegs e ++ v3lockpb.lockSRegs l)) :
+    etcdSvcMaintW (GF := GF) Γ wl mid H fl x.1 = none := by
+  have h0 := etcdSvcW_lockElection (GF := GF) Γ wl mid e l x h
+  have := lockElection_names e l x h
+  revert this h0
+  generalize x.1 = n
+  simp only [List.mem_cons, List.not_mem_nil, or_false]
+  intro h0 hn
+  unfold etcdSvcMaintW
+  rw [h0]
+  rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (unfold etcdMaintSvc; cases Γ.auth <;> rfl)
+
+/-- **Serving a table that names neither service is serving it with the lock and election services registered too.** -/
+theorem grpcServes_lockElection_of (Svc : GrpcSvc GF) (e l : GoInterface)
+    (hn : ∀ x ∈ (v3electionpb.electionRegs e ++ v3lockpb.lockRegs l) ++
+      (v3electionpb.electionSRegs e ++ v3lockpb.lockSRegs l), Svc x.1 = none)
+    (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface)) :
+    grpcServes Svc ics sics regs sregs ⊢
+      grpcServes Svc ics sics (regs ++ (v3electionpb.electionRegs e ++ v3lockpb.lockRegs l))
+        (sregs ++ (v3electionpb.electionSRegs e ++ v3lockpb.lockSRegs l)) :=
+  grpcServes_append _ _ _ _ _ _ _ hn
+
+/-- `grpcServes_lockElection_of` at etcd's table. -/
 theorem grpcServes_lockElection (Γ : DistView) (wl : Option KVWl) (mid : w64) (e l : GoInterface)
     (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface)) :
     grpcServes (etcdSvcW (GF := GF) Γ wl mid) ics sics regs sregs ⊢
       grpcServes (etcdSvcW Γ wl mid) ics sics (regs ++ (v3electionpb.electionRegs e ++ v3lockpb.lockRegs l))
         (sregs ++ (v3electionpb.electionSRegs e ++ v3lockpb.lockSRegs l)) :=
-  grpcServes_append _ _ _ _ _ _ _ fun x hx => etcdSvcW_lockElection Γ wl mid e l x hx
+  grpcServes_lockElection_of _ e l (etcdSvcW_lockElection Γ wl mid e l) ics sics regs sregs
 
 end
 

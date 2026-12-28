@@ -62,7 +62,7 @@ theorem SrvCfgOpts.ofEmbed_ok (c : server.Config) (ps : List server.Peer) (r : P
     (hep : r.endpoints.len = W64 0) : (SrvCfgOpts.ofEmbed e freelist).Ok c := by
   unfold embed.sameButLogging at he
   rw [he]
-  refine ⟨hep, ⟨rfl, rfl⟩, fun h => ?_⟩
+  refine ⟨hep, ⟨rfl, rfl⟩, fun h => ?_, ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
   change (if c.Retention' = W64 0 then go!"periodic" else c.CompactorMode') = c.CompactorMode'
   exact ite_eq_right h
 

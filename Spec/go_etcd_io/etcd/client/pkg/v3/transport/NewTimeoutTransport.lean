@@ -77,9 +77,24 @@ abbrev transport.NewTimeoutTransport.specErr (Er : GoInterface → IProp GF) : P
         □ ∀ H : http.HttpNet GF,
           http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
 
-/-- **The row not settled** (p2-su-err; `notes/specs-only/ledger.md`, 2026-12-24, "NewServer's error can be read"):
-`NewTimeoutTransport`'s error can be read (`errReadable`), where the axiom `transport.NewTimeoutTransport.implOk` says only
-that it is not `nil`. The specs that say `NewServer`'s error can be read take it as a hypothesis, under this name and no
+/-- `specErr` with a premise `T` of the `TLSInfo` besides `transport.tlsEmpty` (p2-mainlibs, 2026-12-28): at
+`fun _ => True` it is `specErr`, and `specErr` gives it at any `T`. rafthttp's error-path specs (`NewRoundTripper.specErrT`, ...) take it,
+at `transport.tlsNone` (the member's peer `TLSInfo`) on the path from `NewServer`, from `specReadable`. -/
+abbrev transport.NewTimeoutTransport.specErrT (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
+  transport.tlsEmpty info → T info →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
+    (App (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport))
+      (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
+  {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
+      Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+        □ ∀ H : http.HttpNet GF,
+          http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
+
+/-- **The error can be read** (p2-su-err; `notes/specs-only/ledger.md`, 2026-12-24, "NewServer's error can be read"):
+`NewTimeoutTransport`'s error can be read (`errReadable`). It is a theorem, `transport.NewTimeoutTransport.wp_proofReadable`, from the axiom
+`transport.NewTimeoutTransport.implOk` in its new form (2026-12-26, approved, #102 8088818225). The specs that say `NewServer`'s error can be read take it as a hypothesis, under this name and no
 other. Go's errors here are `info.ClientConfig()`'s: at `transport.tlsEmpty` it reads no certificate file. -/
 abbrev transport.NewTimeoutTransport.specReadable : Prop :=
   transport.NewTimeoutTransport.specErr errReadable (GF := GF) (hG := hG)

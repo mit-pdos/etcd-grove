@@ -131,18 +131,22 @@ theorem statusHandler_of_registered [ErrorStringLeaf]
     subst err
     ihave #Hsafe := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
     ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+    ihave #HSo := srvOutOk_other (pbStatusResponse (GF := GF)).ty
+      (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty) resp _ $$ Hsafe
     iapply HR
     unfold statusSlot statusPin
-    iframe HRd HC HD Herr Hsafe
+    iframe HRd HC HD Herr HSo
     iintro -; simp only [pbStatusResponse]
     iexists c
     iframe Hc
     iapply Hpost
     itrivial
   · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
+    ihave #HSo := srvOutOk_other (pbStatusResponse (GF := GF)).ty
+      (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty) resp _ $$ Hsafe
     iapply HR
     unfold statusSlot
-    iframe Hpin HD Herr Hsafe
+    iframe Hpin HD Herr HSo
     iintro %h; exact (he.2 h).elim
 
 end Perennial.EtcdGrove.CorruptionCheck

@@ -49,6 +49,16 @@ abbrev rafthttp.NewRoundTripper.specErr (Er : GoInterface → IProp GF) : Prop :
   {{ (rt err : GoInterface), RET (PairV #rt #err);
       Er err ∨ ⌜err = GoInterface.nil⌝ ∗ transport.peerRtOk rt }}
 
+/-- `specErr` with a premise `T` of the `TLSInfo` (`transport.NewTimeoutTransport.specErrT`'s; p2-mainlibs, 2026-12-28):
+at `fun _ => True` it is `specErr`. -/
+abbrev rafthttp.NewRoundTripper.specErrT (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp GF) : Prop :=
+  ∀ (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt : w64),
+  transport.tlsEmpty tls → T tls →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp }}
+    (App (App (Val (@! rafthttp.NewRoundTripper)) (Val #tls)) (Val #dt))
+  {{ (rt err : GoInterface), RET (PairV #rt #err);
+      Er err ∨ ⌜err = GoInterface.nil⌝ ∗ transport.peerRtOk rt }}
+
 end spec
 
 end EtcdGrove
