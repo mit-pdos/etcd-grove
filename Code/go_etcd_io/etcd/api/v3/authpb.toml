@@ -22,7 +22,9 @@ translate = ["*",
 imports = ["google.golang.org/protobuf/runtime/protoimpl",
   "google.golang.org/protobuf/reflect/protoreflect",
   # (#37 stage S3b) what the PbModel* methods call
-  "models.lab/pbcodec", "sync/atomic"]
+  "models.lab/pbcodec", "sync/atomic",
+  # (2026-12-28) what the text methods call (`PbModelText*`, pbtext_gen.go: etc/goose.py's pbtext_roots)
+  "models.lab/pbtext"]
 
 trust_proofgen = true
 

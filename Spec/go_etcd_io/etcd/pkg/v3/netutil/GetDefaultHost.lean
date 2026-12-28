@@ -23,10 +23,8 @@ variable [sem : go.Semantics]
 
 /-- **`GetDefaultHost()` returns some string and some error.**
 
-**Nobody has proved this.** The function is translated names-only: its body reads the kernel's routing table over a
-netlink socket (`syscall.NetlinkRIB`), of which this repository has no model. It is not an axiom either: the
-initialization theorems of `embed` (whose `init()` calls it) and of the packages that import `embed` take it as an
-explicit hypothesis, `hhost`. -/
+The function is not translated: its body reads the kernel's routing table over a netlink socket (`syscall.NetlinkRIB`), of which this repository has no
+model. The spec rests on the trust-boundary axiom `netutil.GetDefaultHost.implOk` (`Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`). -/
 abbrev netutil.GetDefaultHost.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.netutil }}
     (App (Val (@! netutil.GetDefaultHost)) (Val #()))

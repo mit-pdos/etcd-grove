@@ -25,10 +25,10 @@ variable [package_sem' : models_lab.pbtext.Assumptions]
 
 /-- See the file header. -/
 abbrev Encoder.String.spec : Prop :=
-  ∀ (e : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoder e }}
+  ∀ (e : Loc) (n : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoderN e n }}
     (App (Val (e @!! go.GoType.PointerType models_lab.pbtext.Encoder.ty @!! go!"String")) (Val #()))
-  {{ (s : GoString), RET #s; ownEncoder e }}
+  {{ (s : GoString), RET #s; ⌜s.length ≤ n⌝ ∗ ownEncoderN e n }}
 
 end spec
 

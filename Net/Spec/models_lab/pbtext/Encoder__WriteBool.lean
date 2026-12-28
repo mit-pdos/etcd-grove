@@ -25,10 +25,10 @@ variable [package_sem' : models_lab.pbtext.Assumptions]
 
 /-- See the file header. -/
 abbrev Encoder.WriteBool.spec : Prop :=
-  ∀ (e : Loc) (b : Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoder e }}
+  ∀ (e : Loc) (n : Nat) (b : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ ownEncoderN e n }}
     (App (Val (e @!! go.GoType.PointerType models_lab.pbtext.Encoder.ty @!! go!"WriteBool")) (Val #b))
-  {{ RET #(); ownEncoder e }}
+  {{ RET #(); ownEncoderN e (n + 7) }}
 
 end spec
 

@@ -39,6 +39,7 @@ module taken from the module cache at the model's version.
 A project's prophecy patches (`etc/proph-patches/<project>/*.patch`: changes that only add
 prophecy variables and their resolutions, checked by etc/proph_patch.py) are applied to a copy of
 its source (`.lake/goose/<project>.proph`) before translation, in --check mode too.
+--selftest tests that --check refuses a stray entry of a project's pbtext lists or record (seconds, no Go).
 Without --check, the generated `.lean` files under `{Code,GeneratedProof}/`
 (in the subdirectories the project owns) are replaced by fresh output.  The Goose
 configuration (`*.toml`, next to the code) is input and is never touched.
@@ -188,6 +189,11 @@ class Project:
     # sees, as pbmodel_roots' methods: with every type their fields reach. Their packages must be the
     # project's own source.
     pbtext_roots: list = None
+    # the text mode's legacy types (pbgen_text.py, THE LEGACY TYPES), and functions that keep them in the dump's program
+    # (the three lists and the types they reach are recorded in etc/pbtext/<project>.txt, which `--check` compares:
+    # the translation alone does not show a root another root reaches, or a `keep` nothing needs)
+    pbtext_legacy: tuple = ()
+    pbtext_keep: tuple = ()
     # (#37 stage S3b) where pbmodel_roots' descriptors come from when the project translates another
     # revision of a module than examples/'s (module path -> the directory of a go.mod whose `replace`
     # of it, with its go.sum, gives the project's revision): the descriptors are then dumped in a
@@ -811,7 +817,10 @@ PROJECTS = [
         pbmodel_roots=PBMODEL_ROOTS_ETCD,
         # (2026-12-28) the text of the messages whose generated String() the server calls: v3rpc's `Status`
         # (each alarm), and the warning of an expensive read-only range
-        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest")],
+        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest", "InternalRaftRequest")],
+        # raft_internal_stringer.go's two redacted messages (golang/protobuf's CompactTextString)
+        pbtext_legacy=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("loggablePutRequest", "loggableValueCompare")],
+        pbtext_keep=["go.etcd.io/etcd/api/v3/etcdserverpb.NewLoggableTxnRequest"],
         # (#24 J3, 2026-11-23) membership's records with the encoding/json model's same-package methods
         # (`JSONModel*`, over models.lab/jsoncodec: the part Net/'s translation, `models.lab=Net`):
         # the member records the backend, the v2 store and the conf-change contexts hold
@@ -3996,6 +4005,80 @@ def pb_aliases(types):
     return aliases, roots
 
 
+# the record of a project's text mode (`pbtext_entries` writes it, `translate` compares or installs it)
+PBTEXT_RECORD = "pbtext-record.txt"
+
+
+def pbtext_record(proj, messages):
+    """The record's text: `proj`'s three lists, and the messages they reach."""
+    lines = [f"# Written by etc/goose.py from project {proj.name}'s pbtext lists; do not edit."]
+    for k, xs in (("root", proj.pbtext_roots), ("legacy", proj.pbtext_legacy), ("keep", proj.pbtext_keep),
+                  ("message", messages)):
+        lines += [f"{k} {x}" for x in xs]
+    return "".join(l + "\n" for l in lines)
+
+
+def add_pbtext_record(proj, out, new, old, root=ROOT):
+    """Add `proj`'s record to `translate`'s files: the one made in `out` to `new`, the checked-in one to `old`."""
+    record, made = os.path.join("etc", "pbtext", proj.name + ".txt"), os.path.join(out, PBTEXT_RECORD)
+    if os.path.exists(made):
+        new[record] = (open(made).read(), made)
+    if os.path.exists(os.path.join(root, record)):
+        old[record] = open(os.path.join(root, record)).read()
+
+
+def selftest():
+    """--selftest: `--check`'s comparison refuses a stray entry in a project's pbtext lists (root, legacy, keep),
+    a stray, missing or extra line or file of its checked-in record, and accepts the checked-in state. It goes
+    through the functions `--check` uses, without translating: the messages reached are read from the record."""
+    import contextlib
+    import io
+    bad = n = 0
+
+    def case(what, proj, made, checked_in, want):
+        nonlocal bad, n
+        n += 1
+        with tempfile.TemporaryDirectory() as out, tempfile.TemporaryDirectory() as root:
+            if made is not None:
+                with open(os.path.join(out, PBTEXT_RECORD), "w") as f:
+                    f.write(made)
+            if checked_in is not None:
+                os.makedirs(os.path.join(root, "etc", "pbtext"))
+                with open(os.path.join(root, "etc", "pbtext", proj.name + ".txt"), "w") as f:
+                    f.write(checked_in)
+            new, old = {}, {}
+            add_pbtext_record(proj, out, new, old, root)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                got = verdict(proj, new, old, "selftest", "selftest", True)
+        if got != want:
+            bad += 1
+            print(f"goose.py: selftest FAIL: {proj.name}: {what}: --check {'passes' if got else 'fails'}")
+
+    with_text = [p for p in PROJECTS if p.pbtext_roots]
+    for p in with_text:
+        with open(os.path.join(ROOT, "etc", "pbtext", p.name + ".txt")) as f:
+            record = f.read()
+        messages = [l.split(" ", 1)[1] for l in record.splitlines() if l.startswith("message ")]
+        made = pbtext_record(p, messages)
+        case("the checked-in state", p, made, record, True)
+        for k in ("pbtext_roots", "pbtext_legacy", "pbtext_keep"):
+            xs = list(getattr(p, k) or [])
+            stray = dataclasses.replace(p, **{k: xs + ["example.com/stray.Stray"]})
+            case("a stray entry in " + k, stray, pbtext_record(stray, messages), record, False)
+            if xs:
+                fewer = dataclasses.replace(p, **{k: xs[1:]})
+                case("an entry missing from " + k, fewer, pbtext_record(fewer, messages), record, False)
+        case("a stray message reached", p, pbtext_record(p, messages + ["stray.Stray"]), record, False)
+        case("a stray line in the record", p, made, record + "root example.com/stray.Stray\n", False)
+        case("no record checked in", p, made, None, False)
+        case("a record of a project without text mode", p, None, record, False)
+    if not with_text:
+        bad += 1
+        print("goose.py: selftest FAIL: no project has pbtext_roots")
+    print(f"goose.py: selftest: {n - bad}/{n} cases ok")
+    return not bad
+
+
 def pbtext_entries(proj, src, env, tmp):
     """Project.pbtext_roots: {path in `src`: generated file in `tmp`}, pbgen's `pbtext_gen.go` of each
     package of the roots' closure."""
@@ -4007,7 +4090,7 @@ def pbtext_entries(proj, src, env, tmp):
     import pbgen_text
     aliases, roots = pb_aliases(proj.pbtext_roots)
     try:
-        dump = pbgen.derive(aliases, roots, pbmodel_derive_module(proj, tmp))
+        dump = pbgen.derive(aliases, roots, pbmodel_derive_module(proj, tmp), proj.pbtext_legacy, proj.pbtext_keep)
         T = pbgen_text.TextSchema(pbgen_core.Schema(dump, aliases, pbmodel=True), dump)
     except (pbgen.InputError, pbgen_core.PbRefused) as e:
         sys.exit(f"goose.py: {proj.name}: pbgen --pbtext failed: {getattr(e, 'reasons', e)}")
@@ -4018,6 +4101,8 @@ def pbtext_entries(proj, src, env, tmp):
         sys.exit(f"goose.py: {proj.name}: go list of the pbtext packages failed:\n{r.stderr}")
     header = (f"// Code generated by pbgen.py --pbtext (etc/goose.py, project {proj.name}). "
               "DO NOT EDIT.\n\n")
+    with open(os.path.join(tmp, PBTEXT_RECORD), "w") as f:
+        f.write(pbtext_record(proj, sorted(T.S.full[n] for n in T.S.names)))
     replace = {}
     for line in r.stdout.splitlines():
         path, d, name = line.split(" ")
@@ -4212,15 +4297,21 @@ def translate(proj, src, bindir, perennial_rev, desc, check):
                 new[os.path.join(root, f)] = (c, os.path.join(piece_out, f))
             for f, c in lean_files(lib_dir, owned, others).items():
                 old[os.path.join(root, f)] = c
-        newc = {f: c for f, (c, _) in new.items()}
-        changed = sorted(f for f in newc.keys() | old.keys() if newc.get(f) != old.get(f))
+        add_pbtext_record(proj, out, new, old)
         with PRINT_LOCK:
-            return _report(proj, new, newc, old, changed, perennial_rev, desc, check)
+            return verdict(proj, new, old, perennial_rev, desc, check)
     finally:
         shutil.rmtree(out, ignore_errors=True)
 
 
 PRINT_LOCK = __import__("threading").Lock()
+
+
+def verdict(proj, new, old, perennial_rev, desc, check):
+    """Compare a project's generated files with the checked-in ones and report (`_report`)."""
+    newc = {f: c for f, (c, _) in new.items()}
+    changed = sorted(f for f in newc.keys() | old.keys() if newc.get(f) != old.get(f))
+    return _report(proj, new, newc, old, changed, perennial_rev, desc, check)
 
 
 def _report(proj, new, newc, old, changed, perennial_rev, desc, check):
@@ -4254,10 +4345,13 @@ def main():
     names = [p.name for p in PROJECTS]
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--selftest", action="store_true", help="test --check's comparison of the pbtext records")
     ap.add_argument("--project", action="append", choices=names)
     ap.add_argument("--src", action="append", default=[], metavar="NAME=DIR")
     ap.add_argument("--perennial", default=os.environ.get("PERENNIAL_DIR"))
     args = ap.parse_args()
+    if args.selftest:
+        sys.exit(0 if selftest() else 1)
     # the pinned toolchain from its copy outside the module cache (pinned_goroot says why), for
     # every go command: the translator's build, the translations, the prophecy patches' checks
     goroot = pinned_goroot()

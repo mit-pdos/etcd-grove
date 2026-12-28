@@ -947,6 +947,9 @@ for _k in ["--server", "--embed", "--deployment"]:
     EXTRA_IMPORTS[_k] += ["Proof.net.http.URLStringPlainLinked"]
 # (2026-12-28) the protobuf model's text encoder, which the generated `PbModelText` methods call (`=` callees)
 EXTRA_IMPORTS["--server"] += ["Net.Proof.models_lab.pbtext.Linked"]
+# and the text methods of etcd's messages, linked (the stringers the expensive-request warnings log through)
+for _m in ["--txn", "--apply"]:
+    EXTRA_IMPORTS[_m] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked"]
 # (axioms, 2026-12-28) `redactToken`'s `=` callee
 EXTRA_IMPORTS["--server"] += ["Proof.encoding.hex.Link"]
 # (2026-12-28) `netutil.normalizeHost`'s `strings.Trim`, `net.ParseIP`, `IP.To4` and `IP.String`
