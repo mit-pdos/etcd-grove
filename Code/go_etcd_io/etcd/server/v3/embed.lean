@@ -196,6 +196,7 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_AddFlags_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"AddFlags" Config.AddFlags.impl
   ptr_ClientSelfCert_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"ClientSelfCert" Config.ClientSelfCert.impl
   ptr_ElectionTicks_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"ElectionTicks" Config.ElectionTicks.impl
+  ptr_GetDNSClusterNames_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"GetDNSClusterNames" Config.GetDNSClusterNames.impl
   ptr_GetLogger_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"GetLogger" Config.GetLogger.impl
   ptr_InferLocalAddr_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"InferLocalAddr" Config.InferLocalAddr.impl
   ptr_InitialClusterFromName_unfold : MethodUnfold (go.GoType.PointerType Config.ty) go!"InitialClusterFromName" Config.InitialClusterFromName.impl
@@ -391,6 +392,7 @@ attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.ptr_AddFlags_unfold
   Config.TypeAssumptions.ptr_ClientSelfCert_unfold
   Config.TypeAssumptions.ptr_ElectionTicks_unfold
+  Config.TypeAssumptions.ptr_GetDNSClusterNames_unfold
   Config.TypeAssumptions.ptr_GetLogger_unfold
   Config.TypeAssumptions.ptr_InferLocalAddr_unfold
   Config.TypeAssumptions.ptr_InitialClusterFromName_unfold
@@ -526,6 +528,8 @@ class configYAML.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"ClientSelfCert"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_ElectionTicks_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"ElectionTicks" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"ElectionTicks"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
+  ptr_GetDNSClusterNames_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"GetDNSClusterNames" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"GetDNSClusterNames"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_GetLogger_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"GetLogger" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Config.ty) go!"GetLogger"))) (App (Val (GoInstruction (StructFieldRef configYAML.ty go!"Config"))) (Var "$r"))))
   ptr_InferLocalAddr_unfold : MethodUnfold (go.GoType.PointerType configYAML.ty) go!"InferLocalAddr" (LamV "$r"
@@ -572,6 +576,7 @@ attribute [instance] configYAML.TypeAssumptions.type_repr
   configYAML.TypeAssumptions.ptr_AddFlags_unfold
   configYAML.TypeAssumptions.ptr_ClientSelfCert_unfold
   configYAML.TypeAssumptions.ptr_ElectionTicks_unfold
+  configYAML.TypeAssumptions.ptr_GetDNSClusterNames_unfold
   configYAML.TypeAssumptions.ptr_GetLogger_unfold
   configYAML.TypeAssumptions.ptr_InferLocalAddr_unfold
   configYAML.TypeAssumptions.ptr_InitialClusterFromName_unfold

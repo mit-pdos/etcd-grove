@@ -16,6 +16,163 @@ noncomputable section
 
 namespace go_etcd_io.etcd.server.v3.embed
 
+/-- configure peer handlers after rafthttp.Transport started
+
+    go: etcd.go:596:16 -/
+noncomputable def Etcd.servePeers.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "e"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Etcd.ty)))) (Var "e"))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Etcd.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))) (Val #()))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.ServerPeerV2.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"Server"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e")))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.NewPeerHandler []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "ph" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Handler.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.http.Handler.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType peerListener.ty))))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"Peers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))))
+  (Let "pl" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType peerListener.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType peerListener.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType peerListener.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerListener.ty)))) (Var "pl"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType peerListener.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType peerListener.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Addr.ty go!"String"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef peerListener.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerListener.ty)))) (Var "l"))))) (Val #()))) (Val #()))
+  (Let "u" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))))) (App (Val (GoInstruction (StructFieldRef peerListener.ty go!"serve"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerListener.ty)))) (Var "l")))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"serving peer traffic"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"address"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "u"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e")))))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "u") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Etcd.ty) go!"startHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType peerListener.ty)))) (Pair (Var "l") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType peerListener.ty)))) (Pair (Var "pl") (Var "$value"))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType peerListener.ty))))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"Peers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e"))))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType peerListener.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType peerListener.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType peerListener.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Addr.ty go!"String"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.Listener.ty go!"Addr"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef peerListener.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerListener.ty)))) (Var "p"))))) (Val #()))) (Val #()))
+  (Let "u" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (StructFieldRef peerListener.ty go!"Listener"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerListener.ty)))) (Var "p"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.soheilhy.cmux.New []))) (Val #())) (Var "$a0")))
+  (Let "m" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.soheilhy.cmux.CMux.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.soheilhy.cmux.CMux.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Server.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "ph"))
+  (Let "$v1" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 5)) (Val #(W64 60000000000))))
+  (Let "$v2" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.Discard))) (Val #())))
+  (Let "$a1" (Val #(go!""))
+  (Let "$a2" (Val #(W64 0))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.log.New []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.http.Server.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Handler")) (ElementExpression _root_.Perennial.net.http.Handler.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"ReadTimeout")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"ErrorLog")) (ElementExpression (go.GoType.PointerType _root_.Perennial.log.Logger.ty) (Var "$v2")))]))))))
+  (Let "srv" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$a0" (Let "$a0" (Let "$sl0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.soheilhy.cmux.Any []))) (Val #())) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.soheilhy.cmux.Matcher.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.soheilhy.cmux.Matcher.ty (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.soheilhy.cmux.CMux.ty go!"Match"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.soheilhy.cmux.CMux.ty))) (Var "m"))) (Var "$a0")))
+  (Let "$go" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Server.ty) go!"Serve"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Var "srv")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.soheilhy.cmux.CMux.ty go!"Serve"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.soheilhy.cmux.CMux.ty))) (Var "m"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"cmux::serve"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"address"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "u"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e")))))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Lam "ctx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.soheilhy.cmux.CMux.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.soheilhy.cmux.CMux.ty))) (Var "m"))) (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"stopped serving peer traffic"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"address"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "u"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e")))))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Server.ty) go!"Shutdown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Var "srv"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"stopping serving peer traffic"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"address"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "u"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef Etcd.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Etcd.ty)))) (Var "e")))))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))))) (Pair (App (Val (GoInstruction (StructFieldRef peerListener.ty go!"close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerListener.ty)))) (Var "p"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))))) (Pair (App (Val (GoInstruction (StructFieldRef peerListener.ty go!"serve"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerListener.ty)))) (Var "p"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Fork
+  (App (Var "$go") (Var "$a0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Server.ty)))) (Pair (Var "srv") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.soheilhy.cmux.CMux.ty))) (Pair (Var "m") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "u") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType peerListener.ty)))) (Pair (Var "p") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (Var "ph") (Var "$r0")))))))))
+  (Val #()))))
+
 /-- go: etcd.go:647:6 -/
 noncomputable def configureClientListeners.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cfg"

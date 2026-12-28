@@ -2876,6 +2876,40 @@ noncomputable def SplitHostPort.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.string, go.string] false [go.string, go.string, go.error]))))) (Pair (Var "addrErr") (Var "$r0")))))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2")))))))))))
 
+/-- JoinHostPort combines host and port into a network address of the
+    form "host:port". If host contains a colon, as found in literal
+    IPv6 addresses, then JoinHostPort returns "[host]:port".
+
+    See func Dial for a description of the host and port parameters.
+
+    go: ipsock.go:236:6 -/
+noncomputable def JoinHostPort.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "host"
+  (Lam "port"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "port" (App (Val (GoInstruction (GoAlloc go.string))) (Var "port"))
+  (Let "host" (App (Val (GoInstruction (GoAlloc go.string))) (Var "host"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "host")) (Val #(go!":")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "port"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "host"))
+  (Let "$a1" (Val #(W8 58))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.bytealg.IndexByteString []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"[")) (App (Val (GoInstruction (GoLoad go.string))) (Var "host")))) (Val #(go!"]:")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "port"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
 /-- go: net.go:187:16 -/
 noncomputable def conn.ok.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
@@ -8113,6 +8147,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ParseIP_unfold : FuncUnfold ParseIP [] ParseIP.impl
   parseIP_unfold : FuncUnfold parseIP [] parseIP.impl
   SplitHostPort_unfold : FuncUnfold SplitHostPort [] SplitHostPort.impl
+  JoinHostPort_unfold : FuncUnfold JoinHostPort [] JoinHostPort.impl
   setReadBuffer_unfold : FuncUnfold setReadBuffer [] setReadBuffer.impl
   setWriteBuffer_unfold : FuncUnfold setWriteBuffer [] setWriteBuffer.impl
   setKeepAlive_unfold : FuncUnfold setKeepAlive [] setKeepAlive.impl
@@ -8258,6 +8293,7 @@ attribute [instance] Assumptions.ipAttr_instance
   Assumptions.ParseIP_unfold
   Assumptions.parseIP_unfold
   Assumptions.SplitHostPort_unfold
+  Assumptions.JoinHostPort_unfold
   Assumptions.setReadBuffer_unfold
   Assumptions.setWriteBuffer_unfold
   Assumptions.setKeepAlive_unfold
