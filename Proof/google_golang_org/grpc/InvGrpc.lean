@@ -895,8 +895,12 @@ Go's `maxAlloc`.
 
 Since stage A of the per-type models (2026-11-07, `notes/per-type-blockers.md`) the request's and
 the reply's models are the ones registered for their Go types (`grpcReqModelOf`,
-`grpcRepModelOf`): a caller cannot choose a model of its own, and each registered model's
-`ProtoMsgT.ReqSat`/`RepSat` is proved.
+`grpcRepModelOf`), and each registered model's `ProtoMsgT.ReqSat`/`RepSat` is proved. Since 2026-12-28 (K-a2,
+`grpcReqOk`/`grpcRepOk`) they may instead be any models proved to be protobuf's codec at their Go types
+(`ProtoMsg.CodecOk`, from the types' `PbCodecOk`): the claim is then that grpc's codec sends a message as one of
+the encodings the type's generated methods give it, delivers those bytes intact, and decodes them with the same
+type's methods, so that what each side holds follows from the models' own proofs. A caller cannot choose a model
+that is not proved so, and both ends of a call agree on the encodings (`ProtoWire.enc`, in the entry).
 
 Since k8s 7e-1 (2026-11-10, approved by etcd-grove-81) the error's dynamic type is one of
 `clientErrTys` (through `clientErr`): `*status.Error` (`toRPCErr`, `status.Error`,
@@ -959,7 +963,7 @@ the old balancer's two strings occurs in grpc v1.84's sources; the four etcd str
 def grpcInvokerOk (conn : Loc) (addrs : List GoString) (Ok : IProp GF → Prop) (inv : GoFunc) :
     IProp GF :=
   iprop((□ ∀ (method : GoString) (Req Rep : ProtoMsgT GF)
-      (_ : grpcReqModelOf GF Req.ty = some Req) (_ : grpcRepModelOf GF Rep.ty = some Rep)
+      (_ : grpcReqOk Req) (_ : grpcRepOk Rep)
       (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M)
       (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (om : GrpcMd)

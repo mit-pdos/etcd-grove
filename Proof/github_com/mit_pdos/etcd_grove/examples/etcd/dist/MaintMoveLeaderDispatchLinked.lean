@@ -98,8 +98,8 @@ every dispatch of this name. MoveLeader allows refusal. -/
 theorem moveLeaderServed_of_run
     (p : Loc) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs)
-    (hReq : grpcReqModelOf GF etcdserverpb.MoveLeaderRequest.ty = some pbMoveLeaderRequestT)
-    (hRep : grpcRepModelOf GF etcdserverpb.MoveLeaderResponse.ty = some pbMoveLeaderResponseT) :
+    (hReq : grpcReqOk (pbMoveLeaderRequestT (GF := GF)))
+    (hRep : grpcRepOk (pbMoveLeaderResponseT (GF := GF))) :
     moveLeaderRun (GF := GF) p ics ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Maintenance/MoveLeader"
         (.unary ⟨moveLeaderReqWire, moveLeaderRespWire, moveLeaderWireSpec, false⟩) := by
@@ -122,7 +122,7 @@ theorem moveLeaderServed_of_run
   obtain ⟨rfl, rfl⟩ := grpc_regs_unique regs sregs _ _ mh _ srv hnd hmem hin
   iexists pbMoveLeaderRequestT, pbMoveLeaderResponseT, moveLeaderWireSpec, false
   isplitr
-  · ipureintro; exact ⟨hReq, hRep, rfl⟩
+  · ipureintro; exact ⟨hReq, hRep, rfl, nofun⟩
   rw [ite_eq_right (by decide : ¬ false = true)]
   simp only [pbMoveLeaderRequestT, pbMoveLeaderResponseT]
   iunfold moveLeaderRun at Hrun
@@ -158,7 +158,7 @@ theorem moveLeader_served_at [HasExt reflectExt] [ErrorStringLeaf] [ExtSemantics
     [$Hp $Hreq $Hread $Hm]
   ispecialize Him $$ %v3rpc.learnerReqOk
   iapply moveLeaderServed_of_run pm _ sics regs sregs q pw ql pc pa hregs
-    pbMoveLeaderRequestT_reg pbMoveLeaderResponseT_reg
+    pbMoveLeaderRequestT_ok pbMoveLeaderResponseT_ok
   iapply moveLeaderRun_of_handler etcdserverpb._Maintenance_MoveLeader_Handler.wp_proof
     ρ.rd C.A C.E hrev s pm il im iu HL
   iframe #

@@ -36,7 +36,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`Authenticate` at the log binding and the login's freshness**: a caller that fixed the lower bound `L₀`
 gets, with a token, the binding and `loginFreshV`, and the latter also at `ErrAuthNotEnabled`'s description; no error is a denial or an empty user (`authnNeverDescs`). -/
-def authnFreshSpec (Γ : DistView) : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+def authnFreshSpec (Γ : DistView) : GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse :=
   fun _ m Φ Ψe => iprop(∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
     (∀ t, tokCmtV Γ.cl t m.1 -∗ loginFreshV Γ L₀ m.1 m.2 -∗ Φ t) ∗
     □ ∀ d, ⌜d ∉ authnNeverDescs⌝ -∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ loginFreshV Γ L₀ m.1 m.2) -∗ Ψe d)
@@ -59,7 +59,7 @@ theorem isGrpcRpcMd_authnFresh_of_addr [π : NetProtoGS] (a : GoString) (Γ : Di
         iexact HF
       · iintro %t Ht - HF
         iapply H $$ Ht HF))
-  iapply (isGrpcRpcMd_on_of_addr (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse) a EtcdGrove.authnMethod
+  iapply (isGrpcRpcMd_on_of_addr (Req := pbAuthenticateRequestU) (Rep := pbAuthenticateResponse) a EtcdGrove.authnMethod
     Γ mid hauth _ false (etcdSvcOn_authn Γ mid)) $$ Ha
 
 /-- **`Authenticate` gives `u`'s tokens meeting `Q`, and the login's freshness since `L₀`**, at the endpoints of an

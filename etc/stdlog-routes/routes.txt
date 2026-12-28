@@ -45,3 +45,10 @@ log.Writer
 log.std
 log/slog.SetDefault
 os.Stderr
+# Not about the logger (2026-12-28): what puts a span of a real tracer in a context: otelgrpc's server handler, the SDK's provider, etcd's
+# `traceutil.Init` (which installs one), a remote parent's span. `trace.isSpan` covers otel's no-op spans only, and `v3rpc.grpcCfgOk` says tracing is off.
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler
+go.opentelemetry.io/otel/sdk/trace.NewTracerProvider
+go.etcd.io/etcd/pkg/v3/traceutil.Init
+go.opentelemetry.io/otel/trace.ContextWithRemoteSpanContext
+go.opentelemetry.io/otel/trace.ContextWithSpanContext

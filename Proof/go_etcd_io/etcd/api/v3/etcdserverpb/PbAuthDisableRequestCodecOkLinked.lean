@@ -86,11 +86,18 @@ theorem pbAuthDisableReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbAuthDisableReqC_codecOk_linked
     pbAuthDisableReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.AuthDisableRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthDisableReqC_exactOk_linked : PbExactOk (pbAuthDisableReqC (GF := GF)) pbAuthDisableReqO
+    (fun c => (pbAuthDisableReqC (GF := GF)).data.marshals ((pbAuthDisableReqC (GF := GF)).data.modelOf c)) :=
+  pbAuthDisableReqC_exactOk AuthDisableRequest.wp_PbModelSize AuthDisableRequest.wp_PbModelSizeOwned AuthDisableRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthDisableReqC_codecOk_linked
 #print axioms pbAuthDisableReqC_ownedOk_linked
+#print axioms pbAuthDisableReqC_exactOk_linked
 #print axioms pbAuthDisableReqC_marshalFailOk_linked
 
 end EtcdGrove

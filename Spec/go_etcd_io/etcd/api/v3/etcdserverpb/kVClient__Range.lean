@@ -5,6 +5,7 @@ KV stub; translated for unit C1, the client meets the server). Lean-first (no Ro
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodec
 public import Proof.go_etcd_io.etcd.client.v3.Forward.Outcome
 
 @[expose] public section
@@ -34,7 +35,7 @@ request has no unknown fields (a struct literal) and its encoding is below `grpc
 grpc marshals before it checks a size, `grpcInvokerOk`). -/
 abbrev kVClient.Range.specWith
     (post : (RangeRespM → IProp GF) → Loc → GoInterface → IProp GF) : Prop :=
-  ∀ (kc conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse)
+  ∀ (kc conn : Loc) (addr : List GoString) (Spec : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse)
     (Φ : RangeRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.RangeRequest) (k e : GoString) (opts : GoSlice)
     (vs : List GoInterface) (Ψe : GoString → IProp GF),
@@ -42,7 +43,7 @@ abbrev kVClient.Range.specWith
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/Range" Spec ∗
       metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec (rangeReqOp req k e) Φ Ψe ∗ ctxOk ctx cd ∗ inp ↦ req ∗ req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗
       opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜req.unknownFields' = slice.nil ∧ (pbRangeRequest (GF := GF)).wireLen (rangeReqOp req k e) < grpcMsgMax⌝) }}
+      ⌜req.unknownFields' = slice.nil ∧ (pbRangeRequestU (GF := GF)).wireLen (rangeReqOp req k e) < grpcMsgMax⌝) }}
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.RangeRequest, inp ↦ req') ∗ post Φ resp err ∗

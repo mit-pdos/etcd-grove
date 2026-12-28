@@ -46439,3 +46439,25 @@ The cluster callers still need to select the boot, supply the address
 for backup and transport the initial disk fact. The version of the
 snapshot proof in this branch still imports the two registration axioms.
 Integrate the codec proofs before the final trust check.
+
+## Spans with tracing off only: `trace.isSpan` is otel's two no-op spans (2026-12-28 · #102, branch `zp3-ax-ctx-c/2026-12-28`)
+
+**Supersedes** the span part of "`trace.SpanFromContext`'s `isContext` arm" and "k8s 7f-4 Revision 2", where `isSpan` was any span whose
+methods the caller stated, so that a server with tracing on was covered by assumption.
+
+* **`trace.isSpan` is pure**: a `noopSpan`, or a `noop.Span` with the zero `SpanContext`. Those are the spans otel makes with tracing
+  off, and their methods are translated, so the method facts (`trace.isSpanRaw`) are a theorem (`trace.isSpan_raw`).
+* **Tracing on is given up, on purpose.** `v3rpc.grpcCfgOk` says `EnableDistributedTracing` is false, which holds of every program
+  verified here. With the new `isSpan`, `otelgrpc.NewServerHandler`'s axiom would be false (its handler puts an SDK span in
+  the request's context), so it is deleted, and the arm of `v3rpc.Server` that calls it is dead.
+* **`Tracer.Start` takes `trace.spanCtxOk ctx`**: the no-op tracer may return `ctx`'s own span. `Range`, `RangeStream` and
+  `LeaseRenew` call `Start` on their caller's context, so they take it too.
+* **A gate keeps it so**: `etc/stdlog-check.py` lists the functions that make or attach another span (`otelgrpc.NewServerHandler`,
+  `sdk/trace.NewTracerProvider`, `traceutil.Init`, `trace.ContextWithSpanContext`, `trace.ContextWithRemoteSpanContext`, the methods `TagRPC` and
+  `HandleRPC` of otelgrpc's handler) and fails on any spec, axiom or theorem that names one.
+* **Evidence that nothing else stores a span**: `examples/premisefix/streamctx`, `TestRunCtxNoSpan`.
+* **Rejected:** `isSpan` with a remote parent's `nonRecordingSpan`. Only otelgrpc's handler attaches one.
+
+**`context.WithValue` is a theorem.** The facts about a context's values (`libCtxOk`, `startTimeOk`, `ctxTraceIs`, `spanValOk`,
+`peerCtxOk`, `keepAliveOk`) are in Perennial's chain form (`context.ctxValue`), which follows Go's `value` down the parent fields. They
+were a triple about calling `Value`, which the real `WithValue` could not carry from a parent it knows nothing of.

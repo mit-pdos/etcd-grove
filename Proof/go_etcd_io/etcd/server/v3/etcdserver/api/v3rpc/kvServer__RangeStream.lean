@@ -38,7 +38,7 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     (hRS : EtcdServer.RangeStream.spec (GF := GF) (hG := hG)) :
     v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) := by
   intro p s A cid mid nt E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n C hany
-  wp_start as ⟨#Hsrv, #Hpe, #Hreq, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, Htk, #Hlib, #HtokC, #Hct,
+  wp_start as ⟨#Hsrv, #Hpe, #Hreq, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, Htk, #Hlib, #Hspc, #HtokC, #Hct,
     Hto, Hr, #Hsend, #HΞ, HCur, #HΨ⟩
   ihave #Hsrv' := Hsrv
   iunfold v3rpc.kvServerIs at Hsrv'

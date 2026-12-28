@@ -2,12 +2,13 @@
 module
 
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk0
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk8
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk9
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk10
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk11
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk12
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk19
-public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk21
 
 @[expose] public section
 
@@ -21,6 +22,65 @@ namespace Perennial
 noncomputable section
 
 namespace go_etcd_io.etcd.api.v3.etcdserverpb
+
+class AuthRoleGrantPermissionRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying AuthRoleGrantPermissionRequest.underlying AuthRoleGrantPermissionRequest
+  underlying : go.UnderlyingDirectedEq AuthRoleGrantPermissionRequest.ty AuthRoleGrantPermissionRequest.underlying
+  get_state : ∀ (x : AuthRoleGrantPermissionRequest), go.IsGoStepPureDetTagged under (StructFieldGet AuthRoleGrantPermissionRequest.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : AuthRoleGrantPermissionRequest) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet AuthRoleGrantPermissionRequest.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : AuthRoleGrantPermissionRequest)))
+  get_Name : ∀ (x : AuthRoleGrantPermissionRequest), go.IsGoStepPureDetTagged under (StructFieldGet AuthRoleGrantPermissionRequest.underlying go!"Name") #x (Val #(x.Name'))
+  set_Name : ∀ (x : AuthRoleGrantPermissionRequest) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet AuthRoleGrantPermissionRequest.underlying go!"Name") (PairV #x #y) (Val #(({ x with Name' := y } : AuthRoleGrantPermissionRequest)))
+  get_Perm : ∀ (x : AuthRoleGrantPermissionRequest), go.IsGoStepPureDetTagged under (StructFieldGet AuthRoleGrantPermissionRequest.underlying go!"Perm") #x (Val #(x.Perm'))
+  set_Perm : ∀ (x : AuthRoleGrantPermissionRequest) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet AuthRoleGrantPermissionRequest.underlying go!"Perm") (PairV #x #y) (Val #(({ x with Perm' := y } : AuthRoleGrantPermissionRequest)))
+  get_unknownFields : ∀ (x : AuthRoleGrantPermissionRequest), go.IsGoStepPureDetTagged under (StructFieldGet AuthRoleGrantPermissionRequest.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : AuthRoleGrantPermissionRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet AuthRoleGrantPermissionRequest.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : AuthRoleGrantPermissionRequest)))
+  get_sizeCache : ∀ (x : AuthRoleGrantPermissionRequest), go.IsGoStepPureDetTagged under (StructFieldGet AuthRoleGrantPermissionRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : AuthRoleGrantPermissionRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet AuthRoleGrantPermissionRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : AuthRoleGrantPermissionRequest)))
+  method_set : go.MethodSetIs AuthRoleGrantPermissionRequest.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetName", (some (go.signature.Signature [] false [go.string]))), (go!"GetPerm", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Permission.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType AuthRoleGrantPermissionRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelText", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelTextFields", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)] false []))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelAppend" AuthRoleGrantPermissionRequest.PbModelAppend.impl
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelClone" AuthRoleGrantPermissionRequest.PbModelClone.impl
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelDecode" AuthRoleGrantPermissionRequest.PbModelDecode.impl
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelDecodeField" AuthRoleGrantPermissionRequest.PbModelDecodeField.impl
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelIsInit" AuthRoleGrantPermissionRequest.PbModelIsInit.impl
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelIsNil" AuthRoleGrantPermissionRequest.PbModelIsNil.impl
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelMerge" AuthRoleGrantPermissionRequest.PbModelMerge.impl
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelMergeFrom" AuthRoleGrantPermissionRequest.PbModelMergeFrom.impl
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelReset" AuthRoleGrantPermissionRequest.PbModelReset.impl
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelSelf" AuthRoleGrantPermissionRequest.PbModelSelf.impl
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelSize" AuthRoleGrantPermissionRequest.PbModelSize.impl
+  ptr_PbModelText_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelText" AuthRoleGrantPermissionRequest.PbModelText.impl
+  ptr_PbModelTextFields_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelTextFields" AuthRoleGrantPermissionRequest.PbModelTextFields.impl
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType AuthRoleGrantPermissionRequest.ty) go!"PbModelUnmarshal" AuthRoleGrantPermissionRequest.PbModelUnmarshal.impl
+
+attribute [instance] AuthRoleGrantPermissionRequest.TypeAssumptions.type_repr
+  AuthRoleGrantPermissionRequest.TypeAssumptions.underlying
+  AuthRoleGrantPermissionRequest.TypeAssumptions.get_state
+  AuthRoleGrantPermissionRequest.TypeAssumptions.set_state
+  AuthRoleGrantPermissionRequest.TypeAssumptions.get_Name
+  AuthRoleGrantPermissionRequest.TypeAssumptions.set_Name
+  AuthRoleGrantPermissionRequest.TypeAssumptions.get_Perm
+  AuthRoleGrantPermissionRequest.TypeAssumptions.set_Perm
+  AuthRoleGrantPermissionRequest.TypeAssumptions.get_unknownFields
+  AuthRoleGrantPermissionRequest.TypeAssumptions.set_unknownFields
+  AuthRoleGrantPermissionRequest.TypeAssumptions.get_sizeCache
+  AuthRoleGrantPermissionRequest.TypeAssumptions.set_sizeCache
+  AuthRoleGrantPermissionRequest.TypeAssumptions.method_set
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_method_set
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelAppend_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelClone_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelDecode_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelIsInit_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelIsNil_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelMerge_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelReset_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelSelf_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelSize_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelText_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelTextFields_unfold
+  AuthRoleGrantPermissionRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
 class AuthRoleRevokePermissionRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying AuthRoleRevokePermissionRequest.underlying AuthRoleRevokePermissionRequest
@@ -38,7 +98,7 @@ class AuthRoleRevokePermissionRequest.TypeAssumptions [GooseExts] [GoGlobalConte
   get_sizeCache : ∀ (x : AuthRoleRevokePermissionRequest), go.IsGoStepPureDetTagged under (StructFieldGet AuthRoleRevokePermissionRequest.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
   set_sizeCache : ∀ (x : AuthRoleRevokePermissionRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet AuthRoleRevokePermissionRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : AuthRoleRevokePermissionRequest)))
   method_set : go.MethodSetIs AuthRoleRevokePermissionRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetKey", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"GetRangeEnd", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"GetRole", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType AuthRoleRevokePermissionRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetKey", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"GetRangeEnd", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"GetRole", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType AuthRoleRevokePermissionRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelText", (some (go.signature.Signature [] false [go.string]))), (go!"PbModelTextFields", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)] false []))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelAppend" AuthRoleRevokePermissionRequest.PbModelAppend.impl
   ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelClone" AuthRoleRevokePermissionRequest.PbModelClone.impl
   ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelDecode" AuthRoleRevokePermissionRequest.PbModelDecode.impl
@@ -50,6 +110,8 @@ class AuthRoleRevokePermissionRequest.TypeAssumptions [GooseExts] [GoGlobalConte
   ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelReset" AuthRoleRevokePermissionRequest.PbModelReset.impl
   ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelSelf" AuthRoleRevokePermissionRequest.PbModelSelf.impl
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelSize" AuthRoleRevokePermissionRequest.PbModelSize.impl
+  ptr_PbModelText_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelText" AuthRoleRevokePermissionRequest.PbModelText.impl
+  ptr_PbModelTextFields_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelTextFields" AuthRoleRevokePermissionRequest.PbModelTextFields.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType AuthRoleRevokePermissionRequest.ty) go!"PbModelUnmarshal" AuthRoleRevokePermissionRequest.PbModelUnmarshal.impl
 
 attribute [instance] AuthRoleRevokePermissionRequest.TypeAssumptions.type_repr
@@ -79,6 +141,8 @@ attribute [instance] AuthRoleRevokePermissionRequest.TypeAssumptions.type_repr
   AuthRoleRevokePermissionRequest.TypeAssumptions.ptr_PbModelReset_unfold
   AuthRoleRevokePermissionRequest.TypeAssumptions.ptr_PbModelSelf_unfold
   AuthRoleRevokePermissionRequest.TypeAssumptions.ptr_PbModelSize_unfold
+  AuthRoleRevokePermissionRequest.TypeAssumptions.ptr_PbModelText_unfold
+  AuthRoleRevokePermissionRequest.TypeAssumptions.ptr_PbModelTextFields_unfold
   AuthRoleRevokePermissionRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
 class AuthEnableResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -1026,80 +1090,6 @@ attribute [instance] RangeStreamResponse.TypeAssumptions.type_repr
   RangeStreamResponse.TypeAssumptions.ptr_PbModelSelf_unfold
   RangeStreamResponse.TypeAssumptions.ptr_PbModelSize_unfold
   RangeStreamResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
-
-class KVClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq KVClient.ty KVClient.underlying
-  method_set : go.MethodSetIs KVClient.ty [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType CompactionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType CompactionResponse.ty), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType DeleteRangeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType DeleteRangeResponse.ty), go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType PutRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType PutResponse.ty), go.error]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType RangeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType RangeResponse.ty), go.error]))), (go!"RangeStream", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType RangeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty RangeStreamResponse.ty), go.error]))), (go!"Txn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TxnRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType TxnResponse.ty), go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType KVClient.ty) []
-
-attribute [instance] KVClient.TypeAssumptions.underlying
-  KVClient.TypeAssumptions.method_set
-  KVClient.TypeAssumptions.ptr_method_set
-
-class kVClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying kVClient.underlying kVClient
-  underlying : go.UnderlyingDirectedEq kVClient.ty kVClient.underlying
-  get_cc : ∀ (x : kVClient), go.IsGoStepPureDetTagged under (StructFieldGet kVClient.underlying go!"cc") #x (Val #(x.cc'))
-  set_cc : ∀ (x : kVClient) (y : _root_.Perennial.google_golang_org.grpc.ClientConnInterface), go.IsGoStepPureDetTagged under (StructFieldSet kVClient.underlying go!"cc") (PairV #x #y) (Val #(({ x with cc' := y } : kVClient)))
-  method_set : go.MethodSetIs kVClient.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType kVClient.ty) [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType CompactionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType CompactionResponse.ty), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType DeleteRangeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType DeleteRangeResponse.ty), go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType PutRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType PutResponse.ty), go.error]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType RangeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType RangeResponse.ty), go.error]))), (go!"RangeStream", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType RangeRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(_root_.Perennial.google_golang_org.grpc.ServerStreamingClient.ty RangeStreamResponse.ty), go.error]))), (go!"Txn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TxnRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType TxnResponse.ty), go.error])))]
-  ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"Compact" kVClient.Compact.impl
-  ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"DeleteRange" kVClient.DeleteRange.impl
-  ptr_Put_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"Put" kVClient.Put.impl
-  ptr_Range_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"Range" kVClient.Range.impl
-  ptr_RangeStream_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"RangeStream" kVClient.RangeStream.impl
-  ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"Txn" kVClient.Txn.impl
-
-attribute [instance] kVClient.TypeAssumptions.type_repr
-  kVClient.TypeAssumptions.underlying
-  kVClient.TypeAssumptions.get_cc
-  kVClient.TypeAssumptions.set_cc
-  kVClient.TypeAssumptions.method_set
-  kVClient.TypeAssumptions.ptr_method_set
-  kVClient.TypeAssumptions.ptr_Compact_unfold
-  kVClient.TypeAssumptions.ptr_DeleteRange_unfold
-  kVClient.TypeAssumptions.ptr_Put_unfold
-  kVClient.TypeAssumptions.ptr_Range_unfold
-  kVClient.TypeAssumptions.ptr_RangeStream_unfold
-  kVClient.TypeAssumptions.ptr_Txn_unfold
-
-class KVServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq KVServer.ty KVServer.underlying
-  method_set : go.MethodSetIs KVServer.ty [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType CompactionRequest.ty)] false [(go.GoType.PointerType CompactionResponse.ty), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType DeleteRangeRequest.ty)] false [(go.GoType.PointerType DeleteRangeResponse.ty), go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType PutRequest.ty)] false [(go.GoType.PointerType PutResponse.ty), go.error]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType RangeRequest.ty)] false [(go.GoType.PointerType RangeResponse.ty), go.error]))), (go!"RangeStream", (some (go.signature.Signature [(go.GoType.PointerType RangeRequest.ty), (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty RangeStreamResponse.ty)] false [go.error]))), (go!"Txn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TxnRequest.ty)] false [(go.GoType.PointerType TxnResponse.ty), go.error]))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedKVServer", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType KVServer.ty) []
-
-attribute [instance] KVServer.TypeAssumptions.underlying
-  KVServer.TypeAssumptions.method_set
-  KVServer.TypeAssumptions.ptr_method_set
-
-class UnimplementedKVServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying UnimplementedKVServer.underlying UnimplementedKVServer
-  underlying : go.UnderlyingDirectedEq UnimplementedKVServer.ty UnimplementedKVServer.underlying
-  method_set : go.MethodSetIs UnimplementedKVServer.ty [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType CompactionRequest.ty)] false [(go.GoType.PointerType CompactionResponse.ty), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType DeleteRangeRequest.ty)] false [(go.GoType.PointerType DeleteRangeResponse.ty), go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType PutRequest.ty)] false [(go.GoType.PointerType PutResponse.ty), go.error]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType RangeRequest.ty)] false [(go.GoType.PointerType RangeResponse.ty), go.error]))), (go!"RangeStream", (some (go.signature.Signature [(go.GoType.PointerType RangeRequest.ty), (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty RangeStreamResponse.ty)] false [go.error]))), (go!"Txn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TxnRequest.ty)] false [(go.GoType.PointerType TxnResponse.ty), go.error]))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedKVServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.testEmbeddedByValue", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UnimplementedKVServer.ty) [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType CompactionRequest.ty)] false [(go.GoType.PointerType CompactionResponse.ty), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType DeleteRangeRequest.ty)] false [(go.GoType.PointerType DeleteRangeResponse.ty), go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType PutRequest.ty)] false [(go.GoType.PointerType PutResponse.ty), go.error]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType RangeRequest.ty)] false [(go.GoType.PointerType RangeResponse.ty), go.error]))), (go!"RangeStream", (some (go.signature.Signature [(go.GoType.PointerType RangeRequest.ty), (_root_.Perennial.google_golang_org.grpc.ServerStreamingServer.ty RangeStreamResponse.ty)] false [go.error]))), (go!"Txn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType TxnRequest.ty)] false [(go.GoType.PointerType TxnResponse.ty), go.error]))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedKVServer", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.testEmbeddedByValue", (some (go.signature.Signature [] false [])))]
-
-attribute [instance] UnimplementedKVServer.TypeAssumptions.type_repr
-  UnimplementedKVServer.TypeAssumptions.underlying
-  UnimplementedKVServer.TypeAssumptions.method_set
-  UnimplementedKVServer.TypeAssumptions.ptr_method_set
-
-class UnsafeKVServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq UnsafeKVServer.ty UnsafeKVServer.underlying
-  method_set : go.MethodSetIs UnsafeKVServer.ty [(go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedKVServer", (some (go.signature.Signature [] false [])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType UnsafeKVServer.ty) []
-
-attribute [instance] UnsafeKVServer.TypeAssumptions.underlying
-  UnsafeKVServer.TypeAssumptions.method_set
-  UnsafeKVServer.TypeAssumptions.ptr_method_set
-
-class WatchClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : go.UnderlyingDirectedEq WatchClient.ty WatchClient.underlying
-  method_set : go.MethodSetIs WatchClient.ty [(go!"Watch", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(_root_.Perennial.google_golang_org.grpc.BidiStreamingClient.ty WatchRequest.ty WatchResponse.ty), go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType WatchClient.ty) []
-
-attribute [instance] WatchClient.TypeAssumptions.underlying
-  WatchClient.TypeAssumptions.method_set
-  WatchClient.TypeAssumptions.ptr_method_set
 
 end go_etcd_io.etcd.api.v3.etcdserverpb
 

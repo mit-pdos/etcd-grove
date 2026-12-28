@@ -7,6 +7,7 @@ Closed in `PbWatchRequestCodecOkLinked.lean`. Not registered (`pbModelOf`).
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest__PbModelSize
@@ -354,6 +355,103 @@ theorem pbWatchReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.WatchRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`); every content marshals. -/
+theorem pbWatchReqC_exactOk
+    (wp_Size : WatchRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : WatchRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : WatchRequest.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbWatchReqC (GF := GF)) pbWatchReqO
+      (fun c => (pbWatchReqC (GF := GF)).data.marshals ((pbWatchReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbWatchReqC_ty, pbWatchReqC_roC, pbWatchReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : WatchReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : WatchReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold watchReqOwnC at Hown
+    icases Hown with ⟨%sc, %iv, Hown⟩
+    wp_apply (wp_SizeOwned l c sc iv false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold watchReqOwnC
+    iexists sc', iv
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : WatchReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    rw [watchReqRoC_eq]
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold watchReqSubs at Hsubs
+    icases Hsubs with ⟨%iv, #HR, #HO⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard iv us c b bs true Hl)
+      $$ [$Hat $HR $HO $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbWatchReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : WatchReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold watchReqOwnC at Hown
+    icases Hown with ⟨%sc, %iv, Hown⟩
+    iunfold watchReqOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #HO, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hiv, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, RQ, us, S⟩
+    simp only at hiv hsc
+    subst RQ S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) du iv us c b bs true Hl0)
+      $$ [$Hat $RequestUnion $HO $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨RequestUnion, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold watchReqOwnC watchReqOwnP
+      iexists _, iv
+      iexists (etcdserverpb.WatchRequest.mk st iv us _)
+      isplitl [state RequestUnion HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, Huf⟩
+      iframe HO
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbWatchReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

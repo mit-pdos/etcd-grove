@@ -93,7 +93,7 @@ theorem SaveWithVersion.wp_backup [HasExt netExt] [NetProtoGS] [NetSlotGS]
   · iPkgInit
   ihave Hreg := registered_snapshot ep Svc accept digest hentry $$ [$Hdesc $Haddr]
   wp_apply SaveWithVersion.wp_proof lg cfg ep d b R j qd qc hs ht hb hpart hdb ci V hu hp
-    hclean hpath hfits cd accept digest pbSnapshotRequestT_reg pbSnapshotResponseT_reg
+    hclean hpath hfits cd accept digest pbSnapshotRequestT_ok pbSnapshotResponseT_ok
     (some (fun _ => downloaded accept digest)) $$ [Htok Hcfg Hreg Hctx Hce Hci Hd Hc Hs Ht]
     as %vs %err ⟨Htok, Hr⟩
   · iframe; iframe #

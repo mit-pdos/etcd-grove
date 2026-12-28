@@ -1,7 +1,7 @@
 /-
 Proof of `config.CheckDuplicateURL.spec` (claim #34, stage 2, 2026-11-25): the range over the map and
 over each entry's URLs, a local `map[string]bool` of the URL strings seen (`url.String()`, over
-`http.URLStringAny_spec`); `return true` from inside the inner range on a repeat (the continuation
+`http.URLStringPlain_spec`); `return true` from inside the inner range on a repeat (the continuation
 carried in the loops' invariants), `false` after.
 -/
 module
@@ -94,9 +94,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.config.Assumptions]
 
 theorem config.CheckDuplicateURL.wp_proof
-    (hURL : http.URLStringAny_spec (GF := GF)) :
+    (hURL : http.URLStringPlain_spec (GF := GF)) :
     config.CheckDuplicateURL.spec (GF := GF) (hG := hG) := by
-  intro mp m urls
+  intro mp m urls Hplain
   wp_start as ⟨#Hm, #Hurls⟩
   ihave HΦ' : (∀ b : Bool, Φ #b) $$ [HΦ]
   · iintro %b; iapply HΦ; itrivial
@@ -130,8 +130,9 @@ theorem config.CheckDuplicateURL.wp_proof
       iintro %j %x %hx HQ -
       iNamed HQ
       (try wp_auto)
-      wp_apply (hURL url_ptr (DFrac.own 1) x) $$ [url] as %s ⟨url, -⟩
+      wp_apply (hURL url_ptr (DFrac.own 1) x (Hplain key (by rw [Hvv]; rfl) x (List.mem_of_getElem? hx))) $$ [url] as url
       · iexact url
+      generalize go!"http://" ++ x.Host' = s
       (try wp_auto)
       wp_apply (wp_map_lookup1 (K := GoString) (V := Bool) _ _ ump umm s (DFrac.own 1)) $$ [Hump]
         as Hump

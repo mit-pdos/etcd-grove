@@ -1,6 +1,6 @@
 /-
 `(*etcdserverpb.PutResponse).PbModelClone()` (#37 S4.1; `proto.Clone`): a frozen receiver merged into a new
-`PutResponse{}`, its sub-messages then frozen: the owned object holding exactly its content. Lean-first.
+`PutResponse{}`, owned whole: the object holding exactly its content. Lean-first.
 -/
 module
 
@@ -29,7 +29,7 @@ abbrev PutResponse.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.PutResponse.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.PutResponse.ty) #l'⌝ ∗
-        putRespOwnC l' c }}
+        putRespDecC l' c }}
 
 end spec
 

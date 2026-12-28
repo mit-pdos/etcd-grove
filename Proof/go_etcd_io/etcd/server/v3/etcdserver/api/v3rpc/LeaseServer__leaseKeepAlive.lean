@@ -92,7 +92,7 @@ specification, given a TTL of `0` or the check's verdict. -/
 private theorem ka_dn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
     (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (Kt : w64 → w64 → IProp GF) (j : Nat)
     (q : KaReqM) (id ttl : w64) (hid : q.id = id) :
-    v3rpc.kaStreamSpec s E γl γs tok Dn Kt ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
+    v3rpc.kaStreamSpec s E γl γs tok Dn Kt ∗ upAt (Req := pbLeaseKeepAliveRequestU) γs j q ∗
       (⌜ttl = W64 0⌝ ∨ □ Kt id ttl ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
         (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb id .write)) ⊢
       Dn j (id, ttl) := by
@@ -163,7 +163,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
   icases Hls' with ⟨%Hpn, #Hhdr, #Hle, %lg, #Hlg, #Hlgf⟩
   ihave #Hst' := Hst
   iunfold srvStreamIs at Hst'
-  icases Hst' with ⟨%si, %Hsi, #HRecv, #HSend, #HCtx, #Hwkk, #Hlibk, -, #Hnetci, #Hcausek, -⟩
+  icases Hst' with ⟨%si, %Hsi, #HRecv, #HSend, #HCtx, #Hwkk, #Hlibk, #Hspk, #Hnetci, #Hcausek, -⟩
   iunfold v3rpc.raftLeaseRenew at HRn
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
@@ -191,7 +191,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
   iNamed Hctx2
   wp_auto
   ihave Hinv : iprop(∃ (L : List KaReqM) (Ld : List (w64 × w64)),
-      "Hrt" ∷ srvRecvTok (Req := pbLeaseKeepAliveRequest) γs L ∗
+      "Hrt" ∷ srvRecvTok (Req := pbLeaseKeepAliveRequestU) γs L ∗
       "Hstt" ∷ srvSendTok (Rep := pbLeaseKeepAliveResponse) γs Ld ∗
       "%Hlen" ∷ ⌜Ld.length = L.length⌝ ∗ "HS" ∷ S' ∗ "HR" ∷ A.revR ∗
       "HE" ∷ levelTok v3rpc.ctxErrLvl) $$ [Hrt Hstt HS HR HE]
@@ -260,7 +260,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     wp_apply HRn' $$ [HS HR HE] as %ttl %rerr ⟨⟨HS, HR⟩, HE, Hans⟩
     · iframe; iframe #
     (try wp_auto)
-    ihave ⟨Hrt, #Hupq⟩ := srvRecvTok_upAt (Req := pbLeaseKeepAliveRequest) γs L q $$ Hrt
+    ihave ⟨Hrt, #Hupq⟩ := srvRecvTok_upAt (Req := pbLeaseKeepAliveRequestU) γs L q $$ Hrt
     ihave %Hrn0 := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»
     iunfold v3rpc.renewAns at Hans

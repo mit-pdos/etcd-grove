@@ -19,6 +19,7 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.pkg.v3.traceutil
 public import Perennial.Proof.fmt
+public import Perennial.Proof.context
 public import Proof.fmt.SprintfPure
 public import Spec.go_uber_org.zap.Defs
 
@@ -78,18 +79,33 @@ def traceutil.traceValIs (v : GoInterface) : Option Loc → Prop
 abbrev traceutil.traceKeyVal : GoInterface :=
   interface.mkOk traceutil.TraceKey.ty #(zero_val traceutil.TraceKey)
 
+end defs
+
+section defsLC
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
 /-- **The context `ctx` carries the trace `o`** (persistent): its `Value(TraceKey{})`, from any
-goroutine, returns it (`traceValIs`). -/
+goroutine, returns it (`traceValIs`), as Perennial's chain says (`context.ctxValue`, since 2026-12-28;
+until then a triple of `ctx.Value`, which says nothing of a child of `ctx`: Go's `value` walks the
+parents' fields). -/
 def traceutil.ctxTraceIs (ctx : GoInterfaceOk) (o : Option Loc) : IProp GF :=
-  iprop(□ ∀ Φ : val → IProp GF,
-    ▷ (∀ v : GoInterface, ⌜traceutil.traceValIs v o⌝ -∗ Φ #v) -∗
-      WP (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #traceutil.traceKeyVal)) {{ Φ }})
+  _root_.Perennial.context.ctxValue ctx traceutil.traceKeyVal (traceutil.traceValIs · o)
 
 instance traceutil.ctxTraceIs_persistent (ctx : GoInterfaceOk) (o : Option Loc) :
     Persistent (traceutil.ctxTraceIs (GF := GF) ctx o) := by
   unfold traceutil.ctxTraceIs; infer_instance
 
-end defs
+/-- A context answering `nil` at `TraceKey{}` carries no trace. -/
+theorem traceutil.ctxTraceIs_nil [_root_.Perennial.context.Assumptions] (ctx : GoInterfaceOk) :
+    _root_.Perennial.context.ctxValue (GF := GF) ctx traceutil.traceKeyVal (· = GoInterface.nil) ⊢
+      traceutil.ctxTraceIs ctx none := by
+  unfold traceutil.ctxTraceIs
+  exact _root_.Perennial.context.ctxValue_mono _ _ _ _ (fun v h => Or.inl h)
+
+end defsLC
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -166,35 +182,28 @@ theorem traceutil.fieldsWf_cons_bool [GoLocalContext] [GoSemanticsFunctions] (k 
   · rw [hi]; exact ⟨_, .bool _ _ _ .nil⟩
   · exact h ii hi
 
+end lemmas
+
+section lemmasLC
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
 /-- **`context.TODO()` carries no trace**: its `Value` (`emptyCtx`'s) returns `nil`. -/
-theorem traceutil.ctxTraceIs_todo :
-    ⊢ traceutil.ctxTraceIs (GF := GF) (interface.mk context.todoCtx.ty #(zero_val context.todoCtx))
-      none := by
-  iunfold traceutil.ctxTraceIs
-  imodintro
-  iintro %Φ HΦ
-  wp_method_call
-  wp_auto
-  wp_method_call
-  wp_auto
-  iapply HΦ
-  ipureintro; left; rfl
+theorem traceutil.ctxTraceIs_todo [_root_.Perennial.context.Assumptions] :
+    ⊢ traceutil.ctxTraceIs (GF := GF) _root_.Perennial.context.todoCtxVal none := by
+  iapply traceutil.ctxTraceIs_nil
+  iapply _root_.Perennial.context.ctxValue_todo
 
 /-- **`context.Background()` carries no trace**: its `Value` (`emptyCtx`'s) returns `nil`. -/
-theorem traceutil.ctxTraceIs_background :
-    ⊢ traceutil.ctxTraceIs (GF := GF)
-      (interface.mk context.backgroundCtx.ty #(zero_val context.backgroundCtx)) none := by
-  iunfold traceutil.ctxTraceIs
-  imodintro
-  iintro %Φ HΦ
-  wp_method_call
-  wp_auto
-  wp_method_call
-  wp_auto
-  iapply HΦ
-  ipureintro; left; rfl
+theorem traceutil.ctxTraceIs_background [_root_.Perennial.context.Assumptions] :
+    ⊢ traceutil.ctxTraceIs (GF := GF) _root_.Perennial.context.backgroundCtxVal none := by
+  iapply traceutil.ctxTraceIs_nil
+  iapply _root_.Perennial.context.ctxValue_background
 
-end lemmas
+end lemmasLC
+
 
 end EtcdGrove
 end Perennial

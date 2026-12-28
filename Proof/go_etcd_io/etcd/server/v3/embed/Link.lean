@@ -67,6 +67,7 @@ public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.pkg.v3.flags.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StoppingNotify
+public import Proof.net.http.URLStringPlainLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.Link
 
 @[expose] public section
@@ -191,7 +192,7 @@ theorem embed.Config.wp_AddFlags [HasExt reflectExt] :
 
 theorem embed.Config.wp_InitialClusterFromName :
     EtcdGrove.embed.Config.InitialClusterFromName.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.InitialClusterFromName.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.InitialClusterFromName.wp_proof http.wp_URLStringPlain
 
 theorem embed.Config.wp_PeerURLsMapAndToken :
     EtcdGrove.embed.Config.PeerURLsMapAndToken.spec (GF := GF) (hG := hG) :=
@@ -199,31 +200,31 @@ theorem embed.Config.wp_PeerURLsMapAndToken :
 
 theorem embed.Config.wp_defaultClientHost :
     EtcdGrove.embed.Config.defaultClientHost.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.defaultClientHost.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.defaultClientHost.wp_proof http.wp_URLStringPlain
 
 theorem embed.Config.wp_defaultPeerHost :
     EtcdGrove.embed.Config.defaultPeerHost.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.defaultPeerHost.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.defaultPeerHost.wp_proof http.wp_URLStringPlain
 
 theorem embed.Config.wp_getAdvertiseClientURLs :
     EtcdGrove.embed.Config.getAdvertiseClientURLs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.getAdvertiseClientURLs.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.getAdvertiseClientURLs.wp_proof http.wp_URLStringPlain
 
 theorem embed.Config.wp_getAdvertisePeerURLs :
     EtcdGrove.embed.Config.getAdvertisePeerURLs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.getAdvertisePeerURLs.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.getAdvertisePeerURLs.wp_proof http.wp_URLStringPlain
 
 theorem embed.Config.wp_getListenClientURLs :
     EtcdGrove.embed.Config.getListenClientURLs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.getListenClientURLs.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.getListenClientURLs.wp_proof http.wp_URLStringPlain
 
 theorem embed.Config.wp_getListenPeerURLs :
     EtcdGrove.embed.Config.getListenPeerURLs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.getListenPeerURLs.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.getListenPeerURLs.wp_proof http.wp_URLStringPlain
 
 theorem embed.Config.wp_getMetricsURLs :
     EtcdGrove.embed.Config.getMetricsURLs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.embed.Config.getMetricsURLs.wp_proof http.URLStringAny_ok
+  EtcdGrove.embed.Config.getMetricsURLs.wp_proof http.wp_URLStringPlain
 
 theorem embed.Etcd.wp_Err :
     EtcdGrove.embed.Etcd.Err.spec (GF := GF) (hG := hG) :=

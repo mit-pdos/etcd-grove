@@ -1,12 +1,11 @@
 /-
-`conversion.EnforcePtr(obj)` of a non-nil pointer `p : *T` (`k8s.io/apimachinery`, names-only:
+`conversion.EnforcePtr(obj)` of a non-nil pointer `p : *T` (`k8s.io/apimachinery`:
 `reflect.ValueOf(obj)`, its kind checked, `.Elem()`): the addressable `Value` of the `T` at `p`, for a `T`
 that has a `reflect.Kind` and whose layout no model changes (`go.layoutModelled`): `Value.Elem` reads
 `T`'s kind, and the reflection extension is stuck on a layout-modelled type (#94, 2026-12-15, ledger
 "`conversion.EnforcePtr`'s post for every `GoType`").
 
-The trust boundary: an axiom, `Proof/k8s_io/apimachinery/pkg/conversion/EnforcePtr.lean` (`reflect` is names-only; the reasoning
-principles of `Proof/reflect/Values.lean`). Lean-first (no Rocq counterpart).
+Proved over Perennial's `reflect`. Lean-first (no Rocq counterpart).
 -/
 module
 

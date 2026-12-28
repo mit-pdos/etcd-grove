@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/raft/v3/raftpb/ConfState__PbModelTextFields.lean`:
 -/
 module
 
+public import Net.Proof.models_lab.pbtext.AnySpecs
 public import Spec.go_etcd_io.raft.v3.raftpb.ConfState__PbModelTextFields
 public import Net.Spec.models_lab.pbtext.Encoder__WriteName
 public import Net.Spec.models_lab.pbtext.Encoder__WriteUint
@@ -39,6 +40,10 @@ theorem raftpb.ConfState.PbModelTextFields.wp_proof
     (wp_WriteBool : models_lab.pbtext.Encoder.WriteBool.spec (GF := GF) (hG := hG))
     (wp_WriteUnknown : models_lab.pbtext.Encoder.WriteUnknown.spec (GF := GF) (hG := hG)) :
     raftpb.ConfState.PbModelTextFields.spec (GF := GF) (hG := hG) := by
+  have wp_WriteName := models_lab.pbtext.Encoder.WriteName.any wp_WriteName
+  have wp_WriteUint := models_lab.pbtext.Encoder.WriteUint.any wp_WriteUint
+  have wp_WriteBool := models_lab.pbtext.Encoder.WriteBool.any wp_WriteBool
+  have wp_WriteUnknown := models_lab.pbtext.Encoder.WriteUnknown.any wp_WriteUnknown
   intro p e dq c al
   wp_start as ⟨Hm, He⟩
   iunfold csPtsCC at Hm

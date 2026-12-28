@@ -5,6 +5,7 @@ example, notes/lease-ex-plan.md). Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodec
 
 @[expose] public section
 
@@ -29,7 +30,7 @@ full, `len = cap`: the `append` reallocates): the call's answer (`leaseLeasesCal
 retried. -/
 abbrev retryLeaseClient.LeaseLeases.spec : Prop :=
   ∀ (rlc conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbLeaseLeasesRequest pbLeaseLeasesResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbLeaseLeasesRequestU pbLeaseLeasesResponse)
     (Q : LeaseLeasesRespM → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (inp : Loc) (req : etcdserverpb.LeaseLeasesRequest) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryLeaseAt rlc conn ∗

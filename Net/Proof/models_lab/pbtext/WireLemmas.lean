@@ -201,7 +201,7 @@ theorem wordSub {nw : w64} {a k : Nat} (h : uint.nat nw = a + k) : nw - W64 (k :
 theorem wval_read {num wt : Nat} {v rest : List w8} (h : WVal 10001 num wt v) :
     (wt = 0 ∧ ∃ x, Wire.readVarint (v ++ rest) = some (x, rest)) ∨
     (wt = 1 ∧ v.length = 8 ∧ ∃ x, Wire.readFixed 8 (v ++ rest) = some (x, rest)) ∨
-    (wt = 2 ∧ ∃ body, Wire.readLen (v ++ rest) = some (body, rest)) ∨
+    (wt = 2 ∧ ∃ body, Wire.readLen (v ++ rest) = some (body, rest) ∧ body.length ≤ v.length) ∨
     (wt = 3 ∧ Wire.skipE 10001 num 3 (v ++ rest) = some rest ∧
       ∃ body etag, v = body ++ etag ∧ WFields 10001 body ∧ TagOk false num 4 etag) ∨
     (wt = 5 ∧ v.length = 4 ∧ ∃ x, Wire.readFixed 4 (v ++ rest) = some (x, rest)) := by
@@ -209,7 +209,7 @@ theorem wval_read {num wt : Nat} {v rest : List w8} (h : WVal 10001 num wt v) :
   cases h with
   | varint _ _ _ h => exact .inl ⟨rfl, _, Wire.readVarint_isVarint h rest⟩
   | i64 _ _ _ h => exact .inr (.inl ⟨rfl, h, _, Wire.readFixed_exact 8 v rest h⟩)
-  | len _ _ p b h1 h2 => exact .inr (.inr (.inl ⟨rfl, _, Wire.readLen_exact p b rest h1 h2⟩))
+  | len _ _ p b h1 h2 => exact .inr (.inr (.inl ⟨rfl, _, Wire.readLen_exact p b rest h1 h2, by simp⟩))
   | group d _ body etag hb he =>
     exact .inr (.inr (.inr (.inl ⟨rfl, hs, body, etag, rfl, wfields_mono hb (by omega), he⟩)))
   | i32 _ _ _ h => exact .inr (.inr (.inr (.inr ⟨rfl, h, _, Wire.readFixed_exact 4 v rest h⟩)))

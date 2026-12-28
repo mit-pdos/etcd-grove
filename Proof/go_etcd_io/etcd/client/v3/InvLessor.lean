@@ -46,7 +46,7 @@ handed to the loop the `Once` starts), `stopCtx` (a context), `lg` (non-nil),
 `lessorInv`, at some registry `γr`) and `firstKeepAliveOnce`.
 
 **The keep-alive stream** (`/etcdserverpb.Lease/LeaseKeepAlive`, `isGrpcStream`): requests carry
-their `ID` (`pbLeaseKeepAliveRequest`, shared with the server:
+their `ID` (`pbLeaseKeepAliveRequestU`, shared with the server:
 `etcdserverpb/LeaseKeepAliveMsg.lean`), responses their `ID` and `TTL` and a header
 (`pbLeaseKeepAliveResponse`); the lessor asks nothing of the server's stream specification, and its
 requests carry ghost bounds `0`, whose content the registration's `Up` gives (`kaUpZero`).
@@ -61,6 +61,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
 public import Perennial.Proof.sync
 public import Perennial.Proof.time
 public import Perennial.Std.ListBasics
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodec
 
 @[expose] public section
 
@@ -140,9 +141,9 @@ instance kaUpZero_persistent (Up : Nat → KaReqM → IProp GF) :
 /-- **The keep-alive stream is served at every endpoint in `addrs`** (persistent): some stream specification and some
 content of the requests, given at zero bounds (`kaUpZero`). -/
 def leaseKAStreamsOk (addrs : List GoString) : IProp GF :=
-  iprop(∃ (Up : Nat → (pbLeaseKeepAliveRequest (GF := GF)).M → IProp GF)
+  iprop(∃ (Up : Nat → (pbLeaseKeepAliveRequestU (GF := GF)).M → IProp GF)
       (Spec : StreamSpec (GF := GF) pbLeaseKeepAliveResponse),
-    isGrpcStreamsMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addrs
+    isGrpcStreamsMd (Req := pbLeaseKeepAliveRequestU) (Rep := pbLeaseKeepAliveResponse) addrs
       go!"/etcdserverpb.Lease/LeaseKeepAlive" (fun _ => Up) (fun _ _ => Spec) ∗ kaUpZero Up)
 
 instance leaseKAStreamsOk_persistent (addrs : List GoString) :
@@ -152,9 +153,9 @@ instance leaseKAStreamsOk_persistent (addrs : List GoString) :
 /-- **The keep-alive stream is served at `addr`** (persistent): some stream specification and some
 content of the requests, given at zero bounds (`kaUpZero`). -/
 def leaseKAStreamOk (addr : GoString) : IProp GF :=
-  iprop(∃ (Up : Nat → (pbLeaseKeepAliveRequest (GF := GF)).M → IProp GF)
+  iprop(∃ (Up : Nat → (pbLeaseKeepAliveRequestU (GF := GF)).M → IProp GF)
       (Spec : StreamSpec (GF := GF) pbLeaseKeepAliveResponse),
-    isGrpcStream (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addr
+    isGrpcStream (Req := pbLeaseKeepAliveRequestU) (Rep := pbLeaseKeepAliveResponse) addr
       go!"/etcdserverpb.Lease/LeaseKeepAlive" Up Spec ∗ kaUpZero Up)
 
 instance leaseKAStreamOk_persistent (addr : GoString) :
@@ -196,7 +197,7 @@ keepAliveCtxKey{}, &ctx)`), and (premise fixes 8) whose outgoing metadata is grp
 `closeRequireLeader` calls `FromOutgoingContext` on it). -/
 def kaCtxOk (c : GoInterface) : IProp GF :=
   iprop(∃ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)), ⌜c = GoInterface.ok ci⌝ ∗
-    context.isContext ci cd ∗ context.keepAliveOk ci ∗ metadata.outgoingCtxOk ci)
+    context.isContext ci cd ∗ context.keepAliveOk ci ∗ metadata.outgoingCtxOkC ci)
 
 instance kaCtxOk_persistent (c : GoInterface) : Persistent (kaCtxOk (GF := GF) c) := by
   unfold kaCtxOk; infer_instance

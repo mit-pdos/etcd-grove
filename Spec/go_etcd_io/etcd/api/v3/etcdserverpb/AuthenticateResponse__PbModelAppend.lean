@@ -47,6 +47,27 @@ abbrev AuthenticateResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.AuthenticateResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ authenticateRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **At every size, whatever the size caches hold** (K-a2's repair, `PbExactOk`): if `nil` comes back, the encoding was
+appended and the strings are valid UTF-8. A sub-message's length prefix is compared with what follows it, so a stale or wrapped size is an error. -/
+abbrev AuthenticateResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (us : GoSlice) (c : AuthenticateRespC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.AuthenticateResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.AuthenticateResponse, go!"Token"] ↦{dq} c.token ∗
+      optHdr ph c.header ∗
+      l.[etcdserverpb.AuthenticateResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.AuthenticateResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.AuthenticateResponse, go!"Token"] ↦{dq} c.token ∗
+      l.[etcdserverpb.AuthenticateResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ authenticateRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        ⌜models_lab.pbcodec.utf8Valid c.token = true⌝) }}
+
 /-- See the file header (`specFail`). -/
 abbrev AuthenticateResponse.PbModelAppend.specFail : Prop :=
   ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (us : GoSlice) (c : AuthenticateRespC) (b : GoSlice) (bs : List w8)

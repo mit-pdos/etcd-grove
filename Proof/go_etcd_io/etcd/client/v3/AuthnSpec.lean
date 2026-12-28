@@ -10,6 +10,8 @@ public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.client.v3.ClientUser
 public import Proof.go_etcd_io.etcd.server.v3.auth.PasswordOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LoginFloor
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
 
@@ -60,7 +62,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `etcdAuthenticateSpecWMd` at the messages' models. -/
 def etcdAuthenticateSpecMd (γa : auth.AuthNames) :
-    GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+    GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse :=
   etcdAuthenticateSpecWMd γa
 
 /-- **`etcdAuthenticateSpecWMd`, the continuation also told that the reply's token has a positive index**
@@ -80,7 +82,7 @@ def etcdAuthenticateSpecWPMd (γa : auth.AuthNames) (γr : ReadNames) :
 
 /-- `etcdAuthenticateSpecWPMd` at the messages' models. -/
 def etcdAuthenticateSpecPMd (γa : auth.AuthNames) (γr : ReadNames) :
-    GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+    GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse :=
   etcdAuthenticateSpecWPMd γa γr
 
 /-- The positive-index spec is the plain one's, at the bound 0 and a continuation that ignores the index and the

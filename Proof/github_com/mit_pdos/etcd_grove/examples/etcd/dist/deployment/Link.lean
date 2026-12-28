@@ -41,6 +41,7 @@ public import Perennial.Proof.crypto.sha1.Link
 public import Proof.net.http.Axioms
 public import Proof.fmt.ErrorfStrs
 public import Proof.io.fs.FileMode__String
+public import Proof.net.http.URLStringPlainLinked
 
 @[expose] public section
 
@@ -144,13 +145,16 @@ theorem Deployment.wp_Node :
     EtcdGrove.etcd_dist.Deployment.Node.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.Deployment.Node.wp_proof
 
+theorem types.URLs.wp_StringSliceP :
+    EtcdGrove.types.URLs.StringSlice.specP (GF := GF) (hG := hG) :=
+  EtcdGrove.types.URLs.StringSlice.wp_proofP http.wp_URLStringPlain
 theorem Deployment.wp_Stops :
     EtcdGrove.etcd_dist.Deployment.Stops.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.Deployment.Stops.wp_proof
 
 theorem types.URLs.wp_StringSlicePlain :
     EtcdGrove.types.URLs.StringSlicePlain.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.types.URLs.StringSlicePlain.wp_proof http.URLStringAny_ok
+  EtcdGrove.types.URLs.StringSlicePlain.wp_proof types.URLs.wp_StringSliceP
 
 theorem membership.wp_computeMemberIDOne :
     EtcdGrove.membership.computeMemberID.specOne (GF := GF) (hG := hG) :=
@@ -158,7 +162,7 @@ theorem membership.wp_computeMemberIDOne :
 
 theorem types.URLs.wp_StringSlice :
     EtcdGrove.types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.types.URLs.StringSlice.wp_proof http.URLStringAny_ok
+  EtcdGrove.types.URLs.StringSlice.wp_proof http.wp_URLStringPlain
 
 theorem membership.wp_newMemberOne :
     EtcdGrove.membership.newMember.specOne (GF := GF) (hG := hG) :=

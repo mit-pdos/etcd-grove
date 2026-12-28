@@ -73,7 +73,6 @@ Perennial.EtcdGrove.bbolt.cc_wp_Receive  # misnamed
 Perennial.EtcdGrove.bbolt.cc_wp_TryReceive  # misnamed
 Perennial.EtcdGrove.bbolt.cc_wp_tryClose  # misnamed
 Perennial.EtcdGrove.bbolt.node_minKeys_wp  # misnamed
-Perennial.EtcdGrove.bootstrap.peerGetQ_lit  # uncredited
 Perennial.EtcdGrove.io.wp_limReader_Read  # misnamed
 Perennial.EtcdGrove.io.wp_limitedReader_Read  # misnamed
 Perennial.EtcdGrove.io.wp_secReader_Read  # misnamed
@@ -89,7 +88,6 @@ Perennial.EtcdGrove.wp_pathError_Unwrap  # misnamed
 Perennial.EtcdGrove.wp_todoCtx_Done'  # misnamed
 Perennial.EtcdGrove.zap_wp_AddSync_init  # misnamed
 Perennial.EtcdGrove.zap_wp_NewNop_init  # misnamed
-Perennial.EtcdGrove.zap_wp_Sugar_init  # misnamed
 Perennial.EtcdGrove.zap_wp_newSinkRegistry_init  # misnamed
 Perennial.EtcdGrove.zap_wp_normalizeScheme_file  # misnamed
 Perennial.gryff.wp_kit_Register  # misnamed

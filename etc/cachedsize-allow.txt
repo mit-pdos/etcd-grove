@@ -1282,3 +1282,59 @@ spec Spec/go_etcd_io/etcd/api/v3/authpb/User__PbModelSize.lean User.PbModelSize.
 # Both generated bodies are proved on these same two unchanged cells.
 spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelSize.wp_proofRestore 1
 spec Proof/go_etcd_io/etcd/etcdutl/v3/snapshot/RestoreMetadataLinked.lean etcdserverpb.Metadata.PbModelAppend.wp_proofRestore 1
+#
+# The lines below (grpc's CodecOk, K-a2): approved by coordinator-E, 2026-12-28 (#102 8151904524).
+# (K-a2, 2026-12-28) PbExactOk, a conjunct of grpc's CodecOk: at EVERY content, what a method returning nil has written.
+# Its cached calls are PbModelSize(false) followed by PbModelAppend(b, true) on the message held (`pbHeld`: owned, or
+# frozen with its carrier). The append clause assumes nothing of the caches (none may be stale): it says the bytes appended
+# are the content's encoding "if err = nil", whatever sizes were cached, so there is no freshness premise to forget. It is
+# proved per type from its PbModelAppend proof, never asserted. pbExactOk_intro: the same calls, as its hypotheses.
+spec Proof/google_golang_org/protobuf/proto/PbExactOk.lean PbExactOk 2
+spec Proof/google_golang_org/protobuf/proto/PbExactOk.lean pbExactOk_intro 4
+# Types with no message field: the append reads no cache at all, `cached` is dead.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionRequest__PbModelAppend.lean AuthRoleRevokePermissionRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordRequest__PbModelAppend.lean AuthUserChangePasswordRequest.PbModelAppend.specFail 1
+# Types whose sub-messages have no message field: the append calls PbModelSize(true) on each; that method's spec takes a
+# stale cache (it returns the recorded size, which is the content's by pbCacheInv, or computes it), so any cache is fine.
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelAppend.lean AuthUserAddRequest.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionRequest__PbModelAppend.lean AuthRoleGrantPermissionRequest.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean WatchRequest.PbModelAppend.specExact 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelAppend.lean watchReqAppendExT 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/PutResponse__PbModelAppend.lean PutResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelAppend.lean RangeResponse.PbModelAppend.specExact 1
+# Twenty-seven more replies, the same kind (#102 8154537298).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmResponse__PbModelAppend.lean AlarmResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableResponse__PbModelAppend.lean AuthDisableResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthEnableResponse__PbModelAppend.lean AuthEnableResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleAddResponse__PbModelAppend.lean AuthRoleAddResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleDeleteResponse__PbModelAppend.lean AuthRoleDeleteResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetResponse__PbModelAppend.lean AuthRoleGetResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGrantPermissionResponse__PbModelAppend.lean AuthRoleGrantPermissionResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleListResponse__PbModelAppend.lean AuthRoleListResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleRevokePermissionResponse__PbModelAppend.lean AuthRoleRevokePermissionResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthStatusResponse__PbModelAppend.lean AuthStatusResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddResponse__PbModelAppend.lean AuthUserAddResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserChangePasswordResponse__PbModelAppend.lean AuthUserChangePasswordResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserDeleteResponse__PbModelAppend.lean AuthUserDeleteResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetResponse__PbModelAppend.lean AuthUserGetResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGrantRoleResponse__PbModelAppend.lean AuthUserGrantRoleResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserListResponse__PbModelAppend.lean AuthUserListResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserRevokeRoleResponse__PbModelAppend.lean AuthUserRevokeRoleResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelAppend.lean AuthenticateResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/CompactionResponse__PbModelAppend.lean CompactionResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DefragmentResponse__PbModelAppend.lean DefragmentResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/HashKVResponse__PbModelAppend.lean HashKVResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelAppend.lean LeaseGrantResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseKeepAliveResponse__PbModelAppend.lean LeaseKeepAliveResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseLeasesResponse__PbModelAppend.lean LeaseLeasesResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseRevokeResponse__PbModelAppend.lean LeaseRevokeResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseTimeToLiveResponse__PbModelAppend.lean LeaseTimeToLiveResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/MoveLeaderResponse__PbModelAppend.lean MoveLeaderResponse.PbModelAppend.specExact 1
+# What CodecOk gives of the real method, read out of PbExactOk (theorems, used by the exclusion proofs only).
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.size_keeps 1
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.append_enc 1
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.size_keeps 1
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.append_enc 1
+# The lying model's marshal, proved never to return nil (axiomcx: the counterexample CodecOk excludes).
+spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieMsg_never_marshals 1
+spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean s_lieMsg_never_marshals 1

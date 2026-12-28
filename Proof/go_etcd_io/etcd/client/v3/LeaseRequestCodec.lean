@@ -7,7 +7,7 @@ protobuf instances (`etcdserverpb/PbLease*Request.lean`), with the bridge `Codec
 - `send` (every one): an owned message, the instance's `ownC`, at a content `toM` reads as the model, with no
   unknown fields. The old `send` gives it (`*_send_sendU`: a literal's nil unknown fields hold `[]`).
 - `recv`, two shapes:
-  * **frozen** (Revoke, Leases): `∃ c, roC l c ∗ ⌜toM c = m⌝`, the decoded message frozen by the instance's
+  * **frozen** (Revoke): `∃ c, roC l c ∗ ⌜toM c = m⌝`, the decoded message frozen by the instance's
     freeze law (a hypothesis, `*FreezeLaw`, #37's); `recvOwn` `True` as before. The new `recv` gives the old
     one (`*_recvU_recv`: the frozen cells).
   * **owned** (Grant, TimeToLive): `recv` only `⌜l ≠ null⌝`, and `recvOwn` the instance's `ownC` at a content
@@ -167,7 +167,7 @@ def leaseGrantReqRecvOwnU (l : Loc) (m : w64 × w64) : IProp GF :=
 
 /-- **`pbLeaseGrantRequest` restated over the instance.** -/
 def pbLeaseGrantRequestU : ProtoMsg GF :=
-  { pbLeaseGrantRequest with send := leaseGrantReqSendU, recv := leaseGrantReqRecvU,
+  { pbLeaseGrantRequest with enc := some leaseGrantReqEncU, send := leaseGrantReqSendU, recv := leaseGrantReqRecvU,
                              recv_persistent := fun _ _ => by unfold leaseGrantReqRecvU; infer_instance,
                              recvOwn := leaseGrantReqRecvOwnU }
 
@@ -292,7 +292,7 @@ instance leaseRevokeReqRecvU_persistent (l : Loc) (m : w64) :
 
 /-- **`pbLeaseRevokeRequest` restated over the instance.** -/
 def pbLeaseRevokeRequestU : ProtoMsg GF :=
-  { pbLeaseRevokeRequest with send := leaseRevokeReqSendU, recv := leaseRevokeReqRecvU,
+  { pbLeaseRevokeRequest with enc := some leaseRevokeReqEncU, send := leaseRevokeReqSendU, recv := leaseRevokeReqRecvU,
                               recv_persistent := fun l m => leaseRevokeReqRecvU_persistent l m }
 
 theorem pbLeaseRevokeRequestU_send : (pbLeaseRevokeRequestU (GF := GF)).send = leaseRevokeReqSendU := rfl
@@ -409,11 +409,9 @@ message, owned. -/
 def leaseTTLReqRecvOwnU (l : Loc) (m : w64 × Bool) : IProp GF :=
   iprop(∃ c : LeaseTTLReqC, (pbLeaseTTLReqO (GF := GF)).ownC l c ∗ ⌜leaseTTLReqToM c = m⌝)
 
-/-- **`pbLeaseTimeToLiveRequest` restated over the instance.** -/
+/-- **`pbLeaseTimeToLiveRequest`, its sender's message held through the instance**: a proved codec (2026-12-28). -/
 def pbLeaseTimeToLiveRequestU : ProtoMsg GF :=
-  { pbLeaseTimeToLiveRequest with send := leaseTTLReqSendU, recv := leaseTTLReqRecvU,
-                                  recv_persistent := fun _ _ => by unfold leaseTTLReqRecvU; infer_instance,
-                                  recvOwn := leaseTTLReqRecvOwnU }
+  { pbLeaseTimeToLiveRequest with enc := some leaseTTLReqEncU, send := leaseTTLReqSendU }
 
 theorem pbLeaseTimeToLiveRequestU_send :
     (pbLeaseTimeToLiveRequestU (GF := GF)).send = leaseTTLReqSendU := rfl
@@ -495,10 +493,11 @@ theorem pbLeaseTimeToLiveRequestU_codecAt :
     exact .rfl
   · intro l c _ _ _
     change leaseTTLReqOwnC l c ⊢
-      |={⊤}=> leaseTTLReqRecvU l (leaseTTLReqToM c) ∗ leaseTTLReqRecvOwnU l (leaseTTLReqToM c)
+      |={⊤}=> (pbLeaseTimeToLiveRequest (GF := GF)).recv l (leaseTTLReqToM c) ∗
+        (pbLeaseTimeToLiveRequest (GF := GF)).recvOwn l (leaseTTLReqToM c)
     iintro H
     icases leaseTTLReqOwnC_nn l c $$ H with ⟨H, %Hnn⟩
-    imodintro
+    iapply (leaseTTLReq_recvU_recv l (leaseTTLReqToM c))
     unfold leaseTTLReqRecvU leaseTTLReqRecvOwnU
     simp only [pbLeaseTTLReqO_ownC_eq]
     isplitr
@@ -514,25 +513,11 @@ theorem pbLeaseTimeToLiveRequestU_codecAt :
 def leaseLeasesReqSendU (l : Loc) (_ : Unit) : IProp GF :=
   iprop(∃ c : LeaseLeasesReqC, (pbLeaseLeasesReqO (GF := GF)).ownC l c ∗ ⌜c.uf = []⌝)
 
-/-- **A received `*LeaseLeasesRequest`** (restated): frozen. -/
-def leaseLeasesReqRecvU (l : Loc) (_ : Unit) : IProp GF :=
-  iprop(∃ c : LeaseLeasesReqC, (pbLeaseLeasesReqC (GF := GF)).data.roC l c)
-
-instance leaseLeasesReqRecvU_persistent (l : Loc) (m : Unit) :
-    Persistent (leaseLeasesReqRecvU (GF := GF) l m) := by
-  unfold leaseLeasesReqRecvU; simp only [pbLeaseLeasesReqC_roC]; infer_instance
-
-/-- **`pbLeaseLeasesRequest` restated over the instance.** -/
+/-- **`pbLeaseLeasesRequest`, its sender's message held through the instance**: a proved codec (2026-12-28). -/
 def pbLeaseLeasesRequestU : ProtoMsg GF :=
-  { pbLeaseLeasesRequest with send := leaseLeasesReqSendU, recv := leaseLeasesReqRecvU,
-                              recv_persistent := fun l m => leaseLeasesReqRecvU_persistent l m }
+  { pbLeaseLeasesRequest with enc := some leaseLeasesReqEncU, send := leaseLeasesReqSendU }
 
 theorem pbLeaseLeasesRequestU_send : (pbLeaseLeasesRequestU (GF := GF)).send = leaseLeasesReqSendU := rfl
-
-/-- **`LeaseLeasesRequest`'s freeze law** (#37's, to come): a hypothesis of the bridge until it lands. -/
-abbrev leaseLeasesReqFreezeLaw : Prop :=
-  ∀ (l : Loc) (c : LeaseLeasesReqC),
-    (pbLeaseLeasesReqO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbLeaseLeasesReqC (GF := GF)).data.roC l c
 
 open Iris.ProofMode in
 /-- **The old `send` gives the restated one.** -/
@@ -553,17 +538,9 @@ theorem leaseLeasesReq_send_sendU (l : Loc) (m : Unit) :
   · ipureintro; rfl
 
 open Iris.ProofMode in
-/-- **The restated `recv` gives the old one** (`True`). -/
-theorem leaseLeasesReq_recvU_recv (l : Loc) (m : Unit) :
-    leaseLeasesReqRecvU (GF := GF) l m ⊢ (pbLeaseLeasesRequest (GF := GF)).recv l m := by
-  simp only [pbLeaseLeasesRequest]
-  iintro -
-  ipureintro; trivial
-
-open Iris.ProofMode in
-/-- **The lease-list request model, restated, is protobuf's codec at `pbLeaseLeasesReqC`** (given the
-instance's freeze law). -/
-theorem pbLeaseLeasesRequestU_codecAt (hfz : leaseLeasesReqFreezeLaw (GF := GF)) :
+/-- **The lease-list request model, restated, is protobuf's codec at `pbLeaseLeasesReqC`** (nothing of the
+decoded message is read). -/
+theorem pbLeaseLeasesRequestU_codecAt :
     (pbLeaseLeasesRequestU (GF := GF)).CodecAtE leaseLeasesReqEncU pbLeaseLeasesReqC pbLeaseLeasesReqO
       leaseLeasesReqToM := by
   refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
@@ -594,18 +571,10 @@ theorem pbLeaseLeasesRequestU_codecAt (hfz : leaseLeasesReqFreezeLaw (GF := GF))
   · intro l
     exact .rfl
   · intro l c _ _ _
-    have hfz' : leaseLeasesReqOwnC l c ⊢ |={⊤}=> leaseLeasesReqRoC l c := hfz l c
-    change leaseLeasesReqOwnC l c ⊢ |={⊤}=> leaseLeasesReqRecvU l (leaseLeasesReqToM c) ∗ iprop(True)
-    iintro H
-    ihave Hr := hfz' $$ H
-    imod Hr with Hr
+    change leaseLeasesReqOwnC l c ⊢ |={⊤}=> iprop(True) ∗ iprop(True)
+    iintro -
     imodintro
-    isplitl
-    · unfold leaseLeasesReqRecvU
-      simp only [pbLeaseLeasesReqC_roC]
-      iexists c
-      iexact Hr
-    · ipureintro; trivial
+    isplit <;> ipureintro <;> trivial
 
 end defs
 

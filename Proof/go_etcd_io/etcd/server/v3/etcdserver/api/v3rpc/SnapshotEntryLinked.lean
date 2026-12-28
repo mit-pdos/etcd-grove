@@ -78,7 +78,7 @@ theorem serves_snapshot (ics sics : List GoFunc)
     (fun _ sg => delivery sg accept digest), (fun _ => downloaded accept digest)
   iframe Hrun
   isplitr
-  · ipureintro; exact ⟨pbSnapshotRequestT_reg, pbSnapshotResponseT_reg, rfl⟩
+  · ipureintro; exact ⟨pbSnapshotRequestT_ok, pbSnapshotResponseT_ok, rfl, nofun⟩
   isplitr
   · iintro !> %i %m H; iexact H
   isplitr

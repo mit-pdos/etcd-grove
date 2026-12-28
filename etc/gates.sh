@@ -241,6 +241,8 @@ return $fail
 sec_goose() {
 fail=0
 # 4. the translations and the examples' go.mod pins, 5. the generated initializers
+# its selftest: a stray entry in a project's pbtext lists or record fails --check
+python3 etc/goose.py --selftest > "$tmp/gooses.log" 2>&1 && tail -1 "$tmp/gooses.log" || { echo "goose selftest: FAILED"; tail -10 "$tmp/gooses.log"; fail=1; }
 if python3 etc/goose.py --check > "$tmp/goose.log" 2>&1; then
   echo "goose: ok ($(grep -c 'is up to date' "$tmp/goose.log") projects up to date)"
 else
@@ -327,7 +329,7 @@ if python3 etc/gen-pbschema.py --check > "$tmp/pbschemagen.log" 2>&1; then
 else
   echo "gen-pbschema: FAILED"; tail -10 "$tmp/pbschemagen.log"; fail=1
 fi
-# the premises of `InternalRaftStringer.String.implOk` cover every message an `InternalRaftRequest` can hold,
+# the premises of `InternalRaftStringer.String.spec` cover every message an `InternalRaftRequest` can hold,
 # by the same descriptors (etc/irr-levels-check.py, with its negative tests; seconds)
 python3 etc/irr-levels-check.py --selftest || fail=1
 # the hand-written wire trees (`VTree`s, proto/Store.lean) have the fields of the generated Go structs,
@@ -338,6 +340,10 @@ if python3 etc/pbtree-check.py --check > "$tmp/pbtree.log" 2>&1; then
 else
   echo "pbtree-check: FAILED"; tail -30 "$tmp/pbtree.log"; fail=1
 fi
+# a message model accepted as protobuf's codec (`CodecOk`) is of a Go type whose methods pbgen generates (goose.py --check
+# above regenerates them): the statement's list of them (`pbgenTys`) is the projects' roots, and no such method is hand-written
+python3 etc/gen-pbgen-tys.py --selftest > "$tmp/pbgentys.log" || { echo "gen-pbgen-tys selftest: FAILED"; fail=1; }
+python3 etc/gen-pbgen-tys.py --check || fail=1
 # every axiom returning holding an RWMutex reader slot charges a token (begin-tok; reads the sources,
 # and the Go sources in .lake/goose that goose.py above clones: so after it, in this section)
 python3 etc/reader-slot-check.py || fail=1
@@ -443,15 +449,17 @@ for x in $pbinputs; do
   fi
 done
 # the same-package methods' prefix: no Go code names it but the generated files, the proto model and
-# their tests (#37, D1's condition 1: no other code may reach the methods); also not pbdesc (which
+# their tests (#37, D1's condition 1: no other code may reach the methods; golang/protobuf's model calls
+# `PbModelCompactText` in `CompactTextString`); also not pbdesc (which
 # refuses a type that has the prefix), pbgenrand's tests of that refusal and of the methods, embedcheck
 # and the S1 vectors' test (which name it in comments)
 if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel_gen.go' ':!*pbmodel_gen_test.go' ':!*pbtext_gen.go' ':!*pbtext_gen_test.go' \
      ':!models/pbtexttest/pbtexttest.go' ':!models/pbtext/pbtext.go' \
      ':!models/protobuf-go/' ':!models/internal/pbmodeltest/' ':!models/internal/pbgenrand/cache_test.go' \
+     ':!models/golang-protobuf/proto/model.go' ':!models/golang-protobuf/proto/text_encode.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
-     ':!examples/pbschema/d1post_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
+     ':!examples/pbschema/d1post_test.go' ':!examples/axiomcx/grpccodecok/grpccodecok_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
   echo "models: Go code outside the generated files names the PbModel prefix (above)" >> "$tmp/nm.log"; nm=1
 fi
 # not modelled is stuck (models/README.md, "Not modelled: stuck"; #37, the S3 review's item 1, and

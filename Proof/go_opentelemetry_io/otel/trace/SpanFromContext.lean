@@ -34,10 +34,10 @@ theorem trace.SpanFromContext.wp_proof : trace.SpanFromContext.spec (GF := GF) (
   · iapply isPkgInit_access $$ Hpkg
   iunfold go_opentelemetry_io.otel.trace.traceInit at Hf
   icases Hf with ⟨%x, #Hv⟩
-  ihave #Hnoop := trace.isSpan_noopSpan (GF := GF) x
+  have hnoop := trace.isSpan_noopSpan x
   -- `ctx.Value(currentSpanKey)`: `nil` or a span, in both cases of the premise
   ihave Hval : iprop(∀ Ψ : val → IProp GF,
-      (∀ w : GoInterface, (⌜w = GoInterface.nil⌝ ∨ trace.isSpan w) -∗ Ψ #w) -∗
+      (∀ w : GoInterface, ⌜w = GoInterface.nil ∨ trace.isSpan w⌝ -∗ Ψ #w) -∗
       WP (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #trace.spanKeyVal)) {{ Ψ }}) $$ [Hc]
   · icases Hc with (%Hctx | Hsc)
     · subst Hctx
@@ -46,31 +46,31 @@ theorem trace.SpanFromContext.wp_proof : trace.SpanFromContext.spec (GF := GF) (
         trace.spanKeyVal (· = GoInterface.nil)) $$ [] as %w %hw
       · iapply _root_.Perennial.context.ctxValue_todo
       iapply HΨ
-      ileft; ipureintro; exact hw
+      ipureintro; exact Or.inl hw
     · iunfold trace.spanCtxOk at Hsc
-      icases Hsc with ⟨%R, #HR, #HV⟩
       iintro %Ψ HΨ
-      wp_apply HV as %w %hw
+      wp_apply (_root_.Perennial.context.ctxValue_Value ctx trace.spanKeyVal _) $$ [Hsc] as %w %hw
+      · iexact Hsc
       iapply HΨ
-      iapply HR $$ %w %hw
+      ipureintro; exact hw
   wp_auto
-  wp_apply Hval as %w Hw
-  icases Hw with (%hn | #Hs)
+  wp_apply Hval as %w %hw
+  rcases hw with hn | hs
   · subst hn
     wp_auto
-    iapply HΦ $$ Hnoop
+    iapply HΦ; ipureintro; exact hnoop
   · cases w with
     | nil =>
       wp_auto
-      iapply HΦ $$ Hnoop
+      iapply HΦ; ipureintro; exact hnoop
     | ok ii =>
       cases h : go.typeSetContains ii.ty trace.Span.ty
       · simp only [h, Bool.false_eq_true, ↓reduceIte]
         wp_auto
-        iapply HΦ $$ Hnoop
+        iapply HΦ; ipureintro; exact hnoop
       · simp only [h, ↓reduceIte]
         wp_auto
-        iapply HΦ $$ Hs
+        iapply HΦ; ipureintro; exact hs
 
 end proof
 

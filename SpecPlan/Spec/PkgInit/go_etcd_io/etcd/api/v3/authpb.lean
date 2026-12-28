@@ -7,6 +7,7 @@ public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.reflect.protorefl
 public import SpecPlan.Spec.PkgInit.google_golang_org.protobuf.runtime.protoimpl
 public import SpecPlan.Spec.PkgInit.models_lab.pbcodec
 public import Perennial.Proof.sync.atomic.Base
+public import SpecPlan.Spec.PkgInit.models_lab.pbtext
 
 @[expose] public section
 noncomputable section

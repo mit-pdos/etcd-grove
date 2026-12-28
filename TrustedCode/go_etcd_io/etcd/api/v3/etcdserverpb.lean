@@ -166,29 +166,6 @@ noncomputable def AlarmType.String.impl : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-! (etcd-grove#94 N8, 2026-12-15, coordinator-E 7742572960) goose `trusted` (`Code/go_etcd_io/etcd/api/v3/etcdserverpb.toml`): not translated.
-Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
-`GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). -/
-
-/-- `raft_internal_stringer.go:85-121` `func (as *txnRequestStringer) String() string`: formats the request's
-comparisons (a value comparison through `newLoggableValueCompare`, its value redacted to its size; the others
-by protobuf's `String()`) and its success and failure operations (`loggableRequestOp`: a put redacted by
-`newLoggablePutRequest`, a nested txn by another `txnRequestStringer`), as a `loggableTxnRequest`'s `String()`.
-**Not a model**: an `opaque` body (#94 batch S, helper ctx, 2026-12-16); the claim made about it is its
-trust-boundary axiom `txnRequestStringer.String.implOk`, which has a model witness
-`txnRequestStringer.String.implOk_witness` (in the axiom's file,
-`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean`). -/
-opaque txnRequestStringer.String.impl [GooseExts] [GoGlobalContext] : val
-
-/-- `raft_internal_stringer.go:30-77` `func (as *InternalRaftStringer) String() string`: formats the request `as.Request`
-as one line: for a lease grant or revoke, an authentication, a user's addition or password change, a put or a
-transaction, the header by protobuf's `String()` and the request with its passwords left out and its values
-redacted to their sizes (`NewLoggablePutRequest`, `NewLoggableTxnRequest`); any other by protobuf's `String()`.
-**Not a model**: an `opaque` body (2026-12-28); the claim made about it is its trust-boundary axiom
-`InternalRaftStringer.String.implOk`, which has a model witness `InternalRaftStringer.String.implOk_witness`
-(in the axiom's file, `Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftStringer__String.lean`). -/
-opaque InternalRaftStringer.String.impl [GooseExts] [GoGlobalContext] : val
-
 end code
 end
 

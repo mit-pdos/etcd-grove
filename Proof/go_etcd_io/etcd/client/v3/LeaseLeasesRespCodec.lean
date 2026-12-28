@@ -29,12 +29,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
-/-- **The encodings of a `*pb.LeaseLeasesResponse` holding `m`** (heap-free): `leaseLeasesRespEnc` of a
-content whose model is `m`, with valid unknown fields at every level and a header. -/
-def leaseLeasesRespRepEnc : LeaseLeasesRespM → List w8 → Prop :=
-  wireEncRel leaseLeasesRespToM (fun c => leaseLeasesRespUfValid c ∧ c.header.isSome = true)
-    leaseLeasesRespEnc
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

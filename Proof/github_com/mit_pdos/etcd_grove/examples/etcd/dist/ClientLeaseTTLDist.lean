@@ -56,7 +56,7 @@ theorem Client_LeaseTimeToLive_dist.wp_proof
   icases view.outMD_of_ctxOk ci cd $$ Hctx with ⟨%om, #Hom⟩
   ihave Hopts := leaseOptsAt_nil_v (GF := GF)
   wp_apply (wp_TimeToLive lp conn [ep]
-      (GrpcSpec.md (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse)
+      (GrpcSpec.md (Req := pbLeaseTimeToLiveRequestU) (Rep := pbLeaseTimeToLiveResponse)
         (etcdLeaseTTLSpecV (GF := GF)))
       (fun (m : LeaseTTLRespM) => (iprop(⌜m.id = id⌝) : IProp GF))
       ci om cd id slice.nil []) $$ [$Hlt $Hopts] as %resp %err ⟨Hlt, Hres⟩

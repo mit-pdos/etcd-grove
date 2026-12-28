@@ -53,6 +53,10 @@ theorem AuthRoleRevokePermissionRequest.wp_PbModelAppend : AuthRoleRevokePermiss
   AuthRoleRevokePermissionRequest.PbModelAppend.wp_proof models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendString.wp
     models_lab.pbcodec.ValidString.wp models_lab.pbcodec.AppendBytes.wp
 
+theorem AuthRoleRevokePermissionRequest.wp_PbModelAppendFail : AuthRoleRevokePermissionRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthRoleRevokePermissionRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendString.wp
+    models_lab.pbcodec.ValidString.wp models_lab.pbcodec.AppendBytes.wp
+
 theorem AuthRoleRevokePermissionRequest.wp_PbModelDecodeField : AuthRoleRevokePermissionRequest.PbModelDecodeField.spec (GF := GF) (hG := hG) :=
   AuthRoleRevokePermissionRequest.PbModelDecodeField.wp_proof
     models_lab.pbcodec.ConsumeBytes.wp models_lab.pbcodec.CopyBytesOrNil.wp
@@ -79,11 +83,18 @@ theorem pbAuthRoleRevokePermissionReqC_ownedOk_linked : PbOwnedOk (pbAuthRoleRev
     AuthRoleRevokePermissionRequest.PbModelIsInit.wp_proof AuthRoleRevokePermissionRequest.PbModelIsNil.wp_proof AuthRoleRevokePermissionRequest.wp_PbModelUnmarshal
     AuthRoleRevokePermissionRequest.PbModelReset.wp_proof
 
+/-- **`etcdserverpb.AuthRoleRevokePermissionRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthRoleRevokePermissionReqC_exactOk_linked : PbExactOk (pbAuthRoleRevokePermissionReqC (GF := GF)) pbAuthRoleRevokePermissionReqO
+    (fun c => (pbAuthRoleRevokePermissionReqC (GF := GF)).data.marshals ((pbAuthRoleRevokePermissionReqC (GF := GF)).data.modelOf c)) :=
+  pbAuthRoleRevokePermissionReqC_exactOk AuthRoleRevokePermissionRequest.wp_PbModelSize AuthRoleRevokePermissionRequest.wp_PbModelSizeOwned AuthRoleRevokePermissionRequest.wp_PbModelAppend AuthRoleRevokePermissionRequest.wp_PbModelAppendFail
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthRoleRevokePermissionReqC_codecOk_linked
 #print axioms pbAuthRoleRevokePermissionReqC_ownedOk_linked
+#print axioms pbAuthRoleRevokePermissionReqC_exactOk_linked
 
 end EtcdGrove
 end Perennial

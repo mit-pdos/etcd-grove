@@ -43,13 +43,16 @@ theorem tracing.SpanFromContext.wp_proof
   iunfold go_opentelemetry_io.otel.trace.traceInit at Hf
   icases Hf with ⟨%x, #Hnoop⟩
   iunfold trace.spanValOk at Hs
-  iunfold context.valueAt at Hs
+  ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave #Hs' := context.valueAt_of_ctxValue ctx _ _ $$ [$Hctxp $Hs]
+  iunfold context.valueAt at Hs'
   wp_auto
   -- otel's `SpanFromContext(ctx)`: `ctx.Value(currentSpanKey)`, asserted to `Span`
   wp_func_call
   wp_call
   wp_auto
-  wp_apply Hs as %w %-
+  wp_apply Hs' as %w %-
   cases w with
   | nil =>
     wp_auto

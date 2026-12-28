@@ -174,7 +174,7 @@ theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     (hRS : EtcdServer.rangeStream.spec (GF := GF) (hG := hG)) :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n C hany
-  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, Htk, #Hlib, #HtokC, #Hct, Hto, Hr, %Hvst,
+  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, Htk, #Hlib, #Hspc, #HtokC, #Hct, Hto, Hr, %Hvst,
     #Hsend, HCur, #HΨ⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer

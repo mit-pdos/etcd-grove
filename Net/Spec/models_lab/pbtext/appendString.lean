@@ -28,7 +28,8 @@ abbrev appendString.spec : Prop :=
   ∀ (out : GoSlice) (bs : List w8) (s : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.models_lab.pbtext ∗ out ↦* bs ∗ ownSliceCap w8 out (DFrac.own 1) }}
     (App (App (Val (@! models_lab.pbtext.appendString)) (Val #out)) (Val #s))
-  {{ (out' : GoSlice) (bs' : List w8), RET #out'; out' ↦* bs' ∗ ownSliceCap w8 out' (DFrac.own 1) }}
+  {{ (out' : GoSlice) (bs' : List w8), RET #out'; out' ↦* bs' ∗ ownSliceCap w8 out' (DFrac.own 1) ∗
+      ⌜bs'.length ≤ bs.length + (6 * s.length + 2)⌝ }}
 
 end spec
 

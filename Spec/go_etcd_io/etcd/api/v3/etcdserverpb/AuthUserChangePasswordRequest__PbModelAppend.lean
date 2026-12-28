@@ -39,6 +39,22 @@ abbrev AuthUserChangePasswordRequest.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.AuthUserChangePasswordRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ authUserChangePasswordReqEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- At any content (`specFail`): `nil` only if the strings are valid UTF-8. -/
+abbrev AuthUserChangePasswordRequest.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (us : GoSlice) (c : AuthUserChangePasswordReqC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ authUserChangePasswordReqFields (GF := GF) l dq c ∗
+      l.[etcdserverpb.AuthUserChangePasswordRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.AuthUserChangePasswordRequest.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      authUserChangePasswordReqFields l dq c ∗
+      l.[etcdserverpb.AuthUserChangePasswordRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
+      ⌜err = GoInterface.nil → authUserChangePasswordReqStrOk c⌝ }}
+
 end spec
 
 end EtcdGrove

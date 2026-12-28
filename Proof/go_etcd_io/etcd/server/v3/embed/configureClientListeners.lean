@@ -155,12 +155,11 @@ theorem embed.configureClientListeners.wp_proof
     (wp_LimitListener : transport.LimitListener.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_Fatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
-    (wp_URLString : http.URLStringAny_spec (GF := GF) (hG := hG))
+    (wp_URLString : http.URLStringPlain_spec (GF := GF) (hG := hG))
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Uint64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (wp_Int : zap.Int'.spec (GF := GF) (hG := hG)) :
     embed.configureClientListeners.spec (GF := GF) (hG := hG) := by
-  unfold http.URLStringAny_spec at wp_URLString
   intro la P Q p c vn vx u hvn hvx hpl hu
   wp_start as ⟨Hc, #Hlg, #Hus, ⟨%hla, Hap⟩⟩
   subst hla
@@ -220,17 +219,18 @@ theorem embed.configureClientListeners.wp_proof
     simp only [show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z all.len from ⟨by decide, Hif⟩, _root_.and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index all (sint.Z (W64 0)) [u] _ u (by decide)) $$ [] as -
     · iframe Hall; ipureintro; rfl
-    rw [decide_eq_true hu.1]
+    rw [decide_eq_true hu.1.1]
     wp_auto
     wp_apply wp_Empty as %b -
     -- the two warnings, or neither
-    have hs1 : ¬ u.Scheme' = go!"https" := by rw [hu.1]; decide
-    have hs2 : ¬ u.Scheme' = go!"unixs" := by rw [hu.1]; decide
+    have hs1 : ¬ u.Scheme' = go!"https" := by rw [hu.1.1]; decide
+    have hs2 : ¬ u.Scheme' = go!"unixs" := by rw [hu.1.1]; decide
     wp_bind (If _ _ _)
     iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ p ↦ c1 ∗ cfg_ptr ↦ p ∗ u_ptr ↦ u)) $$ [Hc cfg u]
     · cases b
       all_goals wp_auto
-      · wp_apply wp_URLString $$ u as %us ⟨u, -⟩
+      · wp_apply (wp_URLString _ _ _ hu.1) $$ [u] as u
+        · first | iexact u | (iframe; iPkgInit)
         wp_apply wp_String as %f -
         wp_apply wp_slice_literal
         isplitr
@@ -250,7 +250,8 @@ theorem embed.configureClientListeners.wp_proof
       · wp_auto
         iframe; ipureintro; rfl
       · wp_auto
-        wp_apply wp_URLString $$ u as %us ⟨u, -⟩
+        wp_apply (wp_URLString _ _ _ hu.1) $$ [u] as u
+        · first | iexact u | (iframe; iPkgInit)
         wp_apply wp_String as %f -
         wp_apply wp_slice_literal
         isplitr
@@ -274,9 +275,9 @@ theorem embed.configureClientListeners.wp_proof
     ipureintro; decide
   -- the second loop: the serving context
   clear Hk Hif
-  have hs1 : ¬ u.Scheme' = go!"https" := by rw [hu.1]; decide
-  have hs2 : ¬ u.Scheme' = go!"unixs" := by rw [hu.1]; decide
-  have hs3 : ¬ u.Scheme' = go!"unix" := by rw [hu.1]; decide
+  have hs1 : ¬ u.Scheme' = go!"https" := by rw [hu.1.1]; decide
+  have hs2 : ¬ u.Scheme' = go!"unixs" := by rw [hu.1.1]; decide
+  have hs3 : ¬ u.Scheme' = go!"unix" := by rw [hu.1.1]; decide
   ihave %hul := ownSlice_len _ _ _ $$ Hus
   have hul1 : sint.Z c1.ListenClientUrls'.len = 1 := by
     have h1 := hul.1; have h2 := hul.2; simp only [List.length_singleton] at h1; word

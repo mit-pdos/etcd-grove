@@ -38,6 +38,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
 public import Proof.go_etcd_io.etcd.client.v3.KvStartedNRLinked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.holdToken
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseLinked
+public import Proof.go_etcd_io.etcd.client.v3.LeaseSpecsPlain
 
 @[expose] public section
 
@@ -190,9 +191,7 @@ theorem StartMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     rw [HEtr.1]
     isplitr
     · iapply ownSlice_nil
-    isplitr
-    · iapply BigSepL.bigSepL_nil.2; itrivial
-    · ileft; ipureintro; exact HEtr.2
+    · ipureintro; exact HEtr.2
   -- (2026-10-21, D28) the server option: the keepalive policy, neutral
   (try wp_auto)
   wp_apply wp_KEP as %kv #Hkv

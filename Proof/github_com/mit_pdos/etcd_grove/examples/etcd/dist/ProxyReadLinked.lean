@@ -47,7 +47,7 @@ theorem proxyClient_of_new [go_etcd_io.etcd.client.v3.Assumptions]
     (cl : Loc) (addr : GoString) (V : WEnv GF) (γ : KVNames) :
     isNewClient cl [addr] V ∗ proxyAddrAt addr γ ⊢
       ∃ api : Loc, clientF cl go!"KV" ↦□ GoInterface.ok (kvIfaceOf api) ∗
-        kvObjAt api [addr] ∗ isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse)
+        kvObjAt api [addr] ∗ isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse)
           [addr] go!"/etcdserverpb.KV/Range" (proxyReadSpec γ) := by
   iintro ⟨Hcl, Ha⟩
   ihave ⟨%api, Hfield, Hobj⟩ := isNewClient_kv cl [addr] V $$ Hcl

@@ -44,7 +44,7 @@ theorem Lease_TimeToLiveOn_dist.wp_proof (wp_TimeToLive : lessor.TimeToLive.spec
   iintro %Φ ⟨#Pc, Hlt, Huc, Hom, Hctx, Hce, Hopts, #Hn⟩ HΦ
   iunfold callerSupplied at Huc
   ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connR cl lp ep V Γ mid cfg hauth $$ Huc
-  ihave #Hreg := isGrpcRpcMd_on_of_addr (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) ep
+  ihave #Hreg := isGrpcRpcMd_on_of_addr (Req := pbLeaseTimeToLiveRequestU) (Rep := pbLeaseTimeToLiveResponse) ep
     go!"/etcdserverpb.Lease/LeaseTimeToLive" Γ mid hauth (etcdLeaseTTLSpecVOn (GF := GF) Γ mid) false
     (etcdSvcOn_leaseTTLR Γ mid hlm) $$ Ha
   iapply wp_fupd

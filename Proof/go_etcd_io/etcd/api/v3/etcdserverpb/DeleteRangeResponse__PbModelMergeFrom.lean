@@ -175,6 +175,8 @@ theorem DeleteRangeResponse.PbModelMergeFrom.wp_proof
         · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
         isplitr
         · iapply ownSlice_nil
+        isplitr
+        · iapply ownSliceCap_nil
         · iapply ownSliceCap_nil
       try wp_auto
       wp_apply (wp_KvMerge «$r0_ptr» kvEmpty p en) $$ [Hcs] as Hcs

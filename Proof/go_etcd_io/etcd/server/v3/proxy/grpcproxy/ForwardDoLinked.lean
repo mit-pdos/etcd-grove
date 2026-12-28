@@ -25,7 +25,7 @@ theorem wp_Do_routes (api : Loc) (addr : GoString) (γ : KVNames) (wl : Option K
     (hser : (rangeWireOf o).base.serializable = false) (hsz : opSizeOk o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
        kvObjAt api [addr] ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ opFullAt op o ∗
-       isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) [addr]
+       isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) [addr]
          go!"/etcdserverpb.KV/Range" (proxyReadSpec γ) ∗
        doRunOk γ wl dup o Q }}
       (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))

@@ -5,6 +5,7 @@ generated Auth stub; the auth plan's C1, 2026-10-28). Lean-first (no Rocq counte
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -31,16 +32,16 @@ encoding is below `grpcMsgMax` (2026-10-30: grpc marshals before it checks a siz
 `grpcInvokerOk`). -/
 abbrev etcdserverpb.authClient.Authenticate.spec : Prop :=
   ∀ (ac conn : Loc) (addr : List GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse) (Φ Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthenticateRequest (GF := GF)).M)
+    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse) (Φ Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthenticateRequestU (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (authStubAt ac conn ∗
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr authnMethod Spec ∗ □ ▷ (∀ md, Spec md m Φ Ψe) ∗ ctxOk ctx cd ∗
-      (pbAuthenticateRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
-      ⌜(pbAuthenticateRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
+      (pbAuthenticateRequestU (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
+      ⌜(pbAuthenticateRequestU (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (ac @!! go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.authClient.ty @!! go!"Authenticate"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthenticateRequest (GF := GF)).send inp m ∗ authnCallOutE Φ Ψe resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthenticateRequestU (GF := GF)).send inp m ∗ authnCallOutE Φ Ψe resp err) }}
 
 end spec
 

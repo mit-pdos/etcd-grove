@@ -63,9 +63,15 @@ namespace EtcdGrove
 
 /-- **The most peers a member's transport serves** (2026-11-03, named by the final whole-`bootOk`
 review's M2; the bound since rafthttp stage 6d, 2026-10-24): each peer's goroutines borrow eight of
-`lgMu`'s reader slots, so `peersMax` peers borrow `2 ^ 23`. `NewServer`'s premise
-(`rafthttp.bootCfg`). -/
-@[word_unfold] def peersMax : Nat := 2 ^ 20
+`lgMu`'s reader slots, so `peersMax` peers borrow `2 ^ 16`. `NewServer`'s premise
+(`rafthttp.bootCfg`).
+
+**Interim value** (2026-12-28; `2 ^ 20` until then, `notes/specs-only/ledger.md`): no limit of the code's. What caps
+it is the length proof of `strings.Join` in `membership.RaftCluster.String`, which joins the members' `%+v` texts:
+Perennial's `strings.Join.spec` takes a result shorter than `2 ^ 61` bytes, and a text is known only to be shorter
+than the address space (`2 ^ 47`). A bound on the boot members' names and URLs in the bootstrap contract would let it
+go back up (`2 ^ 20` members of texts up to `2 ^ 40` bytes fit). -/
+@[word_unfold] def peersMax : Nat := 2 ^ 13
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 

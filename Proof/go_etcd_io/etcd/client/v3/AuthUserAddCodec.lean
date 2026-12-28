@@ -132,7 +132,7 @@ def authUserAddReqRecvOwnU (l : Loc) (m : UserAddW) : IProp GF :=
 
 /-- **`pbAuthUserAddRequest` restated over the instance.** -/
 def pbAuthUserAddRequestU : ProtoMsg GF :=
-  { pbAuthUserAddRequest with send := authUserAddReqSendU, recv := authUserAddReqRecvU,
+  { pbAuthUserAddRequest with enc := some authUserAddReqEncU, send := authUserAddReqSendU, recv := authUserAddReqRecvU,
                               recv_persistent := fun _ _ => by unfold authUserAddReqRecvU; infer_instance,
                               recvOwn := authUserAddReqRecvOwnU }
 

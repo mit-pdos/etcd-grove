@@ -10,6 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.LeaseIface
+public import Proof.go_etcd_io.etcd.client.v3.LeaseIfaceU
 
 @[expose] public section
 
@@ -33,7 +34,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem leaseClient.LeaseLeases.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hReq : grpcReqOk (pbLeaseLeasesRequestT (GF := GF))) (hRep : grpcRepOk (pbLeaseLeasesResponseT (GF := GF))) :
     leaseClient.LeaseLeases.spec (GF := GF) (hG := hG) := by
   intro lc conn addr Spec Q ctx om cd inp req opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
@@ -51,20 +53,20 @@ theorem leaseClient.LeaseLeases.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  imod pbLeaseLeasesRequest_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
+  imod pbLeaseLeasesRequestU_send_intro (GF := GF) inp req Hsz $$ Hin with Hsend
   ihave Hblank := pbLeaseLeasesResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Lease/LeaseLeases" pbLeaseLeasesRequestT
-    pbLeaseLeasesResponseT pbLeaseLeasesRequestT_reg pbLeaseLeasesResponseT_reg Spec () Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
+    pbLeaseLeasesResponseT hReq hRep Spec () Q ctx om cd inp «$r0_ptr» copts ([sm] ++ vs)
   simp only [pbLeaseLeasesRequestT, pbLeaseLeasesResponseT] at hI
-  rw [show (pbLeaseLeasesRequest (GF := GF)).ty = etcdserverpb.LeaseLeasesRequest.ty from rfl,
+  rw [show (pbLeaseLeasesRequestU (GF := GF)).ty = etcdserverpb.LeaseLeasesRequest.ty from rfl,
     show (pbLeaseLeasesResponse (GF := GF)).ty = etcdserverpb.LeaseLeasesResponse.ty from rfl] at hI
   ihave Hpre' := reqPre_box conn _ addr ([sm] ++ vs) _ $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    ipureintro; exact (pbLeaseLeasesRequest_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
+    ipureintro; exact (pbLeaseLeasesRequestU_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
   iintro %err ⟨Hlt, Hin', Hres⟩
-  ihave Hin' := pbLeaseLeasesRequest_send_own inp _ $$ Hin'
+  ihave Hin' := pbLeaseLeasesRequestU_send_own inp _ $$ Hin'
   icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     imod pbLeaseLeasesResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
