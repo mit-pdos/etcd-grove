@@ -1,6 +1,6 @@
 /-
-**The encodings of sixteen replies whose model is the wire content** (K-a2, 2026-12-28; heap-free): Maintenance's
-(Defragment, HashKV, Alarm, MoveLeader, Status) and Auth's admin and query replies. A model's `enc` names them: a content that
+**The encodings of seventeen replies whose model is the wire content** (K-a2, 2026-12-28; heap-free): Maintenance's
+(Defragment, HashKV, Alarm, MoveLeader, Status, Downgrade) and Auth's admin and query replies. A model's `enc` names them: a content that
 marshals (its strings valid UTF-8, its unknown fields well-formed), encoded as Go's generated marshal encodes it
 (`Pb…Response.lean`). A reply is bounded by its server's `grpcRepliesFit`, not here.
 -/
@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGetResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleListResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeResponse
 
 @[expose] public section
 
@@ -46,6 +47,11 @@ def hashKVRepEncM : HashKVRespC → List w8 → Prop :=
 /-- **The encodings of a `AlarmResponse`.** -/
 def alarmRepEncM : AlarmRespC → List w8 → Prop :=
   wireEncRel (fun c => c) (fun c => alarmRespUfValid c) alarmRespEnc
+
+/-- **The encodings of a `DowngradeResponse`**: no unknown fields, as a server's reply has none. -/
+def downgradeRepEncM : DowngradeRespC → List w8 → Prop :=
+  wireEncRel (fun c => c)
+    (fun c => models_lab.pbcodec.utf8Valid c.version = true ∧ downgradeRespUfValid c ∧ c.uf = []) downgradeRespEnc
 
 /-- **The encodings of a `MoveLeaderResponse`.** -/
 def moveLeaderRepEncM : MoveLeaderRespC → List w8 → Prop :=

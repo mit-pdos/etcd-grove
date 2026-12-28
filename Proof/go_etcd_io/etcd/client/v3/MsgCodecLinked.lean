@@ -21,6 +21,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.AuthReqMCodec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintReqCodec
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDowngradeCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeRequestCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeResponseCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDefragmentRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbHashKVRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmRequestCodecOkLinked
@@ -241,6 +244,12 @@ theorem etcd_dist.pbDefragmentRequestT_ok : grpcReqOk (etcd_dist.pbDefragmentReq
     pbDefragReqC_codecOk_linked pbDefragReqC_ownedOk_linked pbDefragReqC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE (etcd_dist.pbDefragmentRequest_codecAt))
 
+/-- **grpc may use `etcd_dist.pbDowngradeRequestT` for a `DowngradeRequest`**: it is protobuf's codec. -/
+theorem etcd_dist.pbDowngradeRequestT_ok : grpcReqOk (etcd_dist.pbDowngradeRequestT (GF := GF)) :=
+  .of_exact pbDowngradeReqC pbDowngradeReqO (pbgen_etcdserverpb_DowngradeRequest go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest.ty.eq_1) etcd_dist.pbDowngradeRequestT_reqSat.1
+    pbDowngradeReqC_codecOk_linked pbDowngradeReqC_ownedOk_linked pbDowngradeReqC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbDowngradeRequest_codecAt)
+
 /-- **grpc may use `etcd_dist.pbHashKVRequestT` for a `HashKVRequest`**: it is protobuf's codec. -/
 theorem etcd_dist.pbHashKVRequestT_ok : grpcReqOk (etcd_dist.pbHashKVRequestT (GF := GF)) :=
   .of_exact pbHashKVReqC pbHashKVReqO (pbgen_etcdserverpb_HashKVRequest go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1) etcd_dist.pbHashKVRequestT_reqSat.1
@@ -336,6 +345,12 @@ theorem etcd_dist.pbDefragmentResponseT_ok : grpcRepOk (etcd_dist.pbDefragmentRe
   .of_exact pbDefragRespC pbDefragRespO (pbgen_etcdserverpb_DefragmentResponse go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1) etcd_dist.pbDefragmentResponseT_repSat.1
     pbDefragRespC_codecOk_linked pbDefragRespC_ownedOk_linked pbDefragRespC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbDefragmentResponse_codecAt)
+
+/-- **grpc may use `etcd_dist.pbDowngradeResponseT` for a `DowngradeResponse`**: it is protobuf's codec. -/
+theorem etcd_dist.pbDowngradeResponseT_ok : grpcRepOk (etcd_dist.pbDowngradeResponseT (GF := GF)) :=
+  .of_exact pbDowngradeRespC pbDowngradeRespO (pbgen_etcdserverpb_DowngradeResponse go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty.eq_1) etcd_dist.pbDowngradeResponseT_repSat.1
+    pbDowngradeRespC_codecOk_linked pbDowngradeRespC_ownedOk_linked pbDowngradeRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbDowngradeResponse_codecAt)
 
 /-- **grpc may use `etcd_dist.pbHashKVResponseT` for a `HashKVResponse`**: it is protobuf's codec. -/
 theorem etcd_dist.pbHashKVResponseT_ok : grpcRepOk (etcd_dist.pbHashKVResponseT (GF := GF)) :=
@@ -619,6 +634,8 @@ end linked
 #print axioms etcd_dist.pbAlarmRequestT_ok
 #print axioms etcd_dist.pbMoveLeaderRequestT_ok
 #print axioms etcd_dist.pbStatusRequestT_ok
+#print axioms etcd_dist.pbDowngradeRequestT_ok
+#print axioms etcd_dist.pbDowngradeResponseT_ok
 #print axioms pbAuthDisableRequestT_ok
 #print axioms pbAuthUserDeleteRequestT_ok
 #print axioms pbAuthUserChangePasswordRequestT_ok
