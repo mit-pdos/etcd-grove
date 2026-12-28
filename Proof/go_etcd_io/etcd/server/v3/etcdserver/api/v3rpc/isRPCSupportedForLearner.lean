@@ -31,7 +31,7 @@ theorem v3rpc.isRPCSupportedForLearner.wp_proof :
   intro req
   wp_start as Hl
   iunfold v3rpc.learnerReqOk at Hl
-  icases Hl with ⟨%Hreq, #Hser⟩
+  icases Hl with ⟨%Hreq, #Hser, -⟩
   rcases Hreq with rfl | ⟨t, l, rfl⟩
   · wp_auto
     iapply HΦ
