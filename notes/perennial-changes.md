@@ -39,7 +39,7 @@ The other way, a source overlay that copies through a local variable, needs no c
 `fmt.Sprintf(… "%q", valids)` with a `[]string` prints it through `printValue`'s slice case, by reflection, and Perennial's
 `Sprintf.spec` covers no such argument (`fmt.isArg`). `etcdmain.newConfig` formats two usage texts so. Nothing of the translated code is
 stuck on it: the slice case, `handleMethods` of a `string`, `printValue` at a depth above 0 and `reflect.Value.Interface` of a string
-only lacked specs. Proved here: `Proof/fmt/SprintfOne.lean` (`fmt.Sprintf.wp_proofOne`: `Sprintf` of a text and one directive, from the
+only lacked specs. Proved here: `Proof/fmt/SprintfOne.lean` (`fmt.wp_Sprintf_one`: `Sprintf` of a text and one directive, from the
 triple of its one `printArg` call, any argument), `Proof/fmt/PrintStrs.lean`, `Proof/fmt/SprintfStrs.lean`. General fix: a slice
 case in `fmt.isArg` and in Perennial's `printValue` spec, from these proofs.
 

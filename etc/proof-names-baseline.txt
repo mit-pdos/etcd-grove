@@ -125,3 +125,9 @@ Perennial.raxos.rd_wp_decidedTheProposedValue  # misnamed
 Perennial.raxos.rd_wp_getHighestIndex  # misnamed
 Perennial.raxos.rd_wp_hasSameBatches  # misnamed
 Perennial.raxos.wp_CB_New  # misnamed
+Perennial.fmt.pp.wp_doPrintf_one  # misnamed (reached since the etcd-main root, 2026-12-28); renaming makes Proof/fmt/{SprintfOne,PrintStrs,SprintfStrs} proof-tier modules importing each other (tier-check): split them first
+Perennial.fmt.pp.wp_handleMethods_str_q  # misnamed (reached since the etcd-main root, 2026-12-28); renaming makes Proof/fmt/{SprintfOne,PrintStrs,SprintfStrs} proof-tier modules importing each other (tier-check): split them first
+Perennial.fmt.pp.wp_printValue_str_q  # misnamed (reached since the etcd-main root, 2026-12-28); renaming makes Proof/fmt/{SprintfOne,PrintStrs,SprintfStrs} proof-tier modules importing each other (tier-check): split them first
+Perennial.fmt.pp.wp_printValue_strs_q  # misnamed (reached since the etcd-main root, 2026-12-28); renaming makes Proof/fmt/{SprintfOne,PrintStrs,SprintfStrs} proof-tier modules importing each other (tier-check): split them first
+Perennial.fmt.wp_Sprintf_one  # misnamed (reached since the etcd-main root, 2026-12-28); renaming makes Proof/fmt/{SprintfOne,PrintStrs,SprintfStrs} proof-tier modules importing each other (tier-check): split them first
+Perennial.reflect.Value.wp_Interface_str  # misnamed (reached since the etcd-main root, 2026-12-28); renaming makes Proof/fmt/{SprintfOne,PrintStrs,SprintfStrs} proof-tier modules importing each other (tier-check): split them first
