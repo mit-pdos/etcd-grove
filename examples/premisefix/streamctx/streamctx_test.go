@@ -1109,14 +1109,11 @@ func checkStored(t *testing.T, name string, ctx context.Context, done bool) int 
 // TestRunCtxEnds (T-k, 2026-12-28): what every link of grpc's run context stores while a stream's
 // handler runs, and once the call ends in each way it can: the client cancels it, its deadline
 // passes, the client closes its connection, the server stops (Stop), or the server drains
-// (GracefulStop, the handler returning). Over HTTP/2 served by grpc and through ServeHTTP (there
-// GracefulStop is left out: grpc's handler transport does not implement Drain).
+// (GracefulStop, the handler returning). Over HTTP/2 served by grpc and through ServeHTTP (whose
+// transport's Drain closes it, so GracefulStop cancels the context while the handler runs).
 func TestRunCtxEnds(t *testing.T) {
 	for _, viaHTTP := range []bool{false, true} {
 		for _, end := range []string{"return", "client cancel", "deadline", "client close", "Stop", "GracefulStop"} {
-			if viaHTTP && end == "GracefulStop" {
-				continue
-			}
 			name := fmt.Sprintf("http=%v end=%s", viaHTTP, end)
 			t.Run(name, func(t *testing.T) {
 				ctxs := make(chan context.Context, 1)
