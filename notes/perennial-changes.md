@@ -2071,7 +2071,10 @@ every branch, `default` included); not yet reported upstream.
   `fix-semantics` skill) lands only with the user's sign-off and the trusted-base review. Once it
   lands: bump the pin and drop `PidSetDeleteUnfold`.
 
-### `strings.ToLower` has no spec (2026-11-04, bbolt's `internal/common`)
+### `strings.ToLower` has no spec (2026-11-04, bbolt's `internal/common`) -- DONE (pin `6f0616c0b`, 2026-12-28)
+
+- **Done.** Perennial #790 translates `strings.ToLower` (`strings.mapRunes unicode.toLower s`); the axiom here is a theorem
+  (`Proof/strings/ToLower.lean`, `LowerRunes.lean`).
 
 - **Limitation.** `strings.ToLower` is names-only in Perennial, with no spec.
 - **Needed by.** bbolt's `common.Verify` (`getEnvVerify` is `strings.ToLower(os.Getenv(...))`,
@@ -2084,7 +2087,7 @@ every branch, `default` included); not yet reported upstream.
 - **Proposal.** Perennial provides a translated or specified `strings.ToLower` (pure Go; its ASCII
   fast path and its `strings.Map(unicode.ToLower, s)` path), at least "returns some string"; then
   drop the local axiom.
-- **Status.** Not started in Perennial; local axiom in place.
+- **Status.** Landed, see above.
 
 ### `sort.SliceIsSorted` and `reflect.DeepEqual` have no spec (2026-11-05, bbolt's `internal/freelist`)
 

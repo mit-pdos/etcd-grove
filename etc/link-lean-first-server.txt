@@ -1,7 +1,7 @@
 # The etcd server's functions (all Lean-first: no Rocq counterpart), read by
 # `etc/gen-link.py --server`: `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`.
 # The trust boundary (`axiom … .wp_proof`): encoding/binary's BigEndian (Perennial translates
-# only LittleEndian); `os.Getenv` and `strings.ToLower` (names-only in Perennial), which etcd's
+# only LittleEndian); `os.Getenv`, which etcd's
 # verify.Verify calls (proved, etcdstorage 2026-11-20).
 binary_bigEndian__Uint64:
 binary_bigEndian__PutUint64:

@@ -153,7 +153,7 @@ theorem featuregate.featureGate.Set.wp_proof
       have : 0 < x.length := List.length_pos_iff.2 hx0
       word
     try wp_auto
-    wp_apply (wp_SplitN x go!"=" (W64 2) (fun _ _ => by omega)) $$ [$Hstr] as %asl2 ⟨Harr, -, -⟩
+    wp_apply (wp_SplitN x go!"=" (W64 2)) $$ [$Hstr] as %asl2 ⟨Harr, -, -⟩
     try wp_auto
     rw [show sint.Z (W64 2) = 2 by rfl]
     rcases featuregate.splitN_two x with ⟨a, hs⟩ | ⟨a, v, hs⟩
