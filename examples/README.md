@@ -51,6 +51,25 @@ either `auth` or `authLease`. In the standalone `authlease`
 test, `TestMainRun/expiry` checks that expiry removes a leased key and that the next
 listing omits its lease.
 
+### Running the distributed backup check
+
+`TestBackupProcesses` runs PutGet and Backup against one voter with authentication
+off. It checks that both clients ran and that the backup client produced a
+snapshot, a comparison copy, and a restored database. Run it from the repository
+root on a disk-backed checkout with room for all three files and the member's WAL.
+
+```sh
+mkdir -p .lake/backup-test-tmp
+env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy -u ETCD_VERIFY \
+  TMPDIR="$PWD/.lake/backup-test-tmp" DIST_RUN=1 \
+  go -C examples test -race -count=1 -v -run '^TestBackup' ./etcd/dist
+```
+
+Use a disk-backed `TMPDIR` for mixed workloads too, especially Backup with
+Durable. The backup path under `/tmp` links into the test work directory.
+A small or busy tmpfs can run out of space during restore. After Save succeeds,
+the checker treats any restore error, including `ENOSPC`, as a test failure.
+
 ## `k8s/`: Kubernetes over etcd
 
 | dir | was | what it is | headline result |
