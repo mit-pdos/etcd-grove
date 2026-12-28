@@ -109,7 +109,7 @@ theorem moveLeaderServed_of_run
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))
   obtain ⟨_, _, _, _, _, hnd⟩ := hregs
   iintro #Hrun
-  simp only [grpcServesEnt]
+  simp only [grpcServesEnt, grpcServesEntOf]
   isplitr
   · ipureintro
     intro hs

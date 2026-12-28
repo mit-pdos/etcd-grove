@@ -28,15 +28,13 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **grpc may use `pbPutRequestT` for a `PutRequest`**: it is protobuf's codec. -/
 theorem pbPutRequestT_ok : grpcReqOk (pbPutRequestT (GF := GF)) :=
-  .inr ⟨_, fun m => m, putReqEncU, pbPutReqC, pbPutReqO, putReqToM, rfl, pbPutReqC_codecOk_linked,
-    pbPutReqC_ownedOk_linked, .inl pbPutReqC_marshalFailOk_linked,
-    ProtoMsg.codecAtW_of_codecAtE (pbPutRequestU_codecAt (fun l c => putReqOwnC_freeze l c ⊤))⟩
+  .of_exact pbPutReqC pbPutReqO pbPutReqC_codecOk_linked pbPutReqC_ownedOk_linked pbPutReqC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE (pbPutRequestU_codecAt (fun l c => putReqOwnC_freeze l c ⊤)))
 
 /-- **grpc may use `pbPutResponseT` for a `PutResponse`**: it is protobuf's codec. -/
 theorem pbPutResponseT_ok : grpcRepOk (pbPutResponseT (GF := GF)) :=
-  .inr ⟨_, fun m => m, putRespRepEnc, pbPutRespC, pbPutRespO, putRespToM, rfl, pbPutRespC_codecOk_linked,
-    pbPutRespC_ownedOk_linked, .inl pbPutRespC_marshalFailOk_linked,
-    ProtoMsg.codecAtW_of_codecAtE pbPutResponse_codecAt⟩
+  .of_exact pbPutRespC pbPutRespO pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked pbPutRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbPutResponse_codecAt)
 
 /-- `Put`'s entry of etcd's table. -/
 @[simp] theorem etcdTys_put :

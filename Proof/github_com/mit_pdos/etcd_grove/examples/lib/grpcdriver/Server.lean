@@ -6,7 +6,7 @@
 empty map and no ids: `isDrvServer`) is registered with `Driver_ServiceDesc` (`svc.drvDescs`);
 `net.Listen` at `drvAddr` gives an open listener (`drv_listen`); `Serve` takes the right to serve the
 table (`grpcServeTok`'s first form): the registrations serve it (`drv_serves`), their names are
-distinct (`drv_nodup`), and every reply is bounded (`drvSvc_repliesBounded`).
+distinct (`drv_nodup`), and every reply is bounded (`drv_unaryBound`, `drv_streamBound`).
 -/
 module
 
@@ -143,10 +143,14 @@ theorem Server.wp_proof
         exact drv_nodup _ hm hs
       isplitr
       · iright
-        iapply drvSvc_repliesBounded
+        simp only [List.nil_append]
+        iapply (drv_serves wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
+          wp_HBi γid sptr hm hs)
+        iframe #
       isplitr
       · iexists hX, π, σ
         iexact Haddr
+      iapply grpcServes_of_bounded
       simp only [List.nil_append]
       iapply (drv_serves wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
         wp_HBi γid sptr hm hs)

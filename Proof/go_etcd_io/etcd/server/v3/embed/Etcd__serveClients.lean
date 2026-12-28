@@ -196,7 +196,7 @@ theorem embed.Etcd.serveClients.wp_proof [ThreadBoundLe GF (2 ^ 30)] (la : GoStr
         ([] ++ [o1] ++ [o2] ++ []) (embed.errSend γ q.half)) $$ [Hsc Hmem Hq1 Hq2 Htk] as %serr ⟨Hq1, Hq2, Htk⟩
       · iframe Hsc Hmem Hq1 Hq2 Htk; iframe #
         isplitr
-        · ileft; ipureintro; exact hfit
+        · ipureintro; exact hfit
         isplitr
         · ipureintro; right; exact http.handlerRegOk_ptr _ _
         isplitr

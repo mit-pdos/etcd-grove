@@ -165,39 +165,27 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   · iapply (srvOutOk_other (pbEmptyT (GF := GF)).toProtoMsg.ty (by not_logged raxos.replica.src.Empty.ty) _ _)
     iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
-/-- **Every reply `Consensus`' table lets a handler send fits** (`grpcRepliesBounded`, what `Serve`'s
-token asks: plan §8 F8): the registered reply models' `send` carry the size (the interface laws
-`pbRecorderResponseT_send_wire`, `pbDecideResponseT_send_wire`; `Empty` encodes to nothing). -/
-theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
-    ⊢ grpcRepliesBounded (consensusSvc (G := hG.goose_globalGS) γ r) := by
-  unfold grpcRepliesBounded
-  iintro !> %name %ent %he
-  by_cases h1 : name = espName
-  · subst h1; rw [consensusSvc_esp] at he; cases he
-    iintro %Rep %hRt
-    obtain ⟨hR, hty⟩ := hRt
-    obtain rfl : Rep = pbRecorderResponseT (GF := GF) := hR.eq_reg hty rfl pbRecorderResponseT_repReg
-    iintro !> %l %m Hs
-    ihave %h := pbRecorderResponseT_send_wire l m $$ Hs
-    ipureintro; simpa [pbRecorderResponseT, grpcMsgMax] using h
-  by_cases h2 : name = fetchName
-  · subst h2; rw [consensusSvc_fetch] at he; cases he
-    iintro %Rep %hRt
-    obtain ⟨hR, hty⟩ := hRt
-    obtain rfl : Rep = pbDecideResponseT (GF := GF) := hR.eq_reg hty rfl pbDecideResponseT_repReg
-    iintro !> %l %m Hs
-    ihave %h := pbDecideResponseT_send_wire l m $$ Hs
-    ipureintro; simpa [pbDecideResponseT, grpcMsgMax] using h
-  by_cases h3 : name = informName
-  · subst h3; rw [consensusSvc_inform] at he; cases he
-    iintro %Rep %hRt
-    obtain ⟨hR, hty⟩ := hRt
-    obtain rfl : Rep = pbEmptyT (GF := GF) := hR.eq_reg hty rfl pbEmptyT_repReg
-    iintro !> %l %m -
-    ipureintro; simp [pbEmptyT, encEmpty, grpcMsgMax]
-  exfalso
-  unfold consensusSvc at he
-  simp [h1, h2, h3] at he
+/-! ### Every reply the handlers send fits (`grpcRepliesBounded`, what `Serve`'s token asks: plan §8 F8)
+
+The reply models' `send` carry the size (the interface laws `pbRecorderResponseT_send_wire`,
+`pbDecideResponseT_send_wire`; `Empty` encodes to nothing). -/
+
+theorem pbRecorderResponseT_bounded : (pbRecorderResponseT (GF := GF)).SendBounded := by
+  intro l m
+  iintro Hs
+  ihave %h := pbRecorderResponseT_send_wire l m $$ Hs
+  ipureintro; simpa [pbRecorderResponseT, grpcMsgMax] using h
+
+theorem pbDecideResponseT_bounded : (pbDecideResponseT (GF := GF)).SendBounded := by
+  intro l m
+  iintro Hs
+  ihave %h := pbDecideResponseT_send_wire l m $$ Hs
+  ipureintro; simpa [pbDecideResponseT, grpcMsgMax] using h
+
+theorem pbEmptyT_bounded : (pbEmptyT (GF := GF)).SendBounded := by
+  intro l m
+  iintro -
+  ipureintro; simp [pbEmptyT, encEmpty, grpcMsgMax]
 
 /-- `*GRPCConnection` implements `ConsensusServer` (a method-set fact). -/
 theorem conn_isConsensusServer :

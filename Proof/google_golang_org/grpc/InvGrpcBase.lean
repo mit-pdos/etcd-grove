@@ -77,6 +77,7 @@ public import GooseLang.Ext.Net.Ghost
 public import Proof.google_golang_org.protobuf.proto.Store
 public import Proof.google_golang_org.protobuf.proto.PbHeld
 public import Proof.google_golang_org.protobuf.proto.PbMarshalFailOk
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.grpc.ThreadTokTop
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LogResp
@@ -1364,13 +1365,13 @@ def ProtoMsg.CodecAtW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W �
 
 /-- **A strict send clause: the sender's content marshals** (#81, option (1), coordinator-E 7427255871).
 `CodecAtW`'s send clause asks only `marshals → enc` of the sender's content (question B (ii): a content that
-does not marshal makes Go's `Marshal` refuse, `PbMarshalFailOk`). That is sound only at an instance whose
+does not marshal makes Go's `Marshal` refuse, `PbExactOk`'s `Q`). That is sound only at an instance whose
 non-marshaling contents really make Go refuse; at the four types whose `marshals` holds a decode-only part
 (`TxnRequest`, `RequestOp`, `TxnResponse`, `ResponseOp`: the nesting within protobuf-go's recursion limit,
 which `Marshal` does not check), it is false. A model at such an instance proves instead that its sends
 marshal: this clause, the send clause with the content's `marshals` and its encoding one of the wire's
 (`ProtoMsg.sendMarshalsW_send` gives `CodecAtW`'s send clause from it). `ProtoMsg.CodecOk` takes
-`PbMarshalFailOk I O ∨ T.SendMarshalsW …`. -/
+`PbExactOk` with `Q` the content's `marshals`, or `PbExactOk` with no `Q` and `T.SendMarshalsW …`. -/
 def ProtoMsg.SendMarshalsW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
     (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
   ∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
@@ -1382,13 +1383,18 @@ def ProtoMsg.SendMarshalsW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc 
 encodings of its models (`T.enc`, shared by both ends of a call through the wire part), and they are those of
 some instance of the type's generated `PbModel*` methods (`PbCodecOk`, `PbOwnedOk`: proved, never asserted),
 read through a wire projection (`CodecAtW`: what a sender holds is a message the methods encode so and comes
-back; what a decode of such bytes leaves is what a receiver gets; the size bound). A content that does not
-marshal makes the methods refuse (`PbMarshalFailOk`), or no sender holds one (`SendMarshalsW`). -/
+back; what a decode of such bytes leaves is what a receiver gets; the size bound). The size and
+append clauses of `PbCodecOk` and `PbOwnedOk` hold only below the declared `size`'s bounds, so the encoding is tied to
+the methods without one too (`PbExactOk`, 2026-12-28: until then an instance could declare a content's `size` as
+`2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
+encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`). -/
 def ProtoMsg.CodecOk (T : ProtoMsg GF) : Prop :=
   ∃ (W : Type) (wire : T.M → W) (enc : W → List w8 → Prop) (I : PbTypeC GF) (O : PbOwned I)
     (toW : I.data.C → W),
     T.enc = some (fun m => enc (wire m)) ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
-    (PbMarshalFailOk I O ∨ T.SendMarshalsW wire enc I O toW) ∧ T.CodecAtW wire enc I O toW
+    (PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)) ∨
+      (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
+    T.CodecAtW wire enc I O toW
 
 /-- **`T` is the model grpc may use for a request of its Go type**: the one registered for the type, if `T` names
 no encodings (`enc = none`: a type not converted yet, its registration an axiom), or any model proved to be

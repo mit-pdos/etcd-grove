@@ -89,7 +89,7 @@ theorem watchEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
   · iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hwr
   icases Hst with ⟨#Hrun, #Hspec⟩
-  unfold grpcServesEnt
+  unfold grpcServesEnt grpcServesEntOf
   isplitr
   · ipureintro
     intro h
@@ -177,7 +177,7 @@ theorem kaEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   · iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hka
   icases Hst with ⟨#Hrun, #Hspec⟩
-  unfold grpcServesEnt
+  unfold grpcServesEnt grpcServesEntOf
   isplitr
   · ipureintro
     intro h
@@ -326,7 +326,7 @@ theorem rsEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hrs
   icases Hst with ⟨#Hrun, #Hspec⟩
   ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ HrdM
-  unfold grpcServesEnt
+  unfold grpcServesEnt grpcServesEntOf
   isplitr
   · ipureintro
     intro h
@@ -371,7 +371,7 @@ theorem unaryNREnt_served (ics sics : List GoFunc) (regs sregs : List (GoString 
       grpcServesEnt ics sics regs sregs name (.unary ⟨Rq.wire, Rp.wire, Spec, true⟩) := by
   subst hq hp
   iintro #H
-  simp only [grpcServesEnt]
+  simp only [grpcServesEnt, grpcServesEntOf]
   isplitr
   · ipureintro
     intro hs
@@ -527,7 +527,7 @@ theorem leaseEnt_served (ics sics : List GoFunc) (regs sregs : List (GoString ×
   subst hq hp
   iintro #H
   ihave #H := grpcRunOkMd_mono_with #mh srv ics P S S' h $$ H
-  simp only [grpcServesEnt]
+  simp only [grpcServesEnt, grpcServesEntOf]
   isplitr
   · ipureintro
     intro hs

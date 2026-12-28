@@ -64,7 +64,7 @@ theorem watchEnt_of_conv [HasExt reflectExt] (Γ : DistView) (mid : w64) (γa : 
   · iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hwr
   icases Hst with ⟨#Hrun, -⟩
-  unfold grpcServesEnt
+  unfold grpcServesEnt grpcServesEntOf
   isplitr
   · ipureintro
     intro h

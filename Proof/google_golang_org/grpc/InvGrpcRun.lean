@@ -40,10 +40,9 @@ unprocessed case); the program's clients have no retry policy, no hedging and no
 `healthCheckConfig` (every client is made by the `NewClient` spec under `grpcResolverAt` and
 `dialOptsAt`; without it grpc resends a processed trailers-only attempt, `stream.go:803-858`, test
 T8b); and grpc makes no calls of its own (no client-side health checks, no ORCA out-of-band
-streams). The message models are the client's registered ones (model-param, option C'): `Invoke`'s
-invoker contract (`grpcInvokerOk`) takes `grpcReqModelOf GF Req.ty = some Req` and
-`grpcRepModelOf GF Rep.ty = some Rep` before the deposit, and a table's entry is at the registered
-models' wire parts (`grpcServes`). Go facts, not pair facts: `(name, mh, srv) ∈ c.regs` (Go's
+streams). The message models are ones grpc may use (`grpcReqOk`, `grpcRepOk`: proved to be protobuf's codec, or
+registered for the Go type): `Invoke`'s invoker contract (`grpcInvokerOk`) takes that of the caller's models
+before the deposit, and a table's entry is at the wire parts of the handler's (`grpcServes`), which the two ends share. Go facts, not pair facts: `(name, mh, srv) ∈ c.regs` (Go's
 dispatch), `grpcSrvChainAll c.ics`, `grpcSrvStreamChainAll c.sics`, `grpcDecOk`, `grpcRunCtx`.
 -/
 module
@@ -192,13 +191,15 @@ instance grpcStreamRunEndOk_persistent {Req Rep : StreamMsg GF} (mh : val) (srv 
   `Spec` and `Dns` may mention its heap; the entry's do not.
 * A `streamEnd` entry additionally requires the intercepted run to establish the entry's completion
   predicate on success (`grpcStreamRunEndOk`).
-An entry `gs` does not register gets grpc's `Unimplemented` (no handler's description). -/
-def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
+An entry `gs` does not register gets grpc's `Unimplemented` (no handler's description).
+The reply model the handler is proved at meets `R` (a stream's, `S`): one grpc may use (`grpcServesEnt`), or one that
+also bounds every reply (`grpcRepliesBounded`). -/
+def grpcServesEntOf (R : ProtoMsgT GF → Prop) (S : StreamMsgT GF → Prop) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (name : GoString) : GrpcSvcEntry GF → IProp GF
   | .unary e => iprop(⌜name ∉ sregs.map Prod.fst⌝ ∗ ∀ (mh : GoFunc) (srv : GoInterface),
       ⌜(name, mh, srv) ∈ regs⌝ -∗
       ∃ (Req Rep : ProtoMsgT GF) (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (nr : Bool),
-        ⌜grpcReqOk Req ∧ grpcRepOk Rep ∧
+        ⌜grpcReqOk Req ∧ R Rep ∧
           e = ⟨Req.toProtoMsg.wire, Rep.toProtoMsg.wire, Spec, nr⟩⌝ ∗
         if nr then grpcRunNRMd #mh srv ics Spec else grpcRunOkMd #mh srv ics Spec)
   | .stream e => iprop(⌜name ∉ regs.map Prod.fst⌝ ∗ ∀ (mh : GoFunc) (srv : GoInterface),
@@ -208,7 +209,7 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
         (spec₀ : GrpcMd → StreamSpec Rep.toStreamMsg) (Up : Nat → Req.M → IProp GF)
         (Spec : GrpcMd → StreamSpec Rep.toStreamMsg)
         (Dns : GrpcMd → StreamNames → Nat → Rep.M → IProp GF),
-        ⌜streamReqOk Req ∧ streamRepOk Rep ∧
+        ⌜streamReqOk Req ∧ S Rep ∧
           e = ⟨Req.wire, Rep.wire, up₀, dn₀, spec₀⟩⌝ ∗
         (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
         (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
@@ -221,12 +222,18 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
         (Spec : GrpcMd → StreamSpec Rep.toStreamMsg)
         (Dns : GrpcMd → StreamNames → Nat → Rep.M → IProp GF)
         (finish₀ : StreamNames → List Rep.M → IProp GF),
-        ⌜streamReqOk Req ∧ streamRepOk Rep ∧
+        ⌜streamReqOk Req ∧ S Rep ∧
           GrpcSvcEntry.streamEnd e finish =
             .streamEnd ⟨Req.wire, Rep.wire, up₀, dn₀, spec₀⟩ finish₀⌝ ∗
         (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
         (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
         grpcStreamRunEndOk #mh srv sics Up Spec finish₀)
+
+/-- **What `gs` serves for the entry `ent` of the name `name`** (`grpcServesEntOf`), the handler's reply model any that
+grpc may use. -/
+def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
+    (name : GoString) (ent : GrpcSvcEntry GF) : IProp GF :=
+  grpcServesEntOf grpcRepOk streamRepOk ics sics regs sregs name ent
 
 /-- **`gs` serves the table `Svc` with Go's chains `ics`, `sics`, methods `regs` and streams `sregs`**
 (persistent; a clause per entry kind, `grpcServesEnt`). -/
@@ -240,31 +247,66 @@ instance grpcServes_persistent (Svc : GrpcSvc GF) (ics sics : List GoFunc)
     Persistent (grpcServes Svc ics sics regs sregs) := by
   unfold grpcServes; infer_instance
 
-/-- **Every reply the table `Svc` lets a handler send marshals** (persistent; grpc-trusted-T, T9,
-2026-11-24; interim, retired by phase 7 decision B's W3, the codec's proof, which makes the bound the
-codec's own): for each entry, the reply model registered for its reply's Go type (`grpcRepModelOf`,
-`streamRepModelOf`: the one the entry's handler sends through, `grpcServes`) bounds the encoding of
-every reply it sends (`Rep.send l m`) below `grpcMsgMax` (2 ^ 32), below `grpcReplyMax`, so grpc's
-marshalling of it allocates no more than Go's `maxAlloc` (`InvGrpcServer.lean`, `grpcReplyMax`). Below
-`grpcMsgMax`, not `grpcReplyMax`: a model's default `wireLen` is `grpcMsgMax`, "no bound known", which
-must not pass (the axiom review: below `grpcReplyMax` held of every default model, `RangeResponse`'s
-among them, whose shared `Kvs` encode past `maxAlloc`). A reply model's explicit `wireLen` is trusted
-(`ProtoMsg.wireLen`'s doc: part of the instance's wire model) and so reviewed as a size bound when it is
-registered; today only `StringValue`'s (`s.length + 11`) is below `grpcMsgMax`. The other way to the size premise
-of `Serve`'s trusted model than the workload premise `grpcRepliesFit`: a property of the registered
-models, which a program with bounded replies proves (the gRPC driver's `StringValue`). The clause ranges
-over every model grpc may use for the reply (`grpcRepOk`) at the entry's wire part, the handler's own among
-them (`grpcServesEnt`: there `e.Wp = Rep.wire`): at an entry naming no encodings that is the registered model
-alone (`grpcRepOk.eq_reg`). Until 2026-12-28 (K-a2) it was keyed on the registry at the entry's Go type. -/
-def grpcRepliesBounded (Svc : GrpcSvc GF) : IProp GF :=
+/-- **Every reply sent through the model is bounded**: its encoding is below `grpcMsgMax` (2 ^ 32), below `grpcReplyMax`,
+so grpc's marshalling of it allocates no more than Go's `maxAlloc` (`InvGrpcServer.lean`, `grpcReplyMax`). Below
+`grpcMsgMax`, not `grpcReplyMax`: a model's default `wireLen` is `grpcMsgMax`, "no bound known", which must not pass. A
+registered model's explicit `wireLen` is trusted (`ProtoMsg.wireLen`'s doc); a converted one's bounds the content's size
+(`CodecAtW`). -/
+def ProtoMsgT.SendBounded (T : ProtoMsgT GF) : Prop :=
+  ∀ (l : Loc) (m : T.M), T.send l m ⊢ ⌜T.wireLen m < grpcMsgMax⌝
+
+/-- `ProtoMsgT.SendBounded`, of a stream's message. -/
+def StreamMsgT.SendBounded (T : StreamMsgT GF) : Prop :=
+  ∀ (l : Loc) (m : T.M), T.send l m ⊢ ⌜T.wireLen m < grpcMsgMax⌝
+
+/-- **`gs` serves the table `Svc`, every reply bounded by the model its handler sends it through** (persistent): `grpcServes`
+with each entry's reply model one that grpc may use **and** that bounds every reply (`SendBounded`). The other way to the
+size premise of `Serve`'s trusted model than the workload premise `grpcRepliesFit`: a property of the handlers' own
+models, which a program with bounded replies proves (the gRPC driver's `StringValue`). Until 2026-12-28 it bounded every
+model grpc may use at the entry's wire part, whoever used it, which no table with a converted reply meets once a reply is
+sent (`notes/axiom-review/grpc-codecok-switch.md`: the same model without its bound is one). At any converted type there is
+a model it holds of (`ProtoMsgT.CodecOk.bounded`, `CodecOkBytes.lean`). -/
+def grpcRepliesBounded (Svc : GrpcSvc GF) (ics sics : List GoFunc)
+    (regs sregs : List (GoString × GoFunc × GoInterface)) : IProp GF :=
   iprop(□ ∀ (name : GoString) (ent : GrpcSvcEntry GF), ⌜Svc name = some ent⌝ -∗
-    match ent with
-    | .unary e => ∀ Rep : ProtoMsgT GF, ⌜grpcRepOk Rep ∧ Rep.toProtoMsg.wire = e.Wp⌝ -∗
-        □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
-    | .stream e => ∀ Rep : StreamMsgT GF, ⌜streamRepOk Rep ∧ Rep.toStreamMsg.wire = e.Wp⌝ -∗
-        □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝
-    | .streamEnd e _ => ∀ Rep : StreamMsgT GF, ⌜streamRepOk Rep ∧ Rep.toStreamMsg.wire = e.Wp⌝ -∗
-        □ ∀ (l : Loc) (m : Rep.M), Rep.send l m -∗ ⌜Rep.wireLen m < grpcMsgMax⌝)
+    grpcServesEntOf (fun T => grpcRepOk T ∧ T.SendBounded) (fun T => streamRepOk T ∧ T.SendBounded)
+      ics sics regs sregs name ent)
+
+/-- Bounded or not, the server serves its table. -/
+theorem grpcServes_of_bounded (Svc : GrpcSvc GF) (ics sics : List GoFunc)
+    (regs sregs : List (GoString × GoFunc × GoInterface)) :
+    grpcRepliesBounded Svc ics sics regs sregs ⊢ grpcServes Svc ics sics regs sregs := by
+  unfold grpcRepliesBounded grpcServes grpcServesEnt grpcServesEntOf
+  iintro #H !> %name %ent %he
+  ispecialize H $$ %name %ent %he
+  cases ent <;> simp only [grpcServesEntOf]
+  · icases H with ⟨%h, H⟩
+    isplitr
+    · ipureintro; exact h
+    iintro %mh %srv %hm
+    ihave ⟨%Req, %Rep, %Spec, %nr, %hp, Hr⟩ := H $$ %mh %srv %hm
+    iexists Req, Rep, Spec, nr
+    isplitr
+    · ipureintro; exact ⟨hp.1, hp.2.1.1, hp.2.2⟩
+    iexact Hr
+  · icases H with ⟨%h, H⟩
+    isplitr
+    · ipureintro; exact h
+    iintro %mh %srv %hm
+    ihave ⟨%Req, %Rep, %up, %dn, %sp, %Up, %Spec, %Dns, %hp, Hr⟩ := H $$ %mh %srv %hm
+    iexists Req, Rep, up, dn, sp, Up, Spec, Dns
+    isplitr
+    · ipureintro; exact ⟨hp.1, hp.2.1.1, hp.2.2⟩
+    iexact Hr
+  · icases H with ⟨%h, H⟩
+    isplitr
+    · ipureintro; exact h
+    iintro %mh %srv %hm
+    ihave ⟨%Req, %Rep, %up, %dn, %sp, %Up, %Spec, %Dns, %fin, %hp, Hr⟩ := H $$ %mh %srv %hm
+    iexists Req, Rep, up, dn, sp, Up, Spec, Dns, fin
+    isplitr
+    · ipureintro; exact ⟨hp.1, hp.2.1.1, hp.2.2⟩
+    iexact Hr
 
 /-- At a wire part naming no encodings, the only model grpc may use for a reply is the registered one. -/
 theorem grpcRepOk.eq_reg {T T' : ProtoMsgT GF} {W : ProtoWire} (h : grpcRepOk T) (hw : T.toProtoMsg.wire = W)
@@ -284,19 +326,20 @@ theorem streamRepOk.eq_reg {T T' : StreamMsgT GF} {W : ProtoWire} (h : streamRep
   · have he' : T.enc = none := he
     rw [he'] at h; cases h
 
-instance grpcRepliesBounded_persistent (Svc : GrpcSvc GF) :
-    Persistent (grpcRepliesBounded Svc) := by
+instance grpcRepliesBounded_persistent (Svc : GrpcSvc GF) (ics sics : List GoFunc)
+    (regs sregs : List (GoString × GoFunc × GoInterface)) :
+    Persistent (grpcRepliesBounded Svc ics sics regs sregs) := by
   unfold grpcRepliesBounded; infer_instance
 
 /-- **The right to serve `gs` on `lis` at the valid address `a`, for the table `Svc`** (the
 specific-address form of `grpcServeTok`): Go's configuration `c` of `gs`, being built (`grpcSrvNew`),
 with the node's open listener at `a`; full names jointly distinct; the replies' size premise, or (since grpc-trusted-T, T9)
-the table's registered reply models bounding every reply (`grpcRepliesBounded`); `a` serving `Svc`
+the handlers' own reply models bounding every reply (`grpcRepliesBounded`); `a` serving `Svc`
 (`grpcAddrAt`); `gs` serving `Svc` (`grpcServes`). Until 2026-12-01 this was `grpcServeTok` itself. -/
 def grpcServeTokAt (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc GF) : IProp GF :=
   iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
     grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗
-    ⌜grpcSrvNodup c⌝ ∗ (⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
+    ⌜grpcSrvNodup c⌝ ∗ (⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc c.ics c.sics c.regs c.sregs) ∗
     (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
       grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc) ∗
     grpcServes Svc c.ics c.sics c.regs c.sregs)
@@ -305,14 +348,14 @@ def grpcServeTokAt (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc 
 (the wildcard form of `grpcServeTok`; D21, quepaxa-plain plan §9 axiom 10, 2026-12-01): Go's
 configuration `c` of `gs`, being built (`grpcSrvNew`), with the node's open listener at `la`
 (`netListenerOpenOn`: `"0.0.0.0:p"` and the other wildcards of `listenOk`); full names jointly
-distinct; the table's registered reply models bounding every reply (`grpcRepliesBounded`: no
+distinct; the handlers' own reply models bounding every reply (`grpcRepliesBounded`: no
 `grpcRepliesFit` branch, the workload premise is not extended to it); every address `la` takes
 serving `Svc` (`grpcLisAt`: for a wildcard, every valid address with its port); `gs` serving `Svc`
 (`grpcServes`). -/
 def grpcServeTokOn (gs : Loc) (lis : GoInterface) (la : GoString) (Svc : GrpcSvc GF) : IProp GF :=
   iprop(∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
     grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpenOn lis la ∗
-    ⌜grpcSrvNodup c⌝ ∗ grpcRepliesBounded Svc ∗
+    ⌜grpcSrvNodup c⌝ ∗ grpcRepliesBounded Svc c.ics c.sics c.regs c.sregs ∗
     (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
       grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗
     grpcServes Svc c.ics c.sics c.regs c.sregs)
@@ -328,9 +371,9 @@ def grpcServeTokLis (gs : Loc) (lis : GoInterface) (a : GoString) (Svc : GrpcSvc
     grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ ⌜grpcSrvNodup c⌝ ∗
     (∃ (_ : HasExt netExt) (π : NetProtoGS) (σ : NetSlotGS),
       lisServe lis (netAccepted (π := π) a (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗
-      (((⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
+      (((⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc c.ics c.sics c.regs c.sregs) ∗
           grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc) ∨
-        (grpcRepliesBounded Svc ∗ grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc))) ∗
+        (grpcRepliesBounded Svc c.ics c.sics c.regs c.sregs ∗ grpcLisAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a Svc))) ∗
     grpcServes Svc c.ics c.sics c.regs c.sregs)
 
 /-- **The right to serve `gs` on `lis` at `a`, for the table `Svc`** (what `gs.Serve(lis)` takes): at
@@ -520,7 +563,7 @@ theorem grpcServes_start (ics sics : List GoFunc) (regs sregs : List (GoString �
   iintro !> %name %ent %he
   rcases grpcStartSvc_inv ics regs tys sms name ent nrs he with hg | ⟨m, hm, rfl, rfl⟩
   · obtain ⟨hmem, Req, Rep, hty, rfl⟩ := grpcGoSvc_inv ics regs tys name ent nrs hg
-    simp only [grpcServesEnt]
+    simp only [grpcServesEnt, grpcServesEntOf]
     isplitr
     · ipureintro
       intro hs
@@ -536,7 +579,7 @@ theorem grpcServes_start (ics sics : List GoFunc) (regs sregs : List (GoString �
       iapply grpcRunOkMd_goEntry ics regs sregs name mh srv Req Rep hnd hin
     · simp only [↓reduceIte]
       iapply grpcRunNRMd_goEntry ics regs sregs name mh srv Req Rep hnd hin
-  · simp only [grpcServesEnt]
+  · simp only [grpcServesEnt, grpcServesEntOf]
     isplitr
     · ipureintro
       intro hr

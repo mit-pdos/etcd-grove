@@ -232,13 +232,18 @@ def StreamMsg.SendMarshalsW (T : StreamMsg GF) {W : Type} (wire : T.M → W) (en
 encodings of its models (`T.enc`, shared by both ends of a call through the wire part), and they are those of
 some instance of the type's generated `PbModel*` methods (`PbCodecOk`, `PbOwnedOk`: proved, never asserted),
 read through a wire projection (`CodecAtW`: what a sender holds is a message the methods encode so and comes
-back; what a decode of such bytes leaves is what a receiver gets; the size bound). A content that does not
-marshal makes the methods refuse (`PbMarshalFailOk`), or no sender holds one (`SendMarshalsW`). -/
+back; what a decode of such bytes leaves is what a receiver gets; the size bound). The size and
+append clauses of `PbCodecOk` and `PbOwnedOk` hold only below the declared `size`'s bounds, so the encoding is tied to
+the methods without one too (`PbExactOk`, 2026-12-28: until then an instance could declare a content's `size` as
+`2 ^ 63` and its encoding freely): whatever the size, a `nil` from the marshal means that the bytes are the content's
+encoding. It means that the content marshals too, or no sender holds one that does not (`SendMarshalsW`). -/
 def StreamMsg.CodecOk (T : StreamMsg GF) : Prop :=
   ∃ (W : Type) (wire : T.M → W) (enc : W → List w8 → Prop) (I : PbTypeC GF) (O : PbOwned I)
     (toW : I.data.C → W),
     T.enc = some (fun m => enc (wire m)) ∧ PbCodecOk I ∧ PbOwnedOk I O ∧
-    (PbMarshalFailOk I O ∨ T.SendMarshalsW wire enc I O toW) ∧ T.CodecAtW wire enc I O toW
+    (PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)) ∨
+      (PbExactOk I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW)) ∧
+    T.CodecAtW wire enc I O toW
 
 /-- **`T` is the model grpc may use for a request of its Go type**: the one registered for the type, if `T` names
 no encodings (`enc = none`: a type not converted yet, its registration an axiom), or any model proved to be

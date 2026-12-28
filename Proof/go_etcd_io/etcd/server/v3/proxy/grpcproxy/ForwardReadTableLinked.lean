@@ -85,7 +85,7 @@ theorem proxyReadServes (p api : Loc) (members : List GoString) (γ : KVNames) (
   split at he
   · subst name
     cases he
-    simp only [grpcServesEnt]
+    simp only [grpcServesEnt, grpcServesEntOf]
     isplitr
     · ipureintro; simp [rangeStreamReg]
     iintro %mh %srv %hm

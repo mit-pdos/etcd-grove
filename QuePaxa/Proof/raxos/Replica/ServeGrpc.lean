@@ -10,7 +10,7 @@ Package `replica`: the recorder's gRPC server over the main tree's gRPC (quepaxa
 * `serve` makes a server (`grpc.NewServer()`, no options), registers the service, listens at its wildcard
   `recLis k` (`Listen`'s atomic update from `grpcLisAt`: `grpc_listen_lis_au`) and serves on the
   listener with `Serve`'s wildcard token (`grpcServeTokOn`: the open listener at the wildcard,
-  `netListenerOpenOn_of_listen`; the replies bounded, `consensusSvc_repliesBounded`; every address the
+  `netListenerOpenOn_of_listen`; the replies bounded, `consensus_serves`; every address the
   wildcard takes serving the table, `recLisG`; the registrations serving it); on a failed `Listen` it
   sleeps and tries again; when `Serve` returns it starts over.
 -/
@@ -84,22 +84,22 @@ theorem consensus_descIs :
   iframe #
   try (iexists sd.Metadata'; iframe #)
 
-/-- **Recorder `k`'s registrations serve its table** (no interceptors, no streams). -/
+/-- **Recorder `k`'s registrations serve its table, every reply bounded** (no interceptors, no streams). -/
 theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
       gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ⊢
-    grpcServes (consensusSvc (G := hG.goose_globalGS) γ k) [] []
+    grpcRepliesBounded (consensusSvc (G := hG.goose_globalGS) γ k) [] []
       (descRegs go!"Consensus" consensusMds (connIface gc)) [] := by
   iintro ⟨#Hpkg, #Hgc, #Hre⟩
   rw [consensus_regs]
-  unfold grpcServes
+  unfold grpcRepliesBounded
   iintro !> %name %ent %he
   have hne1 : espName ≠ fetchName := by decide
   have hne2 : espName ≠ informName := by decide
   have hne3 : fetchName ≠ informName := by decide
   by_cases h1 : name = espName
   · subst h1; rw [consensusSvc_esp] at he; cases he
-    simp only [grpcServesEnt]
+    simp only [grpcServesEntOf]
     isplitr
     · ipureintro; simp
     iintro %mh %srv %hin
@@ -108,7 +108,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbProposerMessageT (GF := GF)), (pbRecorderResponseT (GF := GF)), espSpecH γ k, false
       isplitr
       · ipureintro
-        exact ⟨pbProposerMessageT_reqOk, pbRecorderResponseT_repOk, rfl⟩
+        exact ⟨pbProposerMessageT_reqOk, ⟨pbRecorderResponseT_repOk, pbRecorderResponseT_bounded⟩, rfl⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply esp_runOkG γ k gc re
       iframe #
@@ -116,7 +116,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · exact absurd h hne2
   by_cases h2 : name = fetchName
   · subst h2; rw [consensusSvc_fetch] at he; cases he
-    simp only [grpcServesEnt]
+    simp only [grpcServesEntOf]
     isplitr
     · ipureintro; simp
     iintro %mh %srv %hin
@@ -126,14 +126,14 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbDecideRequestT (GF := GF)), (pbDecideResponseT (GF := GF)), fetchSpecH γ, false
       isplitr
       · ipureintro
-        exact ⟨pbDecideRequestT_reqOk, pbDecideResponseT_repOk, rfl⟩
+        exact ⟨pbDecideRequestT_reqOk, ⟨pbDecideResponseT_repOk, pbDecideResponseT_bounded⟩, rfl⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply fetch_runOkG γ k gc re
       iframe #
     · exact absurd h hne3
   by_cases h3 : name = informName
   · subst h3; rw [consensusSvc_inform] at he; cases he
-    simp only [grpcServesEnt]
+    simp only [grpcServesEntOf]
     isplitr
     · ipureintro; simp
     iintro %mh %srv %hin
@@ -144,7 +144,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbDecisionsT (GF := GF)), (pbEmptyT (GF := GF)), informSpecH γ, false
       isplitr
       · ipureintro
-        exact ⟨pbDecisionsT_reqOk, pbEmptyT_repOk, rfl⟩
+        exact ⟨pbDecisionsT_reqOk, ⟨pbEmptyT_repOk, pbEmptyT_bounded⟩, rfl⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply inform_runOkG γ k gc re
       iframe #
@@ -253,12 +253,14 @@ theorem wp_serveG [ThreadBoundLe GF (2 ^ 30)] (γ : QNames) (k : Nat) (r gc : Lo
       isplitr
       · ipureintro; exact consensus_nodup gc _ _
       isplitr
-      · iapply consensusSvc_repliesBounded
+      · simp only [List.nil_append, descSRegs, List.map_nil, srvOptsUnary, srvOptsStream, List.flatMap_nil]
+        iexact Hserves
       isplitr
       · iexists _, π, σ
         iexact Hl
       simp only [List.nil_append, descSRegs, List.map_nil, srvOptsUnary, srvOptsStream,
         List.flatMap_nil]
+      iapply grpcServes_of_bounded
       iexact Hserves
     wp_for_post
     iframe

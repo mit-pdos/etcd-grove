@@ -50,7 +50,7 @@ theorem embed.grpcServeTok_mux (gs : Loc) (l' : GoInterface) (la : GoString) (M 
     (ics sics : List GoFunc) (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)) [σ : NetSlotGS]
     (hn : ((regs ++ sregs).map Prod.fst).Nodup) :
     lisServe l' (cmux.muxAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc) M) ∗
-      grpcSrvNew gs ics sics svcs regs sregs ∗ (⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗
+      grpcSrvNew gs ics sics svcs regs sregs ∗ ⌜grpcRepliesFit⌝ ∗
       grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc ∗ grpcServes Svc ics sics regs sregs
     ⊢ grpcServeTok gs l' la Svc := by
   iintro ⟨Hl, Hn, Hf, Ha, Hs⟩
@@ -65,7 +65,10 @@ theorem embed.grpcServeTok_mux (gs : Loc) (l' : GoInterface) (la : GoString) (M 
   · iapply lisServe_mono $$ [$Hl]
     iintro !> %x Hx !>
     iapply cmux.muxAccepted_netAccepted $$ Hx
-  · ileft; iframe Hf Ha
+  · ileft
+    isplitl [Hf]
+    · ileft; iexact Hf
+    iexact Ha
 
 /-- **The listener of `Match(cmux.HTTP1())` on such a port delivers no connection** (`cmux.HTTP1.spec`: no client preface matches), so it
 meets any contract, `fun _ => False` included. -/

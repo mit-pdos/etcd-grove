@@ -225,6 +225,68 @@ theorem StreamMsg.codecOkW_of_codecOkE {T : StreamMsg GF} {enc : T.M → List w8
   obtain ⟨I, O, toM, hc, ho, h⟩ := h
   exact ⟨I, O, toM, hc, ho, StreamMsg.codecAtW_of_codecAtE h⟩
 
+/-! ## The four ways into the class
+
+A converted model's `grpcReqOk`/`grpcRepOk`/`streamReqOk`/`streamRepOk` is proved by one of these, which name the
+instance: `etc/codec-ok-check.py` reads the names and refuses an instance whose Go type `models/protobuf/pbgen.py`
+does not generate, and any other proof through `CodecOk`. -/
+
+/-- **grpc may use `T` for a request**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem grpcReqOk.of_exact {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a request**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem grpcReqOk.of_send {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toProtoMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inr ⟨hx, hs⟩, h⟩
+
+/-- **grpc may use `T` for a reply**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem grpcRepOk.of_exact {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a reply**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem grpcRepOk.of_send {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toProtoMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inr ⟨hx, hs⟩, h⟩
+
+/-- **grpc may use `T` for a stream request**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem streamReqOk.of_exact {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a stream request**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem streamReqOk.of_send {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toStreamMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inr ⟨hx, hs⟩, h⟩
+
+/-- **grpc may use `T` for a stream reply**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem streamRepOk.of_exact {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a stream reply**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem streamRepOk.of_send {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toStreamMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hc, ho, .inr ⟨hx, hs⟩, h⟩
+
 end defs
 
 end EtcdGrove

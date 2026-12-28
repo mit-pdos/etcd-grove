@@ -74,7 +74,7 @@ theorem grpcServes_append (Svc : GrpcSvc GF) (ics sics : List GoFunc)
     · exact h h2
     · obtain ⟨x, hx, hxn⟩ := List.mem_map.1 h2; exact hsr x hx hxn
   ispecialize H $$ %name %ent %he
-  cases ent <;> unfold grpcServesEnt
+  cases ent <;> unfold grpcServesEnt grpcServesEntOf
   · icases H with ⟨%h, H⟩
     isplitr
     · ipureintro; exact n2 h
