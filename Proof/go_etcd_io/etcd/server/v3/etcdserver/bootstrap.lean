@@ -52,6 +52,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
 theorem bootstrap.wp_proof
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll]
     (hSnap : bootstrapSnapshot.specPre (GF := GF) (hG := hG))
     (hBack : bootstrapBackend.specFresh (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
@@ -147,7 +148,7 @@ theorem bootstrap.wp_proof
   -- `TouchDirAll(cfg.MemberDir())`
   wp_apply (hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (hTouchM cfg cfg.Logger') $$ [Hres] as %terr Ht
+  wp_apply (hTouchM cfg cfg.Logger' Hfits) $$ [Hres] as %terr Ht
   · iframe Hres; iframe #
   icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmd, Hdl⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by

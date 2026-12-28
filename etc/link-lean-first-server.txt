@@ -1332,8 +1332,8 @@ bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bo
 # `bootstrapBackendExistFree.wp_proof`, over the WAL Link's `fileutil.wp_Exist`, an `=` term; #85 proved it too,
 # `bootstrapBackend.existFree_law_holds` in `BootBackendExistFree.lean`, over `fileutil.Exist.spec`),
 # as specs over `BootBackendLaws.lean`; the file-system laws as specs (`bootFsTouchData` and
-# `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember` not
-# proved).
+# `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember`
+# too since 2026-12-28, #34, over file-system semantics with no I/O errors, `[backend.FsNoErrAll]`).
 etcdserver_bootstrapSnapshot: ?
 # (pending-callees, etcd-grove-d4 M1, 2026-12-11) `bootstrapSnapshot` at a first start and at a restart over the
 # snapshot directory's prefix only (`bootstrapSnapshot.specPre`, BootSnapPre.lean; no `bootstrapSnapDirCleanOpen`),
@@ -1403,7 +1403,7 @@ etcdserver_bootstrapBackend+RestartT: config_ServerConfig__BackendPath etcdserve
 # (B1, 2026-12-04) the fresh boot's two file-system laws, proved over the WAL Link's results (`bootFsTouchData.lean`,
 # `bootFsWalExist.lean`)
 etcdserver_bootFsTouchData: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll
-etcdserver_bootFsTouchMember: ?
+etcdserver_bootFsTouchMember: =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll
 etcdserver_bootFsWalExist: =_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist~walCodec~walSrvMr
 config_ServerConfig__MemberDir: datadir_ToMemberDir
 zap_Uint:

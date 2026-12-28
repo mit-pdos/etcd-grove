@@ -280,10 +280,16 @@ SEM_PREMISES = [
     # mode's `etcdserver.Assumptions` does not include them): the peer handlers' proofs
     # (`allowMethod`, `serveVersion`) take them as an instance binder, and so do their results
     "go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions",
+    # (#34, 2026-12-28) file-system semantics where no call fails with an I/O error (`InvBbolt.lean`):
+    # `bootstrap`'s first start, whose `TouchDirAll` must leave the directory as it found it
+    "backend.FsNoErrAll",
 ]
 # The semantic premises a proof takes only as a section variable: `os`'s field assumptions also occur
 # inside the binders of a hypothesis (backend's `∀ [os.file.FieldAssumptions] ..., bbolt.Tx.Commit.spec`).
 SEM_VARIABLE_ONLY = {"os.file.FieldAssumptions", "os.fileStat.FieldAssumptions"}
+# The semantic premises a proof takes only as an instance binder of its own `wp_proof` (before its
+# hypotheses): `FsNoErrAll` also occurs inside the binders of other proofs' hypotheses.
+SEM_THEOREM_ONLY = {"backend.FsNoErrAll"}
 
 # The Lean-first links: (callee list, what the links open, the package assumptions they
 # are stated under, a description for the header, the module roots holding their specs).
@@ -1935,6 +1941,8 @@ variable [sem : go.Semantics]
                 vs = "\n".join(l for l in src.splitlines() if l.startswith("variable "))
                 ps |= {p for p in SEM_PREMISES
                        if (premise_binder(p) in vs if p in SEM_VARIABLE_ONLY else
+                           re.search(r"^theorem \S+\.wp_proof" + re.escape(sfx(fn)) + r"\s+(?:\[[^\]]*\]\s*)*"
+                                     + re.escape(premise_binder(p)), src, re.M) if p in SEM_THEOREM_ONLY else
                            premise_binder(p.split(".")[-1]) in src or premise_binder(p) in src)}
             for c in callees[fn]:
                 ps |= premises.get(c, set())
