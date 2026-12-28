@@ -6,6 +6,7 @@ which the caller can read (`discReads`) and register in (`discPuts`). Nothing he
 -/
 module
 
+public import Proof.context.WatchCtxBackground
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Reg
 public import Proof.go_etcd_io.etcd.client.v3.KVWatcher
 public import Proof.go_etcd_io.etcd.client.v3.InvClientClose
@@ -45,8 +46,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **A watcher of the KV `γ` under `context.Background()`** (persistent): `kvWatcherW` at that context, which is all
-`waitPeers` watches under. (`kvWatcherW` does not cover it: `watchCtx` asks for a context whose `Done()` is a channel, and
-`Background()`'s is nil, on which the watcher's `select`s wait for ever.) -/
+`waitPeers` watches under (`bgWatcher_of_kvWatcherW`). -/
 def bgWatcher (w : Loc) (γ : KVNames) : IProp GF :=
   iprop(□ ∀ (key : GoString) (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (rev : w64) (Q : KVState → IProp GF),
     {{ optsAt opts_sl opts ∗
@@ -65,12 +65,27 @@ def bgWatcher (w : Loc) (γ : KVNames) : IProp GF :=
 instance bgWatcher_persistent (w : Loc) (γ : KVNames) : Persistent (bgWatcher (GF := GF) w γ) := by
   unfold bgWatcher; infer_instance
 
+theorem bgWatcher_of_kvWatcherW [_root_.Perennial.context.Assumptions] (w : Loc) (γ : KVNames) :
+    kvWatcherW (GF := GF) w γ ⊢ |==> bgWatcher w γ := by
+  iintro #Hw
+  imod EtcdGrove.context.watchCtx_background (GF := GF) with ⟨%s, #Hc⟩
+  imodintro
+  unfold bgWatcher
+  imodintro
+  iintro %key %opts_sl %opts %rev %Q !> %Φ ⟨#Ho, %Hr, #Hau⟩ HΦ
+  iunfold kvWatcherW at Hw
+  iapply Hw $$ %_root_.Perennial.context.backgroundCtxVal %s %none %key %opts_sl %opts %rev %Q [] HΦ
+  iframe #
+  isplitr
+  · iapply metadata.outMD_background
+  · ipureintro; exact Hr
+
 /-- **The client `cl` of the KV `γ`** (persistent): its `KV` and `Watcher` are of `γ`, and it can be closed. Unless
 `dup`, a write is sent once. -/
 def discCli (cl : Loc) (γ : KVNames) (dup : Bool) : IProp GF :=
   iprop((∃ api : Loc, clientF cl go!"KV" ↦□
       interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗ isKvW api γ none dup) ∗
-    (∃ w : Loc, clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗ bgWatcher w γ) ∗ clientCloseAt cl)
+    (∃ w : Loc, clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗ kvWatcherW w γ) ∗ clientCloseAt cl)
 
 instance discCli_persistent (cl : Loc) (γ : KVNames) (dup : Bool) : Persistent (discCli (GF := GF) cl γ dup) := by
   unfold discCli; infer_instance
