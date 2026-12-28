@@ -68529,3 +68529,19 @@ The two production deployment statements are unchanged.
   from the net extension's own description of a failed listen (`resErr_errReadable`, `Proof/net/ListenErrLinked.lean`): an `*net.OpError` around
   `poll.ErrNetClosing` or an `*os.SyscallError` of an `Errno`. `net.Listen.spec` and `ListenConfig.Listen.spec` (both proved) are as before, and so are `netErrOk` and `lisServe`.
 - **Decision**: made; stronger posts, no axiom.
+
+### 2026-12-28: `etcdmain.afterStart.law` proved (p2-serveclients, from p2-su-after's 2026-12-25 proof)
+
+- **Spec**: the statements of `startEtcdOrProxyV2` after `startEtcd` (`etcdmain.afterStart.law`), until now a hypothesis (`MainLaws.afterStart`).
+- **Defect**: as stated it could not be proved at the `Ret` that `startEtcd` returns: a listener's error was only `netErrOk` (its methods return), and the error
+  tail calls `errors.AsType` and `err.Error()` on it, which need `errReadable` (the tree can be walked). Evidence: the proof of the error branch.
+- **Change**: (1) p2-su-after's 16b50c36d, cherry-picked: `configurePeerListeners.law`, `configureClientListeners.law` and `startRet` give `errReadable` for a listener's error,
+  from the net extension's description of a failed listen (`Proof/net/ListenErrLinked.lean`); stronger posts, no axiom. (2) the law's precondition also has
+  `isPkgInit etcdmain`, which the caller has.
+- **Proof**: `Proof/go_etcd_io/etcd/server/v3/etcdmain/AfterStart.lean`, over `osutil.HandleInterrupts.spec` (new, proved over `signal.Notify`'s
+  `NotifyQuiet.spec` at SIGINT and SIGTERM), `etcdmain.notifySystemd.spec` (new, proved over `daemon.SdNotify.spec`), `osutil.Exit.spec` (new, proved),
+  and `types.URLs.String.law` (translated by name only).
+- **What stays a hypothesis of `etcdmain.MainLaws`**: `os.signal.NotifyQuiet.spec os.signal.quietSigs` (B5, signals: provable from the existing axiom
+  `os.signal.Notify.implOkQuietSigs`, not applied while the decision is open), `daemon.SdNotify.spec` (its body allocates a `net.UnixAddr`, an axiomatized
+  type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
+- **Decision**: proposed; no axiom.
