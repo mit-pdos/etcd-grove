@@ -2,7 +2,6 @@
 module
 
 public import Perennial.Proof.ProofPrelude
-public import ManualProof.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import Perennial.GeneratedProof.crypto.sha1
 public import Perennial.GeneratedProof.encoding.binary
 public import GeneratedProof.encoding.json

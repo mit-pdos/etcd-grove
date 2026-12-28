@@ -89,6 +89,7 @@ public import Perennial.Proof.io.Reader
 public import Proof.io.DrainReader
 public import GeneratedProof.net.url
 public import Proof.net.url.PkgInit
+public import Proof.net.url.Defs
 public import Perennial.Code.io
 public import Perennial.Code.bytes
 public import Perennial.Proof.bytes.BufferBasics
@@ -408,9 +409,11 @@ def httpListenerServe (l : GoInterface) (a : GoString) (P : Proto GF) : IProp GF
 once. -/
 def httpProcSlots : Nat := 2 ^ 29
 
-/-- **The URL string naming `host` and `path`** (opaque, pure): what
-`url.URL{Scheme: "http", Host: host, Path: path}.String()` returns. -/
-opaque urlOf (host path : GoString) : GoString
+/-- **The URL string naming `host` and `path`**: what `url.URL{Scheme: "http", Host: host, Path: path}.String()` returns
+(`URLString_spec`, a theorem of the translated body). For a host of the grammar `urlHostOk` and a path starting with `/` it is
+`http://`, the host and the escaped path (`urlOf_plain`, `InterpURL.lean`); tests against net/url and etcd's calls:
+`examples/premisefix/httphost`. -/
+def urlOf (host path : GoString) : GoString := _root_.Perennial.net.url.urlStrOf host path
 
 /-- A byte of a host `url.Parse` keeps (`urlHostOk`): a letter, a digit, `.` or `-`. -/
 def urlHostByte (c : w8) : Prop :=
@@ -845,10 +848,19 @@ theorem respHdrs_ty (wr : GoInterface) (hs : List (GoString × GoString)) :
 whose generated instances take it): the pin gate's G-6 needs an interpretation of exactly the opaque's type. -/
 opaque reqRestRaw [GooseSemantics] [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF
 
+/-- **A URL `url.URL.String` is specified for** (`Spec/net/url/URL__String.lean`): a scheme, no opaque part, no user, a host
+not omitted, no fragment. `url.Parse` of `http://`, a host and a path gives such a URL. -/
+def urlRenders (u : _root_.Perennial.net.url.URL) : Prop :=
+  u.Scheme' ≠ [] ∧ u.Opaque' = [] ∧ u.User' = null ∧ u.OmitHost' = false ∧ u.Fragment' = []
+
 /-- **The rest of a request being built** at `r` (exclusive): its method, URL, body and
 context, those of `R` but for the headers, which `reqOwn` keeps in its `Header` map (2026-10-23,
-stage 5e-3: stated over those fields only, so that setting a header leaves it as it is). -/
-def reqRest (r : Loc) (R : HReq) : IProp GF := reqRestRaw r R.meth R.host R.path R.body
+stage 5e-3: stated over those fields only, so that setting a header leaves it as it is). Its `URL` field holds a URL that
+`url.URL.String` renders (`urlRenders`), both read-only for good: `NewRequest` sets it to the parsed URL, and nothing writes
+the field or the URL after. -/
+def reqRest (r : Loc) (R : HReq) : IProp GF :=
+  iprop(reqRestRaw r R.meth R.host R.path R.body ∗
+    ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u ∗ ⌜urlRenders u⌝)
 
 /-- **A request being built** at `r` (exclusive): `NewRequest`'s result; its `Header` field holds
 the map `hm`, whose `Set`s before `RoundTrip` build `R.hdr`. (#85, 2026-12-04) Its keys canonical
@@ -2264,11 +2276,11 @@ def HeaderGetOwn_spec : Prop :=
 
 /-- **A request's `URL` field** (2026-10-24, rafthttp stage 6e): `NewRequest` sets it to the
 parsed URL and nothing writes it or the URL after (`req.URL.String()`, `checkPostResponse`'s
-error message): read-only for good, a fact of the rest of a request (`reqRest`). -/
+error message): read-only for good, part of the rest of a request (`reqRest`). -/
 def reqURL_spec : Prop :=
   ∀ (r : Loc) (R : HReq),
     reqRest (GF := GF) r R ⊢ reqRest r R ∗
-      ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u
+      ∃ (up : Loc) (u : _root_.Perennial.net.url.URL), reqF go!"URL" r ↦□ up ∗ up ↦□ u ∗ ⌜urlRenders u⌝
 
 /-- `http.StatusText(code)` (2026-10-24, rafthttp stage 6e: `checkPostResponse`'s error message):
 some string (Go's table lookup, `""` for an unknown code). -/
@@ -2293,19 +2305,15 @@ def urlRootPlain (u : _root_.Perennial.net.url.URL) : Prop :=
     u.RawQuery' = "" ∧ u.RawPath' = "" ∧ u.RawFragment' = "" ∧ u.ForceQuery' = false ∧
     u.OmitHost' = false ∧ u.Path' = "" ∧ u.Host' ≠ [] ∧ ∀ c ∈ u.Host', hostByteNoEscape c
 
-/-- `u.String()` of any URL (2026-10-24, rafthttp stage 6e: `setPeerURLsHeader` renders the
-transport's peer URLs, whatever they are): some string; it reads the URL only. Go's `URL.String`
-assembles its fields with `escape` and never panics. (2026-10-27, D22 J-T, W8: restated, the
-string of a URL of only the scheme `http` and a plain host is `http://` and the host: Go writes
-the scheme, `:`, `//` (a host is set), `escape(host, encodeHost)` (the host itself, its bytes
-unescaped: `hostByteNoEscape`), the escaped path (`""`: `Path` and `RawPath` empty), and no query
-or fragment.) -/
-def URLStringAny_spec : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL),
-    ⊢ {{ (p ↦{dq} u : IProp GF) }}
+/-- `u.String()` of a URL of only the scheme `http` and a plain host (`urlRootPlain`): `http://` and the host. It reads the
+URL, and net/url's character table (hence the package's initialization). Proved from the translated body
+(`URLStringPlain.wp_proof`, `Proof/net/http/URLStringPlain.lean`). -/
+def URLStringPlain_spec : Prop :=
+  ∀ (p : Loc) (dq : DFrac) (u : _root_.Perennial.net.url.URL), urlRootPlain u →
+    ⊢ {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ p ↦{dq} u : IProp GF) }}
         (App (Val (p @!! go.GoType.PointerType _root_.Perennial.net.url.URL.ty @!! go!"String"))
           (Val #()))
-      {{ (s : GoString), RET #s; p ↦{dq} u ∗ ⌜urlRootPlain u → s = go!"http://" ++ u.Host'⌝ }}
+      {{ RET #(go!"http://" ++ u.Host'); p ↦{dq} u }}
 
 /-! `encoding/binary`'s `Write` and `Read` of an integer (the codecs' length prefixes) are
 `Spec/encoding/binary/{WriteUint64,WriteUint8,ReadUint64}.lean`. -/

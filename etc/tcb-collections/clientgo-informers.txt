@@ -11,10 +11,10 @@
 roots ^Spec/k8s_io/client_go/tools/cache/(cache__|RealFIFO__|Reflector__|sharedIndexInformer__|sharedProcessor__|processorListener__|controller__|ListAll|processDeltas|processReplacedAllInfo|reconcileReplacement)
 roots ^Spec/k8s_io/client_go/(listers|informers)/
 axiom appslisters.wp_Errorf_labelArgs 17547201888613142947
-axiom appsv1.Resource.implOk 4246085115505891328
+axiom appsv1.Resource.implOk 5610785303688074310
 axiom cache.wp_Errorf_setArgs 1289193606912384819
-axiom corev1.Resource.implOk 4153352681876990132
-axiom labels.LabelSelectorAsSelector.implOk 17553911805037800457
+axiom corev1.Resource.implOk 6175585285026313042
+axiom labels.LabelSelectorAsSelector.implOk 6303879472445601047
 axiom labels.reqsValid 9108706694665027454
 axiom trace.Trace.LogIfLong.implOk 17640128130954467092
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
@@ -32,7 +32,6 @@ opaque Perennial.k8s_io.apimachinery.pkg.api.meta.GetItemsPtr.impl
 opaque Perennial.k8s_io.apimachinery.pkg.api.meta.SetList.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.LabelSelectorAsSelector.impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
-opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 opaque Perennial.k8s_io.apimachinery.pkg.labels.internalSelector.Matches.impl
 opaque Perennial.k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
 opaque Perennial.k8s_io.client_go.features.init.«0».impl

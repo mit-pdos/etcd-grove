@@ -29,7 +29,7 @@ abbrev embed.Config.UpdateDefaultClusterFromName.spec : Prop :=
   ∀ (p : Loc) (dqu : DFrac) (c : go_etcd_io.etcd.server.v3.embed.Config) (dflt : GoString) (lp lc ap ac : List _root_.Perennial.net.url.URL),
   lp ≠ [] → lc ≠ [] → (∀ u ∈ ap ++ ac, http.urlRootPlain u) →
   ap.map embed.urlStr ≠ [go!"http://localhost:2380"] → ac.map embed.urlStr ≠ [go!"http://localhost:2379"] →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.strings ∗ embed.varsInit ∗ p ↦ c ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.strings ∗ isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ embed.varsInit ∗ p ↦ c ∗
       c.ListenPeerUrls' ↦*{dqu} lp ∗ c.ListenClientUrls' ↦*{dqu} lc ∗
       c.AdvertisePeerUrls' ↦*{dqu} ap ∗ c.AdvertiseClientUrls' ↦*{dqu} ac }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"UpdateDefaultClusterFromName")) (Val #dflt))

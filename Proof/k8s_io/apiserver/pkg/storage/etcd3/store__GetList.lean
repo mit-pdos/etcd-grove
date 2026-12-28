@@ -121,7 +121,7 @@ theorem store.GetList.wp_proof [HasExt reflectExt]
     store.GetList.spec (GF := GF) (hG := hG) := by
   have hKind : go.IsStrictlyComparable _root_.Perennial.reflect.Kind.underlying w64 := wp_KindCompare
   intro _ Obj _ sp c L ci cd key opts lx rv0 cont0 rem0 k n sel emp Q P hQ hP hnr
-  wp_start as ⟨#Hst, %Hpre, #Hsel, #Hlc, #Hrs, #Hctx, #Hce, #Hk8, #Hnd, Htt, %htb, Hlx, HQ, #HP⟩
+  wp_start as ⟨#Hst, %Hpre, #Hsel, #Hlc, #Hrs, #Hctx, #Hce, #Hk8, #Haud, #Hnd, Htt, %htb, Hlx, HQ, #HP⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨hk, hkl, hrv, hmatch, hcont, hn63, hlim⟩ := Hpre
   ihave #Hst0 := Hst
@@ -170,11 +170,7 @@ theorem store.GetList.wp_proof [HasExt reflectExt]
     _ _ _ _ (by fmt_encode) (by fmt_fits) (.bool _ _ _ .nil))
     $$ [$Hfsl] as %fname -
   (try wp_auto)
-  ihave #Hk8a := Hk8
-  iunfold k8sctx.k8sCtxOk at Hk8a
-  icases Hk8a with ⟨#Haud, -, -⟩
-  wp_apply wp_GetAuditIDTruncated ci $$ [] as %aid -
-  · iframe #
+  wp_apply wp_GetAuditIDTruncated ci $$ [$Haud]
   wp_apply wp_String as %kv0 -
   wp_apply wp_String as %kv1 -
   (try wp_auto)

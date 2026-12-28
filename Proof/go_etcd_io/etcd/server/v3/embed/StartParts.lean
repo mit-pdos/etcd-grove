@@ -42,6 +42,14 @@ structure embed.CfgURLs [GooseExts] where
   advertisePeer : List _root_.Perennial.net.url.URL
   advertiseClient : List _root_.Perennial.net.url.URL
 
+/-- **Every URL is plain** (`http.urlRootPlain`): what `url.URL.String`, which the configuration's methods call, is proved for. -/
+structure embed.CfgURLs.plain [GooseExts] (us : embed.CfgURLs) : Prop where
+  listenPeer : ∀ u ∈ us.listenPeer, http.urlRootPlain u
+  listenClient : ∀ u ∈ us.listenClient, http.urlRootPlain u
+  listenMetrics : ∀ u ∈ us.listenMetrics, http.urlRootPlain u
+  advertisePeer : ∀ u ∈ us.advertisePeer, http.urlRootPlain u
+  advertiseClient : ∀ u ∈ us.advertiseClient, http.urlRootPlain u
+
 /-- The configuration after `updateMinMaxVersions` on the peers' TLS record, and on the clients'. -/
 def embed.peerVersions [GooseExts] (c : Config) (vn vx : w16) : Config :=
   { c with PeerTLSInfo' := { c.PeerTLSInfo' with MinVersion' := vn, MaxVersion' := vx } }
@@ -77,7 +85,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 /-- See the file header. -/
 def embed.isCfgRefs (c : Config) (us : embed.CfgURLs) : IProp GF :=
-  iprop("#RlistenPeer" ∷ c.ListenPeerUrls' ↦*□ us.listenPeer ∗ "#RlistenClient" ∷ c.ListenClientUrls' ↦*□ us.listenClient ∗
+  iprop("%Rplain" ∷ ⌜us.plain⌝ ∗ "#RlistenPeer" ∷ c.ListenPeerUrls' ↦*□ us.listenPeer ∗ "#RlistenClient" ∷ c.ListenClientUrls' ↦*□ us.listenClient ∗
     "#RlistenMetrics" ∷ c.ListenMetricsUrls' ↦*□ us.listenMetrics ∗ "#RadvertisePeer" ∷ c.AdvertisePeerUrls' ↦*□ us.advertisePeer ∗
     "#RadvertiseClient" ∷ c.AdvertiseClientUrls' ↦*□ us.advertiseClient ∗
     "#Rendpoints" ∷ c.DiscoveryCfg'.ConfigSpec'.Endpoints' ↦*□ ([] : List GoString) ∗

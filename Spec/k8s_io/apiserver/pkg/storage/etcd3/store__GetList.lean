@@ -56,7 +56,7 @@ abbrev store.GetList.spec : Prop :=
         opts.Predicate'.Continue' = [] ∧ uint.Z n < 2 ^ 63 ∧
         0 ≤ sint.Z opts.Predicate'.Limit'⌝ ∗
       selPredOk c.S opts.Predicate' sel emp ∗ listContractOk c L ∗ rangeStreamOff ∗
-      ctxOk ci cd ∗ ctxErrClient ci cd ∗ k8sctx.k8sCtxOk ci ∗ ctxNeverDone (GoInterface.ok ci) ∗ threadTok ∗
+      ctxOk ci cd ∗ ctxErrClient ci cd ∗ k8sctx.k8sCtxOk ci ∗ audit.auditOff ci ∗ ctxNeverDone (GoInterface.ok ci) ∗ threadTok ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       L.listAt lx [] rv0 cont0 rem0 ∗
       (∀ R, |==> □ [∧list] γv ∈ c.K.kvs, ⌜Q R = fun _ => iprop(True)⌝ ∨ kvReadAu γv (Q R)) ∗

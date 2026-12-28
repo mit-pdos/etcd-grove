@@ -46,7 +46,9 @@ local macro "as_branch" : tactic => `(tactic| (
   iexists _, _, _
   iframe
   ipureintro
-  exact ⟨by word, by word⟩))
+  refine ⟨by word, by word, ?_⟩
+  simp only [List.length_append, List.length_set, List.length_cons, List.length_nil]
+  word))
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -56,6 +58,7 @@ variable [package_sem' : models_lab.pbtext.Assumptions]
 
 set_option goose.wp.extras true
 
+set_option maxHeartbeats 4000000 in
 theorem appendString.wp_proof
     (wp_hexDigit : hexDigit.spec (GF := GF) (hG := hG))
     (wp_DecodeRuneInString : _root_.Perennial.unicode.utf8.DecodeRuneInString.spec (GF := GF) (hG := hG)) :
@@ -72,11 +75,13 @@ theorem appendString.wp_proof
   try wp_auto
   ihave HI : (∃ (o : GoSlice) (cs : List w8) (iw : w64), "b" ∷ b_ptr ↦ o ∗ "Hbs" ∷ o ↦* cs ∗
       "Hcap" ∷ ownSliceCap w8 o (DFrac.own 1) ∗ "i" ∷ i_ptr ↦ iw ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z iw ∧ sint.Z iw ≤ s.length⌝ : IProp GF) $$ [b Hbs Hcap i]
+      "%Hi" ∷ ⌜0 ≤ sint.Z iw ∧ sint.Z iw ≤ s.length ∧ (cs.length : Int) ≤ bs.length + (6 * sint.Z iw + 1)⌝ : IProp GF) $$ [b Hbs Hcap i]
   · iexists _, _, _
     iframe
     ipureintro
-    exact ⟨by decide, by simp⟩
+    refine ⟨by decide, by simp, ?_⟩
+    simp only [List.length_append, List.length_cons, List.length_nil, show sint.Z (W64 0) = 0 from rfl]
+    omega
   wp_for HI
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl
   by_cases hc : sint.Z iw < sint.Z (W64 (s.length : Int))
@@ -117,7 +122,9 @@ theorem appendString.wp_proof
       iexists _, _, _
       iframe
       ipureintro
-      exact ⟨by word, by word⟩
+      refine ⟨by word, by word, ?_⟩
+      simp only [List.length_append, List.length_take, List.length_drop]
+      word
   · simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
     try simp only [false_neq_true, _root_.decide_false, _root_.decide_true, Bool.false_eq_true, ↓reduceIte]
     try wp_auto
@@ -130,6 +137,9 @@ theorem appendString.wp_proof
     try wp_auto
     iapply HΦ
     iframe
+    ipureintro
+    simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
 
 end proof
 

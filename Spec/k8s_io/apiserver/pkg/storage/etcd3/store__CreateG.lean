@@ -45,7 +45,7 @@ abbrev store.CreateG.spec : Prop :=
     U γv ⊢ kvOpAu1 γv (.txn (kubernetes.optPutTxn (c.pathPrefix ++ k) v (W64 0) false))
       (fun σ => iprop(Φ σ ∗ rdFacts c σ))) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ levelTok 0 ∗ (isStore sp c ∗
-      ctxOk ci cd ∗ ctxErrClient ci cd ∗ k8sctx.k8sCtxOk ci ∗ c.S.objAt obj o rv ∗ c.S.objAt out o0 rv0 ∗
+      ctxOk ci cd ∗ ctxErrClient ci cd ∗ k8sctx.k8sCtxOk ci ∗ audit.auditOff ci ∗ c.S.objAt obj o rv ∗ c.S.objAt out o0 rv0 ∗
       ([∧list] γv ∈ c.K.kvs, U γv)) }}
     (App (App (App (App (App (Val (sp @!! go.GoType.PointerType
       k8s_io.apiserver.pkg.storage.etcd3.store.ty @!! go!"Create")) (Val #(GoInterface.ok ci)))

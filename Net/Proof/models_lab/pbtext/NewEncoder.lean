@@ -33,12 +33,14 @@ theorem NewEncoder.wp_proof :
   ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   ihave Hc := ownSliceCap_nil (V := w8) (GF := GF)
   iapply HΦ
-  unfold ownEncoder
+  unfold ownEncoderN
   iexists _, []
   iframe
-  isplitl
+  isplitl [Hn]
   · iexact Hn
+  isplitl [Hc]
   · iexact Hc
+  ipureintro; simp
 
 end proof
 

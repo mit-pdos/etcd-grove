@@ -375,7 +375,7 @@ theorem MemberDiskI.memberStart_of_lawE (I : MemberDiskI etcdDistGF) (c : Cluste
   -- the URLs and the discovery's endpoints
   unfold embed.isCfgRefs
   simp only [named]
-  icases Hrefs with ⟨-, -, -, #Hpu, #Hcu, #Hep, -⟩
+  icases Hrefs with ⟨-, -, -, -, #Hpu, #Hcu, #Hep, -⟩
   rw [e4, e5, e6]
   ihave %hep := ownSlice_len _ _ _ $$ Hep
   have hep0 : r.endpoints.len = W64 0 := by have := hep.1; simp only [List.length_nil] at this; word

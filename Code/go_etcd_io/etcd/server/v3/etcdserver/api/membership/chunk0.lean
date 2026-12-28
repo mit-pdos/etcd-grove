@@ -22,7 +22,6 @@ public import Perennial.Code.errors
 public import Net.Code.models_lab.jsoncodec
 public import Code.path
 public import Perennial.Golang.Defn
-public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 
 @[expose] public section
 

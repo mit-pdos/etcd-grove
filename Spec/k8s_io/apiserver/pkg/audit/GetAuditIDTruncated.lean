@@ -1,8 +1,7 @@
 /-
-`audit.GetAuditIDTruncated(ctx)` (names-only): some string. It reads `ctx.Value(auditKey)`
-(`AuditContextFrom`), so `ctx` is not nil and its `Value` at that key returns (premise-fixes-7; a
-nil or misbehaving context panics, `examples/premisefix/k8sctx`). The trust boundary: an axiom, `Proof/k8s_io/apiserver/pkg/audit/GetAuditIDTruncated.lean`. Lean-first (no Rocq
-counterpart).
+`audit.GetAuditIDTruncated(ctx)` (`k8s.io/apiserver` `pkg/audit/context.go:407`) of a context with no audit context
+(`audit.auditOff`): the empty string. With one it reads the `*AuditContext`'s audit ID, which this spec does not cover: the
+stores verified here run without auditing. Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -27,10 +26,9 @@ variable [sem : go.Semantics]
 /-- See the file header. -/
 abbrev audit.GetAuditIDTruncated.spec : Prop :=
   ∀ (ctx : GoInterfaceOk),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.audit ∗
-      context.valueAt ctx audit.auditKeyAny (fun _ => True) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.audit ∗ audit.auditOff ctx }}
     (App (Val (@! k8s_io.apiserver.pkg.audit.GetAuditIDTruncated)) (Val #(GoInterface.ok ctx)))
-  {{ (s : GoString), RET #s; True }}
+  {{ RET #(go!""); True }}
 
 end spec
 
