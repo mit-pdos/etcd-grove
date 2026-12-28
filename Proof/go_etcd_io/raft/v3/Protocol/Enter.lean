@@ -38,6 +38,7 @@ open Iris Iris.BI GMap go_etcd_io.raft.v3
 section enter
 variable [GooseExts]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+variable [LagMode]
 
 /-- (stage II helper) -/
 instance durFrags_timeless (γ : RaftNames) (id : w64) (W : DurMaps) :
@@ -1753,13 +1754,13 @@ generation and its free queue slot. Amendment 1: the bootstrap log within the du
 (2026-11-26, #33 parity B1: `S.last`; until then within the stored commit, which now only a traced
 cluster needs). (2026-11-22, ledger `RestartNode`) The accessor (the client's update) is given the generation's
 `notCrashed` and gives it back, so that it may open a crash invariant. -/
-theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+theorem raft_restart_lag (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
     (b : entryID) (c : w64) (Φ : RaftState → Prop) (R : RaftState → IProp GF)
     -- (2026-12-28) whether the node is a joiner that may not have the whole bootstrap log
     (jn : Prop) :
     ↑(raftN γ) ⊆ E →
     γ.reDyn.isSome = md →
-    (jn → γ.reTrace = none ∧ γ.reNoSnap = false) →
+    (jn → LagMode.lag = true ∧ γ.reTrace = none ∧ γ.reNoSnap = false) →
     (∀ S, Φ S → uint.Z S.base.index' ≤ uint.Z b.index' ∧ uint.Z b.index' ≤ uint.Z c ∧
       uint.Z c ≤ uint.Z S.commit ∧ plogTermAt S.base S.ents b.index' = some b.term' ∧
       -- (2026-11-26, #33 parity B1) the durable log reaches the bootstrap log's end (or, as
@@ -1876,7 +1877,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
       have := uint_nat_eq S.base.index'
       rcases HbL' with HbL' | HbL' <;> omega
     isplitr
-    · ipureintro; exact ⟨(Hjn HJ).1, (Hjn HJ).2, rfl, by omega⟩
+    · ipureintro; exact ⟨(Hjn HJ).1, (Hjn HJ).2.1, (Hjn HJ).2.2, rfl, by omega⟩
     iapply Hnbv $$ %HJ
   iclear HrFb
   imod durPers_restart_acks E γ id S V b c HE Hb1 Hb2 Hb3 Hbt $$ Hdp Hfr0 with #Hacks
@@ -3016,6 +3017,41 @@ theorem raft_vacant_close (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNam
   iexists γs; iframe Hfree; ipureintro; exact Hsname
 
 end enter
+
+section lagOff
+variable [GooseExts]
+variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+
+variable [CrashGS GF] in
+/-- `raft_restart_lag` of a node whose durable log or commit covers the bootstrap log, its mode off. -/
+theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+    (b : entryID) (c : w64) (Φ : RaftState → Prop) (R : RaftState → IProp GF) :
+    ↑(raftN γ) ⊆ E →
+    γ.reDyn.isSome = md →
+    (∀ S, Φ S → uint.Z S.base.index' ≤ uint.Z b.index' ∧ uint.Z b.index' ≤ uint.Z c ∧
+      uint.Z c ≤ uint.Z S.commit ∧ plogTermAt S.base S.ents b.index' = some b.term' ∧
+      -- (2026-11-26, #33 parity B1) the durable log reaches the bootstrap log's end (or, as
+      -- until then, the commit `c` is past it, which the durable log reaches)
+      ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last)) →
+    (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z c) →
+    ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
+      (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ∃ S, ownDurGhost γ id S ∗ ⌜Φ S⌝ ∗
+        (ownDurGhost γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
+      notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
+        -- (2026-11-30, T2 step 2b) the `RawNode`'s view of the last cut state, at `S`
+        cview γ id CrashNames.d (1 : Qp).half S ∗
+        ∃ g, genView γ id x 1 g ∗ slotFree γ id g ∗
+        -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
+        -- 2026-11-29, #64: until then with I1 at the commit, from `S.wcommit ≤ c`)
+        □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝) := by
+  intro HE Hmd HΦ Hboot
+  iintro Hnc
+  iapply raft_restart_lag E γ id x b c Φ R False HE Hmd (fun h => h.elim)
+    (fun S h => ⟨(HΦ S h).1, (HΦ S h).2.1, (HΦ S h).2.2.1, (HΦ S h).2.2.2.1, (HΦ S h).2.2.2.2.imp_right .inl⟩)
+    Hboot $$ [] Hnc
+  imodintro; iintro %h; exact h.elim
+
+end lagOff
 
 section
 variable [GooseExts]

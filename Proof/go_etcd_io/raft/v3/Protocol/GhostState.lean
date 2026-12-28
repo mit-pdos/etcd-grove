@@ -4032,10 +4032,23 @@ instance noBootVoter_persistent (γ : RaftNames) (id : w64) :
     Persistent (noBootVoter (GF := GF) γ id) := by
   unfold noBootVoter; infer_instance
 
+/-- (2026-12-28) **Whether the node at hand may lag** (`joinLag`): an implicit mode of a node's ghost
+state, off unless given. A node started with the bootstrap log within its log has it off, and then its
+full log always starts with the bootstrap log (`bootIn_off`), as every node's did until 2026-12-28; a
+joiner's start turns it on. -/
+class LagMode where
+  lag : Bool
+
+/-- No lagging: the mode wherever none is named. -/
+instance (priority := low) LagMode.off : LagMode := ⟨false⟩
+
+variable [LagMode]
+
 /-- (2026-12-28) **A lagging joiner** (persistent): a node added after bootstrap, whose full log `F` is
 still shorter than the bootstrap log. A follower, in an untraced cluster that sends snapshots. -/
 def joinLag (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM) : IProp GF :=
-  iprop(⌜γ.reTrace = none ∧ γ.reNoSnap = false ∧ s.role = .follower ∧ F.length < γ.reBoot.length⌝ ∗
+  iprop(⌜LagMode.lag = true ∧ γ.reTrace = none ∧ γ.reNoSnap = false ∧ s.role = .follower ∧
+      F.length < γ.reBoot.length⌝ ∗
     noBootVoter γ id)
 
 instance joinLag_persistent (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM) :
@@ -4060,7 +4073,7 @@ theorem bootIn_nonfol (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM)
   unfold bootIn joinLag
   iintro (%H | ⟨%H, -⟩)
   · ipureintro; exact H
-  · exact absurd H.2.2.1 h
+  · exact absurd H.2.2.2.1 h
 
 /-- A node of a traced cluster, or of one that sends no snapshots, has the bootstrap log. -/
 theorem bootIn_mode (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM)
@@ -4071,8 +4084,8 @@ theorem bootIn_mode (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM)
   iintro (%H | ⟨%H, -⟩)
   · ipureintro; exact H
   · rcases h with h | h
-    · exact absurd H.1 h
-    · rw [H.2.1] at h; cases h
+    · exact absurd H.2.1 h
+    · rw [H.2.2.1] at h; cases h
 
 /-- `bootIn` at a state with the role, or a follower's, and a commit index no lower. -/
 theorem bootIn_mono (γ : RaftNames) (id : w64) (s s' : PState) (F : List EntryM)
@@ -4081,7 +4094,16 @@ theorem bootIn_mono (γ : RaftNames) (id : w64) (s s' : PState) (F : List EntryM
   unfold bootIn joinLag
   iintro (%H | ⟨%H, #Hn⟩)
   · ileft; ipureintro; exact ⟨H.1, fun h => Int.le_trans (H.2 h) hc⟩
-  · iright; iframe Hn; ipureintro; exact ⟨H.1, H.2.1, hr H.2.2.1, H.2.2.2⟩
+  · iright; iframe Hn; ipureintro; exact ⟨H.1, H.2.1, H.2.2.1, hr H.2.2.2.1, H.2.2.2.2⟩
+
+/-- **A node whose mode is off has the bootstrap log.** -/
+theorem bootIn_off (γ : RaftNames) (id : w64) (s : PState) (F : List EntryM) (h : LagMode.lag = false) :
+    bootIn (GF := GF) γ id s F ⊢
+      ⌜γ.reBoot <+: F ∧ (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit)⌝ := by
+  unfold bootIn joinLag
+  iintro (%H | ⟨%H, -⟩)
+  · ipureintro; exact H
+  · rw [H.1] at h; cases h
 
 def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     IProp GF :=

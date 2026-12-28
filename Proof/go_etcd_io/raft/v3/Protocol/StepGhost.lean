@@ -37,6 +37,7 @@ open Iris Iris.BI GMap go_etcd_io.raft.v3
 section ghost
 variable [GooseExts]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+variable [LagMode]
 
 /-! ### The log ghost state across a step -/
 
@@ -306,13 +307,13 @@ theorem ownLogGhost_upd (γ : RaftNames) (id : w64) (s s' : PState) (kl kl' : Op
     · iunfold joinLag at Hj
       icases Hj with ⟨%Hj, #Hnv⟩
       by_cases Hlen : γ.reBoot.length ≤ (fp' ++ s'.log).length
-      · ileft; ipureintro; exact ⟨Hbp' Hlen, fun h => absurd Hj.1 h⟩
+      · ileft; ipureintro; exact ⟨Hbp' Hlen, fun h => absurd Hj.2.1 h⟩
       · iright; unfold joinLag; iframe Hnv; ipureintro
-        refine ⟨Hj.1, Hj.2.1, ?_, by omega⟩
+        refine ⟨Hj.1, Hj.2.1, Hj.2.2.1, ?_, by omega⟩
         cases hr : s'.role with
         | follower => rfl
-        | candidate => have := (Hcand hr).1; rw [Hj.2.2.1] at this; cases this
-        | leader => have := (Hlead hr).1; rw [Hj.2.2.1] at this; cases this
+        | candidate => have := (Hcand hr).1; rw [Hj.2.2.2.1] at this; cases this
+        | leader => have := (Hlead hr).1; rw [Hj.2.2.2.1] at this; cases this
   iclear HrF'
   iexists γm, terms, fp', γw, wins
   iframe # ∗ <;> iframe %
@@ -883,7 +884,7 @@ variable [CrashGS GF] in
 /-- The bootstrap log in a node's full log (2026-10-16, stage R8b, D12): a prefix of the full log
 (`ownLogGhost`'s conjunct), and a non-empty one puts the term at `≥ 1` (`TermsLe`); in a traced
 cluster the commit index is past it (2026-11-26, #33 parity B1: only there). -/
-theorem ownLogGhost_boot (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
+theorem ownLogGhost_boot_lag (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     ⊢ ownLogGhost (GF := GF) γ id s kl W -∗
       ∃ fp, ⌜FullOk s.base fp⌝ ∗ logRecs γ base0 fp ∗
         (⌜(γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit) ∧
@@ -907,25 +908,26 @@ theorem ownLogGhost_boot (γ : RaftNames) (id : w64) (s : PState) (kl : Option w
   · iright; iexact Hj
 
 variable [CrashGS GF] in
-/-- `ownLogGhost_boot` where no joiner lags: a traced cluster, one that sends no snapshots, or a node that
+/-- `ownLogGhost_boot_lag` where no joiner lags: the mode off, a traced cluster, one that sends no snapshots, or a node that
 is no follower. -/
 theorem ownLogGhost_boot_full (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps)
-    (h : γ.reTrace ≠ none ∨ γ.reNoSnap = true ∨ s.role ≠ .follower) :
+    (h : LagMode.lag = false ∨ γ.reTrace ≠ none ∨ γ.reNoSnap = true ∨ s.role ≠ .follower) :
     ⊢ ownLogGhost (GF := GF) γ id s kl W -∗
       ⌜(γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit) ∧
         (γ.reBoot ≠ [] → 1 ≤ uint.Z s.term)⌝ ∗
       ∃ fp, ⌜FullOk s.base fp ∧ γ.reBoot <+: fp ++ s.log⌝ ∗ logRecs γ base0 fp := by
   iintro H
-  icases ownLogGhost_boot γ id s kl W $$ H with ⟨%fp, %Hf, #Hr, (%Hb | #Hj)⟩
+  icases ownLogGhost_boot_lag γ id s kl W $$ H with ⟨%fp, %Hf, #Hr, (%Hb | #Hj)⟩
   · isplitr; · ipureintro; exact ⟨Hb.1, Hb.2.1⟩
     iexists fp; iframe Hr; ipureintro; exact ⟨Hf, Hb.2.2⟩
   · iunfold joinLag at Hj
     icases Hj with ⟨%Hj, -⟩
     exfalso
-    rcases h with h | h | h
-    · exact h Hj.1
-    · rw [Hj.2.1] at h; cases h
-    · exact h Hj.2.2.1
+    rcases h with h | h | h | h
+    · rw [Hj.1] at h; cases h
+    · exact h Hj.2.1
+    · rw [Hj.2.2.1] at h; cases h
+    · exact h Hj.2.2.2.1
 
 variable [CrashGS GF] in
 /-- (2026-12-28) **A lagging joiner is no voter of its configuration** (`dynEnv`'s): the configuration is
@@ -960,7 +962,7 @@ theorem joinLag_not_voter (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) (f
       unfold plogLastIndexZ; rw [base0_index]; omega
     have := uint_Z_nonneg a
     omega
-  have Hlt := Hj.2.2.2
+  have Hlt := Hj.2.2.2.2
   unfold CfgAt at Hat
   rw [Hs.1, Htk _ (by omega) Han] at Hat
   obtain ⟨c', Hc', Hni⟩ := Hs.2 _ (by omega : (uint.Z a).toNat < γ.reBoot.length)
@@ -1844,6 +1846,24 @@ theorem hist_replace (γ : RaftNames) (F F' Y : List EntryM) (t i T : w64)
         ipureintro; exact Hd
 
 end ghost
+
+section lagOff
+variable [GooseExts]
+variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+
+variable [CrashGS GF] in
+/-- The bootstrap log in a node's full log (2026-10-16, stage R8b, D12), the node's mode off
+(`LagMode.off`: `ownLogGhost_boot_lag` in general): a prefix of the full log, and a non-empty one puts
+the term at `≥ 1` (`TermsLe`); in a traced cluster the commit index is past it (2026-11-26, #33 parity
+B1: only there). -/
+theorem ownLogGhost_boot (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
+    ⊢ ownLogGhost (GF := GF) γ id s kl W -∗
+      ⌜(γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z s.commit) ∧
+        (γ.reBoot ≠ [] → 1 ≤ uint.Z s.term)⌝ ∗
+      ∃ fp, ⌜FullOk s.base fp ∧ γ.reBoot <+: fp ++ s.log⌝ ∗ logRecs γ base0 fp :=
+  ownLogGhost_boot_full γ id s kl W (.inl rfl)
+
+end lagOff
 
 end EtcdGrove
 end Perennial

@@ -179,6 +179,7 @@ end dyn
 section ghost
 variable [GooseExts]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+variable [LagMode]
 
 variable [CrashGS GF] in
 /-- A node's ghost state in the dynamic mode, with its reconfiguration state (see the file

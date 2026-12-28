@@ -1907,6 +1907,7 @@ theorem ownRaftGhost_bootTerms (γ : RaftNames) (id : w64) (s : NState) (dyn : B
   iunfold ownLogGhost at Hlg
   icases Hlg with ⟨%γm, %terms, %fp, %γw, %wins, H⟩
   iNamed H
+  icases bootIn_off γ id (toPState s) _ rfl $$ Hboot with %Hboot
   ipureintro
   intro i Hci Hib
   have Hbl : uint.Z (toPState s).base.index' ≤ uint.Z (toPState s).commit := Hlog_ok.2.1
