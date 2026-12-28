@@ -15,6 +15,7 @@
 package pbdesc
 
 import (
+	"encoding"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -22,6 +23,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unsafe"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -39,6 +41,18 @@ var (
 type Dump struct {
 	Messages []Message `json:"messages"`
 	Enums    []Enum    `json:"enums"`
+	// Legacy: the roots named "legacy:import/path.T" (LegacyMessage), for pbgen's text mode.
+	Legacy []LegacyMessage `json:"legacy,omitempty"`
+}
+
+// LegacyMessage is a struct type that is no generated message: protobuf-go derives its descriptor
+// from the struct's tags (internal/impl/legacy_message.go, aberrantLoadMessageDesc), and Message
+// holds that descriptor's facts and the struct's.
+type LegacyMessage struct {
+	Message
+	// GoTextMarshaler: *T has a MarshalText method (encoding.TextMarshaler), which
+	// github.com/golang/protobuf's text functions call instead of formatting the message.
+	GoTextMarshaler bool `json:"go_text_marshaler"`
 }
 
 // GoType names a Go type: its package's import path, its package name and its name.
@@ -148,6 +162,14 @@ type Enum struct {
 	Go       *GoType `json:"go"`
 	// GoKind: the Go type's reflect.Kind ("int32" for protoc-gen-go's enums).
 	GoKind string `json:"go_kind"`
+	// Values: the declared values in declaration order.
+	Values []EnumValue `json:"values"`
+}
+
+// EnumValue is a declared value of an enum (several may have one number: aliases).
+type EnumValue struct {
+	Name   string `json:"name"`
+	Number int32  `json:"number"`
 }
 
 func goTypeOf(t reflect.Type) *GoType {
@@ -186,11 +208,25 @@ func tagNumber(tag string) int {
 	return n
 }
 
+// message is the dump of a registered message type.
 func message(md protoreflect.MessageDescriptor) Message {
+	mt, err := protoregistry.GlobalTypes.FindMessageByName(md.FullName())
+	if err != nil {
+		return messageOf(md, nil, nil)
+	}
+	var wrappers []any
+	if mi, ok := mt.(*protoimpl.MessageInfo); ok {
+		wrappers = mi.OneofWrappers
+	}
+	return messageOf(md, reflect.TypeOf(mt.Zero().Interface()), wrappers)
+}
+
+// messageOf is the dump of the message type md whose Go type is t (nil: none known), with t's oneof
+// wrappers.
+func messageOf(md protoreflect.MessageDescriptor, t reflect.Type, oneofWrappers []any) Message {
 	m := Message{
 		FullName:         string(md.FullName()),
-		File:             md.ParentFile().Path(),
-		Syntax:           syntaxOf(md.ParentFile().Syntax()),
+		Syntax:           syntaxOf(md.Syntax()),
 		MapEntry:         md.IsMapEntry(),
 		ExtensionRanges:  md.ExtensionRanges().Len(),
 		Oneofs:           md.Oneofs().Len(),
@@ -200,14 +236,16 @@ func message(md protoreflect.MessageDescriptor) Message {
 		GoHidden:         []string{},
 		GoPbModelMethods: []string{},
 	}
+	if pf := md.ParentFile(); pf != nil { // nil for a descriptor derived from a struct's tags
+		m.File = pf.Path()
+	}
 	if o, ok := md.Options().(*descriptorpb.MessageOptions); ok && o != nil {
 		m.MessageSet = o.GetMessageSetWireFormat()
 	}
 	byNum := map[int]reflect.StructField{}
 	holders := map[string]reflect.StructField{} // oneof name -> holder field
 	wrappers := map[int]reflect.Type{}          // field number -> wrapper struct type W
-	if mt, err := protoregistry.GlobalTypes.FindMessageByName(md.FullName()); err == nil {
-		t := reflect.TypeOf(mt.Zero().Interface())
+	if t != nil {
 		m.Go = goTypeOf(t)
 		if t.Kind() == reflect.Pointer && t.Elem().Kind() == reflect.Struct {
 			st := t.Elem()
@@ -270,16 +308,14 @@ func message(md protoreflect.MessageDescriptor) Message {
 				}
 			}
 		}
-		if mi, ok := mt.(*protoimpl.MessageInfo); ok {
-			for _, w := range mi.OneofWrappers {
-				wt := reflect.TypeOf(w)
-				if wt == nil || wt.Kind() != reflect.Pointer || wt.Elem().Kind() != reflect.Struct ||
-					wt.Elem().NumField() != 1 || !wt.Elem().Field(0).IsExported() {
-					continue
-				}
-				if n := tagNumber(wt.Elem().Field(0).Tag.Get("protobuf")); n >= 0 {
-					wrappers[n] = wt.Elem()
-				}
+		for _, w := range oneofWrappers {
+			wt := reflect.TypeOf(w)
+			if wt == nil || wt.Kind() != reflect.Pointer || wt.Elem().Kind() != reflect.Struct ||
+				wt.Elem().NumField() != 1 || !wt.Elem().Field(0).IsExported() {
+				continue
+			}
+			if n := tagNumber(wt.Elem().Field(0).Tag.Get("protobuf")); n >= 0 {
+				wrappers[n] = wt.Elem()
 			}
 		}
 	}
@@ -360,6 +396,11 @@ func enum(ed protoreflect.EnumDescriptor) Enum {
 		File:     ed.ParentFile().Path(),
 		Syntax:   syntaxOf(ed.ParentFile().Syntax()),
 		Closed:   ed.IsClosed(),
+		Values:   []EnumValue{},
+	}
+	for i := 0; i < ed.Values().Len(); i++ {
+		v := ed.Values().Get(i)
+		e.Values = append(e.Values, EnumValue{Name: string(v.Name()), Number: int32(v.Number())})
 	}
 	if et, err := protoregistry.GlobalTypes.FindEnumByName(ed.FullName()); err == nil {
 		t := reflect.TypeOf(et.New(0))
@@ -392,13 +433,65 @@ func rootByGoName(name string) (protoreflect.MessageDescriptor, error) {
 	return found, nil
 }
 
+// typesByString is reflect's list of the program's (unnamed) types with a given String.
+//
+//go:linkname typesByString reflect.typesByString
+func typesByString(s string) []unsafe.Pointer
+
+// legacyByGoName finds the struct type T for name "import/path.T", which may be unexported, in the
+// program's type table (the program must use *T: pbgen's `legacy_keep`), and the descriptor
+// protobuf-go derives for it.
+func legacyByGoName(name string) (LegacyMessage, protoreflect.MessageDescriptor, error) {
+	i, j := strings.LastIndex(name, "."), strings.LastIndex(name, "/")
+	if i < j || i < 0 {
+		return LegacyMessage{}, nil, fmt.Errorf("legacy root %q: not import/path.GoType", name)
+	}
+	pkg, tn := name[:i], name[i+1:]
+	var found reflect.Type
+	for _, p := range typesByString("*" + name[j+1:]) {
+		// a type word taken from the table, put into an interface: reflect.TypeOf gives its Type
+		var x any = (*int)(nil)
+		*(*unsafe.Pointer)(unsafe.Pointer(&x)) = p
+		t := reflect.TypeOf(x)
+		if t.Kind() == reflect.Pointer && t.Elem().Kind() == reflect.Struct && t.Elem().PkgPath() == pkg &&
+			t.Elem().Name() == tn {
+			found = t
+		}
+	}
+	if found == nil {
+		return LegacyMessage{}, nil, fmt.Errorf("legacy root %q: no such struct type in the program (is it "+
+			"used by a function named in legacy_keep, and its package named as its directory?)", name)
+	}
+	v := reflect.New(found.Elem()).Interface()
+	if _, ok := v.(protoreflect.ProtoMessage); ok {
+		return LegacyMessage{}, nil, fmt.Errorf("legacy root %q: a generated message (name it in roots)", name)
+	}
+	md := protoimpl.X.MessageDescriptorOf(v)
+	_, tm := v.(encoding.TextMarshaler)
+	return LegacyMessage{Message: messageOf(md, found, nil), GoTextMarshaler: tm}, md, nil
+}
+
 // Of is the dump of the roots ("import/path.GoType") and of the message and enum types their
-// fields reach (transitively), sorted by full name.
+// fields reach (transitively), sorted by full name, and of the legacy roots ("legacy:import/path.T").
 func Of(roots []string) (*Dump, error) {
 	var queue []protoreflect.MessageDescriptor
 	seen := map[protoreflect.FullName]bool{}
 	enums := map[protoreflect.FullName]protoreflect.EnumDescriptor{}
+	d := &Dump{Messages: []Message{}, Enums: []Enum{}}
 	for _, r := range roots {
+		if name, ok := strings.CutPrefix(r, "legacy:"); ok {
+			m, md, err := legacyByGoName(name)
+			if err != nil {
+				return nil, err
+			}
+			d.Legacy = append(d.Legacy, m)
+			for i := 0; i < md.Fields().Len(); i++ {
+				if ed := md.Fields().Get(i).Enum(); ed != nil {
+					enums[ed.FullName()] = ed
+				}
+			}
+			continue
+		}
 		md, err := rootByGoName(r)
 		if err != nil {
 			return nil, err
@@ -408,7 +501,6 @@ func Of(roots []string) (*Dump, error) {
 			queue = append(queue, md)
 		}
 	}
-	d := &Dump{Messages: []Message{}, Enums: []Enum{}}
 	for len(queue) > 0 {
 		md := queue[0]
 		queue = queue[1:]
