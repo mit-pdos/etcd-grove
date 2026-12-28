@@ -102,6 +102,9 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_internal_fmtsort : G pkg_id.internal.fmtsort = isPkgInit (PROP := IProp GF) pkg_id.internal.fmtsort
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
   e_github_com_anishathalye_porcupine : G pkg_id.github_com.anishathalye.porcupine = isPkgInit (PROP := IProp GF) pkg_id.github_com.anishathalye.porcupine
+  e_internal_byteorder : G pkg_id.internal.byteorder = isPkgInit (PROP := IProp GF) pkg_id.internal.byteorder
+  e_unique : G pkg_id.unique = isPkgInit (PROP := IProp GF) pkg_id.unique
+  e_net_netip : G pkg_id.net.netip = isPkgInit (PROP := IProp GF) pkg_id.net.netip
   e_internal_filepathlite : G pkg_id.internal.filepathlite = isPkgInit (PROP := IProp GF) pkg_id.internal.filepathlite
   e_internal_oserror : G pkg_id.internal.oserror = isPkgInit (PROP := IProp GF) pkg_id.internal.oserror
   e_io_fs : G pkg_id.io.fs = isPkgInit (PROP := IProp GF) pkg_id.io.fs
@@ -144,7 +147,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_google_golang_org_grpc_internal_status : G pkg_id.google_golang_org.grpc.internal.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.status
   e_google_golang_org_grpc_status : G pkg_id.google_golang_org.grpc.status = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status
   e_internal_godebug : G pkg_id.internal.godebug = isPkgInit (PROP := IProp GF) pkg_id.internal.godebug
-  e_net_netip : G pkg_id.net.netip = isPkgInit (PROP := IProp GF) pkg_id.net.netip
   e_net_url : G pkg_id.net.url = isPkgInit (PROP := IProp GF) pkg_id.net.url
   e_google_golang_org_grpc_keepalive : G pkg_id.google_golang_org.grpc.keepalive = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.keepalive
   e_maps : G pkg_id.maps = isPkgInit (PROP := IProp GF) pkg_id.maps
@@ -172,7 +174,6 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_regexp : G pkg_id.regexp = isPkgInit (PROP := IProp GF) pkg_id.regexp
   e_google_golang_org_grpc_internal_binarylog : G pkg_id.google_golang_org.grpc.internal.binarylog = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.binarylog
   e_google_golang_org_grpc_internal_transport_networktype : G pkg_id.google_golang_org.grpc.internal.transport.networktype = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.transport.networktype
-  e_internal_byteorder : G pkg_id.internal.byteorder = isPkgInit (PROP := IProp GF) pkg_id.internal.byteorder
   e_encoding_base64 : G pkg_id.encoding.base64 = isPkgInit (PROP := IProp GF) pkg_id.encoding.base64
   e_google_golang_org_grpc_internal_metadata : G pkg_id.google_golang_org.grpc.internal.metadata = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.internal.metadata
   e_google_golang_org_grpc_peer : G pkg_id.google_golang_org.grpc.peer = isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.peer
@@ -312,6 +313,18 @@ theorem wf_github_com_anishathalye_porcupine {G : GoString → IProp GF} (h : Bo
     GetIsPkgInitProp pkg_id.github_com.anishathalye.porcupine G :=
   And.intro h.e_github_com_anishathalye_porcupine ⟨wf_context h, wf_sort h, wf_time h, wf_fmt h, wf_strings h, True.intro⟩
 
+theorem wf_internal_byteorder {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.internal.byteorder G :=
+  And.intro h.e_internal_byteorder True.intro
+
+theorem wf_unique {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.unique G :=
+  And.intro h.e_unique ⟨wf_sync h, True.intro⟩
+
+theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.net.netip G :=
+  And.intro h.e_net_netip ⟨wf_internal_bytealg h, wf_internal_byteorder h, wf_strconv h, wf_unique h, True.intro⟩
+
 theorem wf_internal_filepathlite {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.filepathlite G :=
   And.intro h.e_internal_filepathlite ⟨wf_errors h, wf_internal_stringslite h, True.intro⟩
@@ -346,7 +359,7 @@ theorem wf_os {G : GoString → IProp GF} (h : BootG G) :
 
 theorem wf_net {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net G :=
-  And.intro h.e_net ⟨wf_context h, wf_errors h, wf_internal_bytealg h, wf_os h, wf_internal_poll h, wf_syscall h, wf_time h, wf_io h, True.intro⟩
+  And.intro h.e_net ⟨wf_net_netip h, wf_context h, wf_errors h, wf_internal_bytealg h, wf_os h, wf_internal_poll h, wf_syscall h, wf_time h, wf_io h, True.intro⟩
 
 theorem wf_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive G :=
@@ -480,10 +493,6 @@ theorem wf_internal_godebug {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.godebug G :=
   And.intro h.e_internal_godebug ⟨wf_internal_gomodel h, wf_syscall h, True.intro⟩
 
-theorem wf_net_netip {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.net.netip G :=
-  And.intro h.e_net_netip True.intro
-
 theorem wf_net_url {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.net.url G :=
   And.intro h.e_net_url ⟨wf_errors h, wf_fmt h, wf_internal_godebug h, wf_net_netip h, wf_strconv h, wf_strings h, True.intro⟩
@@ -591,10 +600,6 @@ theorem wf_google_golang_org_grpc_internal_binarylog {G : GoString → IProp GF}
 theorem wf_google_golang_org_grpc_internal_transport_networktype {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.transport.networktype G :=
   And.intro h.e_google_golang_org_grpc_internal_transport_networktype ⟨wf_google_golang_org_grpc_resolver h, True.intro⟩
-
-theorem wf_internal_byteorder {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.internal.byteorder G :=
-  And.intro h.e_internal_byteorder True.intro
 
 theorem wf_encoding_base64 {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.encoding.base64 G :=
@@ -807,6 +812,21 @@ theorem wfO_github_com_anishathalye_porcupine {G : GoString → IProp GF} (h : B
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.anishathalye.porcupine ∉ ownedPkgs) (hS _ hm))).trans
     h.e_github_com_anishathalye_porcupine) ⟨wfO_context h S hS, wfO_sort h S hS, wfO_time h S hS, wfO_fmt h S hS, wfO_strings h S hS, True.intro⟩
 
+theorem wfO_internal_byteorder {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.byteorder (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.byteorder ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_internal_byteorder) True.intro
+
+theorem wfO_unique {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.unique (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.unique ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_unique) ⟨wfO_sync h S hS, True.intro⟩
+
+theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.netip ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_net_netip) ⟨wfO_internal_bytealg h S hS, wfO_internal_byteorder h S hS, wfO_strconv h S hS, wfO_unique h S hS, True.intro⟩
+
 theorem wfO_internal_filepathlite {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.filepathlite (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.filepathlite ∉ ownedPkgs) (hS _ hm))).trans
@@ -850,7 +870,7 @@ theorem wfO_os {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
 theorem wfO_net {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net) ⟨wfO_context h S hS, wfO_errors h S hS, wfO_internal_bytealg h S hS, wfO_os h S hS, wfO_internal_poll h S hS, wfO_syscall h S hS, wfO_time h S hS, wfO_io h S hS, True.intro⟩
+    h.e_net) ⟨wfO_net_netip h S hS, wfO_context h S hS, wfO_errors h S hS, wfO_internal_bytealg h S hS, wfO_os h S hS, wfO_internal_poll h S hS, wfO_syscall h S hS, wfO_time h S hS, wfO_io h S hS, True.intro⟩
 
 theorem wfO_github_com_goose_lang_primitive {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.goose_lang.primitive (gOff S G) :=
@@ -1017,11 +1037,6 @@ theorem wfO_internal_godebug {G : GoString → IProp GF} (h : BootG G) (S : List
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.godebug ∉ ownedPkgs) (hS _ hm))).trans
     h.e_internal_godebug) ⟨wfO_internal_gomodel h S hS, wfO_syscall h S hS, True.intro⟩
 
-theorem wfO_net_netip {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.netip (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.netip ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_net_netip) True.intro
-
 theorem wfO_net_url {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.net.url (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net.url ∉ ownedPkgs) (hS _ hm))).trans
@@ -1156,11 +1171,6 @@ theorem wfO_google_golang_org_grpc_internal_transport_networktype {G : GoString 
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.google_golang_org.grpc.internal.transport.networktype (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.google_golang_org.grpc.internal.transport.networktype ∉ ownedPkgs) (hS _ hm))).trans
     h.e_google_golang_org_grpc_internal_transport_networktype) ⟨wfO_google_golang_org_grpc_resolver h S hS, True.intro⟩
-
-theorem wfO_internal_byteorder {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.byteorder (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.internal.byteorder ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_internal_byteorder) True.intro
 
 theorem wfO_encoding_base64 {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.encoding.base64 (gOff S G) :=
