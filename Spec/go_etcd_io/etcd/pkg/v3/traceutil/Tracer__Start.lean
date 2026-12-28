@@ -74,7 +74,7 @@ span with a panicking `SpanContext` refuted the triple (the former **Open** note
 `examples/premisefix/tracerspan`). Revision 1's `trace.spanCtxOk` did not exclude it (`isSpan` covers
 only `End`, `AddEvent`, `RecordError`; since 2026-12-04 also `IsRecording`, `SetAttributes`, `SetStatus`, still
 not `SpanContext`). Callers have it inside `context.libCtxOk`, from grpc's run
-context on the request path and from its chain form (`context.libCtxOkC`) on the stream path.
+context.
 (k8s 7f-4, T-f, 2026-11-12) The context may also be a stream handler's weak one (`srvCtxWeak`:
 etcd's `cancellableContext`, whose `Err()` may return `ErrGRPCNoLeader`), and then so is the context
 returned: `ContextWithSpan(ctx, s)` is a `valueCtx`, whose `Deadline`/`Done`/`Err` are `ctx`'s and

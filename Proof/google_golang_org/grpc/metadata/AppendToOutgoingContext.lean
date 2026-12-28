@@ -322,7 +322,6 @@ theorem metadata.AppendToOutgoingContext.wp_proof
     isplitl []; · ipureintro; rfl
     isplitl []; · iexact Hqc
     isplitl []; · iexact Hqi
-    isplitl []; · iapply metadata.outgoingCtxOk_of_outMD; iframe Pctx Hom'
     isplitl []; · iapply metadata.outgoingCtxOkC_of_outMD; iexact Hom'
     isplitl []; · iexact Hom'
     iexact Hsl

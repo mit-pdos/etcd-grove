@@ -63,7 +63,7 @@ instance trace.isSpanRaw_persistent (sp : GoInterface) : Persistent (trace.isSpa
 (the package's own, translated, its methods pinned by otel/trace's `Assumptions`; what
 `trace.SpanFromContext` returns of a context without a span), or a span of another type whose methods
 the caller states (`trace.isSpanRaw`, marked `Perennial.callerSupplied`). Why the second disjunct is the
-caller's: a span reaches the specs here through a context (`trace.spanCtxOk`, `trace.spanCtxOkC`, a
+caller's: a span reaches the specs here through a context (`trace.spanCtxOk`, a
 stats handler's or a request's context) or a tracer's `Start` (`traceutil.Tracer.Start`, otelgrpc's
 `otelTracerOk`), and it is the span of the tracer the program configured: etcd builds otelgrpc's stats
 handler only `if s.Cfg.EnableDistributedTracing` (etcd `server/etcdserver/api/v3rpc/grpc.go:67-69`, rev
@@ -104,18 +104,17 @@ abbrev trace.spanKeyVal : GoInterface :=
 
 /-- **The context `ctx`'s span is a span** (persistent; 2026-11-06, the fix of
 `notes/axiom-review/otel-spanfromcontext-todo.md`): its `Value(currentSpanKey)`, from any
-goroutine, returns `nil` or a span (`trace.isSpan`). Through a pure property `R` of the result
-(the value returned satisfies `R`, and every value satisfying `R` is `nil` or a span), so that a
-context's laws stated for pure properties (`context.WithValue`'s delegation to its parent at
-another key) carry it. What `trace.SpanFromContext` needs of a context (it returns the value
+goroutine, returns `nil` or a span (`trace.isSpan`), as Perennial's chain says (`context.ctxValue`, since
+2026-12-28; until then a triple of `ctx.Value`, which says nothing of a child of `ctx`: Go's `value` walks
+the parents' fields). Through a pure property `R` of the result (the value returned satisfies `R`, and
+every value satisfying `R` is `nil` or a span), so that the laws of `ctxValue` carry it. What `trace.SpanFromContext` needs of a context (it returns the value
 when it is a `Span`, else the no-op span); `context.isContext` says nothing of keys other than
 `&cancelCtxKey`, so a context of the program's own could answer otel's key with a span whose
 `End` panics. -/
 def trace.spanCtxOk (ctx : GoInterfaceOk) : IProp GF :=
   iprop(∃ R : GoInterface → Prop,
     □ (∀ v : GoInterface, ⌜R v⌝ -∗ (⌜v = GoInterface.nil⌝ ∨ trace.isSpan v)) ∗
-    □ ({{ True }} (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #trace.spanKeyVal))
-      {{ (v : GoInterface), RET #v; ⌜R v⌝ }}))
+    _root_.Perennial.context.ctxValue ctx trace.spanKeyVal R)
 
 instance trace.spanCtxOk_persistent (ctx : GoInterfaceOk) :
     Persistent (trace.spanCtxOk (GF := GF) ctx) := by

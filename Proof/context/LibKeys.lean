@@ -31,7 +31,7 @@ and `TestContradictions`).
 Producers (proved): a context with Perennial's `ctxValue` at the keys (`libCtxOk_of_ctxValueNil`),
 hence `Background()`, `TODO()` and their children by `WithCancel` and the deadline constructors
 (`libCtxOk_background`, `libCtxOk_todo`, `libCtxOk_bgFrom`), a `WithValue` at another key type
-(`libCtxOk_of_valueWand`, with `WithValue`'s incoming transfer), and contexts of a type `value()` does not
+(`libCtxOk_of_valueFromParent`), and contexts of a type `value()` does not
 special-case answering `nil` at every key (`libCtxOk_of_nil`: k8s's `channelContext`). The k8s keys are in `Proof/k8s_io/apiserver/pkg/audit/CtxKeys.lean`.
 -/
 module
@@ -259,41 +259,6 @@ instance peer.peerHeld_persistent (v : GoInterface) :
 def trace.spanRes (v : GoInterface) : Prop :=
   v = GoInterface.nil ∨ trace.otelSpan v
 
-/-- **`ctx`'s outgoing metadata is grpc's** (persistent): `Value(mdOutgoingKey{})` returns one
-value `v` on every call, which holds some outgoing metadata (`outgoingHeld`: what
-`FromOutgoingContext` accepts). -/
-def metadata.outgoingCtxOk (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(∃ (v : GoInterface) (md : Option (GoString → Option (List GoString))),
-    context.valueAt ctx metadata.mdOutgoingKeyAny (· = v) ∗ metadata.outgoingHeld v md)
-
-/-- **`ctx`'s peer is the transport's** (persistent; #81 S2, 2026-12-02: as `outgoingCtxOk`, until then
-`valueAt ctx peerKeyAny peerRes`): `Value(peerKey{})` returns one value `v` on every call, which
-`peer.FromContext`'s callers accept (`peerHeld`). -/
-def peer.peerCtxOk (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(∃ v : GoInterface, context.valueAt ctx peer.peerKeyAny (· = v) ∗ peer.peerHeld v)
-
-/-- **`ctx`'s span is otel's** (persistent). -/
-def trace.spanValOk (ctx : GoInterfaceOk) : IProp GF :=
-  context.valueAt ctx trace.spanKeyVal trace.spanRes
-
-/-- **A context value, possibly nil, whose span is otel's** (persistent): what
-`trace.SpanContextFromContext(ctx)` needs (`SpanFromContext` returns the no-op span for a nil
-`ctx`, without calling `Value`: `examples/premisefix/k8sctx`). -/
-def trace.spanValOkNil (ctx : GoInterface) : IProp GF :=
-  iprop(⌜ctx = GoInterface.nil⌝ ∨ ∃ ci : GoInterfaceOk, ⌜ctx = GoInterface.ok ci⌝ ∗ trace.spanValOk ci)
-
-instance metadata.outgoingCtxOk_persistent (ctx : GoInterfaceOk) :
-    Persistent (metadata.outgoingCtxOk (GF := GF) ctx) := by
-  unfold metadata.outgoingCtxOk; infer_instance
-instance peer.peerCtxOk_persistent (ctx : GoInterfaceOk) :
-    Persistent (peer.peerCtxOk (GF := GF) ctx) := by
-  unfold peer.peerCtxOk; infer_instance
-instance trace.spanValOk_persistent (ctx : GoInterfaceOk) :
-    Persistent (trace.spanValOk (GF := GF) ctx) := by
-  unfold trace.spanValOk; infer_instance
-instance trace.spanValOkNil_persistent (ctx : GoInterface) :
-    Persistent (trace.spanValOkNil (GF := GF) ctx) := by
-  unfold trace.spanValOkNil; infer_instance
 /-- The four keys, for the laws' side conditions. -/
 abbrev context.libKeys : List GoInterface :=
   [metadata.mdIncomingKeyAny, metadata.mdOutgoingKeyAny, peer.peerKeyAny, trace.spanKeyVal]
@@ -378,9 +343,65 @@ instance metadata.incomingCtxOk_persistent (ctx : GoInterfaceOk) :
     Persistent (metadata.incomingCtxOk (GF := GF) ctx) := by
   unfold metadata.incomingCtxOk; infer_instance
 
-/-- **A context's library values are well formed** (persistent): what callers carry. -/
+/-- **`ctx`'s outgoing metadata is `md`** (persistent, per heap; errdesc stage 1, 2026-11-20: until then
+the pure `metadata.outgoingOf ctx`): as Perennial's chain says (`context.ctxValue`),
+`ctx.Value(mdOutgoingKey{})` and `context.value(ctx, mdOutgoingKey{})` return one value `v`, which
+holds `md` (`outgoingHeld`: not a `rawMD` and `none`, or a `rawMD` grpc made with view `f` and
+`some f`). SpecPlan's `outMD` (with `none` for no metadata). No law concludes a pure fact from it (no
+agreement of two `md`s for one context); a spec that relates a context's metadata to something takes
+the `md` as a parameter, with `outMD ctx md` in its precondition (`notes/errdesc-ghost-plan.md`). -/
+def metadata.outMD (ctx : GoInterfaceOk) (md : Option (GoString → Option (List GoString))) :
+    IProp GF :=
+  iprop(∃ v : GoInterface,
+    _root_.Perennial.context.ctxValue ctx metadata.mdOutgoingKeyAny (· = v) ∗
+    metadata.outgoingHeld v md)
+
+instance metadata.outMD_persistent (ctx : GoInterfaceOk)
+    (md : Option (GoString → Option (List GoString))) :
+    Persistent (metadata.outMD (GF := GF) ctx md) := by
+  unfold metadata.outMD; infer_instance
+
+/-- **`ctx`'s outgoing metadata is grpc's, as Perennial's chain says** (persistent): some `md`
+(`outMD`). Carried by `WithCancel` and the deadline constructors (`ctxValueFrom`) and by a `valueCtx`
+at another key. -/
+def metadata.outgoingCtxOkC (ctx : GoInterfaceOk) : IProp GF :=
+  iprop(∃ md : Option (GoString → Option (List GoString)), metadata.outMD ctx md)
+
+instance metadata.outgoingCtxOkC_persistent (ctx : GoInterfaceOk) :
+    Persistent (metadata.outgoingCtxOkC (GF := GF) ctx) := by
+  unfold metadata.outgoingCtxOkC; infer_instance
+
+/-- **`ctx`'s peer is the transport's** (persistent), as Perennial's chain says: `Value(peerKey{})` returns one
+value `v` on every call, which `peer.FromContext`'s callers accept (`peerHeld`). -/
+def peer.peerCtxOk (ctx : GoInterfaceOk) : IProp GF :=
+  iprop(∃ v : GoInterface, _root_.Perennial.context.ctxValue ctx peer.peerKeyAny (· = v) ∗
+    peer.peerHeld v)
+
+/-- **`ctx`'s span is otel's** (persistent), as Perennial's chain says. -/
+def trace.spanValOk (ctx : GoInterfaceOk) : IProp GF :=
+  _root_.Perennial.context.ctxValue ctx trace.spanKeyVal trace.spanRes
+
+/-- **A context value, possibly nil, whose span is otel's** (persistent): what
+`trace.SpanContextFromContext(ctx)` needs (`SpanFromContext` returns the no-op span for a nil
+`ctx`, without calling `Value`: `examples/premisefix/k8sctx`). -/
+def trace.spanValOkNil (ctx : GoInterface) : IProp GF :=
+  iprop(⌜ctx = GoInterface.nil⌝ ∨ ∃ ci : GoInterfaceOk, ⌜ctx = GoInterface.ok ci⌝ ∗ trace.spanValOk ci)
+
+instance peer.peerCtxOk_persistent (ctx : GoInterfaceOk) :
+    Persistent (peer.peerCtxOk (GF := GF) ctx) := by
+  unfold peer.peerCtxOk; infer_instance
+instance trace.spanValOk_persistent (ctx : GoInterfaceOk) :
+    Persistent (trace.spanValOk (GF := GF) ctx) := by
+  unfold trace.spanValOk; infer_instance
+instance trace.spanValOkNil_persistent (ctx : GoInterface) :
+    Persistent (trace.spanValOkNil (GF := GF) ctx) := by
+  unfold trace.spanValOkNil; infer_instance
+
+/-- **A context's library values are well formed** (persistent): what callers carry, as Perennial's
+chain says (`context.ctxValue`), so that `WithCancel`, the deadline constructors and `WithValue` at
+another key carry it (Go's `value` walks their parents' fields and calls no `Value` method of theirs). -/
 def context.libCtxOk (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(metadata.incomingCtxOk ctx ∗ metadata.outgoingCtxOk ctx ∗ peer.peerCtxOk ctx ∗
+  iprop(metadata.incomingCtxOk ctx ∗ metadata.outgoingCtxOkC ctx ∗ peer.peerCtxOk ctx ∗
     trace.spanValOk ctx)
 
 instance context.libCtxOk_persistent (ctx : GoInterfaceOk) :
@@ -389,7 +410,7 @@ instance context.libCtxOk_persistent (ctx : GoInterfaceOk) :
 
 end defsLC
 
-/-- The side condition of `context.libCtxOk_of_valueWand` at a key of the named types `tys`
+/-- The side condition of `context.libCtxOk_of_valueFromParent` at a key of the named types `tys`
 (their `.ty` definitions): none of the libraries' key types. -/
 syntax "context_libKeys_ne" "[" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 set_option hygiene false in
@@ -449,6 +470,16 @@ theorem metadata.outgoingHeld_nil :
   ipureintro
   exact ⟨rfl, fun vi h => by cases h⟩
 
+/-- **A context of a type `value()` does not special-case**: its own `Value` is what the chain calls,
+so the WP form gives the chain's. -/
+theorem context.ctxValue_raw (ctx : GoInterfaceOk) (k : GoInterface) (R : GoInterface → Prop)
+    (hty : ctx.ty ∉ _root_.Perennial.context.valueSpecialTypes) :
+    context.valueAt (GF := GF) ctx k R ⊢ _root_.Perennial.context.ctxValue ctx k R := by
+  unfold context.valueAt
+  iintro #H
+  iapply _root_.Perennial.context.ctxValue_other ctx _ _ hty
+  iexact H
+
 /-- **A context of a type `value()` does not special-case** (k8s's `channelContext`, etcd's
 `valCtx`): its own `Value` is what the chain calls, so the WP form gives `ctxInMD`. -/
 theorem metadata.ctxInMD_raw (ctx : GoInterfaceOk) (v : GoInterface)
@@ -471,8 +502,8 @@ theorem context.libCtxOk_of_nil (ctx : GoInterfaceOk)
     (□ ∀ k : GoInterface, ⌜k ∈ context.libKeys⌝ -∗
       context.valueAt (GF := GF) ctx k (· = GoInterface.nil)) ⊢ context.libCtxOk ctx := by
   iintro #H
-  unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-    trace.spanValOk
+  unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOkC metadata.outMD
+    peer.peerCtxOk trace.spanValOk
   isplitl []
   · iexists none
     iapply metadata.ctxInMD_raw ctx GoInterface.nil none hty
@@ -480,17 +511,19 @@ theorem context.libCtxOk_of_nil (ctx : GoInterfaceOk)
     · iapply H; ipureintro; simp
     iapply metadata.incomingHeld_nil
   isplitl []
-  · iexists GoInterface.nil, none
+  · iexists none, GoInterface.nil
     isplitl []
-    · iapply H; ipureintro; simp
+    · iapply context.ctxValue_raw ctx _ _ hty
+      iapply H; ipureintro; simp
     iapply metadata.outgoingHeld_nil
   isplitl []
   · iexists GoInterface.nil
     isplitl []
-    · iapply H; ipureintro; simp
+    · iapply context.ctxValue_raw ctx _ _ hty
+      iapply H; ipureintro; simp
     iapply peer.peerHeld_nil
-  · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
-    · intro v hv; left; exact hv
+  · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun v hv => Or.inl hv)
+    iapply context.ctxValue_raw ctx _ _ hty
     iapply H; ipureintro; simp
 
 /-- A context with Perennial's `ctxValue` at a key answers as it says. -/
@@ -527,8 +560,8 @@ theorem context.libCtxOk_of_ctxValueNil (ctx : GoInterfaceOk) :
         _root_.Perennial.context.ctxValue ctx k (· = GoInterface.nil)) ⊢
       context.libCtxOk ctx := by
   iintro ⟨#Hpkg, #H⟩
-  unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-    trace.spanValOk
+  unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOkC metadata.outMD
+    peer.peerCtxOk trace.spanValOk
   isplitl []
   · iexists none
     unfold metadata.ctxInMD
@@ -537,23 +570,16 @@ theorem context.libCtxOk_of_ctxValueNil (ctx : GoInterfaceOk) :
     · iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iapply metadata.incomingHeld_nil
   isplitl []
-  · iexists GoInterface.nil, none
+  · iexists none, GoInterface.nil
     isplitl []
-    · iapply context.valueAt_of_ctxValue
-      iframe #
-      iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
+    · iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iapply metadata.outgoingHeld_nil
   isplitl []
   · iexists GoInterface.nil
     isplitl []
-    · iapply context.valueAt_of_ctxValue
-      iframe #
-      iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
+    · iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iapply peer.peerHeld_nil
-  · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
-    · intro v hv; left; exact hv
-    iapply context.valueAt_of_ctxValue
-    iframe #
+  · iapply _root_.Perennial.context.ctxValue_mono _ _ (· = GoInterface.nil) _ (fun v hv => Or.inl hv)
     iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
 
 theorem context.libCtxOk_background :
@@ -591,81 +617,72 @@ theorem context.libCtxOk_bgFrom (ctx : GoInterfaceOk) :
   · ipureintro; exact hk
   iapply _root_.Perennial.context.ctxValue_background
 
-theorem context.outgoingCtxOk_of_libCtxOk (ctx : GoInterfaceOk) :
-    context.libCtxOk (GF := GF) ctx ⊢ metadata.outgoingCtxOk ctx := by
+theorem context.outgoingCtxOkC_of_libCtxOk (ctx : GoInterfaceOk) :
+    context.libCtxOk (GF := GF) ctx ⊢ metadata.outgoingCtxOkC ctx := by
   iintro #H
   unfold context.libCtxOk
   icases H with ⟨-, #H, -⟩
   iexact H
 
-/-- A child of `Background()` has grpc's outgoing metadata (none). -/
-theorem context.outgoingCtxOk_bgFrom (ctx : GoInterfaceOk) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗
-      _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx ⊢
-      metadata.outgoingCtxOk ctx := by
-  iintro ⟨#Hpkg, #Hf⟩
-  iapply context.outgoingCtxOk_of_libCtxOk
-  iapply context.libCtxOk_bgFrom
-  iframe #
+/-- **What `c' = context.WithValue(parent, key, v)` answers** (persistent), as Perennial's chain says:
+`v` at `key`, and what `parent` does at `nil` or a key of another type (nothing is said of another key
+of `key`'s type). -/
+def context.valueFromParent (parent c' key : GoInterfaceOk) (v : GoInterface) : IProp GF :=
+  iprop(□ ∀ (k : GoInterface) (R : GoInterface → Prop),
+    ⌜k = GoInterface.ok key ∨ ∀ k' : GoInterfaceOk, k = GoInterface.ok k' → k'.ty ≠ key.ty⌝ -∗
+    ⌜k = GoInterface.ok key → R v⌝ -∗
+    (⌜k ≠ GoInterface.ok key⌝ -∗ _root_.Perennial.context.ctxValue parent k R) -∗
+    _root_.Perennial.context.ctxValue c' k R)
 
-/-- **A key `c'` delegates to `parent`** (`WithValue(parent, key, v)`'s `Value` wand, at a key of
-another type than `key`) keeps `valueAt`. -/
-theorem context.valueAt_of_valueWand (parent c' key : GoInterfaceOk) (v k : GoInterface)
+instance context.valueFromParent_persistent (parent c' key : GoInterfaceOk) (v : GoInterface) :
+    Persistent (context.valueFromParent (GF := GF) parent c' key v) := by
+  unfold context.valueFromParent; infer_instance
+
+/-- At a key of another type than `key`, `c'` answers as `parent`. -/
+theorem context.valueFromParent_ne (parent c' key : GoInterfaceOk) (v k : GoInterface)
     (R : GoInterface → Prop) (hk : ∀ k' : GoInterfaceOk, k = GoInterface.ok k' → k'.ty ≠ key.ty) :
-    (□ (∀ (k : GoInterface) (R : GoInterface → Prop),
-          ⌜k = GoInterface.ok key ∨ ∀ k' : GoInterfaceOk, k = GoInterface.ok k' → k'.ty ≠ key.ty⌝ -∗
-          ⌜k = GoInterface.ok key → R v⌝ -∗
-          (⌜k ≠ GoInterface.ok key⌝ -∗
-            {{ True }} (App (Val #(methods parent.ty go!"Value" parent.v)) (Val #k))
-            {{ (w : GoInterface), RET #w; ⌜R w⌝ }}) -∗
-          {{ True }} (App (Val #(methods c'.ty go!"Value" c'.v)) (Val #k))
-          {{ (w : GoInterface), RET #w; ⌜R w⌝ }})) -∗
-      context.valueAt (GF := GF) parent k R -∗ context.valueAt c' k R := by
-  iintro #Hw #Hp
-  have hne : k ≠ GoInterface.ok key := by
-    intro h; exact hk key h rfl
-  unfold context.valueAt
-  imodintro
-  iintro %Φ HΦ
-  iapply Hw $$ %k %R [] [] [] [] [HΦ]
+    context.valueFromParent (GF := GF) parent c' key v ∗
+      _root_.Perennial.context.ctxValue parent k R ⊢ _root_.Perennial.context.ctxValue c' k R := by
+  iintro ⟨#Hw, #Hp⟩
+  have hne : k ≠ GoInterface.ok key := fun h => hk key h rfl
+  unfold context.valueFromParent
+  iapply Hw $$ %k %R [] []
   · ipureintro; right; exact hk
   · ipureintro; intro h; exact absurd h hne
-  · iintro - !> %Ψ - HΨ
-    iapply Hp
-    iexact HΨ
-  · itrivial
-  · inext; iexact HΦ
+  · iintro -; iexact Hp
 
-/-- **`WithValue` at a key of none of the libraries' types keeps `libCtxOk`**, given `WithValue`'s
-incoming transfer (`□ ∀ md, ctxInMD parent md -∗ ctxInMD c' md`: `c'`'s type is abstract here, so the
-`Value` wand cannot give the chain form). Its side condition `hk` at a named key type `T`
-(`⟨T.ty, _⟩`): `by context_libKeys_ne [T.ty]`. -/
-theorem context.libCtxOk_of_valueWand (parent c' key : GoInterfaceOk) (v : GoInterface)
+/-- At `key`, `c'` answers `v`. -/
+theorem context.valueFromParent_key (parent c' key : GoInterfaceOk) (v : GoInterface)
+    (R : GoInterface → Prop) (hR : R v) :
+    context.valueFromParent (GF := GF) parent c' key v ⊢
+      _root_.Perennial.context.ctxValue c' (GoInterface.ok key) R := by
+  iintro #Hw
+  unfold context.valueFromParent
+  iapply Hw $$ %(GoInterface.ok key) %R [] []
+  · ipureintro; left; rfl
+  · ipureintro; intro _; exact hR
+  · iintro %hne; exact absurd rfl hne
+
+/-- **`WithValue` at a key of none of the libraries' types keeps `libCtxOk`.** Its side condition `hk`
+at a named key type `T` (`⟨T.ty, _⟩`): `by context_libKeys_ne [T.ty]`. -/
+theorem context.libCtxOk_of_valueFromParent (parent c' key : GoInterfaceOk) (v : GoInterface)
     (hk : ∀ k ∈ context.libKeys, ∀ k' : GoInterfaceOk, k = GoInterface.ok k' → k'.ty ≠ key.ty) :
-    (□ (∀ (k : GoInterface) (R : GoInterface → Prop),
-          ⌜k = GoInterface.ok key ∨ ∀ k' : GoInterfaceOk, k = GoInterface.ok k' → k'.ty ≠ key.ty⌝ -∗
-          ⌜k = GoInterface.ok key → R v⌝ -∗
-          (⌜k ≠ GoInterface.ok key⌝ -∗
-            {{ True }} (App (Val #(methods parent.ty go!"Value" parent.v)) (Val #k))
-            {{ (w : GoInterface), RET #w; ⌜R w⌝ }}) -∗
-          {{ True }} (App (Val #(methods c'.ty go!"Value" c'.v)) (Val #k))
-          {{ (w : GoInterface), RET #w; ⌜R w⌝ }})) -∗
-      (□ ∀ md, metadata.ctxInMD parent md -∗ metadata.ctxInMD c' md) -∗
-      context.libCtxOk (GF := GF) parent -∗ context.libCtxOk c' := by
-  iintro #Hw #Htr #Hp
-  unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-    trace.spanValOk
-  icases Hp with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, ⟨%vp, #Hpe, #Hhp⟩, #Hsp⟩
+    context.valueFromParent (GF := GF) parent c' key v ∗ context.libCtxOk parent ⊢
+      context.libCtxOk c' := by
+  iintro ⟨#Hw, #Hp⟩
+  unfold context.libCtxOk metadata.incomingCtxOk metadata.ctxInMD metadata.outgoingCtxOkC
+    metadata.outMD peer.peerCtxOk trace.spanValOk
+  icases Hp with ⟨⟨%md, %vi, #Hi, #Hhi⟩, ⟨%omd, %vo, #Ho, #Hho⟩, ⟨%vp, #Hpe, #Hhp⟩, #Hsp⟩
   isplitl []
-  · iexists md
-    iapply Htr; iexact Hi
+  · iexists md, vi; iframe Hhi
+    iapply context.valueFromParent_ne parent c' key v _ _ (hk _ (by simp)); iframe #
   isplitl []
-  · iexists vo, omd; iframe Hho
-    iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Ho
+  · iexists omd, vo; iframe Hho
+    iapply context.valueFromParent_ne parent c' key v _ _ (hk _ (by simp)); iframe #
   isplitl []
   · iexists vp; iframe Hhp
-    iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hpe
-  · iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hsp
+    iapply context.valueFromParent_ne parent c' key v _ _ (hk _ (by simp)); iframe #
+  · iapply context.valueFromParent_ne parent c' key v _ _ (hk _ (by simp)); iframe #
 
 end laws
 

@@ -369,6 +369,11 @@ etcd's unary interceptors add `WithValue` links only. Each such context's `cause
 one of them (`TestRunCtxChain`, `TestRunCtxChainUnary`: `context.Cause` of the handler's context once
 the call ends is `context.Canceled`). And (#94 batch S, 2026-12-16, ledger) it is a `*valueCtx`,
 `*cancelCtx` or `*timerCtx` (`grpcSrvCtxTy`, whose docstring has the evidence).
+(2026-12-28) What it answers at etcd's own keys, at otel's and at grpc's is said along the whole parent
+chain (`context.ctxValue`), so that a `WithValue`, `WithCancel` or deadline child of it answers as it does;
+until then as triples of `ci.Value`, which say nothing of a child: Go's `value` (`context.go:776-800`) walks
+the fields of `context`'s own types and calls no `Value` method of theirs. The evidence above is of that chain
+(`TestRunCtxChain`).
 For forwarding (#102), `metadata.outgoingCtxOkC` records the outgoing-key lookup along
 the whole parent chain. The transports install incoming metadata at a distinct key.
 The pinned server layers do not install outgoing metadata. This holds for the context
@@ -377,10 +382,9 @@ are governed by that interceptor’s contract. See `TestRunCtxChainUnary`
 in `examples/premisefix/streamctx` and `notes/axiom-review/pinS-srvctx.md` for both
 transports, the supported context constructors, and the scope of the check. -/
 def grpcRunCtx (ci : GoInterfaceOk) : IProp GF :=
-  iprop((□ ∀ (n : GoString) (x : val) (Φ : val → IProp GF), ⌜etcdPkgPrefix <+: n⌝ →
-    ▷ Φ #GoInterface.nil -∗
-    WP (App (Val #(methods ci.ty go!"Value" ci.v))
-      (Val #(interface.mkOk (go.GoType.Named n []) x : GoInterface))) {{ Φ }}) ∗
+  iprop((□ ∀ (n : GoString) (x : val), ⌜etcdPkgPrefix <+: n⌝ →
+    _root_.Perennial.context.ctxValue ci (interface.mkOk (go.GoType.Named n []) x)
+      (· = GoInterface.nil)) ∗
     trace.spanCtxOk ci ∗ context.libCtxOk ci ∗ http.netCtxOk ci ∗ v3rpc.ctxStdCause ci ∗
     metadata.outgoingCtxOkC ci ∗ ⌜grpcSrvCtxTy ci⌝)
 

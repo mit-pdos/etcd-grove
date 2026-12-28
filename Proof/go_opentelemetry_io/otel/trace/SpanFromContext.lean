@@ -50,7 +50,9 @@ theorem trace.SpanFromContext.wp_proof : trace.SpanFromContext.spec (GF := GF) (
     · iunfold trace.spanCtxOk at Hsc
       icases Hsc with ⟨%R, #HR, #HV⟩
       iintro %Ψ HΨ
-      wp_apply HV as %w %hw
+      wp_apply (_root_.Perennial.context.ctxValue_Value ctx trace.spanKeyVal R) $$ [] as %w %hw
+      · iframe HV
+        iPkgInit
       iapply HΨ
       iapply HR $$ %w %hw
   wp_auto

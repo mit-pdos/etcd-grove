@@ -87,7 +87,7 @@ instance etcdhttp.healthReadSrv_persistent (s : Loc) (E : apply.AEnv GF) (ρ : R
 /-- **A context the health checks can read with** (persistent): a context whose values at the keys of the libraries
 below `Range` are well formed, and which carries no trace. A child of it is one (`healthCtx_from`). -/
 def etcdhttp.healthCtx (ctx : GoInterfaceOk) : IProp GF :=
-  iprop((∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd) ∗ context.libCtxOkC ctx ∗
+  iprop((∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd) ∗ context.libCtxOk ctx ∗
     _root_.Perennial.context.ctxValue ctx traceutil.traceKeyVal (· = GoInterface.nil))
 
 instance etcdhttp.healthCtx_persistent (ctx : GoInterfaceOk) :
@@ -150,7 +150,7 @@ theorem etcdhttp.healthCtx_from (parent child : GoInterfaceOk) (cd : context.Con
   isplitl []
   · iexists cd; iexact Hc
   isplitl []
-  · iapply context.libCtxOkC_from parent child; iframe #
+  · iapply context.libCtxOk_from parent child; iframe #
   iunfold _root_.Perennial.context.ctxValueFrom at Hf
   iapply Hf
   · ipureintro; exact etcdhttp.traceKeyVal_notIntPtr
@@ -174,7 +174,7 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
   iintro ⟨#Hp, #Hc, #Hr⟩
   iunfold etcdhttp.healthCtx at Hp
   icases Hp with ⟨-, #Hl, #Ht⟩
-  iunfold context.libCtxOkC at Hl
+  iunfold context.libCtxOk at Hl
   icases Hl with ⟨-, #Ho, ⟨%vp, #Hpe, #Hph⟩, #Hsp⟩
   iunfold auth.rootChild at Hr
   icases Hr with ⟨#Hin, #Hoth⟩
@@ -182,7 +182,7 @@ theorem etcdhttp.healthCtx_root (parent child : GoInterfaceOk) (cd : context.Con
   isplitl []
   · iexists cd; iexact Hc
   isplitl []
-  · iunfold context.libCtxOkC
+  · iunfold context.libCtxOk
     isplitl []
     · iunfold metadata.incomingCtxOk
       iexists some (auth.rootMD t); iexact Hin
@@ -239,7 +239,7 @@ theorem etcdhttp.healthCtx_of_srvReq (ctx : GoInterfaceOk) :
   iunfold etcdhttp.healthCtx
   iframe Hc
   isplitl []
-  · iunfold context.libCtxOkC
+  · iunfold context.libCtxOk
     isplitl []
     · unfold metadata.incomingCtxOk metadata.ctxInMD
       iexists none, GoInterface.nil
@@ -296,14 +296,8 @@ theorem etcdhttp.healthCtx_range (ctx : GoInterfaceOk) :
   icases H with ⟨#Hc, #Hl, #Ht⟩
   iframe Hc
   isplitl []
-  · iapply context.libCtxOk_of_libCtxOkC; iframe #
-  iunfold traceutil.ctxTraceIs
-  imodintro
-  iintro %Φ HΦ
-  wp_apply _root_.Perennial.context.ctxValue_Value ctx traceutil.traceKeyVal _ $$ [] as %w %Hw
-  · iframe #
-  iapply HΦ
-  ipureintro; left; exact Hw
+  · iexact Hl
+  iapply traceutil.ctxTraceIs_nil $$ Ht
 
 /-- **The checks' `&pb.RangeRequest{KeysOnly: true, Limit: 1, Serializable: b}` is `healthOp b`.** -/
 theorem etcdhttp.healthReqIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (b : Bool)

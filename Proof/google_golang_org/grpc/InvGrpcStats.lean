@@ -51,13 +51,13 @@ def statsKeyKept (k : GoInterface) : Prop :=
 since 2026-12-16, a `*valueCtx`, `*cancelCtx` or `*timerCtx`, `grpcSrvCtxTy`, which a handler's `TagConn`
 and `TagRPC` posts claim of what they return: otelgrpc's `TagConn` returns its argument, its `TagRPC` a
 `context.WithValue`, v0.71.0 `stats_handler.go:95-97,162`),
-with the chain forms of its library facts (`context.libCtxOkC`, `trace.spanCtxOkC`,
+with the chain forms of its library facts (`context.libCtxOk`, `trace.spanCtxOk`,
 `http.netCtxOkC`, which `WithCancel` and the deadline constructors carry), and whose `Value(k)`
 returns at every key of an OpenTelemetry package (`statsOtelKey`): otelgrpc's `handleRPC` reads
 `ctx.Value(gRPCContextKey{})` (`stats_handler.go:327`; for a client's events also `dialTargetContextKey{}`), its `TagRPC`
 the span key through `trace.SpanContextFromContext` (otelgrpc v0.71.0 `stats_handler.go:146`). -/
 def statsCtxOk (ci : GoInterfaceOk) : IProp GF :=
-  iprop(grpcRunCtx ci ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ∗ http.netCtxOkC ci ∗
+  iprop(grpcRunCtx ci ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗ http.netCtxOkC ci ∗
     □ ∀ k : GoInterface, ⌜statsOtelKey k⌝ →
       _root_.Perennial.context.ctxValue ci k (fun _ => True))
 

@@ -2,25 +2,19 @@
 **grpc's outgoing metadata, in the chain form** (premise-fixes-8, part C1, 2026-11-11; the Scope's
 C.1, decision D3). Lean-first.
 
-premise-fixes-7's `metadata.outgoingCtxOk ctx` (`LibKeys.lean`) is a WP fact about `ctx.Value`.
-It does not cross `context.WithCancel`: Go's `value()` walks a `*cancelCtx`'s parent chain without
-calling the parent's `Value`, so a WP fact of the parent says nothing of the child. Perennial's
-`ctxValue` (`Perennial/Proof/context/CtxValue.lean`) is the chain form, which `WithCancel` and the
-deadline constructors carry (`ctxValueFrom`). Client-side contexts pass through those constructors
-before grpc reads them (`NewSession`, `Election.Observe`, the lessor, the watcher, the leasing
-`KV`), so the facts the client's contracts carry are in that form:
+The facts about a context's library keys are in Perennial's chain form (`ctxValue`,
+`Perennial/Proof/context/CtxValue.lean`): a WP fact about `ctx.Value` does not cross `context.WithCancel`
+or `context.WithValue`, because Go's `value()` walks the parent chain of the context package's own types
+without calling the parent's `Value`. The chain form does cross them.
 
-* `metadata.outMD ctx md` (persistent; errdesc stage 1, 2026-11-20): `ctx`'s outgoing metadata is `md`,
-  as Perennial's chain says; `metadata.outgoingCtxOkC ctx`: some `md`.
-* `context.libCtxOkC ctx`, `trace.spanCtxOkC ctx` (persistent; k8s 7f-4, T-a): the chain form of
-  `context.libCtxOk`'s facts at grpc's keys and of `trace.spanCtxOk`, which grpc's model gives of a
-  stream's run context (`srvRawStreamIs`), so that a `WithCancel` child of it has them.
+* `metadata.outMD ctx md` (persistent; errdesc stage 1, 2026-11-20): `ctx`'s outgoing metadata is `md`;
+  `metadata.outgoingCtxOkC ctx`: some `md` (both in `LibKeys.lean`).
+* `context.libCtxOk` and `trace.spanCtxOk` are in that form too since 2026-12-28 (until then WP facts, with
+  chain-form twins).
 
-Laws (all proved): `Background()`, `TODO()` (`_background`, `_todo`); a child by `WithCancel`/the
-deadline constructors (`_from`); a `valueCtx` at another key (`_valueCtx`) or at grpc's own key
-holding a `rawMD` grpc made (`_ownKey`); a context of a type `value()` does not special-case, from
-the WP form (`_raw`: k8s's `channelContext`, etcd's `valCtx`); and back to the WP form
-(`outgoingCtxOk_of_C`), which the readers take (D3).
+Laws (all proved): `Background()`, `TODO()` (`_background`, `_todo`); a child by `WithCancel` or the
+deadline constructors (`_from`); a `valueCtx` at another key (`_valueCtx`) or at grpc's own key holding a
+`rawMD` grpc made (`_ownKey`). A reader that calls `ctx.Value` itself uses `context.valueAt_of_ctxValue`.
 -/
 module
 
@@ -36,74 +30,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : _root_.Perennial.context.Assumptions]
-
-/-- **`ctx`'s outgoing metadata is `md`** (persistent, per heap; errdesc stage 1, 2026-11-20: until then
-the pure `metadata.outgoingOf ctx`): as Perennial's chain says (`context.ctxValue`),
-`ctx.Value(mdOutgoingKey{})` and `context.value(ctx, mdOutgoingKey{})` return one value `v`, which
-holds `md` (`outgoingHeld`: not a `rawMD` and `none`, or a `rawMD` grpc made with view `f` and
-`some f`). SpecPlan's `outMD` (with `none` for no metadata). No law concludes a pure fact from it (no
-agreement of two `md`s for one context); a spec that relates a context's metadata to something takes
-the `md` as a parameter, with `outMD ctx md` in its precondition (`notes/errdesc-ghost-plan.md`). -/
-def metadata.outMD (ctx : GoInterfaceOk) (md : Option (GoString → Option (List GoString))) :
-    IProp GF :=
-  iprop(∃ v : GoInterface,
-    _root_.Perennial.context.ctxValue ctx metadata.mdOutgoingKeyAny (· = v) ∗
-    metadata.outgoingHeld v md)
-
-instance metadata.outMD_persistent (ctx : GoInterfaceOk)
-    (md : Option (GoString → Option (List GoString))) :
-    Persistent (metadata.outMD (GF := GF) ctx md) := by
-  unfold metadata.outMD; infer_instance
-
-/-- **`ctx`'s outgoing metadata is grpc's, as Perennial's chain says** (persistent): some `md`
-(`outMD`). Carried by `WithCancel` and the deadline constructors (`ctxValueFrom`) and by a `valueCtx`
-at another key. -/
-def metadata.outgoingCtxOkC (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(∃ md : Option (GoString → Option (List GoString)), metadata.outMD ctx md)
-
-instance metadata.outgoingCtxOkC_persistent (ctx : GoInterfaceOk) :
-    Persistent (metadata.outgoingCtxOkC (GF := GF) ctx) := by
-  unfold metadata.outgoingCtxOkC; infer_instance
-
-/-- **`ctx`'s library values, as Perennial's chain says** (persistent; k8s 7f-4, T-a): the facts of
-`context.libCtxOk` at grpc's keys (`mdIncomingKey{}`: one value, which `FromIncomingContext`
-accepts; `mdOutgoingKey{}`: `outgoingCtxOkC`; `peerKey{}`: one value, which `peer.FromContext`'s
-callers accept (`peer.peerHeld`, #81 S2); otel's `currentSpanKey`: a value `SpanFromContext`'s callers accept, `trace.spanRes`; k8s
-7f-4 Revision 1, M1), with `context.value`'s chain (`ctxValue`) in place of the WP form, so that
-`WithCancel` and the deadline constructors carry them (`ctxValueFrom`, `context.libCtxOkC_from`):
-the chain form of all four parts of `context.libCtxOk` (`context.libCtxOk_of_libCtxOkC`).
-`trace.spanCtxOkC` is the chain form of `trace.spanCtxOk` (a span, `isSpan`, rather than otel's). -/
-def context.libCtxOkC (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(metadata.incomingCtxOk ctx ∗
-    metadata.outgoingCtxOkC ctx ∗
-    (∃ vp : GoInterface, _root_.Perennial.context.ctxValue ctx peer.peerKeyAny (· = vp) ∗
-      peer.peerHeld vp) ∗
-    _root_.Perennial.context.ctxValue ctx trace.spanKeyVal trace.spanRes)
-
-instance context.libCtxOkC_persistent (ctx : GoInterfaceOk) :
-    Persistent (context.libCtxOkC (GF := GF) ctx) := by
-  unfold context.libCtxOkC; infer_instance
-
-/-- **`ctx`'s span is a span, as Perennial's chain says** (persistent; k8s 7f-4, T-a):
-`trace.spanCtxOk` with `context.value`'s chain (`ctxValue`) at otel's `currentSpanKey` in place of
-the WP form: the value returned satisfies `R`, and every value satisfying `R` is `nil` or a span. -/
-def trace.spanCtxOkC (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(∃ R : GoInterface → Prop,
-    □ (∀ v : GoInterface, ⌜R v⌝ -∗ (⌜v = GoInterface.nil⌝ ∨ trace.isSpan v)) ∗
-    _root_.Perennial.context.ctxValue ctx trace.spanKeyVal R)
-
-instance trace.spanCtxOkC_persistent (ctx : GoInterfaceOk) :
-    Persistent (trace.spanCtxOkC (GF := GF) ctx) := by
-  unfold trace.spanCtxOkC; infer_instance
-
-end defs
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -385,41 +311,6 @@ theorem metadata.outMD_raw (ctx : GoInterfaceOk) (v : GoInterface)
   unfold context.valueAt
   iexact Hv
 
-/-- **A context of a type `value()` does not special-case**: the WP form gives the chain form. -/
-theorem metadata.outgoingCtxOkC_raw (ctx : GoInterfaceOk)
-    (hty : ctx.ty ∉ _root_.Perennial.context.valueSpecialTypes) :
-    metadata.outgoingCtxOk (GF := GF) ctx ⊢ metadata.outgoingCtxOkC ctx := by
-  iintro #H
-  unfold metadata.outgoingCtxOk metadata.outgoingCtxOkC
-  icases H with ⟨%v, %md, #Hv, #Hh⟩
-  iexists md
-  iapply metadata.outMD_raw ctx v md hty
-  iframe #
-
-/-- **Back to the WP form**, what the readers take (`FromOutgoingContext`, `kaCtxOk`,
-`AppendToOutgoingContext`'s premise; D3). -/
-theorem metadata.outgoingCtxOk_of_outMD (ctx : GoInterfaceOk)
-    (md : Option (GoString → Option (List GoString))) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗ metadata.outMD ctx md ⊢
-      metadata.outgoingCtxOk ctx := by
-  iintro ⟨#Hpkg, #H⟩
-  unfold metadata.outMD metadata.outgoingCtxOk
-  icases H with ⟨%v, #Hv, #Hh⟩
-  iexists v, md
-  iframe Hh
-  iapply context.valueAt_of_ctxValue
-  iframe #
-
-/-- **Back to the WP form** from `outgoingCtxOkC`. -/
-theorem metadata.outgoingCtxOk_of_C (ctx : GoInterfaceOk) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗ metadata.outgoingCtxOkC ctx ⊢
-      metadata.outgoingCtxOk ctx := by
-  iintro ⟨#Hpkg, #H⟩
-  unfold metadata.outgoingCtxOkC
-  icases H with ⟨%md, #H⟩
-  iapply metadata.outgoingCtxOk_of_outMD ctx md
-  iframe #
-
 /-- A child of `TODO()` (`WithCancel`, the deadline constructors) has grpc's outgoing metadata (none),
 in the chain form. -/
 theorem metadata.outgoingCtxOkC_todoFrom (ctx : GoInterfaceOk) :
@@ -457,68 +348,28 @@ theorem metadata.outMD_todoFrom (ctx : GoInterfaceOk) :
   iframe #
   iapply metadata.outMD_todo
 
-/-- **`WithValue` at a key of another type than grpc's keeps the WP form** (premise fixes 8:
-`lessor.KeepAlive`'s `WithValue(ctx, keepAliveCtxKey{}, &ctx)`, `kaCtxOk`). -/
-theorem metadata.outgoingCtxOk_of_valueWand (parent c' key : GoInterfaceOk) (v : GoInterface)
+/-- **`WithValue` at a key of another type than grpc's keeps the outgoing metadata** (`lessor.KeepAlive`'s
+`WithValue(ctx, keepAliveCtxKey{}, &ctx)`, `kaCtxOk`). -/
+theorem metadata.outgoingCtxOkC_of_valueFromParent (parent c' key : GoInterfaceOk) (v : GoInterface)
     (hk : google_golang_org.grpc.metadata.mdOutgoingKey.ty ≠ key.ty) :
-    (□ (∀ (k : GoInterface) (R : GoInterface → Prop),
-          ⌜k = GoInterface.ok key ∨ ∀ k' : GoInterfaceOk, k = GoInterface.ok k' → k'.ty ≠ key.ty⌝ -∗
-          ⌜k = GoInterface.ok key → R v⌝ -∗
-          (⌜k ≠ GoInterface.ok key⌝ -∗
-            {{ True }} (App (Val #(methods parent.ty go!"Value" parent.v)) (Val #k))
-            {{ (w : GoInterface), RET #w; ⌜R w⌝ }}) -∗
-          {{ True }} (App (Val #(methods c'.ty go!"Value" c'.v)) (Val #k))
-          {{ (w : GoInterface), RET #w; ⌜R w⌝ }})) -∗
-      metadata.outgoingCtxOk (GF := GF) parent -∗ metadata.outgoingCtxOk c' := by
-  iintro #Hw #Hp
-  unfold metadata.outgoingCtxOk
-  icases Hp with ⟨%vo, %omd, #Ho, #Hho⟩
-  iexists vo, omd; iframe Hho
-  iapply context.valueAt_of_valueWand parent c' key v _ _
+    context.valueFromParent (GF := GF) parent c' key v ∗ metadata.outgoingCtxOkC parent ⊢
+      metadata.outgoingCtxOkC c' := by
+  iintro ⟨#Hw, #Hp⟩
+  unfold metadata.outgoingCtxOkC metadata.outMD
+  icases Hp with ⟨%omd, %vo, #Ho, #Hho⟩
+  iexists omd, vo; iframe Hho
+  iapply context.valueFromParent_ne parent c' key v _ _
     (by intro k' h; simp only [metadata.mdOutgoingKeyAny, interface.mkOk,
-      GoInterface.ok.injEq] at h; subst h; exact hk) $$ Hw Ho
-
-/-- **The chain form gives the WP form** (k8s 7f-4, Revision 1, m3): `context.libCtxOkC` gives
-`context.libCtxOk` (`ctxValue_Value` at each key), so `srvRawStreamIs`'s `grpcRunCtx` claims no more
-of the run context's library values than its chain form. -/
-theorem context.libCtxOk_of_libCtxOkC (ctx : GoInterfaceOk) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.libCtxOkC ctx ⊢ context.libCtxOk ctx := by
-  iintro ⟨#Hpkg, #H⟩
-  unfold context.libCtxOkC metadata.outgoingCtxOkC
-  icases H with ⟨#Hi, ⟨%omd, #Ho⟩, ⟨%vp, #Hp, #Hhp⟩, #Hs⟩
-  unfold context.libCtxOk peer.peerCtxOk
-    trace.spanValOk
-  isplitl []
-  · iexact Hi
-  isplitl []
-  · iapply metadata.outgoingCtxOk_of_outMD ctx omd; iframe #
-  isplitl []
-  · iexists vp; iframe Hhp
-    iapply context.valueAt_of_ctxValue; iframe #
-  · iapply context.valueAt_of_ctxValue; iframe #
-
-/-- **The chain form of the span fact gives its WP form** (m3): `trace.spanCtxOkC` gives
-`trace.spanCtxOk`. -/
-theorem trace.spanCtxOk_of_spanCtxOkC (ctx : GoInterfaceOk) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗ trace.spanCtxOkC ctx ⊢ trace.spanCtxOk ctx := by
-  iintro ⟨#Hpkg, #H⟩
-  unfold trace.spanCtxOkC
-  icases H with ⟨%R, #HR, #Hv⟩
-  unfold trace.spanCtxOk
-  iexists R
+      GoInterface.ok.injEq] at h; subst h; exact hk)
   iframe #
-  imodintro
-  iintro %Φ !> - HΦ
-  iapply _root_.Perennial.context.ctxValue_Value ctx trace.spanKeyVal R $$ [] [HΦ]
-  · iframe #
-  iexact HΦ
 
 /-- **`WithCancel` and the deadline constructors carry the chain form** (`ctxValueFrom`). -/
-theorem context.libCtxOkC_from (parent child : GoInterfaceOk) :
-    _root_.Perennial.context.ctxValueFrom (GF := GF) parent child ∗ context.libCtxOkC parent ⊢
-      context.libCtxOkC child := by
+theorem context.libCtxOk_from (parent child : GoInterfaceOk) :
+    _root_.Perennial.context.ctxValueFrom (GF := GF) parent child ∗ context.libCtxOk parent ⊢
+      context.libCtxOk child := by
   iintro ⟨#Hf, #H⟩
-  unfold context.libCtxOkC
+  unfold context.libCtxOk
+  unfold peer.peerCtxOk trace.spanValOk
   icases H with ⟨#Hi, #Ho, ⟨%vp, #Hp, #Hhp⟩, #Hs⟩
   ihave #Hf' := Hf
   iunfold _root_.Perennial.context.ctxValueFrom at Hf'
@@ -536,11 +387,11 @@ theorem context.libCtxOkC_from (parent child : GoInterfaceOk) :
     iexact Hs
 
 /-- **`WithCancel` and the deadline constructors carry the span fact's chain form.** -/
-theorem trace.spanCtxOkC_from (parent child : GoInterfaceOk) :
-    _root_.Perennial.context.ctxValueFrom (GF := GF) parent child ∗ trace.spanCtxOkC parent ⊢
-      trace.spanCtxOkC child := by
+theorem trace.spanCtxOk_from (parent child : GoInterfaceOk) :
+    _root_.Perennial.context.ctxValueFrom (GF := GF) parent child ∗ trace.spanCtxOk parent ⊢
+      trace.spanCtxOk child := by
   iintro ⟨#Hf, #H⟩
-  unfold trace.spanCtxOkC
+  unfold trace.spanCtxOk
   icases H with ⟨%R, #HR, #Hv⟩
   iexists R
   iframe #
@@ -583,11 +434,9 @@ theorem spanCtxOk_bgFrom' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [
       _root_.Perennial.context.ctxValueFrom (GF := GF) _root_.Perennial.context.backgroundCtxVal ctx ⊢
       trace.spanCtxOk ctx := by
   iintro ⟨#Hpkg, #Hf⟩
-  iapply trace.spanCtxOk_of_spanCtxOkC
-  iframe Hpkg
-  iapply trace.spanCtxOkC_from _root_.Perennial.context.backgroundCtxVal ctx
+  iapply trace.spanCtxOk_from _root_.Perennial.context.backgroundCtxVal ctx
   iframe Hf
-  unfold trace.spanCtxOkC
+  unfold trace.spanCtxOk
   iexists (· = interface.nil)
   isplitl []
   · iintro !> %v %hv; ileft; ipureintro; exact hv

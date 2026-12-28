@@ -196,7 +196,7 @@ keepAliveCtxKey{}, &ctx)`), and (premise fixes 8) whose outgoing metadata is grp
 `closeRequireLeader` calls `FromOutgoingContext` on it). -/
 def kaCtxOk (c : GoInterface) : IProp GF :=
   iprop(∃ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)), ⌜c = GoInterface.ok ci⌝ ∗
-    context.isContext ci cd ∗ context.keepAliveOk ci ∗ metadata.outgoingCtxOk ci)
+    context.isContext ci cd ∗ context.keepAliveOk ci ∗ metadata.outgoingCtxOkC ci)
 
 instance kaCtxOk_persistent (c : GoInterface) : Persistent (kaCtxOk (GF := GF) c) := by
   unfold kaCtxOk; infer_instance
