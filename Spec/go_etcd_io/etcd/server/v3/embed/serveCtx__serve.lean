@@ -38,7 +38,6 @@ Not claimed: what `Etcd.Close` finds on `serversC`; and that the calls of client
 abbrev embed.serveCtx.serve.spec (la : GoString) (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF → IProp GF) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] (sc lg s tls : Loc) (u : _root_.Perennial.net.url.URL) (handler : GoInterface) (errh dial : GoFunc)
     (gsl : GoSlice) (gvs : List GoInterface) (S : IProp GF),
-  apply.backendUnderQuota →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗
       embed.ownServeCtx (fun l => lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc))) lg u sc ∗
       grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc ∗ (⌜grpcRepliesFit⌝ ∨ grpcRepliesBounded Svc) ∗

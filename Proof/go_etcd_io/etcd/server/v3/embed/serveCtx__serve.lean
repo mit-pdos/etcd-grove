@@ -95,7 +95,7 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Wait : sync.WaitGroup.Wait.spec (GF := GF) (hG := hG)) :
     embed.serveCtx.serve.spec (GF := GF) (hG := hG) la Svc U := by
-  intro _ sc lg s tls u handler errh dial gsl gvs S hq
+  intro _ sc lg s tls u handler errh dial gsl gvs S
   wp_start as ⟨Hsc, #Haddr, #Hfit, Hm, %hh, #Herr, HS1, HS2, #Hgsl, #Hopts, Htk⟩
   have hb : threadBound GF ≤ 2 ^ 30 := ThreadBoundLe.le (GF := GF) (2 ^ 30)
   have hlt := threadBound_gt (GF := GF)
@@ -185,7 +185,7 @@ theorem embed.serveCtx.serve.wp_proof (la : GoString) (Svc : GrpcSvc GF) (U : Lo
   wp_apply (wp_New _ la _ _) $$ [SL] as %m Hmux
   · iframe #; iframe SL
   (try wp_auto)
-  wp_apply (wp_v3client s C d hq) $$ [Mlg] as %c ⟨-, Mlg⟩
+  wp_apply (wp_v3client s C d) $$ [Mlg] as %c ⟨-, Mlg⟩
   · iframe Mlg; iframe #; ipureintro; exact Mwpile
   (try wp_auto)
   wp_apply (wp_NewElection c) as %sve Hsve

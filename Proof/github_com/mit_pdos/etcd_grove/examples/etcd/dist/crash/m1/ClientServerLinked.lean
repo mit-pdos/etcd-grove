@@ -200,7 +200,7 @@ theorem clientMember_of_memberUp (au wr K : Bool) (g : Option GName) (c : Cluste
 beside its own. -/
 theorem clientServer_law_holds [ThreadBoundLe GF (2 ^ 28)] (au wr : Bool) (g : Option GName) (c : ClusterNames) (mid : w64) (γn : NetNames GF)
     (df : Option (Loc → apply.AEnv GF → IProp GF)) (Svc : GrpcSvc GF) (hS : Serve_dist.ServedAs au wr g c mid γn df Svc)
-    (hbuq : apply.backendUnderQuota) (Hms : v3rpc.ServerMethodSets)
+    (Hms : v3rpc.ServerMethodSets)
     (law_Server : v3rpc.Server.withMaintenanceOpts (GF := GF) (hG := hG) embed.clientOptOk (fun _ _ => iprop(True)) maintenanceAt) :
     embed.clientServer.law (GF := GF) (hG := hG) Svc (Serve_dist.clientRes au wr g c mid γn df) := by
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
@@ -212,7 +212,7 @@ theorem clientServer_law_holds [ThreadBoundLe GF (2 ^ 28)] (au wr : Bool) (g : O
   icases HU with ⟨%E, %ρ, %cfg, %γa, %hp, Hrow, Hbemu, Hwg, Ht0⟩
   obtain ⟨hcg, hau, hM, hCA, hCE, hCn⟩ := hp
   iapply wp_fupd
-  wp_apply (law_Server Hms s C d gsl gvs hbuq (by omega)) $$ [Hlg Hbemu Hwg Ht Ht0]
+  wp_apply (law_Server Hms s C d gsl gvs (by omega)) $$ [Hlg Hbemu Hwg Ht Ht0]
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid', %lcid, %lmid, %R,
       Hmt, Hgsn, %HregsAll, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg,
       Hbemu, Hgo, #Hics, %hsv⟩

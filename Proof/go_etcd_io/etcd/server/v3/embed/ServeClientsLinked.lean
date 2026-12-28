@@ -54,7 +54,7 @@ structure embed.ServeClientsLaws (Svc : GrpcSvc GF) : Prop where
 
 /-- **`(e *Etcd).serveClients()`** (see the file header). -/
 theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoString) (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF → IProp GF)
-    (Hl : Loc → IProp GF) (X : IProp GF) (V W : Loc → IProp GF) (hbuq : apply.backendUnderQuota) (hfit : grpcRepliesFit)
+    (Hl : Loc → IProp GF) (X : IProp GF) (V W : Loc → IProp GF) (hfit : grpcRepliesFit)
     (hV : ∀ srv, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ V srv ∗ X ⊢ |={⊤}=>
       (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗ levelTok 1 ∗ Hl srv ∗ embed.metricsRights ∗
         embed.clientMember U srv ∗ W srv)
@@ -63,7 +63,7 @@ theorem embed.Etcd.serveClients.wp_linked [ThreadBoundLe GF (2 ^ 30)] (la : GoSt
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (laws : embed.ServeClientsLaws (GF := GF) (hG := hG) Svc) :
     embed.Etcd.serveClients.law (GF := GF) (hG := hG)
       (fun l => iprop(lisServe l (netAccepted la (fun _ => grpcCliPI Svc) (fun _ => grpcSrvPI Svc)) ∗ X)) V W :=
-  embed.Etcd.serveClients.wp_proof la Svc U Hl X V W hbuq hfit hV
+  embed.Etcd.serveClients.wp_proof la Svc U Hl X V W hfit hV
     (fun σ => embed.serveCtx.serve.wp_linked (σ := σ) la Svc U law_Server laws.preface laws.httpServe)
     embed_config.embed.Etcd.wp_startHandler embed_config.embed.Etcd.wp_errHandler embed.Etcd.grpcGatewayDial.wp_proof transport.TLSInfo.wp_Empty
     http.NewServeMux_ok embed_config.grpc.wp_KeepaliveEnforcementPolicy grpc.KeepaliveParams.lawDefaults_holds (etcdhttp.HandleDebug.wp_proof http.HandleFunc_ok hmux)

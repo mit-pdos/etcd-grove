@@ -40,7 +40,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 attribute [-instance] go_etcd_io.etcd.server.v3.embed.Config.Config_access_store_logger
 
 theorem embed.Etcd.serveClients.wp_proof [ThreadBoundLe GF (2 ^ 30)] (la : GoString) (Svc : GrpcSvc GF) (U : Loc → v3rpc.GrpcCfg GF → IProp GF)
-    (Hl : Loc → IProp GF) (X : IProp GF) (V W : Loc → IProp GF) (hbuq : apply.backendUnderQuota) (hfit : grpcRepliesFit)
+    (Hl : Loc → IProp GF) (X : IProp GF) (V W : Loc → IProp GF) (hfit : grpcRepliesFit)
     (hV : ∀ srv, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.embed ∗ V srv ∗ X ⊢ |={⊤}=>
       (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) la Svc) ∗ levelTok 1 ∗ Hl srv ∗ embed.metricsRights ∗
         embed.clientMember U srv ∗ W srv)
@@ -193,7 +193,7 @@ theorem embed.Etcd.serveClients.wp_proof [ThreadBoundLe GF (2 ^ 30)] (la : GoStr
       (try wp_auto)
       icases (embed.errSend_half γ q).1 $$ Hq with ⟨Hq1, Hq2⟩
       wp_apply (wp_serve σ sc c.logger' srv _ u (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty) #mux) _ func.nil g3
-        ([] ++ [o1] ++ [o2] ++ []) (embed.errSend γ q.half) hbuq) $$ [Hsc Hmem Hq1 Hq2 Htk] as %serr ⟨Hq1, Hq2, Htk⟩
+        ([] ++ [o1] ++ [o2] ++ []) (embed.errSend γ q.half)) $$ [Hsc Hmem Hq1 Hq2 Htk] as %serr ⟨Hq1, Hq2, Htk⟩
       · iframe Hsc Hmem Hq1 Hq2 Htk; iframe #
         isplitr
         · ileft; ipureintro; exact hfit
