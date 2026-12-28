@@ -66,7 +66,7 @@ abbrev Orchestrator.spec : Prop :=
     (v : deployment.Deployment) (d : Deployment) (j : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       ⌜crypto.fips140.GodebugFips140Off ∧ orchMachinePure (GF := GF)⌝ ∗ threadTok ∗ deploymentRepr v d ∗
-      (⌜d.WellFormed⌝ -∗ orchShareF (Gg := hG.goose_globalGS) d j) }}
+      (⌜d.WellFormed⌝ -∗ backupAt (hG := hG) d j ∗ orchShareF (Gg := hG.goose_globalGS) d j) }}
     (App (App (Val (@! client.Orchestrator)) (Val #v)) (Val #j))
   {{ RET #(); True }}
 

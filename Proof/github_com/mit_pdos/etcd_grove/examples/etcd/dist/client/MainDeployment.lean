@@ -146,7 +146,7 @@ theorem MainDeployment.wp_proof
   | nil =>
     have hwf := Herr rfl
     have hnl := wellFormed_nodes_length hwf
-    ispecialize Hsh $$ %hwf
+    icases Hsh $$ %hwf with ⟨Hbackup, Hsh⟩
     wp_auto
     ihave #Hw := deploymentRepr_workloads v d $$ Hd
     ihave #Hn' := deploymentRepr_nodes v d $$ Hd
@@ -193,8 +193,11 @@ theorem MainDeployment.wp_proof
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hstops with #Hstops
     imodintro
+    iunfold backupAt at Hbackup
+    have hjbackup : 0 ≤ sint.Z j ∧ d.workloads[sint.nat j]? = some w := ⟨h0, hw⟩
+    ispecialize Hbackup $$ %w %hjbackup
     rw [orchShareF_eq d j w ns h0 hw hns]
-    wp_apply (hMR w eps s heps stops (d.members.map Member.client) ns (d.members.map Member.health) (d.members.map Member.mayStop) ready) $$ [Htok Hsh] as %r -
+    wp_apply (hMR w eps s heps stops (d.members.map Member.client) ns (d.members.map Member.health) (d.members.map Member.mayStop) ready) $$ [Htok Hbackup Hsh] as %r -
     · iframe #
       iframe
       ipureintro

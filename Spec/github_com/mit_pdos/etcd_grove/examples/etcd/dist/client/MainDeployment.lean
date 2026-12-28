@@ -68,7 +68,7 @@ abbrev MainDeployment.spec : Prop :=
     (v : deployment.Deployment) (d : Deployment) (j : w64) (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       ⌜crypto.fips140.GodebugFips140Off ∧ orchMachinePure (GF := GF)⌝ ∗ threadTok ∗ deploymentRepr v d ∗
-      readySpec ready ∗ (⌜d.WellFormed⌝ -∗ orchShareF (Gg := hG.goose_globalGS) d j) }}
+      readySpec ready ∗ (⌜d.WellFormed⌝ -∗ backupAt (hG := hG) d j ∗ orchShareF (Gg := hG.goose_globalGS) d j) }}
     (App (App (App (Val (@! client.MainDeployment)) (Val #v)) (Val #j)) (Val #ready))
   {{ (r : client.Result), RET #r; True }}
 

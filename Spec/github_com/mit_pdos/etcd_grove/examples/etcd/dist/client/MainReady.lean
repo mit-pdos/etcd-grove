@@ -3,7 +3,7 @@
 endpoints `eps`, its client machines `nodes`, the members' health addresses `heps` and which may stop, `stops` (Lean-first, no Rocq counterpart).
 
 - `MainReady.spec` (F8, `notes/etcd-dist-plan.md` §27.3): **every arm**. From the orchestrator's share
-  `wlShareH w epsL hepsL stsL ns` (`client/Shares.lean`), the machine's thread token (`RunCache` takes it whole, every other
+  `wlShareH w epsL hepsL stsL ns` (`client/Shares.lean`), the backup call for kind 24, the machine's thread token (`RunCache` and backup take it whole, every other
   arm its level-`0` token), and the pure facts the dispatch and the boot give (`wlPure w`: the workload's bounds;
   plain endpoints; a watch environment; the thread and receipt bounds (`RunWatch`, `RunCache`: `GenAll`'s receipts); `EtcdError` an `errors.As` target),
   `MainReady` does not panic. The `authAdmin` arm (kind 12, #101 item 6) calls `RunAuthAdmin` at `authAdminShare`.
@@ -69,6 +69,20 @@ abbrev orchMachinePure : Prop :=
   Nonempty (WEnv GF) ∧ threadBound GF ≤ 2 ^ 29 ∧ receiptBound GF ≤ 2 ^ 56 ∧
     errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
 
+/-- Only the backup arm needs the private disk and the snapshot address.
+Their owner supplies the call once, after the readiness callback. -/
+def backupCall (w : Workload) (eps : List GoString) : IProp GF :=
+  iprop(⌜w.kind = W64 24⌝ -∗ ∃ a : GoString, ⌜eps[0]? = some a⌝ ∗
+    ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗ threadTok) -∗
+      (▷ ∀ r : client.Result, True -∗ Φ #r) -∗
+      WP (App (Val (@! client.RunBackup)) (Val #a)) {{ Φ }})
+
+/-- The machine supplies the call only for an in-range workload. -/
+def backupAt (d : Deployment) (j : w64) : IProp GF :=
+  iprop(∀ w : Workload, ⌜0 ≤ sint.Z j ∧ d.workloads[sint.nat j]? = some w⌝ -∗
+    backupCall (hG := hG) w (d.members.map Member.client))
+
 /-- Of any workload, from its orchestrator share, `MainReady` does not panic (see the file header). -/
 abbrev MainReady.spec : Prop :=
   ∀ [π : NetProtoGS] [ρ : RemoteGS]
@@ -79,7 +93,7 @@ abbrev MainReady.spec : Prop :=
     (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       ⌜wlPure w ∧ plainEndpoints epsL ∧ orchMachinePure (GF := GF)⌝ ∗ threadTok ∗ eps ↦*□ epsL ∗ nodes ↦*□ ns ∗
-      heps ↦*□ hepsL ∗ stops ↦*□ stsL ∗ readySpec ready ∗ wlShareH (Gg := hG.goose_globalGS) w epsL hepsL stsL ns }}
+      heps ↦*□ hepsL ∗ stops ↦*□ stsL ∗ readySpec ready ∗ backupCall (hG := hG) w epsL ∗ wlShareH (Gg := hG.goose_globalGS) w epsL hepsL stsL ns }}
     (App (App (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #heps))
       (Val #stops)) (Val #ready))
   {{ (r : client.Result), RET #r; True }}

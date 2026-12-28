@@ -1,6 +1,7 @@
 /- The ordinary backup worker uses the work directory selected by client.BackupDir.
 Its private root contains only the empty out directory at startup. -/
 module
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MainReady
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunBackupLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.RunLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.ConfigLinked
@@ -115,6 +116,44 @@ theorem wp_RunBackup_endpoint
   subst v
   iapply HΦ
   itrivial
+
+/-- Supply the one-shot call to MainReady from the private disk and the first member. -/
+theorem backupAt_of_endpoint
+    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    (kf : w64 → Option GName) (c : ClusterNames) (dep : Deployment) (hd : dep.WellFormed)
+    (idx : w64) (m : Member) (hm : dep.members[0]? = some m)
+    (st : OsState) (j jr : Ino) (hi : FsInit st)
+    (hdir : (go!"/tmp/etcd-grove-backup-" ++ m.client, j) ∈ st.fs.roots)
+    (hout : st.fs.treeDur.entry j go!"out" = some (.dir jr))
+    (hrest : ∀ x, x ≠ go!"out" → st.fs.treeDur.entry j x = none)
+    (hem : ∀ x, st.fs.treeDur.entry jr x = none)
+    (hclean : FsNoErr)
+    [_root_.Perennial.reflect.Assumptions]
+    [FuncUnfold _root_.Perennial.crypto.sha256.New [] Sha256Stream.newImpl]
+    [MethodUnfold Sha256Stream.receiver go!"Write" Sha256Stream.writeImpl]
+    [MethodUnfold Sha256Stream.receiver go!"Sum" Sha256Stream.sumImpl]
+    (hconn : go.typeSetContains Sha256Stream.receiver _root_.Perennial.syscall.Conn.ty = false)
+    (hread : go.typeSetContains Sha256Stream.receiver _root_.Perennial.io.ReaderFrom.ty = false)
+    (hfips : crypto.fips140.GodebugFips140Off) :
+    Net.fsStartResG hG.goose_localGS st ∗
+      snapshotAddrAt (G := hG.goose_globalGS) kf c m.client (dep.ids.getD 0 (W64 0)) Sha256Stream.digest ⊢
+      backupAt (hG := hG) dep idx := by
+  unfold backupAt backupCall
+  iintro ⟨Hfs, Haddr⟩ %w %_ %_
+  iexists m.client
+  isplitr
+  · ipureintro; simp only [List.getElem?_map, hm, Option.map_some]
+  iintro %Φ ⟨Hpkg, Htok⟩ HΦ
+  iapply (wp_RunBackup_endpoint kf c dep hd 0 m hm st j jr hi hdir hout hrest hem hclean
+    hconn hread hfips) $$ [$Hpkg $Htok $Hfs $Haddr] HΦ
+
+/-- Workloads other than backup do not require a filesystem or an address. -/
+theorem backupAt_other (dep : Deployment) (idx : w64)
+    (hn : ∀ w, 0 ≤ sint.Z idx → dep.workloads[sint.nat idx]? = some w → w.kind ≠ W64 24) :
+    ⊢ backupAt (hG := hG) dep idx := by
+  unfold backupAt backupCall
+  iintro %w %hw %hk
+  exact absurd hk (hn w hw.1 hw.2)
 
 end Perennial.EtcdGrove.restore
 end
