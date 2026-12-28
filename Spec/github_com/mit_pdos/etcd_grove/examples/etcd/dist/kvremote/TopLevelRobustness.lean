@@ -31,7 +31,7 @@ never fails.
 No other assumption is added (the launch condition `Hmux`, `GODEBUG`'s `httpmuxgo121` not `1`, is the full
 statement's, #85 S4, as its other initial-state assumptions). The deployment is still checked by the programs, not by an assumption: a
 malformed deployment of the scope is covered too, with every machine returning after its check.
-Its environment's closed-world assumptions are the full statement's, the netlink one included (**Netlink replies come from
+Its environment's closed-world assumptions are the full statement's, the netlink and no-signals ones included (**Netlink replies come from
 the kernel**, `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean`).
 -/
 module

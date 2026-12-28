@@ -84,6 +84,10 @@ kernel. No reply of the kernel makes the Go code panic. A forged one can: a proc
 etcd's network namespace could send it, and the deployments run no such process (coordinator-E, #102
 8093172683; `Proof/go_etcd_io/etcd/pkg/v3/netutil/GetDefaultHost.lean`).
 
+**No SIGINT or SIGTERM is delivered** (a closed-world assumption, like the netlink one): etcd's own `main`
+stops the member on either (`osutil.HandleInterrupts`), which the proofs do not cover, and the deployments
+send neither (`os.signal.Notify.implOkQuietSigs`, `Proof/os/signal/ImplOk.lean`).
+
 No function contract is an assumption: each is a per-function axiom in the function's own file, or a
 theorem.
 
