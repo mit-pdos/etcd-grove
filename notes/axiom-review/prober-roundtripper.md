@@ -46,7 +46,7 @@ defect, not an etcd bug: etcd builds both probers over `NewRoundTripper(...)`/`n
 
 Mechanical walks (2026-12-18, the branch's build at variant B): `AxReach.lean` (every axiom of the importers of
 the changed modules whose statement's δ-closure reaches `probing.{proberOk,newProberOk,newProberRet,rtProbeOk}`) and
-the polarity walk `PolReach.lean` (`/shared/tmp/ps2/interp9/scripts/`; `-∗`, `→`, `⊢` and binder domains flip):
+the polarity walk `PolReach.lean` (`/shared/tmp/ps2/interp9/scripts/`, since replaced by `etc/polwalk.py`; `-∗`, `→`, `⊢` and binder domains flip):
 
 | axiom | reaches | polarity | path |
 |---|---|---|---|

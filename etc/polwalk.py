@@ -22,7 +22,8 @@ Imports the root modules (`Link`, `Results`), as `etc/tcb-report.py` does, one L
 axioms the results rest on. It never builds: run `lake build` first. `-o FILE` keeps the raw JSON lines; `--no-inv` turns the
 invariant rule off (a mutation check of the self-test, which must then fail). `$TCB_JOBS` runs at once (default 2).
 
-It replaces `notes/axiom-review/putrequest-cacheinv/PolReach.lean`, which counted an invariant's body at the invariant's sign.
+It replaces the walk `PolReach.lean` (deleted 2026-12-28), which counted an invariant's body at the invariant's sign and gave the
+hypothesis `H` of an `iprop(∀ (_ : H), P)` the sign of the place instead of flipping it.
 """
 import argparse, json, os, re, sys
 
