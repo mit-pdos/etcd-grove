@@ -10,6 +10,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.MemberPeer
 
 @[expose] public section
 
@@ -88,9 +89,9 @@ abbrev schema.membershipBackend.MustSaveMemberToBackend.specPlain : Prop :=
         (apply.bkPut bk go!"members" (apply.memberKey mm.id) (apply.memberEnc mm)) ∗
       membership.memberAt m 1 mm }}
 
-
 /-- I-L. Keep Q until the backend write in order to close the installed writer. -/
-abbrev schema.membershipBackend.MustSaveMemberToBackend.specClose : Prop :=
+abbrev schema.membershipBackend.MustSaveMemberToBackend.specCloseFor
+    (record : Loc → apply.MemberM → IProp GF) : Prop :=
   ∀ (mb lg : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
     (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (m : Loc)
     (mm : apply.MemberM) (W : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
@@ -103,7 +104,7 @@ abbrev schema.membershipBackend.MustSaveMemberToBackend.specClose : Prop :=
       backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ Pre ∗ mvcc.api.hookRun P f Pre Q (backend.rtHeldBL d.γB d.P d.be) ∗
       apply.bkWT d ∗ apply.bkRT d ∗
       backend.isBackend d.γB d.P W P d.be Pr ∗
-      backend.rbPart d.γB S bk ∗ membership.memberAt m 1 mm ∗
+      backend.rbPart d.γB S bk ∗ record m mm ∗
       backend.rbCloseS d.γB P Q Post Pr S bk (apply.bkPut bk go!"members" (apply.memberKey mm.id) (apply.memberEnc mm)) }}
     (App (Val (mb @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!!
@@ -111,7 +112,16 @@ abbrev schema.membershipBackend.MustSaveMemberToBackend.specClose : Prop :=
   {{ RET #(); Post ∗ apply.bkRT d ∗
       backend.rbOwnIn d.γB S
         (apply.bkPut bk go!"members" (apply.memberKey mm.id) (apply.memberEnc mm)) ∗
-      membership.memberAt m 1 mm }}
+      record m mm }}
+
+abbrev schema.membershipBackend.MustSaveMemberToBackend.specClose : Prop :=
+  schema.membershipBackend.MustSaveMemberToBackend.specCloseFor
+    (fun m mm => membership.memberAt (GF := GF) m 1 mm)
+
+/-- The save retains the peer slice the apply thread will read for UpdatePeer. -/
+abbrev schema.membershipBackend.MustSaveMemberToBackend.specClosePeer : Prop :=
+  ∀ pu : GoSlice, schema.membershipBackend.MustSaveMemberToBackend.specCloseFor
+    (fun m mm => membership.memberAtPeer (GF := GF) m pu 1 mm)
 
 /-- I-L. Both the ordinary caller and the installed entry writer are supported by this lock. -/
 abbrev schema.membershipBackend.MustSaveMemberToBackend.spec : Prop :=
