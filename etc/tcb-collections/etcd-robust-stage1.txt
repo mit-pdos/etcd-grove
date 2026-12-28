@@ -111,7 +111,7 @@ axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
 axiom transport.NewTimeoutTransport.implOk 775561331814095715
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 3382374833411576507
+axiom v3rpc.logUnaryRequestStats.implOk 1278308304579608004
 axiom v3rpc.pbRangeStreamResponseT_reg 4689401160442370467
 axiom v3rpc.pbWatchResponseT_reg 6826522337021041429
 axiom zap.Stack.implOk 2905345365510728914
