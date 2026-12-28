@@ -46426,9 +46426,17 @@ URLs, and `PeerURLsLinked.lean` proves the two passes, the second sort
 and the formatting of the mismatch error. It returns both input slices
 and preserves the resource supplied to the resolver.
 
-Only on a mismatch, the caller has to show that `resolveTCPAddrs`
-returns an error with a callable `Error` method or returns the two
-unchanged peer addresses. This needs the actual deployment's canonical
-ports. The predicate `ipv4HostPort` alone allows a leading zero on the
-port, which resolution may discard. `resolveURL` is opaque in this
-translation. No premise about it was added to the verification.
+`ResolvePeersLinked.lean` proves that `resolveTCPAddrs` either fails
+with a printable error or returns the two addresses unchanged. Its
+proof covers both nested loops, the copy through `URL.String` and
+`url.Parse`, the write to Host and the wrapping of an error by `fmt.Errorf`.
+Only on a mismatch, the caller has to show that `resolveURL` returns
+an error with a callable `Error` method and no custom formatter or returns
+the unchanged host and port. This needs the deployment's canonical ports.
+The predicate `ipv4HostPort` alone allows a leading zero on the port,
+which resolution may discard. The proof lets the caller supply resources
+for the context and logger, which `resolveURL` uses.
+
+The table already pins `resolveURL` to an opaque body. This is a
+conditional proof of its caller and makes no new claim about that body.
+The main verification still reaches only the equal-list path.
