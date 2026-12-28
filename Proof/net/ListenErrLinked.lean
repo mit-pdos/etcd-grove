@@ -27,7 +27,7 @@ variable [package_sem' : net.Assumptions]
 variable [π : NetProtoGS]
 
 /-- `(*os.SyscallError).Unwrap` returns its `Err`. -/
-theorem os.SyscallError.Unwrap.wp_ro (p : Loc) (v : _root_.Perennial.os.SyscallError) :
+theorem os.SyscallError.Unwrap.wp_proofRo (p : Loc) (v : _root_.Perennial.os.SyscallError) :
     {{ (p ↦□ v : IProp GF) }}
       (App (Val #(methods (go.GoType.PointerType _root_.Perennial.os.SyscallError.ty) go!"Unwrap" #p)) (Val #()))
     {{ RET #v.Err'; True }} := by
@@ -51,7 +51,7 @@ theorem sysErr_errTreeAs (nm : GoString → Prop) (e : GoInterface) : net.sysErr
   isplitr
   · imodintro
     iintro %Φ !> - HΦ
-    wp_apply os.SyscallError.Unwrap.wp_ro p _ $$ Hp
+    wp_apply os.SyscallError.Unwrap.wp_proofRo p _ $$ Hp
     iapply HΦ
     itrivial
   · rw [← hen]
