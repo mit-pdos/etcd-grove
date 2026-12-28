@@ -54,8 +54,7 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
       iexists s_ptr
       iframe Hs
       ipureintro; rfl
-    · iintro !> %Q
-      unfold srvInterceptorNR
+    · unfold srvInterceptorNR
       iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
       iunfold srvInterceptorCall
       wp_auto
@@ -66,8 +65,8 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
       wp_bind (App (App (Val #h) _) _)
       ispecialize Hk $$ HR
       iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-        go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
-      iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩
+        go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
+      iintro %v ⟨%resp, %err, %Hv, -, #Hlr, HR, HΨ⟩
       subst Hv
       wp_auto
       wp_apply wp_Logger s lg $$ [HR] as ⟨-, HR⟩
@@ -77,12 +76,13 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
       ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
       iunfold context.libCtxOk at Hlib
       icases Hlib with ⟨-, -, #Hpeer, -⟩
+      iunfold v3rpc.learnerReqOk at HQ
+      icases HQ with ⟨-, -, #Hlq⟩
       wp_apply wp_log $$ []
       · iframe #
       iapply HΨ
       iexact HR
-  · iintro !> %Q
-    unfold srvInterceptorOk
+  · unfold srvInterceptorOk
     iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
     iunfold srvInterceptorCall
     wp_auto
@@ -93,8 +93,8 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
     wp_bind (App (App (Val #h) _) _)
     ispecialize Hk $$ HR
     iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-      go_etcd_io.etcd.cache.v3.srvErrOk err ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
-    iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩
+      go_etcd_io.etcd.cache.v3.srvErrOk err ∗ EtcdPb.respLogOk resp ∗ srvLgReader s ∗ (srvLgReader s -∗ Ψ v)))) $$ Hk
+    iintro %v ⟨%resp, %err, %Hv, -, #Hlr, HR, HΨ⟩
     subst Hv
     wp_auto
     wp_apply wp_Logger s lg $$ [HR] as ⟨-, HR⟩
@@ -104,6 +104,8 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
     ihave #Hlib := libCtxOk_of_runCtx ci $$ Hrc
     iunfold context.libCtxOk at Hlib
     icases Hlib with ⟨-, -, #Hpeer, -⟩
+    iunfold v3rpc.learnerReqOk at HQ
+    icases HQ with ⟨-, -, #Hlq⟩
     wp_apply wp_log $$ []
     · iframe #
     iapply HΨ

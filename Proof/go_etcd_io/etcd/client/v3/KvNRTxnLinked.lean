@@ -261,7 +261,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       unfold v3rpc.srvCall
       icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
       iunfold v3rpc.checkOut at Hco
-      icases Hco with ⟨-, #Hev⟩
+      icases Hco with ⟨%Hre, #Hev⟩
       ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
       · iPkgInit
       ihave #Hdesc := v3rpc.checkErr_descIs e err $$ Prt Hev
@@ -277,8 +277,10 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         rcases checkRel_desc Hrel with h | h
         · simp only [Option.some.injEq] at h; subst h; iexact HΨ0
         · iapply HΨe; ipureintro; exact Or.inr h
+      ihave #HSo : srvOutOk (pbTxnResponse (GF := GF)).ty resp err $$ []
+      · rw [Hre]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe Hnr
+      iframe Hed HSo Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
@@ -358,7 +360,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hre, #Hev⟩
     -- (kvscw P4, #84) a check error of a transaction the model does not refuse: a put's value or
     -- lease error, no KV refusal's description
     ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
@@ -381,8 +383,10 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         rcases checkRel_desc Hrel with h | h
         · cases h
         · iapply HΨe; ipureintro; exact Or.inr h
+    ihave #HSo : srvOutOk (pbTxnResponse (GF := GF)).ty resp err $$ []
+    · rw [Hre]; iapply srvOutOk_null $$ HSe
     iapply HΨ
-    iframe Hed HSe Hnr
+    iframe Hed HSo Hnr
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
       iframe
@@ -426,8 +430,10 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+        ihave #Hlg := txnRespSend_log resp m $$ Hm
+        ihave #HSo := srvOutOk_intro (pbTxnResponse (GF := GF)).ty resp _ $$ HSe Hlg
         iapply HΨ
-        iframe Hed HSe Hnr
+        iframe Hed HSo Hnr
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
           iframe
@@ -528,8 +534,10 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
+        ihave #Hlg := txnRespSend_log resp m $$ Hm
+        ihave #HSo := srvOutOk_intro (pbTxnResponse (GF := GF)).ty resp _ $$ HSe Hlg
         iapply HΨ
-        iframe Hed HSe Hnr
+        iframe Hed HSo Hnr
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
           iframe
@@ -558,7 +566,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         refine ⟨⟨s0, s1, s2, s3, s4, ?_, h2, h3, s6, s7, s8, h4, ?_, s9⟩, Hkeys⟩
         · rw [h1]
         · rw [h4]; exact h5
-    · obtain ⟨-, Hne⟩ := Herr
+    · obtain ⟨Hre, Hne⟩ := Herr
       rw [Hmod] at Ht'
       cases Ht'
       -- (kvscw P4, #84) key-not-found only for a refused transaction (`txnErrDesc`)
@@ -600,8 +608,10 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
               rw [Hm]
               iapply Hspec $$ Hr
       imodintro
+      ihave #HSo : srvOutOk (pbTxnResponse (GF := GF)).ty resp err $$ []
+      · rw [Hre]; iapply srvOutOk_null $$ HSe
       iapply HΨ
-      iframe Hed HSe Hnr
+      iframe Hed HSo Hnr
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
@@ -623,7 +633,7 @@ theorem v3rpc.quotaKVServer.Txn.wp_proofNR {Req Rep : ProtoMsg GF} (Spec : GrpcS
       (Val #(GoInterface.ok ci))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
       (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φr m') ∗
-      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }} := by
+      handlerErrOut Ψe err ∗ srvOutOk Rep.ty resp err ∗ errNR err }} := by
   wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hraise, #Hctx, #Hrc, #Hr, #Hquota, HSpec⟩
   iunfold grpcSpecAt at HSpec
   icases HSpec with ⟨%md, #Hmd, HSpec⟩
@@ -647,7 +657,8 @@ theorem v3rpc.quotaKVServer.Txn.wp_proofNR {Req Rep : ProtoMsg GF} (Spec : GrpcS
     · iintro %h; cases h
     isplitl [HSpec]
     · iapply v3rpc.quotaErr_out Spec hNS ei md m Φr Ψe $$ Hnh HSpec
-    iframe Hse
+    isplitl []
+    · iapply srvOutOk_null $$ Hse
     iright; iexact Hnr
   | nil =>
     ihave HSpec : grpcSpecAt Spec ci m Φr Ψe $$ [HSpec]
@@ -704,8 +715,9 @@ theorem etcd_txnMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
   · iintro !> %l Hl; simp only [pbTxnRequestU, pbTxnRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbTxnRequestU (GF := GF)).recv l m -∗
       v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply txnReq_learnerOk
+  · iintro !> %l #Hr
+    iapply (txnReq_learnerOk l m)
+    iexact Hr
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.TxnRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Txn_Handler
     etcdserverpb.KVServer.ty etcdserverpb.TxnRequest.ty etcdserverpb.TxnResponse.ty go!"Txn"
