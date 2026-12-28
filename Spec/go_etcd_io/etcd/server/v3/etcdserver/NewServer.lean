@@ -268,7 +268,7 @@ abbrev NewServer.specG : Prop :=
       -- `bootstrap`'s contract (D13b)
       -- (M2's item 15, stage B3) at `N` write tokens in both modes (until then `N + N` in
       -- compaction mode, `N` more for the compaction's own stock, `srvCmpStock`)
-      "#Hboot" ∷ bootstrapContract cfg U γ id ctxs N dir ∗
+      "#Hboot" ∷ bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir ∗
       -- (sweep repairs 1, R1-2, L4) the configured logger a zap logger (what `bootstrap`'s contract
       -- takes; until then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets)
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
@@ -454,7 +454,7 @@ abbrev NewServer.specGAt : Prop :=
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-      "#Hboot" ∷ bootstrapContract cfg U γ id ctxs N dir ∗
+      "#Hboot" ∷ bootstrapContractFAt true iprop(emp) cfg U γ id ctxs N dir ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗

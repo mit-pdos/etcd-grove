@@ -1,20 +1,16 @@
 /-
-**A one-member example's `bootstrap` contract from the interim bootstrap axiom's statement**
-(2026-11-24; `notes/decisions.md`, "The interim bootstrap axiom at one member"). The one-member examples'
-closed theorems took `bootstrap`'s contract as their named Iris premise (`premises`, `OneMember.lean`:
-`bootstrapContract` at every configuration and URLs of the member `name` at `peer` and `client`).
-`bootstrap.specOne` (`bootstrap.spec` at a one-member initial cluster of one peer URL) gives it, at Go's
-values: `premises_of_specOne`, given the pure facts `BootGo1` (the member id, the peers' contexts, the
-directory and the bootstrap log are what Go computes from `name` and `peer`) and the `fips140` GODEBUG
-setting off (`crypto.fips140.GodebugFips140Off`, an environment premise of the spec). As `BootBridge.lean`
-(#34's, for `bootstrap.spec`) does for every cluster.
+**A one-member example's `bootstrap` contract, from `bootstrap.spec`** (2026-11-24; since 2026-12-28 from the
+proved spec, until then from the interim axiom `bootstrap.wp_proofOne`). `premises_of_spec`: `premises`
+(`OneMember.lean`) holds, given the pure facts `BootGo1` (the member id, the peers' contexts, the directory and
+the bootstrap log are what Go computes from `name` and `peer`) and the `fips140` GODEBUG setting off. A one-member
+cluster has no other member to ask (`bootNetOk_lone'`).
 
-A defs module: it takes `bootstrap.specOne` as a hypothesis (the linking module `BootOneLinked.lean`
-passes the interim axiom `bootstrap.wp_proofOne`) and imports no proof.
+A defs module: it takes `bootstrap.spec` as a hypothesis (the linking module `BootOneLinked.lean` passes
+`wp_bootstrap`) and imports no proof.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapOne
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootBridge
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OneMember
 
 @[expose] public section
@@ -136,12 +132,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`premises` from `bootstrap.specOne`** (see the file header): at the pure facts `BootGo1` and the
-`fips140` setting off, every `bootstrapContract` that `premises` names is `bootstrap.specOne`'s triple at
-the configuration (its member `name`, one URL: `urls1`), with `isPkgInit` framed from the context. -/
-theorem premises_of_specOne [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specOne (GF := GF) (hG := hG))
-    (hC : bootFs.fsCtx.law (GF := GF))
+/-- **`premises` from `bootstrap.spec`** (see the file header): `bootstrapContract_of_spec` at the configuration's
+one member `name`, one URL (`urls1`). -/
+theorem premises_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.spec (GF := GF) (hG := hG))
     (name peer client : GoString) (N : Nat) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hnp : ∀ c ∈ name, JsonScan.plainEnc c)
     (hfips : crypto.fips140.GodebugFips140Off) (hf : BootGo1 name peer client id ctxs boot) :
@@ -152,27 +146,27 @@ theorem premises_of_specOne [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
   imodintro
   iintro %cfg %U %γ %Hp
   obtain ⟨hc, hu, hvs, -, hboot⟩ := Hp
-  obtain ⟨hname, -, htok, -, -, -, hnf⟩ := hc
+  obtain ⟨hname, -, htok, -⟩ := hc
   obtain ⟨hplain, hps, hctxs, hdir, hid, hune, hiok⟩ := hf.go U hu
   obtain ⟨-, -, ⟨sl, hsl⟩, hiu⟩ := hu
   have hmem : memBoot (LogEntry.toEntries boot 0) = bootGo.memMap U name :=
     memBoot_one U name id ctxs boot hnp ⟨sl, hsl⟩ hplain hps hctxs hf.log
   have hid' : bootGo.id cfg U = id := by unfold bootGo.id; rw [htok, hname]; exact hid
-  have hone : (U.initURLs cfg.Name').length = 1 := by rw [hname, hiu]; rfl
-  have hmap : ∃ sl : GoSlice, U.initMap = GMap.insert cfg.Name' sl ∅ := ⟨sl, by rw [hname]; exact hsl⟩
+  have hlone : ∀ k, (U.initMap !! k).isSome → k = cfg.Name' := by
+    intro k hk
+    rw [hsl] at hk
+    rcases (GMap.lookup_insert_is_Some _ _ _ _).1 hk with h1 | ⟨-, h2⟩
+    · rw [hname]; exact h1.symm
+    · simp at h2
   have hidr : bootGo.idRaftOk cfg U := by unfold bootGo.idRaftOk; rw [hid']; exact hf.idRaft
   rw [← htok] at hps hctxs hdir hmem hiok
   letI : MemStorReg GF := ⟨γ.reg⟩
   rw [← hdir, ← hctxs, ← hid']
-  iunfold bootstrapContract
-  imodintro
-  iintro %Lk %Ir %rd %Φ !> Hpre HΦ
-  iapply (hb hC cfg U γ N Lk Ir rd hmap hone hnf hidr hune hplain hfips hiok (by rw [hvs, hps])
-    ⟨boot, by rw [hps, hctxs]; exact hf.log, hboot⟩ (by rw [hboot]; exact hmem)) $$ [Hpre] HΦ
+  iapply (bootstrapContract_of_spec hb cfg U γ N hidr hune hplain hfips hiok (by rw [hvs, hps])
+    ⟨boot, by rw [hps, hctxs]; exact hf.log, hboot⟩ (by rw [hboot]; exact hmem))
   isplitr
   · iexact Hpkg
-  · icases Hpre with ⟨-, H0, H1, H2, H3, H4, H5, H6, H7, H8, H9⟩
-    iframe H0 H1 H2 H3 H4 H5 H6 H7 H8 H9
+  · iapply (bootNetOk_lone' (GF := GF) cfg U hlone)
 
 end bridge
 

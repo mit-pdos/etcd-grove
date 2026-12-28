@@ -24,7 +24,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putgetN.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.Swap
 public import Perennial.Proof.sync.Base
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootUnserved
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootBridge
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.MembersDefs
 
 @[expose] public section
 
@@ -68,9 +69,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restartN.As
 abbrev token : GoString := go!"restartN-11208"
 
 /-- **The members' peer addresses, not yet served** (2026-11-27): the frame each member's first boot lends
-`bootstrap` (`etcdstart.addrsFree`, `bootstrap.specUnserved`): the right to listen at each member's peer address,
+`bootstrap`: the right to listen at each member's peer address,
 reserved for HTTP. `startMembers` holds it for every member while it builds them all, before serving any. -/
-abbrev peersFree (ms : List GMember) : IProp GF := etcdstart.addrsFree (hG := hG) (ms.map (·.Peer'))
+abbrev peersFree (ms : List GMember) : IProp GF :=
+  iprop([∗list] a ∈ ms.map (·.Peer'), http.httpAddrFree (hG := hG) a)
 
 /-- **What `startMembers` takes per member** (`etcdstart.memberPre`, its contract `bootPremiseF` at the frame
 `peersFree ms`): `bootstrap`'s contract at the member's name, URLs and id, its `memberBoot`, its network's HTTP
@@ -89,10 +91,12 @@ log. -/
 def premises (k N : Nat) (ids : List w64) (ps : List w64) (ctxs : List (List w8))
     (boot : List LogEntry) : IProp GF :=
   iprop(
-    -- (2026-11-28) at a member count `Run` covers (`k ≤ 1000`: the peer addresses loopback literals)
-    (□ (⌜k ≤ 1000⌝ -∗ [∗list] m; id ∈ members k; ids,
+    -- (2026-11-28) at a member count `Run` covers; (2026-12-28) over the cluster's network, once it is set up
+    -- (`netHttpOk`: what `isMemberBootstrapped`'s `GET /members` to the other members needs)
+    (□ ∀ γn : NetNames GF, ⌜k ≤ 1000 ∧ γn.dir = dirN (members k) ids ∧ netDirOk γn.dir⌝ -∗
+      (□ ∀ lid : w64, netHttpOk γn lid) -∗ [∗list] m; id ∈ members k; ids,
       etcdstart.bootPremiseF (peersFree (members k)) N ps (LogEntry.toEntries boot 0) ctxs
-        (dirN (members k) ids) token m.Name' (etcdstart.urlsN (members k) m) id)) ∗
+        (dirN (members k) ids) token m.Name' (etcdstart.urlsN (members k) m) id) ∗
     ([∗list] m; id ∈ (members k).drop (k - nStop k); ids.drop (k - nStop k),
       etcdstart.bootPremiseR N ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids) token
         m.Name' (etcdstart.urlsN (members k) m) id))

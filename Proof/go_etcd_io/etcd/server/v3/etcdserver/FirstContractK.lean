@@ -230,15 +230,6 @@ instance bootstrapContractK_persistent (R : IProp GF) (cfg : go_etcd_io.etcd.ser
 `bootOk` is generalized in place (`bootOk := bootOkK … none`): its meaning in the posts of the axioms that state it is
 unchanged, by `rfl` at each one's instance. -/
 
-/-- At `bootstrap.wp_proofOne`'s post (`bootstrap.specOne`, `Spec/.../bootstrapOne.lean`). -/
-example (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat) (b : Loc)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
-    bootOk (GF := GF) cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-        (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) =
-      bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-        (bootGo.dir U cfg.InitialClusterToken') b none (Lk := Lk) (Ir := Ir) := rfl
-
-/-- At `bootstrap.wp_proofUnserved`'s post (`bootstrap.specUnserved`, `Spec/.../bootstrapUnserved.lean`). -/
 example (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat) (b : Loc)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
     bootOk (GF := GF) cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
