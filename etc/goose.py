@@ -813,7 +813,7 @@ PROJECTS = [
         pbmodel_roots=PBMODEL_ROOTS_ETCD,
         # (2026-12-28) the text of the messages whose generated String() the server calls: v3rpc's `Status`
         # (each alarm), and the warning of an expensive read-only range
-        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest", "InternalRaftRequest")],
+        pbtext_roots=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("AlarmMember", "RangeRequest", "DeleteRangeRequest", "InternalRaftRequest")],
         # raft_internal_stringer.go's two redacted messages (golang/protobuf's CompactTextString)
         pbtext_legacy=["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("loggablePutRequest", "loggableValueCompare")],
         pbtext_keep=["go.etcd.io/etcd/api/v3/etcdserverpb.NewLoggableTxnRequest"],

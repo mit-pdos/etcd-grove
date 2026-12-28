@@ -2,6 +2,7 @@
 module
 
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk0
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk19
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk23
 
@@ -17,6 +18,57 @@ namespace Perennial
 noncomputable section
 
 namespace go_etcd_io.etcd.api.v3.etcdserverpb
+
+class RangeStreamResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying RangeStreamResponse.underlying RangeStreamResponse
+  underlying : go.UnderlyingDirectedEq RangeStreamResponse.ty RangeStreamResponse.underlying
+  get_state : ∀ (x : RangeStreamResponse), go.IsGoStepPureDetTagged under (StructFieldGet RangeStreamResponse.underlying go!"state") #x (Val #(x.state'))
+  set_state : ∀ (x : RangeStreamResponse) (y : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState), go.IsGoStepPureDetTagged under (StructFieldSet RangeStreamResponse.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : RangeStreamResponse)))
+  get_RangeResponse : ∀ (x : RangeStreamResponse), go.IsGoStepPureDetTagged under (StructFieldGet RangeStreamResponse.underlying go!"RangeResponse") #x (Val #(x.RangeResponse'))
+  set_RangeResponse : ∀ (x : RangeStreamResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet RangeStreamResponse.underlying go!"RangeResponse") (PairV #x #y) (Val #(({ x with RangeResponse' := y } : RangeStreamResponse)))
+  get_unknownFields : ∀ (x : RangeStreamResponse), go.IsGoStepPureDetTagged under (StructFieldGet RangeStreamResponse.underlying go!"unknownFields") #x (Val #(x.unknownFields'))
+  set_unknownFields : ∀ (x : RangeStreamResponse) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet RangeStreamResponse.underlying go!"unknownFields") (PairV #x #y) (Val #(({ x with unknownFields' := y } : RangeStreamResponse)))
+  get_sizeCache : ∀ (x : RangeStreamResponse), go.IsGoStepPureDetTagged under (StructFieldGet RangeStreamResponse.underlying go!"sizeCache") #x (Val #(x.sizeCache'))
+  set_sizeCache : ∀ (x : RangeStreamResponse) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet RangeStreamResponse.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : RangeStreamResponse)))
+  method_set : go.MethodSetIs RangeStreamResponse.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType RangeStreamResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetRangeResponse", (some (go.signature.Signature [] false [(go.GoType.PointerType RangeResponse.ty)]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType RangeStreamResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelAppend" RangeStreamResponse.PbModelAppend.impl
+  ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelClone" RangeStreamResponse.PbModelClone.impl
+  ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelDecode" RangeStreamResponse.PbModelDecode.impl
+  ptr_PbModelDecodeField_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelDecodeField" RangeStreamResponse.PbModelDecodeField.impl
+  ptr_PbModelIsInit_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelIsInit" RangeStreamResponse.PbModelIsInit.impl
+  ptr_PbModelIsNil_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelIsNil" RangeStreamResponse.PbModelIsNil.impl
+  ptr_PbModelMerge_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelMerge" RangeStreamResponse.PbModelMerge.impl
+  ptr_PbModelMergeFrom_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelMergeFrom" RangeStreamResponse.PbModelMergeFrom.impl
+  ptr_PbModelReset_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelReset" RangeStreamResponse.PbModelReset.impl
+  ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelSelf" RangeStreamResponse.PbModelSelf.impl
+  ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelSize" RangeStreamResponse.PbModelSize.impl
+  ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"PbModelUnmarshal" RangeStreamResponse.PbModelUnmarshal.impl
+
+attribute [instance] RangeStreamResponse.TypeAssumptions.type_repr
+  RangeStreamResponse.TypeAssumptions.underlying
+  RangeStreamResponse.TypeAssumptions.get_state
+  RangeStreamResponse.TypeAssumptions.set_state
+  RangeStreamResponse.TypeAssumptions.get_RangeResponse
+  RangeStreamResponse.TypeAssumptions.set_RangeResponse
+  RangeStreamResponse.TypeAssumptions.get_unknownFields
+  RangeStreamResponse.TypeAssumptions.set_unknownFields
+  RangeStreamResponse.TypeAssumptions.get_sizeCache
+  RangeStreamResponse.TypeAssumptions.set_sizeCache
+  RangeStreamResponse.TypeAssumptions.method_set
+  RangeStreamResponse.TypeAssumptions.ptr_method_set
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelAppend_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelClone_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelDecode_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelDecodeField_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelIsInit_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelIsNil_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelMerge_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelMergeFrom_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelReset_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelSelf_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelSize_unfold
+  RangeStreamResponse.TypeAssumptions.ptr_PbModelUnmarshal_unfold
 
 class KVClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq KVClient.ty KVClient.underlying

@@ -31,7 +31,7 @@ TYPES = {
         "AuthRoleListRequest", "AuthRoleAddRequest", "AuthRoleDeleteRequest", "AuthRoleGetRequest",
         "AuthRoleGrantPermissionRequest", "AuthRoleRevokePermissionRequest", "DowngradeVersionTestRequest", "InternalRaftRequest"]}
 # the message types whose String() a proof needs: PbModelText's spec and proof too
-TEXT = {"AlarmMember", "RangeRequest", "RequestHeader", "InternalRaftRequest", "Compare", "RequestOp"}
+TEXT = {"AlarmMember", "RangeRequest", "DeleteRangeRequest", "RequestHeader", "InternalRaftRequest", "Compare", "RequestOp"}
 # and its String()'s, over the same predicate (the others' String specs are by hand, over their callers' predicates)
 STRING = {"RequestHeader", "InternalRaftRequest", "Compare", "RequestOp"}
 # those whose text methods a caller may call on nil (`"<nil>"`): the raft request's header

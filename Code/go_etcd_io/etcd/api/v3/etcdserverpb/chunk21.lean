@@ -16,222 +16,6 @@ noncomputable section
 
 namespace go_etcd_io.etcd.api.v3.etcdserverpb
 
-/-- PbModelIsInit: *m has every required field, and so do the messages it holds (singular,
-    repeated elements, nil ones included, and a oneof's), as protobuf-go's
-    checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
-    has no required field of its own (checkinit.go:30-37).
-
-    go: pbmodel_gen.go:23711:30 -/
-noncomputable def WatchCreateRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "m"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))
-  (Let "$r0" (Val #true)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
-
-/-- PbModelMergeFrom merges *src into *m, as protobuf-go's mergePointer
-    (internal/impl/merge.go:36-113, the field mergers of merge.go and merge_gen.go): a nil
-    m panics, a nil src changes nothing; a set scalar or bytes field is copied (bytes into a
-    new non-nil slice), a repeated field appended to (each bytes element copied, each message
-    element, a nil one included, merged into a new message), a message field merged into
-    (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
-    one of its type: then into that), src's unknown fields appended to m's.
-
-    go: pbmodel_gen.go:23722:30 -/
-noncomputable def WatchCreateRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "m"
-  (Lam "src"
-  (Seq (App (Val exceptionDo)
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))
-  (Let "src" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #())))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Fragment"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Fragment"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Fragment"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"WatchId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src")))) (Val #(W64 0))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"WatchId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"WatchId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"PrevKv"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"PrevKv"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"PrevKv"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType WatchCreateRequest_FilterType.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType WatchCreateRequest_FilterType.ty)))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Filters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType WatchCreateRequest_FilterType.ty)))) (Val UntypedNil))))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType WatchCreateRequest_FilterType.ty)))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Filters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType WatchCreateRequest_FilterType.ty)))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Filters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType WatchCreateRequest_FilterType.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType WatchCreateRequest_FilterType.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Filters"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"ProgressNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"ProgressNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"ProgressNotify"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"StartRevision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src")))) (Val #(W64 0))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"StartRevision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"StartRevision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"RangeEnd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue []))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"RangeEnd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"RangeEnd"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue []))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src"))))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef WatchCreateRequest.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType WatchCreateRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "src")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType WatchCreateRequest.ty)))) (Val UntypedNil)))))
-  (App (Val doReturn)
-  (Val #()))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType WatchCreateRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType WatchCreateRequest.ty)))) (Val UntypedNil)))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"invalid value: merging into nil message")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
-  (App (Val doExecute)
-  (Val #())))))))
-  (Val #()))))
-
-/-- PbModelUnmarshal is proto.Unmarshal(b, m): *m reset (the generated Reset, `*m = WatchCreateRequest{}`,
-    a nil m panicking: proto/decode.go:95, reset.go:17-19), b decoded into it with the
-    recursion limit 10000 (proto/decode.go:62), then its required fields checked
-    (proto/decode.go:132-135).
-
-    go: pbmodel_gen.go:23762:30 -/
-noncomputable def WatchCreateRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "m"
-  (Lam "b"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))
-  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
-  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral WatchCreateRequest.ty))) (LiteralValue []))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
-  (Let "$a1" (Val #(W64 10000))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchCreateRequest.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))) (Var "$a0")) (Var "$a1")))))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.models_lab.pbcodec.Error.ty) go.error))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.models_lab.pbcodec.Error.ty))) (Let "$v0" (Val #(go!"cannot parse invalid wire-format data"))
-  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.models_lab.pbcodec.Error.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Msg")) (ElementExpression go.string (Var "$v0")))])))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore WatchCreateRequest.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m")) (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
-
-/-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
-    else a new message with *m merged into it (the size cache not copied).
-
-    go: pbmodel_gen.go:23772:30 -/
-noncomputable def WatchCreateRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "m"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc WatchCreateRequest.ty))) (App (Val (GoInstruction (CompositeLiteral WatchCreateRequest.ty))) (LiteralValue [])))
-  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WatchCreateRequest.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType WatchCreateRequest.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType WatchCreateRequest.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "c")))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WatchCreateRequest.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "c"))) (Var "$a0")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType WatchCreateRequest.ty)))) (Pair (Var "c") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType WatchCreateRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType WatchCreateRequest.ty)))) (Val UntypedNil)))))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType WatchCreateRequest.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m")))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0"))))))
-
-/-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
-    a nil *T is not a valid message).
-
-    go: pbmodel_gen.go:23783:30 -/
-noncomputable def WatchCreateRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "m"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType WatchCreateRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WatchCreateRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType WatchCreateRequest.ty)))) (Val UntypedNil))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
-
 /-- PbModelReset is proto.Reset(m) (proto/reset.go:16-22): protoc-gen-go's generated Reset,
     `*m = WatchCreateRequest{}` (a nil m panicking, a nil dereference), the size cache and unknown fields
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
@@ -6224,6 +6008,169 @@ noncomputable def InternalRaftRequest.PbModelTextFields.impl [GooseExts] [GoGlob
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType InternalRaftRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType InternalRaftRequest.ty)))) (Val UntypedNil)))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
+/-- PbModelText is m.String(): prototext.MarshalOptions{Multiline: false}.Format(m)
+    (encoding/prototext/encode.go:92-101).
+
+    go: pbtext_gen.go:997:27 -/
+noncomputable def LeaseCheckpoint.PbModelText.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbtext.NewEncoder []))) (Val #())) (Val #()))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeaseCheckpoint.ty) go!"PbModelTextFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Pair (Var "e") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseCheckpoint.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseCheckpoint.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #(go!"<nil>"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- PbModelTextFields writes *m's set fields in declaration order, then its unknown fields
+    (encoder.marshalMessage, encode.go:162-199); nothing for a nil m.
+
+    go: pbtext_gen.go:1008:27 -/
+noncomputable def LeaseCheckpoint.PbModelTextFields.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "e"
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m"))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeaseCheckpoint.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"WriteUnknown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Var "$a0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef LeaseCheckpoint.ty go!"Remaining_TTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef LeaseCheckpoint.ty go!"Remaining_TTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"WriteInt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"remaining_TTL"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"WriteName"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef LeaseCheckpoint.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef LeaseCheckpoint.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"WriteInt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"ID"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"WriteName"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseCheckpoint.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseCheckpoint.ty)))) (Val UntypedNil)))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
+/-- PbModelText is m.String(): prototext.MarshalOptions{Multiline: false}.Format(m)
+    (encoding/prototext/encode.go:92-101).
+
+    go: pbtext_gen.go:1027:34 -/
+noncomputable def LeaseCheckpointRequest.PbModelText.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbtext.NewEncoder []))) (Val #())) (Val #()))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeaseCheckpointRequest.ty) go!"PbModelTextFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Var "m"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Pair (Var "e") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #(go!"<nil>"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- PbModelTextFields writes *m's set fields in declaration order, then its unknown fields
+    (encoder.marshalMessage, encode.go:162-199); nothing for a nil m.
+
+    go: pbtext_gen.go:1038:34 -/
+noncomputable def LeaseCheckpointRequest.PbModelTextFields.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "e"
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Var "m"))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeaseCheckpointRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"WriteUnknown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Var "$a0"))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType LeaseCheckpoint.ty))))) (App (Val (GoInstruction (StructFieldRef LeaseCheckpointRequest.ty go!"Checkpoints"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Var "m"))))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeaseCheckpoint.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType LeaseCheckpoint.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType LeaseCheckpoint.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"EndMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeaseCheckpoint.ty) go!"PbModelTextFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpoint.ty)))) (Var "v"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"StartMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"checkpoints"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty) go!"WriteName"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.models_lab.pbtext.Encoder.ty)))) (Var "e"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType LeaseCheckpoint.ty)))) (Pair (Var "v") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Val UntypedNil)))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)

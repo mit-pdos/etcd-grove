@@ -621,7 +621,7 @@ theorem EtcdServer.Range.wp_proof
     iexists _
     isplitr; · ipureintro; rfl
     iintro !> %Φ' !> - HΦ'
-    wp_apply (hRStr r o) $$ [] as %str -
+    wp_apply (hRStr r) $$ [] as %str -
     · iframe #
     iapply HΦ'
     itrivial

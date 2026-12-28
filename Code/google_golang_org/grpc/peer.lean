@@ -142,6 +142,33 @@ noncomputable def NewContext.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
+/-- FromContext returns the peer information in ctx if it exists.
+
+    go: peer.go:80:6 -/
+noncomputable def FromContext.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ctx"
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Peer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Peer.ty)))) (Val #())))
+  (Let "$res0" (Var "p")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "$res1" (Var "ok")
+  (Seq (App (Val exceptionDo)
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType Peer.ty)))) (Let "$a0" (App (Val (GoInstruction (Convert peerKey.ty go.any))) (App (Val (GoInstruction (CompositeLiteral peerKey.ty))) (LiteralValue [])))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Value"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))) (Var "$a0"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Peer.ty)))) (Pair (Var "p") (Var "$r0"))))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Peer.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))
+
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.peer where
   pkgImportedPkgs := [pkg_id.context, pkg_id.fmt, pkg_id.net, pkg_id.strings, pkg_id.google_golang_org.grpc.credentials]
 
@@ -249,6 +276,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Peer_instance : Peer.TypeAssumptions
   peerKey_instance : peerKey.TypeAssumptions
   NewContext_unfold : FuncUnfold NewContext [] NewContext.impl
+  FromContext_unfold : FuncUnfold FromContext [] FromContext.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
@@ -258,6 +286,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.Peer_instance
   Assumptions.peerKey_instance
   Assumptions.NewContext_unfold
+  Assumptions.FromContext_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_net_Assumption

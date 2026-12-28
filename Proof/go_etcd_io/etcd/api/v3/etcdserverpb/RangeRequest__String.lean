@@ -75,8 +75,8 @@ theorem RangeRequest.String.wp_proof
     RangeRequest.String.spec (GF := GF) (hG := hG) := by
   have hT : go.typeSetContains (go.GoType.PointerType etcdserverpb.RangeRequest.ty)
       google_golang_org.protobuf.encoding.prototext.pbModelText.ty = true := by go_type_set
-  intro p o
-  wp_start as ⟨-, %rc, #Hm⟩
+  intro p
+  wp_start as ⟨%rc, #Hm⟩
   ihave #Hro := RangeRequest.textRo_of_roC p _ $$ Hm
   ihave #HX := google_golang_org.protobuf.protoimpl_X_load $$ []
   · iPkgInit
