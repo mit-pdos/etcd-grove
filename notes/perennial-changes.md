@@ -1109,8 +1109,8 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
   - `errors.AsNoMatch`: Perennial's `errors.As.spec` returns some `b` and `v'`, too weak for
     `RET #false; l ↦ v` (needs a no-match triple in Perennial);
   - `context.WithCancelValCtx`: unchanged (`propagateCancel`'s goroutine branch);
-    `context.madeCancelCtx_of_isCancelCtx` is a trusted law of the local opaque `madeCancelCtx`, not a
-    missing Perennial spec: it goes only if Perennial exports a "made by `context`" fact of a `*cancelCtx`;
+    `context.madeCancelCtx_of_isCancelCtx` is a theorem since 2026-12-28 (`madeCancelCtx` defined:
+    Perennial's `isCancelCtxOfA` with the stored errors a hidden parameter);
     known limitation (2026-11-26): a `reflect.New` zero `cancelCtx` counts as made by `context`
     (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos, hence `isCancelCtxOfA`); sound because
     no consumer reads its `Context` field (`madeCancelCtx`'s docstring lists them;
@@ -1972,8 +1972,8 @@ every branch, `default` included); not yet reported upstream.
   `notes/k8s-7f4-freeze.md`; written in Addendum T-j,
   `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/WithTimeoutWeak.lean`), to delete when this
   lands (its uses then follow from the general `WithTimeout` at `E := isCtxErr ∨ noLeaderErr`); with
-  it the opaque `context.madeCancelCtx` and its trusted law `madeCancelCtx_of_isCancelCtx`
-  (`Proof/context/MadeCancelCtx.lean`), which `v3rpc.ctxDoneErr`'s `Value`/parent-cancel clauses then
+  it the local definition `context.madeCancelCtx` (`Proof/context/MadeCancelCtx.lean`; an opaque with a
+  trusted law until 2026-12-28), which `v3rpc.ctxDoneErr`'s `Value`/parent-cancel clauses then
   state as the general model's `*cancelCtx` at `E`.
 - **Status.** Proposed (decided by etcd-grove-81, 2026-11-13); not started.
 
