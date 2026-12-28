@@ -115,7 +115,7 @@ theorem restartWalkCfg.ok {γ : SrvRaft} {id : w64} {cfg : go_etcd_io.etcd.serve
     (h : restartWalkCfg γ id cfg U) : restartCfgOk cfg := h.2.2.2
 
 /-- `restartWalk_deploymentPreH` for any predicate of the error (p2-su-err). -/
-theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp etcdDistGF) [HasExt reflectExt]
+theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [hPE : ∀ e, Persistent (Ew e)] (Er : GoInterface → IProp etcdDistGF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) [HasExt reflectExt]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (R : ImgR etcdDistGF) (W : RestartWI etcdDistGF) (DM : GooseLocalGS etcdDistGF → RestartDM etcdDistGF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp etcdDistGF)
@@ -125,7 +125,7 @@ theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [h
     {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (r : GName) (ρo : ReqNames) (γw γd γf : GName)
-    (hcfg : restartCfgOk cfg)
+    (hcfg : restartCfgOk cfg) (HT : T cfg.PeerTLSInfo')
     (hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))))
     (PrR : GooseLocalGS etcdDistGF → GName → WalH etcdDistGF → StorContents → RaftState → IProp etcdDistGF)
     (Qo : GooseLocalGS etcdDistGF → GName → RNNames etcdDistGF → IProp etcdDistGF)
@@ -140,7 +140,7 @@ theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [h
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let γ := { c.γ with reg := r }
     letI : MemStorReg etcdDistGF := ⟨r⟩
-    ∀ (hC : walkR.calleesErr Ew Er (GF := etcdDistGF) (hG := hG))
+    ∀ (hC : walkR.calleesErr T Ew Er (GF := etcdDistGF) (hG := hG))
       (hFinPr : finalizePreHSpecErr Er (GF := etcdDistGF) (hG := hG))
       (QdAt : GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp etcdDistGF)
       (H : RestartHypsPreHErr Ew Er R W (DM L) WOc CU cfg γ (memberIdD d i) QdAt)
@@ -214,8 +214,8 @@ theorem restartWalk_deploymentPreHErr (Ew : GoInterface → IProp etcdDistGF) [h
     exact Nat.le_refl _
   have HN : 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit := by
     change 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit; decide
-  exact restartWalk_adapterPreHErr Ew Er R W DM WOc CU CR cfg γ (memberIdD d i) ρo (2 ^ 48 - 1) (dirD d) (distPs d)
-    γw γd γf Hvs Hpss Hp0 Hpid HidR Hdir Hcok Hfnc Hns Hwd Hlen HN
+  exact restartWalk_adapterPreHErr Ew Er T R W DM WOc CU CR cfg γ (memberIdD d i) ρo (2 ^ 48 - 1) (dirD d) (distPs d)
+    γw γd γf Hvs Hpss Hp0 Hpid HidR Hdir Hcok HT Hfnc Hns Hwd Hlen HN
     PrR Qo Qs Sd Hn L hL F d.cfg.auth lm Hbnd hC hFinPr (by exact True.intro) QdAt H hCU
 
 theorem restartWalk_deploymentPreH [HasExt reflectExt]
@@ -259,7 +259,7 @@ theorem restartWalk_deploymentPreH [HasExt reflectExt]
   letI : MemStorReg etcdDistGF := ⟨r⟩
   intro γ hC hFinPr QdAt H hCU
   intro K
-  exact (restartWalk_deploymentPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe R W DM WOc CU CR c d bl i Hd hs cfg r ρo γw γd γf hcfg.ok hpok PrR Qo Qs Sd Hn L hL ht F
+  exact (restartWalk_deploymentPreHErr (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe (fun _ => True) R W DM WOc CU CR c d bl i Hd hs cfg r ρo γw γd γf hcfg.ok trivial hpok PrR Qo Qs Sd Hn L hL ht F
     hC.toErr hFinPr QdAt H.toErr hCU).trans (bootContractRCQPreH_of_err _ _ _ _ _ _ _ _ _ _ _)
 
 end law4SelRt

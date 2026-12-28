@@ -40,9 +40,10 @@ theorem finalizePreH_linkedRd : finalizePreHSpecErr errReadable (GF := GF) (hG :
 /-- `walkR.callees_linked` with the errors readable, from the row not settled. -/
 theorem walkR.callees_linkedRd [MemStorReg GF]
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)) :
-    walkR.calleesErr errReadable errReadable (GF := GF) (hG := hG) := by
+    walkR.calleesErr transport.tlsNone errReadable errReadable (GF := GF) (hG := hG) := by
   have h := walkR.callees_linked (GF := GF) (hG := hG)
   exact { h.toErr with
+    hNRT := rafthttp.wp_NewRoundTripperRd hNTT
     hWith := fun cfg Q hProbe =>
       bootstrapClusterWithWAL.wp_proofRunErr errReadable errReadable cfg Q config.ServerConfig.wp_MemberDir hProbe
         (fun sl inner => fmt.wp_ErrorfWrapRd go!"cannot write to member directory: " sl inner (by decide) (by decide))
@@ -50,7 +51,6 @@ theorem walkR.callees_linkedRd [MemStorReg GF]
         membership.wp_WithMaxLearners membership.wp_NewCluster membership.RaftCluster.wp_MembersOwned
         membership.wp_ValidateMaxLearnerConfigRd membership.RaftCluster.wp_SetID
     hClus := bootstrapCluster.wp_proofRunErr errReadable
-    hNRT := rafthttp.wp_NewRoundTripperRd hNTT
     hWrap := fmt.wp_ErrorfWrapRd }
 
 end callees
@@ -80,10 +80,10 @@ theorem restart_linkedPreH_readable [π : NetProtoGS] (L : GooseLocalGS etcdDist
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    imgRestartPreH.lawErr (errReadable (hG := ⟨G, atCtx L⟩)) L (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
+    imgRestartPreH.lawErr transport.tlsNone (errReadable (hG := ⟨G, atCtx L⟩)) L (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  exact restart_linkedPreH_lxErr c d bl i (errReadable (hG := ⟨G, atCtx L⟩)) (errReadable (hG := ⟨G, atCtx L⟩)) L a Hd hs hlx
+  exact restart_linkedPreH_lxErr c d bl i (errReadable (hG := ⟨G, atCtx L⟩)) (errReadable (hG := ⟨G, atCtx L⟩)) transport.tlsNone L a Hd hs hlx
     hprefix hb hso
     (fun r => by
       letI : MemStorReg etcdDistGF := ⟨r⟩
@@ -98,9 +98,9 @@ bootstrap contract is `restart_linkedPreH_readable`'s; the ticket evidence is th
 theorem newServerRestart_guarded_readable (L : GooseLocalGS etcdDistGF)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    NewServer.specRCoreGuardedErr errReadable (GF := etcdDistGF) := by
+    NewServer.specRCoreGuardedErr transport.tlsNone errReadable (GF := etcdDistGF) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  exact NewServer.wp_proofRCoreGuardedErr errReadable zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+  exact NewServer.wp_proofRCoreGuardedErr transport.tlsNone errReadable zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String
     srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With

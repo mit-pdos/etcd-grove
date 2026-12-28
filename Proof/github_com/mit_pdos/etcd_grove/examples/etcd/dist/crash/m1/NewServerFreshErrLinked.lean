@@ -1,7 +1,8 @@
 /- Lean-first. **`NewServer`'s error at a member's first start can be read** (p2-su-err, 2026-12-24; ledger "NewServer's
 error can be read"): `NewServer.wp_proofFreshGuardedErr` at `errReadable`, every callee linked. A main that calls `NewServer`
 may take the error's `Error()`, walk it with `errors.AsType` and log it with `zap.Error` (`Spec/errors/ErrReadable.lean`).
-The one hypothesis on Go code is `transport.NewTimeoutTransport.specReadable`. Linking tier. -/
+The one hypothesis on Go code is `transport.NewTimeoutTransport.specReadable` (proved:
+`transport.NewTimeoutTransport.wp_proofReadable`), at the member's peer `TLSInfo` (`transport.tlsNone`). Linking tier. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshLawGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshWriterErrLinked
@@ -50,14 +51,14 @@ theorem newServerFresh_guarded_readable [π : NetProtoGS] (a : Inputs)
     (ht : @ThreadGS.threadBound etcdDistGF L₀.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := etcdDistGF) (hG := ⟨G, atCtx L₀⟩)) :
-    NewServer.specFreshGuardedErr (errReadable (hG := ⟨G, atCtx L₀⟩)) c d bl i a L₀
+    NewServer.specFreshGuardedErr transport.tlsNone (errReadable (hG := ⟨G, atCtx L₀⟩)) c d bl i a L₀
       (member c d bl i (pinInputs a)) (memberSdL (G := G) (memberDataNU c d bl i).γsd) := by
   let R := member c d bl i (pinInputs a)
   let pB : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
   let X := extra c d bl i (pinInputs a)
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L₀⟩
   have hLend := facadeI_codeRLend_at c d bl i (image c d bl) pB (W64 0) X R (atCtx L₀) rfl
-  exact Perennial.EtcdGrove.NewServer.wp_proofFreshGuardedErr (G := G) (π := π) (errReadable (hG := ⟨G, atCtx L₀⟩))
+  exact Perennial.EtcdGrove.NewServer.wp_proofFreshGuardedErr (G := G) (π := π) transport.tlsNone (errReadable (hG := ⟨G, atCtx L₀⟩))
     c d bl i a hcw L₀ ht hb errAny_errReadable
     (fun lw γil γkv => fresh_callWriterRd c d bl i (pinInputs a) lw γil γkv (atCtx L₀) rfl ht hb hNTT)
     zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn

@@ -19,6 +19,7 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
+**Done (perennial#779, in the pin since `3fb1bba0f`; linked here 2026-12-28, p2-mainlibs: `slices.Compact.spec_holds`).** Was:
 `logutil.mergePaths` (`client/pkg/logutil/zap.go`), so `MergeOutputPaths` and `embed.Config.setupLogging`, calls `slices.Compact`, which
 Perennial's `slices` configuration does not list. Goose refuses it as it stands (tried 2026-12-24, by adding it to the configuration):
 `copy of E between two memory places (s[k] = s2[k2]); the semantics copies by value, but gc does not when the two sides partially
@@ -52,7 +53,7 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
   `ParseUint.specBase0`, on a number's decimal text (`{Spec,Proof}/{internal/strconv/ParseUintAtBase0,strconv/ParseUintBase0}.lean`).
   `ParseInt` in base 0 is missing the same way (`flag.intValue.Set`, `int64Value.Set`: not proved).
 - **Done (pin `9d4e66fab`, 2026-12-25; perennial#772).** Perennial translates and proves the three; `specText`, `specAscii` and `specByte` are cases of its specs
-  (`Proof/time/ParseDuration.lean` for the first), still to be linked. Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
+  (`Proof/time/ParseDuration.lean` for the first), linked 2026-12-28 (p2-mainlibs: `Proof/{strings/Std,time/ParseDurationText}Linked.lean`). Was: **`time.ParseDuration`, `strings.ToUpper`, `strings.ReplaceAll` are not translated.** `flag.durationValue.Set` and `flags.FlagToEnv` (so
   `setFlagFromEnv`, `SetFlagsFromEnv`) are proved from specs of them taken as hypotheses (`Spec/time/ParseDuration.lean`,
   `Spec/strings/{ToUpper,ReplaceAll}.lean`) and are not linked. General fix: translate and prove the three. `ToUpper`'s path for strings
   that are not ASCII calls `Map`, whose `Grow(len(s)+utf8.UTFMax)` can overflow (as `ToLower`'s).

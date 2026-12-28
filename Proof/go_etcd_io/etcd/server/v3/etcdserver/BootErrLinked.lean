@@ -2,7 +2,8 @@
 **The parts of a first start's failure, linked at `errReadable`** (p2-su-err, 2026-12-24; `notes/specs-only/ledger.md`,
 "NewServer's error can be read"; a linking module): each part of `bootstrap` and `NewServer` that can fail returns an error
 that can be read (`Spec/errors/ErrReadable.lean`): its `Error()`, `errors.AsType`'s walk, and a log field made of it.
-`transport.NewTimeoutTransport.specReadable` is the one row taken as a hypothesis. Lean-first.
+`transport.NewTimeoutTransport.specReadable` (proved, `transport.NewTimeoutTransport.wp_proofReadable`) is taken as a
+hypothesis, at the member's peer `TLSInfo` (`transport.tlsNone`). Lean-first.
 -/
 module
 
@@ -65,17 +66,18 @@ theorem wp_bootstrapClusterFreshRd : bootstrapCluster.specFreshErr errReadable (
       config.ServerConfig.wp_BootstrapTimeoutEffective wp_isMemberBootstrapped config.ServerConfig.wp_ShouldDiscover
       types.ID.wp_String fmt.wp_ErrorfRd)
 
-/-- `rafthttp.NewRoundTripper`'s error can be read, from the row not settled. -/
+/-- `rafthttp.NewRoundTripper`'s error can be read, at the member's peer `TLSInfo` (`transport.tlsNone`). -/
 theorem rafthttp.wp_NewRoundTripperRd
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)) :
-    rafthttp.NewRoundTripper.specErr errReadable (GF := GF) (hG := hG) :=
-  rafthttp.NewRoundTripper.wp_proofErr errReadable hNTT
+    rafthttp.NewRoundTripper.specErrT transport.tlsNone errReadable (GF := GF) (hG := hG) :=
+  rafthttp.NewRoundTripper.wp_proofErrT transport.tlsNone errReadable hNTT
 
-/-- `rafthttp.Transport.Start`'s error can be read, from the row not settled. -/
+/-- `rafthttp.Transport.Start`'s error can be read, at the member's peer `TLSInfo` (`transport.tlsNone`). -/
 theorem rafthttp.Transport.wp_StartRd
     (hNTT : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)) :
-    rafthttp.Transport.Start.specErr errReadable (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start.wp_proofErr errReadable (rafthttp.newStreamRoundTripper.wp_proofErr errReadable hNTT)
+    rafthttp.Transport.Start.specErrT transport.tlsNone errReadable (GF := GF) (hG := hG) :=
+  rafthttp.Transport.Start.wp_proofErrT errReadable transport.tlsNone
+    (rafthttp.newStreamRoundTripper.wp_proofErrT transport.tlsNone errReadable hNTT)
     (rafthttp.wp_NewRoundTripperRd hNTT) probing.wp_NewProber rate.wp_Every rafthttp.snapshotReceives.wp_stop rafthttp.Transport.wp_Send
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince
     rafthttp.Transport.wp_ActivePeers

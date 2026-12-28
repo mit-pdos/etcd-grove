@@ -5,8 +5,8 @@
 `etcdmain.Main(args)` is safe and never returns, and a crash at any time leaves the crash invariant of the next generation. `args` is the program's name
 and the member's flags (`mainArgs`, the text of `server.Args`) without a metrics address.
 
-**What it is worth today: nothing can use it yet.** One of its Go hypotheses, `etcdmain.MainLaws.storeTracing`, has no proof while grpc's package fact keeps `grpc.EnableTracing` read-only: `startEtcdOrProxyV2` stores to that variable, and a store needs its
-full points-to. What the theorem shows is that the pieces proved so far fit together, and it lists what is left:
+**What it is worth today**: it shows that the pieces proved so far fit together, and it lists what is left. `startEtcdOrProxyV2` stores to `grpc.EnableTracing`, so the package
+state it starts with says that no package of `grpcFixers` is initialized (`pkgInitOff grpcFixers`; #102, A1).
 
 * `etcdmain.MainLaws`: the Go functions with no proof, or with a trust-boundary spec that is not proved;
 * `Stage1.wrapperGives`: what the Go wrapper around `etcdmain.Main` checks or initializes, and nothing in etcd does;
@@ -20,6 +20,12 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberStartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.StartMore
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartEtcdLinked
+public import Proof.strings.StdLinked
+public import Proof.io.MultiWriterLinked
+public import Proof.time.ParseDurationTextLinked
+public import Proof.slices.CompactLinked
+public import Proof.runtime.ProcsLinked
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport
 
 @[expose] public section
 
@@ -54,18 +60,8 @@ structure etcdmain.MainLaws (Ap : List _root_.Perennial.net.url.URL → IProp GF
   servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V
   serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W
   afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Ret
-  /-- **Not provable today**: it stores to a variable that grpc's package fact keeps read-only (see the file header). -/
-  storeTracing : etcdmain.storeTracing.law (GF := GF) (hG := hG)
-  /- functions translated by name only, or facts that a package's initialization does not give -/
-  gomaxprocs : runtime.GOMAXPROCS.law (GF := GF) (hG := hG)
-  numCPU : runtime.NumCPU.law (GF := GF) (hG := hG)
-  timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
-  multiWriter : io.MultiWriter.spec (GF := GF) (hG := hG)
-  lastIndexByte : strings.LastIndexByte.spec (GF := GF) (hG := hG)
-  toUpper : strings.ToUpper.specAscii (GF := GF) (hG := hG)
-  replaceAll : strings.ReplaceAll.specByte (GF := GF) (hG := hG)
-  parseDuration : time.ParseDuration.specText (GF := GF) (hG := hG)
-  compact : slices.Compact.spec (GF := GF) (hG := hG)
+  -- (p2-mainlibs, 2026-12-28) `timeoutTransport`, `transport.NewTimeoutTransport.specReadable`: proved,
+  -- `transport.NewTimeoutTransport.wp_proofReadable` (the axiom `implOk`'s no-error conjunct at `transport.tlsNone`)
 
 end laws
 
@@ -109,8 +105,7 @@ def Stage1.memberRet (L : GooseLocalGS etcdDistGF) (cv : server.Config) (lvl : G
   iprop(∃ r0 : embed.CfgRefs, etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) (Stage1.memberFlags d cv)) (memberPick d)
     (errReadable (hG := hG)) (etcdmain.serving W0) ec stopped errc err)
 
-/-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine** (see the file header; **no use today**, because
-`etcdmain.MainLaws.storeTracing` has no proof). After an update, two parts: the call is safe and never returns; and, whenever the machine
+/-- **`etcdmain.Main(args)` at member `i` of a well-formed deployment, in one generation `L` of its machine** (see the file header). After an update, two parts: the call is safe and never returns; and, whenever the machine
 crashes, the next generation `L'` has the member's crash invariant again. -/
 theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     (Hd : d.WellFormed) (hcret : c.γk.cret = cretOf d)
@@ -134,7 +129,7 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
     (-- the member's crash invariant, and what the wrapper gives
      Robust.memberGenR (Stage1.memberI c d bl i) (memberClD c d bl) L ∗ Stage1.wrapperGives L ∗
      -- the program's start: `etcdmain` initialized (`etcdmain.wp_initialize'`), its package state, its thread, and a package variable
-     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb g σ0 ∗ threadTok ∗
+     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdmain ∗ ownInitLb (pkgInitOff grpcFixers g) σ0 ∗ threadTok ∗
      globalAddr _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.DefaultLogLevel ↦□ lvl ∗
      -- the arguments
      argsSl ↦*□ (prog :: (Stage1.memberFlags d cv).map fun a => flag.argText a.name a.text) ∗
@@ -192,21 +187,23 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
       · rw [hv]
         exact peerURLOf_http cv.Client'
     have hret : (memberPick d).ret = cv.Retention' := by rw [hcv]; rfl
-    have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L hlaws.timeoutTransport
+    have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L
+      (transport.NewTimeoutTransport.wp_proofReadable (hG := ⟨G, atCtx L⟩))
       hL ht cv m hm hcv go!"" r0 lvl (memberPick d) rfl hret R qc D γb γm ds high hverify
     rw [← hl] at hmemS
     have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) Ap cv.Client' P Q Lp (errReadable (hG := hG))
       (Robust.memberBuiltRow (Stage1.memberI c d bl i) c d i lm d.cfg.auth true L γm ds high)
       (Robust.memberStartedRow c d i lm d.cfg.auth true (some (etcd_dist.server.liveDfAt L)) pub false L high) V (etcdmain.serving W0)
       errReadable_ne_nil (etcdmain.serving_memberID W0) (hStart γm ds) hlaws.peerListeners
-      hlaws.servePeers hlaws.serveClients hlaws.gomaxprocs hlaws.numCPU hlaws.parseDuration
+      hlaws.servePeers hlaws.serveClients runtime.GOMAXPROCS.law_holds runtime.NumCPU.law_holds time.ParseDuration.specText_holds
     have hstart := etcdmain.startEtcd.wp_atArgs (GF := etcdDistGF) (hG := hG) Ap _ _ _ _
-      (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd hlaws.compact)
+      (etcdmain.startEtcd.wp_linked Ap _ _ _ _ (etcdmain.serving_runs W0) hStartEtcd slices.Compact.spec_holds)
       _ lvl (Stage1.memberFlags d cv) (memberPick d) R qc D [httpURL cv.Peer'] (httpURL cv.Client') hmore
       (etcdVerifyUnset_of_env (henv _ ⟨go!"VERIFY", rfl⟩)) hmemS
     have hMain := etcdmain.Main.wp_linked (GF := etcdDistGF) (hG := hG) _ _ lvl (Stage1.memberFlags d cv) R qc D
-      (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hlaws.storeTracing hstart hlaws.afterStart
-        hlaws.multiWriter hlaws.lastIndexByte hlaws.toUpper hlaws.replaceAll hlaws.parseDuration hlaws.compact)
+      (etcdmain.startEtcdOrProxyV2.wp_linked _ _ lvl (Stage1.memberFlags d cv) R qc D hstart hlaws.afterStart
+        io.MultiWriter.spec_holds strings.LastIndexByte.spec_holds strings.ToUpper.specAscii_holds strings.ReplaceAll.specByte_holds
+        time.ParseDuration.specText_holds slices.Compact.spec_holds)
     iapply hMain argsSl prog _ g σ0 hargs hst (henv _ ⟨go!"VERSION", rfl⟩) (fun n _ _ => henv _ ⟨n.map flags.envByte, rfl⟩) hP hD
       $$ [HD Hown Hap Hrun Htok Hsp]
     · rw [hdir]

@@ -479,9 +479,9 @@ Missing from the model or the proof:
 | `configurePeerListeners.law` | P3: a model of `ListenConfig.Listen` (`PeerSelfCert`'s body is translated) |
 | `Etcd.servePeers.law` | P8 |
 | `Etcd.serveClients.law` | P9 to P11 |
-| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | a trusted statement or a Go model in Perennial: some integer comes back |
-| `time.ParseDuration.spec` | Perennial has the name only |
-| `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
+| `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | proved (2026-12-28, p2-mainlibs): `Proof/runtime/ProcsLinked.lean`, over Perennial's Go models (#777) |
+| `time.ParseDuration.spec` | proved (2026-12-28, p2-mainlibs): `time.ParseDuration.specText_holds`, over Perennial's proof (#772, #778 in the pin) |
+| `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | proved (2026-12-28, p2-mainlibs): `wp_proofReadable`, from the axiom `implOk`'s added conjunct (no error at `transport.tlsNone`, coordinator-E #102 8139051641), at the member's peer `TLSInfo` |
 
 `Etcd.Close.lawEarly` was in this table. It is proved, as `embed.Etcd.Close.specEarly` (2026-12-25, section "`Close` on a serving member").
 
@@ -532,8 +532,11 @@ at any time leaves the next generation's crash invariant. `args` is the program'
 (`Stage1.memberFlags`). `Main`'s own body is proved (`etcdmain.Main.spec`): on amd64 `checkSupportArch` only makes a logger, and an argument `--name=value` is no subcommand, so
 cobra's `rootCmd` does not run. That the flags meet `startEtcd`'s conditions is proved from `WellFormed` (`memberArgs_startMore`, `dist/crash/robust/StartMore.lean`).
 
-**`MainLaws.storeTracing` has no proof** while grpc's package fact keeps
-`EnableTracing` read-only (`notes/specs-only/ledger.md`, "grpc, no change"). The other Go hypotheses are the fields of `etcdmain.MainLaws`.
+**`MainLaws.storeTracing` is gone** (2026-12-28, p2-mainlibs): `startEtcdOrProxyV2.spec` and `Main.spec` take the package state at the table
+`pkgInitOff grpcFixers g` (no package of `grpcFixers` initialized), where the store is proved (`etcdmain.storeTracing_law_holds`, `storeTracing.lean`, from grpc's
+`fixCell`); `etcdmain.pkgInit_off` shows that `etcdmain`'s closure allows that table (`MainStartLinked.lean`). The library facts `io.MultiWriter.spec`,
+`strings.{LastIndexByte.spec,ToUpper.specAscii,ReplaceAll.specByte}`, `time.ParseDuration.specText` and `slices.Compact.spec` are proved over Perennial's
+translations (`Proof/{io/MultiWriter,strings/Std,time/ParseDurationText,slices/Compact}Linked.lean`) and are no longer fields.
 
 Not joined yet: the crash adequacy theorem. It takes a program that starts at `serverProg` and a state `Robust.memberPcViewAt`, which holds
 `memberGenR` with the package initialization, the thread's token and the clients' rows. That program is the wrapper's, so it waits for the Go change.

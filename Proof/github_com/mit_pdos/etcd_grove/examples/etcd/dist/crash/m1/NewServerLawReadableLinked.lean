@@ -66,13 +66,13 @@ theorem newServer_lawE_readable [π : NetProtoGS] (a : Inputs)
   cases ds with
   | fresh =>
     exact fresh_lawE_of c d bl i a _ lm Addr withRaft L
-      (fun rb cv lg => fresh_callE c d bl i a _ hsd Hd hcret hb Henv hlx hprefix hSO Hfips hCL Addr withRaft rb cv lg L hL h3
+      (fun rb cv lg => fresh_callE c d bl i a _ transport.tlsNone (fun _ h => h) hsd Hd hcret hb Henv hlx hprefix hSO Hfips hCL Addr withRaft rb cv lg L hL h3
         (newServerFresh_guarded_readable c d bl i a hcw L h3 hb hNTT))
       (fresh_callNoMapE c d bl i a _ lm Addr withRaft true Hd Henv hSO L hL (errAny_errReadable (hG := ⟨G, atCtx L⟩))
         (fun lw γil γkv => fresh_callWriterNoMapRd c d bl i (pinInputs a) lw γil γkv L hL h3 hb hNTT))
       γm cv lg hL h3
   | image x =>
-    exact restart_lawE c d bl i a _ Hd hcret hb Henv hlx hprefix hSO hCL Addr withRaft x L
+    exact restart_lawE c d bl i a _ transport.tlsNone (fun _ h => h) Hd hcret hb Henv hlx hprefix hSO hCL Addr withRaft x L
       (newServerRestart_guarded_readable L hNTT)
       (restart_linkedPreH_readable c d bl i L a Hd hSO hlx hprefix hb Henv.disk.2 hNTT)
       γm cv lg hL h3

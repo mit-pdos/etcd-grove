@@ -133,7 +133,8 @@ abbrev codeImgSp (π : NetProtoGS) (a : Inputs) (lm : lease.Mode) (L : GooseLoca
 /-- **`NewServer` at a restart, for either start code** (`p2-su-mlaw`, 2026-12-24), on any disk image and any server configuration
 of the member, with or without the initial cluster (`im`): an error `Er` holds of, or the built member. The image says nothing of
 the configuration that left it. -/
-theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
+theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (hTn : ∀ tls, transport.tlsNone tls → T tls)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
@@ -147,8 +148,8 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (h3 : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
-    (hNS : NewServer.specRCoreGuardedErr (hG := ⟨G, atCtx L⟩) Er)
-    (hImg : imgRestartPreH.lawErr Er L (memberGuarded c d bl i π a) (seams G π bl c d i) c d i
+    (hNS : NewServer.specRCoreGuardedErr (hG := ⟨G, atCtx L⟩) T Er)
+    (hImg : imgRestartPreH.lawErr T Er L (memberGuarded c d bl i π a) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -227,7 +228,7 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     exact hok _ (by unfold idPfxsOf; exact List.mem_map_of_mem hidmem)
   imod (imageUpdateAt ⟨fl, lctx, nh, gs, th, cr⟩
       (hImg x _ ⊤ rfl h3
-        CoPset.subseteq_top CoPset.subseteq_top hpok hCfgOk hwcfg))
+        CoPset.subseteq_top CoPset.subseteq_top hpok hCfgOk hwcfg (hTn _ HoOk.noTLSN)))
     $$ [$HpkgR $Hcf $Hcode] with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
   obtain ⟨hcgo, hgeno, hhisto, hok, hbind, hcbl, hhnl, hmem⟩ := Hρo
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
@@ -323,7 +324,7 @@ theorem restart_callE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk (configOf d m cl) lg cluster pu cu (server.gateI fgp))
       hbootLease
-      (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
+      (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl HoOk.noTLS rfl rfl rfl) rfl hwd (hTn _ HoOk.noTLSN) HwbN hbind hcbl hhnl
       (lawSeam c d bl i π ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hspn Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
   · iframe Hγa' Hspn Htok Hro HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
@@ -531,7 +532,8 @@ theorem restart_unsaved (a : Inputs) (lm : lease.Mode) (L : GooseLocalGS etcdDis
   iExactEq Hw; rfl
 
 /-- **Law (4) at a restart, for either start code, on any disk image** (`p2-su-mlaw`): whichever start code left it. -/
-theorem restart_lawE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
+theorem restart_lawE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (hTn : ∀ tls, transport.tlsNone tls → T tls)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
@@ -542,8 +544,8 @@ theorem restart_lawE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (Addr : IProp etcdDistGF) (withRaft : Bool) (x : DiskImage) (L : GooseLocalGS etcdDistGF)
-    (hNS : NewServer.specRCoreGuardedErr (hG := ⟨G, atCtx L⟩) Er)
-    (hImg : imgRestartPreH.lawErr Er L (memberGuarded c d bl i π a) (seams G π bl c d i) c d i
+    (hNS : NewServer.specRCoreGuardedErr (hG := ⟨G, atCtx L⟩) T Er)
+    (hImg : imgRestartPreH.lawErr T Er L (memberGuarded c d bl i π a) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm) :
     Robust.MemberDiskI.newServer.lawE (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr withRaft L Er (.image x) := by
   intro γm cv lg hL h3
@@ -570,7 +572,7 @@ theorem restart_lawE (a : Inputs) (Er : GoInterface → IProp etcdDistGF)
         (fun srv ρ E₀ γl => (ImgR.IB (memberGuarded c d bl i π a)).built γm L (.image x) srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl)
         (fun _ => True) (configOf d m cl) lg (d.members.map peerOf) (Robust.serveMemberAt c d.cfg.auth withRaft) im rb := by
     intro im rb
-    have h := restart_callE c d bl i a Er Hd hcret hb Henv hlx hprefix hSO hCK Addr withRaft im rb x (configOf d m cl) lg L hL h3 hNS hImg hv
+    have h := restart_callE c d bl i a Er T hTn Hd hcret hb Henv hlx hprefix hSO hCK Addr withRaft im rb x (configOf d m cl) lg L hL h3 hNS hImg hv
     simp only [C, X]
     iintro ⟨-, ⟨#H1, #H2, #H3, H4, #H5, #H6, H7⟩, H8⟩
     ihave H := h $$ H1 H2 H3 H4 H5 H6 H7 H8
@@ -625,7 +627,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro hv
-  have hImg := restart_linkedPreH_lxErr c d bl i (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe L a Hd hSO hlx hprefix hb Henv.disk.2
+  have hImg := restart_linkedPreH_lxErr c d bl i (fmtErrorOk (hG := ⟨G, atCtx L⟩)) errNe (fun _ => True) L a Hd hSO hlx hprefix hb Henv.disk.2
     (fun r => by
       letI : MemStorReg etcdDistGF := ⟨r⟩
       exact (walkR.callees_linked (hG := ⟨G, atCtx L⟩)).toErr)
@@ -634,7 +636,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     (by intros; exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := ⟨G, atCtx L⟩))
     (by intros; exact wal.ValidSnapshotEntries.specErr_errNe (hG := ⟨G, atCtx L⟩) (srvWalVSE_linked (hG := ⟨G, atCtx L⟩)))
     (schema.Validate.specErr_errNe (hG := ⟨G, atCtx L⟩) (schema.wp_Validate (hG := ⟨G, atCtx L⟩)))
-  have h := restart_lawE c d bl i a errNe Hd hcret hb Henv hlx hprefix hSO hCK Addr withRaft x L
+  have h := restart_lawE c d bl i a errNe (fun _ => True) (fun _ _ => trivial) Hd hcret hb Henv hlx hprefix hSO hCK Addr withRaft x L
     (coreGuardedNe L) hImg γm cv lg hL h3 hv
   iintro Hp Hl Hc Hd Hf Hi
   iapply server.nsStepE_toB

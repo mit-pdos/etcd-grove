@@ -3,7 +3,7 @@
 (Perennial's `internal.bytealg.lastIndexByte`). Lean-first.
 
 Perennial's `strings.LastIndexByte.spec`, proved there (`strings.wp_LastIndexByte`), is the same statement. The proofs that need it take
-this spec as a hypothesis; it is linked nowhere yet.
+this spec as a hypothesis; linked as `strings.LastIndexByte.spec_holds` (`Proof/strings/StdLinked.lean`).
 -/
 module
 
